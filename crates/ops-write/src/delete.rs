@@ -1,17 +1,19 @@
+use std::sync::Arc;
+
 use cargohold_contracts::{
     AfterDeleteArgs, BeforeDeleteArgs, BulkError, BulkResult, Delete, DeleteById, Document,
-    DocumentExt, Error, HookOperation, Id, OperationArgs, Req, Result, Value, db, field,
+    DocumentExt, Error, HookOperation, Id, OperationArgs, Req, Result, Value, Where, db, field,
 };
 use cargohold_hooks::{after_operation, before_operation, run_hooks};
-use cargohold_query::check_access;
+use cargohold_query::{exclude_trashed, select_for};
 use http::StatusCode;
 
 use crate::{
-    Collection, access_filter,
+    Collection, access_filter, check_filter,
     cleanup::{delete_preferences, delete_versions},
     db_context, in_transaction,
     locks::{delete_locks, locked_ids},
-    read::{ReadOptions, after_read, with_collection, without_trash},
+    read::{ReadOptions, after_read, with_collection},
     reject_missing,
 };
 
@@ -35,13 +37,7 @@ pub(crate) async fn delete_by_id(
         args,
     )
     .await?;
-    reject_missing(
-        &collection,
-        &[
-            (args.populate.is_some(), "populate"),
-            (args.select.is_some(), "select"),
-        ],
-    )?;
+    reject_missing(&collection, &[])?;
     let operation_args = OperationArgs::from(args.clone());
     let id = args.id;
 
@@ -60,7 +56,7 @@ pub(crate) async fn delete_by_id(
         .and(access.unwrap_or_default());
     let found = db::FindOne {
         locale: locale(&req),
-        filter: without_trash(&collection, args.trash, filter),
+        filter: exclude_trashed(&collection, args.trash, filter),
         ..db::FindOne::new(collection.slug.as_str())
     };
     let ctx = db_context(&req);
@@ -94,6 +90,8 @@ pub(crate) async fn delete_by_id(
     let options = ReadOptions {
         depth: args.depth,
         override_access,
+        populate: args.populate.map(Arc::new),
+        select: select_for(&collection, HookOperation::Delete, &req, args.select).map(Arc::new),
         show_hidden_fields: args.show_hidden_fields,
         ..ReadOptions::default()
     };
@@ -164,13 +162,7 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
         args,
     )
     .await?;
-    reject_missing(
-        collection,
-        &[
-            (args.populate.is_some(), "populate"),
-            (args.select.is_some(), "select"),
-        ],
-    )?;
+    reject_missing(collection, &[])?;
     let operation_args = OperationArgs::from(args.clone());
     let Some(filter) = args.filter.clone() else {
         return Err(Error::api(
@@ -178,17 +170,18 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
             StatusCode::BAD_REQUEST,
         ));
     };
-    let filter = if override_access {
-        filter
-    } else {
+    let mut access = Where::default();
+    if !override_access {
         let rule = collection.access.delete.as_ref();
-        let access = access_filter(req, collection, rule, None, None).await?;
-        check_access(&collection.flattened_fields, &filter, None)?;
-        filter.and(access.unwrap_or_default())
-    };
+        let allowed = access_filter(req, collection, rule, None, None).await?;
+        access = allowed.unwrap_or_default();
+    }
+    let filter = check_filter(req, collection, filter, override_access)
+        .await?
+        .and(access);
     let found = db::Find {
         locale: locale(req),
-        filter: without_trash(collection, args.trash, filter),
+        filter: exclude_trashed(collection, args.trash, filter),
         ..db::Find::new(collection.slug.as_str()).pagination(false)
     };
     let docs: Vec<_> = req
@@ -294,6 +287,9 @@ async fn delete_batch(
     let options = ReadOptions {
         depth: args.depth,
         override_access: args.override_access,
+        populate: args.populate.clone().map(Arc::new),
+        select: select_for(collection, HookOperation::Delete, req, args.select.clone())
+            .map(Arc::new),
         show_hidden_fields: args.show_hidden_fields,
         ..ReadOptions::default()
     };

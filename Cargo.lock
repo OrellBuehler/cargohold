@@ -257,9 +257,12 @@ name = "cargohold-ops-read"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "cargohold",
  "cargohold-contracts",
  "cargohold-hooks",
  "cargohold-query",
+ "http",
+ "tokio",
 ]
 
 [[package]]
@@ -297,6 +300,8 @@ name = "cargohold-query"
 version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
+ "indexmap",
+ "serde_json",
 ]
 
 [[package]]
@@ -339,9 +344,8 @@ dependencies = [
 name = "cargohold-versions"
 version = "0.0.0"
 dependencies = [
- "cargohold",
  "cargohold-contracts",
- "tokio",
+ "cargohold-query",
 ]
 
 [[package]]

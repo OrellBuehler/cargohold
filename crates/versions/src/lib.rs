@@ -1,5 +1,5 @@
 mod latest;
 mod save;
 
-pub use latest::{draft_sort, find_drafts, has_drafts, latest_version, version_filter};
+pub use latest::{has_drafts, latest_version};
 pub use save::{SaveVersion, save_version};

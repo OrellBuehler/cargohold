@@ -5,6 +5,7 @@ use cargohold_contracts::{
     db, execute_access,
 };
 use cargohold_hooks::{after_operation, before_operation};
+use cargohold_query::select_for;
 use cargohold_versions::{SaveVersion, has_drafts, save_version};
 
 use crate::{
@@ -30,12 +31,10 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         &collection,
         &[
             (args.duplicate_from_id.is_some(), "duplicate"),
-            (args.populate.is_some(), "populate"),
             (
                 has_status_by_locale(&req, &collection),
                 "a status per language",
             ),
-            (args.select.is_some(), "select"),
         ],
     )?;
     let is_draft = args.draft && has_drafts(&collection);
@@ -83,8 +82,9 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         depth: args.depth,
         draft: args.draft,
         override_access,
+        populate: args.populate.map(Arc::new),
+        select: select_for(&collection, HookOperation::Create, &req, args.select).map(Arc::new),
         show_hidden_fields: args.show_hidden_fields,
-        ..ReadOptions::default()
     };
     let doc = with_collection(&collection, doc);
     if collection.versions.is_enabled() {

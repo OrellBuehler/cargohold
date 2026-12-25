@@ -16,6 +16,7 @@ use cargohold_contracts::{
     Result, SanitizedCollection, Update, UpdateById, Where, WriteOperations, db::DbContext,
     execute_access,
 };
+use cargohold_query::{QueryCheck, resolve_virtual_fields};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Writes;
@@ -80,7 +81,21 @@ async fn access_filter(
         data: data.cloned().map(Arc::new),
         ..AccessArgs::new(req, &collection.slug)
     };
-    Ok(execute_access(rule, args, false).await?.filter())
+    let access = execute_access(rule, args, false).await?.filter();
+    let fields = &collection.flattened_fields;
+    Ok(access.map(|filter| resolve_virtual_fields(&req.cms.config, fields, filter)))
+}
+
+async fn check_filter(
+    req: &Req,
+    collection: &Collection,
+    filter: Where,
+    override_access: bool,
+) -> Result<Where> {
+    let filter = resolve_virtual_fields(&req.cms.config, &collection.flattened_fields, filter);
+    QueryCheck::new(req, override_access)
+        .filter(collection, filter)
+        .await
 }
 
 fn reject_missing(collection: &SanitizedCollection, options: &[(bool, &str)]) -> Result<()> {

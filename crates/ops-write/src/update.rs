@@ -5,18 +5,20 @@ use cargohold_contracts::{
     OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
 };
 use cargohold_hooks::{after_operation, before_operation};
-use cargohold_query::check_access;
-use cargohold_versions::{SaveVersion, find_drafts, has_drafts, latest_version, save_version};
+use cargohold_query::{
+    QueryCheck, append_version, draft_sort, exclude_trashed, select_for, sort_for,
+};
+use cargohold_versions::{SaveVersion, has_drafts, latest_version, save_version};
 use http::StatusCode;
 
 use crate::{
     Collection, access_filter,
     change::{Change, Changed, has_status_by_locale},
-    db_context,
+    check_filter, db_context,
     delete::{bulk_error, locale},
     in_transaction,
     locks::{delete_locks, locked_ids, now_milliseconds},
-    read::{ReadOptions, with_collection, without_trash},
+    read::{ReadOptions, with_collection},
     reject_missing,
     rows::with_fresh_row_ids,
 };
@@ -30,17 +32,10 @@ fn reject_options(req: &Req, collection: &Collection, args: &Update) -> Result<(
     }
     reject_missing(
         collection,
-        &[
-            (
-                has_status_by_locale(req, collection),
-                "a status per language",
-            ),
-            (args.populate.is_some(), "populate"),
-            (
-                args.select.is_some() || collection.select.is_some(),
-                "select",
-            ),
-        ],
+        &[(
+            has_status_by_locale(req, collection),
+            "a status per language",
+        )],
     )
 }
 
@@ -99,11 +94,12 @@ pub(crate) async fn update_by_id(
             missing = Error::forbidden(&req.i18n);
             filter = filter.and(access);
         }
-        filter = with_trash_access(&req, &collection, Some(&id), &data, filter).await?;
+        let trash = trash_access(&req, &collection, Some(&id), &data).await?;
+        filter = filter.and(trash);
     }
     let found = db::FindOne {
         locale: locale(&req),
-        filter: without_trash(&collection, args.trash, filter),
+        filter: exclude_trashed(&collection, args.trash, filter),
         ..db::FindOne::new(collection.slug.as_str())
     };
     let Some(existing) = latest_version(&req, &collection, &id, found).await? else {
@@ -122,19 +118,18 @@ pub(crate) async fn update_by_id(
     .await
 }
 
-async fn with_trash_access(
+async fn trash_access(
     req: &Req,
     collection: &Collection,
     id: Option<&Id>,
     data: &Document,
-    filter: Where,
 ) -> Result<Where> {
     if !is_trashing(collection, data) {
-        return Ok(filter);
+        return Ok(Where::default());
     }
     let rule = collection.access.delete.as_ref();
     let access = access_filter(req, collection, rule, id, Some(data)).await?;
-    Ok(filter.and(access.unwrap_or_default()))
+    Ok(access.unwrap_or_default())
 }
 
 pub(crate) async fn update(req: Req, collection: Collection, args: Update) -> Result<BulkResult> {
@@ -171,28 +166,37 @@ async fn update_documents(req: Req, collection: Collection, args: Update) -> Res
         ));
     };
 
-    let sort = args
-        .sort
-        .clone()
-        .or_else(|| collection.default_sort.clone());
-    let mut allowed = filter.clone();
+    let mut access = Where::default();
     if !override_access {
         let rule = collection.access.update.as_ref();
-        let access = access_filter(&req, &collection, rule, None, Some(&args.data)).await?;
-        allowed = allowed.and(access.unwrap_or_default());
-        allowed = with_trash_access(&req, &collection, None, &args.data, allowed).await?;
-        check_access(&collection.flattened_fields, &filter, sort.as_ref())?;
+        let allowed = access_filter(&req, &collection, rule, None, Some(&args.data)).await?;
+        let trash = trash_access(&req, &collection, None, &args.data).await?;
+        access = allowed.unwrap_or_default().and(trash);
     }
+    let filter = check_filter(&req, &collection, filter, override_access).await?;
+    let sort = sort_for(&collection, args.sort.clone());
+    QueryCheck::new(&req, override_access)
+        .sort(&collection, sort.as_ref())
+        .await?;
     let found = db::Find {
         limit: args.limit,
         locale: locale(&req),
         sort,
-        filter: without_trash(&collection, args.trash, allowed),
+        filter: exclude_trashed(&collection, args.trash, filter.and(access)),
         ..db::Find::new(collection.slug.as_str()).pagination(false)
     };
     let is_trashing = is_trashing(&collection, &args.data);
     let docs = if has_drafts(&collection) && (args.draft || is_trashing) {
-        find_drafts(&req, &collection, found).await?.docs
+        let drafts = db::Find {
+            sort: Some(draft_sort(found.sort.as_ref())),
+            filter: append_version(found.filter),
+            ..found
+        };
+        req.cms
+            .db
+            .query_drafts(&db_context(&req), drafts)
+            .await?
+            .docs
     } else {
         req.cms.db.find(&db_context(&req), found).await?.docs
     };
@@ -321,8 +325,10 @@ async fn update_document(
         depth: args.depth,
         draft: args.draft,
         override_access: args.override_access,
+        populate: args.populate.clone().map(Arc::new),
+        select: select_for(collection, HookOperation::Update, req, args.select.clone())
+            .map(Arc::new),
         show_hidden_fields: args.show_hidden_fields,
-        ..ReadOptions::default()
     };
     let doc = change.after(data, doc, &options).await?;
     Ok(with_collection(collection, doc))
