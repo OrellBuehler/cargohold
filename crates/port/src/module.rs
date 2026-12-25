@@ -36,7 +36,7 @@ const BUILDERS: &[&str] = &[
     "upload",
 ];
 
-const FUNCTIONS: &[&str] = &["json_response", "now_iso"];
+const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres"];
 
 const JS_FUNCTIONS: &[&str] = &["encode_uri_component", "search_params"];
 
@@ -351,7 +351,7 @@ fn resolve(body: &str, own: ModuleId, aliases: &BTreeMap<ModuleId, String>) -> S
     text
 }
 
-fn dedent(text: &str) -> Vec<String> {
+pub fn dedent(text: &str) -> Vec<String> {
     let indent = text
         .lines()
         .skip(1)

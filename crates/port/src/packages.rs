@@ -76,7 +76,8 @@ pub fn advice(name: &str) -> &'static str {
         _ => return "belongs to the browser or the website, not to the server",
     };
     match own.split('-').next().unwrap_or_default() {
-        "db" => "choose the database where the app starts, such as `cargohold::postgres`",
+        "db" if own.ends_with("postgres") => "done, the config uses `cargohold::postgres`",
+        "db" => "choose a database in the config, such as `cargohold::postgres`",
         "drizzle" => "write the query in SQL",
         "email" | "storage" | "transformer" => "use Cargohold's own adapter",
         "plugin" => "use Cargohold's version of the plugin",

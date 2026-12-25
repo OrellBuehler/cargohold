@@ -30,7 +30,7 @@ Written by `cargohold-port`, do not edit.
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-mongodb` | choose the database where the app starts, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
 | `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
 | `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |

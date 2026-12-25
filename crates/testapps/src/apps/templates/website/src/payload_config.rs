@@ -107,7 +107,7 @@ pub fn config(config: Config) -> Config {
         .cors(["http://localhost:3000"])
         .global(config::header())
         .global(footer_config::footer())
-        .secret(env::var("PAYLOAD_SECRET").unwrap_or_else(|_| "".into()))
+        .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .jobs(Jobs::new().access(JobAccess::new().run(run)))
 }

@@ -69,7 +69,7 @@ Written by `cargohold-port`, do not edit.
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-mongodb` | choose the database where the app starts, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
 | `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |

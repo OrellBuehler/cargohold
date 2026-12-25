@@ -10,6 +10,7 @@ use crate::{
     Result,
     emit::{Edited, Emitted, Left, group_left},
     merge::{Hashes, hash, merge, read},
+    migrations::write_migrations,
     module::publish,
     packages::advice,
     rust::{align, format, format_wide_lines, write},
@@ -38,16 +39,16 @@ pub struct Written {
     pub kept: Vec<String>,
 }
 
-pub fn write_modules(mut emitted: Emitted, target: &Target) -> Result<Written> {
+pub fn write_modules(emitted: &mut Emitted, target: &Target) -> Result<Written> {
     publish(&mut emitted.modules);
     let temporary =
         std::env::temp_dir().join(format!("cargohold-port-output-{}", std::process::id()));
-    let result = write_all(&emitted, target, &temporary);
+    let result = write_all(emitted, target, &temporary);
     let _ = fs::remove_dir_all(&temporary);
     result
 }
 
-fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Written> {
+fn write_all(emitted: &mut Emitted, target: &Target, temporary: &Path) -> Result<Written> {
     let paths: BTreeSet<&[String]> = emitted
         .modules
         .iter()
@@ -78,6 +79,14 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
     for (name, text) in &files {
         write(&temporary.join(name), text)?;
     }
+    let mut kept = Vec::new();
+    for migrations in emitted.migrations.values() {
+        let folder = migrations.module.join("/");
+        files.remove(&format!("{folder}.rs"));
+        let written = write_migrations(migrations, &target.folder.join(&folder))?;
+        kept.extend(written.kept.iter().map(|file| format!("{folder}/{file}")));
+        emitted.left.extend(written.left);
+    }
     write(&temporary.join("mod.rs"), &root)?;
     format(&temporary.join("mod.rs"))?;
     let mut has_wide_lines = false;
@@ -90,7 +99,6 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
 
     let lock = read_lock(target)?;
     let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
-    let mut kept = Vec::new();
     for name in files.keys() {
         let text = align(&fs::read_to_string(temporary.join(name))?);
         let path = target.folder.join(name);
@@ -243,6 +251,10 @@ fn report(emitted: &Emitted) -> String {
         counts.converted_short_functions,
         counts.short_functions,
     );
+    let migrations: usize = emitted.migrations.values().map(|m| m.list.len()).sum();
+    if migrations > 0 {
+        text.push_str(&format!("| Migrations | {migrations} |\n"));
+    }
     text.push_str("\n## Left to do\n\n");
     for (reason, count) in group_left(&emitted.left) {
         text.push_str(&format!("- {count} times: {reason}\n"));

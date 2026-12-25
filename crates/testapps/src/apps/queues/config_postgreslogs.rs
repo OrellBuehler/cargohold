@@ -1,9 +1,11 @@
+use std::env;
+
 use cargohold::{
     AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
     ConcurrencyArgs, Config, Error, Field, Jobs, ProcessingOrder, Result, SyncFunction, Task,
     TaskArgs, TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox,
     js::{Js, Prop},
-    number, relationship, rich_text, text,
+    number, postgres, relationship, rich_text, text,
 };
 
 use crate::apps::queues::{
@@ -120,7 +122,7 @@ fn external_workflow_handler(_: WorkflowArgs) -> Result<()> {
 }
 
 // Not ported yet: editor (lexicalEditor), queues/config.postgreslogs.ts:19
-// Not ported yet: db (postgresAdapter), queues/config.postgreslogs.ts:21
+// Not ported yet: db.logger, queues/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().auto_login(AutoLogin {
@@ -335,4 +337,9 @@ pub fn config(config: Config) -> Config {
                 ]),
         )
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .db(postgres(
+            env::var("POSTGRES_URL")
+                .or_else(|_| env::var("DATABASE_URL"))
+                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+        ))
 }

@@ -126,7 +126,7 @@
     "access_relation_parent": "689dc392",
     "async_parent": "1ebca609",
     "can_create_not_update_collection": "812c5918",
-    "config": "9f15cd46",
+    "config": "81c1bef4",
     "doc_level_access": "d3b3820f",
     "field_restricted_update_based_on_data": "64c7188e",
     "fields_and_top_access": "80b3ddb5",
@@ -760,7 +760,7 @@
     "categories": "353f439f",
     "categories_custom_id": "760c80ba",
     "compound_indexes": "23d532e5",
-    "config": "ac77e30e",
+    "config": "36917292",
     "content": "5a1eee10",
     "cta": "c1ed227f",
     "custom_id_with_uuid": "5e3dbbfc",
@@ -812,7 +812,7 @@
   "database/migrate_to_blocks_as_json/config.rs": {
     "block_second": "218c2656",
     "block_third": "61f34337",
-    "config": "115c5381",
+    "config": "ea09f4a4",
     "global": "ce5c95d9",
     "global_versioned": "3b8f3947",
     "posts": "c0b02158",
@@ -827,7 +827,7 @@
   "database/migrate_to_blocks_as_json/generated_after_migration_config.rs": {
     "block_second": "218c2656",
     "block_third": "61f34337",
-    "config": "5ac554ee",
+    "config": "ea09f4a4",
     "global": "ce5c95d9",
     "global_versioned": "3b8f3947",
     "posts": "c0b02158",
@@ -1768,7 +1768,7 @@
   "joins/config.rs": {
     "categories_join_restricted": "7b996604",
     "collection_restricted": "ee868ceb",
-    "config": "573cb75d",
+    "config": "d04589f1",
     "depth_joins_1": "fb394f69",
     "depth_joins_2": "87f818e2",
     "depth_joins_3": "d4d961d4",
@@ -2685,7 +2685,7 @@
     "update_post_json_workflow_handler": "8d852d26"
   },
   "queues/config_postgreslogs.rs": {
-    "config": "88d6d00b",
+    "config": "ccc87b01",
     "external_task_handler": "7420b0b9",
     "external_workflow_handler": "1206e53b",
     "posts": "0f752062",
@@ -2927,7 +2927,7 @@
   },
   "select/config_postgreslogs.rs": {
     "block": "19860edf",
-    "config": "273aeb4b",
+    "config": "0129056a",
     "force_select_global": "d48e6792",
     "global_post": "3abd7bc4",
     "relationships_blocks": "8e5efc06",
@@ -3461,7 +3461,7 @@
   "uuid_v7/config.rs": {
     "articles": "753d0176",
     "categories": "70603c33",
-    "config": "fbb37688",
+    "config": "dc33aeff",
     "posts": "01a61b03"
   },
   "uuid_v7/mod.rs": {},

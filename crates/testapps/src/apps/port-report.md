@@ -17,7 +17,7 @@ Written by `cargohold-port`, do not edit.
 ## Left to do
 
 - 2 times: has an unknown form
-- 176 times: has no counterpart yet
+- 174 times: has no counterpart yet
 - 57 times: is not ported
 - 154 times: needs to be written by hand
 
@@ -54,7 +54,7 @@ Written by `cargohold-port`, do not edit.
 
 ### access_control/config_postgreslogs
 
-- `db (postgresAdapter)` has no counterpart yet, `access-control/config.postgreslogs.ts:21`
+- `db.logger` has no counterpart yet, `access-control/config.postgreslogs.ts:14`
 
 ### admin/collections/format_doc_url
 
@@ -140,7 +140,7 @@ Written by `cargohold-port`, do not edit.
 
 ### database/config_postgreslogs
 
-- `db (postgresAdapter)` has no counterpart yet, `database/config.postgreslogs.ts:21`
+- `db.logger` has no counterpart yet, `database/config.postgreslogs.ts:14`
 
 ### database/get_config
 
@@ -148,14 +148,6 @@ Written by `cargohold-port`, do not edit.
 - `posts_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `database/getConfig.ts:549`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `database/getConfig.ts:46`
 - `select_db_name` needs to be written by hand because it takes `Option<String>`, `database/getConfig.ts:812`
-
-### database/migrate_to_blocks_as_json/config
-
-- `db (postgresAdapter)` has no counterpart yet, `database/migrate-to-blocks-as-json/config.ts:27`
-
-### database/migrate_to_blocks_as_json/generated_after_migration_config
-
-- `db (postgresAdapter)` has no counterpart yet, `database/migrate-to-blocks-as-json/GENERATED_after_migration.config.ts:21`
 
 ### database/row_id_migration/config
 
@@ -261,7 +253,8 @@ Written by `cargohold-port`, do not edit.
 
 ### joins/config
 
-- `db (postgresAdapter)` has no counterpart yet, `joins/config.ts:94`
+- `db.extensions` has no counterpart yet, `joins/config.ts:98`
+- `db.query` has no counterpart yet, `joins/config.ts:103`
 
 ### lexical/collections/array
 
@@ -630,7 +623,7 @@ Written by `cargohold-port`, do not edit.
 
 ### queues/config_postgreslogs
 
-- `db (postgresAdapter)` has no counterpart yet, `queues/config.postgreslogs.ts:21`
+- `db.logger` has no counterpart yet, `queues/config.postgreslogs.ts:14`
 - `editor (lexicalEditor)` has no counterpart yet, `queues/config.postgreslogs.ts:19`
 - `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
 - `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
@@ -810,7 +803,7 @@ Written by `cargohold-port`, do not edit.
 
 ### select/config_postgreslogs
 
-- `db (postgresAdapter)` has no counterpart yet, `select/config.postgreslogs.ts:21`
+- `db.logger` has no counterpart yet, `select/config.postgreslogs.ts:14`
 - `editor (lexicalEditor)` has no counterpart yet, `select/config.postgreslogs.ts:19`
 
 ### server_url/config
@@ -987,10 +980,6 @@ Written by `cargohold-port`, do not edit.
 - `hide_file_input_on_create_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `uploads/config.ts:918`
 - `upload.transformers` has no counterpart yet, `uploads/config.ts:1273`
 
-### uuid_v7/config
-
-- `db (postgresAdapter)` has no counterpart yet, `uuid-v7/config.ts:18`
-
 ### v4/base_config
 
 - `abstract: editor (lexicalEditor)` has no counterpart yet, `v4/collections/Talks/index.ts:108`
@@ -1056,8 +1045,8 @@ Written by `cargohold-port`, do not edit.
 | `@aws-sdk/client-s3` | look for a crate, or write the part you need | `plugin-cloud-storage/utils.ts` |
 | `@modelcontextprotocol/server` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |
 | `@opennextjs/cloudflare` | look for a crate, or write the part you need | `storage-r2/config.ts` |
-| `@payloadcms/db-postgres` | choose the database where the app starts, such as `cargohold::postgres` | `access-control/config.postgreslogs.ts`, `database/config.postgreslogs.ts`, `databaseAdapter.js`, 3 other files |
-| `@payloadcms/db-sqlite` | choose the database where the app starts, such as `cargohold::postgres` | `queues/config.crashWorker.ts` |
+| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `access-control/config.postgreslogs.ts`, `database/config.postgreslogs.ts`, `databaseAdapter.js`, 3 other files |
+| `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `queues/config.crashWorker.ts` |
 | `@payloadcms/email-nodemailer` | use Cargohold's own adapter | `email-nodemailer/config.ts`, `email/config.ts` |
 | `@payloadcms/email-resend` | use Cargohold's own adapter | `email-resend/config.ts` |
 | `@payloadcms/graphql` | use Cargohold's version | `custom-graphql/config.ts`, `graphql/config.ts` |
