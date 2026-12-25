@@ -12,6 +12,7 @@ use crate::{
     features::{Slugs, built_in},
     filter::with_base_filter,
     markdown::Transformer,
+    panel::SubFields,
     tree::each_node_mut,
     url::{encode_component, validate_url, validate_url_minimal},
 };
@@ -284,7 +285,9 @@ impl From<LinkFeature> for Feature {
                 }
             }
             props.extend(options.client_props());
-            let mut feature = feature.client_props(props).sub_fields("fields", fields);
+            let mut feature = feature
+                .client_props(props)
+                .sub_fields(SubFields::Named("fields".into(), fields));
             if options.disable_auto_links != Some(DisableAutoLinks::Always) {
                 let check = Check::Fields(stored.clone());
                 feature = feature.node(Node::new("autolink").check(check));

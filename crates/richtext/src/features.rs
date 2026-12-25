@@ -11,6 +11,7 @@ use crate::{
     filter::apply_base_filter,
     link::link_feature,
     markdown::{ListKind, Transformer},
+    panel::SubFields,
 };
 
 pub(crate) const HEADINGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
@@ -116,7 +117,7 @@ pub fn table_feature() -> Feature {
             let size = |name: &str| number(name).default_value(5).required();
             let fields = vec![size("rows").into(), size("columns").into()];
             let fields = (args.finish_fields)(fields)?;
-            Ok(feature.sub_fields("fields", fields))
+            Ok(feature.sub_fields(SubFields::Named("fields".into(), fields)))
         })
 }
 
@@ -356,7 +357,8 @@ impl From<UploadFeature> for Feature {
                     client.insert(slug.clone(), json!({ "hasExtraFields": has_fields }));
                     if has_fields {
                         let fields = (args.finish_fields)(fields.clone())?;
-                        feature = feature.sub_fields(slug, fields.clone());
+                        let named = SubFields::Named(slug.clone(), fields.clone());
+                        feature = feature.sub_fields(named);
                         own.insert(slug.clone(), fields);
                     }
                 }
@@ -373,6 +375,7 @@ impl From<UploadFeature> for Feature {
                     max_depth: options.max_depth,
                 });
                 Ok(feature
+                    .has_sub_fields()
                     .client_props(json!({ "collections": client, "enabledCollectionSlugs": slugs }))
                     .node(node))
             })
@@ -429,7 +432,8 @@ fn finished_blocks(
 
 impl From<BlocksFeature> for Feature {
     fn from(options: BlocksFeature) -> Self {
-        built_in("blocks", "BlocksFeature").finish_with(move |mut feature, args| {
+        let own = built_in("blocks", "BlocksFeature").has_sub_fields();
+        own.finish_with(move |mut feature, args| {
             let lists = [
                 ("block", "lexical_blocks", &options.blocks),
                 (
@@ -448,6 +452,12 @@ impl From<BlocksFeature> for Feature {
                     let is_inline = kind == "inlineBlock";
                     let transformer = block.map(|block| Transformer::block(block, is_inline));
                     feature.markdown.extend(transformer.transpose()?.flatten());
+                }
+                for block in &list {
+                    feature = feature.sub_fields(SubFields::Block {
+                        list: name,
+                        block: block.clone(),
+                    });
                 }
                 let fields = NodeFields::Blocks(list.into());
                 let mut node = Node::new(kind).check(Check::Block(fields.clone()));

@@ -9,6 +9,7 @@ mod form;
 mod ids;
 mod link;
 mod markdown;
+mod panel;
 mod schema;
 mod tree;
 mod url;

@@ -1,14 +1,16 @@
 use std::{collections::HashMap, fmt, sync::Arc};
 
 use cargohold_contracts::{
-    BlockRef, Document, Error, Field, Function, IntoFunction, NodeHook, NodeHookArgs, NodeHooks,
-    NodeStage, PrepareEditor, Result, RichTextArgs, SanitizedConfig, ValidateArgs, Validity, Value,
+    BlockRef, Component, Document, Error, Field, Function, IntoFunction, NodeHook, NodeHookArgs,
+    NodeHooks, NodeStage, PrepareEditor, Result, RichTextArgs, SanitizedConfig, ValidateArgs,
+    Validity, Value,
 };
 use cargohold_fields::find_block;
 use indexmap::IndexMap;
 
 use crate::{
     markdown::{Markdown, Transformer},
+    panel::SubFields,
     schema::NodeSchemaArgs,
 };
 
@@ -162,11 +164,12 @@ pub struct Feature {
     pub(crate) key: String,
     pub(crate) dependencies: Vec<String>,
     pub(crate) soft_dependencies: Vec<String>,
-    pub(crate) client: Option<String>,
+    pub(crate) client: Option<Component>,
     pub(crate) client_props: Value,
     pub(crate) hooks: Hooks,
     pub(crate) nodes: Vec<Node>,
-    pub(crate) sub_fields: Vec<(String, Vec<Field>)>,
+    pub(crate) imports: IndexMap<String, Component>,
+    pub(crate) sub_fields: Option<Vec<SubFields>>,
     pub(crate) markdown: Vec<Transformer>,
     finish: Option<Arc<Finish>>,
 }
@@ -199,7 +202,8 @@ impl Feature {
             client_props: Value::Null,
             hooks: Hooks::default(),
             nodes: Vec::new(),
-            sub_fields: Vec::new(),
+            imports: IndexMap::new(),
+            sub_fields: None,
             markdown: Vec::new(),
             finish: None,
         }
@@ -209,8 +213,17 @@ impl Feature {
         &self.key
     }
 
-    pub fn client(mut self, path: impl Into<String>) -> Self {
-        self.client = Some(path.into());
+    pub fn client(mut self, component: impl Into<Component>) -> Self {
+        self.client = Some(component.into());
+        self
+    }
+
+    pub fn component_import(
+        mut self,
+        name: impl Into<String>,
+        component: impl Into<Component>,
+    ) -> Self {
+        self.imports.insert(name.into(), component.into());
         self
     }
 
@@ -231,8 +244,13 @@ impl Feature {
         loads_after_if_present -> soft_dependencies
     }
 
-    pub(crate) fn sub_fields(mut self, name: &str, fields: Vec<Field>) -> Self {
-        self.sub_fields.push((name.into(), fields));
+    pub(crate) fn has_sub_fields(mut self) -> Self {
+        self.sub_fields.get_or_insert_default();
+        self
+    }
+
+    pub(crate) fn sub_fields(mut self, fields: SubFields) -> Self {
+        self.sub_fields.get_or_insert_default().push(fields);
         self
     }
 
