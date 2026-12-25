@@ -45,6 +45,22 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 `crates/http/tests/multipart.json` holds what Payload's own reader makes of 72 forms. `bun multipart.ts` in that folder writes it again from the checkout in `compat/.payload`.
 
+### Tests that cannot pass as they are
+
+They replace a hook, a function or the database in JavaScript while they run, or never reach the server. These Rust tests check the same in their place.
+
+| Payload's test | Rust test |
+| --- | --- |
+| `collections-rest`, `afterError` hook on root level and on collection level | `a_root_hook_changes_body_and_status`, `a_collection_hook_runs_before_the_root_hook` in `crates/http/tests/errors.rs` |
+| `collections-rest`, API error response parser: validation details | `validation_details_stay_next_to_their_summary` |
+| `collections-rest`, API error response parser: the eight with a body from an `afterError` hook | `a_root_hook_changes_body_and_status` for the body. The parser is Payload's own code in the browser. |
+| `collections-rest`, TanStack server adapter | `an_answer_keeps_every_cookie` |
+| `collections-rest`, bulk delete rollback | The write path, `crates/ops-write/tests/delete.rs` |
+| `collections-rest`, findByID passes the incoming request on | None. The database gets the transaction and language of a request, never the request itself. |
+| `collections-rest` and `sdk`, `findOne` with limit 1 and no count | The Local API, with `findOne` |
+| `endpoints`, TanStack Start under a custom API route | The other `endpoints` tests, whose app uses the route `/custom-api` |
+| `sdk`, dot segments are rejected without a request | None. It checks only the client. |
+
 ## Work, in this order
 
 1. The server: HTTPS, limits, graceful stop, logging.
