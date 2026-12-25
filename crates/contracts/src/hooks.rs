@@ -36,6 +36,15 @@ pub enum HookOperation {
     CountVersions,
     Create,
     Delete,
+    #[serde(rename = "deleteByID")]
+    DeleteById,
+    Find,
+    #[serde(rename = "findByID")]
+    FindById,
+    FindDistinct,
+    #[serde(rename = "findVersionByID")]
+    FindVersionById,
+    FindVersions,
     ForgotPassword,
     Login,
     Read,
@@ -43,8 +52,23 @@ pub enum HookOperation {
     Refresh,
     ResetPassword,
     RestoreVersion,
+    Unlock,
     Update,
+    #[serde(rename = "updateByID")]
+    UpdateById,
     Validate,
+}
+
+impl HookOperation {
+    pub fn before_operation_name(self) -> Self {
+        match self {
+            Self::DeleteById => Self::Delete,
+            Self::Find | Self::FindById | Self::FindVersionById | Self::FindVersions => Self::Read,
+            Self::FindDistinct => Self::ReadDistinct,
+            Self::UpdateById => Self::Update,
+            other => other,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -383,6 +407,7 @@ pub struct GlobalBeforeValidateArgs {
     pub global: Arc<SanitizedGlobal>,
     pub draft: bool,
     pub override_access: bool,
+    pub override_lock: bool,
     pub req: Req,
 }
 

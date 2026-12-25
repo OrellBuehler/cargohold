@@ -1,13 +1,16 @@
+mod cleanup;
 mod create;
 mod delete;
+mod locks;
+mod read;
 mod users;
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    BulkResult, Create, Delete, Document, Error, Req, Result, SanitizedCollection, WriteOperations,
-    db::DbContext,
+    BulkResult, Create, Delete, DeleteById, Document, Error, Req, Result, SanitizedCollection,
+    WriteOperations, db::DbContext,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -17,22 +20,35 @@ pub struct Writes;
 impl WriteOperations for Writes {
     async fn create(&self, req: Req, args: Create) -> Result<Document> {
         let collection = req.cms.collection(&args.collection)?.clone();
-        if args.disable_transaction {
-            return create::create(req, collection, args).await;
-        }
-        req.transaction(|req| create::create(req, collection, args))
-            .await
+        in_transaction(req, args.disable_transaction, |req| {
+            create::create(req, collection, args)
+        })
+        .await
     }
 
     async fn delete(&self, req: Req, args: Delete) -> Result<BulkResult> {
         let collection = req.cms.collection(&args.collection)?.clone();
-        delete::reject_disabled(&collection, args.override_access)?;
-        if args.disable_transaction {
-            return delete::delete(req, collection, args).await;
-        }
-        req.transaction(|req| delete::delete(req, collection, args))
-            .await
+        delete::delete(req, collection, args).await
     }
+
+    async fn delete_by_id(&self, req: Req, args: DeleteById) -> Result<Document> {
+        let collection = req.cms.collection(&args.collection)?.clone();
+        in_transaction(req, args.disable_transaction, |req| {
+            delete::delete_by_id(req, collection, args)
+        })
+        .await
+    }
+}
+
+async fn in_transaction<T, F: Future<Output = Result<T>>>(
+    req: Req,
+    is_disabled: bool,
+    work: impl FnOnce(Req) -> F,
+) -> Result<T> {
+    if is_disabled {
+        return work(req).await;
+    }
+    req.transaction(work).await
 }
 
 fn reject_missing(collection: &SanitizedCollection, options: &[(bool, &str)]) -> Result<()> {

@@ -2,10 +2,10 @@ use std::{future::Future, pin::Pin, sync::Arc};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    AfterChangeFields, AfterReadFields, BeforeChangeFields, BeforeValidateFields, DefaultValue,
-    DefaultValueArgs, Document, DocumentExt, DocumentRef, EntityConfig, Error, FieldAccessArgs,
-    FieldHook, FieldKind, FieldOperation, FieldPipeline, FlattenedField, Id, PathSegment, Req,
-    Result, Value, json,
+    AfterChangeFields, AfterReadFields, BeforeChangeFields, BeforeValidateFields, ChangedFields,
+    DefaultValue, DefaultValueArgs, Document, DocumentExt, DocumentRef, EntityConfig, Error,
+    FieldAccessArgs, FieldHook, FieldKind, FieldOperation, FieldPipeline, FlattenedField, Id,
+    PathSegment, Req, Result, ValidatedFields, Value, json,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -52,10 +52,9 @@ async fn default_value(field: &FlattenedField, req: &Req) -> Result<Option<Value
     match &field.default_value {
         None => Ok(None),
         Some(DefaultValue::Value(value)) => Ok(Some(value.clone())),
-        Some(DefaultValue::Function(function)) => function
-            .call(DefaultValueArgs { req: req.clone() })
-            .await
-            .map(Some),
+        Some(DefaultValue::Function(function)) => {
+            function.call(DefaultValueArgs { req: req.clone() }).await
+        }
     }
 }
 
@@ -191,7 +190,11 @@ fn after_read<'a>(
 
 #[async_trait]
 impl FieldPipeline for Fields {
-    async fn before_validate(&self, req: Req, args: BeforeValidateFields) -> Result<Document> {
+    async fn before_validate(
+        &self,
+        req: Req,
+        args: BeforeValidateFields,
+    ) -> Result<ValidatedFields> {
         let fields = args.entity.flattened_fields();
         reject_hooks(fields, |field| &field.hooks.before_validate)?;
         let data = Arc::new(args.data);
@@ -207,10 +210,14 @@ impl FieldPipeline for Fields {
             id: args.id.as_ref(),
             path: Vec::new(),
         };
-        before_validate(level, &write, fields, Document::clone(&data)).await
+        let data = before_validate(level, &write, fields, Document::clone(&data)).await?;
+        Ok(ValidatedFields {
+            data,
+            denied: Vec::new(),
+        })
     }
 
-    async fn before_change(&self, _req: Req, args: BeforeChangeFields) -> Result<Document> {
+    async fn before_change(&self, _req: Req, args: BeforeChangeFields) -> Result<ChangedFields> {
         if !args.skip_hooks {
             reject_hooks(args.entity.flattened_fields(), |field| {
                 &field.hooks.before_change
@@ -218,7 +225,10 @@ impl FieldPipeline for Fields {
         }
         let mut data = args.data;
         store_points(args.entity.flattened_fields(), &mut data);
-        Ok(data)
+        Ok(ChangedFields {
+            data,
+            data_for_locale: None,
+        })
     }
 
     async fn after_change(&self, _req: Req, args: AfterChangeFields) -> Result<Document> {

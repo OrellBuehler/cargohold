@@ -1,3 +1,4 @@
+aes processor instructions for AES, encrypts API keys
 async-trait only reads the keyword in signatures, runs at build time
 atomic-waker one waker in a cell behind an atomic state, used by hyper-util
 base64 vector instructions for encoding and decoding, used for the Postgres password exchange
@@ -25,6 +26,7 @@ hybrid-array arrays filled item by item, used by the RustCrypto hashes
 hyper partly filled read buffers and header slots, the HTTP server used by most Rust web frameworks
 hyper-util passes partly filled read buffers between hyper and Tokio, its proxy code for macOS is not compiled
 indexmap converts slices with the same memory layout, keeps document keys in order
+inout pairs of input and output pointers with checked lengths, used by the RustCrypto ciphers
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
 libc declarations of the operating system calls that the standard library uses too
 lock_api guards of the parking_lot locks
@@ -38,6 +40,7 @@ parking_lot small locks, used by tokio-postgres
 parking_lot_core queue of waiting threads for parking_lot
 percent-encoding converts checked ASCII to text
 pin-project-lite macro for pin projection, checked by the compiler where it is used
+polyval processor instructions for the checksum of AES-GCM
 proc-macro2 one move out of a value in the token parser, runs at build time
 rand a generator for each thread and number conversion, used for the Postgres password exchange
 scopeguard moves a value out of its guard once

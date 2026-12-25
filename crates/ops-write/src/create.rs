@@ -1,14 +1,18 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    AccessArgs, AfterChangeArgs, AfterChangeFields, AfterReadFields, BeforeChangeArgs,
-    BeforeChangeFields, BeforeValidateArgs, BeforeValidateFields, Create, Document, DocumentExt,
-    EntityConfig, FieldOperation, HookOperation, Operation, OperationArgs, ReadHookArgs, Req,
-    Result, db, execute_access,
+    AccessArgs, AfterChangeArgs, AfterChangeFields, BeforeChangeArgs, BeforeChangeFields,
+    BeforeValidateArgs, BeforeValidateFields, Create, Document, DocumentExt, EntityConfig,
+    FieldOperation, HookOperation, Operation, OperationArgs, Req, Result, db, execute_access,
 };
 use cargohold_hooks::{after_operation, before_operation, run_hooks};
 
-use crate::{Collection, db_context, reject_missing, users::with_password_hash};
+use crate::{
+    Collection, db_context,
+    read::{ReadOptions, after_read},
+    reject_missing,
+    users::with_password_hash,
+};
 
 pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Result<Document> {
     let override_access = args.override_access;
@@ -58,7 +62,8 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
                 override_access,
             },
         )
-        .await?;
+        .await?
+        .data;
     let data = run_hooks(&collection.hooks.before_validate, data, |data| {
         BeforeValidateArgs {
             data,
@@ -94,16 +99,18 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
                 doc_with_locales: nothing.clone(),
                 draft: false,
                 fields_to_validate: None,
+                is_validation: false,
                 operation: FieldOperation::Create,
                 override_access,
                 skip_hooks: false,
                 skip_validation: false,
             },
         )
-        .await?;
+        .await?
+        .data;
 
     let stored = with_password_hash(&req, &collection, data.clone()).await?;
-    let mut doc = req
+    let doc = req
         .cms
         .db
         .create(
@@ -114,32 +121,12 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
             },
         )
         .await?;
-    if collection.auth.is_enabled() {
-        doc.insert("collection".into(), collection.slug.as_str().into());
-    }
-
-    let doc = fields
-        .after_read(
-            req.clone(),
-            AfterReadFields {
-                depth: args.depth.unwrap_or(req.cms.config.default_depth),
-                fallback_locale: req.fallback_locale.clone(),
-                locale: req.locale.clone(),
-                override_access,
-                show_hidden_fields: args.show_hidden_fields,
-                ..AfterReadFields::new(entity.clone(), doc)
-            },
-        )
-        .await?;
-    let doc = run_hooks(&collection.hooks.after_read, doc, |doc| ReadHookArgs {
-        doc,
-        query: None,
-        find_many: false,
-        collection: collection.clone(),
+    let options = ReadOptions {
+        depth: args.depth,
         override_access,
-        req: req.clone(),
-    })
-    .await?;
+        show_hidden_fields: args.show_hidden_fields,
+    };
+    let doc = after_read(&req, &collection, doc, &options).await?;
     let data = Arc::new(data);
     let doc = fields
         .after_change(

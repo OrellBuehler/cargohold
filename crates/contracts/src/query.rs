@@ -1,7 +1,7 @@
 use std::{fmt, str::FromStr};
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeMap};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Document, Value};
 
@@ -87,6 +87,17 @@ pub enum Clause {
 pub struct Condition {
     pub path: String,
     pub operators: Vec<(Operator, Value)>,
+    pub related_access: Option<Where>,
+}
+
+impl Condition {
+    pub fn new(path: impl Into<String>, operators: Vec<(Operator, Value)>) -> Self {
+        Self {
+            path: path.into(),
+            operators,
+            related_access: None,
+        }
+    }
 }
 
 pub struct FieldPath(String);
@@ -97,10 +108,8 @@ pub fn field(path: impl Into<String>) -> FieldPath {
 
 impl FieldPath {
     pub fn is(self, operator: Operator, value: impl Into<Value>) -> Where {
-        Where(vec![Clause::Field(Condition {
-            path: self.0,
-            operators: vec![(operator, value.into())],
-        })])
+        let operators = vec![(operator, value.into())];
+        Where(vec![Clause::Field(Condition::new(self.0, operators))])
     }
 }
 
@@ -166,7 +175,7 @@ impl From<Document> for Where {
                             Err(_) => clauses.push(Clause::Invalid(format!("{path}.{name}"))),
                         }
                     }
-                    clauses.push(Clause::Field(Condition { path, operators }));
+                    clauses.push(Clause::Field(Condition::new(path, operators)));
                 }
                 Value::Null | Value::Bool(_) | Value::Number(_) => {}
             }
@@ -178,8 +187,9 @@ impl From<Document> for Where {
 impl From<Where> for Value {
     fn from(filter: Where) -> Self {
         let mut object = Document::new();
+        let mut repeated = Vec::new();
         for clause in filter.0 {
-            let (path, value) = match clause {
+            let (path, value): (String, Self) = match clause {
                 Clause::And(filters) => ("and".into(), filters.into_iter().collect()),
                 Clause::Or(filters) => ("or".into(), filters.into_iter().collect()),
                 Clause::Field(condition) => (
@@ -192,38 +202,23 @@ impl From<Where> for Value {
                 ),
                 Clause::Invalid(_) => continue,
             };
-            object.insert(path, value);
+            if object.contains_key(&path) {
+                repeated.push(Self::Object(Document::from_iter([(path, value)])));
+            } else {
+                object.insert(path, value);
+            }
         }
-        Self::Object(object)
+        if repeated.is_empty() {
+            return Self::Object(object);
+        }
+        repeated.insert(0, Self::Object(object));
+        Self::Object(Document::from_iter([("and".into(), repeated.into())]))
     }
 }
 
 impl Serialize for Where {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        struct Operators<'a>(&'a [(Operator, Value)]);
-
-        impl Serialize for Operators<'_> {
-            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                serializer.collect_map(
-                    self.0
-                        .iter()
-                        .map(|(operator, value)| (operator.as_str(), value)),
-                )
-            }
-        }
-
-        let mut map = serializer.serialize_map(None)?;
-        for clause in &self.0 {
-            match clause {
-                Clause::And(filters) => map.serialize_entry("and", filters)?,
-                Clause::Or(filters) => map.serialize_entry("or", filters)?,
-                Clause::Field(condition) => {
-                    map.serialize_entry(&condition.path, &Operators(&condition.operators))?;
-                }
-                Clause::Invalid(_) => {}
-            }
-        }
-        map.end()
+        Value::from(self.clone()).serialize(serializer)
     }
 }
 
@@ -472,6 +467,42 @@ impl<'de> Deserialize<'de> for Locale {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Locales(pub Vec<Locale>);
+
+impl From<Locale> for Locales {
+    fn from(locale: Locale) -> Self {
+        Self(vec![locale])
+    }
+}
+
+impl From<&str> for Locales {
+    fn from(locale: &str) -> Self {
+        Locale::from(locale).into()
+    }
+}
+
+impl<const N: usize> From<[&str; N]> for Locales {
+    fn from(locales: [&str; N]) -> Self {
+        Self(locales.map(Locale::from).into())
+    }
+}
+
+impl<'de> Deserialize<'de> for Locales {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match OneOrMany::deserialize(deserializer)? {
+            OneOrMany::One(locale) => locale.as_str().into(),
+            OneOrMany::Many(locales) => Self(
+                locales
+                    .iter()
+                    .map(|locale| locale.as_str().into())
+                    .collect(),
+            ),
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FallbackLocale {
     Disabled,
@@ -649,6 +680,22 @@ mod tests {
     }
 
     #[test]
+    fn where_keeps_repeated_paths() {
+        let any = |name: &str| Clause::Or(vec![field(name).exists(true)]);
+        let mut filter = field("title").equals("a");
+        filter.0.extend(field("title").not_equals("b").0);
+        filter.0.extend([any("x"), any("y")]);
+        assert_eq!(
+            to_value(filter).unwrap(),
+            json!({ "and": [
+                { "title": { "equals": "a" }, "or": [{ "x": { "exists": true } }] },
+                { "title": { "not_equals": "b" } },
+                { "or": [{ "y": { "exists": true } }] },
+            ] })
+        );
+    }
+
+    #[test]
     fn select_modes() {
         let include = Select::include(["title", "group.text"]);
         assert_eq!(
@@ -668,6 +715,14 @@ mod tests {
         );
         assert_eq!(from_value::<Joins>(json!(false)).unwrap(), Joins::Disabled);
         assert_eq!(from_value::<Locale>(json!("*")).unwrap(), Locale::All);
+        assert_eq!(
+            from_value::<Locales>(json!(["en", "de"])).unwrap(),
+            Locales::from(["en", "de"])
+        );
+        assert_eq!(
+            from_value::<Locales>(json!("all")).unwrap(),
+            Locale::All.into()
+        );
         assert_eq!(
             from_value::<FallbackLocale>(json!("none")).unwrap(),
             FallbackLocale::Disabled
