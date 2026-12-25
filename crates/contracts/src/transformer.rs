@@ -237,6 +237,8 @@ outputs! {
     TransformPlan => TransformPlan: |plan| plan;
     TransformedFile => TransformedFile: |file| file;
     TransformedRequest => TransformedRequest: |request| request;
+    () => Option<TransformedVariant>: |()| None;
     TransformedVariant => Option<TransformedVariant>: |variant| Some(variant);
+    Option<TransformedVariant> => Option<TransformedVariant>: |variant| variant;
     bool => TransformPlan: |can_transform| can_transform.into();
 }

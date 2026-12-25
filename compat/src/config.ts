@@ -23,6 +23,10 @@ const exclusions: { path: RegExp; reason: string; when?: (expected: any, actual:
     reason: 'the default is a path on this machine',
   },
   {
+    path: /^\.upload\.transformers\[[^\]]+\]\.init$/,
+    reason: 'the saved config already has the changes that this function makes',
+  },
+  {
     path: /^\.localization\.(localeCodes|locales\[\w+\]\.toString)$/,
     reason: 'is computed from the list of locales',
   },
