@@ -1,8 +1,8 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, CompoundIndex, Config, DbName,
-    FieldAdmin, Global, Labels, Localization, SyncFunction, TypescriptConfig, array, blocks,
-    checkbox, collapsible, date, field, group, join, json, number, point, relationship, rich_text,
-    row, select, tab, tabs, text, unnamed_tab,
+    FieldAdmin, FieldHookArgs, Global, Labels, Localization, SyncFunction, TypescriptConfig, Value,
+    array, blocks, checkbox, collapsible, date, field, group, join, json, number, point,
+    relationship, rich_text, row, select, tab, tabs, text, unnamed_tab,
 };
 
 use crate::apps::database::{collections::write_input, get_config};
@@ -212,7 +212,9 @@ fn posts() -> Collection {
         .field(
             checkbox("hasTransaction")
                 .admin(FieldAdmin::new().read_only(true))
-                .before_change(get_config::has_transaction_before_change),
+                .before_change(|args: FieldHookArgs| {
+                    Some(Value::from(args.req.transaction.is_some()))
+                }),
         )
         .field(
             checkbox("throwAfterChange")

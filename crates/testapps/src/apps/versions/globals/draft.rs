@@ -1,5 +1,5 @@
 use cargohold::{
-    Access, AccessArgs, Drafts, Error, Global, GlobalAdmin, GlobalVersions, Result, document, text,
+    Access, AccessArgs, Drafts, Global, GlobalAdmin, GlobalVersions, Where, document, field, text,
 };
 
 pub fn draft_global() -> Global {
@@ -26,28 +26,12 @@ pub fn draft_global() -> Global {
         .field(text("title").required().localized())
 }
 
-// Not ported yet: versions/globals/Draft.ts:30
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         _status: {
-//           equals: 'published',
-//         },
-//       },
-//       {
-//         _status: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn draft_global_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/globals/Draft.ts:30"))
+fn draft_global_read_access(args: AccessArgs) -> Access {
+    if args.req.user.is_some() {
+        return Access::Allow;
+    }
+    Access::Where(Where::any_of([
+        field("_status").equals("published"),
+        field("_status").exists(false),
+    ]))
 }

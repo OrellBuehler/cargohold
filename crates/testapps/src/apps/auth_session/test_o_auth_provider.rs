@@ -17,11 +17,17 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 const ACCESS_COOKIE: &str = "auth-session-access-token";
+
 const ACCESS_LIFETIME: i64 = 300_000;
+
 const AFTER_ROTATION: &str = "after-rotation";
+
 const REFRESH_COOKIE: &str = "auth-session-refresh-token";
+
 const REFRESH_LIFETIME: i64 = 1_800_000;
+
 const RENEWED: &str = "renewedTestOAuthSession";
+
 const USERS: &str = "auth-session-users";
 
 static PROVIDER: LazyLock<Mutex<Provider>> = LazyLock::new(Mutex::default);

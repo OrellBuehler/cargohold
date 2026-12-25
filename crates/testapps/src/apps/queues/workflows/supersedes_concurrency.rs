@@ -1,11 +1,4 @@
-use cargohold::{ConcurrencyArgs, Error, Result, WorkflowArgs};
-
-// Not ported yet: queues/workflows/supersedesConcurrency.ts:24
-//
-// ({ input, queue }) => `supersedes:${input.resourceId}`
-pub fn supersedes_concurrency_concurrency(args: ConcurrencyArgs) -> String {
-    args.queue
-}
+use cargohold::{Error, Result, WorkflowArgs};
 
 // Not ported yet: queues/workflows/supersedesConcurrency.ts:28
 //

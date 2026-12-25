@@ -138,19 +138,20 @@ pub trait Js {
     }
 
     fn upper_case(&self) -> Option<String> {
-        self.text().map(|text| text.to_uppercase())
+        self.as_text().map(|text| text.to_uppercase())
     }
 
     fn lower_case(&self) -> Option<String> {
-        self.text().map(|text| text.to_lowercase())
+        self.as_text().map(|text| text.to_lowercase())
     }
 
     fn trimmed(&self) -> Option<String> {
-        self.text().map(|text| text.trim_matches(is_space).into())
+        self.as_text()
+            .map(|text| text.trim_matches(is_space).into())
     }
 
     fn string(&self) -> Option<String> {
-        self.text().map(Cow::into_owned)
+        self.as_text().map(Cow::into_owned)
     }
 
     fn truthy_or(&self, other: impl Js) -> Option<Value> {
@@ -174,7 +175,7 @@ pub trait Js {
         }
     }
 
-    fn text(&self) -> Option<Cow<'_, str>> {
+    fn as_text(&self) -> Option<Cow<'_, str>> {
         match self.view() {
             View::Text(text) => Some(text),
             _ => None,

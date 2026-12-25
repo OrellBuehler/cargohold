@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** steps 1, 2, 4 and 7 work, step 3 converts functions that only return a fixed value. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 729 of 1,377 functions. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, two `saveToJWT: false`, and one name on a `tabs` field. What is left is listed for each file in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** steps 1, 2, 3, 4 and 7 work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,080 of 1,377 functions. Of the 1,231 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,066 convert. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, two `saveToJWT: false`, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 ## Work, in this order
 
@@ -40,6 +40,9 @@ Translates an existing Payload 4 app into a Rust project.
 - One Rust file for each original file. A collection, global or block becomes a function, and so does a field that is used more than once.
 - A setting from `process.env` becomes `env::var`. No value of the machine that runs the tool ends up in the code.
 - A function that is not converted answers 501 and names its original, so a test that needs it fails with a clear reason. The original stands above it as a comment.
+- A function is converted as a whole or not at all, so nobody has to look for a gap inside of one.
+- Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.
+- `cargohold::js` works on Rust's own types and does not wrap them. `args.req.user.prop("role").is("admin")` reads a missing user like `req.user?.role === 'admin'`. Where the original would throw because it reads a property of `undefined`, the port sees a missing value.
 - Functions changed by hand survive the next run. `port.lock.json` holds a hash of each generated item, and the tool replaces only items that still have theirs.
 - Nodemailer is replaced while a config is read, because it opens a mail account on the internet.
 - The configs under `test/evals` are left out, because they test coding assistants. So is `test/benchmark-blocks`: it generates 600 block types in a loop for one memory measurement.

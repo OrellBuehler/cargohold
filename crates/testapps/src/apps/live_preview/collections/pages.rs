@@ -1,6 +1,7 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, Field, FieldAdmin, Position, Result, UrlArgs, array,
-    blocks, group, number, relationship, rich_text, tab, tabs, text, textarea, unnamed_tab, upload,
+    Collection, CollectionAdmin, Field, FieldAdmin, Position, UrlArgs, array, blocks, group,
+    js::{Js, Prop},
+    number, relationship, rich_text, tab, tabs, text, textarea, unnamed_tab, upload,
 };
 
 use crate::apps::live_preview::{
@@ -82,7 +83,12 @@ pub fn pages() -> Collection {
                 )
                 .use_as_title("title")
                 .default_columns(["id", "title", "slug", "createdAt"])
-                .preview(pages_preview),
+                .preview(|args: UrlArgs| {
+                    Some(format!(
+                        "/live-preview/{}",
+                        args.data.prop("slug").to_text()
+                    ))
+                }),
         )
         .field(
             text("slug")
@@ -102,13 +108,4 @@ pub fn pages() -> Collection {
                 .field(upload("image", "media")),
         )
         .versions(false)
-}
-
-// Not ported yet: live-preview/collections/Pages.ts:25
-//
-// (doc) => `/live-preview/${doc?.slug}`
-fn pages_preview(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "live-preview/collections/Pages.ts:25",
-    ))
 }

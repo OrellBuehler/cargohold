@@ -1,7 +1,10 @@
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, Drafts, Error, FieldHookArgs, FieldHookOutput,
-    Result, SchedulePublish, text, textarea,
+    Collection, CollectionAdmin, CollectionVersions, Drafts, Error, FieldHookArgs, Result,
+    SchedulePublish, Value,
+    js::{Js, Prop},
+    text, textarea,
 };
+use http::StatusCode;
 
 pub fn draft_with_change_hook_posts() -> Collection {
     Collection::new("draft-posts-with-change-hook")
@@ -29,15 +32,12 @@ pub fn draft_with_change_hook_posts() -> Collection {
         )
 }
 
-// Not ported yet: versions/collections/DraftsWithChangeHook.ts:21
-//
-// (args) => {
-//   if (args?.data?.title?.includes('Invalid')) {
-//     throw new APIError('beforeChange hook threw APIError 422', 422)
-//   }
-// }
-fn title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "versions/collections/DraftsWithChangeHook.ts:21",
-    ))
+fn title_before_change(args: FieldHookArgs) -> Result<Option<Value>> {
+    if args.data.prop("title").includes("Invalid") {
+        return Err(Error::api(
+            "beforeChange hook threw APIError 422",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ));
+    }
+    Ok(None)
 }

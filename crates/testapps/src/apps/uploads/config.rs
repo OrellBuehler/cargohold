@@ -255,18 +255,9 @@ fn skip_safe_fetch_header_filter() -> Collection {
             Upload::new()
                 .skip_safe_fetch(true)
                 .static_dir("media")
-                .external_file_header_filter(
-                    skip_safe_fetch_header_filter_external_file_header_filter,
-                ),
+                .external_file_header_filter(|headers: HeaderMap| headers),
         )
         .versions(false)
-}
-
-// Not ported yet: uploads/config.ts:638
-//
-// (headers) => headers
-fn skip_safe_fetch_header_filter_external_file_header_filter(args: HeaderMap) -> HeaderMap {
-    args
 }
 
 fn skip_allow_list_safe_fetch_media() -> Collection {

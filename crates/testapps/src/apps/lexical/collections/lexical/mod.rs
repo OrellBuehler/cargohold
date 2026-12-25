@@ -2,8 +2,9 @@ pub mod blocks;
 
 use cargohold::{
     Block, BlockAdmin, Component, ConditionArgs, Error, FieldAccessArgs, FieldAdmin, FieldHookArgs,
-    FieldHookOutput, Label, Result, ValidateArgs, Validity, array, checkbox, group, select, text,
-    upload,
+    FieldHookOutput, Label, Result, ValidateArgs, Validity, array, checkbox, group,
+    js::{Js, Prop},
+    select, text, upload,
 };
 
 pub fn my_block() -> Block {
@@ -52,41 +53,27 @@ pub fn block_rsc() -> Block {
         .field(checkbox("showServerRequired"))
         .field(
             text("serverRequired")
-                .read_access(server_required_read_access)
-                .validate(server_required_validate),
+                .read_access(|args: FieldAccessArgs| {
+                    args.sibling_data.prop("showServerRequired").is_truthy()
+                })
+                .validate(|args: ValidateArgs| {
+                    if !args.sibling_data.prop("showServerRequired").is_truthy()
+                        || args.value.is_truthy()
+                    {
+                        Validity::Valid
+                    } else {
+                        Validity::from("Server-required value missing")
+                    }
+                }),
         )
         .field(checkbox("showRequiredGroup"))
         .field(
             group("requiredGroup")
-                .admin(FieldAdmin::new().condition(required_group_condition))
+                .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                    args.sibling_data.prop("showRequiredGroup").is_truthy()
+                }))
                 .field(text("text").required()),
         )
-}
-
-// Not ported yet: lexical/collections/Lexical/index.ts:134
-//
-// ({ siblingData }) => Boolean(siblingData?.showServerRequired)
-fn server_required_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/index.ts:134",
-    ))
-}
-
-// Not ported yet: lexical/collections/Lexical/index.ts:136
-//
-// (value, { siblingData }) =>
-// !siblingData?.showServerRequired || Boolean(value) || 'Server-required value missing'
-fn server_required_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/index.ts:136",
-    ))
-}
-
-// Not ported yet: lexical/collections/Lexical/index.ts:147
-//
-// (_, siblingData) => Boolean(siblingData?.showRequiredGroup)
-fn required_group_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 pub fn my_block_with_block_and_label() -> Block {
