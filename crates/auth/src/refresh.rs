@@ -2,7 +2,7 @@ use cargohold_contracts::{
     AfterRefreshArgs, Api, Document, Error, HookOperation, Id, OperationArgs, Refresh,
     RefreshHookArgs, RefreshResult, Req, Result, User, Value, db::FindOne, now_iso,
 };
-use cargohold_hooks::{after_operation, before_operation};
+use cargohold_hooks::{after_operation, before_operation, reject_write_in_validation};
 use http::StatusCode;
 use serde::Deserialize;
 
@@ -185,6 +185,7 @@ pub async fn redeem_refresh_token(
     only_collection: Option<&str>,
     token: &str,
 ) -> Result<Option<Redeemed>> {
+    reject_write_in_validation(req)?;
     let config = &req.cms.config;
     let Some(contents) = read(&config.secret, token) else {
         return Ok(None);

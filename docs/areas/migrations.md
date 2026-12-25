@@ -12,7 +12,24 @@ Changes the tables of an existing database, with migrations or directly in devel
 
 ## State
 
-Nothing yet. The first slice left `crates/db-postgres/src/schema.rs`, which creates missing tables and does not change existing ones.
+`crates/migrate` has step 1:
+
+- `Snapshot::of` writes the wanted tables in drizzle-kit's snapshot format, `Snapshot::from_json` reads the files of an existing app (versions 5 to 7).
+- `changes` compares two snapshots, `sql` writes the statements. Both equal drizzle-kit 0.31.7, except that names and enum values with quotes in them are escaped and types of enum columns are always quoted.
+- Where drizzle-kit asks whether a table, column or type was renamed, the caller answers through `Prompt`. Without one the change is refused.
+- Roles and policies that do not belong to a table are ignored.
+
+Still from the first slice: `crates/db-postgres/src/schema.rs` creates missing tables and does not change existing ones.
+
+Checks against drizzle-kit, after `bun compat/run.ts services`:
+
+```sh
+bun crates/migrate/check/run.ts changes 3000
+bun crates/migrate/check/run.ts configs
+bun crates/migrate/check/run.ts fixture
+```
+
+The first compares random changes, the second the tables of Payload's own test configs (`crates/storage-check` writes them), the third writes the cases that `cargo test -p cargohold-migrate` runs.
 
 ## Work, in this order
 
