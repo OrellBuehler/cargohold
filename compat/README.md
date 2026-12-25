@@ -29,6 +29,8 @@ Every integration test in Payload starts through one helper, `test/__helpers/int
 - Some tests change a plain value of the config, such as `jobs.deleteJobOnComplete`. Those listed in `overlay/server.ts` are sent to `POST /__test/config`.
 - The reset between tests calls `POST /__test/reset`, then runs the suite's seed through the stand-in.
 
+Suites run in parallel, each group with a database of its own. The suites that empty the same storage buckets run one after the other.
+
 An app is named after its config file: `test/fields/config.ts` is `fields`, `test/auth/config.foo.ts` is `auth/config.foo`. A suite whose app is not ported is reported as not run.
 
 A test counts as passed only if it called Cargohold. Tests that pass without a call, such as unit tests of a Payload function, are shown as untouched and cannot be in a pass list. It counts as failed if Cargohold answered "is not implemented yet" to any call during the test, because some tests expect just any error.

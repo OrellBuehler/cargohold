@@ -1,0 +1,103 @@
+trash/int.spec.ts > trash > Access control > should not allow bulk soft-deleting documents when restricted by delete access
+trash/int.spec.ts > trash > Access control > should not allow soft-deleting a document when restricted by delete access
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > bulk operations with differentiated permissions > should NOT allow regular user to bulk permanently delete trashed documents
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > bulk operations with differentiated permissions > should allow admin to bulk permanently delete trashed documents
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > bulk operations with differentiated permissions > should allow regular user to bulk trash documents
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanently deleting documents > should NOT allow regular user to permanently delete a trashed document
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanently deleting documents > should allow admin to permanently delete a trashed document
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow admin to trash (soft-delete) a document
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow regular user to trash (soft-delete) a document
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of all documents including soft-deleted when trash=true
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of non-soft-deleted documents by default (trash=false)
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of only soft-deleted docs with where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > deleteByID query > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > deleteByID query > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > find query > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return all docs including soft-deleted docs in find with trash=true
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return only normal docs when trash=false
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return only soft-deleted docs with trash=true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should find versions where version.deletedAt is null after restore
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > GRAPHQL API > findByID query > should 404 when trying to get a soft-deleted doc without trash=true
+trash/int.spec.ts > trash > GRAPHQL API > findByID query > should return a soft-deleted doc by ID with trash=true
+trash/int.spec.ts > trash > GRAPHQL API > findVersionByID endpoint > should return a soft-deleted document when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > findVersionByID endpoint > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should update a single normal document when trash: false
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should update a single soft-deleted doc when trash=true
+trash/int.spec.ts > trash > LOCAL API > count operation > should return count of only soft-deleted documents when where[deletedAt][exists]=true
+trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of all documents including soft-deleted when trash: true
+trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of non-soft-deleted documents by default (trash: false)
+trash/int.spec.ts > trash > LOCAL API > delete operation > should only perma delete normal docs when trash: false
+trash/int.spec.ts > trash > LOCAL API > delete operation > should perma delete all docs including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > LOCAL API > deleteByID operation > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > LOCAL API > deleteByID operation > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > find > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > LOCAL API > find > should return all docs including soft-deleted docs in find with trash: true
+trash/int.spec.ts > trash > LOCAL API > find > should return only non-soft-deleted docs in find with trash: false
+trash/int.spec.ts > trash > LOCAL API > find > should return only soft-deleted docs in find with trash: true
+trash/int.spec.ts > trash > LOCAL API > findByID operation > should return a soft-deleted document when trash: true
+trash/int.spec.ts > trash > LOCAL API > findByID operation > should throw NotFound error when trying to find a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should include soft-deleted docs when trash: true
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should respect where filters when retrieving distinct values
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should return all unique values for a field (excluding soft-deleted docs by default)
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should return only distinct values from soft-deleted docs when where[deletedAt][exists]=true
+trash/int.spec.ts > trash > LOCAL API > findVersionByID operation > should return a soft-deleted version document when trash: true
+trash/int.spec.ts > trash > LOCAL API > findVersionByID operation > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should find versions where version.deletedAt is null after restore
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > LOCAL API > restoreVersion operation > should restore a version saved while the document was trashed after the document is restored
+trash/int.spec.ts > trash > LOCAL API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > LOCAL API > should preserve localized field data when bulk trashing draft documents
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should NOT allow restoring trashed drafts with empty required fields as published
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should allow restoring trashed drafts with empty required fields as draft
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should allow trashing a draft with an omitted incomplete rich text field
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should allow trashing documents with empty required fields (draft scenario)
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should validate submitted fields when trashing a document
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should validate submitted fields when updating a trashed document
+trash/int.spec.ts > trash > LOCAL API > update operation > should only update soft-deleted documents when trash: true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > LOCAL API > update operation > should update all documents including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > LOCAL API > update operation > should update only normal document when trash: false
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should update a single normal document when trash: false
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should update a single soft-deleted document when trash: true
+trash/int.spec.ts > trash > REST API > count endpoint > should return count of all docs including soft-deleted when trash=true
+trash/int.spec.ts > trash > REST API > count endpoint > should return count of non-soft-deleted docs by default (trash=false)
+trash/int.spec.ts > trash > REST API > count endpoint > should return count of only soft-deleted docs with trash=true & where[deletedAt][exists]=true
+trash/int.spec.ts > trash > REST API > delete endpoint > should only perma delete normal docs when trash: false
+trash/int.spec.ts > trash > REST API > delete endpoint > should perma delete all docs including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > REST API > deleteByID endpoint > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > REST API > deleteByID endpoint > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > REST API > find endpoint > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > REST API > find endpoint > should return all docs including soft-deleted docs in find with trash=true
+trash/int.spec.ts > trash > REST API > find endpoint > should return only normal docs when trash=false
+trash/int.spec.ts > trash > REST API > find endpoint > should return only soft-deleted docs with trash=true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > REST API > find versions endpoint > should find versions where version.deletedAt is null after restore via REST
+trash/int.spec.ts > trash > REST API > find versions endpoint > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > REST API > find versions endpoint > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > REST API > find versions endpoint > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > REST API > findByID endpoint > should 404 when trying to get a soft-deleted doc without trash=true
+trash/int.spec.ts > trash > REST API > findByID endpoint > should return a soft-deleted doc by ID with trash=true
+trash/int.spec.ts > trash > REST API > findVersionByID endpoint > should return a soft-deleted version document when trash: true
+trash/int.spec.ts > trash > REST API > findVersionByID endpoint > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > REST API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > REST API > update endpoint > should only update soft-deleted documents when trash: true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > REST API > update endpoint > should update all documents including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > REST API > update endpoint > should update only normal document when trash: false
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should update a single normal document when trash: false
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should update a single soft-deleted doc when trash=true
+trash/int.spec.ts > trash > Relationship population > should include trashed documents in relationship when depth=0
+trash/int.spec.ts > trash > Relationship population > should not include trashed document IDs in hasMany relationship population
+trash/int.spec.ts > trash > Relationship population > should populate a non-trashed document in a single relationship
+trash/int.spec.ts > trash > Relationship population > should return null for a trashed document in a single relationship
+trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document created over REST whose relationship points at a trashed document
+trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document whose required relationship points at a trashed document

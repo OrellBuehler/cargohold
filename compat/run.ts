@@ -171,7 +171,7 @@ const reference = async () => {
     for (const [suite, ids] of Map.groupBy(expected, suiteOf)) {
       await writeReference(database, suite, ids)
     }
-    const skipped = [...results.tests.values()].filter(({ state }) => ['skipped', 'todo'].includes(state))
+    const skipped = [...results.tests.values()].filter(({ state }) => ['pending', 'skipped', 'todo'].includes(state))
     await writeSkipped(database, new Set(all.map(suiteOf)), skipped.map(({ id }) => id))
     await writeTimings(results.durations)
   } else {

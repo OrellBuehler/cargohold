@@ -1,0 +1,150 @@
+collections-rest/bulk-delete-rollback.int.spec.ts > Collections REST - bulk delete rollback > should roll back when the batched deleteMany fails
+collections-rest/find-by-id-req.int.spec.ts > Collections REST - findByID request > should pass the incoming request to the database adapter
+collections-rest/find-one.int.spec.ts > Local API - findOne > should apply field-level read access when overrideAccess is false
+collections-rest/find-one.int.spec.ts > Local API - findOne > should query the database with limit 1 and pagination disabled
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return null when no document matches
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return only selected fields
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return the first document matching the where query in sort order
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return the latest draft when draft is true
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should return null instead of throwing when disableErrors is true
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should return the document when exactly one matches
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should throw when more than one document matches
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk delete
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk update
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk update with limit
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a bad query
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a bad relationship query
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a read restricted field query
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should return formatted errors for bulk deletes
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should return formatted errors for bulk updates
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should use the configured bulk delete strategy
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should allow querying by in
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should find
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should update
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should find
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should query - equals
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should query - like
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should update
+collections-rest/int.spec.ts > collections-rest > CRUD > can handle REST API requests with over 1mb of multipart/form-data
+collections-rest/int.spec.ts > collections-rest > CRUD > should accept supported numeric and relationship update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should accept valid array update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should accept valid blocks update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should count
+collections-rest/int.spec.ts > collections-rest > CRUD > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > should delete
+collections-rest/int.spec.ts > collections-rest > CRUD > should find
+collections-rest/int.spec.ts > collections-rest > CRUD > should find where id
+collections-rest/int.spec.ts > collections-rest > CRUD > should find with pagination false
+collections-rest/int.spec.ts > collections-rest > CRUD > should include metadata
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid array update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid blocks update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid hooked polymorphic relationship object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid number object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid polymorphic relationship object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid polymorphic relationship value types draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid relationship object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should return 400 when request body contains malformed JSON
+collections-rest/int.spec.ts > collections-rest > CRUD > should update existing
+collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom collection endpoints
+collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom root endpoints
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should normalize legacy field errors while preferring canonical paths
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should parse a general API failure without inventing field errors
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should preserve document error metadata without treating an invalid field alias as a path
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should preserve mixed error metadata and repeated localized paths
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should retain incomplete nested records without accepting malformed field metadata
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should retain serialized validation details alongside their summary
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":[]}
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":null,"message":42}
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":{},"message":"Body message"}
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {}
+collections-rest/int.spec.ts > collections-rest > Error Handler > should execute afterError hook on collection level and modify result
+collections-rest/int.spec.ts > collections-rest > Error Handler > should execute afterError hook on root level and modify result/status
+collections-rest/int.spec.ts > collections-rest > Error Handler > should return the minimum allowed information about internal errors
+collections-rest/int.spec.ts > collections-rest > Local > findByID should throw NotFound if the doc was not found, if disableErrors: true then return null
+collections-rest/int.spec.ts > collections-rest > Querying > Edge cases > should not error when attempting to sort on a field that does not exist
+collections-rest/int.spec.ts > collections-rest > Querying > Edge cases > should query a localized field without localization configured
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > and
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > can query deeply nested fields within rows, tabs, collapsibles
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > equals
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > exists - false
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > exists - true
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > in
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > in (relationships)
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > intersects > should not return a document with the point not intersecting a smaller polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > intersects > should return a document with the point intersecting the polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - cyrillic characters
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - cyrillic characters in multiple words
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - id should not crash
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - partial word match
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - !
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - "
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - #
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - $
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - %
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - &
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - (
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - )
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ) #2
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - *
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - +
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - + #2
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ,
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - -
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - .
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - /
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - :
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ;
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - <
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - >
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ?
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - @
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - [
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ]
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ^
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - _
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - {
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - |
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - }
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - } #2
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ~
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should not return a point far away
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should omit maxDistance and not return a document because exceeds minDistance
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should omit maxDistance and return a document from minDistance
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should return a document near a point
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should sort find results by nearest distance
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should use true geodetic meters at high latitudes
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_equals
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_in
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_in (relationships)
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > greater_than
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > greater_than_equal
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > less_than
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > less_than_equal
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > or
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > or - 1 result
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > limit > should query a limited set of docs
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > limit > should query all docs when limit=0
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > should paginate with where query
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > should paginate with where query on relationships
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects arrays containing object values
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for contains
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for like
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for not_like
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > within > should not return a document with the point outside a smaller polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > within > should return a document with the point inside the polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by id
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by property value
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > should count query by property value
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > should query LIKE by ID
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > relationTo multi > nested by id
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > relationTo multi hasMany > nested by id
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > should query nested relationship - hasMany
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > should query relationships by not_equals
+collections-rest/int.spec.ts > collections-rest > should disable bulk delete for the collection with disableBulkDelete: true
+collections-rest/int.spec.ts > collections-rest > should disable bulk edit for the collection with disableBulkEdit: true
+collections-rest/int.spec.ts > collections-rest > should not mount auth endpoints for collection without auth
+collections-rest/int.spec.ts > collections-rest > should not mount upload endpoints for collection without auth
+collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response

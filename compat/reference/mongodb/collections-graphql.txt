@@ -1,0 +1,50 @@
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should commit or rollback multiple mutations independently
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should count
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should create
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should create using graphql variables
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should delete
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should find
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should have access to headers in resolver
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should not fail with sort as empty string
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should read
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should read using multiple queries
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should retain payload api
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should sort by multiple fields
+collections-graphql/int.spec.ts > collections-graphql > CRUD > should update existing
+collections-graphql/int.spec.ts > collections-graphql > Error Handler > should return have an array of errors when failing multiple mutations
+collections-graphql/int.spec.ts > collections-graphql > Error Handler > should return have an array of errors when failing to pass validation
+collections-graphql/int.spec.ts > collections-graphql > Error Handler > should return have an array of errors when making a bad request
+collections-graphql/int.spec.ts > collections-graphql > Error Handler > should return the minimum allowed information about internal errors
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > and
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > can query deeply nested fields within rows, tabs, collapsibles
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > contains
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > equals
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > exists - false
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > exists - true
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > intersects > should not return a document with the point not intersecting a smaller polygon
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > intersects > should return a document with the point intersecting the polygon
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > like
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > near > should not return a point far away
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > near > should return a document near a point
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > near > should sort find results by nearest distance
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > not_equals
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > numbers > greater_than
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > numbers > greater_than_equal
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > numbers > less_than
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > numbers > less_than_equal
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > or
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > or - 1 result
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > within > should not return a document with the point outside the polygon
+collections-graphql/int.spec.ts > collections-graphql > Querying > Operators > within > should return a document with the point inside the polygon
+collections-graphql/int.spec.ts > collections-graphql > Querying > nested has-many relationship queries > should query a nested has-many relationship through GraphQL
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should query a document with a deleted relationship
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should query a document with a deleted relationship hasMany
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should query on relationships with custom IDs
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should query on relationships with custom IDs - count
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should query relationships with locale
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should still query hasMany relationships when some document was deleted
+collections-graphql/int.spec.ts > collections-graphql > Querying > relationships > should still query hasMany relationships when user doesnt have access to some document
+collections-graphql/int.spec.ts > collections-graphql > select projection > should keep concurrent root field selections separate
+collections-graphql/int.spec.ts > collections-graphql > select projection > should keep the sub-selection for an aliased relationship
+collections-graphql/int.spec.ts > collections-graphql > should query correctly with draft argument
+collections-graphql/int.spec.ts > collections-graphql > should query upload enabled docs

@@ -1,0 +1,103 @@
+plugin-cloud-storage/int.compositePrefixes.int.spec.ts > @payloadcms/plugin-cloud-storage (composite prefixes) > S3 composite prefixes > S3 > can upload with composite prefixes (collection + doc prefix)
+plugin-cloud-storage/int.compositePrefixes.int.spec.ts > @payloadcms/plugin-cloud-storage (composite prefixes) > S3 composite prefixes > S3 > can upload with composite prefixes (collection prefix only)
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > fallback to DB lookup > should return empty string when there is no upload reference or DB match
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > fallback to DB lookup > should return prefix from DB when doc has a prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should handle deeply nested invalid segments
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should normalize backslash separators in the prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should return a valid prefix unchanged
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should return empty string for a prefix of only invalid segments
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should strip control characters from the prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should strip dot segments from the prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should strip invalid segments from the prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > getFilePrefix > upload reference prefix sanitization > should strip leading slashes from the prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should automatically persist metadata returned by custom adapters
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should keep overwritten files when update only selects id
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should persist metadata on update operations
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should preserve cleanup coordinates after a metadata-only update
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should preserve cleanup metadata across a metadata override attempt and replacement
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should upload the original and image sizes when create only selects id
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > supports upload instructions when the adapter does not
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should reject R2 uploads with custom access without create or update access
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should reject R2 uploads with default access without create or update access
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should reject anonymous R2 uploads with custom access even when create access allows them
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should reject anonymous R2 uploads with default access even when create access allows them
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should still enforce custom R2 client upload access
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should upload R2 file bytes with only create access
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > R2 > should upload R2 file bytes with only update access
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > Reupload with overwriteExistingFiles > should preserve size variants in S3 when reupload reuses the same filename
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > User afterChange hook propagation > should skip a second update when an adapter only echoes upload data
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > User afterChange hook propagation > should surface user afterChange errors during reupload and preserve the previous file in S3
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > disabled plugin > inserts the prefix field by default even when the plugin is disabled
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > can upload
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > can upload with prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should handle collections without imageSizes correctly
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should not upload to S3 when mimeType validation fails
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should retain the first S3 object after a versioned replacement
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should reuse the original S3 object across edits without a new upload
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should serve and restore historical S3 bytes
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should store correct URLs for sized images
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should upload to S3 when mimeType validation passes
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should use custom generateFileURL even without disablePayloadAccessControl
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should use custom generateFileURL in beforeChange when disablePayloadAccessControl is true
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should normalize backslash separators in the filename
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should preserve unicode filenames
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should reject empty filenames
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should reject standalone dot filenames
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should return a simple filename unchanged
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should return only the base name from a path
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should strip control characters
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > sanitizeFilename > should treat percent-encoded strings as literal filenames
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should apply read access to original=true requests
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should clean up the outgoing unversioned file after replacement
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should compensate a staged unversioned upload when the document write fails
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should copy an unversioned rename when the database has no transactions
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should crop again from the original when the main file shares its filename
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should delete a cloud object after its last version is pruned
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should delete an unversioned cloud file after removing it from the document
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should give identical transformed uploads different original filenames
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should give repeated writes with the same filename distinct objects
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep a direct public URL on the retained original after crop reset
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep authorized public provider URLs direct across history and restore
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep published bytes when saving a draft replacement
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the filename when a cloud upload is cropped on update
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the stored object folder in regenerated provider URLs
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the stored object folder in selected provider URLs
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the uploaded filename for both files when a cloud file is replaced with a crop
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should log failed cleanup without masking a nontransactional delete hook error
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should not treat a custom legacy URL as an owned cloud object
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should pass the saved document when deleting a legacy cloud upload
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve a verified legacy cloud file in version history on replacement
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve cloud files when an SDK precondition error rejects rename
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve outer cloud metadata through a nested create
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve outer cloud metadata through a nested update
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve the cloud guard after a nested failed create
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve the cloud guard after a nested failed update
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve the cloud guard after a nested local create
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should read and replace a legacy cloud file through verified storage state
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should read and restore an untouched legacy cloud version
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should recognise a legacy direct file after its URL signature changes
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should regenerate provider URLs on every read
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should reject a cloud destination collision without changing either object
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should reject rename when the configured adapter lacks safe copy
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should remove an unversioned cloud crop after resetting to the original
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should remove staged cloud bytes when an upload fails
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should rename a cloud upload by copying its bytes and retaining its history
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should request the original when only the original url is selected
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should reset a cloud crop to the retained original without another upload
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should restore a prior cloud object into a new current key
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain a cloud object referenced by an untouched legacy current
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain a cloud object referenced by an untouched legacy version
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain all cloud sources when a later rename destination is occupied
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain exact cloud references across documents and non-latest versions
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain the current cloud file when a document write fails without a transaction
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain the original cloud object when resetting a crop and moving the focal point
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain the original object and earlier bytes across a replacement
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain the saved cloud file when a hook fails without a transaction
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain the source when a cloud rename copy fails
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should save the provider filename for a image/png upload reference without a receipt
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should save the provider filename for a text/plain upload reference without a receipt
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should serve the main file by default and the original with original=true
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should serve the main file when original is not true
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should still serve a beta cloud document whose original is named -original
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should store an unversioned upload as one managed original
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should store the original in its own folder when a new cloud upload is cropped

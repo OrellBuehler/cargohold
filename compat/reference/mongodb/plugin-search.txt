@@ -1,0 +1,24 @@
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should filter locales when skipSync excludes them
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should index all locales when skipSync allows all locales
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should index all locales when syncEnglishOnly is false
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should sync a published document to both indexes in en
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should sync a published document to both indexes in es
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should update the existing document in both indexes
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should add a search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should clear the proper search document when having the same doc.value but different doc.relationTo
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should clear the search document when the original document is deleted
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should delete existing search indexes before reindexing
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should exclude drafts from reindexing by default
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should index locale-specific data for all locales when reindexing multiple collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not delete a search doc if a published item has a new draft but remains published
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not inject authorship fields into the internal search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not sync drafts pages to the search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should reindex all configured locales
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should reindex whole collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should report correct aggregate counts when reindexing multiple collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should respond with 400 when invalid collection args passed to reindex
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should respond with 401 when invalid permissions on user before reindex
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync changes made to an existing search document
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync localized data
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync published pages to the search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync trashed documents correctly with search plugin

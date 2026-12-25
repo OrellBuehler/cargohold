@@ -93,15 +93,29 @@ const portedApps = async () => {
   return new Set<string>(await $`${binary} --list`.json())
 }
 
+const usesSharedBuckets = (suite: string) =>
+  ['plugin-cloud-storage', 'plugin-import-export'].includes(suite) || suite.startsWith('storage-')
+
+const groupOf = (file: string) => (usesSharedBuckets(suiteOf(file)) ? 'storage' : suiteOf(file))
+
 export const split = async (files: string[], jobs: number) => {
   const timings = await readTimings()
-  const suites = Map.groupBy(files, suiteOf)
+  const groups = Map.groupBy(files, groupOf)
+  const costs = new Map(
+    [...groups].map(([group, members]) => [
+      group,
+      [...new Set(members.map(suiteOf))].reduce(
+        (sum, suite) =>
+          sum + (timings[suite] ?? 10 * members.filter((file) => suiteOf(file) === suite).length),
+        0,
+      ),
+    ]),
+  )
   const parts = Array.from({ length: jobs }, () => ({ files: [] as string[], seconds: 0 }))
-  const cost = (suite: string) => timings[suite] ?? 10 * suites.get(suite)!.length
-  for (const suite of [...suites.keys()].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
+  for (const [group, cost] of [...costs].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
     const part = parts.reduce((least, next) => (next.seconds < least.seconds ? next : least))
-    part.files.push(...suites.get(suite)!)
-    part.seconds += cost(suite)
+    part.files.push(...groups.get(group)!)
+    part.seconds += cost
   }
   return parts.map((part) => part.files)
 }
