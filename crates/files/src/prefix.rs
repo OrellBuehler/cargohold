@@ -1,3 +1,4 @@
+use cargohold_contracts::Value;
 use percent_encoding::percent_decode_str;
 
 fn is_encoded(text: &str) -> bool {
@@ -38,6 +39,12 @@ pub fn join(parts: &[&str]) -> String {
         .filter(|part| !part.is_empty())
         .collect();
     parts.join("/")
+}
+
+pub(crate) fn is_supplied(value: Option<&Value>, stored: Option<&Value>) -> bool {
+    let stored = stored.and_then(Value::as_str).unwrap_or_default();
+    let value = value.and_then(Value::as_str);
+    value.is_some_and(|value| value != stored)
 }
 
 #[cfg(test)]

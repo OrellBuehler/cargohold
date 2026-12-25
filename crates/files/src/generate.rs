@@ -20,6 +20,7 @@ use crate::{
     provider::{Downloads, ProviderUpload, RangedSource},
     received::{can_read_by_ranges, waits_for_check},
     run::{Runner, with_transforms},
+    serve::{Request, Served},
     source::source_of,
     state::{Checked, changed_keys},
     stored::is_built_on_request,
@@ -293,6 +294,9 @@ pub async fn generate(args: Generate<'_>) -> Result<Generated> {
         }
         file = match origin {
             Origin::External(external) => Some(read_external(req, upload, external).await?),
+            _ if origin.original().is_some() && upload.file_store.is_some() => {
+                Some(read_remote(req, collection, upload, current, stored_type).await?)
+            }
             origin => {
                 let from = origin.original().unwrap_or(current);
                 read_stored(req, upload, from, stored_type).await?
@@ -453,6 +457,49 @@ async fn read_external(req: &Req, upload: &Upload, file: &ExternalFile) -> Resul
     check_policy(upload, found.url.as_str(), false)?;
     let file = download(req, upload, file).await;
     file.map_err(|cause| Error::file_retrieval(&req.i18n, Some(&cause.message)))
+}
+
+async fn read_remote(
+    req: &Req,
+    collection: &Arc<SanitizedCollection>,
+    upload: &Upload,
+    doc: &Document,
+    mime_type: &str,
+) -> Result<File> {
+    let filename = doc.at("original.filename").and_then(Value::as_str);
+    let filename = filename.unwrap_or_default();
+    if filename.contains("../") || filename.contains("..\\") {
+        return Err(Error::forbidden(&req.i18n));
+    }
+    let read = async {
+        let request = Request {
+            filename: filename.into(),
+            prefix: None,
+            is_original: true,
+            collection: collection.clone(),
+            req: req.clone(),
+        };
+        let served = Served {
+            is_source: true,
+            ..request.served(Some(doc))
+        };
+        let response = request.respond(upload, served).await?;
+        if !response.status().is_success() {
+            return Err(Error::internal(format!(
+                "Unable to read retained original {filename}"
+            )));
+        }
+        response.into_body().collect(usize::MAX).await
+    };
+    let data = read.await;
+    let data = data.map_err(|cause| Error::file_retrieval(&req.i18n, Some(&cause.message)))?;
+    Ok(File {
+        name: filename.into(),
+        mimetype: mime_type.into(),
+        size: data.len() as u64,
+        data,
+        ..File::default()
+    })
 }
 
 async fn read_stored(
