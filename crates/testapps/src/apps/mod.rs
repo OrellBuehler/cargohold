@@ -18,6 +18,7 @@ mod bulk_edit;
 mod cli;
 mod collections_graphql;
 mod collections_rest;
+mod community;
 mod compound_index_require_exists;
 mod config;
 mod custom_graphql;
@@ -44,6 +45,7 @@ mod graphql_schema_gen;
 mod group_by;
 mod helpers;
 mod hierarchy;
+mod hmr;
 mod hooks;
 mod i18n;
 mod joins;
@@ -60,6 +62,7 @@ mod login_with_username;
 mod migrations_cli;
 mod mongodb_schema_build_cache;
 mod nested_fields;
+mod payload_cloud;
 mod plugin_cloud_storage;
 mod plugin_ecommerce;
 mod plugin_form_builder;
@@ -103,6 +106,7 @@ use cargohold::Config;
 pub type App = fn(Config) -> Config;
 
 pub const APPS: &[(&str, App)] = &[
+    ("_community", community::config::config),
     ("a11y", a11y::config::config),
     ("access-control", access_control::config::config),
     (
@@ -202,6 +206,7 @@ pub const APPS: &[(&str, App)] = &[
         "hierarchy/automatic-contents.config",
         hierarchy::automatic_contents_config::config,
     ),
+    ("hmr", hmr::config::config),
     ("hooks", hooks::config::config),
     ("i18n", i18n::config::config),
     ("joins", joins::config::config),
@@ -238,6 +243,7 @@ pub const APPS: &[(&str, App)] = &[
         mongodb_schema_build_cache::config::config,
     ),
     ("nested-fields", nested_fields::config::config),
+    ("payload-cloud", payload_cloud::config::config),
     ("plugin-cloud-storage", plugin_cloud_storage::config::config),
     (
         "plugin-cloud-storage/config.compositePrefixes",

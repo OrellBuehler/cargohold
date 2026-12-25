@@ -4,20 +4,20 @@ Written by `cargohold-port`, do not edit.
 
 | | Converted |
 | --- | --- |
-| Apps | 136 |
-| Collections | 988 |
-| Globals | 124 |
+| Apps | 139 |
+| Collections | 993 |
+| Globals | 125 |
 | Blocks | 314 |
-| Fields | 5418 |
-| Endpoints | 34 |
-| Functions | 722 of 1369 |
+| Fields | 5423 |
+| Endpoints | 35 |
+| Functions | 729 of 1377 |
 
 ## Left to do
 
 - 2 times: has an unknown form
-- 171 times: has no counterpart yet
-- 56 times: is not ported
-- 647 times: needs to be written by hand
+- 176 times: has no counterpart yet
+- 57 times: is not ported
+- 648 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -259,6 +259,15 @@ Written by `cargohold-port`, do not edit.
 - `graphQL.queries` has no counterpart yet, `collections-graphql/config.ts:414`
 - `payload_api_after_read` needs to be written by hand, `collections-graphql/config.ts:319`
 - `payload_api_test_twos_payload_api_after_read` needs to be written by hand, `collections-graphql/config.ts:335`
+
+### community/collections/posts
+
+- `content: editor (lexicalEditor)` has no counterpart yet, `_community/collections/Posts/index.ts:20`
+
+### community/config
+
+- `editor (lexicalEditor)` has no counterpart yet, `_community/config.ts:25`
+- `upload.transformers` has no counterpart yet, `_community/config.ts:34`
 
 ### config
 
@@ -608,6 +617,11 @@ Written by `cargohold-port`, do not edit.
 ### hierarchy/config
 
 - `folders_delete_access` needs to be written by hand, `hierarchy/config.ts:200`
+
+### hmr/config
+
+- `get_config_marker_handler` needs to be written by hand, `hmr/config.ts:22`
+- `hooks.afterHotReload` has no counterpart yet, `hmr/config.ts:32`
 
 ### hooks/collections/after_operation
 
@@ -1064,6 +1078,11 @@ Written by `cargohold-port`, do not edit.
 ### locked_documents/collections/users
 
 - `users_read_access` needs to be written by hand, `locked-documents/collections/Users/index.ts:12`
+
+### payload_cloud/config
+
+- `plugins (payloadCloudPlugin)` is not ported, `payload-cloud/config.ts:30`
+- `upload.transformers` has no counterpart yet, `payload-cloud/config.ts:36`
 
 ### plugin_cloud_storage/collections/media
 
