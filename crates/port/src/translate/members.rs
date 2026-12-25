@@ -1,0 +1,311 @@
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    Constant,
+    Undefined,
+    Bool,
+    Context,
+    Data,
+    Document,
+    Enumeration(&'static str, bool),
+    Fields(&'static [Member]),
+    Flag,
+    Header,
+    Headers,
+    I18n,
+    Item,
+    Json,
+    Number,
+    Object,
+    Optional,
+    Owned,
+    Request,
+    Scalar,
+    Text,
+    Translate,
+    Unknown(&'static str),
+}
+
+pub type Member = (&'static str, &'static str, Kind);
+
+use Kind::{
+    Bool, Context, Document, Enumeration, Fields, Flag, Headers, I18n, Object, Optional, Owned,
+    Request, Scalar, Text, Translate,
+};
+
+pub const REQUEST: &[Member] = &[
+    ("context", ".context", Context),
+    ("data", ".data", Optional),
+    ("file", ".file", Flag),
+    ("headers", ".headers", Headers),
+    ("i18n", ".i18n", I18n),
+    ("locale", ".locale", Scalar),
+    ("method", ".method.as_str()", Text),
+    ("operation", ".operation", Enumeration("Operation", true)),
+    ("payloadAPI", ".api", Enumeration("Api", false)),
+    ("query", ".query", Object),
+    ("routeParams", ".route_params", Object),
+    ("t", ".i18n", Translate),
+    ("transactionID", ".transaction", Flag),
+    ("user", ".user", Optional),
+];
+
+pub const VARIANTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "Api",
+        &[("GraphQL", "GraphQL"), ("REST", "Rest"), ("local", "Local")],
+    ),
+    (
+        "Operation",
+        &[
+            ("create", "Create"),
+            ("delete", "Delete"),
+            ("read", "Read"),
+            ("update", "Update"),
+            ("validate", "Validate"),
+        ],
+    ),
+    (
+        "FieldOperation",
+        &[
+            ("create", "Create"),
+            ("read", "Read"),
+            ("update", "Update"),
+            ("validate", "Validate"),
+        ],
+    ),
+    (
+        "ValidateEvent",
+        &[("onChange", "Change"), ("submit", "Submit")],
+    ),
+];
+
+const REQ: Member = ("req", ".req", Request);
+const CONTEXT: Member = ("context", ".req.context", Context);
+const USER: Member = ("user", ".req.user", Optional);
+const DRAFT: Member = ("draft", ".draft", Bool);
+const OVERRIDE_ACCESS: Member = ("overrideAccess", ".override_access", Bool);
+const OPERATION: Member = ("operation", ".operation", Enumeration("Operation", false));
+const FIELD_OPERATION: Member = (
+    "operation",
+    ".operation",
+    Enumeration("FieldOperation", true),
+);
+const ID: Member = ("id", ".id", Scalar);
+const DATA: Member = ("data", ".data", Object);
+const OWN_DATA: Member = ("data", ".data", Document);
+const DOC: Member = ("doc", ".doc", Document);
+const SIBLING_DATA: Member = ("siblingData", ".sibling_data", Object);
+const BLOCK_DATA: Member = ("blockData", ".block_data", Optional);
+const ORIGINAL_DOC: Member = ("originalDoc", ".original_doc", Optional);
+const PREVIOUS_DOC: Member = ("previousDoc", ".previous_doc", Optional);
+const FIND_MANY: Member = ("findMany", ".find_many", Bool);
+const SLUG: Member = ("slug", ".slug", Text);
+
+const BEFORE_CHANGE: &[Member] = &[
+    REQ,
+    CONTEXT,
+    OWN_DATA,
+    ORIGINAL_DOC,
+    OPERATION,
+    DRAFT,
+    OVERRIDE_ACCESS,
+];
+const AFTER_CHANGE: &[Member] = &[
+    REQ,
+    CONTEXT,
+    DOC,
+    DATA,
+    PREVIOUS_DOC,
+    OPERATION,
+    DRAFT,
+    OVERRIDE_ACCESS,
+];
+const READ: &[Member] = &[REQ, CONTEXT, DOC, FIND_MANY, OVERRIDE_ACCESS];
+
+const URL: &[Member] = &[
+    REQ,
+    ("data", ".data", Object),
+    ("doc", ".data", Object),
+    ("frontendURL", ".frontend_url", Scalar),
+    ("locale", ".req.locale", Scalar),
+    ("token", ".token", Scalar),
+];
+
+pub struct Parameters {
+    pub name: &'static str,
+    pub places: &'static [(&'static str, Kind)],
+}
+
+const fn table(places: &'static [(&'static str, Kind)]) -> Parameters {
+    Parameters {
+        name: "args",
+        places,
+    }
+}
+
+pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Parameters> {
+    Some(match args {
+        "AccessArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                CONTEXT,
+                SLUG,
+                ID,
+                ("data", ".data", Optional),
+                ("isReadingStaticFile", ".is_reading_static_file", Bool),
+            ]),
+        )]),
+        "AdminAccessArgs" => table(&[("", Fields(&[REQ, SLUG]))]),
+        "AfterChangeArgs" | "GlobalAfterChangeArgs" => table(&[("", Fields(AFTER_CHANGE))]),
+        "AfterDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, ID, DOC]))]),
+        "AfterErrorArgs" | "AfterLogoutArgs" | "AfterMeArgs" | "AfterRefreshArgs" => {
+            table(&[("", Fields(&[REQ, CONTEXT]))])
+        }
+        "AfterForgotPasswordArgs" => table(&[("", Fields(&[REQ, CONTEXT]))]),
+        "BaseFilterArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("limit", ".limit", Kind::Number),
+                ("page", ".page", Kind::Number),
+                ("sort", ".sort", Scalar),
+            ]),
+        )]),
+        "BeforeChangeArgs" | "BeforeValidateArgs" | "GlobalBeforeValidateArgs" => {
+            table(&[("", Fields(BEFORE_CHANGE))])
+        }
+        "BeforeDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, ID, OVERRIDE_ACCESS]))]),
+        "ConcurrencyArgs" => table(&[(
+            "",
+            Fields(&[("input", ".input", Object), ("queue", ".queue", Text)]),
+        )]),
+        "ConditionArgs" => table(&[
+            (".data", Object),
+            (".sibling_data", Object),
+            (
+                "",
+                Fields(&[
+                    BLOCK_DATA,
+                    FIELD_OPERATION_ALWAYS,
+                    ("path", ".path", Kind::Unknown("path")),
+                    ("user", ".user", Optional),
+                ]),
+            ),
+        ]),
+        "DefaultValueArgs" => {
+            table(&[("", Fields(&[REQ, USER, ("locale", ".req.locale", Scalar)]))])
+        }
+        "Document" => Parameters {
+            name: "doc",
+            places: &[("", Fields(&[("doc", "", Object)]))],
+        },
+        "FieldAccessArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ID,
+                ("data", ".data", Optional),
+                ("doc", ".doc", Optional),
+                ("siblingData", ".sibling_data", Optional),
+                BLOCK_DATA,
+            ]),
+        )]),
+        "FieldHookArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                CONTEXT,
+                ("value", ".value", Owned),
+                ("data", ".data", Optional),
+                SIBLING_DATA,
+                BLOCK_DATA,
+                ORIGINAL_DOC,
+                PREVIOUS_DOC,
+                ("previousSiblingDoc", ".previous_sibling_doc", Optional),
+                ("previousValue", ".previous_value", Owned),
+                FIELD_OPERATION,
+                DRAFT,
+                FIND_MANY,
+                OVERRIDE_ACCESS,
+                ("showHiddenFields", ".show_hidden_fields", Bool),
+                ("currentDepth", ".current_depth", Scalar),
+                ("depth", ".depth", Scalar),
+            ]),
+        )]),
+        "FilterOptionsArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                USER,
+                ID,
+                DATA,
+                SIBLING_DATA,
+                BLOCK_DATA,
+                ("relationTo", ".relation_to", Scalar),
+            ]),
+        )]),
+        "GlobalReadHookArgs" | "ReadHookArgs" => table(&[("", Fields(READ))]),
+        "HeaderMap" if is_positional => Parameters {
+            name: "headers",
+            places: &[("", Headers)],
+        },
+        "HeaderMap" => Parameters {
+            name: "headers",
+            places: &[("", Fields(&[("headers", "", Headers)]))],
+        },
+        "HiddenArgs" => table(&[("", Fields(&[("user", ".user", Optional)]))]),
+        "I18n" => Parameters {
+            name: "i18n",
+            places: &[("", Fields(&[("i18n", "", I18n), ("t", "", Translate)]))],
+        },
+        "LoginHookArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                CONTEXT,
+                ("user", ".user", Document),
+                ("token", ".token", Scalar),
+            ]),
+        )]),
+        "Req" if output != "Response" => Parameters {
+            name: "req",
+            places: &[("", Fields(&[("req", "", Request)]))],
+        },
+        "Req" => Parameters {
+            name: "req",
+            places: &[("", Request)],
+        },
+        "SlugifyArgs" => table(&[(
+            "",
+            Fields(&[REQ, DATA, ("valueToSlugify", ".value_to_slugify", Owned)]),
+        )]),
+        "UrlArgs" if is_positional => table(&[(".data", Object), ("", Fields(URL))]),
+        "UrlArgs" => table(&[("", Fields(URL))]),
+        "ValidateArgs" => table(&[
+            (".value", Owned),
+            (
+                "",
+                Fields(&[
+                    REQ,
+                    ID,
+                    DATA,
+                    SIBLING_DATA,
+                    BLOCK_DATA,
+                    FIELD_OPERATION,
+                    ("event", ".event", Enumeration("ValidateEvent", true)),
+                    ("overrideAccess", ".override_access", Bool),
+                    ("previousValue", ".previous_value", Owned),
+                    ("preferences", ".preferences", Optional),
+                ]),
+            ),
+        ]),
+        _ => return None,
+    })
+}
+
+const FIELD_OPERATION_ALWAYS: Member = (
+    "operation",
+    ".operation",
+    Enumeration("FieldOperation", false),
+);

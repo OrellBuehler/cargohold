@@ -4,7 +4,7 @@ use cargohold_contracts::db::{DbContext, PushSchema};
 
 pub use cargohold_app::sanitize;
 pub use cargohold_contracts::*;
-pub use cargohold_db_postgres::{Postgres, postgres};
+pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
 pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_js as js;
 pub use cargohold_local_api::{AuthResult, LocalApi};
@@ -49,6 +49,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
         operations: Operations {
             read: Arc::new(cargohold_ops_read::Reads),
             write: Arc::new(cargohold_ops_write::Writes),
+            versions: Arc::new(cargohold_versions::Versions),
             globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_hooks::Fields),

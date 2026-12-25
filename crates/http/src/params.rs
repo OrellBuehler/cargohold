@@ -1,4 +1,5 @@
 use cargohold_contracts::{Document, Error, Result, Value, js_number};
+use cargohold_fields::js::{is_number, to_number};
 use http::StatusCode;
 use serde::de::DeserializeOwned;
 
@@ -25,6 +26,23 @@ pub fn pick<T: DeserializeOwned>(query: &Document, names: &[&str], fixed: Docume
     }
     picked.extend(fixed);
     Ok(serde_json::from_value(picked.into())?)
+}
+
+pub(crate) fn pick_for_collection<T: DeserializeOwned>(
+    query: &Document,
+    names: &[&str],
+    fixed: Document,
+) -> Result<T> {
+    let mut query = query.clone();
+    for name in ["depth", "limit"] {
+        if let Some(value) = query.get_mut(name)
+            && !value.is_null()
+            && !is_number(value)
+        {
+            *value = 0.into();
+        }
+    }
+    pick(&query, names, fixed)
 }
 
 fn parse(name: &str, value: Value) -> Result<Option<Value>> {
@@ -68,12 +86,8 @@ fn flag(value: &Value) -> Option<bool> {
 }
 
 fn number(value: &Value) -> Option<Value> {
-    match value {
-        Value::String(text) => text.trim().parse().ok(),
-        value => value.as_f64(),
-    }
-    .filter(|number: &f64| number.is_finite())
-    .map(|number| js_number(number.trunc()))
+    const MAX: f64 = 9_007_199_254_740_991.0;
+    is_number(value).then(|| js_number(to_number(value).clamp(-MAX, MAX).trunc()))
 }
 
 fn with_flags(value: Value) -> Value {
@@ -190,5 +204,23 @@ mod tests {
                 "{query}"
             );
         }
+    }
+
+    #[test]
+    fn numbers_are_read_like_in_javascript() {
+        let read = |query: &str| {
+            let names = ["depth", "limit", "page"];
+            let query = parse_query(query);
+            let loose: Value = pick_for_collection(&query, &names, Document::new()).unwrap();
+            let strict: Value = pick(&query, &names, Document::new()).unwrap();
+            (loose, strict)
+        };
+        let same = |query, expected: Value| assert_eq!(read(query), (expected.clone(), expected));
+        same("limit=0x5&depth= 2 ", json!({ "depth": 2, "limit": 5 }));
+        same("limit[]=3&page=2.5", json!({ "limit": 3, "page": 2 }));
+        same("page=x", json!({}));
+        let zero = json!({ "depth": 0, "limit": 0 });
+        assert_eq!(read("limit=&depth=x"), (zero.clone(), json!({})));
+        assert_eq!(read("limit=1&limit=2&depth="), (zero, json!({})));
     }
 }

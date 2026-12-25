@@ -1,14 +1,18 @@
 use cargohold::{Collection, Upload, text};
-
-use crate::apps::storage_azure::client_uploads::config;
+use http::{HeaderMap, HeaderValue};
 
 pub fn media() -> Collection {
     Collection::new("media")
         .upload(
             Upload::new()
-                .modify_response_headers(config::media_modify_response_headers)
+                .modify_response_headers(media_modify_response_headers)
                 .disable_local_storage(true),
         )
         .field(text("alt").label("Alt Text"))
         .versions(false)
+}
+
+pub fn media_modify_response_headers(mut headers: HeaderMap) -> HeaderMap {
+    headers.insert("x-universal-truth", HeaderValue::from_static("Set"));
+    headers
 }

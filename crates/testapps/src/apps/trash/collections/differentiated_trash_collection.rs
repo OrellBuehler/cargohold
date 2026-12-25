@@ -1,5 +1,7 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, CollectionVersions, Error, Result, text,
+    AccessArgs, Collection, CollectionAdmin, CollectionVersions,
+    js::{Js, Prop},
+    text,
 };
 
 pub fn differentiated_trash_collection() -> Collection {
@@ -11,30 +13,15 @@ pub fn differentiated_trash_collection() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: trash/collections/DifferentiatedTrashCollection/index.ts:22
-//
-// ({ req: { user }, data }) => {
-//   // Not logged in - no access
-//   if (!user) {
-//     return false
-//   }
-//
-//   // Admins can do anything (trash or permanently delete)
-//   if (user.roles?.includes('is_admin')) {
-//     return true
-//   }
-//
-//   // Regular users: check what operation they're attempting
-//   // If data.deletedAt is being set, it's a trash attempt - allow it
-//   if (data?.deletedAt) {
-//     return true
-//   }
-//
-//   // Otherwise it's a permanent delete attempt - deny for regular users
-//   return false
-// }
-fn differentiated_trash_collection_delete_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "trash/collections/DifferentiatedTrashCollection/index.ts:22",
-    ))
+fn differentiated_trash_collection_delete_access(args: AccessArgs) -> bool {
+    if args.req.user.is_none() {
+        return false;
+    }
+    if args.req.user.prop("roles").includes("is_admin") {
+        return true;
+    }
+    if args.data.prop("deletedAt").is_truthy() {
+        return true;
+    }
+    false
 }

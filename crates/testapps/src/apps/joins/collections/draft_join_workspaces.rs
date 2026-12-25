@@ -1,4 +1,8 @@
-use cargohold::{Collection, Error, FieldAccessArgs, Result, join, text};
+use cargohold::{
+    Collection, FieldAccessArgs, join,
+    js::{Js, Prop},
+    text,
+};
 
 pub fn draft_join_workspaces() -> Collection {
     Collection::new("draft-join-workspaces")
@@ -10,16 +14,9 @@ pub fn draft_join_workspaces() -> Collection {
                 ["draft-join-articles", "draft-join-notes"],
                 "workspace",
             )
-            .read_access(documents_read_access),
+            .read_access(|args: FieldAccessArgs| {
+                !args.req.context.get("hideWorkspaceMembership").is_truthy()
+                    || args.doc.prop("title").is("Visible workspace")
+            }),
         )
-}
-
-// Not ported yet: joins/collections/DraftJoinWorkspaces.ts:26
-//
-// ({ doc, req }) =>
-// !req.context.hideWorkspaceMembership || doc?.title === 'Visible workspace'
-fn documents_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "joins/collections/DraftJoinWorkspaces.ts:26",
-    ))
 }

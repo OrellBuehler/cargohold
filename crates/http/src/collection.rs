@@ -8,7 +8,7 @@ use cargohold_contracts::{
 };
 use http::StatusCode;
 
-use crate::params::{parse_locales, pick};
+use crate::params::{parse_locales, pick_for_collection as pick};
 
 pub(crate) const DUPLICATE: &str = "/:id/duplicate";
 

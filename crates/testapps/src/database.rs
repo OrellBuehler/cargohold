@@ -53,6 +53,10 @@ macro_rules! forward {
                 self.inner.rollback_transaction(id).await
             }
 
+            fn abandon_transaction(&self, id: &TransactionId) {
+                self.inner.abandon_transaction(id);
+            }
+
             async fn create(&self, ctx: &DbContext, mut args: Create) -> Result<Document> {
                 if self.allow_id_on_create && args.custom_id.is_none() {
                     args.custom_id = args.data.id();
@@ -97,6 +101,7 @@ forward! {
     update_jobs(UpdateJobs) -> Option<Vec<Document>>;
     execute(Execute) -> Vec<Document>;
     execute_script(ExecuteScript) -> ();
+    predefined_migration(PredefinedMigration) -> ();
     reset(Reset) -> ();
     drop_database(DropDatabase) -> ();
     push_schema(PushSchema) -> PushedSchema;

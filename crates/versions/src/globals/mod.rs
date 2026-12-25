@@ -1,5 +1,7 @@
 mod find;
+mod find_versions;
 mod locks;
+mod restore;
 mod update;
 mod validate;
 mod versions;
@@ -8,12 +10,15 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    AfterReadFields, Document, Drafts, EntityConfig, FindGlobal, GlobalOperations,
-    GlobalReadHookArgs, HookOperation, Req, Result, SanitizedGlobal, Select, UpdateGlobal,
-    ValidateGlobal, ValidationResult, db::DbContext,
+    AfterReadFields, CountGlobalVersions, Document, Drafts, EntityConfig, FindGlobal,
+    FindGlobalVersionById, FindGlobalVersions, GlobalOperations, GlobalReadHookArgs, HookOperation,
+    Page, Req, RestoreGlobalVersion, Result, SanitizedGlobal, Select, TotalDocs, UpdateGlobal,
+    ValidateGlobal, ValidationResult,
 };
 use cargohold_hooks::reject_write_in_validation;
 use cargohold_query::{add_virtual_relations, is_selected, resolve_select};
+
+use crate::{db_context, locale_of};
 
 type Global = Arc<SanitizedGlobal>;
 
@@ -38,21 +43,40 @@ impl GlobalOperations for Globals {
     async fn validate_global(&self, req: Req, args: ValidateGlobal) -> Result<ValidationResult> {
         validate::validate_global(req, args).await
     }
+
+    async fn find_global_versions(&self, req: Req, args: FindGlobalVersions) -> Result<Page> {
+        find_versions::find_versions(req, args).await
+    }
+
+    async fn find_global_version_by_id(
+        &self,
+        req: Req,
+        args: FindGlobalVersionById,
+    ) -> Result<Option<Document>> {
+        find_versions::find_version_by_id(req, args).await
+    }
+
+    async fn count_global_versions(
+        &self,
+        req: Req,
+        args: CountGlobalVersions,
+    ) -> Result<TotalDocs> {
+        find_versions::count_versions(req, args).await
+    }
+
+    async fn restore_global_version(
+        &self,
+        req: Req,
+        args: RestoreGlobalVersion,
+    ) -> Result<Document> {
+        reject_write_in_validation(&req)?;
+        req.transaction(|req| restore::restore_version(req, args))
+            .await
+    }
 }
 
 fn drafts(global: &Global) -> Option<&Drafts> {
     global.versions.get()?.drafts.get()
-}
-
-fn db_context(req: &Req) -> DbContext {
-    DbContext {
-        transaction: req.transaction.clone(),
-        i18n: req.i18n.clone(),
-    }
-}
-
-fn locale_of(req: &Req) -> Option<String> {
-    req.locale.as_ref().map(|locale| locale.as_str().into())
 }
 
 fn select_for(

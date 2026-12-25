@@ -1,11 +1,4 @@
-use cargohold::{ConcurrencyArgs, Error, Result, WorkflowArgs};
-
-// Not ported yet: queues/workflows/exclusiveConcurrency.ts:24
-//
-// ({ input }) => `exclusive:${input.resourceId}`
-pub fn exclusive_concurrency_concurrency(args: ConcurrencyArgs) -> String {
-    args.queue
-}
+use cargohold::{Error, Result, WorkflowArgs};
 
 // Not ported yet: queues/workflows/exclusiveConcurrency.ts:25
 //

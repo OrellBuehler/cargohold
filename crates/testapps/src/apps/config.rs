@@ -1,7 +1,10 @@
 use cargohold::{
     Block, Collection, Config, Cors, Endpoint, Error, Global, Labels, Origins, Req, Response,
-    Result, TypescriptConfig, UrlArgs, blocks, document, text,
+    Result, TypescriptConfig, UrlArgs, blocks, document,
+    js::{Js, Prop},
+    json, json_response, text,
 };
+use http::StatusCode;
 
 fn pages() -> Collection {
     Collection::new("pages")
@@ -10,10 +13,21 @@ fn pages() -> Collection {
         .read_access(|_| true)
         .update_access(|_| true)
         .custom(document! { "externalLink": "https://foo.bar" })
-        .endpoint(Endpoint::get("/hello", get_hello_handler).custom(
-            document! { "examples": [{ "type": "response", "value": { "message": "hi" } }] },
-        ))
-        .frontend_url(pages_frontend_url)
+        .endpoint(
+            Endpoint::get("/hello", |_| {
+                json_response(StatusCode::OK, &json!({ "message": "hi" }))
+            })
+            .custom(
+                document! { "examples": [{ "type": "response", "value": { "message": "hi" } }] },
+            ),
+        )
+        .frontend_url(|args: UrlArgs| {
+            if args.data.prop("title").is_truthy() {
+                Some(format!("/pages/{}", args.data.prop("title").to_text()))
+            } else {
+                None
+            }
+        })
         .field(text("title").custom(document! { "description": "The title of this page" }))
         .field(
             blocks("myBlocks")
@@ -22,22 +36,6 @@ fn pages() -> Collection {
         )
         .labels(Labels::new("", "Pages"))
         .versions(false)
-}
-
-// Not ported yet: config/config.ts:36
-//
-// () => {
-//   return Response.json({ message: 'hi' })
-// }
-fn get_hello_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("config/config.ts:36"))
-}
-
-// Not ported yet: config/config.ts:43
-//
-// ({ doc }) => (doc.title ? `/pages/${doc.title}` : null)
-fn pages_frontend_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented("config/config.ts:43"))
 }
 
 fn block_one() -> Block {

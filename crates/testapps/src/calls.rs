@@ -19,6 +19,7 @@ pub async fn call(cms: &Cms, call: Call) -> Result<Value> {
     let (req, args) = match call.args {
         Value::Object(mut args) => {
             let req = args.shift_remove("req");
+            args.retain(|key, value| key != "draft" || !value.is_null());
             (req, Value::Object(document_from_wire(args)))
         }
         args => (None, args),
@@ -199,9 +200,9 @@ async fn call_database(req: &Req, method: &str, args: Value) -> Result<Value> {
             };
             let id = id.into();
             if method == "commitTransaction" {
-                db.commit_transaction(&id).await?;
+                req.cms.commit_transaction(&id).await?;
             } else {
-                db.rollback_transaction(&id).await?;
+                req.cms.rollback_transaction(&id).await?;
             }
             return Ok(Value::Null);
         }

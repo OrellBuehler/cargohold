@@ -18,18 +18,26 @@ The work below is written. Migrations and changes to existing tables are an area
 - **Reads:** one statement per read, which returns whole documents as JSON. `where`, `sort`, `select`, join fields, distinct values, versions and drafts are SQL.
 - **Writes:** one statement for simple documents, otherwise the row and its children in one round trip inside a transaction.
 - **Check with Payload:** `bun crates/storage-check/run.ts tests <suite>` runs Payload's own operations and tests above this storage. It finds differences before the other areas are ready.
-- **Missing:** a custom schema name, read replicas, extensions and operator handlers such as `postgresUnaccent`, TLS, the message for a value that has to be unique in every language, and the key-value store in `payload_kv`.
-- **Known failures**, from `sort`, `joins`, `select`, `query` and `localization` in that check: two tests of `select` count Payload's own SQL statements, and four of `joins` need operator handlers. The suite `database` is not checked yet.
+- **Filters of the app:** `.operator_handler(..)` changes or replaces a comparison, as `query.operatorHandlers` does in Payload. `postgres_unaccent()` is there, and `.extension("unaccent")` installs what it needs.
+- **Encrypted connections:** `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslnegotiation`, `uselibpqcompat` and `PGSSLMODE` work as in node-postgres, with Mozilla's certificate authorities by default. For `ssl: { rejectUnauthorized: false }` in the app's config, write `sslmode=no-verify` in the URL.
+- **Missing:** a custom schema name, read replicas, creating the database when it does not exist, and the message for a value that has to be unique in every language.
+- **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`. `crates/db-postgres/tests` covers the filter handlers of the app in Rust. The three on updates that compete with another transaction, and the one on a database that cannot be reached when a transaction starts, still need Rust tests.
 
 ### What differs from Payload on purpose
 
 - A write that needs several statements runs in its own transaction when the request has none. A bulk update is one transaction.
 - Updating a document that does not exist returns nothing. Payload inserts it.
 - All operators on one path count. Payload skips the later ones in some cases.
-- A value that cannot be stored in the column, such as text for a number, matches nothing. Payload answers with a database error or treats it as empty.
+- A value that cannot be stored in the column, such as an unknown option of a select field, matches nothing. Payload answers with a database error.
+- `not_in` with `null` in the list matches the documents that have another value. Payload finds none.
+- `exists` works on point fields. Payload ignores it.
+- A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.
+- Leaving out a field with `select` keeps the other lists of text and numbers inside arrays and blocks. Payload returns them empty.
+- Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
 - `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
 - `skip` moves the start of `find`. Payload ignores it on SQL databases.
 - New documents get their UUID v7 from the database.
+- A certificate needs the name of the server as alternative name and version 3. Node also accepts a name that is only in the subject.
 
 ## Work, in this order
 
@@ -55,6 +63,7 @@ The work below is written. Migrations and changes to existing tables are an area
 
 - Long names are shortened by Payload in a fixed way. Copy the rule exactly, or existing databases break.
 - Always bind values as parameters. Never build SQL from user input.
+- `uuid` columns are no text for operator handlers, although Payload calls such an `id` a text field.
 
 ## Read in Payload
 

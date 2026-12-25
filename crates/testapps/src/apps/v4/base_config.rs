@@ -1,18 +1,24 @@
 use cargohold::{
-    Auth, Autosave, Block, Collection, CollectionAdmin, CollectionSpecific, CollectionVersions,
-    Drafts, Field, FieldAdmin, FieldComponents, Hierarchy, HierarchyAdmin, Labels, Position,
-    Timezone, array, blocks, checkbox, code, collapsible, date, document, email, group, join, json,
-    number, point, radio, relationship, rich_text, row, select, slug, tabs, text, textarea,
+    AdminAccessArgs, Auth, Autosave, Block, Collection, CollectionAdmin, CollectionSpecific,
+    CollectionVersions, Drafts, Field, FieldAdmin, FieldComponents, Hierarchy, HierarchyAdmin,
+    Labels, Position, Timezone, array, blocks, checkbox, code, collapsible, date, document, email,
+    group, join,
+    js::{Js, Prop},
+    json, number, point, radio, relationship, rich_text, row, select, slug, tabs, text, textarea,
     unnamed_group, unnamed_tab, upload,
 };
 
-use crate::apps::v4::collections::{blocks as collections_blocks, drawers::blocks, talks, users};
+use crate::apps::v4::collections::{blocks as collections_blocks, drawers::blocks, talks};
 
 fn users() -> Collection {
     Collection::new("users")
         .admin(CollectionAdmin::new().use_as_title("name").group("Auth"))
         .auth(Auth::new().use_api_key(true))
-        .admin_access(users::users_admin_access)
+        .admin_access(|args: AdminAccessArgs| {
+            args.req.user.is_some()
+                && args.req.user.has("roles")
+                && args.req.user.prop("roles").includes("admin")
+        })
         .field(text("name"))
         .field(
             select("roles", [("admin", "Admin"), ("user", "User")])
@@ -1494,7 +1500,6 @@ fn slug_fields() -> Collection {
         .field(
             slug("requiredSlug")
                 .label("Required Slug")
-                .required()
                 .use_as_slug("requiredTitle"),
         )
         .field(

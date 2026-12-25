@@ -107,23 +107,9 @@ pub fn array_fields() -> Collection {
         .field(
             array("arrayWithLabels")
                 .labels(Labels::new(
-                    Label::new(array_with_labels_singular),
-                    Label::new(array_with_labels_plural),
+                    Label::new(|i18n: I18n| i18n.t("authentication:account")),
+                    Label::new(|i18n: I18n| i18n.t("authentication:generate")),
                 ))
                 .field(text("text")),
         )
-}
-
-// Not ported yet: lexical/collections/Array/index.ts:253
-//
-// ({ t }) => t('authentication:account')
-fn array_with_labels_singular(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: lexical/collections/Array/index.ts:254
-//
-// ({ t }) => t('authentication:generate')
-fn array_with_labels_plural(_: I18n) -> String {
-    String::new()
 }

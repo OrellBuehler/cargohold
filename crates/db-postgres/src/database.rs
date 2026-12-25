@@ -14,6 +14,7 @@ use cargohold_contracts::{
 use cargohold_sql::{Context, Failure, Rows, Sql, Store, value_text};
 
 use crate::{
+    handlers::create_extensions,
     id_type,
     pool::{Connection, Pool, lock},
     schema::{create_missing, quote},
@@ -22,6 +23,7 @@ use crate::{
 pub(crate) struct PostgresDatabase {
     pool: Pool,
     store: Store,
+    extensions: Vec<String>,
     migrations: Migrations,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
@@ -44,10 +46,11 @@ impl cargohold_sql::Connection for Session {
 }
 
 impl PostgresDatabase {
-    pub fn new(pool: Pool, store: Store, migrations: Migrations) -> Self {
+    pub fn new(pool: Pool, store: Store, extensions: Vec<String>, migrations: Migrations) -> Self {
         Self {
             pool,
             store,
+            extensions,
             migrations,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
@@ -164,7 +167,9 @@ macro_rules! stored {
 
             async fn drop_database(&self, ctx: &DbContext, _args: db::DropDatabase) -> Result<()> {
                 let session = self.session(ctx).await?;
-                script(&session, "drop schema if exists public cascade;\ncreate schema public;").await
+                script(&session, "drop schema if exists public cascade;\ncreate schema public;").await?;
+                create_extensions(&session.connection, &self.extensions).await;
+                Ok(())
             }
 
             async fn reset(&self, ctx: &DbContext, _args: db::Reset) -> Result<()> {

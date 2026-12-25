@@ -13,13 +13,17 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-ops-read.workspace = true
 cargohold-query.workspace = true
 http.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true
+serde_json.workspace = true
 tokio.workspace = true
+tokio-postgres.workspace = true

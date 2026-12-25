@@ -1,6 +1,7 @@
 use cargohold::{
     Autosave, Block, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, Drafts, Error,
     Field, FieldAdmin, FieldComponents, FieldHookArgs, FieldHookOutput, Result, blocks, checkbox,
+    js::{Js, Prop},
     radio, select, slug, text, ui,
 };
 
@@ -39,17 +40,8 @@ fn computed_title() -> Field {
                 .description("Edits are replaced by a server-computed value after autosave.")
                 .read_only(true),
         )
-        .before_change(computed_title_before_change)
+        .before_change(|args: FieldHookArgs| args.data.prop("title").cloned())
         .into()
-}
-
-// Not ported yet: form-state/collections/Autosave/index.tsx:25
-//
-// ({ data }) => data?.title
-fn computed_title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "form-state/collections/Autosave/index.tsx:25",
-    ))
 }
 
 fn type_field() -> Field {
@@ -66,15 +58,11 @@ fn size() -> Field {
 
 fn url() -> Field {
     text("url")
-        .admin(FieldAdmin::new().condition(url_condition))
+        .admin(
+            FieldAdmin::new()
+                .condition(|args: ConditionArgs| args.sibling_data.prop("type").is("custom")),
+        )
         .into()
-}
-
-// Not ported yet: form-state/collections/Autosave/index.tsx:47
-//
-// (_, siblingData) => siblingData?.type === 'custom'
-fn url_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 fn programmatic_value() -> Field {
@@ -138,15 +126,11 @@ fn show_conditional_field() -> Field {
 
 fn conditional_field() -> Field {
     text("conditionalField")
-        .admin(FieldAdmin::new().condition(conditional_field_condition))
+        .admin(
+            FieldAdmin::new()
+                .condition(|args: ConditionArgs| args.data.prop("showConditionalField").is(true)),
+        )
         .into()
-}
-
-// Not ported yet: form-state/collections/Autosave/index.tsx:106
-//
-// (data) => data?.showConditionalField === true
-fn conditional_field_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 pub fn draft_posts_collection() -> Collection {
@@ -165,6 +149,6 @@ pub fn draft_posts_collection() -> Collection {
         .field(restricted_value())
         .field(show_conditional_field())
         .field(conditional_field())
-        .field(slug("slug").use_as_slug("title"))
+        .field(slug("slug").optional().use_as_slug("title"))
         .versions(CollectionVersions::new().drafts(true))
 }

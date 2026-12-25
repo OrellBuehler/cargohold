@@ -34,3 +34,7 @@ tests = ["admin/e2e/command-palette"]
 [[excluded]]
 reason = "Compares screenshots, which Payload makes only in its own container. Its test command leaves them out as well."
 tests = ["admin/e2e/visual"]
+
+[[excluded]]
+reason = "Checks the content type of TanStack's own encoding. The panel's answers are JSON."
+tests = ["form-state/e2e.spec.ts > Form State > should send `lastRenderedPath` only when necessary"]

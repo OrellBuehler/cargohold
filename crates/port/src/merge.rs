@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, HashSet};
 
-use crate::rust::{Before, names};
+use crate::{
+    module::is_trait_used,
+    rust::{Before, names},
+};
 
 #[derive(Default)]
 pub struct Source {
@@ -113,6 +116,8 @@ impl Uses {
                     for part in split(list) {
                         self.add(part);
                     }
+                } else if path == "self" {
+                    self.1 = true;
                 } else if !path.is_empty() {
                     self.0.entry(path.into()).or_default().1 = true;
                 }
@@ -124,11 +129,9 @@ impl Uses {
 
     fn merge(&mut self, other: Self, keep: &dyn Fn(&str) -> bool) {
         for (name, child) in other.0 {
-            if child.1 && !keep(name.rsplit(' ').next().unwrap_or(&name)) {
-                continue;
-            }
+            let is_kept = child.1 && keep(name.rsplit(' ').next().unwrap_or(&name));
             let entry = self.0.entry(name).or_default();
-            entry.1 |= child.1;
+            entry.1 |= is_kept;
             entry.merge(child, keep);
         }
         self.0.retain(|_, child| child.1 || !child.0.is_empty());
@@ -212,12 +215,18 @@ pub struct Merged {
 
 pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]) -> Merged {
     let mut new = read(new);
-    let old = old.map(read).unwrap_or_default();
     let hashes: Hashes = new
         .items
         .iter()
         .map(|item| (item.name.clone(), hash(&item.text)))
         .collect();
+    let generated = joined(&new.items);
+    if let Some(old) = old.map(read) {
+        new.items.retain(|item| {
+            !lock.contains_key(&item.name) || old.items.iter().any(|own| own.name == item.name)
+        });
+    }
+    let old = old.map(read).unwrap_or_default();
     let mut kept = Vec::new();
     let mut previous: Option<&str> = None;
     for item in &old.items {
@@ -232,7 +241,7 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
                 None => {
                     let at = previous
                         .and_then(|name| new.items.iter().position(|own| own.name == name))
-                        .map_or(new.items.len(), |at| at + 1);
+                        .map_or(0, |at| at + 1);
                     new.items.insert(at, item.clone());
                     kept.push(item.name.clone());
                 }
@@ -240,15 +249,27 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         }
         previous = Some(&item.name);
     }
-    let code: Vec<&str> = new.items.iter().map(|item| item.text.as_str()).collect();
-    let code = code.join("\n\n");
-    let used: HashSet<&str> = names(&code)
-        .into_iter()
-        .filter(|token| matches!(token.before, Before::Other))
-        .map(|token| token.text)
-        .collect();
+    let code = joined(&new.items);
     if !kept.is_empty() {
-        let keep = |name: &str| used.contains(name) || name.ends_with("Ext") || name == "_";
+        let old_code = joined(&old.items);
+        let used = used_names(&code);
+        let used_before: HashSet<&str> = [old_code.as_str(), generated.as_str()]
+            .into_iter()
+            .flat_map(used_names)
+            .collect();
+        let written: Vec<CodeItem> = new
+            .items
+            .iter()
+            .filter(|item| !kept.contains(&item.name))
+            .cloned()
+            .collect();
+        let written = joined(&written);
+        new.uses
+            .retain(&|name| is_trait_used(name, &written).unwrap_or(true));
+        let keep = |name: &str| {
+            is_trait_used(name, &code)
+                .unwrap_or_else(|| used.contains(name) || !used_before.contains(name))
+        };
         new.uses.merge(old.uses, &keep);
         new.uses.retain(&keep);
     }
@@ -272,6 +293,19 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         hashes,
         kept,
     }
+}
+
+fn joined(items: &[CodeItem]) -> String {
+    let texts: Vec<&str> = items.iter().map(|item| item.text.as_str()).collect();
+    texts.join("\n\n")
+}
+
+fn used_names(code: &str) -> HashSet<&str> {
+    names(code)
+        .into_iter()
+        .filter(|token| matches!(token.before, Before::Other))
+        .map(|token| token.text)
+        .collect()
 }
 
 #[cfg(test)]
@@ -298,6 +332,29 @@ fn read() -> Result<bool> {
         let merged = merge(GENERATED, Some(GENERATED), &Hashes::new(), &[]);
         assert_eq!(merged.text, GENERATED);
         assert!(merged.kept.is_empty());
+    }
+
+    #[test]
+    fn a_module_and_its_items_are_imported_once() {
+        let mut uses = Uses::default();
+        uses.add("super::shared");
+        uses.add("super::shared::{self, is_on}");
+        assert_eq!(uses.sections(), "use super::{shared, shared::is_on};\n");
+    }
+
+    #[test]
+    fn functions_removed_by_hand_stay_away() {
+        let lock = merge(GENERATED, None, &Hashes::new(), &[]).hashes;
+        let edited = "use cargohold::{Collection, text};
+
+pub fn posts() -> Collection {
+    Collection::new(\"posts\").field(text(\"name\"))
+}
+";
+        let merged = merge(GENERATED, Some(edited), &lock, &[]);
+        assert_eq!(merged.text, edited);
+        let again = merge(GENERATED, Some(edited), &merged.hashes, &[]);
+        assert_eq!(again.text, edited);
     }
 
     #[test]

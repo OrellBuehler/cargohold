@@ -1,11 +1,11 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use cargohold_contracts::{
     Document, DocumentExt, Error, Id, Req, Result, SanitizedCollection, Value,
-    db::{CreateVersion, DbContext, DeleteVersions, Find, UpdateVersion},
-    document, field, js_date_string,
+    db::{CreateVersion, DeleteVersions, Find, UpdateVersion},
+    document, field, now_iso,
 };
 use cargohold_hooks::reject_write_in_validation;
+
+use crate::{db_context, status::set_status_by_locale};
 
 #[derive(Clone, Debug)]
 pub struct SaveVersion {
@@ -13,6 +13,7 @@ pub struct SaveVersion {
     pub doc_with_locales: Document,
     pub autosave: bool,
     pub draft: bool,
+    pub is_restored: bool,
     pub unpublish: bool,
 }
 
@@ -23,22 +24,10 @@ impl SaveVersion {
             doc_with_locales,
             autosave: false,
             draft: false,
+            is_restored: false,
             unpublish: false,
         }
     }
-}
-
-pub(crate) fn db_context(req: &Req) -> DbContext {
-    DbContext {
-        transaction: req.transaction.clone(),
-        i18n: req.i18n.clone(),
-    }
-}
-
-fn now() -> String {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
-    let milliseconds = now.map_or(0, |now| now.as_millis());
-    js_date_string(i64::try_from(milliseconds).unwrap_or_default())
 }
 
 pub async fn save_version(
@@ -52,12 +41,16 @@ pub async fn save_version(
         mut doc_with_locales,
         autosave,
         draft,
+        is_restored,
         unpublish,
     } = args;
-    let now = now();
+    let now = now_iso();
     if collection.timestamps && draft {
         doc_with_locales.insert("updatedAt".into(), now.as_str().into());
     }
+    let versions = collection.versions.get();
+    let drafts = versions.and_then(|versions| versions.drafts.get());
+    set_status_by_locale(req, drafts, &mut doc_with_locales);
 
     if (unpublish || autosave)
         && let Some(latest) = nth_newest(req, collection, &id, 1).await?
@@ -76,21 +69,46 @@ pub async fn save_version(
                 },
             )
         };
-        let updated = req.cms.db.update_version(&db_context(req), update).await?;
+        let updated = match req.cms.db.update_version(&db_context(req), update).await {
+            Ok(updated) => updated,
+            Err(error) => {
+                tracing::warn!(
+                    "Updating the latest version of {id} in {} failed with {error}",
+                    collection.slug
+                );
+                let newest = nth_newest(req, collection, &id, 1).await;
+                newest
+                    .ok()
+                    .flatten()
+                    .filter(|newest| is_newer(newest, &latest))
+            }
+        };
         if let Some(version) = updated {
             return saved_doc(version, id);
         }
     }
 
+    let created_at = doc_with_locales.text("createdAt").map(Into::into);
     let create = CreateVersion {
         autosave,
-        created_at: now.clone(),
+        created_at: created_at
+            .filter(|_| is_restored)
+            .unwrap_or_else(|| now.clone()),
         updated_at: now,
         ..CreateVersion::new(collection.slug.as_str(), id.clone(), doc_with_locales)
     };
     let version = req.cms.db.create_version(&db_context(req), create).await?;
-    delete_oldest(req, collection, &id, version.id()).await?;
+    if let Err(error) = delete_oldest(req, collection, &id, version.id()).await {
+        tracing::error!(
+            "Deleting old versions of {id} in {} failed with {error}",
+            collection.slug
+        );
+    }
     saved_doc(version, id)
+}
+
+pub(crate) fn is_newer(version: &Document, than: &Document) -> bool {
+    version.text("updatedAt") > than.text("updatedAt")
 }
 
 fn saved_doc(mut version: Document, id: Id) -> Result<Document> {

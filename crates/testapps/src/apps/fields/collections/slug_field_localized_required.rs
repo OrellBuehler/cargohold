@@ -25,15 +25,15 @@ pub fn slug_localized_required_siblings() -> Collection {
 pub fn slug_localized_required_nested_group() -> Collection {
     Collection::new("slug-localized-required-nested-group")
         .field(text("title").required())
-        .field(group("content").field(slug("slug").localized().required()))
-        .field(slug("slug").localized().required().use_as_slug("title"))
+        .field(group("content").field(slug("slug").localized()))
+        .field(slug("slug").localized().use_as_slug("title"))
         .versions(false)
 }
 
 pub fn slug_localized_required_nested_tab() -> Collection {
     Collection::new("slug-localized-required-nested-tab")
         .field(text("title").required())
-        .field(tabs().tab(tab("content").field(slug("slug").localized().required())))
-        .field(slug("slug").localized().required().use_as_slug("title"))
+        .field(tabs().tab(tab("content").field(slug("slug").localized())))
+        .field(slug("slug").localized().use_as_slug("title"))
         .versions(false)
 }

@@ -1,5 +1,8 @@
 use cargohold::{
-    Collection, CollectionVersions, Error, Result, Upload, ValidateArgs, Validity, document, text,
+    AccessArgs, Collection, CollectionVersions, Error, Result, Upload, ValidateArgs, Validity,
+    document,
+    js::{Header, Js},
+    text,
 };
 
 use crate::apps::storage_s3::upload_sessions::collections::videos;
@@ -23,9 +26,13 @@ fn validate_title(_: ValidateArgs) -> Result<Validity> {
 
 pub fn videos_with_drafts() -> Collection {
     Collection::new("videos-with-drafts")
-        .create_access(videos::videos_create_access)
+        .create_access(|args: AccessArgs| {
+            args.req.user.is_some() && !args.req.headers.header("x-disallow-create").is("true")
+        })
         .read_access(|_| true)
-        .update_access(videos::videos_update_access)
+        .update_access(|args: AccessArgs| {
+            args.req.user.is_some() && !args.req.headers.header("x-disallow-update").is("true")
+        })
         .before_change(videos::videos_before_change)
         .field(text("title").required().validate(validate_title))
         .upload(

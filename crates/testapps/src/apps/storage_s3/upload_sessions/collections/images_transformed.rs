@@ -1,4 +1,8 @@
-use cargohold::{Access, AccessArgs, Collection, Error, Result, Upload, document, text};
+use cargohold::{
+    AccessArgs, Collection, Upload, document,
+    js::{Header, Js},
+    text,
+};
 
 pub fn images_transformed() -> Collection {
     Collection::new("images-transformed")
@@ -16,15 +20,7 @@ pub fn images_transformed() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: storage-s3/upload-sessions/collections/ImagesTransformed.ts:10
-//
-// ({ req }) => {
-//   const requiredLocale = req.headers.get('x-required-locale')
-//
-//   return Boolean(req.user) && (!requiredLocale || req.locale === requiredLocale)
-// }
-fn images_transformed_create_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "storage-s3/upload-sessions/collections/ImagesTransformed.ts:10",
-    ))
+fn images_transformed_create_access(args: AccessArgs) -> bool {
+    let required_locale = args.req.headers.header("x-required-locale");
+    args.req.user.is_some() && (!required_locale.is_truthy() || args.req.locale.is(required_locale))
 }

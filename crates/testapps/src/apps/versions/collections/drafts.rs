@@ -1,14 +1,16 @@
 use cargohold::{
-    Access, AccessArgs, AfterChangeArgs, BeforeChangeArgs, BeforeValidateArgs, Block, Collection,
-    CollectionAdmin, CollectionVersions, Document, Drafts, Error, FieldHookArgs, FieldHookOutput,
-    FilterOptions, FilterOptionsArgs, Label, Result, SchedulePublish, SelectOption, blocks,
-    checkbox, document, radio, relationship, select, text, textarea, unnamed_group,
+    Access, AccessArgs, AfterChangeArgs, Api, BeforeChangeArgs, BeforeValidateArgs, Block,
+    Collection, CollectionAdmin, CollectionVersions, Drafts, FieldHookArgs, FilterOptions,
+    FilterOptionsArgs, Label, SchedulePublish, SelectOption, Where, blocks, checkbox, document,
+    field, js::Js, radio, relationship, select, text, textarea, unnamed_group,
 };
+
+use crate::apps::versions::draft_hook_calls::record_draft_hook;
 
 pub fn draft_posts() -> Collection {
     Collection::new("draft-posts")
         .read_access(draft_posts_read_access)
-        .read_versions_access(draft_posts_read_versions_access)
+        .read_versions_access(|args: AccessArgs| args.req.user.is_some())
         .update_access(draft_posts_update_access)
         .admin(
             CollectionAdmin::new()
@@ -73,9 +75,9 @@ pub fn draft_posts() -> Collection {
         .field(relationship("relation", "draft-posts"))
         .field(
             relationship("relationWithFilterOptions", "draft-posts")
-                .filter_options(FilterOptions::function(
-                    relation_with_filter_options_filter_options,
-                ))
+                .filter_options(FilterOptions::function(|args: FilterOptionsArgs| {
+                    args.req.api != Api::Rest || args.req.method.as_str() == "POST"
+                }))
                 .has_many(true),
         )
         .field(checkbox("restrictedToUpdate"))
@@ -90,128 +92,56 @@ pub fn draft_posts() -> Collection {
         )
 }
 
-// Not ported yet: versions/collections/Drafts.ts:9
-//
-// ({ req }) => {
-//   if (typeof req.context.draftAccessDescription === 'string') {
-//     return {
-//       description: {
-//         equals: req.context.draftAccessDescription,
-//       },
-//     }
-//   }
-//
-//   const { user } = req
-//
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         _status: {
-//           equals: 'published',
-//         },
-//       },
-//       {
-//         _status: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn draft_posts_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:9"))
+fn draft_posts_read_access(args: AccessArgs) -> Access {
+    if args.req.context.get("draftAccessDescription").type_of() == "string" {
+        return Access::Where(
+            field("description").equals(args.req.context.get("draftAccessDescription")),
+        );
+    }
+    if args.req.user.is_some() {
+        return Access::Allow;
+    }
+    Access::Where(Where::any_of([
+        field("_status").equals("published"),
+        field("_status").exists(false),
+    ]))
 }
 
-// Not ported yet: versions/collections/Drafts.ts:39
-//
-// ({ req: { user } }) => Boolean(user)
-fn draft_posts_read_versions_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:39"))
+fn draft_posts_update_access(args: AccessArgs) -> Access {
+    let mut constraints = vec![field("restrictedToUpdate").not_equals(true)];
+    let user = args.req.user.as_ref();
+    if user.is_some_and(|user| user.collection() == "secondary-admin-users") {
+        constraints.push(field("restrictedToSecondaryCollection").not_equals(true));
+    }
+    Access::Where(Where::all_of(constraints))
 }
 
-// Not ported yet: versions/collections/Drafts.ts:40
-//
-// ({ req: { user } }) => {
-//   const constraints: Where[] = [{ restrictedToUpdate: { not_equals: true } }]
-//
-//   if (user && user.collection === secondaryAdminUserCollectionSlug) {
-//     constraints.push({ restrictedToSecondaryCollection: { not_equals: true } })
-//   }
-//
-//   return { and: constraints }
-// }
-fn draft_posts_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:40"))
+fn draft_posts_before_validate(args: BeforeValidateArgs) {
+    record_draft_hook(&args.req, args.draft, "collection.beforeValidate");
 }
 
-// Not ported yet: versions/collections/Drafts.ts:71
-//
-// ({ context, draft }) =>
-// recordDraftHook({ context, draft, stage: 'collection.beforeValidate' })
-fn draft_posts_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:71"))
+fn draft_posts_before_change(args: BeforeChangeArgs) {
+    record_draft_hook(&args.req, args.draft, "collection.beforeChange");
 }
 
-// Not ported yet: versions/collections/Drafts.ts:75
-//
-// ({ context, draft }) => recordDraftHook({ context, draft, stage: 'collection.beforeChange' })
-fn draft_posts_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:75"))
+fn draft_posts_after_change(args: AfterChangeArgs) {
+    record_draft_hook(&args.req, args.draft, "collection.afterChange");
 }
 
-// Not ported yet: versions/collections/Drafts.ts:78
-//
-// ({ context, draft }) => recordDraftHook({ context, draft, stage: 'collection.afterChange' })
-fn draft_posts_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:78"))
+fn title_before_validate(args: FieldHookArgs) {
+    record_draft_hook(&args.req, args.draft, "field.beforeValidate");
 }
 
-// Not ported yet: versions/collections/Drafts.ts:91
-//
-// ({ context, draft, value }) => {
-//   recordDraftHook({ context, draft, stage: 'field.beforeValidate' })
-//   return value
-// }
-fn title_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:91"))
+fn title_before_change(args: FieldHookArgs) {
+    record_draft_hook(&args.req, args.draft, "field.beforeChange");
 }
 
-// Not ported yet: versions/collections/Drafts.ts:97
-//
-// ({ context, draft, value }) => {
-//   recordDraftHook({ context, draft, stage: 'field.beforeChange' })
-//   return value
-// }
-fn title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:97"))
-}
-
-// Not ported yet: versions/collections/Drafts.ts:103
-//
-// ({ context, draft, value }) => {
-//   recordDraftHook({ context, draft, stage: 'field.afterChange' })
-//   return value
-// }
-fn title_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:103"))
+fn title_after_change(args: FieldHookArgs) {
+    record_draft_hook(&args.req, args.draft, "field.afterChange");
 }
 
 fn block() -> Block {
     Block::new("block")
         .field(text("text"))
         .field(text("localized").localized())
-}
-
-// Not ported yet: versions/collections/Drafts.ts:174
-//
-// ({ req }) => {
-//   // Verify validation preserves access to native Request properties.
-//   return req.payloadAPI === 'REST' ? req.method === 'POST' : true
-// }
-fn relation_with_filter_options_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/collections/Drafts.ts:174"))
 }

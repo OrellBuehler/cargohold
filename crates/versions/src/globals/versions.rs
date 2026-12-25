@@ -5,6 +5,7 @@ use cargohold_contracts::{
 use cargohold_query::{append_global_version, draft_select};
 
 use super::{Global, db_context, drafts};
+use crate::{save::is_newer, status::set_status_by_locale};
 
 pub(super) struct Latest {
     pub doc: Document,
@@ -110,6 +111,7 @@ pub(super) struct Save<'a> {
     pub doc: Document,
     pub autosave: bool,
     pub draft: bool,
+    pub is_restored: bool,
     pub unpublish: bool,
     pub select: Option<&'a Select>,
 }
@@ -119,6 +121,7 @@ pub(super) async fn save(req: &Req, global: &Global, args: Save<'_>) -> Result<D
         mut doc,
         autosave,
         draft,
+        is_restored,
         unpublish,
         select,
     } = args;
@@ -128,6 +131,7 @@ pub(super) async fn save(req: &Req, global: &Global, args: Save<'_>) -> Result<D
     if draft {
         doc.insert("updatedAt".into(), now.as_str().into());
     }
+    set_status_by_locale(req, drafts(global), &mut doc);
 
     if (unpublish || autosave)
         && let Some(latest) = nth_newest(req, global, 1).await?
@@ -143,20 +147,38 @@ pub(super) async fn save(req: &Req, global: &Global, args: Save<'_>) -> Result<D
             id: latest.id(),
             ..db::UpdateGlobalVersion::new(global.slug.as_str(), changes)
         };
-        if let Some(version) = db.update_global_version(&ctx, update).await? {
+        let updated = match db.update_global_version(&ctx, update).await {
+            Ok(updated) => updated,
+            Err(error) => {
+                let slug = &global.slug;
+                tracing::warn!("Updating the latest version of {slug} failed with {error}");
+                let newest = nth_newest(req, global, 1).await;
+                newest
+                    .ok()
+                    .flatten()
+                    .filter(|newest| is_newer(newest, &latest))
+            }
+        };
+        if let Some(version) = updated {
             return content(global, version);
         }
     }
 
+    let created_at = doc.text("createdAt").map(Into::into);
     let create = db::CreateGlobalVersion {
         autosave,
-        created_at: now.clone(),
+        created_at: created_at
+            .filter(|_| is_restored)
+            .unwrap_or_else(|| now.clone()),
         select: draft_select(select.cloned()),
         updated_at: now,
         ..db::CreateGlobalVersion::new(global.slug.as_str(), doc)
     };
     let version = db.create_global_version(&ctx, create).await?;
-    delete_oldest(req, global, version.id()).await?;
+    if let Err(error) = delete_oldest(req, global, version.id()).await {
+        let slug = &global.slug;
+        tracing::error!("Deleting old versions of {slug} failed with {error}");
+    }
     content(global, version)
 }
 

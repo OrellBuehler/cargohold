@@ -106,6 +106,10 @@ impl Error {
         )
     }
 
+    pub fn job_cancelled(message: impl Into<String>) -> Self {
+        Self::internal(message).with_name("JobCancelledError")
+    }
+
     pub fn with_data(mut self, data: impl Into<Value>) -> Self {
         self.data = Some(data.into());
         self

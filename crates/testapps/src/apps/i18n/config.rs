@@ -9,61 +9,30 @@ fn collection1() -> Collection {
             text("i18nFieldLabel")
                 .label(Label::languages([("en", "en-label"), ("es", "es-label")])),
         )
-        .field(text("fieldDefaultI18nValid").label(Label::new(field_default_i18n_valid_label)))
-        .field(text("fieldDefaultI18nInvalid").label(Label::new(field_default_i18n_invalid_label)))
+        .field(
+            text("fieldDefaultI18nValid").label(Label::new(|i18n: I18n| i18n.t("fields:addLabel"))),
+        )
+        .field(
+            text("fieldDefaultI18nInvalid")
+                .label(Label::new(|i18n: I18n| i18n.t("fields:addLabel2"))),
+        )
         .field(
             text("fieldCustomI18nValidDefault")
-                .label(Label::new(field_custom_i18n_valid_default_label)),
+                .label(Label::new(|i18n: I18n| i18n.t("fields:addLabel"))),
         )
         .field(
             text("fieldCustomI18nValidCustom")
-                .label(Label::new(field_custom_i18n_valid_custom_label)),
+                .label(Label::new(|i18n: I18n| i18n.t("general:test"))),
         )
-        .field(text("fieldCustomI18nInvalid").label(Label::new(field_custom_i18n_invalid_label)))
+        .field(
+            text("fieldCustomI18nInvalid")
+                .label(Label::new(|i18n: I18n| i18n.t("fields:addLabel2"))),
+        )
         .labels(Labels::new(
             Label::languages([("en", "EN Collection 1"), ("es", "ES Collection 1")]),
             Label::languages([("en", "EN Collection 1s"), ("es", "ES Collection 1s")]),
         ))
         .versions(false)
-}
-
-// Not ported yet: i18n/config.ts:62
-//
-// ({ t }) => t('fields:addLabel')
-fn field_default_i18n_valid_label(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: i18n/config.ts:68
-//
-// ({ t }) => t('fields:addLabel2')
-fn field_default_i18n_invalid_label(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: i18n/config.ts:73
-//
-// ({ t }: { t: TFunction<CustomTranslationsKeys | DefaultTranslationKeys> }) =>
-// t('fields:addLabel')
-fn field_custom_i18n_valid_default_label(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: i18n/config.ts:79
-//
-// ({ t }: { t: TFunction<CustomTranslationsKeys | DefaultTranslationKeys> }) =>
-// t('general:test')
-fn field_custom_i18n_valid_custom_label(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: i18n/config.ts:85
-//
-// ({ t }: { t: TFunction<CustomTranslationsKeys | DefaultTranslationKeys> }) =>
-// // @ts-expect-error // Keep the ts-expect-error comment. This NEEDS to throw an error
-// t('fields:addLabel2')
-fn field_custom_i18n_invalid_label(_: I18n) -> String {
-    String::new()
 }
 
 fn global() -> Global {
