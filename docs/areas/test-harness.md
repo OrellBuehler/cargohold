@@ -26,7 +26,7 @@ On Postgres 3,725 of the 4,760 tests can pass on Cargohold unchanged. The other 
 6. Done: back and forth. Payload and Cargohold take turns on one database.
 7. Done: the full suites on the newest Payload beta every Monday, in `newest-payload.yml`. The run fails when a test of the reference is gone, new or fails. `bun compat/run.ts update` and `lock` then move the pin.
 8. Done: the full suites on Postgres, SQLite and MongoDB every night, in `nightly.yml`.
-9. Done: random reads to both on one database every night, in `random.yml`. The run fails as long as an answer differs.
+9. Done: random reads to both on one database every night, in `random.yml`. The run fails as long as an answer differs, except for the differences that an area has decided on and listed in `compat/random.toml`.
 10. Done: Payload's browser tests of the panel every night, in `nightly.yml`, against real Payload and, for the tests in `compat/pass/browser`, against Cargohold.
 11. Next: random writes, uploads and rich text, as soon as the areas that own them have them on main.
 

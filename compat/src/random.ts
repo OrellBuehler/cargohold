@@ -30,11 +30,13 @@ type Collection = {
   versions?: unknown
 }
 
-type Leaf = { field: Field; path: string }
+type Leaf = { field: Field; many: boolean; path: string }
 
 type Pair = { key: string; shape: string; value: string }
 
 export type Asked = { kind: string; mangled?: number; pairs: Pair[]; path: string }
+
+export type Purpose = { area: string; difference?: string; reason: string; request?: string }
 
 export type Difference = { asked: string; count: number; difference: string }
 
@@ -83,27 +85,29 @@ const groups = ['collapsible', 'group', 'row', 'tab']
 const blocksOf = (field: Field, depth: number) =>
   depth < 4 ? [...(field.blocks ?? []), ...(field.blockReferences ?? [])] : []
 
-const leavesOf = (fields: Field[] = [], prefix = '', depth = 0): Leaf[] =>
+const leavesOf = (fields: Field[] = [], prefix = '', depth = 0, many = false): Leaf[] =>
   fields.flatMap((field) => {
     const at = field.name ? `${prefix}${field.name}` : prefix.slice(0, -1)
     const inside = at ? `${at}.` : ''
     if (field.type === 'blocks') {
-      return blocksOf(field, depth).flatMap((block) => leavesOf(block.fields, inside, depth + 1))
+      return blocksOf(field, depth).flatMap((block) => leavesOf(block.fields, inside, depth + 1, true))
     }
     if (field.type === 'tabs') {
-      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth)
+      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth, many)
     }
     if (field.type === 'array' || groups.includes(field.type)) {
-      return leavesOf(field.fields, inside, depth)
+      return leavesOf(field.fields, inside, depth, many || field.type === 'array')
     }
-    return field.name ? [{ field, path: at }] : []
+    return field.name ? [{ field, many: many || Boolean(field.hasMany), path: at }] : []
   })
 
 const words = ['alpha', 'Beta', 'gamma delta', 'ünï', '100%', 'a_b', "it's", '"quoted"', 'back\\slash', '0', 'true']
 
 const valueFor = (random: Random, field: Field, ids: Map<string, unknown[]>): unknown => {
   const many = (make: () => unknown) =>
-    field.hasMany ? Array.from({ length: random.below(3) + 1 }, make) : make()
+    field.hasMany
+      ? [...new Map(Array.from({ length: random.below(3) + 1 }, make).map((one) => [JSON.stringify(one), one])).values()]
+      : make()
   switch (field.type) {
     case 'checkbox':
       return random.chance(0.5)
@@ -260,12 +264,12 @@ export const ask = (random: Random, collections: Collection[], ids: Map<string, 
     add(0.2, 'page', ['1', '2', '3', '0', '-1', '99', 'x', ''])
     add(0.1, 'pagination', ['false', 'true', '0', ''])
     if (random.chance(0.4)) {
-      const { field, path: at } = random.pick(leaves)
+      const { field, many, path: at } = random.pick(leaves)
       const name = random.chance(0.1) ? 'nope' : at
       const direction = random.pick(['', '-'])
       pairs.push({
         key: 'sort',
-        shape: `sort ${name === at ? field.type : name}${name.includes('.') ? ' inside' : ''}`,
+        shape: `sort ${name === at ? field.type : name}${many ? ' many' : ''}`,
         value: `${direction}${name},id`,
       })
     }
@@ -304,34 +308,56 @@ export const write = ({ mangled, pairs, path: at }: Asked) => {
   return query ? `${at}?${query}` : at
 }
 
-export const difference = (a: any, b: any, at: string): string | undefined => {
+export const differences = (a: any, b: any, at: string): string[] => {
   if (Object.is(a, b)) {
-    return
+    return []
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
     if (Array.isArray(a) && a.length !== b.length) {
-      return `${at}: Payload ${a.length} items, Cargohold ${b.length} items`
+      const once = [...new Map(a.map((item) => [JSON.stringify(item), item])).values()]
+      const twice = once.length < a.length && !differences(once, b, at).length ? ', some twice' : ''
+      return [`${at}: Payload ${a.length} items${twice}, Cargohold ${b.length} items`]
     }
-    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const found = difference(a[key], b[key], `${at}.${key}`)
-      if (found) {
-        return found
-      }
-    }
-    return
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((key) =>
+      differences(a[key], b[key], `${at}.${key}`),
+    )
   }
   const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 200)
-  return `${at}: Payload ${show(a)}, Cargohold ${show(b)}`
+  return [`${at}: Payload ${show(a)}, Cargohold ${show(b)}`]
 }
+
+const decode = (text: string) =>
+  text.replace(/(%[\da-f]{2})+/gi, (code) => Buffer.from(code.replaceAll('%', ''), 'hex').toString())
 
 const compareAnswers = (payload: Answer, cargohold: Answer) => {
   if (payload.status === 500 && cargohold.status !== 0) {
-    return
+    return []
   }
   if (payload.status !== cargohold.status) {
-    return `status: Payload ${payload.status}, Cargohold ${cargohold.status || 'no answer'} ${JSON.stringify(cargohold.body).slice(0, 200)}`
+    return [
+      `status: Payload ${payload.status}, Cargohold ${cargohold.status || 'no answer'} ${JSON.stringify(cargohold.body).slice(0, 200)}`,
+    ]
   }
-  return difference(payload.body, cargohold.body, 'body')
+  return differences(inOrder(payload.body), inOrder(cargohold.body), 'body')
+}
+
+const inOrder = (body: any) => {
+  const error = body?.errors?.[0]
+  if (error?.name !== 'QueryError' || !(error.data?.length > 1)) {
+    return body
+  }
+  const { message, ...rest } = error
+  return { ...body, errors: [{ ...rest, data: error.data.map(({ path }: { path: string }) => path).sort() }] }
+}
+
+export const purposeOf = (purposes: Purpose[], asked: Asked, difference: string) => {
+  const request = [decode(write(asked)), ...asked.pairs.map(({ shape }) => shape)].join('\n')
+  const isFailure = /^status: Payload \d+, Cargohold (5|no answer)/.test(difference)
+  return purposes.find(
+    (purpose) =>
+      (purpose.difference || !isFailure) &&
+      new RegExp(purpose.request ?? '', 'm').test(request) && new RegExp(purpose.difference ?? '').test(difference),
+  )
 }
 
 export const writeDatabaseAdapter = (database: string) =>
@@ -339,17 +365,17 @@ export const writeDatabaseAdapter = (database: string) =>
     .cwd(payloadDir)
     .quiet()
 
-export const compareRandomRequests = async ({
-  app,
-  database,
-  seconds,
-  seed,
-}: {
-  app: string
-  database: string
-  seconds: number
-  seed: number
-}) => {
+const withBoth = async <T>(
+  { app, database, seed }: { app: string; database: string; seed: number },
+  use: (both: {
+    api: string
+    documents: number
+    filled: Collection[]
+    get: (query: string) => Promise<[Answer, Answer]>
+    ids: Map<string, unknown[]>
+    loggedIn: boolean
+  }) => Promise<T>,
+) => {
   const name = app.replaceAll('/', '__')
   const folder = path.join(resultsDir, 'random', name)
   await mkdir(folder, { recursive: true })
@@ -419,18 +445,56 @@ export const compareRandomRequests = async ({
       throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
 
+    return await use({
+      api,
+      documents: [...ids.values()].flat().length,
+      filled,
+      get: (query) => Promise.all([payload.get(query, headers), cargohold.get(query, headers)]),
+      ids,
+      loggedIn: Boolean(token),
+    })
+  } finally {
+    payload.stop()
+    cargohold.stop()
+  }
+}
+
+export const askBoth = (app: string, database: string, seed: number, queries: string[]) =>
+  withBoth({ app, database, seed }, async ({ api, get }) => {
+    const answers = []
+    for (const query of queries) {
+      const [payload, cargohold] = await get(`${api}${query}`)
+      answers.push({ cargohold, differences: compareAnswers(payload, cargohold), payload, query })
+    }
+    return answers
+  })
+
+export const compareRandomRequests = ({
+  app,
+  database,
+  purposes,
+  seconds,
+  seed,
+}: {
+  app: string
+  database: string
+  purposes: Purpose[]
+  seconds: number
+  seed: number
+}) =>
+  withBoth({ app, database, seed }, async ({ api, documents, filled, get, ids, loggedIn }) => {
     let accepted = 0
     let unanswered = 0
     let queue: Promise<unknown> = Promise.resolve()
-    const both = (query: string) => Promise.all([payload.get(query, headers), cargohold.get(query, headers)])
+    const onPurpose = new Map<Purpose, number>()
     const alone = (query: string) => {
-      const answers = queue.then(() => both(query))
+      const answers = queue.then(() => get(query))
       queue = answers.catch(() => {})
       return answers
     }
     const check = async (asked: Asked) => {
       const query = `${api}${write(asked)}`
-      let [a, b] = await both(query)
+      let [a, b] = await get(query)
       if (a.status === 0 || b.status === 0) {
         ;[a, b] = await alone(query)
       }
@@ -441,10 +505,21 @@ export const compareRandomRequests = async ({
       if (a.status === 200) {
         accepted++
       }
-      const found = compareAnswers(a, b)
-      if (found && (b.status === 0 || !compareAnswers(a, await payload.get(query, headers)))) {
-        return found
+      const used = new Set<Purpose>()
+      const unexplained = (difference: string) => {
+        const purpose = purposeOf(purposes, asked, difference)
+        purpose && used.add(purpose)
+        return !purpose
       }
+      let found = compareAnswers(a, b).find(unexplained)
+      if (found && b.status !== 0) {
+        const [again, other] = await get(query)
+        found = compareAnswers(a, again).length ? undefined : compareAnswers(again, other).find(unexplained)
+      }
+      for (const purpose of found ? [] : used) {
+        onPurpose.set(purpose, (onPurpose.get(purpose) ?? 0) + 1)
+      }
+      return found
     }
 
     const found = new Map<string, Difference>()
@@ -490,13 +565,10 @@ export const compareRandomRequests = async ({
         .sort(([a, one], [b, other]) =>
           Number(b.startsWith('no answer')) - Number(a.startsWith('no answer')) || other.count - one.count)
         .map(([, difference]) => difference),
-      documents: [...ids.values()].flat().length,
-      loggedIn: Boolean(token),
+      documents,
+      loggedIn,
+      onPurpose,
       requests,
       unanswered,
     }
-  } finally {
-    payload.stop()
-    cargohold.stop()
-  }
-}
+  })

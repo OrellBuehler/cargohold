@@ -12,13 +12,13 @@ import {
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
 import { checkRecorded, compareApps, findConfigs, startPortedApps } from './src/config.ts'
-import { compareRandomRequests, writeDatabaseAdapter } from './src/random.ts'
+import { askBoth, compareRandomRequests, type Purpose, writeDatabaseAdapter } from './src/random.ts'
 import {
   matches,
   readAreas,
   readExclusions,
   readPassLists,
-  readRandomExclusions,
+  readRandomRules,
   readReference,
   readUnreachable,
   suiteOf,
@@ -66,6 +66,7 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --retry N              repeat a failed test up to N times
   --seconds N            random: how long to send requests to each app
   --seed N               random: repeat the requests of an earlier run
+  --ask PATH             random: send only this request, such as '/posts?limit=1', and show both answers
   --database NAME        postgres (default), sqlite or mongodb
 
 config, pass, random and try need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
@@ -75,6 +76,7 @@ const { positionals, values: options } = parseArgs({
   options: {
     add: { default: false, type: 'boolean' },
     area: { type: 'string' },
+    ask: { multiple: true, type: 'string' },
     database: { default: 'postgres', type: 'string' },
     jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
     part: { default: '1/1', type: 'string' },
@@ -365,10 +367,15 @@ const loopback = async () => {
 const random = async () => {
   await prepare()
   await writeDatabaseAdapter(database)
+  if (options.ask) {
+    console.log(JSON.stringify(await askBoth(suites[0]!, database, Number(options.seed), options.ask), null, 2))
+    return finish([])
+  }
   const ported = await portedApps()
   const problems: string[] = []
   await report(`## Random requests to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
-  const exclusions = await readRandomExclusions()
+  const { exclusions, purposes } = await readRandomRules()
+  const onPurpose = new Map<Purpose, number>(purposes.map((purpose) => [purpose, 0]))
   const queue = suites.length ? [...suites] : [...ported].sort()
   const check = async (app: string) => {
     if (!ported.has(app)) {
@@ -380,6 +387,7 @@ const random = async () => {
     const result = await compareRandomRequests({
       app,
       database,
+      purposes,
       seconds: Number(options.seconds),
       seed: Number(options.seed),
     })
@@ -387,6 +395,7 @@ const random = async () => {
       return report(`- not run, ${app}: all its collections have logins or uploads`)
     }
     const { accepted, differences, documents, loggedIn, requests, unanswered } = result
+    result.onPurpose.forEach((count, purpose) => onPurpose.set(purpose, onPurpose.get(purpose)! + count))
     await report(
       `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${accepted} answered with 200 by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
     )
@@ -406,6 +415,10 @@ const random = async () => {
       }
     }),
   )
+  await report('\nRequests that differ on purpose:\n')
+  for (const [{ area, reason }, count] of onPurpose) {
+    await report(`- ${count}, ${area}: ${reason}`)
+  }
   await finish(problems)
 }
 

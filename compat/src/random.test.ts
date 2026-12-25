@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 
-import { ask, difference, generator, readConfig, write } from './random.ts'
+import { readRandomRules } from './lists.ts'
+import { ask, differences, generator, purposeOf, readConfig, write } from './random.ts'
 
 const collections = [
   {
@@ -39,9 +40,29 @@ test('finds the fields of a block given by its name', () => {
   expect(pairs.map(({ key }) => key).join()).toContain('content.text')
 })
 
-test('names the first difference', () => {
-  expect(difference({ docs: [{ id: 1 }] }, { docs: [{ id: 1 }] }, 'body')).toBeUndefined()
-  expect(difference({ docs: [{ id: 1 }] }, { docs: [{ id: 2 }] }, 'body')).toBe('body.docs.0.id: Payload 1, Cargohold 2')
-  expect(difference({ a: null }, {}, 'body')).toBe('body.a: Payload null, Cargohold nothing')
-  expect(difference([1], [1, 2], 'body')).toBe('body: Payload 1 items, Cargohold 2 items')
+test('names every difference', () => {
+  expect(differences({ docs: [{ id: 1 }] }, { docs: [{ id: 1 }] }, 'body')).toEqual([])
+  expect(differences({ docs: [{ id: 1 }], page: 1 }, { docs: [{ id: 2 }], page: 2 }, 'body')).toEqual([
+    'body.docs.0.id: Payload 1, Cargohold 2',
+    'body.page: Payload 1, Cargohold 2',
+  ])
+  expect(differences({ a: null }, {}, 'body')).toEqual(['body.a: Payload null, Cargohold nothing'])
+  expect(differences([1], [1, 2], 'body')).toEqual(['body: Payload 1 items, Cargohold 2 items'])
+  expect(differences([1, 2, 1], [1, 2], 'body')).toEqual(['body: Payload 3 items, some twice, Cargohold 2 items'])
+})
+
+test('finds a difference that is on purpose', async () => {
+  const { purposes } = await readRandomRules()
+  const reason = (path: string, difference: string, ...shapes: string[]) =>
+    purposeOf(purposes, { kind: '', pairs: shapes.map((shape) => ({ key: '', shape, value: '' })), path }, difference)?.reason
+  const total = 'body.totalDocs: Payload 1, Cargohold 2'
+  expect(reason('/posts?limit=x', 'body.limit: Payload "x", Cargohold 0')).toStartWith('A limit')
+  expect(reason('/posts?limit=2', total)).toBeUndefined()
+  expect(reason('/posts?where[a][equals]=1&where[a][like]=2', total)).toStartWith('All operators')
+  expect(reason('/posts?where[a][in][0]=1&where[a][in][1]=2', total)).toBeUndefined()
+  expect(reason('/posts?where[and][0][a][equals]=1&where[and][1][a][like]=2', total)).toBeUndefined()
+  expect(reason('/posts?where[a][not_in]=1%2Cnull', total)).toStartWith('`not_in`')
+  expect(reason('/posts?where[a][not_in]=1%2Cnull', 'status: Payload 200, Cargohold 500 ""')).toBeUndefined()
+  expect(reason('/posts?sort=a%2Cid', total, 'sort text many')).toStartWith('Sorting')
+  expect(reason('/posts?sort=a%2Cid', total, 'sort text')).toBeUndefined()
 })

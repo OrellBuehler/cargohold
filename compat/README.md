@@ -62,7 +62,14 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 `random` starts both servers on one database, lets Payload store random documents in every collection of the app and then, logged in as a user of the admin panel, sends the same random reads to both: lists, counts and single documents with conditions, sorting, pages, depth and selected fields, some of them with damaged query strings. Status and body have to be equal.
 
 - **Report:** each kind of difference once, with the shortest request that still shows it. Payload is asked again before a difference counts.
-- **Repeat:** `--seed` with the number from the report sends the same requests again.
+- **Repeat:** `--seed` with the number from the report stores the same documents and sends the same requests again. `--ask` sends only the request it is given and shows both answers in full, which takes a few seconds:
+
+  ```sh
+  bun compat/run.ts random group-by --seed 7 --ask '/pages?limit=-1' --ask '/pages/1?select[title]=false'
+  ```
+
+- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page.
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
-- **Left out so far:** collections with login or uploads, writes and GraphQL. `random.toml` lists whole apps that are left out, with the reason.
+- **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.
+- **Left out so far:** collections with login or uploads, writes, GraphQL, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.

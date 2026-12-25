@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { compatDir, repositoryDir } from './checkout.ts'
+import type { Purpose } from './random.ts'
 
 export type Exclusion = { reason: string; tests: string[] }
 
@@ -88,11 +89,15 @@ export const readExclusions = async (database: string) => {
   return exclusions
 }
 
-export const readRandomExclusions = async () => {
+export const readRandomRules = async () => {
   const file = TOML.parse(await readFile(path.join(compatDir, 'random.toml'), 'utf8')) as {
     excluded: { apps: string[]; reason: string }[]
+    on_purpose: Purpose[]
   }
-  return new Map(file.excluded.flatMap(({ apps, reason }) => apps.map((app) => [app, reason])))
+  return {
+    exclusions: new Map(file.excluded.flatMap(({ apps, reason }) => apps.map((app) => [app, reason]))),
+    purposes: file.on_purpose,
+  }
 }
 
 export const matches = (pattern: string, test: string) =>

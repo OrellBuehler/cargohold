@@ -27,3 +27,80 @@ apps = ["plugin-stripe"]
 [[excluded]]
 reason = "A template of Payload and not a test app, so `loopback.sh` cannot start it"
 apps = ["templates/blank", "templates/ecommerce", "templates/website"]
+
+# Differences that an area has decided on and written down on its page. The area adds them here.
+# `request` is matched against the decoded request, followed by one line for each part of it, such as
+# "point exists" or "sort text many". `difference` is matched against the line of the report.
+# A status 5xx or no answer needs a `difference` that names it.
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "A limit that is no number is answered as 0 and not repeated"
+request = '[?&]limit=(?!-?[\d.]+(&|$))'
+difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "A page that is no number is page 1"
+request = '[?&]page=(?!-?[\d.]+(&|$))'
+difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "A condition without an operator is an error, Payload drops it in production"
+request = '[?&]where(=?&|\S*\[(?!((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\])[^\[\]=]+\]=(&|$)|[^=&\n]*(&|$)|[^=&\n]*\[[^\]=&\n]*=)'
+difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.errors\.0\.)'
+
+[[on_purpose]]
+area = "read-path"
+reason = "With `false` and another value in one `select`, only the fields with `false` are left out"
+request = '(select[^=\n]*=(?!false(&|$))[^\n]*&select[^=\n]*=false(&|$))|(select[^=\n]*=false&([^\n]*&)?select[^=\n]*=(?!false(&|$)))'
+difference = ': Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "read-path"
+reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
+request = 'where\S*\[(and|or)\]'
+difference = '^body\.errors\.0\.data: Payload \d+ items, Cargohold \d+ items$'
+
+[[on_purpose]]
+area = "postgres"
+reason = "All operators on one path count, Payload skips some of them"
+request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]'
+
+[[on_purpose]]
+area = "postgres"
+reason = "`not_in` with `null` in the list matches the documents that have another value"
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)'
+
+[[on_purpose]]
+area = "postgres"
+reason = "`exists` works on point fields"
+request = '^point exists'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Sorting by a field inside an array, a block or a has-many field gives full pages"
+request = '^sort \S+ many$'
+
+[[on_purpose]]
+area = "postgres"
+reason = "A document that points to another one twice appears once in the join field there"
+difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "Cargohold has no JavaScript stack to show"
+difference = '^body\.stack: Payload .*, Cargohold nothing$'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "The hooks of this collection answer with the whole config as text, which `config` compares"
+request = '^/data-hooks'
+difference = 'ollection'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "The documents of this collection grow so fast with the depth that Payload does not answer in time either"
+request = '^/unrestricted\?.*depth='
+difference = 'Cargohold no answer'
