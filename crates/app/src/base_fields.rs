@@ -1,7 +1,7 @@
 use cargohold_contracts::{
-    Auth, DefaultValue, DefaultValueArgs, Field, FieldAccessArgs, FieldAdmin, Function, I18n,
-    IntoFunction, Label, SyncFunction, array, date, email, json, now_iso, number, relationship,
-    text,
+    Auth, DefaultValue, DefaultValueArgs, Field, FieldAccessArgs, FieldAdmin, FieldHookArgs,
+    FieldHookOutput, Function, I18n, IntoFunction, Label, SyncFunction, Value, array, date, email,
+    json, now_iso, number, relationship, text,
 };
 
 fn never() -> Option<Function<FieldAccessArgs, bool>> {
@@ -50,6 +50,12 @@ pub(crate) fn auth_fields(auth: &Auth) -> Vec<Field> {
     let mut fields: Vec<Field> = vec![
         email("email")
             .label(translated("general:email"))
+            .before_change(|args: FieldHookArgs| {
+                match args.value.as_ref().and_then(Value::as_str) {
+                    Some(email) => FieldHookOutput::value(email.to_lowercase().trim()),
+                    None => FieldHookOutput::default(),
+                }
+            })
             .required()
             .unique()
             .into(),

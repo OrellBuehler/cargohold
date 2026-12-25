@@ -275,7 +275,7 @@ fn locks_of_other_users_are_shown() {
             .versions(false)
             .timestamps(false)
             .read_access(|_| true)
-            .field(relationship("document", ["posts"]))
+            .field(relationship("document", ["posts"]).max_depth(0))
             .field(relationship("user", ["users"]))
             .field(cargohold::date("updatedAt"));
         let cms = cms([posts(), people(), locks]).await;
