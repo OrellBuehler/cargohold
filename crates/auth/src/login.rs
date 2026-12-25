@@ -223,7 +223,7 @@ async fn accept(
     if !stored.is_current(iterations) {
         let update = rehash(req, collection, user, &credentials.password, &stored);
         if let Err(error) = update.await {
-            eprintln!("Updating a stored password hash failed with {error}");
+            tracing::error!("Updating a stored password hash failed with {error}");
         }
     }
     forget_failures(req, collection, user).await?;

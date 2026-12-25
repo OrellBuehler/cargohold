@@ -25,7 +25,7 @@ fn request_origin(req: &Req) -> String {
         Origins::List(origins) => origins.contains(origin) || config.csrf.contains(origin),
     };
     origin.filter(is_trusted).unwrap_or_else(|| {
-        eprintln!(
+        tracing::error!(
             "The origin of the request is not in cors or csrf, so links in emails have no \
              host. Set the server URL in the config."
         );
@@ -73,7 +73,9 @@ pub(crate) async fn send(
         None => email.default_subject,
     };
     let Some(adapter) = &req.cms.email else {
-        println!("Email attempted without being configured. To: '{to}', Subject: '{subject}'");
+        tracing::info!(
+            "Email attempted without being configured. To: '{to}', Subject: '{subject}'"
+        );
         return Ok(());
     };
     let (name, address) = (adapter.default_from_name(), adapter.default_from_address());

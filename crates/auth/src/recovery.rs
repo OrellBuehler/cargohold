@@ -94,7 +94,7 @@ impl Reservation {
             .filter(filter);
         let outside = req.with(|parts| parts.transaction = None);
         if let Err(error) = req.cms.db.update_one(&context(&outside), update).await {
-            eprintln!("Allowing another password reset failed with {error}");
+            tracing::error!("Allowing another password reset failed with {error}");
         }
     }
 }

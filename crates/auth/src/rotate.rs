@@ -39,7 +39,7 @@ fn matching_key(keyring: &Keyring, encrypted: &str, index: &str) -> Option<Strin
 pub async fn rotate_secret(cms: &Cms, args: RotateSecret) -> Result<RotatedSecret> {
     let mut result = RotatedSecret::default();
     if args.old_secret == *cms.config.secret {
-        eprintln!("The old secret is the current one, so there is nothing to change.");
+        tracing::warn!("The old secret is the current one, so there is nothing to change.");
         return Ok(result);
     }
     let old = Keyring::new([args.old_secret.as_str()])?;
