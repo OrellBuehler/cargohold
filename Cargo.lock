@@ -428,6 +428,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-contracts",
  "cargohold-fields",
+ "cargohold-files",
  "cargohold-local-api",
  "getrandom 0.4.4",
  "indexmap",
@@ -491,6 +492,7 @@ name = "cargohold-fields"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
  "cargohold",
  "cargohold-contracts",
  "http",

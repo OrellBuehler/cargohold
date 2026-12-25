@@ -1,5 +1,9 @@
 use std::net::Ipv6Addr;
 
+use base64::{
+    Engine, alphabet,
+    engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
+};
 use cargohold_contracts::{Document, Value};
 use url::Url;
 
@@ -10,7 +14,7 @@ const DAY: &str = r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048
 const MOMENT: &str = r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$";
 const TIME: &str =
     r"^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$";
-const FORMATS: [(&str, &str, &str); 21] = [
+const FORMATS: [(&str, &str, &str); 23] = [
     (
         "base64",
         "base64-encoded string",
@@ -25,6 +29,11 @@ const FORMATS: [(&str, &str, &str); 21] = [
         "cidr",
         "IPv4 range",
         r"^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\/([0-9]|[1-2][0-9]|3[0-2])$",
+    ),
+    (
+        "credit_card",
+        "credit card number",
+        r"^\d(?:[ -]?\d){11,18}$",
     ),
     ("cuid", "cuid", "^[cC][0-9a-z]{6,}$"),
     ("cuid2", "cuid2", "^[0-9a-z]+$"),
@@ -53,6 +62,11 @@ const FORMATS: [(&str, &str, &str); 21] = [
         r"^(?=.{1,253}\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\.?$",
     ),
     (
+        "iban",
+        "IBAN",
+        r"^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$",
+    ),
+    (
         "ipv4",
         "IPv4 address",
         r"^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
@@ -77,6 +91,51 @@ pub(super) fn pattern_of(format: &str) -> Option<(&'static str, &'static str)> {
 
 fn is_ipv6(text: &str) -> bool {
     !text.contains('%') && text.parse::<Ipv6Addr>().is_ok()
+}
+
+fn has_luhn_digit(number: &str) -> bool {
+    let digits = number.chars().rev().filter_map(|char| char.to_digit(10));
+    let sum: u32 = digits
+        .enumerate()
+        .map(|(index, digit)| match index % 2 {
+            0 => digit,
+            _ => digit * 2 / 10 + digit * 2 % 10,
+        })
+        .sum();
+    sum.is_multiple_of(10)
+}
+
+fn has_iban_digits(iban: &str) -> bool {
+    let chars = iban.chars().skip(4).chain(iban.chars().take(4));
+    let rest = chars.filter_map(|char| char.to_digit(36));
+    let rest = rest.fold(0, |rest, digit| {
+        (rest * if digit > 9 { 100 } else { 10 } + digit) % 97
+    });
+    rest == 1
+}
+
+fn is_jwt(text: &str) -> bool {
+    const FORGIVING: GeneralPurpose = GeneralPurpose::new(
+        &alphabet::STANDARD,
+        GeneralPurposeConfig::new()
+            .with_decode_allow_trailing_bits(true)
+            .with_decode_padding_mode(DecodePaddingMode::Indifferent),
+    );
+    let parts: Vec<_> = text.split('.').collect();
+    let [header, _, _] = parts.as_slice() else {
+        return false;
+    };
+    let header = FORGIVING.decode(header).ok();
+    let header = header.and_then(|header| serde_json::from_slice::<Document>(&header).ok());
+    header.is_some_and(|header| {
+        header.get("typ").is_none_or(|kind| kind == "JWT")
+            && header.get("alg").is_some_and(|algorithm| match algorithm {
+                Value::Null | Value::Bool(false) => false,
+                Value::Number(number) => number.as_f64() != Some(0.0),
+                Value::String(name) => !name.is_empty(),
+                _ => true,
+            })
+    })
 }
 
 fn is_ipv6_range(text: &str) -> bool {
@@ -117,8 +176,16 @@ pub(super) fn check_text(
                     .collect(),
             );
         }
+        "jwt" => (!is_jwt(text)).then_some("JWT"),
         format => pattern_of(format)
-            .filter(|(_, pattern)| !schemas.matches(pattern, text))
+            .filter(|(_, pattern)| {
+                let has_checksum = match format {
+                    "credit_card" => has_luhn_digit(text),
+                    "iban" => has_iban_digits(text),
+                    _ => true,
+                };
+                !has_checksum || !schemas.matches(pattern, text)
+            })
             .map(|(label, _)| label),
     };
     let issue = wrong.map(|label| SchemaIssue::rule(format!("Invalid {label}")));
