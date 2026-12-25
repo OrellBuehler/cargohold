@@ -229,6 +229,13 @@ fn queries_across_relationships_keep_to_readable_documents() {
     );
     assert_eq!(
         filter(field("comments").equals(1)),
+        value!({ "and": [{ "comments": { "contains": { "and": [
+            { "id": { "equals": 1 } },
+            { "visible": { "equals": true } },
+        ] } } }] })
+    );
+    assert_eq!(
+        value!(check(&req, field("comments").equals(1), true).unwrap()),
         value!({ "comments.id": { "equals": 1 } })
     );
     for path in ["author", "author.id", "editors.id"] {
