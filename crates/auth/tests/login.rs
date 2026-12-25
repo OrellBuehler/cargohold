@@ -1,101 +1,11 @@
+mod common;
+
 use cargohold::{
-    AccessArgs, Auth, Body, Cms, Collection, Config, Create, Document, DocumentExt, Error, Find,
-    LocalApi, Login, LoginHookArgs, Memory, Result, Value, document, handle, json, start, text,
+    Auth, Create, DocumentExt, Error, LocalApi, Login, LoginHookArgs, Result, Value, document, json,
 };
-use http::{Request, StatusCode, header::SET_COOKIE};
+use http::StatusCode;
 
-const PASSWORD: &str = "a long password";
-
-struct Answer {
-    status: StatusCode,
-    cookie: String,
-    body: Value,
-}
-
-struct Client {
-    cms: Cms,
-    headers: Vec<(&'static str, String)>,
-}
-
-impl Client {
-    async fn send(&self, method: &str, path: &str, body: Value) -> Answer {
-        let mut request = Request::builder()
-            .method(method)
-            .uri(path)
-            .header("host", "localhost")
-            .header("content-type", "application/json");
-        for (name, value) in &self.headers {
-            request = request.header(*name, value);
-        }
-        let request = request.body(Body::from(body.to_string())).unwrap();
-        let response = handle(&self.cms, request).await;
-        let status = response.status();
-        let cookie = response.headers().get(SET_COOKIE);
-        let cookie = cookie.map_or("", |cookie| cookie.to_str().unwrap()).into();
-        let body = response.into_body().collect(usize::MAX).await.unwrap();
-        Answer {
-            status,
-            cookie,
-            body: serde_json::from_slice(&body).unwrap(),
-        }
-    }
-
-    async fn post(&self, path: &str, body: Value) -> Answer {
-        self.send("POST", path, body).await
-    }
-
-    async fn login(&self, password: &str) -> Answer {
-        let body = json!({ "email": "Dev@Example.com ", "password": password });
-        self.post("/api/users/login", body).await
-    }
-
-    async fn sees_users(&self) -> bool {
-        let answer = self.send("GET", "/api/users", json!({})).await;
-        answer.status == StatusCode::OK
-    }
-
-    fn with(&self, name: &'static str, value: String) -> Self {
-        Self {
-            cms: self.cms.clone(),
-            headers: vec![(name, value)],
-        }
-    }
-
-    fn with_token(&self, token: &Value) -> Self {
-        self.with("authorization", format!("JWT {}", token.as_str().unwrap()))
-    }
-}
-
-fn users(auth: Auth) -> Collection {
-    let endpoints = cargohold_auth::endpoints(&auth);
-    endpoints.into_iter().fold(
-        Collection::new("users")
-            .auth(auth)
-            .read_access(|args: AccessArgs| args.user().is_some())
-            .field(text("name")),
-        Collection::endpoint,
-    )
-}
-
-fn run<F: Future<Output = ()>>(collection: Collection, test: impl FnOnce(Client) -> F) {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    runtime.block_on(async {
-        let mut config = Config::new("secret", Memory).collection(collection);
-        config.settings.auth.password_hash_iterations = 100_000;
-        let cms = start(config).await.unwrap();
-        test(Client {
-            cms,
-            headers: Vec::new(),
-        })
-        .await;
-    });
-}
-
-async fn add_user(client: &Client) -> Document {
-    let data = document! { "email": "dev@example.com", "password": PASSWORD };
-    let create = Create::new("users", data).override_access(true);
-    client.cms.create(create).await.unwrap()
-}
+use crate::common::{PASSWORD, add_user, run, stored_user, users};
 
 #[test]
 fn the_first_user_registers_and_is_logged_in() {
@@ -182,13 +92,8 @@ fn repeated_failures_lock_the_user() {
             client.login(PASSWORD).await.status,
             StatusCode::UNAUTHORIZED
         );
-        let find = Find::new("users").override_access(true);
-        let users = client
-            .cms
-            .find(find.show_hidden_fields(true))
-            .await
-            .unwrap();
-        assert!(users.docs[0].text("lockUntil").is_some());
+        let user = stored_user(&client).await;
+        assert!(user.text("lockUntil").is_some());
     });
 }
 
@@ -220,13 +125,8 @@ fn a_failing_hook_ends_the_new_session() {
             .login(Login::new("users", data))
             .await
             .unwrap_err();
-        let find = Find::new("users").override_access(true);
-        let users = client
-            .cms
-            .find(find.show_hidden_fields(true))
-            .await
-            .unwrap();
-        let sessions = users.docs[0].get("sessions").and_then(Value::as_array);
+        let user = stored_user(&client).await;
+        let sessions = user.get("sessions").and_then(Value::as_array);
         assert!(sessions.is_none_or(Vec::is_empty), "{sessions:?}");
     });
 }
