@@ -4,22 +4,34 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 data=$root/target/port
 apps=$root/crates/testapps/src/apps
 port=$root/target/debug/cargohold-port
-templates=(blank ecommerce website)
+templates=(blank ecommerce website with-postgres)
 rm -rf "$data"
 cd "$root"
 cargo build --quiet -p cargohold-port
 
 cd "$root/compat/.payload"
 own=(--app collections-rest=collections_rest::config)
-for template in "${templates[@]}"; do
+for folder in "${templates[@]}"; do
+  template=${folder//-/_}
   (
-    cd "templates/$template"
+    cd "templates/$folder"
+    [ -e node_modules ] || ln -s ../../test/node_modules node_modules
     "$port" . src/payload.config.ts --out "$apps/templates/$template" \
-      --module "crate::apps::templates::$template" --data "$data/templates/$template"
+      --module "crate::apps::templates::$template" --data "$data/templates/$template" \
+      --panel "$root/packages/panel"
   )
-  mv "$data/templates/$template/src/payload.config.json" "$data/templates/$template.json"
-  own+=(--app "templates/$template=templates::$template::src::payload_config::config")
+  mv "$data/templates/$template/src/payload.config.json" "$data/templates/$folder.json"
+  own+=(--app "templates/$folder=templates::$template::src::payload_config::config")
 done
+
+(
+  cd "$root/crates/port/example"
+  [ -e node_modules ] || ln -s ../../../compat/.payload/test/node_modules node_modules
+  "$port" . src/payload.config.ts --out "$apps/port_example" \
+    --module crate::apps::port_example --data "$data/port-example"
+)
+mv "$data/port-example/src/payload.config.json" "$data/port-example.json"
+own+=(--app port-example=port_example::src::payload_config::config)
 
 mapfile -t configs < <(sed 's#^#test/#' "$root/crates/port/testapps.txt")
 PAYLOAD_DATABASE=postgres "$port" test "${configs[@]}" --capture buildConfigWithDefaults \

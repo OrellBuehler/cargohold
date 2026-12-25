@@ -1,4 +1,4 @@
-use cargohold_contracts::{Value, js_number, json};
+use cargohold_contracts::{Result, Value, js_number, json};
 
 use crate::{Js, View};
 
@@ -8,6 +8,10 @@ pub fn add(left: impl Js, right: impl Js) -> Value {
         true => format!("{}{}", left.to_text(), right.to_text()).into(),
         false => js_number(left.to_number() + right.to_number()),
     }
+}
+
+pub fn parse_json(text: impl Js) -> Result<Value> {
+    Ok(serde_json::from_str(&text.to_text())?)
 }
 
 pub fn stringify(value: impl Js) -> String {

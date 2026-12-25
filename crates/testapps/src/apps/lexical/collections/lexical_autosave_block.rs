@@ -1,6 +1,8 @@
-use cargohold::{Autosave, Collection, CollectionVersions, Drafts, rich_text};
+use cargohold::{
+    Autosave, Block, Collection, CollectionVersions, Drafts, rich_text,
+    richtext::{blocks_feature, lexical},
+};
 
-// Not ported yet: content: editor (lexicalEditor), lexical/collections/LexicalAutosaveBlock/index.ts:20
 pub fn lexical_autosave_block() -> Collection {
     Collection::new("lexical-autosave-block")
         .versions(
@@ -9,5 +11,12 @@ pub fn lexical_autosave_block() -> Collection {
                 ..Autosave::default()
             })),
         )
-        .field(rich_text("content"))
+        .field(
+            rich_text("content")
+                .editor(lexical().feature(blocks_feature().block(block_with_rich_text()))),
+        )
+}
+
+fn block_with_rich_text() -> Block {
+    Block::new("blockWithRichText").field(rich_text("nestedRichText").editor(lexical()))
 }

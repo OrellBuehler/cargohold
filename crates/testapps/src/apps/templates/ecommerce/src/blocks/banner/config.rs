@@ -1,6 +1,9 @@
-use cargohold::{Block, rich_text, select};
+use cargohold::{
+    Block, rich_text,
+    richtext::{fixed_toolbar_feature, inline_toolbar_feature, lexical},
+    select,
+};
 
-// Not ported yet: content: editor (lexicalEditor), src/blocks/Banner/config.ts:27
 pub fn banner() -> Block {
     Block::new("banner")
         .field(
@@ -16,6 +19,15 @@ pub fn banner() -> Block {
             .default_value("info")
             .required(),
         )
-        .field(rich_text("content").without_label().required())
+        .field(
+            rich_text("content")
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.root_features;
+                    features.extend([fixed_toolbar_feature().into(), inline_toolbar_feature()]);
+                    features
+                }))
+                .without_label()
+                .required(),
+        )
         .interface_name("BannerBlock")
 }

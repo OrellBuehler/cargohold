@@ -1,6 +1,7 @@
-use cargohold::js::{Js, Prop};
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, DocUrlArgs, document, text, textarea,
+    Collection, CollectionAdmin, CollectionVersions, DocUrlArgs, document,
+    js::{Js, Prop},
+    text, textarea,
 };
 
 pub fn format_doc_url() -> Collection {

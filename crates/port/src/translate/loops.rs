@@ -9,7 +9,7 @@ use oxc::{
 
 use super::{
     Body, Kind, Local, Part, Result, Source, Term, Translator, ends, mentions, outputs::Output,
-    part, source_of, statements::branch, stop, waits,
+    part, passed, source_of, statements::branch, stop, waits,
 };
 
 impl<'a> Translator<'_, 'a> {
@@ -56,7 +56,10 @@ impl<'a> Translator<'_, 'a> {
         }
         let list = match (list.kind, list.is_place) {
             (Kind::Documents, true) if is_changed => format!("&mut {}", list.code),
-            (Kind::Documents, true) => format!("&{}", list.code),
+            (Kind::Documents, true) => {
+                body = passed(&body, &name);
+                format!("&{}", list.code)
+            }
             (Kind::Documents, false) => list.code.clone(),
             _ => {
                 let own = self.reference(list)?;
@@ -67,7 +70,10 @@ impl<'a> Translator<'_, 'a> {
                     || body.contains(&format!("{root} = "));
                 match is_changed {
                     true => format!("{own}.list().cloned().unwrap_or_default()"),
-                    false => format!("{own}.list().into_iter().flatten()"),
+                    false => {
+                        body = passed(&body, &name);
+                        format!("{own}.list().into_iter().flatten()")
+                    }
                 }
             }
         };
@@ -83,9 +89,6 @@ impl<'a> Translator<'_, 'a> {
         statement: &'a ForOfStatement<'a>,
         output: Option<Output>,
     ) -> Result<String> {
-        if statement.r#await {
-            return stop("waits for each item of a list");
-        }
         let ForStatementLeft::VariableDeclaration(declaration) = &statement.left else {
             return stop("loops with a variable from outside");
         };

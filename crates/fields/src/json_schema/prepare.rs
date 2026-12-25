@@ -179,11 +179,6 @@ impl<'a> Schemas<'a> {
             Some("boolean" | "integer" | "null" | "number") => Ok(()),
             Some("string") => {
                 let text = |name| schema.get(name).and_then(Value::as_str);
-                if let Some(format @ ("credit_card" | "iban" | "jwt")) = text("format") {
-                    return Err(Error::not_implemented(&format!(
-                        "the format {format} in a JSON schema"
-                    )));
-                }
                 if let Some((_, pattern)) = text("format").and_then(pattern_of) {
                     self.add_pattern(pattern, formats::flags_of(pattern))?;
                 }

@@ -1,8 +1,14 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, Config, Dashboard, DashboardLayout, TypescriptConfig, Widget, WidgetInstance,
-    WidgetWidth, document,
+    AdminConfig, ConditionArgs, Config, Dashboard, DashboardLayout, FieldAdmin, I18n, Label,
+    TypescriptConfig, Widget, WidgetInstance, WidgetWidth, document,
+    js::{Js, Prop},
+    richtext::{
+        bold_feature, indent_feature, italic_feature, lexical, link_feature, ordered_list_feature,
+        table_feature, underline_feature, unordered_list_feature,
+    },
+    text,
 };
 
 use crate::apps::templates::ecommerce::src::{
@@ -11,7 +17,6 @@ use crate::apps::templates::ecommerce::src::{
 };
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:60
-// Not ported yet: editor (lexicalEditor), src/payload.config.ts:63
 // Not ported yet: plugins (seoPlugin), src/plugins/index.ts:23
 // Not ported yet: plugins (formBuilderPlugin), src/plugins/index.ts:26
 // Not ported yet: plugins (ecommercePlugin), src/plugins/index.ts:71
@@ -58,6 +63,34 @@ pub fn config(config: Config) -> Config {
         .collection(categories::categories())
         .collection(media::media())
         .cors(["http://localhost:3000"])
+        .editor(
+            lexical()
+                .feature(underline_feature())
+                .feature(bold_feature())
+                .feature(italic_feature())
+                .feature(ordered_list_feature())
+                .feature(unordered_list_feature())
+                .feature(
+                    link_feature()
+                        .enabled_collections(["pages"])
+                        .fields(|args| {
+                            let mut fields = args.default_fields;
+                            fields.retain(|field| field.name() != Some("url"));
+                            fields.push(
+                                text("url")
+                                    .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                                        !args.data.prop("linkType").is("internal")
+                                    }))
+                                    .label(Label::new(|i18n: I18n| i18n.t("fields:enterURL")))
+                                    .required()
+                                    .into(),
+                            );
+                            fields
+                        }),
+                )
+                .feature(indent_feature())
+                .feature(table_feature()),
+        )
         .global(header::header())
         .global(footer::footer())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())

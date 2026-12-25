@@ -1,11 +1,14 @@
 use cargohold::{
-    AdminAccessArgs, Auth, Autosave, Block, Collection, CollectionAdmin, CollectionSpecific,
-    CollectionVersions, Drafts, Field, FieldAdmin, FieldComponents, Hierarchy, HierarchyAdmin,
-    Labels, Position, Timezone, array, blocks, checkbox, code, collapsible, date, document, email,
-    group, join,
+    AdminAccessArgs, Auth, Autosave, Block, BlockAdmin, Collection, CollectionAdmin,
+    CollectionSpecific, CollectionVersions, Component, Drafts, Field, FieldAdmin, FieldComponents,
+    Hierarchy, HierarchyAdmin, Labels, Position, Timezone, array, blocks, checkbox, code,
+    collapsible, date, document, email, group, join,
     js::{Js, Prop},
-    json, number, point, radio, relationship, rich_text, row, select, slug, tabs, text, textarea,
-    unnamed_group, unnamed_tab, upload,
+    json, number, point, radio, relationship, rich_text,
+    richtext::{
+        blocks_feature, fixed_toolbar_feature, lexical, link_feature, table_feature, upload_feature,
+    },
+    row, select, slug, tabs, text, textarea, unnamed_group, unnamed_tab, upload,
 };
 
 use crate::apps::v4::collections::{blocks as collections_blocks, drawers::blocks, talks};
@@ -58,7 +61,12 @@ fn doc_controls() -> Collection {
         )
 }
 
-// Not ported yet: content: editor (lexicalEditor), v4/collections/Drawers/index.ts:55
+fn inline_cta() -> Block {
+    Block::new("inline-cta")
+        .field(text("label").required())
+        .field(text("url"))
+}
+
 fn drawers() -> Collection {
     Collection::new("drawers")
         .admin(
@@ -84,11 +92,28 @@ fn drawers() -> Collection {
                 .blocks(blocks::drawer_blocks()),
         )
         .field(
-            rich_text("content").admin(
-                FieldAdmin::new().description(
+            rich_text("content")
+                .admin(FieldAdmin::new().description(
                     "Use the link and inline block toolbar items to open their drawers.",
-                ),
-            ),
+                ))
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.extend([
+                        link_feature()
+                            .fields(|args| {
+                                let mut fields = args.default_fields;
+                                fields.push(
+                                    select("rel", ["noopener", "noreferrer", "nofollow"])
+                                        .has_many(true)
+                                        .into(),
+                                );
+                                fields
+                            })
+                            .into(),
+                        blocks_feature().inline_block(inline_cta()).into(),
+                    ]);
+                    features
+                })),
         )
         .field(
             select("status", ["draft", "published"])
@@ -150,82 +175,110 @@ fn search_bar_test() -> Collection {
         .versions(false)
 }
 
-fn tabs_field() -> Field {
-    tabs()
-        .tab(
-            unnamed_tab("Overview")
-                .description("The headline content for this talk.")
-                .field(
-                    text("title")
-                        .admin(FieldAdmin::new().description("Public-facing title of the talk."))
-                        .required(),
-                )
-                .field(text("slug").admin(
-                    FieldAdmin::new().description("URL slug — leave blank to auto-generate."),
-                ))
-                .field(textarea("shortDescription").admin(
-                    FieldAdmin::new().description("One-paragraph teaser shown in listings."),
-                ))
-                .field(rich_text("abstract"))
-                .field(
-                    row()
-                        .field(
-                            select(
-                                "track",
-                                [
-                                    ("frontend", "Frontend"),
-                                    ("backend", "Backend"),
-                                    ("devops", "DevOps"),
-                                    ("design", "Design"),
-                                    ("ai-ml", "AI / ML"),
-                                    ("workshop", "Workshop"),
-                                ],
-                            )
-                            .default_value("frontend"),
-                        )
-                        .field(
-                            number("durationMinutes")
-                                .admin(FieldAdmin::new().description("Total runtime in minutes."))
-                                .default_value(30)
-                                .max(240)
-                                .min(5),
-                        ),
-                )
-                .field(
-                    radio(
-                        "difficultyLevel",
-                        [
-                            ("beginner", "Beginner"),
-                            ("intermediate", "Intermediate"),
-                            ("advanced", "Advanced"),
-                        ],
-                    )
-                    .default_value("beginner"),
-                )
+fn talks_fields() -> Vec<Field> {
+    vec![text("caption").into()]
+}
+
+fn callout() -> Block {
+    Block::new("callout")
+        .field(select("style", ["info", "warning", "success", "error"]).default_value("info"))
+        .field(textarea("body").required())
+}
+
+fn kbd() -> Block {
+    Block::new("kbd").field(text("keys").required())
+}
+
+fn overview() -> Field {
+    unnamed_tab("Overview")
+        .description("The headline content for this talk.")
+        .field(
+            text("title")
+                .admin(FieldAdmin::new().description("Public-facing title of the talk."))
+                .required(),
+        )
+        .field(
+            text("slug")
+                .admin(FieldAdmin::new().description("URL slug — leave blank to auto-generate.")),
+        )
+        .field(
+            textarea("shortDescription")
+                .admin(FieldAdmin::new().description("One-paragraph teaser shown in listings.")),
+        )
+        .field(
+            rich_text("abstract").editor(lexical().features_with(|args| {
+                let mut features = args.default_features;
+                features.extend([
+                    fixed_toolbar_feature().into(),
+                    upload_feature()
+                        .collection("uploads", talks_fields())
+                        .into(),
+                    blocks_feature().block(callout()).inline_block(kbd()).into(),
+                ]);
+                features
+            })),
+        )
+        .field(
+            row()
                 .field(
                     select(
-                        "languages",
+                        "track",
                         [
-                            ("en", "English"),
-                            ("es", "Spanish"),
-                            ("de", "German"),
-                            ("fr", "French"),
-                            ("ja", "Japanese"),
-                            ("pt", "Portuguese"),
+                            ("frontend", "Frontend"),
+                            ("backend", "Backend"),
+                            ("devops", "DevOps"),
+                            ("design", "Design"),
+                            ("ai-ml", "AI / ML"),
+                            ("workshop", "Workshop"),
                         ],
                     )
-                    .default_value(json!(["en"]))
-                    .has_many(true),
+                    .default_value("frontend"),
                 )
                 .field(
-                    text("keywords")
-                        .admin(
-                            FieldAdmin::new()
-                                .description("Keywords for search and discoverability."),
-                        )
-                        .has_many(true),
+                    number("durationMinutes")
+                        .admin(FieldAdmin::new().description("Total runtime in minutes."))
+                        .default_value(30)
+                        .max(240)
+                        .min(5),
                 ),
         )
+        .field(
+            radio(
+                "difficultyLevel",
+                [
+                    ("beginner", "Beginner"),
+                    ("intermediate", "Intermediate"),
+                    ("advanced", "Advanced"),
+                ],
+            )
+            .default_value("beginner"),
+        )
+        .field(
+            select(
+                "languages",
+                [
+                    ("en", "English"),
+                    ("es", "Spanish"),
+                    ("de", "German"),
+                    ("fr", "French"),
+                    ("ja", "Japanese"),
+                    ("pt", "Portuguese"),
+                ],
+            )
+            .default_value(json!(["en"]))
+            .has_many(true),
+        )
+        .field(
+            text("keywords")
+                .admin(FieldAdmin::new().description("Keywords for search and discoverability."))
+                .has_many(true),
+        )
+        .into()
+}
+
+fn tabs_field() -> Field {
+    tabs()
+        .tab(overview())
         .tab(
             unnamed_tab("Schedule")
                 .description("When and where the talk happens.")
@@ -342,7 +395,6 @@ fn tabs_field() -> Field {
         .into()
 }
 
-// Not ported yet: abstract: editor (lexicalEditor), v4/collections/Talks/index.ts:108
 fn talks() -> Collection {
     Collection::new("talks")
         .admin(
@@ -1213,43 +1265,209 @@ fn relationship_fields() -> Collection {
         .admin(CollectionAdmin::new().group("Fields"))
 }
 
-// Not ported yet: content: editor (lexicalEditor), v4/collections/RichText/index.ts:26
-// Not ported yet: table: editor (lexicalEditor), v4/collections/RichText/index.ts:89
-// Not ported yet: code: editor (lexicalEditor), v4/collections/RichText/index.ts:103
-// Not ported yet: typography: editor (lexicalEditor), v4/collections/RichText/index.ts:119
-// Not ported yet: lists: editor (lexicalEditor), v4/collections/RichText/index.ts:129
+fn rich_text_fields_fields() -> Vec<Field> {
+    vec![rich_text("caption").into(), text("altText").into()]
+}
+
+fn banner() -> Block {
+    Block::new("banner")
+        .field(select("style", ["info", "warning", "error", "success"]))
+        .field(rich_text("content"))
+}
+
+fn highlight() -> Block {
+    Block::new("highlight")
+        .field(text("text"))
+        .field(select("color", ["yellow", "green", "blue", "pink"]))
+}
+
+// Not ported yet: jsx, v4/collections/RichText/index.ts:108
+fn code_block() -> Block {
+    Block::new("Code")
+        .admin(
+            BlockAdmin::new()
+                .components([(
+                    "Block".to_string(),
+                    Component::with_props(
+                        "@payloadcms/richtext-lexical/client#CodeBlockBlockComponent",
+                        document! {},
+                    ),
+                )])
+                .jsx("@payloadcms/richtext-lexical/client#codeConverterClient"),
+        )
+        .field(
+            select(
+                "language",
+                [
+                    ("abap", "ABAP"),
+                    ("apex", "Apex"),
+                    ("azcli", "Azure CLI"),
+                    ("bat", "Batch"),
+                    ("bicep", "Bicep"),
+                    ("cameligo", "CameLIGO"),
+                    ("clojure", "Clojure"),
+                    ("coffee", "CoffeeScript"),
+                    ("cpp", "C++"),
+                    ("csharp", "C#"),
+                    ("csp", "CSP"),
+                    ("css", "CSS"),
+                    ("cypher", "Cypher"),
+                    ("dart", "Dart"),
+                    ("dockerfile", "Dockerfile"),
+                    ("ecl", "ECL"),
+                    ("elixir", "Elixir"),
+                    ("flow9", "Flow9"),
+                    ("freemarker2", "FreeMarker 2"),
+                    ("fsharp", "F#"),
+                    ("go", "Go"),
+                    ("graphql", "GraphQL"),
+                    ("handlebars", "Handlebars"),
+                    ("hcl", "HCL"),
+                    ("html", "HTML"),
+                    ("ini", "INI"),
+                    ("java", "Java"),
+                    ("javascript", "JavaScript"),
+                    ("julia", "Julia"),
+                    ("kotlin", "Kotlin"),
+                    ("less", "Less"),
+                    ("lexon", "Lexon"),
+                    ("liquid", "Liquid"),
+                    ("lua", "Lua"),
+                    ("m3", "M3"),
+                    ("markdown", "Markdown"),
+                    ("mdx", "MDX"),
+                    ("mips", "MIPS"),
+                    ("msdax", "DAX"),
+                    ("mysql", "MySQL"),
+                    ("objective-c", "Objective-C"),
+                    ("pascal", "Pascal"),
+                    ("pascaligo", "PascaLIGO"),
+                    ("perl", "Perl"),
+                    ("pgsql", "PostgreSQL"),
+                    ("php", "PHP"),
+                    ("pla", "PLA"),
+                    ("plaintext", "Plain Text"),
+                    ("postiats", "Postiats"),
+                    ("powerquery", "Power Query"),
+                    ("powershell", "PowerShell"),
+                    ("protobuf", "Protobuf"),
+                    ("pug", "Pug"),
+                    ("python", "Python"),
+                    ("qsharp", "Q#"),
+                    ("r", "R"),
+                    ("razor", "Razor"),
+                    ("redis", "Redis"),
+                    ("redshift", "Amazon Redshift"),
+                    ("restructuredtext", "reStructuredText"),
+                    ("ruby", "Ruby"),
+                    ("rust", "Rust"),
+                    ("sb", "Small Basic"),
+                    ("scala", "Scala"),
+                    ("scheme", "Scheme"),
+                    ("scss", "SCSS"),
+                    ("shell", "Shell"),
+                    ("solidity", "Solidity"),
+                    ("sophia", "Sophia"),
+                    ("sparql", "SPARQL"),
+                    ("sql", "SQL"),
+                    ("st", "Structured Text"),
+                    ("swift", "Swift"),
+                    ("systemverilog", "SystemVerilog"),
+                    ("tcl", "Tcl"),
+                    ("twig", "Twig"),
+                    ("typescript", "TypeScript"),
+                    ("typespec", "TypeSpec"),
+                    ("vb", "Visual Basic"),
+                    ("wgsl", "WGSL"),
+                    ("xml", "XML"),
+                    ("yaml", "YAML"),
+                ],
+            )
+            .admin(FieldAdmin::new().hidden(true))
+            .default_value("abap"),
+        )
+        .field(
+            code("code")
+                .admin(FieldAdmin::new().components(FieldComponents {
+                    field: Some(Component::with_props(
+                        "@payloadcms/richtext-lexical/client#CodeComponent",
+                        document! {},
+                    )),
+                    ..FieldComponents::default()
+                }))
+                .label(""),
+        )
+}
+
 fn rich_text_fields() -> Collection {
     Collection::new("rich-text-fields")
         .versions(CollectionVersions::new().drafts(true))
         .field(
             rich_text("content")
-                .admin(FieldAdmin::new().description("The main content of the document.")),
+                .admin(FieldAdmin::new().description("The main content of the document."))
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.extend([
+                        fixed_toolbar_feature().into(),
+                        upload_feature()
+                            .collection("uploads", rich_text_fields_fields())
+                            .into(),
+                        blocks_feature()
+                            .block(banner())
+                            .inline_block(highlight())
+                            .into(),
+                    ]);
+                    features
+                })),
         )
         .field(
-            rich_text("table").admin(
-                FieldAdmin::new()
-                    .description("Rich text table field used to validate description spacing."),
-            ),
+            rich_text("table")
+                .admin(
+                    FieldAdmin::new()
+                        .description("Rich text table field used to validate description spacing."),
+                )
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.extend([fixed_toolbar_feature().into(), table_feature()]);
+                    features
+                })),
         )
         .field(
-            rich_text("code").admin(
-                FieldAdmin::new().description(
+            rich_text("code")
+                .admin(FieldAdmin::new().description(
                     "Rich text code block field used to validate description spacing.",
-                ),
-            ),
+                ))
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.extend([
+                        fixed_toolbar_feature().into(),
+                        blocks_feature().block(code_block()).into(),
+                    ]);
+                    features
+                })),
         )
         .field(
-            rich_text("typography").admin(
-                FieldAdmin::new().description(
+            rich_text("typography")
+                .admin(FieldAdmin::new().description(
                     "Rich text typography field used to validate description spacing.",
-                ),
-            ),
+                ))
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.push(fixed_toolbar_feature().into());
+                    features
+                })),
         )
         .field(
-            rich_text("lists").admin(
-                FieldAdmin::new()
-                    .description("Rich text list field used to validate description spacing."),
-            ),
+            rich_text("lists")
+                .admin(
+                    FieldAdmin::new()
+                        .description("Rich text list field used to validate description spacing."),
+                )
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.push(fixed_toolbar_feature().into());
+                    features
+                })),
         )
         .admin(CollectionAdmin::new().group("Fields"))
 }
@@ -1585,7 +1803,11 @@ fn tabs_fields_tabs() -> Field {
             unnamed_tab("Content")
                 .description("Main content fields for the post")
                 .field(text("title").label("Title"))
-                .field(rich_text("postContent").label("Post Content")),
+                .field(
+                    rich_text("postContent")
+                        .label("Post Content")
+                        .editor(lexical()),
+                ),
         )
         .tab(
             unnamed_tab("Media")
@@ -1646,7 +1868,6 @@ fn tabs_fields_tabs() -> Field {
         .into()
 }
 
-// Not ported yet: post_content: editor (lexicalEditor), v4/collections/Tabs/index.ts:26
 fn tabs_fields() -> Collection {
     Collection::new("tabs-fields")
         .field(tabs_fields_tabs())

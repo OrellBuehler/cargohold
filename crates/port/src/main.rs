@@ -20,6 +20,7 @@ Writes the config of a Payload app as Rust code.
   --module <path>      the path of that folder as a Rust module, crate::app by default
   --capture <name>     another function that takes the config, like buildConfig
   --data <folder>      also write each config as JSON, to compare with the Rust code
+  --panel <folder>     packages/panel of Cargohold, to check the app's admin components with Bun
   --list               write a list of all configs, for several apps in one program
   --app <name>=<path>  an app for the list that is written by hand";
 
@@ -41,6 +42,7 @@ fn run() -> Result<()> {
         folder: PathBuf::new(),
         base: "crate::app".into(),
         is_list: false,
+        panel: None,
         own_apps: Vec::new(),
     };
     let mut arguments = std::env::args().skip(1);
@@ -55,6 +57,7 @@ fn run() -> Result<()> {
             "--module" => target.base = value()?,
             "--capture" => captures.push(value()?),
             "--data" => data = Some(value()?.into()),
+            "--panel" => target.panel = Some(value()?.into()),
             "--list" => target.is_list = true,
             "--app" => {
                 let app = value()?;
@@ -91,11 +94,14 @@ fn run() -> Result<()> {
             eprintln!("{} could not be read: {error}", config.entry.display());
         }
     }
+    if graph.configs.iter().all(|config| config.error.is_some()) {
+        return Err("No config could be read. Install the app's packages, then try again.".into());
+    }
     let mut emitted = Emitter::new(&project, &graph, edited(&target)?, &target.base).emit();
     if let Some(folder) = data {
         write_data(&emitted, &folder)?;
     }
-    let written = write_modules(&mut emitted, &target)?;
+    let written = write_modules(&mut emitted, &project, &target)?;
     println!("{} files, {:#}", written.files, summary(&emitted));
     for item in written.kept {
         println!("kept {item}");

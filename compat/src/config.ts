@@ -113,6 +113,34 @@ const dataOnly: { app: RegExp; path: RegExp; reason: string }[] = [
   },
 ]
 
+const portedOnly: typeof dataOnly = [
+  {
+    app: /^trailing-slash\//,
+    path: /^(\.|line \d+ of the GraphQL schema)/,
+    reason: 'Payload starts this app without its settings, because its config is written for an older test helper',
+  },
+  {
+    app: /^admin\//,
+    path: /\.views\.edit\.api\.tab\.condition$/,
+    reason: 'a function that always says no is the setting `false`',
+  },
+  {
+    app: /^joins\//,
+    path: /\.custom\.useCaseInsensitiveComparison$/,
+    reason: 'the app keeps a function in its own data',
+  },
+  {
+    app: /^collections-graphql\//,
+    path: /^\.graphQL\.typeDefinitions$/,
+    reason: 'Payload describes types of the app with JavaScript objects, Cargohold with text',
+  },
+  {
+    app: /^field-error-states\//,
+    path: /^\.collections\[uploads\]\.upload\.staticDir$/,
+    reason: 'the app takes the folder where the tests start',
+  },
+]
+
 const withoutTypes: { app: RegExp; reason: string }[] = [
   { app: /^(fields|plugin-ecommerce|types)\//, reason: 'the app changes its types with functions' },
   { app: /^(plugin-import-export|queues)\//, reason: 'the app changes the jobs collection with a function' },
@@ -216,6 +244,9 @@ export const compareConfigs = (
       flattenedBlocks: undefined,
     })
   }
+  if (isObject(expected) && typeof actual === 'string' && expected.$date === actual) {
+    return []
+  }
   if (isObject(expected) && isObject(actual)) {
     if (expected.$function && (actual.$function || actual.$adapter || actual.key)) {
       return []
@@ -247,6 +278,11 @@ export const compareSchemas = (expected: string, actual = ''): string[] => {
   return [`line ${at + 1} of the GraphQL schema: ${show(there[at])} in Payload, ${show(here[at])} here`]
 }
 
+const inFolder = (finished: unknown, app: string) => {
+  const folder = path.join(payloadDir, 'test', app.split('/')[0]!)
+  return JSON.parse(JSON.stringify(finished).replaceAll(`"${folder}/`, '"'))
+}
+
 const appOf = (file: string) => file.replace(/\.ts$/, '').replace(/\/config$/, '')
 
 export const findConfigs = async () => {
@@ -267,7 +303,7 @@ export const findConfigs = async () => {
 const runNode = async (script: string, ...args: string[]) => {
   const child = Bun.spawn(['node', '--import', 'tsx', `test/__cargohold/${script}`, ...args], {
     cwd: payloadDir,
-    env: { ...process.env, ...environment },
+    env: { ...process.env, ...environment, PAYLOAD_DATABASE: 'postgres' },
     stderr: 'pipe',
     stdout: 'ignore',
   })
@@ -404,7 +440,7 @@ export const compareApps = async (
     if (answer.error) {
       return [answer.error]
     }
-    const differences = compareConfigs(finished, answer.finished, file)
+    const differences = compareConfigs(checkPorted ? inFolder(finished, app) : finished, answer.finished, file)
     if (checkPorted) {
       differences.unshift(...compareConfigs(editors, answer.editors, file, '.editors'))
     }
@@ -424,7 +460,9 @@ export const compareApps = async (
     Array.from({ length: jobs }, async () => {
       for (let file; (file = waiting.shift()); ) {
         const found = await check(file).catch((error: Error) => [error.message])
-        differences.set(appOf(file), found)
+        const known = checkPorted ? portedOnly.filter((one) => one.app.test(file)) : []
+        const isKnown = (difference: string) => known.some((one) => one.path.test(difference.split(': ')[0]!))
+        differences.set(appOf(file), found.filter((difference) => !isKnown(difference)))
       }
     }),
   )

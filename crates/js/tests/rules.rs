@@ -4,8 +4,9 @@ use cargohold_contracts::{
     Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Header, Js, Prop, add, entries, join_lists, keys, run, run_async,
-    sleep, stringify, values,
+    Append, Assign, AssignShared, Found, Header, Js, Pattern, Prop, add, entries, iso_date,
+    join_lists, keys, largest, parse_float, parse_int, pattern, random, random_uuid, run,
+    run_async, sleep, smallest, stringify, time_of, to_fixed, values,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -201,4 +202,165 @@ async fn an_error_ends_only_the_work_it_belongs_to() {
     sleep(-1).await;
     sleep("x").await;
     assert!(start.elapsed() >= std::time::Duration::from_millis(20));
+}
+
+#[test]
+fn patterns_replace_like_javascript() {
+    let slug = |text: &str| {
+        text.trimmed()
+            .replaced(pattern!(" ", "g"), "-")
+            .replaced(pattern!(r"[^\w-]+", "g"), "")
+            .lower_case()
+    };
+    assert!(slug(" Hello, World & Söhne 😀 ").is("hello-world--shne-"));
+    let kebab = "someCamel Case_Text"
+        .replaced(pattern!("([a-z])([A-Z])", "g"), "$1-$2")
+        .replaced(pattern!(r"\s+", "g"), "-");
+    assert!(kebab.is("some-Camel-Case_Text"));
+    let cases = [
+        ("a.b.c", pattern!(r"\."), "-", "a-b.c"),
+        ("abc", pattern!("", "g"), "-", "-a-b-c-"),
+        ("aé", pattern!("", "g"), "-", "-a-é-"),
+        ("abc", pattern!("b"), "[$&|$`|$'|$$|$1]", "a[b|a|c|$|$1]c"),
+        ("ab", pattern!("(?<x>a)(b)?"), "$<x>$2$3$01$10", "ab$3aa0"),
+        ("ABC", pattern!("b", "gi"), "$", "A$C"),
+        ("ac", pattern!("a(b)?"), "[$1]", "[]c"),
+        ("ab", pattern!("(a)"), "$<x>", "$<x>b"),
+    ];
+    for (text, pattern, by, expected) in cases {
+        assert_eq!(text.replaced(pattern, by).as_deref(), Some(expected));
+    }
+    assert!("a a".replaced("a", "$&$1").is("a$1 a"));
+    assert!("a a".replaced_all("a", "b").is("b b"));
+    assert!("aa".replaced(pattern!("a"), None::<&str>).is("undefineda"));
+    assert!(json!(5).replaced("5", "6").is_undefined());
+    let title = "hello big world".replaced_with(pattern!(r"(^|\s)\w", "g"), |found: &Found| {
+        found.group(0).upper_case().to_text()
+    });
+    assert!(title.is("Hello Big World"));
+}
+
+#[test]
+fn patterns_find_and_split_like_javascript() {
+    assert!(pattern!("^a", "i").test("Abc") && !pattern!("^b").test("abc"));
+    assert!(pattern!("undefined").test(None::<&str>));
+    let version = "v1.20-beta".found(pattern!(r"^v(\d+)\.(\d+)(\+x)?"));
+    assert!(version.prop(1).is("1") && version.prop(2).is("20"));
+    assert_eq!(version, Some(json!(["v1.20", "1", "20", null])));
+    assert_eq!(
+        "a1b22".found(pattern!(r"\d+", "g")),
+        Some(json!(["1", "22"]))
+    );
+    assert!("abc".found(pattern!("x", "g")).is_null() && "abc".found(pattern!("x")).is_null());
+    let cases = [
+        ("a, b,c", pattern!(r"\s*,\s*"), json!(["a", "b", "c"])),
+        ("a1b2", pattern!(r"(\d)"), json!(["a", "1", "b", "2", ""])),
+        ("abc", pattern!(""), json!(["a", "b", "c"])),
+        ("", pattern!(""), json!([])),
+        ("", pattern!(","), json!([""])),
+        (",a", pattern!(",*"), json!(["", "a"])),
+    ];
+    for (text, pattern, expected) in cases {
+        assert_eq!(Js::split(text, pattern), Some(expected));
+    }
+    assert_eq!(Js::split("abc", ""), Some(json!(["a", "b", "c"])));
+    assert!(Pattern::new("(", "").is_err());
+}
+
+#[test]
+fn parts_of_texts_and_lists_follow_javascript() {
+    let text = "a😀bc";
+    assert!(text.slice(-2, None::<f64>).is("bc") && text.slice(0, 3).is("a😀"));
+    assert!(text.slice(3, 1).is("") && text.slice(None::<f64>, -1).is("a😀b"));
+    assert_eq!(json!([1, 2, 3]).slice(1, None::<f64>), Some(json!([2, 3])));
+    assert!("abcd".substring(3, 1).is("bc") && "abcd".substring(-3, f64::NAN).is(""));
+    assert!("abc".char_at(0).is("a") && "abc".char_at(5).is(""));
+    assert!("a😀b".index_of("b").is(3) && json!([1, 2]).index_of(2).is(1));
+    assert!("abc".index_of("x").is(-1));
+    assert!("7".pad_start(3, "0").is("007") && "7".pad_end(6, "ab").is("7ababa"));
+    assert!("abc".pad_start(2, None::<&str>).is("abc"));
+    let plain = "Crème brûlée"
+        .normalized("NFD")
+        .replaced(pattern!(r"[\u0300-\u036f]", "g"), "");
+    assert!(plain.is("Creme brulee"));
+}
+
+#[test]
+fn numbers_are_read_and_written_like_javascript() {
+    let numbers = [
+        (parse_int("12px", 10), 12.0),
+        (parse_int(" -0x1F", 0), -31.0),
+        (parse_int("101", 2), 5.0),
+        (parse_int(12.9, 10), 12.0),
+        (parse_float("3.25abc"), 3.25),
+        (parse_float("1e3x"), 1000.0),
+        (parse_float("1e"), 1.0),
+        (parse_float("-.5"), -0.5),
+        (parse_float("-Infinityx"), f64::NEG_INFINITY),
+        (largest([1.0, 3.0]), 3.0),
+        (smallest([1.0, 3.0]), 1.0),
+    ];
+    for (number, expected) in numbers {
+        assert_eq!(number, expected);
+    }
+    let unclear = [
+        parse_int("", 10),
+        parse_int("x", 10),
+        parse_int("1", 1),
+        parse_float("."),
+        parse_float(None::<&str>),
+        largest([1.0, f64::NAN]),
+    ];
+    assert!(unclear.iter().all(|number| number.is_nan()));
+    let texts = [
+        (1.005, 2, "1.00"),
+        (1.25, 1, "1.3"),
+        (2.5, 0, "3"),
+        (-2.5, 0, "-3"),
+        (9.995, 2, "9.99"),
+        (99.99, 1, "100.0"),
+        (0.0, 2, "0.00"),
+        (1e21, 2, "1e+21"),
+        (f64::NAN, 2, "NaN"),
+    ];
+    for (number, digits, expected) in texts {
+        assert_eq!(to_fixed(number, digits), expected);
+    }
+}
+
+#[test]
+fn values_and_dates_are_ordered() {
+    assert!("10".is_below("9") && json!("10").is_above(9));
+    assert!(json!(null).is_at_most(0) && !None::<f64>.is_at_most(0));
+    assert!("b".is_at_least("a"));
+    let date = "2026-12-25T10:00:00.000Z";
+    assert_eq!(iso_date(time_of(date)).as_deref(), Some(date));
+    assert_eq!(
+        iso_date(time_of(0)).as_deref(),
+        Some("1970-01-01T00:00:00.000Z")
+    );
+    assert!(time_of("soon").is_nan() && iso_date(f64::NAN).is_none());
+    assert!(time_of(None::<&str>).is_nan() && time_of(json!(null)) == 0.0);
+}
+
+#[test]
+fn lists_are_sorted_into_a_new_one() {
+    let items = json!([{ "order": 3 }, { "order": 1 }, { "order": 2 }]);
+    let order = |item: &Value| item.prop("order").to_number();
+    let sorted = items.sorted(|one, two| order(one) - order(two));
+    assert_eq!(
+        sorted,
+        Some(json!([{ "order": 1 }, { "order": 2 }, { "order": 3 }]))
+    );
+    assert_eq!(json!([10, 9, 1]).sorted_as_texts(), Some(json!([1, 10, 9])));
+    assert_eq!(json!([1, 2]).reversed(), Some(json!([2, 1])));
+}
+
+#[test]
+fn random_values_have_their_form() {
+    let id = random_uuid();
+    let form = pattern!("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");
+    assert!(form.test(&id), "{id}");
+    assert_ne!(id, random_uuid());
+    assert!((0..100).all(|_| (0.0..1.0).contains(&random())));
 }

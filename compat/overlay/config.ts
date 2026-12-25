@@ -82,7 +82,7 @@ const describeEditors = (config: any) => {
     }
     const { admin, views } = editor.FieldComponent.serverProps
     const { lexical, resolvedFeatureMap } = editor.editorConfig
-    const features = [...resolvedFeatureMap.values()].sort((a: any, b: any) => a.order - b.order)
+    const features: any[] = [...resolvedFeatureMap.values()]
     const schemas = features.flatMap((feature: any) => {
       const props = feature.sanitizedServerFeatureProps
       const own = feature.generateSchemaMap?.({ config, i18n: {}, props, schemaMap: new Map(), schemaPath: '' })

@@ -1,8 +1,7 @@
-use cargohold::{AdminConfig, Config, Localization, TypescriptConfig, document};
+use cargohold::{AdminConfig, Config, Localization, TypescriptConfig, document, richtext::lexical};
 
 use crate::apps::plugin_form_builder::collections::{documents, media, pages, users};
 
-// Not ported yet: editor (lexicalEditor), plugin-form-builder/config.ts:59
 // Not ported yet: plugins (formBuilderPlugin), plugin-form-builder/config.ts:67
 pub fn config(config: Config) -> Config {
     config
@@ -19,6 +18,7 @@ pub fn config(config: Config) -> Config {
         .collection(users::users())
         .collection(media::media())
         .collection(documents::documents())
+        .editor(lexical())
         .localization(
             Localization::new(vec!["en".into(), "es".into(), "de".into()], "en").fallback(true),
         )

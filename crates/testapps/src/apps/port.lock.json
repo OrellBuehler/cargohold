@@ -4,15 +4,19 @@
   },
   "a11y/collections/mod.rs": {},
   "a11y/collections/posts.rs": {
+    "callout": "6c4accda",
     "image_block": "26b87c46",
-    "posts_collection": "2c08b24b",
-    "text_block": "64819492"
+    "keyboard_fields": "11fdd611",
+    "nested_rich_text": "39f87b0b",
+    "no_handle": "56f8e7c0",
+    "posts_collection": "e5c6bb63",
+    "text_block": "941c6632"
   },
   "a11y/collections/users.rs": {
     "users_collection": "1e902e4b"
   },
   "a11y/config.rs": {
-    "config": "61d0301c",
+    "config": "d4c675c6",
     "folder_collection": "55d7ca78",
     "media_alt_collection": "724489bd",
     "workflow_menu": "4f81b7cc"
@@ -57,20 +61,21 @@
   "access_control/collections/mod.rs": {},
   "access_control/collections/owned_documents.rs": {
     "is_document_owner": "9b3c0fef",
-    "owned_documents": "ac6c9076",
-    "owner_before_duplicate": "dd756ddc"
+    "owned_documents": "d9bc2e23",
+    "owner_before_duplicate": "dd756ddc",
+    "owner_note": "c4aee890"
   },
   "access_control/collections/read_restricted.rs": {
     "read_restricted": "e1cea38b"
   },
   "access_control/collections/regression_1.rs": {
-    "my_block": "e9ce0249",
-    "my_block2": "75bd5b5e",
-    "my_block3": "749c7104",
-    "regression1": "bd348ae1"
+    "my_block": "2fbc7011",
+    "my_block2": "40330622",
+    "my_block3": "b82cc857",
+    "regression1": "1619baef"
   },
   "access_control/collections/regression_2.rs": {
-    "regression2": "16c13126"
+    "regression2": "232858aa"
   },
   "access_control/collections/restricted_trash.rs": {
     "restricted_trash": "0a122dd0",
@@ -237,14 +242,14 @@
   },
   "admin/collections/format_doc_url.rs": {
     "format_doc_url": "c486a869",
-    "format_doc_url_format_doc_url": "b3763607"
+    "format_doc_url_format_doc_url": "e524f0a6"
   },
   "admin/collections/fully_featured.rs": {
     "card_grid_block": "525dbc3b",
     "cta_block": "a2ef78ce",
-    "fully_featured": "a9bd27b1",
+    "fully_featured": "8c26b58e",
     "image_block": "b9b4670a",
-    "rich_text_block": "62ff3895"
+    "rich_text_block": "a4b52e3f"
   },
   "admin/collections/geo.rs": {
     "geo": "c2843e1c"
@@ -275,7 +280,7 @@
   },
   "admin/collections/mod.rs": {},
   "admin/collections/no_api_view.rs": {
-    "collection_no_api_view": "6f3fd0a6"
+    "collection_no_api_view": "ea3665aa"
   },
   "admin/collections/no_timestamps.rs": {
     "no_timestamps_collection": "afd07021"
@@ -287,7 +292,7 @@
     "placeholder": "89433639"
   },
   "admin/collections/posts.rs": {
-    "posts": "ec15059e"
+    "posts": "0b30aedb"
   },
   "admin/collections/reorder_tabs.rs": {
     "reorder_tabs": "22ce1d3c"
@@ -336,7 +341,7 @@
   },
   "admin/globals/mod.rs": {},
   "admin/globals/no_api_view.rs": {
-    "global_no_api_view": "6f81c0a6"
+    "global_no_api_view": "33074433"
   },
   "admin/globals/not_in_view.rs": {
     "global_not_in_view": "d6398c75"
@@ -415,7 +420,7 @@
     "partial_disable_local_strategies": "7578ec63",
     "password_custom_validate": "f2d738a2",
     "password_min_length": "deb4c7da",
-    "password_validate": "88cb3216",
+    "password_validate": "df3fbf95",
     "public_users": "97db8323",
     "relations_collection": "4585c7cc",
     "rotate_secret": "f6106a01",
@@ -570,7 +575,7 @@
   },
   "base_path/config.rs": {
     "config": "e217c597",
-    "get_custom_endpoint_handler": "5fd302a1",
+    "get_custom_endpoint_handler": "73c56155",
     "media": "5e5fb17b"
   },
   "base_path/mod.rs": {},
@@ -626,10 +631,10 @@
   },
   "community/collections/mod.rs": {},
   "community/collections/posts.rs": {
-    "posts_collection": "31bc7c3a"
+    "posts_collection": "680a50b2"
   },
   "community/config.rs": {
-    "config": "415e3d11"
+    "config": "13fa1833"
   },
   "community/globals/menu.rs": {
     "menu_global": "0b40be43"
@@ -654,7 +659,7 @@
     "block_one": "f4651116",
     "config": "7efc3493",
     "get_config_handler": "9f2ca8de",
-    "get_greet_handler": "1afcbb3f",
+    "get_greet_handler": "e082a1cb",
     "my_global": "d62a1566",
     "pages": "48d2c2a9"
   },
@@ -802,10 +807,13 @@
     "virtual_relations": "ed42b041"
   },
   "database/get_config.rs": {
-    "block_first": "1262d433",
+    "block_first": "ca3581a9",
+    "caption": "2a191ab3",
+    "column": "a7d98c42",
     "default_value_field": "50364daa",
-    "id_before_change": "99044db7",
+    "id_before_change": "a717dc04",
     "posts_before_operation": "5e30ed66",
+    "section": "3a9cdcef",
     "select_db_name": "89a8c597",
     "throw_after_change_after_change": "4f494de8"
   },
@@ -905,8 +913,8 @@
     "items": "4900129b",
     "owner_before_change": "4b7dddad",
     "posts": "a28dfc2f",
-    "relation_a": "91ffca90",
-    "relation_b": "6402d0bc",
+    "relation_a": "2bf47577",
+    "relation_b": "d067f873",
     "shops": "6236a592"
   },
   "dataloader/mod.rs": {},
@@ -934,7 +942,7 @@
   },
   "email_resend/mod.rs": {},
   "embed/config.rs": {
-    "config": "0cb0e183"
+    "config": "12cb65b3"
   },
   "embed/mod.rs": {},
   "endpoints/config.rs": {
@@ -957,7 +965,7 @@
     "get_path_i18n_handler": "1f831edb",
     "get_user_handler": "cba43b9e",
     "get_user_without_auth_handler": "7c364570",
-    "options_custom_cors_handler": "73a74b25",
+    "options_custom_cors_handler": "198df664",
     "post_path_handler": "5e628f12",
     "post_root_handler": "1eb1cce2"
   },
@@ -969,7 +977,7 @@
   "field_access_context/collections/parents.rs": {
     "field_access_context_parents_before_operation": "19137fd3",
     "parents": "64d2315c",
-    "save_instruction_before_change": "4692da46"
+    "save_instruction_before_change": "0ce48c25"
   },
   "field_access_context/config.rs": {
     "config": "fe55fd61"
@@ -1086,7 +1094,7 @@
     "conditional_configuration_condition": "dac7b992",
     "conditional_group": "eebe6389",
     "configuration": "ccf8d066",
-    "content": "17587a09",
+    "content": "29f14f6f",
     "custom_blocks": "7da229f0",
     "deduplicated_blocks": "c530138d",
     "deduplicated_blocks2": "81b14c8c",
@@ -1102,7 +1110,7 @@
     "inline_text_before_validate": "4a28fa24",
     "localized_array": "d338517f",
     "localized_blocks": "a4b1da96",
-    "localized_content": "c84569d1",
+    "localized_content": "4aab9e6e",
     "localized_no_blockname": "94a136b3",
     "localized_number": "70593f34",
     "localized_references": "871d068f",
@@ -1175,7 +1183,7 @@
   },
   "fields/collections/custom_id_nested.rs": {
     "custom_id_nested": "3599e15c",
-    "id_default_value": "504b2588"
+    "id_default_value": "739b8d75"
   },
   "fields/collections/date.rs": {
     "date_block": "3c0f9d79",
@@ -1261,7 +1269,7 @@
   "fields/collections/tabs.rs": {
     "blocks_field": "201bee0a",
     "conditional_tab_condition": "d0eef0b0",
-    "content": "17587a09",
+    "content": "29f14f6f",
     "hooks_tab_after_change": "db9b0206",
     "hooks_tab_after_read": "13091ce7",
     "hooks_tab_before_change": "b15da897",
@@ -1454,7 +1462,7 @@
   },
   "form_state/collections/autosave_reorder_corruption.rs": {
     "autosave_reorder_corruption": "13645bb6",
-    "section": "d04c8ad2"
+    "section": "823a2adf"
   },
   "form_state/collections/conditions.rs": {
     "conditions_collection": "5673fe03"
@@ -1465,7 +1473,7 @@
     "one": "2f96c019",
     "posts_collection": "fad4cc4d",
     "select_with_async_filter_options_filter_options": "c4e485bf",
-    "sorted_blocks_before_change": "1c997189",
+    "sorted_blocks_before_change": "ed2b6841",
     "text_block": "e4eba71e",
     "three": "1296201d",
     "two": "957c2264",
@@ -1537,7 +1545,7 @@
     "relationships_collection": "828dbdd9"
   },
   "group_by/config.rs": {
-    "config": "70ea3988"
+    "config": "a26aaf6a"
   },
   "group_by/mod.rs": {},
   "helpers/mod.rs": {},
@@ -1637,7 +1645,11 @@
   "hooks/collections/mod.rs": {},
   "hooks/collections/nested_after_change_hook.rs": {
     "nested_after_change_after_change": "846504bd",
-    "nested_after_change_hooks": "bda11316"
+    "nested_after_change_hooks": "6557adcd",
+    "nested_block": "f2a164b8",
+    "nested_block_nested_after_change_after_change": "a24d820f",
+    "nested_link_block": "edbfadc2",
+    "nested_relationship_after_change": "3a81fe43"
   },
   "hooks/collections/nested_after_read_hooks.rs": {
     "after_read_after_read": "1701ae00",
@@ -1683,8 +1695,8 @@
     "refresh_hook": "4603e92d"
   },
   "hooks/collections/value.rs": {
-    "slug_before_change": "f6d87c9f",
-    "slug_before_validate": "9ce18e8a",
+    "slug_before_change": "cd25732a",
+    "slug_before_validate": "cc8da8e0",
     "value_collection": "ffdc2909"
   },
   "hooks/config.rs": {
@@ -1826,16 +1838,17 @@
     "async_hooks_block": "45bff1ba",
     "code_block": "6b0e410f",
     "conditional_layout_block": "1d6ff1a7",
-    "content_block": "8ff8a912",
+    "content_block": "5d9c0555",
     "depends_on_block_data_filter_options": "ef1e1462",
     "depends_on_doc_data_filter_options": "87134c40",
     "depends_on_sibling_data_filter_options": "d7c283b5",
     "filter_options_block": "49f3bf3c",
+    "lexical_and_upload_block": "83c973af",
     "no_block_name_block": "b5aabeaf",
     "radio_buttons_block": "007cf6dc",
     "relationship_block": "33baf1f2",
     "relationship_has_many_block": "f92f981e",
-    "rich_text_block": "bfbe925e",
+    "rich_text_block": "fed960a6",
     "select_field_block": "4262391a",
     "sub_block_block": "9237d244",
     "tab_block": "d36443c3",
@@ -1845,7 +1858,7 @@
     "text_depends_on_block_data_validate": "5ad46bbb",
     "text_depends_on_doc_data_validate": "8775be06",
     "text_depends_on_sibling_data_validate": "baced3e1",
-    "upload_and_rich_text_block": "4228f83f",
+    "upload_and_rich_text_block": "852c082d",
     "validation_block": "ee654598"
   },
   "lexical/collections/lexical/mod.rs": {
@@ -1862,90 +1875,158 @@
     "my_inline_block_with_label": "9868398d"
   },
   "lexical/collections/lexical_access_control.rs": {
-    "lexical_access_control": "5e45afb6"
+    "block": "b03301f2",
+    "lexical_access_control": "56cb4c0c"
   },
   "lexical/collections/lexical_autosave.rs": {
-    "lexical_autosave": "3049b1da"
+    "block_title_after_change": "962768a1",
+    "lexical_autosave": "f057cbd3",
+    "link_block": "a0d4f339",
+    "relationship_in_link_after_change": "4b1d5ca1",
+    "text_block": "a36af896"
   },
   "lexical/collections/lexical_autosave_block.rs": {
-    "lexical_autosave_block": "57e22203"
+    "block_with_rich_text": "d269ccc0",
+    "lexical_autosave_block": "c2bb2358"
   },
   "lexical/collections/lexical_benchmark.rs": {
-    "lexical_benchmark": "de91895b"
+    "bench_block1": "0d6a9b25",
+    "bench_block10": "f50454c6",
+    "bench_block11": "823758bd",
+    "bench_block12": "f9cc39a5",
+    "bench_block13": "9a56be61",
+    "bench_block14": "bec28af0",
+    "bench_block15": "a4be68e0",
+    "bench_block16": "ca5a18dd",
+    "bench_block17": "6f18325a",
+    "bench_block18": "e22e80fd",
+    "bench_block19": "ac2e8621",
+    "bench_block2": "b5e4fea0",
+    "bench_block20": "eb1e2c26",
+    "bench_block21": "a53af282",
+    "bench_block22": "550e10e1",
+    "bench_block23": "cf0a80bc",
+    "bench_block24": "8d2070fa",
+    "bench_block25": "2c329bb9",
+    "bench_block26": "1f3c4f59",
+    "bench_block27": "c0404c87",
+    "bench_block28": "9e0e6ac3",
+    "bench_block29": "9de1d77c",
+    "bench_block3": "fb947041",
+    "bench_block30": "eff5a490",
+    "bench_block4": "4021e0c1",
+    "bench_block5": "fcafd1f4",
+    "bench_block6": "e1e04794",
+    "bench_block7": "81a55db3",
+    "bench_block8": "945fed09",
+    "bench_block9": "e3782583",
+    "lexical_benchmark": "0dba91a0"
   },
   "lexical/collections/lexical_copy_paste.rs": {
-    "lexical_copy_paste": "7d4ab507"
+    "allowed_block": "293f9ca4",
+    "copy_paste_block": "22c79ef9",
+    "lexical_copy_paste": "a9a079d4"
   },
   "lexical/collections/lexical_custom_cell.rs": {
-    "lexical_custom_cell": "68fb2cd5"
+    "lexical_custom_cell": "07b3a787"
   },
   "lexical/collections/lexical_fully_featured.rs": {
-    "lexical_fully_featured": "9e21b3a6",
+    "code_block": "ce990a22",
+    "inline_block_with_relationship": "4ac6c448",
+    "inline_block_with_select": "f54da155",
+    "json_block": "192131d8",
+    "lexical_fully_featured": "d0c9b764",
+    "my_block": "a47a58d7",
+    "my_inline_block": "17c86773",
+    "payload_code": "fee32d31",
     "return_null_items_for_block_state_regression": "3dc6ea0f"
   },
   "lexical/collections/lexical_heading_feature.rs": {
-    "lexical_heading_feature": "39d13a36"
+    "lexical_heading_feature": "c19d17f7"
   },
   "lexical/collections/lexical_in_block.rs": {
-    "lexical_in_block": "76f7be8b",
-    "lexical_in_block2": "43c9bc91"
+    "block_in_lexical": "f240db47",
+    "inline_block_in_lexical": "a3df518d",
+    "lexical_in_block": "3ba88c93",
+    "lexical_in_block2": "83798973"
   },
   "lexical/collections/lexical_jsx_converter.rs": {
-    "lexical_jsx_converter": "1cd65a9c"
+    "lexical_jsx_converter": "b523175a"
   },
   "lexical/collections/lexical_link_feature.rs": {
-    "lexical_link_feature": "e4206181",
-    "lexical_link_feature_autosave": "97851780"
+    "asset_link": "442254c6",
+    "lexical_link_feature": "27ba610d",
+    "lexical_link_feature_autosave": "ae788088",
+    "lexical_link_feature_fields": "8c3799f6"
   },
   "lexical/collections/lexical_lists_feature.rs": {
-    "lexical_lists_feature": "05586419"
+    "lexical_lists_feature": "efa887ba"
   },
   "lexical/collections/lexical_localized.rs": {
-    "lexical_localized_fields": "0bbdd3ff"
+    "block_lexical_localized": "99d4d977",
+    "block_lexical_localized2": "76625b20",
+    "lexical_localized_fields": "f18ae0a5"
   },
   "lexical/collections/lexical_nested_blocks.rs": {
     "block_with_block_ref": "c884f4dd",
-    "lexical_nested_blocks": "55c3f86f",
+    "lexical_nested_blocks": "2a8e8759",
     "nested_block": "3562e39a"
   },
   "lexical/collections/lexical_object_reference_bug.rs": {
-    "lexical_object_reference_bug_collection": "78c014b3"
+    "lexical_object_reference_bug_collection": "ae8bd537",
+    "lexical_object_reference_bug_fields": "06d6b9b3"
   },
   "lexical/collections/lexical_relationships.rs": {
-    "lexical_relationships_fields": "d042ecd9"
+    "lexical_relationships_fields": "ce54cee9"
   },
   "lexical/collections/lexical_slug_field_name_collision.rs": {
-    "lexical_slug_field_name_collision": "1174c85a"
+    "lexical_slug_field_name_collision": "f902d35c"
   },
-  "lexical/collections/lexical_views.rs": {
-    "lexical_views": "80ae49e6"
+  "lexical/collections/lexical_views/blocks.rs": {},
+  "lexical/collections/lexical_views/mod.rs": {
+    "lexical_views": "52135715",
+    "views_test_block": "46fea323"
   },
-  "lexical/collections/lexical_views_frontend.rs": {
-    "lexical_views_frontend": "4be523a9"
+  "lexical/collections/lexical_views_frontend/blocks.rs": {},
+  "lexical/collections/lexical_views_frontend/mod.rs": {
+    "banner": "2473aa2e",
+    "lexical_views_frontend": "ac78f9a4"
   },
-  "lexical/collections/lexical_views_nested.rs": {
-    "lexical_views_nested": "35e57f3f"
+  "lexical/collections/lexical_views_nested/blocks.rs": {},
+  "lexical/collections/lexical_views_nested/mod.rs": {
+    "lexical_views_nested": "58c69dee",
+    "nested_content": "6eabebed"
   },
-  "lexical/collections/lexical_views_provider.rs": {
-    "lexical_views_provider": "0cc4ca8f"
+  "lexical/collections/lexical_views_provider/blocks.rs": {},
+  "lexical/collections/lexical_views_provider/mod.rs": {
+    "banner": "f60af8b1",
+    "content_block": "85d74d1b",
+    "lexical_views_provider": "79ded610"
   },
   "lexical/collections/lexical_views_provider_default.rs": {
-    "lexical_views_provider_default": "78001b2f"
+    "lexical_views_provider_default": "faf54533"
   },
   "lexical/collections/lexical_views_provider_fallback.rs": {
-    "lexical_views_provider_fallback": "7a387598"
+    "lexical_views_provider_fallback": "7bbb607a"
   },
   "lexical/collections/mod.rs": {},
   "lexical/collections/on_demand_form.rs": {
     "on_demand_form": "62f952b0"
   },
   "lexical/collections/on_demand_outside_form.rs": {
-    "on_demand_outside_form": "4f370b3b"
+    "on_demand_outside_form": "c8819b8d"
   },
-  "lexical/collections/rich_text.rs": {
+  "lexical/collections/rich_text/blocks.rs": {
+    "relationship_block": "33baf1f2",
+    "select_field_block": "4262391a",
+    "text_block": "f8041d6b",
+    "upload_and_rich_text_block": "852c082d"
+  },
+  "lexical/collections/rich_text/mod.rs": {
     "lexical_custom_fields_html_after_read": "24986f3a",
     "lexical_custom_fields_html_before_change": "9ff3d9f2",
-    "rich_text_fields": "12cb56af",
+    "rich_text_fields": "4ea78865",
+    "rich_text_fields_fields": "8d185f59",
     "text_block": "9a743007"
   },
   "lexical/collections/text.rs": {
@@ -1962,15 +2043,17 @@
   },
   "lexical/config.rs": {
     "config": "9c0d0a40",
-    "lexical_fields": "ee33b61f"
+    "lexical_fields": "121351ce",
+    "lexical_fields_fields": "c7a3b508"
   },
   "lexical/config_blockreferences.rs": {
     "config": "01dbb1a1",
-    "lexical_fields": "ee33b61f"
+    "lexical_fields": "6f9eeb3e",
+    "lexical_fields_fields": "c7a3b508"
   },
   "lexical/globals/mod.rs": {},
   "lexical/globals/tabs_with_rich_text.rs": {
-    "tabs_with_rich_text": "1350be67"
+    "tabs_with_rich_text": "5125ce8e"
   },
   "lexical/mod.rs": {},
   "lexical_mdx/collections/media.rs": {
@@ -1978,26 +2061,48 @@
   },
   "lexical_mdx/collections/mod.rs": {},
   "lexical_mdx/collections/posts.rs": {
-    "posts_collection": "0fba9410"
+    "posts_collection": "7d747c5a"
   },
   "lexical_mdx/config.rs": {
-    "config": "c5ece9ab",
+    "config": "758c384a",
     "simple": "4865e342"
   },
   "lexical_mdx/mdx/hooks.rs": {
     "load_mdx_after_read": "1b6e94b7",
     "save_mdx_before_change": "5ae2af46"
   },
+  "lexical_mdx/mdx/jsx_blocks/banner.rs": {
+    "banner_block": "6b533c26"
+  },
+  "lexical_mdx/mdx/jsx_blocks/code.rs": {
+    "code_block": "ba1133d6"
+  },
+  "lexical_mdx/mdx/jsx_blocks/inline_code.rs": {
+    "inline_code_block": "fb4d7d16"
+  },
+  "lexical_mdx/mdx/jsx_blocks/mod.rs": {},
+  "lexical_mdx/mdx/jsx_blocks/package_install_options.rs": {
+    "package_install_options": "4d1152d6"
+  },
+  "lexical_mdx/mdx/jsx_blocks/rest_examples.rs": {
+    "rest_examples_block": "1fe439ac"
+  },
+  "lexical_mdx/mdx/jsx_blocks/text_container.rs": {
+    "text_container_block": "d8ee10a8"
+  },
+  "lexical_mdx/mdx/jsx_blocks/text_container_no_trim.rs": {
+    "text_container_no_trim_block": "8767738d"
+  },
   "lexical_mdx/mdx/mod.rs": {},
   "lexical_mdx/mod.rs": {},
   "live_preview/blocks/archive_block.rs": {
-    "archive": "0283109f"
+    "archive": "2433d2ca"
   },
   "live_preview/blocks/call_to_action.rs": {
-    "call_to_action": "da4e9eb2"
+    "call_to_action": "4518b544"
   },
   "live_preview/blocks/content.rs": {
-    "column_fields": "22926b05",
+    "column_fields": "1daa387a",
     "content": "f2099b31"
   },
   "live_preview/blocks/media_block.rs": {
@@ -2027,8 +2132,8 @@
     "open_by_default": "47bf4c79"
   },
   "live_preview/collections/pages.rs": {
-    "pages": "bb8421f5",
-    "tabs_field": "f747a23f"
+    "pages": "4e8e548d",
+    "test": "c2ca64b4"
   },
   "live_preview/collections/posts.rs": {
     "posts": "b8e02997"
@@ -2052,7 +2157,7 @@
     "config": "8bf43baa"
   },
   "live_preview/fields/hero.rs": {
-    "hero": "fc17e56b"
+    "hero": "18aab909"
   },
   "live_preview/fields/invert_background.rs": {
     "invert_background": "bee09b67"
@@ -2150,7 +2255,7 @@
     "no_localized_fields_collection": "e27a1586"
   },
   "localization/collections/rich_text.rs": {
-    "rich_text_collection": "54e8233d"
+    "rich_text_collection": "06ff1230"
   },
   "localization/collections/tab.rs": {
     "first": "1e4f5d6a",
@@ -2202,7 +2307,7 @@
     "status_update_access": "75501e7e",
     "text_block": "df5c70d8",
     "title": "70aba8df",
-    "title_before_change": "9ac8a441",
+    "title_before_change": "b389205b",
     "users": "895fb227",
     "with_localized_relationship": "e95595ce"
   },
@@ -2403,7 +2508,7 @@
     "users": "b5285551"
   },
   "plugin_form_builder/config.rs": {
-    "config": "7c5c4218"
+    "config": "012abf04"
   },
   "plugin_form_builder/mod.rs": {},
   "plugin_import_export/collections/custom_id_pages.rs": {
@@ -2513,9 +2618,10 @@
     "menu": "8f9e1b35"
   },
   "plugin_multi_tenant/collections/menu_items.rs": {
+    "block_with_relationship": "2c43efa1",
     "collection_tenant_read_access": "4e5fabfb",
     "collection_tenant_update_and_delete_access": "6a2d62dd",
-    "menu_items": "aa0bc098"
+    "menu_items": "833938f7"
   },
   "plugin_multi_tenant/collections/mod.rs": {},
   "plugin_multi_tenant/collections/multi_tenant_posts.rs": {
@@ -2670,28 +2776,28 @@
   },
   "query_presets/mod.rs": {},
   "queues/config.rs": {
-    "config": "6eb501b0",
+    "config": "d6c83d9a",
     "posts": "0f752062",
     "simple": "880e94a0"
   },
   "queues/config_crash_worker.rs": {
-    "config": "a0923a25",
+    "config": "c53adc57",
     "posts": "0f752062",
     "simple": "880e94a0",
     "update_post_json_workflow_handler": "a42f14c1"
   },
   "queues/config_postgreslogs.rs": {
-    "config": "aa4419ec",
+    "config": "01f293ee",
     "posts": "0f752062",
     "simple": "880e94a0"
   },
   "queues/config_schedules.rs": {
-    "config": "ba587a72",
+    "config": "fe155d84",
     "posts": "0f752062",
     "simple": "880e94a0"
   },
   "queues/config_schedules_autocron.rs": {
-    "config": "4ddd6e41",
+    "config": "00c4a0bb",
     "posts": "0f752062",
     "simple": "880e94a0"
   },
@@ -2757,7 +2863,7 @@
     "inline_task_test_delayed_handler": "610cc95b"
   },
   "queues/workflows/long_running.rs": {
-    "long_running_handler": "b75c3489"
+    "long_running_handler": "16b662f8"
   },
   "queues/workflows/mod.rs": {},
   "queues/workflows/no_concurrency.rs": {
@@ -2776,7 +2882,7 @@
     "workflow_retries0_handler": "a62d7263"
   },
   "queues/workflows/retries_backoff_test.rs": {
-    "retries_backoff_test_handler": "c9651a48"
+    "retries_backoff_test_handler": "84b6f4fa"
   },
   "queues/workflows/retries_rollback_test.rs": {
     "retries_rollback_test_handler": "bf0862ee"
@@ -2794,7 +2900,7 @@
     "sub_task_handler": "5abc6ac3"
   },
   "queues/workflows/sub_task_fails.rs": {
-    "sub_task_fails_handler": "5413e3ec"
+    "sub_task_fails_handler": "fc764b8c"
   },
   "queues/workflows/supersedes_concurrency.rs": {
     "supersedes_concurrency_handler": "9ac3d306"
@@ -2886,7 +2992,7 @@
   },
   "select/collections/mod.rs": {},
   "select/collections/pages.rs": {
-    "introduction": "397ec5f1",
+    "introduction": "405d5c6b",
     "pages": "21359ffe",
     "some": "e1a14cee"
   },
@@ -2907,7 +3013,7 @@
   },
   "select/config.rs": {
     "block": "19860edf",
-    "config": "06523412",
+    "config": "09358b54",
     "force_select_global": "d48e6792",
     "global_post": "3abd7bc4",
     "relationships_blocks": "8e5efc06",
@@ -2918,7 +3024,7 @@
   },
   "select/config_postgreslogs.rs": {
     "block": "19860edf",
-    "config": "0129056a",
+    "config": "2465698e",
     "force_select_global": "d48e6792",
     "global_post": "3abd7bc4",
     "relationships_blocks": "8e5efc06",
@@ -2932,7 +3038,7 @@
   },
   "select/mod.rs": {},
   "server_url/config.rs": {
-    "config": "4e226f74"
+    "config": "adc8ab5a"
   },
   "server_url/mod.rs": {},
   "sizes_to_variants/config.rs": {
@@ -3241,15 +3347,18 @@
     "users": "89479a56"
   },
   "trash/config.rs": {
-    "config": "27618e7a"
+    "config": "bd34194f"
   },
   "trash/mod.rs": {},
   "types/config.rs": {
-    "config": "53f771e4",
+    "config": "0a33183c",
+    "cta": "e6822149",
     "draft_posts": "c16e6304",
     "fallback_users": "d078f0ea",
+    "fields": "a4d4362b",
+    "fields_2": "d6c0f76b",
     "gallery": "6cd65970",
-    "input_types": "555bb157",
+    "input_types": "23b6e5e5",
     "media": "adbb7b50",
     "menu": "d8d7a589",
     "pages": "c16d8731",
@@ -3404,7 +3513,7 @@
     "enlarge": "fd5a470b",
     "externally_served_media": "ca5fe26a",
     "file_access_media": "05fc5ff3",
-    "file_access_media_before_change": "99ddee81",
+    "file_access_media_before_change": "3c240994",
     "filename_compound_index": "bdaa14a7",
     "focal_no_sizes": "4c697e8a",
     "focal_only": "698a99f6",
@@ -3437,7 +3546,7 @@
     "restrict_file_types": "99f15664",
     "restricted_mime_types": "b5467ba8",
     "skip_allow_list_safe_fetch_media": "f6f984a6",
-    "skip_safe_fetch_header_filter": "60a2234b",
+    "skip_safe_fetch_header_filter": "3a0659e2",
     "skip_safe_fetch_media": "ab9c9696",
     "svg_only": "c6e319c5",
     "three_dimensional": "baec75e7",
@@ -3459,42 +3568,51 @@
   "v4/base_config.rs": {
     "array_fields": "e9fbe6a7",
     "autosave": "e399cde3",
+    "banner": "58c0aefe",
     "blocks_fields": "aeb4c5a4",
+    "callout": "9d9f4066",
     "checkbox_fields": "92af9016",
+    "code_block": "307b5342",
     "code_fields": "e286912e",
     "collapsible_fields": "178dba20",
     "collections": "c7374eff",
     "date_fields": "74a11632",
     "doc_controls": "93210df7",
     "draft_versions": "f8c7ca3f",
-    "drawers": "aa764ed2",
+    "drawers": "e6697447",
     "email_fields": "2d351955",
     "folder_items": "7d56c59e",
     "folders": "682cf775",
     "group_fields": "9a23d586",
+    "highlight": "8d58f8ea",
+    "inline_cta": "1259e1a2",
     "join_fields": "7a59c082",
     "join_posts": "997ce050",
     "json_fields": "1c77dedc",
+    "kbd": "c58b8ef0",
     "number_block": "cba79836",
     "number_fields": "46cd4740",
     "orderable": "01d30cef",
+    "overview": "a9279c60",
     "password_fields": "e3093af7",
     "point_fields": "d3fd57b5",
     "radio_fields": "1b223d31",
     "relationship_fields": "dbab4d0d",
-    "rich_text_fields": "546e1203",
+    "rich_text_fields": "47ab6e40",
+    "rich_text_fields_fields": "d920c76f",
     "row_fields": "9a4fde7d",
     "rubbish": "dfae3b19",
     "rubbish_with_drafts": "54f45b24",
     "search_bar_test": "260685d9",
     "select_fields": "57755fd7",
     "slug_fields": "e58e0273",
-    "tabs_field": "a1f5c9c6",
-    "tabs_fields": "5f1e35d5",
-    "tabs_fields_tabs": "7caec0a7",
+    "tabs_field": "f8afdf12",
+    "tabs_fields": "de8bef76",
+    "tabs_fields_tabs": "9200397c",
     "tag_items": "d42ec7b1",
     "tags": "b2a6dcb9",
-    "talks": "f0afd8cb",
+    "talks": "d51d5b31",
+    "talks_fields": "7ae9d265",
     "text_block": "35117c9b",
     "text_fields": "60b44339",
     "textarea_fields": "270ef351",
@@ -3531,6 +3649,7 @@
   },
   "v4/collections/drawers/mod.rs": {},
   "v4/collections/mod.rs": {},
+  "v4/collections/rich_text.rs": {},
   "v4/collections/talks.rs": {
     "cta_block": "b279453a",
     "hero_block": "14d947bd",
@@ -3548,7 +3667,9 @@
     "default_draft_validation_block": "ce89f022"
   },
   "validate/collections/input_schema.rs": {
-    "input_schema_collection": "aafa8178"
+    "card": "9a433874",
+    "input_schema_collection": "e468f8c5",
+    "input_schema_items_fields": "e744f146"
   },
   "validate/collections/mod.rs": {
     "after_read_value_after_read": "12d4adf4",
@@ -3563,6 +3684,7 @@
     "locale_sensitive_value_validate": "aaf89d30",
     "localized_validation_block": "f45baec6",
     "location_validate": "6defe95a",
+    "nested_field_validate_block": "bc0d097e",
     "nested_localized_array_before_validate": "eb9aa34d",
     "publish_collection": "a1edbb85",
     "shared_validation_block": "c97094ab",
@@ -3576,7 +3698,7 @@
     "update_protected_validate": "9fb7d7ac",
     "validation_auth_collection": "7dced151",
     "validation_block": "7adfffee",
-    "validation_collection": "86dc654e",
+    "validation_collection": "d6116b76",
     "validation_custom_buttons_collection": "5f49c12b",
     "validation_custom_buttons_items_before_validate": "91f99393",
     "validation_custom_buttons_items_validate_access": "0a0322ea",
@@ -3599,7 +3721,9 @@
     "validation_unique_collection": "bdcc9131",
     "validation_where_collection": "f5a7f96e",
     "validation_where_items_before_validate": "c7e63450",
-    "validation_where_items_update_access": "0969a12b"
+    "validation_where_items_update_access": "0969a12b",
+    "value_before_change": "d43f2116",
+    "value_validate": "2377ec01"
   },
   "validate/config.rs": {
     "config": "d5a964b4",
@@ -3664,7 +3788,7 @@
   },
   "versions/collections/diff.rs": {
     "collapsible_block": "88416cb2",
-    "diff": "ab985fcd",
+    "diff": "8d994d00",
     "many_relationship_block": "2c660519",
     "single_relationship_block": "2bb7f5d1",
     "tabs_block": "d9096cc7",

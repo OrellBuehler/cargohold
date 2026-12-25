@@ -1,6 +1,10 @@
+pub mod blocks;
+
 use cargohold::{
-    Block, Collection, CollectionAdmin, Error, FieldAdmin, FieldHookArgs, FieldHookOutput, Result,
-    blocks, code, document, json, rich_text, select, text,
+    Block, Collection, CollectionAdmin, Error, Field, FieldAdmin, FieldHookArgs, FieldHookOutput,
+    Result, blocks, code, document, json, rich_text,
+    richtext::{blocks_feature, lexical, link_feature, tree_view_feature, upload_feature},
+    select, text,
 };
 
 // Not ported yet:  of a package
@@ -17,14 +21,47 @@ fn lexical_custom_fields_html_before_change(_: FieldHookArgs) -> Result<FieldHoo
     Err(Error::not_implemented(" of a package"))
 }
 
-// Not ported yet: lexical_custom_fields: editor (lexicalEditor), lexical/collections/RichText/index.ts:33
-// Not ported yet: lexical: editor (lexicalEditor), lexical/collections/RichText/index.ts:115
 pub fn rich_text_fields() -> Collection {
     Collection::new("rich-text-fields")
         .admin(CollectionAdmin::new().use_as_title("title"))
         .read_access(|_| true)
         .field(text("title").required())
-        .field(rich_text("lexicalCustomFields").required())
+        .field(
+            rich_text("lexicalCustomFields")
+                .required()
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.extend([
+                        tree_view_feature(),
+                        link_feature()
+                            .fields(|args| {
+                                let mut fields = args.default_fields;
+                                fields.push(
+                                    select("rel", ["noopener", "noreferrer", "nofollow"])
+                                        .label("Rel Attribute")
+                                        .has_many(true)
+                                        .admin(FieldAdmin::new().description(
+                                            "The rel attribute defines the relationship between a linked resource \
+        and the current document. This is a custom link field.",
+                                        ))
+                                        .into(),
+                                );
+                                fields
+                            })
+                            .into(),
+                        upload_feature()
+                            .collection("uploads", rich_text_fields_fields())
+                            .into(),
+                        blocks_feature()
+                            .block(blocks::text_block())
+                            .block(blocks::upload_and_rich_text_block())
+                            .block(blocks::select_field_block())
+                            .block(blocks::relationship_block())
+                            .into(),
+                    ]);
+                    features
+                })),
+        )
         .field(
             code("lexicalCustomFields_html")
                 .admin(
@@ -37,9 +74,7 @@ pub fn rich_text_fields() -> Collection {
         )
         .field(
             rich_text("lexical")
-                .admin(
-                    FieldAdmin::new().description("This rich text field uses the lexical editor."),
-                )
+                .admin(FieldAdmin::new().description("This rich text field uses the lexical editor."))
                 .default_value(json!({
                     "root": {
                         "children": [
@@ -58,6 +93,11 @@ pub fn rich_text_fields() -> Collection {
                         "type": "root",
                         "version": 1,
                     },
+                }))
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.push(tree_view_feature());
+                    features
                 })),
         )
         .field(
@@ -80,6 +120,10 @@ pub fn rich_text_fields() -> Collection {
         )
         .field(blocks("blocks").block(text_block()))
         .versions(false)
+}
+
+fn rich_text_fields_fields() -> Vec<Field> {
+    vec![rich_text("caption").editor(lexical()).into()]
 }
 
 fn text_block() -> Block {
