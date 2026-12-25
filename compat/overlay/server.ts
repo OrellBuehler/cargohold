@@ -46,8 +46,10 @@ const databaseValues = [
 const read = (value: any, keys: string) =>
   keys.split('.').reduce((part, key) => part?.[key], value)
 
+const RealDate = Date
+
 const frozenTime = () =>
-  String(jobGlobals.getCurrentDate).includes('new Date()')
+  Date === RealDate && String(jobGlobals.getCurrentDate).includes('new Date()')
     ? null
     : jobGlobals.getCurrentDate().getTime()
 
