@@ -14,7 +14,7 @@ Stores documents in the same tables as Payload, so that both can use one databas
 
 The work below is written. Migrations and changes to existing tables are an area of their own, [Migrations](migrations.md).
 
-- **Tables:** built from the finished config for every field type, with versions, locales, globals and Payload's own collections. For all 130 of Payload's test configs that Payload itself accepts on Postgres, the tables, columns, indexes, enums and foreign keys are identical (`bun crates/storage-check/run.ts schema`). `push` creates what is missing in the database, it does not change existing tables yet.
+- **Tables:** built from the finished config for every field type, with versions, locales, globals and Payload's own collections. For all 130 of Payload's test configs that Payload itself accepts on Postgres, the planned tables, columns, indexes, enums and foreign keys are identical (`bun crates/storage-check/run.ts schema`). That check does not look into the database. `bun compat/run.ts compare` does. `push` creates what is missing in the database, it does not change existing tables yet.
 - **Reads:** one statement per read, which returns whole documents as JSON. `where`, `sort`, `select`, join fields, distinct values, versions and drafts are SQL.
 - **Writes:** one statement for simple documents, otherwise the row and its children in one round trip inside a transaction.
 - **Check with Payload:** `bun crates/storage-check/run.ts tests <suite>` runs Payload's own operations and tests above this storage. It finds differences before the other areas are ready.

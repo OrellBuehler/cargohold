@@ -313,9 +313,9 @@ fn database() -> Postgres {
         ))
 }
 
-pub fn config(mut config: Config) -> Config {
-    config.db = database().into();
+pub fn config(config: Config) -> Config {
     config
+        .db(database())
         .admin(AdminConfig::new().user("users"))
         .collection(access_join_articles::access_join_articles())
         .collection(access_join_notes::access_join_notes())
