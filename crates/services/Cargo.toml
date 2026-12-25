@@ -19,6 +19,7 @@ cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
+cargohold-local-api.workspace = true
 croner.workspace = true
 getrandom.workspace = true
 http.workspace = true

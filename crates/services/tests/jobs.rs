@@ -1,18 +1,23 @@
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicI64, AtomicUsize, Ordering},
+use std::{
+    pin::pin,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicI64, AtomicUsize, Ordering},
+    },
 };
 
+use async_trait::async_trait;
 use cargohold::{
     AfterScheduleArgs, AutoRun, AutoRunCron, Backoff, BackoffKind, BeforeScheduleArgs, CancelJobs,
-    Cms, CmsParts, Concurrency, Config, Document, DocumentExt, Error, HandleSchedules, Id, Jobs,
-    LocalApi, Memory, Operations, QueueJob, RequestOptions, Result, Retries, RunJobs,
-    RunJobsResult, Schedule, ShouldRestore, Task, TaskArgs, TaskCallbackArgs, Value, Workflow,
-    WorkflowArgs,
-    db::{Count, DbContext, Find, UpdateJobs},
+    Cms, CmsParts, Concurrency, Config, Document, DocumentExt, Error, HandleSchedules, Id, IdType,
+    Jobs, LocalApi, Memory, Operations, Page, QueueJob, RequestOptions, Result, Retries, RunJobs,
+    RunJobsResult, Schedule, ShouldRestore, Task, TaskArgs, TaskCallbackArgs, TotalDocs, Value,
+    Workflow, WorkflowArgs,
+    db::{self, Count, Database, DbContext, DeleteMany, Find, TransactionId, UpdateJobs},
     document, field, js_date_string, json, start,
 };
 use cargohold_services::{JobQueue, Step, Tick, auto_run, job_endpoints, steps};
+use tokio::task::JoinSet;
 
 const START: i64 = 1_767_225_600_000;
 
@@ -460,18 +465,29 @@ fn user_key(args: cargohold::ConcurrencyArgs) -> String {
 #[test]
 fn jobs_with_the_same_key_run_one_after_the_other() {
     run(by_user(Concurrency::new(user_key)), async |server| {
-        for _ in 0..3 {
+        const JOBS: usize = 40;
+        for _ in 0..JOBS {
             server
                 .queue_task("exclusive", document! { "user": 1 })
                 .await;
         }
-        for _ in 0..3 {
-            let other = server.clone();
-            let a = tokio::spawn(async move { other.run().await });
-            let (b, a) = (server.run().await, a.await.unwrap());
-            let run = |result: RunJobsResult| result.job_status.map_or(0, |status| status.len());
-            assert_eq!(run(a) + run(b), 1);
+        let mut servers = JoinSet::new();
+        for _ in 0..4 {
+            let server = server.clone();
+            servers.spawn(async move {
+                let is_open = |job: &Document| job.get("completedAt").is_none_or(Value::is_null);
+                let mut runs = 0;
+                while server.jobs().await.iter().any(is_open) {
+                    runs += server
+                        .run()
+                        .await
+                        .job_status
+                        .map_or(0, |status| status.len());
+                }
+                runs
+            });
         }
+        assert_eq!(servers.join_all().await.iter().sum::<usize>(), JOBS);
         for job in server.jobs().await {
             assert_eq!(job["concurrencyKey"], "default:1");
             assert_eq!(job["log"][0]["output"]["most"], 1);
@@ -508,7 +524,7 @@ fn several_servers_never_run_a_job_twice() {
                 .queue_task("say", document! { "text": text.clone() })
                 .await;
         }
-        let mut servers = tokio::task::JoinSet::new();
+        let mut servers = JoinSet::new();
         for _ in 0..8 {
             let server = server.clone();
             servers.spawn(async move { while !server.run().await.no_jobs_remaining {} });
@@ -525,8 +541,10 @@ fn held_job(entered: &Arc<tokio::sync::Notify>, leave: &Arc<tokio::sync::Notify>
     let task = Task::new("held").handler(move |_: TaskArgs| {
         let (entered, leave) = (entered.clone(), leave.clone());
         async move {
+            let mut left = pin!(leave.notified());
+            left.as_mut().enable();
             entered.notify_one();
-            leave.notified().await;
+            left.await;
         }
     });
     Jobs::new().tasks([task]).delete_job_on_complete(false)
@@ -748,6 +766,34 @@ fn schedules_queue_a_job_for_the_next_time() {
 }
 
 #[test]
+fn several_servers_schedule_a_job_once() {
+    let schedule = || Schedule::new("* * * * * *", "second");
+    let with_hook = schedule().before_schedule(async |args: BeforeScheduleArgs| {
+        args.default_before_schedule.clone().call(args).await
+    });
+    for schedule in [schedule(), with_hook] {
+        run(scheduled(schedule), async |server| {
+            for _ in 0..20 {
+                let mut servers = JoinSet::new();
+                for _ in 0..6 {
+                    let server = server.clone();
+                    let args = HandleSchedules::new().queue("second");
+                    servers.spawn(async move { server.cms.handle_schedules(args).await });
+                }
+                servers.join_all().await.into_iter().for_each(|handled| {
+                    assert!(handled.unwrap().errored.is_empty());
+                });
+                assert_eq!(server.jobs().await.len(), 1);
+                server.wait(1001);
+                let run = RunJobs::new().queue("second").override_access(true);
+                server.cms.run(run).await.unwrap();
+                assert!(server.jobs().await.is_empty());
+            }
+        });
+    }
+}
+
+#[test]
 fn schedules_can_be_changed_by_hooks() {
     let calls = Calls::default();
     let (before, after) = (calls.clone(), calls.clone());
@@ -788,27 +834,112 @@ fn schedules_can_be_changed_by_hooks() {
     );
 }
 
+struct Watched {
+    inner: Arc<dyn Database>,
+    calls: Arc<AtomicUsize>,
+    fails: Arc<AtomicUsize>,
+}
+
+macro_rules! forward {
+    ($($method:ident($args:ty) -> $output:ty;)+) => {
+        #[async_trait]
+        impl Database for Watched {
+            fn name(&self) -> &str {
+                self.inner.name()
+            }
+
+            fn default_id_type(&self) -> IdType {
+                self.inner.default_id_type()
+            }
+
+            async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                self.inner.begin_transaction().await
+            }
+
+            $(async fn $method(&self, ctx: &DbContext, args: $args) -> Result<$output> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                let fail = |fails: usize| fails.checked_sub(1);
+                if self.fails.try_update(Ordering::SeqCst, Ordering::SeqCst, fail).is_ok() {
+                    return Err(Error::internal("The connection was lost"));
+                }
+                self.inner.$method(ctx, args).await
+            })+
+        }
+    };
+}
+
+forward! {
+    count(Count) -> TotalDocs;
+    create(db::Create) -> Document;
+    create_global(db::CreateGlobal) -> Document;
+    delete_many(DeleteMany) -> ();
+    find(Find) -> Page;
+    find_global(db::FindGlobal) -> Option<Document>;
+    update_global(db::UpdateGlobal) -> Document;
+    update_jobs(UpdateJobs) -> Option<Vec<Document>>;
+}
+
+fn watched(server: &Server, jobs: JobQueue) -> (Cms, Arc<AtomicUsize>, Arc<AtomicUsize>) {
+    let (calls, fails) = <(Arc<AtomicUsize>, Arc<AtomicUsize>)>::default();
+    let cms = Cms::new(CmsParts {
+        config: server.cms.config.clone(),
+        db: Arc::new(Watched {
+            inner: server.cms.db.clone(),
+            calls: calls.clone(),
+            fails: fails.clone(),
+        }),
+        email: None,
+        kv: server.cms.kv.clone(),
+        operations: Operations {
+            jobs: Arc::new(jobs),
+            ..server.cms.operations.clone()
+        },
+    });
+    (cms, calls, fails)
+}
+
+#[test]
+fn a_run_needs_few_database_calls() {
+    run(
+        Jobs::new().tasks([say(&Calls::default())]),
+        async |server| {
+            server.queue_task("say", Document::new()).await;
+            let (cms, calls, _) = watched(&server, JobQueue::default());
+            let run = RunJobs::new().override_access(true);
+            cms.run(run).await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 7);
+        },
+    );
+}
+
+#[test]
+fn crons_go_on_after_an_error() {
+    let calls = Calls::default();
+    let cron = AutoRunCron::new().cron("* * * * * *");
+    run(Jobs::new().tasks([say(&calls)]), async |server| {
+        server.queue_task("say", document! { "text": "hi" }).await;
+        let (cms, _, fails) = watched(&server, JobQueue::default());
+        fails.store(1, Ordering::SeqCst);
+        let tick = Tick::new(cms.clone());
+        auto_run(&cms, &AutoRun::Crons(vec![cron]), move || tick.clone())
+            .await
+            .unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(2200)).await;
+        assert_eq!(fails.load(Ordering::SeqCst), 0);
+        assert_eq!(*calls.lock().unwrap(), ["hi"]);
+    });
+}
+
 #[test]
 fn crons_schedule_and_run_jobs() {
     let calls = Calls::default();
     let task = say(&calls).schedule([Schedule::new("* * * * * *", "second")]);
     let cron = AutoRunCron::new().cron("* * * * * *").queue("second");
     run(Jobs::new().tasks([task]), async |server| {
-        let cms = Cms::new(CmsParts {
-            config: server.cms.config.clone(),
-            db: server.cms.db.clone(),
-            email: None,
-            kv: server.cms.kv.clone(),
-            operations: Operations {
-                jobs: Arc::new(JobQueue::default()),
-                ..server.cms.operations.clone()
-            },
-        });
-        let tick = {
-            let cms = cms.clone();
-            move || Tick::new(cms.clone())
-        };
-        auto_run(&cms, &AutoRun::Crons(vec![cron]), tick)
+        let (cms, ..) = watched(&server, JobQueue::default());
+        let tick = Tick::new(cms.clone());
+        auto_run(&cms, &AutoRun::Crons(vec![cron]), move || tick.clone())
             .await
             .unwrap();
         tokio::time::sleep(std::time::Duration::from_millis(3200)).await;

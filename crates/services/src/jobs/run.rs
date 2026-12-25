@@ -47,15 +47,12 @@ fn key_of(job: &Document) -> Option<&str> {
     job.text("concurrencyKey").filter(|key| !key.is_empty())
 }
 
-async fn running_keys(req: &Req, now: &str) -> Result<Vec<Value>> {
+async fn running_keys(req: &Req, filters: Vec<Where>) -> Result<Vec<Value>> {
     let find = Find::new(JOBS)
         .limit(0)
         .pagination(false)
         .select(Select::include(["concurrencyKey"]))
-        .filter(Where::all_of([
-            field("processingUntil").greater_than(now),
-            field("concurrencyKey").exists(true),
-        ]));
+        .filter(Where::all_of(filters));
     let ctx = DbContext {
         transaction: None,
         i18n: req.i18n.clone(),
@@ -112,7 +109,11 @@ async fn claim(jobs: &JobQueue, req: &Req, args: &RunJobs, token: &str) -> Resul
         filters.push(args.filter.clone());
     }
     if has_concurrency(req) {
-        let running = running_keys(req, &iso).await?;
+        let running = vec![
+            field("processingUntil").greater_than(iso),
+            field("concurrencyKey").exists(true),
+        ];
+        let running = running_keys(req, running).await?;
         if !running.is_empty() {
             filters.push(Where::any_of([
                 field("concurrencyKey").exists(false),
@@ -143,16 +144,26 @@ fn has_concurrency(req: &Req) -> bool {
             .any(|workflow| workflow.concurrency.is_some())
 }
 
-async fn release_duplicates(
+async fn one_per_key(
     queue: &JobQueue,
     req: &Req,
     token: &str,
     jobs: Vec<Document>,
 ) -> Result<Vec<Document>> {
-    let mut seen = HashSet::new();
+    let keys: Vec<Value> = jobs.iter().filter_map(key_of).map(Value::from).collect();
+    if keys.is_empty() {
+        return Ok(jobs);
+    }
+    let others = vec![
+        field("concurrencyKey").is_in(keys),
+        field("processingToken").not_equals(token),
+        field("processingUntil").greater_than(queue.iso_now()),
+    ];
+    let running = running_keys(req, others).await?;
+    let mut seen: HashSet<_> = running.iter().filter_map(Value::as_str).collect();
     let (kept, released): (Vec<_>, Vec<_>) = jobs
-        .into_iter()
-        .partition(|job| key_of(job).is_none_or(|key| seen.insert(key.to_string())));
+        .iter()
+        .partition(|job| key_of(job).is_none_or(|key| seen.insert(key)));
     if !released.is_empty() {
         let ids: Vec<_> = released.iter().map(|job| job["id"].clone()).collect();
         let data = document! { "processingUntil": Value::Null };
@@ -161,7 +172,30 @@ async fn release_duplicates(
             .filter(held(queue, req, token, ids));
         queue.update_jobs(req, update).await?;
     }
-    Ok(kept)
+    Ok(kept.into_iter().cloned().collect())
+}
+
+async fn claim_exclusively(
+    queue: &JobQueue,
+    req: &Req,
+    args: &RunJobs,
+    token: &str,
+) -> Result<Vec<Document>> {
+    for attempt in 0..5 {
+        let jobs = claim(queue, req, args, token).await?;
+        if jobs.is_empty() || !has_concurrency(req) {
+            return Ok(jobs);
+        }
+        let jobs = one_per_key(queue, req, token, jobs).await?;
+        if !jobs.is_empty() {
+            return Ok(jobs);
+        }
+        let mut random = [0];
+        getrandom::fill(&mut random).map_err(|error| Error::internal(error.to_string()))?;
+        let pause = u64::from(random[0]) % (8 << attempt);
+        tokio::time::sleep(Duration::from_millis(pause)).await;
+    }
+    Ok(Vec::new())
 }
 
 fn held(queue: &JobQueue, req: &Req, token: &str, ids: Vec<Value>) -> Where {
@@ -291,15 +325,12 @@ async fn run_all(
 async fn claim_and_run(queue: &JobQueue, req: &Req, args: RunJobs) -> Result<RunJobsResult> {
     let silent = Silent::new(args.silent.as_ref());
     let token = random_token()?;
-    let mut jobs = claim(queue, req, &args, &token).await?;
+    let jobs = claim_exclusively(queue, req, &args, &token).await?;
     if jobs.is_empty() {
         return Ok(RunJobsResult {
             no_jobs_remaining: true,
             ..RunJobsResult::default()
         });
-    }
-    if has_concurrency(req) {
-        jobs = release_duplicates(queue, req, &token, jobs).await?;
     }
     if !silent.info {
         let has_run = |job: &&Document| job.get("totalTried").and_then(Value::as_i64) > Some(0);

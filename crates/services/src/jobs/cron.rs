@@ -52,12 +52,12 @@ mod tests {
                 "2026-01-01T00:10:00.000Z",
             ),
             (
-                "30 0/5 * * * *",
+                "30 */5 * * * *",
                 "2026-01-01T00:05:31.000Z",
                 "2026-01-01T00:10:30.000Z",
             ),
             (
-                "0 0 1 1 * 2030",
+                "0 0 0 1 1 * 2030",
                 "2026-01-01T00:00:00.000Z",
                 "2030-01-01T00:00:00.000Z",
             ),
@@ -67,6 +67,8 @@ mod tests {
             let next = next.ok().flatten().map(js_date_string);
             assert_eq!(next.as_deref(), Some(expected), "{pattern}");
         }
-        assert!(parse("every day").is_err());
+        for pattern in ["every day", "0/5 * * * *", "60 * * * *"] {
+            assert!(parse(pattern).is_err(), "{pattern}");
+        }
     }
 }

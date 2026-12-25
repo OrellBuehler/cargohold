@@ -2,6 +2,7 @@ mod auto_run;
 mod cron;
 mod endpoints;
 mod errors;
+mod publish;
 mod queue;
 mod run;
 mod runner;
@@ -22,6 +23,7 @@ use cargohold_hooks::reject_write_in_validation;
 
 pub use auto_run::{Tick, auto_run};
 pub use endpoints::job_endpoints;
+pub use publish::publish_scheduled;
 pub use schedules::{RunnableJobs, count_runnable_or_active_jobs};
 pub use status::read_job;
 pub use steps::{Step, steps};

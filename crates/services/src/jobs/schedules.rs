@@ -1,9 +1,13 @@
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use cargohold_contracts::{
-    AfterScheduleArgs, BeforeScheduleArgs, Document, Function, HandleSchedules, HandledSchedules,
-    Jobs, QueueJob, Queueable, Req, Result, ScheduleDecision, ScheduleOutcome, Value, Where,
-    db::{Count, CreateGlobal, FindGlobal, UpdateGlobal},
+    AfterScheduleArgs, BeforeScheduleArgs, Document, Error, Function, HandleSchedules,
+    HandledSchedules, Jobs, QueueJob, Queueable, Req, Result, ScheduleDecision, ScheduleOutcome,
+    Select, Value, Where,
+    db::{Count, CreateGlobal, DeleteMany, Find, FindGlobal, UpdateGlobal},
     document, field, js_date_string,
 };
 use cargohold_fields::parse_date;
@@ -19,7 +23,7 @@ pub struct RunnableJobs {
     pub workflow_slug: Option<String>,
 }
 
-pub async fn count_runnable_or_active_jobs(req: &Req, jobs: RunnableJobs) -> Result<i64> {
+fn unfinished(jobs: RunnableJobs) -> Where {
     let mut filters = vec![
         field("queue").equals(jobs.queue),
         field("completedAt").exists(false),
@@ -33,7 +37,11 @@ pub async fn count_runnable_or_active_jobs(req: &Req, jobs: RunnableJobs) -> Res
     if jobs.only_scheduled {
         filters.push(field("meta.scheduled").equals(true));
     }
-    let count = Count::new(JOBS).filter(Where::all_of(filters));
+    Where::all_of(filters)
+}
+
+pub async fn count_runnable_or_active_jobs(req: &Req, jobs: RunnableJobs) -> Result<i64> {
+    let count = Count::new(JOBS).filter(unfinished(jobs));
     Ok(req.cms.db.count(&context(req), count).await?.total_docs)
 }
 
@@ -43,14 +51,40 @@ fn slugs(queueable: &Queueable) -> (Option<String>, Option<String>) {
     (task, workflow.map(|workflow| workflow.slug.clone()))
 }
 
-async fn before_schedule(args: BeforeScheduleArgs) -> Result<ScheduleDecision> {
-    let (task_slug, workflow_slug) = slugs(&args.queueable);
-    let jobs = RunnableJobs {
+fn scheduled_jobs(queueable: &Queueable) -> RunnableJobs {
+    let (task_slug, workflow_slug) = slugs(queueable);
+    RunnableJobs {
         only_scheduled: true,
-        queue: args.queueable.schedule_config.queue.clone(),
+        queue: queueable.schedule_config.queue.clone(),
         task_slug,
         workflow_slug,
-    };
+    }
+}
+
+async fn is_only_job(req: &Req, queueable: &Queueable, job: &Document) -> Result<bool> {
+    let find = Find::new(JOBS)
+        .filter(unfinished(scheduled_jobs(queueable)))
+        .limit(0)
+        .pagination(false)
+        .select(Select::include(["processingUntil"]))
+        .sort("id");
+    let jobs = req.cms.db.find(&context(req), find).await?.docs;
+    let is_running = |job: &Document| !job.get("processingUntil").is_none_or(Value::is_null);
+    let first = jobs.iter().find(|job| is_running(job)).or(jobs.first());
+    let first = first.map(|job| job["id"].clone());
+    let ids = jobs.iter().map(|job| job["id"].clone());
+    let others: Vec<_> = ids.filter(|id| Some(id) != first.as_ref()).collect();
+    if !others.is_empty() {
+        let filter = field("id").is_in(others);
+        let delete =
+            DeleteMany::new(JOBS).filter(filter.and(field("processingUntil").exists(false)));
+        req.cms.db.delete_many(&context(req), delete).await?;
+    }
+    Ok(first.as_ref() == job.get("id"))
+}
+
+async fn before_schedule(args: BeforeScheduleArgs) -> Result<ScheduleDecision> {
+    let jobs = scheduled_jobs(&args.queueable);
     Ok(ScheduleDecision {
         input: Some(Document::new()),
         should_schedule: count_runnable_or_active_jobs(&args.req, jobs).await? == 0,
@@ -185,7 +219,18 @@ async fn schedule(
     job_stats: Option<Value>,
 ) -> Result<ScheduleOutcome> {
     let hooks = queueable.schedule_config.hooks.clone();
-    let default_before_schedule = Function::new(before_schedule);
+    let allows_one = Arc::new(AtomicBool::new(false));
+    let default_before_schedule = {
+        let allows_one = allows_one.clone();
+        Function::new(move |args: BeforeScheduleArgs| {
+            let allows_one = allows_one.clone();
+            async move {
+                let decision = before_schedule(args).await?;
+                allows_one.store(decision.should_schedule, Ordering::Relaxed);
+                Ok::<_, Error>(decision)
+            }
+        })
+    };
     let decide = hooks.before_schedule;
     let decide = decide.unwrap_or_else(|| default_before_schedule.clone());
     let default_after_schedule = {
@@ -221,7 +266,12 @@ async fn schedule(
             job.task = task;
             job.workflow = workflow;
             job.wait_until = decision.wait_until;
-            ScheduleOutcome::Success(queue(req, job).await?)
+            let job = queue(req, job).await?;
+            if allows_one.load(Ordering::Relaxed) && !is_only_job(req, &queueable, &job).await? {
+                ScheduleOutcome::Skipped
+            } else {
+                ScheduleOutcome::Success(job)
+            }
         } else {
             ScheduleOutcome::Skipped
         };
