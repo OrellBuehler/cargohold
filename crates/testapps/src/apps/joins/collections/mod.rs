@@ -1,0 +1,16 @@
+pub mod access_join_articles;
+pub mod access_join_notes;
+pub mod access_join_parents;
+pub mod categories;
+pub mod categories_versions;
+pub mod draft_join_articles;
+pub mod draft_join_notes;
+pub mod draft_join_projects;
+pub mod draft_join_workspaces;
+pub mod hidden_posts;
+pub mod operator_handler_joins;
+pub mod posts;
+pub mod self_joins;
+pub mod singular;
+pub mod uploads;
+pub mod versions;

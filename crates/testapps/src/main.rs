@@ -1,6 +1,7 @@
 mod apps;
 mod calls;
 mod control;
+mod defaults;
 mod wire;
 
 use std::{
@@ -14,7 +15,7 @@ use std::{
 use cargohold::{Config, Error, Result, db::PushSchema, json, postgres, serve, start};
 use tokio::{net::TcpListener, sync::oneshot};
 
-use crate::{apps::App, control::control};
+use crate::{apps::App, control::control, defaults::with_defaults};
 
 const NOT_PORTED: u8 = 3;
 
@@ -22,6 +23,7 @@ const NOT_PORTED: u8 = 3;
 struct Options {
     app: String,
     port: u16,
+    is_definition: bool,
     stop_with_stdin: bool,
 }
 
@@ -58,6 +60,7 @@ fn run() -> Result<ExitCode> {
                 eprintln!("The command line is not implemented yet");
                 return Ok(ExitCode::FAILURE);
             }
+            "--definition" => options.is_definition = true,
             "--port" => options.port = value()?.parse()?,
             "--dir" => {
                 value()?;
@@ -71,6 +74,10 @@ fn run() -> Result<ExitCode> {
         eprintln!("The app {:?} is not ported yet", options.app);
         return Ok(ExitCode::from(NOT_PORTED));
     };
+    if options.is_definition {
+        println!("{}", json!(app(Config::new("TEST_SECRET", postgres("")))));
+        return Ok(ExitCode::SUCCESS);
+    }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -108,7 +115,11 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
             drop_database: true,
         });
     }
-    let cms = start(app(Config::new("TEST_SECRET", db))).await?;
+    let cms = start(with_defaults(
+        &options.app,
+        app(Config::new("TEST_SECRET", db)),
+    ))
+    .await?;
 
     let listener = TcpListener::bind(("127.0.0.1", options.port)).await?;
     let ready = json!({

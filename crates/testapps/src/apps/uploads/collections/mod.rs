@@ -1,0 +1,17 @@
+pub mod admin_thumbnail_function;
+pub mod admin_thumbnail_size;
+pub mod admin_thumbnail_with_search_queries;
+pub mod admin_upload_control;
+pub mod admin_upload_file_preview;
+pub mod any_image_type;
+pub mod bulk_uploads;
+pub mod bulk_uploads_hook_error;
+pub mod client_upload_temp_file;
+pub mod custom_upload_field;
+pub mod file_mime_type;
+pub mod file_preview;
+pub mod no_files_required;
+pub mod relation_to_no_files_required;
+pub mod simple_relationship;
+pub mod upload1;
+pub mod upload2;
