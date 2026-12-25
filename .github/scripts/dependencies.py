@@ -28,7 +28,22 @@ def read_list(text):
     return reviewed
 
 
-def shipped(target):
+def read_tree(text):
+    return {tuple(line.split()[:2]) for line in text.splitlines() if line.strip()}
+
+
+def compiled():
+    # cargo metadata also names packages that only a weak feature such as "ring?/alloc" mentions
+    return read_tree(
+        subprocess.check_output(
+            ["cargo", "tree", "--workspace", "--all-features", "--locked", "--target", "all"]
+            + ["--edges", "normal,build", "--prefix", "none", "--format", "{p}"],
+            text=True,
+        )
+    )
+
+
+def shipped(target, built):
     metadata = json.loads(
         subprocess.check_output(
             ["cargo", "metadata", "--format-version", "1", "--locked", "--all-features", "--filter-platform", target]
@@ -47,7 +62,13 @@ def shipped(target):
             for dependency in nodes[package]["deps"]
             if any(kind["kind"] != "dev" for kind in dependency["dep_kinds"])
         ]
-    return [package for package in metadata["packages"] if package["id"] in seen and package["source"]]
+    return [
+        package
+        for package in metadata["packages"]
+        if package["id"] in seen
+        and package["source"]
+        and (package["name"], f"v{package['version']}") in built
+    ]
 
 
 def package_has_unsafe(package):
@@ -60,7 +81,8 @@ def package_has_unsafe(package):
 
 
 def main():
-    packages = {package["id"]: package for target in TARGETS for package in shipped(target)}
+    built = compiled()
+    packages = {package["id"]: package for target in TARGETS for package in shipped(target, built)}
     found = {package["name"] for package in packages.values() if package_has_unsafe(package)}
     reviewed = read_list(LIST.read_text() if LIST.exists() else "")
     new = sorted(found - reviewed.keys())

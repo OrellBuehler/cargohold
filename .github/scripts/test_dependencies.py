@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -B
 import unittest
 
-from dependencies import has_unsafe, read_list
+from dependencies import has_unsafe, read_list, read_tree
 
 
 class HasUnsafe(unittest.TestCase):
@@ -20,6 +20,12 @@ class HasUnsafe(unittest.TestCase):
 
     def test_list(self):
         self.assertEqual(read_list("a runs the thing\n\nb\n"), {"a": "runs the thing", "b": ""})
+
+    def test_tree(self):
+        text = "slab v0.4.12\nserde_derive v1.0.1 (proc-macro)\napp v0.0.0 (/src/app)\nslab v0.4.12 (*)\n"
+        self.assertEqual(
+            read_tree(text), {("slab", "v0.4.12"), ("serde_derive", "v1.0.1"), ("app", "v0.0.0")}
+        )
 
 
 if __name__ == "__main__":
