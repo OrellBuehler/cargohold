@@ -147,6 +147,18 @@ impl Layout {
         }
         Ok(layout)
     }
+
+    pub fn entities(&self) -> Vec<&Entity> {
+        let kinds = [
+            &self.collections,
+            &self.collection_versions,
+            &self.globals,
+            &self.global_versions,
+        ];
+        let mut entities: Vec<_> = kinds.into_iter().flat_map(HashMap::values).collect();
+        entities.sort_by(|a, b| a.rows.table.cmp(&b.rows.table));
+        entities
+    }
 }
 
 fn named<'a>(schema: &'a Schema, default_name: &str) -> Result<&'a str> {

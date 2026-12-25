@@ -5,31 +5,68 @@ Changes the tables of an existing database, with migrations or directly in devel
 | | |
 | --- | --- |
 | Stage | 2 |
-| Owns | `crates/migrate`<br>`crates/db-postgres/src/schema.rs`. The rest of that crate belongs to [Postgres](postgres.md) |
+| Owns | `crates/migrate` |
 | Starts after | [Postgres](postgres.md), step 1: the wanted tables, `Schema` in `crates/sql/src/schema.rs` |
 | Contracts | [3. Storage](../contracts.md#3-storage) |
 | Needed by | [App definition](app-definition.md) for the command `migrate`, [SQLite](sqlite.md), [Port tool](port-tool.md) |
 
 ## State
 
-`crates/migrate` has step 1:
+All steps are written in `crates/migrate`, for Postgres:
 
-- `Snapshot::of` writes the wanted tables in drizzle-kit's snapshot format, `Snapshot::from_json` reads the files of an existing app (versions 5 to 7).
-- `changes` compares two snapshots, `sql` writes the statements. Both equal drizzle-kit 0.31.7, except that names and enum values with quotes in them are escaped and types of enum columns are always quoted.
-- Where drizzle-kit asks whether a table, column or type was renamed, the caller answers through `Prompt`. Without one the change is refused.
-- Roles and policies that do not belong to a table are ignored.
-
-Still from the first slice: `crates/db-postgres/src/schema.rs` creates missing tables and does not change existing ones.
+- `Snapshot::of` writes the wanted tables in drizzle-kit's snapshot format, `Snapshot::from_json` reads the files of an existing app (versions 5 to 7). `changes` compares two snapshots, `sql` writes the statements.
+- `create` writes `<time>_<name>.json` (the snapshot), `<time>_<name>.rs` with the functions `up` and `down`, and `mod.rs` with the list of all migrations. The app passes that list on with `.migrations(migrations::all())`.
+- `migrate`, `migrate_down`, `migrate_refresh`, `migrate_reset`, `migrate_fresh` and `migrate_status` take a `Cms`. They keep their rows in `payload_migrations` like Payload, so an existing database knows which of its migrations ran.
+- `push` reads the tables of the database, compares them with the wanted ones and changes them. It runs when an app starts with `Start::Development`.
+- `create` with `file` writes one of Payload's predefined migrations: `row-ids`, `sizes-to-variants`, `localize-status`, `relationships-v2-v3` and `blocks-as-json`, by that name or as `@payloadcms/db-postgres/<name>`. The migration then calls `req.predefined_migration(...)`. `relationships-v2-v3` is plain SQL.
 
 Checks against drizzle-kit, after `bun compat/run.ts services`:
 
 ```sh
-bun crates/migrate/check/run.ts changes 3000
-bun crates/migrate/check/run.ts configs
-bun crates/migrate/check/run.ts fixture
+bun crates/migrate/check/run.ts changes 3000    # random changes between two snapshots
+bun crates/migrate/check/run.ts configs         # the same from the tables of Payload's test configs
+bun crates/migrate/check/run.ts push 200        # random changes to a real database
+bun crates/migrate/check/run.ts push-configs    # the same from the tables of Payload's test configs, 5 minutes
+bun crates/migrate/check/run.ts row-ids         # the plans for row IDs, against Payload's
+bun crates/migrate/check/run.ts version-3       # brings the database of Payload's own version 3 app up to date
+bun crates/migrate/check/run.ts fixture         # writes the cases of cargo test -p cargohold-migrate
 ```
 
-The first compares random changes, the second the tables of Payload's own test configs (`crates/storage-check` writes them), the third writes the cases that `cargo test -p cargohold-migrate` runs.
+`crates/storage-check` saves the tables of Payload's test configs.
+
+### Differences from Payload
+
+Where a question is needed and there is no terminal, nothing is changed and the app does not start. That covers lost data and tables, columns or types that may have been renamed.
+
+| Payload | Cargohold |
+| --- | --- |
+| Changes a renamed column with a new type only in name. In a migration the snapshot then no longer fits the database | Changes the type, default and `NOT NULL` as well |
+| Names over 63 bytes, which Postgres cuts off, look changed at every start in development. Columns with such a name are dropped and added again | Compares the names as Postgres stores them |
+| In development, drops views, sequences, policies and row level security without a question | Asks first |
+| In development, tries to drop tables of extensions such as PostGIS, unless the extension is listed | Leaves everything of an extension alone |
+| In development, sets defaults of numbers, JSON, dates and points again at every start | Only when they differ |
+| In development, runs statement by statement, so an error leaves half of them | All or nothing, apart from new values of an enum, which come first |
+| Asks whether to empty a table before it gets a unique constraint | Not asked, because Payload's tables have unique indexes instead |
+| `migrate:refresh` and `migrate:reset` roll back the oldest migration first, which fails with more than one | Newest first |
+| `migrate:refresh` saves no batch, so `migrate:down` finds nothing afterwards | Saves batch 1 |
+| Rolls back until it meets a migration without a file | Looks for all files first |
+| Names in SQL are not escaped | Escaped |
+
+Predefined migrations:
+
+| Payload | Cargohold |
+| --- | --- |
+| `--file` takes any TypeScript file or package | Only the names above. An unknown name is an error |
+| `localize-status` writes no snapshot, so the next migration contains its changes again | Writes one |
+| `localize-status` drops the status of documents without a table for languages, and all of them become drafts | Creates the table and keeps the status, also for documents without versions |
+| `localize-status` fails for globals that have a table for languages, and for tables that do not exist yet | Handles both |
+| `relationships-v2-v3` reads the newest snapshot when it runs, so on a new database it does nothing once later migrations exist | The SQL is fixed when the file is created |
+| `relationships-v2-v3` finds paths with `LIKE` and can delete rows of other blocks | Compares the whole path |
+| `relationships-v2-v3` leaves out the new indexes and writes no snapshot | Writes both. `row-ids` has to run first |
+| `blocks-as-json` keeps the documents in a temporary folder between two runs, and turns on the option in the config file | Runs in one go. Set `.blocks_as_json(true)` by hand |
+| `blocks-as-json` leaves the relation rows of the old blocks behind | Deletes them |
+
+Roles, and policies that do not belong to a table, are ignored.
 
 ## Work, in this order
 
@@ -48,7 +85,7 @@ The first compares random changes, the second the tables of Payload's own test c
 | `migrations-cli` | 0 | 0 |
 | `drizzle-kit-runtime` | 0 | 0 |
 
-Both suites hold only a config. The tests of migrations are in `database`, `localization` and `sizes-to-variants`, whose areas keep the rest of those suites.
+Both suites hold only an app without tests. `drizzle-kit-runtime` is for a script that checks how Next.js bundles drizzle-kit. The tests of migrations are in the suites `database`, `localization` and `sizes-to-variants`, whose areas keep the rest of those. They run TypeScript files or call the JavaScript migrations, so they never reach Cargohold. `compat/pass/migrations.txt` lists each of them with the Rust test that covers it.
 
 ## Watch out
 

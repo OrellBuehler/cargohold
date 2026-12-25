@@ -21,6 +21,7 @@ cargohold-hooks.workspace = true
 cargohold-http.workspace = true
 cargohold-js.workspace = true
 cargohold-local-api.workspace = true
+cargohold-migrate.workspace = true
 cargohold-ops-read.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-translations.workspace = true
