@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
     Block, Collection, CollectionVersions, Config, Global, GlobalVersions, Localization, blocks,
-    relationship, select, text,
+    postgres, relationship, select, text,
 };
 
 fn relation() -> Collection {
@@ -86,10 +88,14 @@ fn global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db (postgresAdapter), database/migrate-to-blocks-as-json/config.ts:27
 pub fn config(config: Config) -> Config {
     config
         .secret("__")
+        .db(postgres(
+            env::var("POSTGRES_URL")
+                .or_else(|_| env::var("DATABASE_URL"))
+                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+        ))
         .localization(Localization::new(vec!["en".into(), "fr".into()], "en"))
         .collection(relation())
         .collection(posts_versioned())

@@ -1,30 +1,11 @@
 use cargohold_contracts::{
-    Block, BlockRef, Collection, Editor, Error, Field, FieldKind, Global, Result, SanitizedConfig,
+    Block, BlockRef, Collection, Editor, Error, Field, FieldKind, Global, PrepareEditor, Result,
+    SanitizedConfig,
 };
 
-fn each(fields: &mut [Field], change: &mut dyn FnMut(&mut Field) -> Result<()>) -> Result<()> {
-    for field in fields {
-        if !has_rich_text(std::slice::from_ref(field)) {
-            continue;
-        }
-        if matches!(field.kind, FieldKind::RichText(_)) {
-            change(field)?;
-        }
-        if let FieldKind::Blocks(kind) = &mut field.kind {
-            for block in &mut kind.blocks {
-                if let BlockRef::Block(block) = block {
-                    each(&mut block.fields, change)?;
-                }
-            }
-        }
-        if let Some(fields) = field.fields_mut() {
-            each(fields, change)?;
-        }
-    }
-    Ok(())
-}
+use crate::fields::{FieldSanitizer, Place, Shared};
 
-fn has_rich_text(fields: &[Field]) -> bool {
+pub(crate) fn has_rich_text(fields: &[Field]) -> bool {
     fields.iter().any(|field| match &field.kind {
         FieldKind::RichText(_) => true,
         FieldKind::Blocks(kind) => kind
@@ -35,68 +16,96 @@ fn has_rich_text(fields: &[Field]) -> bool {
     })
 }
 
-pub(crate) struct Entities<'a> {
-    pub blocks: &'a mut [Block],
-    pub collections: &'a mut [Collection],
-    pub globals: &'a mut [Global],
+pub(crate) struct Editors<'a> {
+    pub config: &'a SanitizedConfig,
+    pub default: Option<&'a Editor>,
+    pub shared: &'a Shared,
 }
 
-impl Entities<'_> {
-    fn each(&mut self, change: &mut dyn FnMut(&mut Field) -> Result<()>) -> Result<()> {
-        for block in self.blocks.iter_mut() {
-            each(&mut block.fields, change)?;
+impl Editors<'_> {
+    pub fn finish(
+        &self,
+        blocks: &mut [Block],
+        collections: &mut [Collection],
+        globals: &mut [Global],
+    ) -> Result<()> {
+        for block in blocks {
+            self.fields(&mut block.fields, false)?;
         }
-        for collection in self.collections.iter_mut() {
-            each(&mut collection.fields, change)?;
+        for collection in collections {
+            self.fields(&mut collection.fields, false)?;
         }
-        for global in self.globals.iter_mut() {
-            each(&mut global.fields, change)?;
+        for global in globals {
+            self.fields(&mut global.fields, false)?;
         }
         Ok(())
     }
 
-    pub fn fill(&mut self, default: Option<&Editor>) -> Result<bool> {
-        let mut is_used = false;
-        self.each(&mut |field| {
-            is_used = true;
-            let name = field.name().map(|name| format!(" \"{name}\""));
-            let FieldKind::RichText(kind) = &mut field.kind else {
-                return Ok(());
+    pub fn prepare(&self, editor: &Editor, is_root: bool, is_localized: bool) -> Result<Editor> {
+        let finish_fields = |mut fields: Vec<Field>| {
+            let sanitizer = FieldSanitizer {
+                shared: self.shared,
+                reserved: &[],
             };
-            if kind.editor.is_none() {
-                kind.editor = default.cloned();
-            }
-            if kind.editor.is_some() {
-                return Ok(());
-            }
-            Err(Error::configuration(
-                "MissingEditorProp",
-                format!(
-                    "RichText field{} is missing the editor prop. For sub-richText fields, the editor props is required, as it would otherwise create infinite recursion.",
-                    name.unwrap_or_default()
-                ),
-            ))
+            let place = Place {
+                is_localized,
+                ..Place::default()
+            };
+            sanitizer.all(&mut fields, &place)?;
+            let below = Editors {
+                default: self.default.filter(|_| !is_root),
+                ..*self
+            };
+            below.fields(&mut fields, is_localized)?;
+            Ok(fields)
+        };
+        let prepared = editor.prepare(PrepareEditor {
+            config: self.config,
+            is_root,
+            parent_is_localized: is_localized,
+            finish_fields: &finish_fields,
         })?;
-        Ok(is_used)
+        Ok(prepared.unwrap_or_else(|| editor.clone()))
     }
 
-    pub fn prepare(&mut self, config: &SanitizedConfig) -> Result<bool> {
-        let mut has_changed = false;
-        self.each(&mut |field| {
-            let editor = match &field.kind {
-                FieldKind::RichText(kind) => kind.editor.clone(),
-                _ => None,
-            };
-            let prepared = match editor {
-                Some(editor) => editor.prepare(config, field)?,
-                None => None,
-            };
-            if let (Some(prepared), FieldKind::RichText(kind)) = (prepared, &mut field.kind) {
-                kind.editor = Some(prepared);
-                has_changed = true;
+    fn fields(&self, fields: &mut [Field], is_localized: bool) -> Result<()> {
+        for field in fields {
+            if !has_rich_text(std::slice::from_ref(field)) {
+                continue;
             }
-            Ok(())
-        })?;
-        Ok(has_changed)
+            let is_localized = is_localized || field.localized;
+            if let FieldKind::RichText(kind) = &field.kind {
+                let editor = match &kind.editor {
+                    Some(editor) => self.prepare(editor, false, is_localized)?,
+                    None => self.default.cloned().ok_or_else(|| missing_editor(field))?,
+                };
+                if let FieldKind::RichText(kind) = &mut field.kind {
+                    kind.editor = Some(editor);
+                }
+                continue;
+            }
+            if let FieldKind::Blocks(kind) = &mut field.kind {
+                for block in &mut kind.blocks {
+                    if let BlockRef::Block(block) = block {
+                        self.fields(&mut block.fields, is_localized)?;
+                    }
+                }
+            }
+            if let Some(fields) = field.fields_mut() {
+                self.fields(fields, is_localized)?;
+            }
+        }
+        Ok(())
     }
+}
+
+fn missing_editor(field: &Field) -> Error {
+    let name = field.name().map(|name| format!(" \"{name}\""));
+    Error::configuration(
+        "MissingEditorProp",
+        format!(
+            "RichText field{} is missing the editor prop. For sub-richText fields, the editor props is required, as it would otherwise create infinite recursion.",
+            name.unwrap_or_default()
+        ),
+    )
 }

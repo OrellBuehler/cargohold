@@ -1,5 +1,6 @@
 use std::{
     fs,
+    io::Write,
     path::Path,
     process::{Command, Stdio},
 };
@@ -250,6 +251,31 @@ pub fn format(root: &Path) -> Result<()> {
         .into());
     }
     Ok(())
+}
+
+const WIDE: &str = "max_width=200,array_width=60,attr_fn_like_width=70,chain_width=60,\
+    fn_call_width=60,single_line_if_else_max_width=50,single_line_let_else_max_width=50,\
+    struct_lit_width=18,struct_variant_width=35";
+
+pub fn format_wide_lines(path: &Path) -> Result<bool> {
+    let code = fs::read_to_string(path)?;
+    if !code.lines().any(|line| line.starts_with('.')) {
+        return Ok(false);
+    }
+    let mut child = Command::new("rustfmt")
+        .args(["--edition", "2024", "--config", WIDE])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    if let Some(mut input) = child.stdin.take() {
+        input.write_all(code.as_bytes())?;
+    }
+    let output = child.wait_with_output()?;
+    if output.status.success() {
+        fs::write(path, output.stdout)?;
+    }
+    Ok(output.status.success())
 }
 
 pub fn align(code: &str) -> String {

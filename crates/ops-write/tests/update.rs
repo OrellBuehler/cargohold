@@ -1,12 +1,14 @@
 mod common;
+mod refusing;
 
 use cargohold::{
     AccessArgs, AfterChangeArgs, AfterOperationArgs, Auth, BeforeChangeArgs, BeforeOperationArgs,
-    BeforeValidateArgs, Cms, Collection, Document, Error, HookOperation, LocalApi, Login,
+    BeforeValidateArgs, Cms, Collection, Config, Document, Error, HookOperation, LocalApi, Login,
     Operation, Update, UpdateById, User, Value, array, date, db, db::DbContext, document, field,
-    group, json, relationship, text,
+    group, json, relationship, start, text,
 };
 use common::{cms, create, run};
+use refusing::{Log, refusing};
 
 fn posts() -> Collection {
     Collection::new("posts")
@@ -171,6 +173,46 @@ fn many_documents_are_updated() {
             error.message,
             "Missing 'where' query of documents to update."
         );
+    });
+}
+
+#[test]
+fn documents_of_a_lost_transaction_are_not_reported_as_updated() {
+    run(async {
+        let log = Log::default();
+        let posts = Collection::new("posts")
+            .field(text("title"))
+            .versions(false)
+            .after_operation(|args: AfterOperationArgs| {
+                if args.operation == HookOperation::Update {
+                    assert!(args.req.transaction.is_none());
+                }
+                args.result
+            });
+        let config = Config::new("secret", refusing(&log, "update 2")).collection(posts);
+        let cms = start(config).await.unwrap();
+        for title in ["a", "b", "c"] {
+            create(&cms, "posts", document! { "title": title }).await;
+        }
+        log.lock().unwrap().clear();
+
+        let args = Update::new("posts", document! { "title": "new" })
+            .override_access(true)
+            .filter(field("id").exists(true));
+        let updated = cms.update(args).await.unwrap();
+        assert!(updated.docs.is_empty());
+        let aborted = "the transaction is aborted";
+        assert_eq!(
+            json!(updated.errors),
+            json!([
+                { "id": 2, "isPublic": false, "message": "update 2 is refused" },
+                { "id": 1, "isPublic": false, "message": aborted },
+                { "id": 3, "isPublic": false, "message": aborted },
+            ])
+        );
+        let log = log.lock().unwrap();
+        assert_eq!(log.first().unwrap(), "begin");
+        assert_eq!(log.last().unwrap(), "rollback");
     });
 }
 
