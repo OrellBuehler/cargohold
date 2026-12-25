@@ -15,8 +15,8 @@ use tracing::info;
 use crate::{
     diff::{Mode, changes},
     predefined::relations::path_pattern,
-    snapshot::{Snapshot, key},
-    statement::{Statement, literal, quote, sql},
+    snapshot::{Snapshot, key, schema_name},
+    statement::{Name, Statement, literal, sql},
 };
 
 const PAGE: i64 = 100;
@@ -67,7 +67,7 @@ pub fn create(store: &Store, previous: &Snapshot) -> Result<Steps> {
     let add: Vec<_> = add.collect();
     let before = with(&before, &add);
     let rest = changes(&before, &snapshot, Mode::Migration, Some(&Create))?;
-    let mut after = leftovers(&layout, &snapshot);
+    let mut after = leftovers(&layout, &snapshot, schema_name(&store.schema));
     after.extend(sql(&rest));
     Ok(Steps {
         snapshot,
@@ -113,7 +113,7 @@ fn block_paths(fields: &[Node], prefix: &str, paths: &mut Vec<String>) {
     }
 }
 
-fn leftovers(layout: &Layout, after: &Snapshot) -> Vec<String> {
+fn leftovers(layout: &Layout, after: &Snapshot, schema: &str) -> Vec<String> {
     let mut statements = Vec::new();
     for entity in layout.entities() {
         let mut paths = Vec::new();
@@ -121,9 +121,9 @@ fn leftovers(layout: &Layout, after: &Snapshot) -> Vec<String> {
         let relations = entity.relations.as_ref().map(|relations| &relations.table);
         let tables = [relations, entity.texts.as_ref(), entity.numbers.as_ref()];
         for table in tables.into_iter().flatten() {
-            if !paths.is_empty() && after.tables.contains_key(&key("", table)) {
+            if !paths.is_empty() && after.tables.contains_key(&key(schema, table)) {
                 let pattern = literal(&format!("^({})\\.", paths.join("|")));
-                let table = quote(table);
+                let table = Name::new(schema, table);
                 statements.push(format!("delete from {table} where path ~ {pattern};"));
             }
         }

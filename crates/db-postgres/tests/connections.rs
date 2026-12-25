@@ -63,14 +63,8 @@ fn keeps_its_tables_in_another_schema() {
             setup.db.execute(&DbContext::default(), args).await.unwrap()
         };
         create(&setup, "public").await;
-        execute("create schema cms").await;
-        let options = "options=-csearch_path%3Dcms";
-        start_app(config(postgres(format!("{url}?{options}"))))
-            .await
-            .unwrap();
-
         let db = postgres(&url).schema_name("cms");
-        let cms = start(config(db)).await.unwrap();
+        let cms = start_app(config(db)).await.unwrap();
         let ctx = DbContext::default();
         create(&cms, "own").await;
         let data = document! { "title": { "en": "changed", "de": "anders" }, "tags": ["a", "b"] };

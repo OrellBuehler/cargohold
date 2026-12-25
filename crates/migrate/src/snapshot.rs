@@ -236,8 +236,16 @@ fn plain_number(value: Value) -> Value {
 }
 
 pub(crate) fn key(schema: &str, name: &str) -> String {
-    let schema = if schema.is_empty() { "public" } else { schema };
-    format!("{schema}.{name}")
+    format!("{}.{name}", or_public(schema))
+}
+
+pub(crate) fn or_public(schema: &str) -> &str {
+    if schema.is_empty() { "public" } else { schema }
+}
+
+pub(crate) fn schema_name(schema: &Schema) -> &str {
+    let name = schema.options.schema_name.as_deref();
+    name.filter(|name| *name != "public").unwrap_or_default()
 }
 
 fn random_id() -> Result<String> {
@@ -318,13 +326,17 @@ impl Snapshot {
     }
 
     fn add(&mut self, schema: &Schema) {
+        let place = schema_name(schema);
+        if !place.is_empty() {
+            self.schemas.insert(place.into(), place.into());
+        }
         let mut add_enum = |name: &str, values: &[String]| {
             let values = Enum {
                 name: name.into(),
-                schema: "public".into(),
+                schema: or_public(place).into(),
                 values: values.into(),
             };
-            self.enums.insert(key("", name), values);
+            self.enums.insert(key(place, name), values);
         };
         if !schema.locales.is_empty() {
             add_enum("_locales", &schema.locales);
@@ -335,20 +347,21 @@ impl Snapshot {
                     add_enum(name, options);
                 }
             }
-            self.tables.insert(key("", &table.name), convert(table));
+            self.tables
+                .insert(key(place, &table.name), convert(table, place));
         }
     }
 }
 
-fn convert(table: &sql::Table) -> Table {
+fn convert(table: &sql::Table, schema: &str) -> Table {
     let named = |key: &String| {
         let column = table.columns.get(key);
         column.map_or(key, |column| &column.name).clone()
     };
     let columns = table.columns.values().map(|column| {
         let (kind, type_schema) = match &column.kind {
-            ColumnKind::Enum { name, .. } => (name.clone(), Some("public".into())),
-            ColumnKind::Locale => ("_locales".into(), Some("public".into())),
+            ColumnKind::Enum { name, .. } => (name.clone(), Some(or_public(schema).into())),
+            ColumnKind::Locale => ("_locales".into(), Some(or_public(schema).into())),
             ColumnKind::Serial => ("serial".into(), None),
             kind => (kind.type_name(), None),
         };
@@ -404,7 +417,7 @@ fn convert(table: &sql::Table) -> Table {
             name: name.clone(),
             table_from: table.name.clone(),
             table_to: reference.table.clone(),
-            schema_to: None,
+            schema_to: (!schema.is_empty()).then(|| schema.into()),
             columns_from: vec![column],
             columns_to: vec!["id".into()],
             on_delete: Some(on_delete.into()),
@@ -414,6 +427,7 @@ fn convert(table: &sql::Table) -> Table {
     });
     Table {
         name: table.name.clone(),
+        schema: schema.into(),
         columns: columns.collect(),
         indexes: indexes.collect(),
         foreign_keys: foreign_keys.collect(),

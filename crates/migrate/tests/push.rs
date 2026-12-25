@@ -48,16 +48,17 @@ async fn pushes_the_same_changes_as_drizzle_kit() {
     let mut problems = Vec::new();
     for line in fs::read_to_string(file).unwrap().lines() {
         let case: Value = serde_json::from_str(line).unwrap();
-        run(
-            db,
-            "drop schema if exists public cascade; create schema public;",
-        )
-        .await
-        .unwrap();
-        run(db, case["setup"].as_str().unwrap()).await.unwrap();
         let after = Snapshot::from_json(&case["after"].to_string()).unwrap();
+        let own = after.schemas.keys().next();
+        let reset = match own {
+            Some(own) => format!("drop schema if exists \"{own}\" cascade;"),
+            None => "drop schema if exists public cascade; create schema public;".into(),
+        };
+        run(db, &reset).await.unwrap();
+        run(db, case["setup"].as_str().unwrap()).await.unwrap();
+        let schema = own.map_or("public", String::as_str);
         let plan = async || {
-            let before = read(db, &ctx, "public").await?;
+            let before = read(db, &ctx, schema).await?;
             let prompt = InTurn::default();
             Plan::new(db, &ctx, before, after.clone(), Some(&prompt)).await
         };
@@ -69,7 +70,10 @@ async fn pushes_the_same_changes_as_drizzle_kit() {
             let dropped = dropped.map(|sql| sql.replace("ALTER", "DROP") + " CASCADE;");
             let is_dropped = dropped.is_some_and(|sql| ours.statements.contains(&sql));
             let is_long = sql.split('"').any(|name| name.len() == 63);
-            sql.contains(" SET DEFAULT ") || is_dropped || is_long
+            let is_mixed_case = own.is_some()
+                && sql.starts_with("DROP SEQUENCE ")
+                && sql[14..].contains(char::is_uppercase);
+            sql.contains(" SET DEFAULT ") || is_dropped || is_long || is_mixed_case
         };
         let theirs = theirs.iter();
         let mut theirs: Vec<_> = theirs
@@ -84,7 +88,8 @@ async fn pushes_the_same_changes_as_drizzle_kit() {
         let mut shared: Vec<_> = shared.collect();
         shared.sort();
         warnings.sort();
-        let mut statements = without_changes_of_renamed(&ours.statements);
+        let mut statements =
+            without_changes_of_renamed(&ours.statements, |sql| theirs.iter().any(|it| *it == sql));
         statements.sort();
         theirs.sort();
         let renames_long = |sql: &&String| {

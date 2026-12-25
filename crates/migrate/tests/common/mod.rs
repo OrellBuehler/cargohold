@@ -15,7 +15,10 @@ impl Prompt for InTurn {
     }
 }
 
-pub fn without_changes_of_renamed(sql: &[String]) -> Vec<&String> {
+pub fn without_changes_of_renamed(
+    sql: &[String],
+    is_theirs: impl Fn(&str) -> bool,
+) -> Vec<&String> {
     let renamed = sql.iter().filter_map(|sql| {
         let (table, columns) = sql.split_once(" RENAME COLUMN ")?;
         let name = columns.split_once(" TO ")?.1.trim_end_matches(';');
@@ -27,6 +30,6 @@ pub fn without_changes_of_renamed(sql: &[String]) -> Vec<&String> {
     });
     let renamed: Vec<_> = renamed.flatten().collect();
     let kept = sql.iter();
-    kept.filter(|sql| !renamed.iter().any(|start| sql.starts_with(start)))
+    kept.filter(|sql| is_theirs(sql) || !renamed.iter().any(|start| sql.starts_with(start)))
         .collect()
 }

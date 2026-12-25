@@ -187,6 +187,11 @@ pub async fn read(db: &dyn Database, ctx: &DbContext, schema: &str) -> Result<Sn
     let params = || vec![schema.into()];
     let mut snapshot = Snapshot::default();
     let own_schema = if schema == "public" { "" } else { schema };
+    let is_there = "select 1 from pg_namespace where nspname = $1";
+    let there = db.execute(ctx, Execute::new(is_there).params(params()));
+    if !own_schema.is_empty() && !there.await?.is_empty() {
+        snapshot.schemas.insert(schema.into(), schema.into());
+    }
 
     for values in rows::<EnumRow>(db, ctx, ENUMS, params()).await? {
         let values = Enum {
