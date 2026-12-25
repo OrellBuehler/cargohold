@@ -166,6 +166,12 @@ pub enum SchemaVariant {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SchemaPurpose {
+    Discovery,
+    Validation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValidateEvent {
     Change,
     Submit,

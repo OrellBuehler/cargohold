@@ -29,7 +29,7 @@ export const dist = path.join(workDir, 'dist')
 
 process.env.PORT = port
 process.env.PAYLOAD_CONFIG_PATH = configPath
-process.env.PAYLOAD_FRAMEWORK = 'tanstack-start'
+process.env.PAYLOAD_FRAMEWORK = process.env.CARGOHOLD_TESTAPP ? 'next' : 'tanstack-start'
 process.env.PAYLOAD_DROP_DATABASE ??= 'true'
 process.chdir(workDir)
 
@@ -45,7 +45,11 @@ rmSync(importMapFile)
 setAppNames(importMap)
 
 const componentsFile = path.join(workDir, 'components.json')
-writeFileSync(componentsFile, JSON.stringify(appComponents(), null, 2))
+const components = Object.entries(appComponents()).map(([name, component]) => [
+  name,
+  { browserSafe: true, component },
+])
+writeFileSync(componentsFile, JSON.stringify(Object.fromEntries(components), null, 2))
 const built = spawnSync(
   'bun',
   [

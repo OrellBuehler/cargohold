@@ -3,6 +3,40 @@ import { Fragment, Suspense } from 'react'
 import { describe } from './describe.ts'
 import { nameOf } from './names.ts'
 
+const providedInBrowser = new Set([
+  'clientConfig',
+  'clientField',
+  'clientFieldSchemaMap',
+  'collectionConfig',
+  'cookies',
+  'data',
+  'fieldSchemaMap',
+  'formState',
+  'globalConfig',
+  'i18n',
+  'importMap',
+  'initPageResult',
+  'locale',
+  'params',
+  'payload',
+  'preferences',
+  'req',
+  'searchParams',
+  'server',
+  'siblingData',
+  'user',
+  'value',
+  'viewActions',
+  'visibleEntities',
+])
+
+const propsForBrowser = ({ clientField, ...props }: any) =>
+  Object.fromEntries(
+    Object.entries(clientField ? { ...props, field: clientField } : props).filter(
+      ([name]) => !providedInBrowser.has(name),
+    ),
+  )
+
 const elementType = Symbol.for('react.transitional.element')
 const memoType = Symbol.for('react.memo')
 const forwardRefType = Symbol.for('react.forward_ref')
@@ -41,8 +75,10 @@ const serializeElement = async (
   if (type === Fragment || type === Suspense) {
     return withKey(key, await serialize(props.children, path))
   }
-  if (type.$$typeof === clientReference) {
-    return element(nameOf(type.$$id), key, await serialize(props, [...path, nameOf(type.$$id)]))
+  if (type.$$id) {
+    const name = nameOf(type.$$id)
+    const sent = type.$$typeof === clientReference ? props : propsForBrowser(props)
+    return element(name, key, await serialize(sent, [...path, name]))
   }
   if (type.$$typeof === memoType) {
     return serializeElement({ key, props, type: type.type }, path)
@@ -71,7 +107,7 @@ export const serialize = async (input: any, path: string[] = []): Promise<any> =
       note(`bigint in ${path.join(' > ')}`)
       return Number(value)
     case 'function':
-      if (value.$$typeof === clientReference) {
+      if (value.$$id) {
         return { $reference: nameOf(value.$$id) }
       }
       note(`function in ${path.join(' > ')}`)
@@ -115,7 +151,7 @@ export const serialize = async (input: any, path: string[] = []): Promise<any> =
   return Object.fromEntries(
     (
       await Promise.all(
-        Object.keys(value).map(async (key) => [
+        Object.keys(value).filter((key) => key !== 'dateLabel').map(async (key) => [
           key.startsWith('$') ? `$${key}` : key,
           await serialize(value[key], [...path, key]),
         ]),

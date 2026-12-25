@@ -17,6 +17,7 @@ cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-translations.workspace = true
+cargohold-versions.workspace = true
 getrandom.workspace = true
 http.workspace = true
 serde_json.workspace = true

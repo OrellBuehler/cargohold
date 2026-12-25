@@ -1,5 +1,6 @@
 mod collections;
 mod globals;
+pub mod hierarchy;
 mod latest;
 mod restore;
 mod save;
