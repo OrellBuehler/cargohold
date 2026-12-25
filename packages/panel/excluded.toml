@@ -43,3 +43,42 @@ tests = ["form-state/e2e.spec.ts > Form State > should send `lastRenderedPath` o
 [[excluded]]
 reason = "Waits for a request with the filter in its address. The panel sends the filter in the body. The test passes when it waits for the address of the page instead."
 tests = ["query-presets/e2e.spec.ts > Query Presets > should display multiple relationship values in query preset modal"]
+
+[[excluded]]
+database = "postgres"
+reason = "Works only with ids that are text, as in MongoDB. Real Payload fails here on Postgres too."
+tests = [
+  "admin/e2e/document-view/e2e.spec.ts > Document View > document titles > collection — should render `id` as `useAsTitle` fallback",
+  "bulk-edit/e2e.spec.ts > Bulk Edit > should not delete nested un-named tab array data",
+  "bulk-edit/e2e.spec.ts > Bulk Edit > should bulk edit a field inside a named tab",
+  "bulk-edit/e2e.spec.ts > Bulk Edit > should include named-tab fields in bulk edit when a collection has a restricted field",
+  "bulk-edit/e2e.spec.ts > Bulk Edit > should show clean labels for fields inside label-false groups and rows",
+  "bulk-edit/e2e.spec.ts > Bulk Edit > should fall back to the field name for fields with label: false",
+  "versions/e2e.spec.ts > Versions > draft upload collections > should create a draft when duplicating a published upload document",
+]
+
+[[excluded]]
+database = "postgres"
+reason = "Expects what MongoDB stores or counts. Real Payload shows something else on Postgres, and Cargohold follows it."
+tests = [
+  "group-by/e2e.spec.ts > Group By > should paginate globally when grouping by virtual relationship field",
+  "versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for relationship fields with deleted relation",
+  "versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for upload fields with deleted upload",
+  "versions/e2e.spec.ts > Versions > Versions diff view > should render a replaced block when both block schemas contain unnamed layouts",
+]
+
+[[excluded]]
+database = "postgres"
+server = "payload"
+reason = "Fails with real Payload on Postgres, but not with Cargohold."
+tests = [
+  "admin/e2e/list-view/e2e.spec.ts > List View > placeholder > should display placeholder in filter options",
+  "admin/e2e/list-view/e2e.spec.ts > List View > search > search should not persist between navigation",
+  "admin/e2e/list-view/e2e.spec.ts > List View > search > search should persist through browser back button",
+  "admin/e2e/list-view/e2e.spec.ts > List View > search > should prefill search input from a query param containing accented characters",
+  "admin/e2e/list-view/e2e.spec.ts > List View > search > should prefill search input from query param",
+  "admin/e2e/list-view/e2e.spec.ts > List View > search > should search by title containing accented characters",
+  "admin/e2e/list-view/e2e.spec.ts > List View > search > should search by title or description",
+  "group-by/e2e.spec.ts > Group By > should group by polymorphic has many relationship field",
+  "group-by/e2e.spec.ts > Group By > should group by polymorphic has one relationship field",
+]
