@@ -159,6 +159,7 @@ fn is_same_type(before: &str, after: &str) -> bool {
 }
 
 fn column_changes(
+    mode: Mode,
     before: &Snapshot,
     after: &Snapshot,
     old: &Column,
@@ -202,6 +203,7 @@ fn column_changes(
     }
     match (&old.generated, &new.generated) {
         (Some(_), None) => changes.push(ColumnChange::DropGenerated),
+        (Some(_), Some(_)) if mode == Mode::Push => {}
         (old, Some(_)) if old != &new.generated => changes.push(ColumnChange::SetGenerated),
         _ => {}
     }
@@ -440,7 +442,7 @@ pub fn changes(
                 _ => {}
             }
             others.extend(
-                column_changes(&before, after, old, new)
+                column_changes(mode, &before, after, old, new)
                     .into_iter()
                     .map(change),
             );
