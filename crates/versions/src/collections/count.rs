@@ -19,7 +19,7 @@ pub(super) async fn count_versions(
     let override_access = args.override_access;
 
     let versioned = Versioned::new(&req, &collection, override_access);
-    let access = versioned.access(None, args.disable_errors).await?;
+    let access = versioned.access(args.disable_errors).await?;
     if access.is_denied() {
         return Ok(TotalDocs { total_docs: 0 });
     }

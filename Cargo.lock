@@ -483,6 +483,8 @@ dependencies = [
  "http",
  "serde_json",
  "tokio",
+ "tokio-postgres",
+ "tracing",
 ]
 
 [[package]]
