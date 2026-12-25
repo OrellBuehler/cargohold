@@ -4,10 +4,9 @@ mod labels;
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Authorship, Collection, Config, Db, Field, FieldKind, I18nOptions, IdType, Labels, Language,
-    Result, SanitizedCollection, SanitizedConfig, Toggle, document,
+    Authorship, Collection, Config, Db, Field, FieldKind, I18nOptions, IdType, Labels, Result,
+    SanitizedCollection, SanitizedConfig, Toggle,
 };
-use indexmap::IndexMap;
 
 use crate::base_fields::{auth_fields, authorship_field, timestamp_field, translated};
 pub use crate::labels::{format_labels, to_words};
@@ -120,36 +119,9 @@ fn sanitize_collection(mut collection: Collection, users: &[String]) -> Sanitize
 }
 
 fn add_languages(i18n: &mut I18nOptions) {
-    if !i18n.supported_languages.is_empty() {
-        return;
+    if i18n.supported_languages.is_empty() {
+        i18n.supported_languages = [cargohold_translations::en()].into_iter().collect();
     }
-    let english = Language {
-        date_fns_key: "en-US".into(),
-        translations: document! {
-            "error": {
-                "userEmailAlreadyRegistered":
-                    "A user with the given email is already registered.",
-            },
-            "general": {
-                "createdAt": "Created At",
-                "createdBy": "Created By",
-                "email": "Email",
-                "successfullyCreated": "{{label}} successfully created.",
-                "updatedAt": "Updated At",
-                "updatedBy": "Updated By",
-                "user": "User",
-                "users": "Users",
-            },
-            "validation": {
-                "longerThanMin":
-                    "This value must be longer than the minimum length of {{minLength}} characters.",
-                "required": "This field is required.",
-                "shorterThanMax":
-                    "This value must be shorter than the max length of {{maxLength}} characters.",
-            },
-        },
-    };
-    i18n.supported_languages = IndexMap::from([("en".into(), Arc::new(english))]);
 }
 
 #[cfg(test)]
