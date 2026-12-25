@@ -167,6 +167,7 @@ dependencies = [
  "cargohold-local-api",
  "cargohold-ops-read",
  "cargohold-ops-write",
+ "cargohold-panel",
  "cargohold-translations",
  "cargohold-versions",
  "http",
@@ -374,6 +375,19 @@ dependencies = [
 [[package]]
 name = "cargohold-panel"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-hooks",
+ "cargohold-http",
+ "http",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "tracing",
+]
 
 [[package]]
 name = "cargohold-plugins"

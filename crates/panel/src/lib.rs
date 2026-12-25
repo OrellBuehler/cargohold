@@ -1,1 +1,61 @@
+mod client_config;
+mod component;
+mod context;
+mod files;
+mod layout;
+mod meta;
+mod nav;
+mod page;
+mod preferences;
+mod route;
+mod url;
 
+use async_trait::async_trait;
+use cargohold_contracts::{
+    Document, Error, File, Layout, PageAnswer, PageArgs, Panel, Req, Result, ServerFunction, Value,
+};
+
+pub use crate::files::PanelFiles;
+use crate::{
+    client_config::ClientConfigs,
+    context::{Context, called_locale, chosen_locale},
+};
+
+#[derive(Default)]
+pub struct AdminPanel {
+    configs: ClientConfigs,
+    files: PanelFiles,
+}
+
+impl AdminPanel {
+    pub fn new(files: PanelFiles) -> Self {
+        Self {
+            configs: ClientConfigs::default(),
+            files,
+        }
+    }
+}
+
+#[async_trait]
+impl Panel for AdminPanel {
+    fn file(&self, path: &str) -> Option<File> {
+        self.files.get(path)
+    }
+
+    async fn layout(&self, req: Req) -> Result<Layout> {
+        let locale = chosen_locale(&req, &Document::new()).await?;
+        layout::layout(&self.configs, Context::new(req, locale).await?).await
+    }
+
+    async fn page(&self, req: Req, args: PageArgs) -> Result<PageAnswer> {
+        page::page(&self.configs, req, args).await
+    }
+
+    async fn call(&self, req: Req, call: ServerFunction) -> Result<Value> {
+        let locale = called_locale(&req).await?;
+        let _context = Context::new(req, locale).await?;
+        match call {
+            _ => Err(Error::not_implemented("the panel's server function")),
+        }
+    }
+}

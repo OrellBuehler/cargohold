@@ -1,0 +1,440 @@
+use std::sync::Arc;
+
+use cargohold_contracts::{
+    Component, Document, Element, FallbackLocale, HasFirstUser, Hidden, HiddenArgs, Node,
+    PageAnswer, PageArgs, PageView, Req, Result, TemplateType, Value, VerifyEmail,
+    VisibleEntities, json,
+};
+
+use crate::{
+    client_config::ClientConfigs,
+    component::{self, Props, panel, ui},
+    context::{Context, chosen_locale},
+    layout::filter_locales,
+    meta, nav, preferences,
+    route::{self, Route, View},
+    url,
+};
+
+pub(crate) struct Page<'a> {
+    pub(crate) context: Context,
+    pub(crate) route: Route,
+    pub(crate) current: String,
+    pub(crate) segments: Vec<String>,
+    pub(crate) search_params: &'a Document,
+    pub(crate) visible: VisibleEntities,
+}
+
+pub(crate) enum Rendered {
+    View(Node),
+    Redirect(String),
+    NotFound,
+}
+
+fn redirect(url: impl Into<String>) -> Result<PageAnswer> {
+    Ok(PageAnswer::Redirect { url: url.into() })
+}
+
+pub(crate) fn visible_entities(req: &Req) -> VisibleEntities {
+    let config = &req.cms.config;
+    let is_visible = |hidden: &Option<Hidden>| match hidden {
+        Some(Hidden::Always(is_hidden)) => !is_hidden,
+        Some(Hidden::Function(function)) => {
+            let user = req.user.clone();
+            !function.call(HiddenArgs { user })
+        }
+        None => true,
+    };
+    let collections = config.collections.iter();
+    let globals = config.globals.iter();
+    VisibleEntities {
+        collections: collections
+            .filter(|collection| is_visible(&collection.admin.hidden))
+            .map(|collection| collection.slug.clone())
+            .collect(),
+        globals: globals
+            .filter(|global| is_visible(&global.admin.hidden))
+            .map(|global| global.slug.clone())
+            .collect(),
+    }
+}
+
+fn auth_redirect(req: &Req, route: &str, search_params: &Document) -> String {
+    let config = &req.cms.config;
+    let mut params = search_params.clone();
+    params.shift_remove("redirect");
+    let mut target = String::new();
+    if route != config.routes.admin {
+        target.push_str(route);
+        if config.trailing_slash && !target.ends_with('/') {
+            target.push('/');
+        }
+    }
+    target.push_str(&url::query_string(&params));
+    let routes = &config.admin.routes;
+    let to = if req.user.is_some() {
+        &routes.unauthorized
+    } else {
+        &routes.login
+    };
+    let to = url::admin(config, to);
+    if target.is_empty() {
+        return to;
+    }
+    let separator = if to.contains('?') { '&' } else { '?' };
+    format!("{to}{separator}redirect={}", url::encode(&target))
+}
+
+pub(crate) async fn page(
+    configs: &ClientConfigs,
+    req: Req,
+    args: PageArgs,
+) -> Result<PageAnswer> {
+    let PageArgs {
+        segments,
+        search_params,
+    } = args;
+    let config = req.cms.config.clone();
+    let admin_url = url::admin(&config, "");
+    let path = if segments.is_empty() {
+        String::new()
+    } else {
+        format!("/{}", segments.join("/"))
+    };
+    let current_url = url::admin(&config, &path);
+    let current = url::without_trailing_slash(&current_url).to_owned();
+    let group = segments.first().map(String::as_str);
+    if let ([group], "collections" | "globals") = (&segments[..], group.unwrap_or_default())
+        && route::custom_view(&config, &format!("/{group}")).is_none()
+    {
+        return redirect(admin_url);
+    }
+
+    let query = url::query_string(&search_params);
+    let query = cargohold_http::parse_query(query.trim_start_matches('?'));
+    let req = req.with(|parts| {
+        parts.query = Arc::new(query.clone());
+        parts.fallback_locale = Some(FallbackLocale::Disabled);
+    });
+    let locale = chosen_locale(&req, &query).await?;
+    let context = Context::new(req, locale).await?;
+    let req = context.req.clone();
+
+    let is_unknown = match segments.get(1) {
+        Some(slug) => match group {
+            Some("collections") => config.collection(slug).is_none(),
+            Some("globals") => config.global(slug).is_none(),
+            _ => false,
+        },
+        None => false,
+    };
+    if is_unknown {
+        return not_found(configs, context, &segments, &current).await;
+    }
+    if !context.permissions.can_access_admin
+        && !route::is_public(&config, &current)
+        && !route::is_custom(&config, &current)
+    {
+        return redirect(auth_redirect(&req, &current, &search_params));
+    }
+
+    let list_preferences = match (group, &segments[..]) {
+        (Some("collections"), [_, slug]) => {
+            preferences::get(&req, &format!("collection-{slug}")).await?
+        }
+        _ => None,
+    };
+    let route = route::find(
+        &req,
+        &current,
+        &segments,
+        &search_params,
+        list_preferences.as_ref(),
+    );
+    let user_slug = config.admin.user.clone().unwrap_or_default();
+    let has_user = req.user.is_some() || {
+        let args = HasFirstUser::new(user_slug.as_str());
+        let auth = &req.cms.operations.auth;
+        auth.has_first_user(req.clone(), args).await?
+    };
+    if route.is_missing() {
+        if req.user.is_some() {
+            return not_found(configs, context, &segments, &current).await;
+        }
+        if has_user {
+            return redirect(admin_url);
+        }
+    }
+    let users = config.collection(&user_slug);
+    let has_local_strategy = users
+        .and_then(|users| users.auth.get())
+        .is_none_or(|auth| !auth.disable_local_strategy.is_enabled());
+    let first_user_url = url::admin(&config, &config.admin.routes.create_first_user);
+    let is_first_user = current == url::without_trailing_slash(&first_user_url);
+    if is_first_user && (!has_local_strategy || has_user) {
+        return redirect(admin_url);
+    }
+    if !has_user && !is_first_user && has_local_strategy {
+        return redirect(first_user_url);
+    }
+    if route.is_missing() {
+        return redirect(admin_url);
+    }
+
+    let mut client_config = if is_first_user {
+        Value::clone(&*configs.full(&req.cms, &req.i18n))
+    } else {
+        configs.for_user(&req)
+    };
+    filter_locales(&req, &mut client_config).await?;
+    if let (Some(codes), Some(locale)) = (
+        client_config
+            .get("localization")
+            .and_then(|localization| localization.get("localeCodes")?.as_array()),
+        &req.locale,
+    ) && !codes.iter().any(|code| code == locale.as_str())
+    {
+        let default = &client_config["localization"]["defaultLocale"];
+        let allowed = if codes.contains(default) {
+            Some(default)
+        } else {
+            codes.first()
+        };
+        let mut params = search_params.clone();
+        params.insert("locale".into(), allowed.cloned().unwrap_or_default());
+        return redirect(format!("{current_url}{}", url::query_string(&params)));
+    }
+
+    let visible = visible_entities(&req);
+    let page = Page {
+        context,
+        route,
+        current,
+        segments,
+        search_params: &search_params,
+        visible,
+    };
+    let view = match page.render().await? {
+        Rendered::View(view) => view,
+        Rendered::Redirect(url) => return redirect(url),
+        Rendered::NotFound => {
+            return not_found(configs, page.context, &page.segments, &page.current).await;
+        }
+    };
+    let answer = page.answer(client_config, view).await?;
+    Ok(PageAnswer::View(Box::new(answer)))
+}
+
+impl Page<'_> {
+    async fn answer(self, client_config: Value, view: Node) -> Result<PageView> {
+        let Context {
+            req,
+            user,
+            permissions,
+        } = &self.context;
+        let route = &self.route;
+        let mut answer = PageView::new(view, route.view_type.as_str());
+        answer.client_config = client_config;
+        answer.locale = req.locale.as_ref().map(|locale| locale.as_str().into());
+        answer.meta = meta::page(req, route, &self.current, &self.segments);
+        answer.route_params = route.params(&self.segments);
+        answer.template_type = route.template;
+        answer.template_class_name.clone_from(&route.class_name);
+        answer.collection_slug = route
+            .collection
+            .as_ref()
+            .map(|collection| collection.slug.clone());
+        answer.global_slug = route.global.as_ref().map(|global| global.slug.clone());
+        answer.document_sub_view_type = route.sub_view.map(str::to_owned);
+        if permissions.can_access_admin {
+            answer.collection_icons = Some(collection_icons(req));
+        }
+        if route.template == Some(TemplateType::Default) {
+            let template = nav::template(req, route, &self.visible).await?;
+            answer.template_props = template.props;
+            answer.view_actions = template.actions;
+            answer.permissions = permissions.clone();
+            answer.user.clone_from(user);
+            if let Some(class_name) = &route.class_name {
+                let class_name = class_name.as_str().into();
+                answer.template_props.insert("className".into(), class_name);
+            }
+        }
+        answer.visible_entities = self.visible;
+        Ok(answer)
+    }
+
+    async fn render(&self) -> Result<Rendered> {
+        let req = &self.context.req;
+        let config = &req.cms.config;
+        let admin = &config.admin;
+        let own = |name: &str| admin.components.get(name);
+        let route = &self.route;
+        if let Some(custom) = &route.custom {
+            return Ok(Rendered::View(self.custom_view(custom)));
+        }
+        let view: Element = match route.view {
+            Some(View::Login) => {
+                if req.user.is_some() {
+                    return Ok(Rendered::Redirect(self.redirect_target()));
+                }
+                let mut login = panel("LoginView");
+                if let Some(logo) = logo(req) {
+                    login = login.prop("Logo", logo);
+                }
+                for name in ["beforeLogin", "afterLogin"] {
+                    let rendered = component::render(own(name), &Props::new());
+                    if !component::is_empty(&rendered) {
+                        login = login.prop(name, rendered);
+                    }
+                }
+                if let Some(prefill) = admin.auto_login.get().filter(|login| login.prefill_only) {
+                    let prefill = [
+                        ("prefillEmail", &prefill.email),
+                        ("prefillPassword", &prefill.password),
+                        ("prefillUsername", &prefill.username),
+                    ];
+                    for (name, value) in prefill {
+                        if let Some(value) = value {
+                            login = login.prop(name, value.as_str());
+                        }
+                    }
+                }
+                login
+            }
+            Some(view @ (View::Logout | View::Inactivity)) => {
+                let is_inactive = view == View::Inactivity;
+                if is_inactive && req.user.is_some() {
+                    return Ok(Rendered::Redirect(self.redirect_target()));
+                }
+                let mut logout = panel("LogoutView");
+                if is_inactive {
+                    logout = logout.prop("inactivity", true);
+                }
+                if let Some(user) = &req.user {
+                    let user = json!({ "id": user.get("id"), "collection": user.collection() });
+                    logout = logout.prop("user", user);
+                }
+                logout
+            }
+            Some(View::Forgot) => panel("ForgotPasswordView"),
+            Some(View::Reset) => {
+                let token = route.token.clone().unwrap_or_default();
+                panel("ResetPassword").prop("token", token)
+            }
+            Some(View::Unauthorized) => panel("UnauthorizedView"),
+            Some(View::Verify) => self.verify().await?,
+            _ => ui("NotFoundClient"),
+        };
+        Ok(Rendered::View(view.into()))
+    }
+
+    fn redirect_target(&self) -> String {
+        let admin = &self.context.req.cms.config.routes.admin;
+        url::safe_redirect(self.search_params.get("redirect"), admin).into()
+    }
+
+    fn custom_view(&self, component: &Component) -> Node {
+        let route = &self.route;
+        let slug = |slug: Option<&String>| json!(slug).into();
+        let props = component::props([
+            (
+                "collectionSlug",
+                slug(route.collection.as_ref().map(|collection| &collection.slug)),
+            ),
+            ("docID", json!(route.id).into()),
+            ("documentSubViewType", json!(route.sub_view).into()),
+            (
+                "globalSlug",
+                slug(route.global.as_ref().map(|global| &global.slug)),
+            ),
+            (
+                "viewType",
+                json!((!route.view_type.is_empty()).then_some(&route.view_type)).into(),
+            ),
+        ]);
+        component::node(component, &props)
+    }
+
+    async fn verify(&self) -> Result<Element> {
+        let req = &self.context.req;
+        let slug = self.segments.first().cloned().unwrap_or_default();
+        let token = self.route.token.clone().unwrap_or_default();
+        let auth = &req.cms.operations.auth;
+        let args = VerifyEmail::new(slug, token);
+        let mut view = panel("Verify");
+        if auth.verify_email(req.clone(), args).await.is_err() {
+            let error = req.t("authentication:verificationFailedRequestNew");
+            view = view.prop("error", error);
+        }
+        if let Some(logo) = logo(req) {
+            view = view.prop("Logo", logo);
+        }
+        Ok(view)
+    }
+}
+
+fn logo(req: &Req) -> Option<Node> {
+    let graphics = req.cms.config.admin.components.get("graphics")?;
+    let logo = component::parse(graphics.get("Logo")?)?;
+    Some(component::node(&logo, &Props::new()))
+}
+
+fn collection_icons(req: &Req) -> Node {
+    const BUILT_IN: [&str; 3] = [
+        "@payloadcms/ui#DiagramIcon",
+        "@payloadcms/ui#FolderIcon",
+        "@payloadcms/ui#TagIcon",
+    ];
+    let collections = req.cms.config.collections.iter();
+    Node::map(collections.filter_map(|collection| {
+        let icon = collection.admin.components.get("Icon")?;
+        if let Some(name) = icon.as_str().filter(|name| BUILT_IN.contains(name)) {
+            return Some((collection.slug.clone(), name.into()));
+        }
+        let icon = component::parse(icon)?;
+        let sized = |size: i64, variant: &str| {
+            let props = component::props([("size", size.into()), ("sizeVariant", variant.into())]);
+            component::node(&icon, &props)
+        };
+        let mut variants = Props::from([("default".into(), sized(24, "default"))]);
+        if collection.hierarchy.is_enabled() {
+            variants.insert("small".into(), sized(16, "small"));
+        }
+        Some((collection.slug.clone(), Node::object(variants)))
+    }))
+}
+
+async fn not_found(
+    configs: &ClientConfigs,
+    context: Context,
+    segments: &[String],
+    current: &str,
+) -> Result<PageAnswer> {
+    let is_allowed = context.req.user.is_some() && context.permissions.can_access_admin;
+    let page = Page {
+        visible: visible_entities(&context.req),
+        route: Route {
+            template: is_allowed.then_some(TemplateType::Default),
+            ..Route::default()
+        },
+        context,
+        current: current.into(),
+        segments: segments.to_vec(),
+        search_params: &Document::new(),
+    };
+    let mut client_config = Value::Null;
+    if is_allowed {
+        client_config = configs.for_user(&page.context.req);
+        filter_locales(&page.context.req, &mut client_config).await?;
+    }
+    let mut answer = page
+        .answer(client_config, ui("NotFoundClient").into())
+        .await?;
+    answer.not_found = true;
+    answer.collection_icons = None;
+    if !is_allowed {
+        answer.visible_entities = VisibleEntities::default();
+    }
+    Ok(PageAnswer::View(Box::new(answer)))
+}

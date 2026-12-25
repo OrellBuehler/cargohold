@@ -24,6 +24,7 @@ cargohold-local-api = { path = "crates/local-api" }
 cargohold-migrate = { path = "crates/migrate" }
 cargohold-ops-read = { path = "crates/ops-read" }
 cargohold-ops-write = { path = "crates/ops-write" }
+cargohold-panel = { path = "crates/panel" }
 cargohold-query = { path = "crates/query" }
 cargohold-sql = { path = "crates/sql" }
 cargohold-translations = { path = "crates/translations" }
