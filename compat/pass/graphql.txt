@@ -1,3 +1,8 @@
+# graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit empty input types when all fields are hidden: builds a schema with Payload's own JavaScript. `bun compat/run.ts config` compares the schema of this app as text
+# graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from createHiddenFields inputs: builds a schema with Payload's own JavaScript. `bun compat/run.ts config` compares the schema of this app as text
+# graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from updateHiddenFields inputs: builds a schema with Payload's own JavaScript. `bun compat/run.ts config` compares the schema of this app as text
+# graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from updateHiddenGlobal inputs: builds a schema with Payload's own JavaScript. `bun compat/run.ts config` compares the schema of this app as text
+# graphql/int.spec.ts > graphql > graphql > nullable schema types > should not mark required virtual fields as non-null in the mutation input type: builds a schema with Payload's own JavaScript. `bun compat/run.ts config` compares the schema of this app as text
 collections-graphql/int.spec.ts > collections-graphql > CRUD > should commit or rollback multiple mutations independently
 collections-graphql/int.spec.ts > collections-graphql > CRUD > should count
 collections-graphql/int.spec.ts > collections-graphql > CRUD > should create

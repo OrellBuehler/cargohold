@@ -118,7 +118,7 @@ Everything here except MongoDB and GraphQL was built together with the C compile
 | Images | `image`, `zenwebp`, `ravif`, `resvg` | No C with the right settings |
 | File storage | `object_store` with its `*-base` features | No C with these features |
 | Email | `lettre` | No C |
-| GraphQL | Our own executor on a parser crate | `async-graphql` needs a C toolchain at build time |
+| GraphQL | Our own parser and executor | `async-graphql` needs a C toolchain at build time |
 | Reading TypeScript | `oxc` | Port tool only |
 
 ## Order of work
