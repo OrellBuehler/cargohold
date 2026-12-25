@@ -12,11 +12,17 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 ## State
 
-From the first slice:
+- **There:** the server, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON bodies, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks.
+- **Missing:** multipart bodies, uploads, HTTPS, configurable limits, logging, panel files, the Open Graph image. The body limit is fixed at 64 MiB.
+- The login routes and `GET /access` are written in [Login and access](login-and-access.md). They reach the router through `endpoints` of the collection and the app.
+- A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes.
 
-- **There:** the server, the router with own and built-in endpoints, query strings as in `qs`, JSON and form bodies, a long query sent as a POST, CORS, error bodies with `afterError` hooks. Built-in endpoints: create and find of a collection.
-- **Missing:** all other endpoints, multipart bodies, JSON bodies on a query sent as a POST, cookies and login on a request, CSRF, the language of a request, uploads. The body limit is fixed at 64 MiB.
-- What is missing answers 501 or 404. `compat/pass/web-and-rest.txt` lists what passes.
+### Different from Payload
+
+- A query sent as a JSON body can choose `fallbackLocale`. Payload puts the value of `depth` in its place.
+- A route parameter that is not valid percent-encoding is passed on as it is. Payload answers 500.
+- In a route pattern, `(.*)` is the only custom pattern.
+- Without `localization`, a `locale` in the query is not kept on the request.
 
 ## Work, in this order
 
