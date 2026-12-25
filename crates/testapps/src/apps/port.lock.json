@@ -237,7 +237,7 @@
   },
   "admin/collections/format_doc_url.rs": {
     "format_doc_url": "c486a869",
-    "format_doc_url_format_doc_url": "b3763607"
+    "format_doc_url_format_doc_url": "e524f0a6"
   },
   "admin/collections/fully_featured.rs": {
     "card_grid_block": "525dbc3b",
@@ -275,7 +275,7 @@
   },
   "admin/collections/mod.rs": {},
   "admin/collections/no_api_view.rs": {
-    "collection_no_api_view": "6f3fd0a6"
+    "collection_no_api_view": "ea3665aa"
   },
   "admin/collections/no_timestamps.rs": {
     "no_timestamps_collection": "afd07021"
@@ -336,7 +336,7 @@
   },
   "admin/globals/mod.rs": {},
   "admin/globals/no_api_view.rs": {
-    "global_no_api_view": "6f81c0a6"
+    "global_no_api_view": "33074433"
   },
   "admin/globals/not_in_view.rs": {
     "global_not_in_view": "d6398c75"
@@ -1463,8 +1463,9 @@
   "form_state/collections/posts.rs": {
     "number_block": "807aa8a4",
     "one": "2f96c019",
-    "posts_collection": "c04f0f9c",
+    "posts_collection": "fad4cc4d",
     "select_with_async_filter_options_filter_options": "c4e485bf",
+    "sorted_blocks_before_change": "ed2b6841",
     "text_block": "e4eba71e",
     "three": "1296201d",
     "two": "957c2264",

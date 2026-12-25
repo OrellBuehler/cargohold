@@ -48,11 +48,23 @@ const headingOf = (
   }
 }
 
-export const ListView = ({
+type ListViewProps = {
+  baseFilter?: any
+  Component?: ComponentType<any>
+  groups?: Group[]
+  hierarchy?: any
+  isInDrawer?: boolean
+  preferences?: any
+} & Record<string, any> &
+  { collectionSlug: string } &
+  Omit<TableData, 'columns'> & { columns?: TableData['columns'] }
+
+const Content = ({
   baseFilter,
   collectionSlug,
   columns,
   Component,
+  context,
   customCellProps,
   customCells,
   customLabels,
@@ -64,17 +76,7 @@ export const ListView = ({
   preferences,
   query,
   ...props
-}: {
-  baseFilter?: any
-  Component?: ComponentType<any>
-  groups?: Group[]
-  hierarchy?: any
-  isInDrawer?: boolean
-  preferences?: any
-} & Record<string, any> &
-  { collectionSlug: string } &
-  Omit<TableData, 'columns'> & { columns?: TableData['columns'] }) => {
-  const context = useTableContext()
+}: ListViewProps & { context: TableContext }) => {
   const { config, permissions } = context
   const { documentURLs, enableRowSelections, viewType } = props
   const { orderable } = config.collections.find(({ slug }) => slug === collectionSlug)!
@@ -190,4 +192,9 @@ export const ListView = ({
       )}
     </>
   )
+}
+
+export const ListView = (props: ListViewProps) => {
+  const context = useTableContext()
+  return useMemo(() => <Content {...props} context={context} />, [context, props])
 }

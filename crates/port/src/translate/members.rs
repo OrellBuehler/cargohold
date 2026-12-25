@@ -342,6 +342,16 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("depth", ".depth", Scalar),
             ]),
         )]),
+        "DocUrlArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collectionSlug", ".collection_slug", Text),
+                ("defaultURL", ".default_url", Text),
+                ("doc", ".doc", Object),
+                ("viewType", ".view_type", Scalar),
+            ]),
+        )]),
         "FilterOptionsArgs" => table(&[(
             "",
             Fields(&[

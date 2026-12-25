@@ -10,16 +10,16 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1155 of 1366 |
-| Others that are written by hand | 133 |
+| Functions | 1156 of 1366 |
+| Others that are written by hand | 137 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1100 of 1233 |
 
 ## Left to do
 
 - 2 times: has an unknown form
 - 173 times: has no counterpart yet
-- 57 times: is not ported
-- 78 times: needs to be written by hand
+- 55 times: is not ported
+- 73 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -56,18 +56,10 @@ Written by `cargohold-port`, do not edit.
 
 - `db.logger` has no counterpart yet, `access-control/config.postgreslogs.ts:14`
 
-### admin/collections/format_doc_url
-
-- `format_doc_url_format_doc_url` needs to be written by hand because it reads `viewType`, `admin/collections/FormatDocURL/index.ts:15`
-
 ### admin/collections/fully_featured
 
 - `content: editor (lexicalEditor)` has no counterpart yet, `admin/collections/FullyFeatured.ts:42`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `admin/collections/FullyFeatured.ts:73`
-
-### admin/collections/no_api_view
-
-- `a function in data` is not ported, `admin/collections/NoApiView.ts:12`
 
 ### admin/collections/posts
 
@@ -76,10 +68,6 @@ Written by `cargohold-port`, do not edit.
 ### admin/config
 
 - `upload.transformers` has no counterpart yet, `admin/config.ts:321`
-
-### admin/globals/no_api_view
-
-- `a function in data` is not ported, `admin/globals/NoApiView.ts:9`
 
 ### admin_bar/config
 
@@ -97,10 +85,6 @@ Written by `cargohold-port`, do not edit.
 - `updated_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
 - `updated_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
 - `updated_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-
-### base_path/config
-
-- `get_custom_endpoint_handler` needs to be written by hand because it returns `new Response('Custom Endpoint Response')`, `base-path/config.ts:25`
 
 ### cli/config
 
@@ -132,10 +116,6 @@ Written by `cargohold-port`, do not edit.
 
 - `graphQL.mutations` has no counterpart yet, `custom-graphql/config.ts:36`
 - `graphQL.queries` has no counterpart yet, `custom-graphql/config.ts:48`
-
-### dashboard/config
-
-- `default_layout` needs to be written by hand because it returns `Vec<WidgetInstance>`, `dashboard/config.ts:33`
 
 ### database/config_postgreslogs
 
@@ -173,10 +153,6 @@ Written by `cargohold-port`, do not edit.
 
 - `editor (lexicalEditor)` has no counterpart yet, `embed/config.ts:21`
 
-### field_error_states/collections/prev_value
-
-- `title_validate` needs to be written by hand because it calls `fetch`, `field-error-states/collections/PrevValue/index.ts:17`
-
 ### fields/collections/array
 
 - `ui_field: a function in data` is not ported, `fields/collections/Array/index.ts:37`
@@ -212,10 +188,6 @@ Written by `cargohold-port`, do not edit.
 ### form_state/collections/autosave_reorder_corruption
 
 - `content: editor (lexicalEditor)` has no counterpart yet, `form-state/collections/AutosaveReorderCorruption/index.ts:26`
-
-### form_state/collections/posts
-
-- `select_with_async_filter_options_filter_options` needs to be written by hand because it takes `SelectFilterOptionsArgs`, `form-state/collections/Posts/index.ts:159`
 
 ### group_by/config
 

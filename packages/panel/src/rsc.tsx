@@ -1,29 +1,30 @@
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 import { useNavigation } from './router.tsx'
-import {
-  DefaultTemplate as PanelTemplate,
-  MinimalTemplate as PanelMinimalTemplate,
-} from './server/index.ts'
+import * as panel from './server/index.ts'
 
 export * from '@payloadcms/ui'
 export {
   ActivityWidget,
   CollectionCards,
   CollectionQueryWidget,
-  CreateFirstUserView,
   DefaultNav,
   DocumentHeader,
-  ForgotPasswordView,
   LLMInstructionsCell,
-  LoginView,
-  LogoutView,
-  ResetPassword,
-  UnauthorizedView,
   UploadDropzoneWidget,
-  Verify,
   WelcomeWidget,
 } from './server/index.ts'
+
+const view = (View: ComponentType<any>) => (props: Record<string, unknown>) => <View {...props} />
+
+export const CreateFirstUserView = view(panel.CreateFirstUserView)
+export const DefaultDashboard = view(panel.DefaultDashboard)
+export const ForgotPasswordView = view(panel.ForgotPasswordView)
+export const LoginView = view(panel.LoginView)
+export const LogoutView = view(panel.LogoutView)
+export const ResetPassword = view(panel.ResetPassword)
+export const UnauthorizedView = view(panel.UnauthorizedView)
+export const Verify = view(panel.Verify)
 
 export const DefaultTemplate = ({
   children,
@@ -34,9 +35,9 @@ export const DefaultTemplate = ({
 }) => {
   const { page, pathname } = useNavigation().state
   return (
-    <PanelTemplate {...page.templateProps} className={className} page={page} viewKey={pathname}>
+    <panel.DefaultTemplate {...page.templateProps} className={className} page={page} viewKey={pathname}>
       {children}
-    </PanelTemplate>
+    </panel.DefaultTemplate>
   )
 }
 
@@ -46,4 +47,4 @@ export const MinimalTemplate = ({
 }: {
   children?: ReactNode
   className?: string
-}) => <PanelMinimalTemplate className={className}>{children}</PanelMinimalTemplate>
+}) => <panel.MinimalTemplate className={className}>{children}</panel.MinimalTemplate>

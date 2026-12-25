@@ -15,6 +15,10 @@ KNOWN = {
     "transformers": "upload transformers come with Files",
     "supportedTimezones": "a function in the source, ported by hand",
     "autoLogin": "the defaults of the test suites are applied when the app starts",
+    "admin.collections[6].admin.components.views.edit.api.tab.condition": "a condition with one answer is that answer",
+    "admin.globals[2].admin.components.views.edit.api.tab.condition": "a condition with one answer is that answer",
+    "hierarchy.collections[7].admin.components.Icon.clientProps": "server props are not sent, written as client props",
+    "hierarchy.collections[7].admin.components.Icon.serverProps": "server props are not sent, written as client props",
     "v4.collections[39].fields[18].name": "a `tabs` field has no name, Payload ignores it",
 }
 

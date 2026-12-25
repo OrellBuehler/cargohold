@@ -1685,11 +1685,31 @@ impl<'e, 'a> Emitter<'e, 'a> {
     }
 
     fn json(&mut self, scope: &Scope, value: &'e Value) -> String {
-        let data = self.graph.json(value);
+        let mut data = self.graph.json(value);
+        self.fill_conditions(value, &mut data);
         if contains_function(&data) {
             self.leave(scope, value, "a function in data", "", "is not ported");
         }
         json(&data)
+    }
+
+    fn fill_conditions(&self, value: &Value, data: &mut Value) {
+        for (name, item) in self.graph.object(value).unwrap_or_default() {
+            let Some(data) = data.get_mut(name) else {
+                continue;
+            };
+            let answer = match self.graph.item(item) {
+                Item::Node(_, node) if name == "condition" => node
+                    .site
+                    .and_then(|site| self.project.text(site).strip_prefix("() => "))
+                    .and_then(|answer| answer.parse::<bool>().ok()),
+                _ => None,
+            };
+            match answer {
+                Some(answer) => *data = answer.into(),
+                None => self.fill_conditions(item, data),
+            }
+        }
     }
 
     fn path(&self, text: &str) -> String {
