@@ -3,7 +3,6 @@ mod editors;
 mod entity;
 mod fields;
 mod hierarchy;
-mod hierarchy_hooks;
 mod hooks;
 mod inflect;
 mod instructions;
