@@ -47,6 +47,7 @@ During development the same variable at run time serves the folder directly, wit
 - `switch-language` accepts only letters, digits, `-` and `_`, because the value ends up in a cookie.
 - The condition of a document tab is `true` or `false`. Payload calls a function.
 - Lists do not repeat `depth` in the query they send back.
+- Searching a list for a word skips number fields. Payload on Postgres then finds every document without a number, or fails if the ID is searched.
 
 ### Tests that cannot pass as they are
 

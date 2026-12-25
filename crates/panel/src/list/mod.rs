@@ -5,10 +5,10 @@ mod hierarchy;
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    BaseFilterArgs, ColumnPreference, Document, Element, EntityConfig, Error, FallbackLocale, Find,
-    FindById, Id, Node, Page, PageInfo, RenderList, RenderListResult, Req, Result,
-    SanitizedCollection, Select, Sort, Toggle, Value, VisibleEntities, Where, document, field,
-    json,
+    BaseFilterArgs, ColumnPreference, Document, Element, EntityConfig, Error, FallbackLocale,
+    FieldKind, Find, FindById, FlattenedField, Id, Node, Page, PageInfo, RenderList,
+    RenderListResult, Req, Result, SanitizedCollection, Select, Sort, Toggle, Value,
+    VisibleEntities, Where, document, field, json,
 };
 use cargohold_fields::js::to_number;
 use tracing::error;
@@ -103,8 +103,24 @@ pub(crate) fn search(collection: &SanitizedCollection, search: Option<&str>) -> 
         fields => fields,
     };
     let search = search?;
-    let filters = fields.iter().map(|name| field(name).like(search));
+    let is_word = to_number(&search.into()).is_nan();
+    let fields = fields
+        .iter()
+        .filter(|name| !(is_word && is_number(&collection.flattened_fields, name)));
+    let filters: Vec<_> = fields.map(|name| field(name).like(search)).collect();
+    if filters.is_empty() {
+        return Some(field("id").exists(false));
+    }
     Some(Where::any_of(filters))
+}
+
+fn is_number(fields: &[FlattenedField], path: &str) -> bool {
+    let (name, rest) = path.split_once('.').unwrap_or((path, ""));
+    let found = fields.iter().find(|field| field.name() == Some(name));
+    found.is_some_and(|field| match rest {
+        "" => matches!(field.kind, FieldKind::Number(_)),
+        rest => is_number(&field.fields, rest),
+    })
 }
 
 impl Rows<'_> {
@@ -607,4 +623,34 @@ pub(crate) async fn render_list(context: &Context, args: RenderList) -> Result<R
             .ok_or_else(|| Error::api("not-found", http::StatusCode::INTERNAL_SERVER_ERROR))?,
         preferences: stored.and_then(|stored| stored.as_object().cloned()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use cargohold_contracts::{Collection, CollectionAdmin, json, number, text};
+
+    use super::search;
+
+    #[test]
+    fn a_word_is_not_searched_in_numbers() {
+        let admin = CollectionAdmin::new();
+        let posts = Collection::new("posts")
+            .admin(admin.list_searchable_fields(["title", "number"]))
+            .field(text("title"))
+            .field(number("number"));
+        let filter = |text| json!(search(&posts.clone().into(), Some(text)));
+        assert_eq!(
+            filter("one"),
+            json!({ "or": [{ "title": { "like": "one" } }] })
+        );
+        let both = json!([{ "title": { "like": "7" } }, { "number": { "like": "7" } }]);
+        assert_eq!(filter("7"), json!({ "or": both }));
+
+        let admin = CollectionAdmin::new().use_as_title("number");
+        let counts = Collection::new("counts")
+            .admin(admin)
+            .field(number("number"));
+        let filter = json!(search(&counts.into(), Some("one")));
+        assert_eq!(filter, json!({ "id": { "exists": false } }));
+    }
 }
