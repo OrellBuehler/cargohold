@@ -1,21 +1,99 @@
 use async_trait::async_trait;
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::Error as _};
 
 use crate::{
     CollectionPermissions, Document, Error, Id, Page, Permissions, Req, Result, Select, Sort, User,
-    Value, Where, WidgetWidth, macros::model, present,
+    Value, Where, WidgetWidth, json, macros::model, present,
 };
 
-pub type Node = Value;
 pub type FormState = IndexMap<String, FieldState>;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Node(Value);
+
+impl Node {
+    pub fn reference(component: &str) -> Self {
+        Self(json!({ "$reference": component }))
+    }
+
+    pub fn object<K: Into<String>, N: Into<Self>>(
+        entries: impl IntoIterator<Item = (K, N)>,
+    ) -> Self {
+        let entries = entries.into_iter();
+        Self(
+            entries
+                .map(|(key, node)| (escape_key(key.into()), node.into().0))
+                .collect(),
+        )
+    }
+
+    pub fn map<K: Into<String>, N: Into<Self>>(entries: impl IntoIterator<Item = (K, N)>) -> Self {
+        Self(json!({ "$map": Self::object(entries) }))
+    }
+
+    pub fn as_value(&self) -> &Value {
+        &self.0
+    }
+}
+
+impl<T: Into<Value>> From<T> for Node {
+    fn from(value: T) -> Self {
+        Self(escape(value.into()))
+    }
+}
+
+impl<N: Into<Node>> FromIterator<N> for Node {
+    fn from_iter<I: IntoIterator<Item = N>>(nodes: I) -> Self {
+        Self(nodes.into_iter().map(|node| node.into().0).collect())
+    }
+}
+
+macro_rules! nodes {
+    ($($answer:ty),* $(,)?) => {
+        $(impl From<$answer> for Node {
+            fn from(answer: $answer) -> Self {
+                Self(json!(answer))
+            }
+        })*
+    };
+}
+
+nodes!(Column, Element, FieldState);
+
+fn escape_key(key: String) -> String {
+    if key.starts_with('$') {
+        format!("${key}")
+    } else {
+        key
+    }
+}
+
+fn escape(value: Value) -> Value {
+    match value {
+        Value::Array(items) => items.into_iter().map(escape).collect(),
+        Value::Object(object) => object
+            .into_iter()
+            .map(|(key, value)| (escape_key(key), escape(value)))
+            .collect(),
+        value => value,
+    }
+}
+
+fn data<T: Serialize, S: Serializer>(
+    value: &T,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    escape(serde_json::to_value(value).map_err(S::Error::custom)?).serialize(serializer)
+}
 
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct Element(#[serde(rename = "$component")] component: String) {
         key: Option<String>,
-        #[serde(skip_serializing_if = "Document::is_empty")]
-        props: Document,
+        #[serde(skip_serializing_if = "IndexMap::is_empty")]
+        props: IndexMap<String, Node>,
     }
 }
 
@@ -25,15 +103,8 @@ impl Element {
         self
     }
 
-    pub fn children(self, children: impl IntoIterator<Item = impl Into<Node>>) -> Self {
-        let children: Vec<Node> = children.into_iter().map(Into::into).collect();
-        self.prop("children", children)
-    }
-}
-
-impl From<Element> for Node {
-    fn from(element: Element) -> Self {
-        crate::json!(element)
+    pub fn children<N: Into<Node>>(self, children: impl IntoIterator<Item = N>) -> Self {
+        self.prop("children", children.into_iter().collect::<Node>())
     }
 }
 
@@ -61,7 +132,25 @@ impl Panel for crate::NotImplemented {
 
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    pub struct Boot {
+        base_path: String,
+        layout: Option<Layout>,
+        page: Option<PageAnswer>,
+        routes: BootRoutes,
+        trailing_slash: bool,
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BootRoutes {
+    pub admin: String,
+    pub api: String,
+}
+
+model! {
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct Layout {
+        #[serde(serialize_with = "data")]
         client_config: Value,
         #[serde(rename = "dateFNSKey")]
         date_fns_key: String,
@@ -75,13 +164,14 @@ model! {
         language_options: Vec<LanguageOption>,
         locale: Option<String>,
         permissions: Option<Permissions>,
-        providers: Vec<Element>,
+        providers: Option<Node>,
         should_show_help_tooltips: bool,
         suppress_hydration_warning: bool,
         theme: String,
         theme_source: PreferenceSource,
         #[serde(skip_serializing_if = "Document::is_empty")]
         translations: Document,
+        #[serde(serialize_with = "data")]
         user: Option<User>,
     }
 }
@@ -120,7 +210,6 @@ pub struct PageArgs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PageAnswer {
-    NotFound,
     Redirect { url: String },
     View(Box<PageView>),
 }
@@ -128,21 +217,24 @@ pub enum PageAnswer {
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct PageView(view: Node, view_type: String) {
+        #[serde(serialize_with = "data")]
         client_config: Value,
-        #[serde(skip_serializing_if = "IndexMap::is_empty")]
-        collection_icons: IndexMap<String, Node>,
+        collection_icons: Option<Node>,
         collection_slug: Option<String>,
         document_sub_view_type: Option<String>,
         global_slug: Option<String>,
         locale: Option<String>,
         #[serde(skip_serializing_if = "Document::is_empty")]
         meta: Document,
+        not_found: bool,
         permissions: Permissions,
         #[serde(skip_serializing_if = "Document::is_empty")]
         route_params: Document,
         template_class_name: Option<String>,
-        template_props: Document,
+        #[serde(skip_serializing_if = "IndexMap::is_empty")]
+        template_props: IndexMap<String, Node>,
         template_type: Option<TemplateType>,
+        #[serde(serialize_with = "data")]
         user: Option<User>,
         view_actions: Vec<Node>,
         visible_entities: VisibleEntities,
@@ -202,14 +294,14 @@ model! {
         error_message: Option<String>,
         error_paths: Option<Vec<String>>,
         filter_options: Option<IndexMap<String, FilterOption>>,
-        #[serde(deserialize_with = "present")]
+        #[serde(serialize_with = "data", deserialize_with = "present")]
         initial_value: Option<Value>,
         last_rendered_path: Option<String>,
         passes_condition: Option<bool>,
         rows: Option<Vec<Row>>,
         select_filter_options: Option<Vec<Value>>,
         valid: Option<bool>,
-        #[serde(deserialize_with = "present")]
+        #[serde(serialize_with = "data", deserialize_with = "present")]
         value: Option<Value>,
     }
 }
@@ -272,6 +364,7 @@ model! {
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct FormStateResult(state: FormState) {
+        #[serde(serialize_with = "data")]
         client_config: Option<Value>,
         #[serde(rename = "frontendURL")]
         frontend_url: Option<String>,
@@ -290,7 +383,7 @@ model! {
 pub struct LockedState {
     pub is_locked: bool,
     pub last_edited_at: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
     pub user: Option<Value>,
 }
 
@@ -368,6 +461,7 @@ pub struct Column {
     pub active: bool,
     #[serde(rename = "CustomLabel", skip_serializing_if = "Option::is_none")]
     pub custom_label: Option<Node>,
+    #[serde(serialize_with = "data")]
     pub field: Value,
     #[serde(rename = "Heading")]
     pub heading: Node,
@@ -379,11 +473,13 @@ pub struct Column {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableStateResult {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
     pub client_config: Option<Value>,
+    #[serde(serialize_with = "data")]
     pub data: Page,
+    #[serde(serialize_with = "data")]
     pub preferences: Option<Document>,
-    pub rendered_filters: IndexMap<String, Node>,
+    pub rendered_filters: Node,
     pub state: Vec<Column>,
     #[serde(rename = "Table")]
     pub table: Node,
@@ -411,9 +507,11 @@ model! {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RenderDocumentResult {
+    #[serde(serialize_with = "data")]
     pub data: Option<Document>,
     #[serde(rename = "Document")]
     pub document: Node,
+    #[serde(serialize_with = "data")]
     pub preferences: Option<Document>,
 }
 
@@ -460,6 +558,7 @@ model! {
 pub struct RenderListResult {
     #[serde(rename = "List")]
     pub list: Node,
+    #[serde(serialize_with = "data")]
     pub preferences: Option<Document>,
 }
 
@@ -498,7 +597,7 @@ pub struct RenderedWidget {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WidgetItem {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
     pub data: Option<Document>,
     pub id: String,
     pub max_width: WidgetWidth,
@@ -520,6 +619,7 @@ pub struct GetActivityWidgetDocs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityDocs {
+    #[serde(serialize_with = "data")]
     pub items: Vec<Document>,
     pub page: i64,
     pub total_docs: i64,
@@ -583,7 +683,7 @@ pub struct CopyDataFromLocale {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{document, json};
+    use crate::document;
 
     #[test]
     fn components_are_named_by_package_and_export() {
@@ -603,6 +703,36 @@ mod tests {
                     },
                 },
                 "value": null,
+            })
+        );
+    }
+
+    #[test]
+    fn data_never_becomes_a_component() {
+        let stored = json!({ "$component": "a", "$$map": [{ "$reference": 1 }] });
+        let sent = json!({ "$$component": "a", "$$$map": [{ "$$reference": 1 }] });
+        let state = FieldState::default()
+            .value(stored.clone())
+            .initial_value(stored.clone());
+        assert_eq!(json!(state), json!({ "initialValue": sent, "value": sent }));
+
+        let element = Element::new("div")
+            .prop("doc", stored.clone())
+            .prop("icons", Node::map([("$a", Element::new("b"))]))
+            .prop("state", Node::object([("json", state)]))
+            .prop("type", Node::reference("/Logo#Logo"))
+            .children([Node::from(stored), Element::new("i").into()]);
+        assert_eq!(
+            json!(element),
+            json!({
+                "$component": "div",
+                "props": {
+                    "children": [sent, { "$component": "i" }],
+                    "doc": sent,
+                    "icons": { "$map": { "$$a": { "$component": "b" } } },
+                    "state": { "json": { "initialValue": sent, "value": sent } },
+                    "type": { "$reference": "/Logo#Logo" },
+                },
             })
         );
     }
