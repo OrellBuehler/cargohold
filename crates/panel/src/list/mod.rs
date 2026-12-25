@@ -481,13 +481,15 @@ impl ListPage<'_> {
         if has_create {
             shared.insert("hasCreatePermission".into(), true.into());
         }
-        let slots = self.slots(&shared).await;
+        let mut all = self.slots(&shared).await;
         shared.shift_remove("newDocumentURL");
         shared.shift_remove("hasCreatePermission");
 
         let options = &self.options;
-        let mut view = panel("ListView").props(slots).props(shared).props(parts);
-        view = view
+        all.extend(shared);
+        all.extend(parts);
+        let mut view = panel("ListView")
+            .props(all)
             .prop("documentLayout", layout)
             .prop("enableRowSelections", options.enable_row_selections)
             .prop("renderedFilters", table::filters(&collection))
