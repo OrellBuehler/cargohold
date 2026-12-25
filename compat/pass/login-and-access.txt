@@ -1,0 +1,298 @@
+# access-control/int.spec.ts > Access Control > Auth - Local API > should not allow reset password if forgotPassword expiration token is expired: moves the clock of the JavaScript process, covered by crates/auth/tests/recovery.rs
+# access-control/int.spec.ts > Access Control > Collections > document-level delete access > should run beforeDelete hooks for documents within delete access: reads what a hook wrote into a JavaScript object, covered by crates/ops-write/tests/delete.rs
+# access-control/int.spec.ts > Access Control > Querying > should include the parent field on findVersionByID when it is selected: swaps a rule in the running JavaScript, covered by crates/versions/tests/collections.rs
+# access-control/int.spec.ts > Access Control > Querying > should omit the parent field from findVersionByID when it is not selected: swaps a rule in the running JavaScript, covered by crates/versions/tests/collections.rs
+# access-control/int.spec.ts > Access Control > Querying > should pass the parent document id to inherited read access for findVersionByID: reads what a rule wrote into a JavaScript object, covered by crates/versions/tests/collections.rs
+# access-control/int.spec.ts > Access Control > Querying > should pass the version id to base readVersions access for findVersionByID: reads what a rule wrote into a JavaScript object, covered by crates/versions/tests/collections.rs
+# access-control/int.spec.ts > Access Control > Querying > should reuse the version lookup when inherited read access returns a boolean: watches a JavaScript database adapter, covered by crates/versions/tests/collections.rs
+# access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - same where queries > should cache identical where queries across operations, with passing data (1 DB call total): counts the queries in the log of the JavaScript database adapter, covered by crates/auth/tests/permissions.rs
+# access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - same where queries > should cache identical where queries across operations, without passing data (2 DB calls total): counts the queries in the log of the JavaScript database adapter, covered by crates/auth/tests/permissions.rs
+# access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should handle unique where queries per operation (1 DB call per operation), no data fetch when passing data: counts the queries in the log of the JavaScript database adapter, covered by crates/auth/tests/permissions.rs
+# access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should handle unique where queries per operation (1 DB call per operation): counts the queries in the log of the JavaScript database adapter, covered by crates/auth/tests/permissions.rs
+# auth/api-key/int.spec.ts > API key authentication > should expose write-only API key fields without the legacy enable field: looks only at the finished config, which `bun compat/run.ts config` compares
+# auth/api-key/int.spec.ts > API key authentication > should restrict API key management to accepted admin users by default: calls a field rule in JavaScript, covered by crates/auth/tests/api_keys.rs
+# auth/api-key/int.spec.ts > API key authentication > should run afterRead hooks and populate req.user at the configured auth depth: swaps a hook in the running JavaScript, covered by crates/auth/tests/api_keys.rs
+# auth/int.spec.ts > Auth > Email - format validation > should allow standard formatted emails: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow domains starting or ending with a hyphen: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow emails that have a comma: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow emails that start with dot: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow emails with consecutive dots: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow emails with double quotes: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow emails with invalid domains: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > Email - format validation > should not allow emails with spaces: calls a function of Payload directly, covered by crates/fields/tests/validate.rs
+# auth/int.spec.ts > Auth > GraphQL - admin user > should have fields saved to JWT: looks only at the token that the step before it got
+# auth/int.spec.ts > Auth > GraphQL - admin user > should login: looks only at the token that the step before it got
+# auth/int.spec.ts > Auth > Local API > should not allow reset password if forgotPassword expiration token is expired: moves the clock of the JavaScript process, covered by crates/auth/tests/recovery.rs
+# auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should create: looks only at the answer that the step before it got
+# auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should create the alternate user with the same ID as the logged-in user: looks only at the answer that the step before it got
+# auth/int.spec.ts > Auth > REST - admin user > logged in > should have fields saved to JWT: looks only at the token that the step before it got, covered by crates/auth/src/token.rs
+# auth/int.spec.ts > Auth > REST - admin user > logged in > should not crash when building JWT for user with missing group/tab fields: calls a function of Payload directly, covered by crates/auth/src/token.rs
+# auth/int.spec.ts > Auth > REST - admin user > password hashes > should preserve a password changed during login: swaps a function of the JavaScript database adapter, covered by crates/auth/tests/login.rs
+# auth/int.spec.ts > Auth > REST - admin user > should enforce the minimum request interval when reserving an email: watches a JavaScript database adapter, covered by crates/auth/tests/recovery.rs
+# auth/int.spec.ts > Auth > REST - admin user > should handle constrained dotted data: checks the prototypes of JavaScript objects
+# auth/int.spec.ts > Auth > REST - admin user > should not lose data if login throws: swaps a hook in the running JavaScript, covered by crates/auth/tests/login.rs
+# auth/int.spec.ts > Auth > REST - admin user > should release the request interval after an email error: swaps the email adapter in the running JavaScript, covered by crates/auth/tests/recovery.rs
+# auth/int.spec.ts > Auth > REST - admin user > should serialize concurrent reset email requests: watches a JavaScript email adapter, covered by crates/auth/tests/recovery.rs
+# auth/int.spec.ts > Auth > config defaults > should default auth.depth to 0 when the collection does not set it: looks only at the finished config, which `bun compat/run.ts config` compares
+# auth/int.spec.ts > Auth > disableLocalStrategy > should retain fields when auth.disableLocalStrategy.enableFields is true: looks only at the finished config, which `bun compat/run.ts config` compares
+# auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should encrypt with the v1 aes-256-gcm envelope and round-trip: calls the encryption of Payload directly, covered by crates/auth/src/keyring.rs
+# auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should still decrypt legacy aes-256-ctr values: calls the encryption of Payload directly, covered by crates/auth/src/keyring.rs
+# auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should throw when a v1 value has been tampered with: calls the encryption of Payload directly, covered by crates/auth/src/keyring.rs
+# auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should throw when no keyring secret matches the value key id: calls the encryption of Payload directly, covered by crates/auth/src/keyring.rs
+# auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > reencrypt should re-key a value to the active secret: calls the encryption of Payload directly, covered by crates/auth/tests/api_keys.rs
+# auth/jwt/int.spec.ts > JWT authentication read access > should return a user with read access from the refresh operation: swaps a hook in the running JavaScript, covered by crates/auth/tests/refresh_tokens.rs
+# auth/jwt/int.spec.ts > JWT authentication read access > should run afterRead hooks and populate req.user at the configured auth depth: swaps a hook in the running JavaScript, covered by crates/auth/tests/api_keys.rs
+# auth/refresh-tokens/int.spec.ts > Refresh tokens > should log out the session when a used refresh token comes back later: moves the clock of the JavaScript process, covered by crates/auth/tests/refresh_tokens.rs
+# auth/refresh-tokens/int.spec.ts > Refresh tokens > should trade a refresh token for new tokens after the token expired: moves the clock of the JavaScript process, covered by crates/auth/tests/refresh_tokens.rs
+# auth/removed-token/int.spec.ts > Remove token from auth responses > should preserve access-controlled fields in the framework server login result: logs in through a function of a JavaScript framework, which Rust does not have
+# base-access/int.spec.ts > baseAccess > should enforce base admin access in access results: calls a function of Payload directly, covered by crates/auth/tests/permissions.rs
+access-control/int.spec.ts > Access Control > Collections > document-level delete access > should not run beforeDelete hooks for documents outside delete access
+access-control/int.spec.ts > Access Control > Collections > non-enumerated request properties passed to access control > access control fails when omitting request headers
+access-control/int.spec.ts > Access Control > Collections > non-enumerated request properties passed to access control > access control ok when passing request headers
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should apply related collection access constraints to nested contains like queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should apply related collection access constraints to nested contains queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should apply related collection access constraints to nested not_equals queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should ignore unreadable related documents in nested equals queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should keep nested contains queries working when the related document is readable
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should leave a reused nested query unchanged by access constraints
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should leave a reused relationship path query unchanged by access constraints
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should match nested equals queries the same way regardless of unreadable related values
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should not apply related collection access constraints when overriding access
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should reject nested relationship queries when the related collection cannot be read
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to a user-supplied join contains query
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to an all query on a join field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to hasMany join field queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to join field queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to non-hasMany relationship queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to relationship queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints when querying another related field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply the related collection constraint through a self-referential relationship
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain bulk relationship deletes through a virtual field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain bulk relationship updates through a virtual field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft queries through joined relationships with nested conditions
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft queries through many relationships
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft queries through single relationships
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft relationship queries through REST
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain global version queries through a virtual relationship field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain version queries through a virtual relationship field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should not apply parent query constraints to a related collections nested query
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should reject nested queries against a join with a polymorphic on relationship
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should reject nested queries against a polymorphic join field
+access-control/int.spec.ts > Access Control > Collections > restricted collection > field without read access should not show
+access-control/int.spec.ts > Access Control > Collections > restricted collection > rejects array-valued field conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should hide a field without read access when overrideAccess defaults to false
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should reject constrained sort paths
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should respect access control for join request where queries of relationship properties
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should show a field without read access when overrideAccess is true
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive AND conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive AnD conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive OR conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive oR conditions
+access-control/int.spec.ts > Access Control > Default access - admin auth collection scoping > should deny default access to a user from a non-admin auth collection
+access-control/int.spec.ts > Access Control > Default access - admin auth collection scoping > should grant default access to a user from the admin auth collection
+access-control/int.spec.ts > Access Control > Duplication > should copy fields denied by read access when duplicating with overrideAccess
+access-control/int.spec.ts > Access Control > Duplication > should evaluate read access against the source document when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should evaluate read access for each array row when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should keep JSON array items that share an id when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should keep JSON array items without an id when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should keep rich text around links when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should not copy fields denied by create access when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should not copy fields denied by read access when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should reject REST duplication when disableDuplicate is true
+access-control/int.spec.ts > Access Control > Duplication > should reject create with duplicateFromID when disableDuplicate is true
+access-control/int.spec.ts > Access Control > Fields > Password update access > should allow a user to update their own password based on the document id
+access-control/int.spec.ts > Access Control > Fields > Password update access > should pass the document id to password field update access
+access-control/int.spec.ts > Access Control > Fields > Password update access > should preserve credentials when password update access is denied
+access-control/int.spec.ts > Access Control > Fields > fallback values > should allow nested field updates when sibling access permits them
+access-control/int.spec.ts > Access Control > Fields > fallback values > should keep stored protected values when an array row field named blockType changes
+access-control/int.spec.ts > Access Control > Fields > fallback values > should not use values stored under a different block type as protected field fallbacks
+access-control/int.spec.ts > Access Control > Fields > fallback values > should preserve omitted protected nested fields after a draft save
+access-control/int.spec.ts > Access Control > Fields > fallback values > should preserve omitted protected nested fields after a published update
+access-control/int.spec.ts > Access Control > Fields > fallback values > should reject changes to protected nested fields during a draft save
+access-control/int.spec.ts > Access Control > Fields > fallback values > should reject changes to protected nested fields during a published update
+access-control/int.spec.ts > Access Control > Fields > should be able to restrict access based upon siblingData
+access-control/int.spec.ts > Access Control > Fields > should not affect hidden fields when patching data
+access-control/int.spec.ts > Access Control > Fields > should not affect hidden fields when patching data - update many
+access-control/int.spec.ts > Access Control > Fields > should not return default values for hidden fields with values
+access-control/int.spec.ts > Access Control > Fields > should pass fallback value through to beforeChange hook when access returns false
+access-control/int.spec.ts > Access Control > Fields > should use fallback value when required data is missing
+access-control/int.spec.ts > Access Control > Fields > should use fallback value when trying to update a field without permission
+access-control/int.spec.ts > Access Control > Override Access > Collections > should allow collection update many with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Collections > should allow collection update with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Collections > should reject collection update many with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Collections > should reject collection update with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Collections > should respect collection access control by default
+access-control/int.spec.ts > Access Control > Override Access > Collections > should respect collection access control by default - update many
+access-control/int.spec.ts > Access Control > Override Access > Fields > should allow field update many with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Fields > should allow field update with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Fields > should reject field update many with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Fields > should reject field update with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Fields > should respect field access control by default
+access-control/int.spec.ts > Access Control > Override Access > Fields > should respect field access control by default - update many
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should allow distinct paths through constrained relationships when overriding access
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should constrain distinct paths by related collection read access
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct hidden values when hidden fields are explicitly shown
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct nested hidden values when hidden fields are explicitly shown
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct relationship IDs without reading the related collection
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct values through readable relationships
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for hidden distinct fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for nested hidden distinct fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for nested unreadable fields when errors are disabled
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for unreadable distinct fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should reject distinct paths through collections with denied read access
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should reject distinct paths through unreadable relationship fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should return no distinct values for denied related access when errors are disabled
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should validate related access for terminal IDs reached through joins
+access-control/int.spec.ts > Access Control > Querying > should apply block child permissions to drafts and versions
+access-control/int.spec.ts > Access Control > Querying > should evaluate inherited global read version permissions against versions
+access-control/int.spec.ts > Access Control > Querying > should ignore false access in versions on query constraint added by top collection level access control
+access-control/int.spec.ts > Access Control > Querying > should ignore false access on query constraint added by top collection level access control
+access-control/int.spec.ts > Access Control > Querying > should inherit global read access for version operations
+access-control/int.spec.ts > Access Control > Querying > should keep recursive block permissions finite and scoped
+access-control/int.spec.ts > Access Control > Querying > should keep referenced block permissions local to each field
+access-control/int.spec.ts > Access Control > Querying > should preserve the document id when checking inherited version permissions
+access-control/int.spec.ts > Access Control > Querying > should query readable block children and omit unreadable values
+access-control/int.spec.ts > Access Control > Querying > should reject queries on unreadable inline and referenced block children
+access-control/int.spec.ts > Access Control > Querying > should reject session queries without a user
+access-control/int.spec.ts > Access Control > Querying > should resolve complete paths and check every matching block
+access-control/int.spec.ts > Access Control > Querying > should resolve virtual-field constraints from inherited read access on findVersionByID
+access-control/int.spec.ts > Access Control > Querying > should respect query constraint using hidden field
+access-control/int.spec.ts > Access Control > Querying > should respect query constraint using hidden field on count
+access-control/int.spec.ts > Access Control > Querying > should respect query constraint using hidden field on versions
+access-control/int.spec.ts > Access Control > Querying > should reuse block permissions nested in different blocks
+access-control/int.spec.ts > Access Control > Querying > should reuse block permissions with matching inherited access
+access-control/int.spec.ts > Access Control > Querying > should sanitize virtual-field constraints from inherited global read access
+access-control/int.spec.ts > Access Control > Querying > should use the query fallback from id-based read access for version lists
+access-control/int.spec.ts > Access Control > async parent permission inheritance > should correctly deny access when async parent denies (non-admin user)
+access-control/int.spec.ts > Access Control > async parent permission inheritance > should inherit async parent field permissions to nested children
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > ensure no db calls when fetchData is false
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should return correct permissions with mixed results
+auth-api-key/int.spec.ts > API key reveal access > should evaluate data-based collection update access against the stored document
+auth-api-key/int.spec.ts > API key reveal access > should not backfill recognizable characters from short API keys
+auth-api-key/int.spec.ts > API key reveal access > should not inject the reveal endpoint by default
+auth-api-key/int.spec.ts > API key reveal access > should not reveal a key for a document outside collection read access
+auth-api-key/int.spec.ts > API key reveal access > should not reveal a key without collection update access
+auth-api-key/int.spec.ts > API key reveal access > should pass an access-filtered document to API key update access
+auth-api-key/int.spec.ts > API key reveal access > should preserve API key fields for explicitly undefined values
+auth-api-key/int.spec.ts > API key reveal access > should reject authenticated users without admin access
+auth-api-key/int.spec.ts > API key reveal access > should reject unauthenticated reveal requests
+auth-api-key/int.spec.ts > API key reveal access > should respect the API key update access override when revealing
+auth-api-key/int.spec.ts > API key reveal access > should revoke API keys for submitted invalid or empty values
+auth/api-key/int.spec.ts > API key authentication > should allow applications to further restrict API key management
+auth/api-key/int.spec.ts > API key authentication > should backfill the final four characters after successful authentication
+auth/api-key/int.spec.ts > API key authentication > should clear all API key storage when revoked
+auth/api-key/int.spec.ts > API key authentication > should ignore direct last-four and index updates
+auth/api-key/int.spec.ts > API key authentication > should not register a built-in reveal route
+auth/api-key/int.spec.ts > API key authentication > should omit secrets before hooks and return only the final four characters
+auth/api-key/int.spec.ts > API key authentication > should preserve the current key when restoring a version
+auth/api-key/int.spec.ts > API key authentication > should return a user with read access from API key authentication
+auth/custom-strategy/int.spec.ts > AuthStrategies > create user > should return a logged in user from /me
+auth/custom-strategy/int.spec.ts > AuthStrategies > create user > should say which strategy logged the user in
+auth/first-user/int.spec.ts > First user registration > should return a user with read access from the first user registration operation
+auth/forgot-password-localized/int.spec.ts > Forgot password operation with localized fields > should not throw validation errors for localized fields
+auth/forgot-password-localized/int.spec.ts > Forgot password operation with localized fields > should successfully process forgotPassword operation with localized fields
+auth/int.spec.ts > Auth > API Key > should allow authentication with an API key saved with sha1
+auth/int.spec.ts > Auth > API Key > should authenticate via the correct API key user
+auth/int.spec.ts > Auth > API Key > should disable api key after updating apiKey: null
+auth/int.spec.ts > Auth > API Key > should not remove an API key from a user when updating other fields
+auth/int.spec.ts > Auth > Local API > Login Attempts > should allow admin auth users to unlock any auth collection user by default
+auth/int.spec.ts > Auth > Local API > Login Attempts > should allow force unlocking of a user
+auth/int.spec.ts > Auth > Local API > Login Attempts > should always unlock a user after password reset
+auth/int.spec.ts > Auth > Local API > Login Attempts > should deny default unlock access to non-admin auth users
+auth/int.spec.ts > Auth > Local API > Login Attempts > should lock the user after too many failed login attempts
+auth/int.spec.ts > Auth > Local API > Login Attempts > should reset the login attempts after a successful login
+auth/int.spec.ts > Auth > Local API > reset password with a password field override > should accept a new password that meets the field minLength
+auth/int.spec.ts > Auth > Local API > reset password with a password field override > should reject a new password shorter than the field minLength
+auth/int.spec.ts > Auth > Local API > reset password with a password field override > should reject a new password that fails the field custom validate
+auth/int.spec.ts > Auth > Local API > should forget and reset password
+auth/int.spec.ts > Auth > Local API > should login via the local API
+auth/int.spec.ts > Auth > Local API > should return collection property on api-keys auth collection
+auth/int.spec.ts > Auth > Local API > should return collection property on user documents
+auth/int.spec.ts > Auth > Preference updates > should not update or return another user preference by ID
+auth/int.spec.ts > Auth > Preference updates > should only update and return owned preferences in a bulk update
+auth/int.spec.ts > Auth > Preference updates > should update an owned preference by ID
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > ensure that login session expires if max login attempts is reached within narrow time-frame
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > should lock the user after too many attempts
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > should lock the user after too many parallel attempts
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > should unlock account once lockUntil period is over
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should delete
+auth/int.spec.ts > Auth > REST - admin user > logged in > keeps apiKey encrypted in DB after refresh operation
+auth/int.spec.ts > Auth > REST - admin user > logged in > omits apiKey after refresh
+auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should not refresh through a different auth collection via REST
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow a user to be created
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow a user to change password without returning password
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow authentication with an API key with useAPIKey
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow verification of a user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should refresh a token and receive an up-to-date user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should refresh a token and reset its expiration
+auth/int.spec.ts > Auth > REST - admin user > logged in > should return strategy only on the /me user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should return strategy only on the /refresh-token user
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should rehash a 100k password hash to 600k after login
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should update an existing password hash after login
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should update an existing password hash when the password is shorter than required
+auth/int.spec.ts > Auth > REST - admin user > should allow forgot-password by email
+auth/int.spec.ts > Auth > REST - admin user > should allow reset password
+auth/int.spec.ts > Auth > REST - admin user > should enforce access control on the me route
+auth/int.spec.ts > Auth > REST - admin user > should login a user successfully
+auth/int.spec.ts > Auth > REST - admin user > should not allow refreshing an invalid token
+auth/int.spec.ts > Auth > REST - admin user > should prevent registering a new first user
+auth/int.spec.ts > Auth > REST - admin user > should return a user with read access from the login operation
+auth/int.spec.ts > Auth > REST - admin user > should return a user with read access from the password reset operation
+auth/int.spec.ts > Auth > REST - admin user > should say which browser a login session is from
+auth/int.spec.ts > Auth > Sessions > should clean up expired sessions when logging in
+auth/int.spec.ts > Auth > Sessions > should log out a user and delete only the session being logged out
+auth/int.spec.ts > Auth > Sessions > should not authenticate a user who has a JWT but its session has been terminated
+auth/int.spec.ts > Auth > Sessions > should not update updatedAt when creating a session
+auth/int.spec.ts > Auth > Sessions > should not update updatedAt when logging out
+auth/int.spec.ts > Auth > Sessions > should not update updatedAt when refreshing a session
+auth/int.spec.ts > Auth > Sessions > should refresh an existing session
+auth/int.spec.ts > Auth > Sessions > should reject a refresh when its session is revoked after authentication
+auth/int.spec.ts > Auth > Sessions > should set a session on a user
+auth/int.spec.ts > Auth > credential change sessions > should keep the acting user signed in when changing another user's password
+auth/int.spec.ts > Auth > credential change sessions > should remove all sessions when a password is changed without a live session
+auth/int.spec.ts > Auth > credential change sessions > should remove other sessions when a user changes their own password
+auth/int.spec.ts > Auth > credential change sessions > should remove pre-existing sessions after a password reset
+auth/int.spec.ts > Auth > disableLocalStrategy > rest - should prevent login
+auth/int.spec.ts > Auth > disableLocalStrategy > should allow create of a user with disableLocalStrategy
+auth/int.spec.ts > Auth > disableLocalStrategy > should allow to use password field
+auth/int.spec.ts > Auth > disableLocalStrategy > should prevent login of user with disableLocalStrategy.
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should reject a token without the authentication header version
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should verify a JWT signed under a previous secret, and reject an unknown secret
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should abort without writing when the old secret is wrong
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should authenticate an api key indexed under a previous secret, then re-key it
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should be idempotent and skip already-migrated rows on re-run
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should keep earlier migrations after an abort and complete on a fixed re-run
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should leave password logins working on a rotated collection
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should mask (not throw) an apiKey encrypted under a secret not in the keyring
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should not modify data during a dry run
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should re-key and upgrade a legacy aes-256-ctr value to the v1 envelope
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should re-key apiKey and apiKeyIndex from the old secret to the current secret
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should skip rows that have an apiKey ciphertext but no apiKeyIndex
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate a trusted iframe when method is HEAD
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate a trusted iframe when method is undefined
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate an iframe navigation from an allowed frontend
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject an iframe POST even with an allowed referrer
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a fetch request
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a malformed referrer
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a missing referrer
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a non-iframe destination
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with an unlisted Origin
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with an unlisted referrer
+auth/jwt/int.spec.ts > JWT authentication read access > should return a user with read access from JWT authentication
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should keep the refresh token working when refreshing with the token
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should log out the session when an older refresh token comes back right after a refresh
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should stay logged in after refreshing twice at once
+auth/removed-token/int.spec.ts > Remove token from auth responses > should not include token in response from /login
+auth/removed-token/int.spec.ts > Remove token from auth responses > should not include token in response from /me
+auth/removed-token/int.spec.ts > Remove token from auth responses > should not include token in response from /reset-password
+auth/removed-token/int.spec.ts > Remove token from auth responses > should preserve a provider cookie without including its token in the response
+base-access/int.spec.ts > baseAccess > should combine base and collection query constraints
+base-access/int.spec.ts > baseAccess > should enforce base access and preserve overrideAccess
+base-access/int.spec.ts > baseAccess > should enforce base access for collection validate operation
+base-access/int.spec.ts > baseAccess > should enforce base access for generated collections
+base-access/int.spec.ts > baseAccess > should enforce base access for globals
+base-access/int.spec.ts > baseAccess > should enforce base access for globals validate operation
+login-with-username/int.spec.ts > Login With Username Feature > should allow login with either username or email
+login-with-username/int.spec.ts > Login With Username Feature > should allow mutliple creates with optional email and username
+login-with-username/int.spec.ts > Login With Username Feature > should not allow creation with neither email nor username
+login-with-username/int.spec.ts > Login With Username Feature > should not allow removing both username and email fields

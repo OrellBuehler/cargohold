@@ -212,7 +212,8 @@ mod tests {
                 group("profile")
                     .save_to_jwt()
                     .field(text("name").save_to_jwt_as("n"))
-                    .field(text("city")),
+                    .field(text("city"))
+                    .field(text("street").leave_out_of_jwt()),
             )
             .field(group("other").field(text("kept").save_to_jwt()))
             .field(tabs().tab(tab("tab").field(text("inner").save_to_jwt())));
@@ -222,12 +223,15 @@ mod tests {
             "secret": "x",
             "exp": 1,
             "team": "a",
-            "profile": { "name": "N", "city": "C" },
+            "profile": { "name": "N", "city": "C", "street": "S" },
             "other": { "kept": true },
             "tab": { "inner": 2 },
         };
+        let collection = collection.into();
+        let without_groups = claims(&collection, &document! { "id": 1 }, None, None);
+        assert_eq!(without_groups["id"], 1);
         assert_eq!(
-            Value::Object(claims(&collection.into(), &user, Some("a@b.c"), Some("s"))),
+            Value::Object(claims(&collection, &user, Some("a@b.c"), Some("s"))),
             cargohold_contracts::json!({
                 "role": "admin",
                 "t": "a",
