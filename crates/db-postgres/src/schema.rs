@@ -77,8 +77,17 @@ fn named<'a>(table: &'a Table, key: &'a str) -> &'a str {
 }
 
 fn add_constraints(sql: &mut String, table: &Table) {
-    for key in table.foreign_keys.values() {
-        let action = match key.reference.on_delete {
+    let inline = table.columns.values().filter_map(|column| {
+        let reference = column.reference.as_ref()?;
+        let name = format!("{}_{}_{}_id_fk", table.name, column.name, reference.table);
+        Some((name, column.name.as_str(), reference))
+    });
+    let keys = table.foreign_keys.values().map(|key| {
+        let column = named(table, &key.column);
+        (key.name.clone(), column, &key.reference)
+    });
+    for (name, column, reference) in inline.chain(keys) {
+        let action = match reference.on_delete {
             OnDelete::Cascade => "cascade",
             OnDelete::SetNull => "set null",
         };
@@ -86,9 +95,9 @@ fn add_constraints(sql: &mut String, table: &Table) {
             sql,
             "alter table {} add constraint {} foreign key ({}) references {} (\"id\") on delete {action};",
             quote(&table.name),
-            quote(&key.name),
-            quote(named(table, &key.column)),
-            quote(&key.reference.table),
+            quote(&name),
+            quote(column),
+            quote(&reference.table),
         );
     }
 }
