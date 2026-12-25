@@ -112,6 +112,22 @@ pub trait Js {
         })
     }
 
+    fn to_object(&self) -> Document {
+        match self.view() {
+            View::Object(document) => document.clone(),
+            _ => Document::new(),
+        }
+    }
+
+    fn to_id(&self) -> Id {
+        match self.to_json() {
+            Some(Value::Number(number)) if number.is_i64() => {
+                Id::Number(number.as_i64().unwrap_or_default())
+            }
+            _ => Id::Text(self.to_text()),
+        }
+    }
+
     fn length(&self) -> Option<usize> {
         match self.view() {
             View::Text(text) => Some(text.encode_utf16().count()),
@@ -173,6 +189,23 @@ pub trait Js {
             true => other.to_json(),
             false => self.to_json(),
         }
+    }
+
+    fn split(&self, separator: &str) -> Option<Value> {
+        self.as_text().map(|text| match separator {
+            "" => text.chars().map(String::from).collect(),
+            separator => text.split(separator).collect(),
+        })
+    }
+
+    fn join(&self, separator: &str) -> Option<String> {
+        self.list().map(|items| {
+            let text = |item: &Value| match item {
+                Value::Null => String::new(),
+                item => item.to_text(),
+            };
+            items.iter().map(text).collect::<Vec<_>>().join(separator)
+        })
     }
 
     fn as_text(&self) -> Option<Cow<'_, str>> {
@@ -287,6 +320,12 @@ impl Js for Locale {
 impl<T: Js> Js for Option<T> {
     fn view(&self) -> View<'_> {
         self.as_ref().map_or(View::Undefined, Js::view)
+    }
+}
+
+impl<T: Js + ?Sized> Js for &mut T {
+    fn view(&self) -> View<'_> {
+        (**self).view()
     }
 }
 

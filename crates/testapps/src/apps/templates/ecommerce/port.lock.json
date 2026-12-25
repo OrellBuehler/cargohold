@@ -55,8 +55,8 @@
   "src/collections/mod.rs": {},
   "src/collections/pages/hooks/mod.rs": {},
   "src/collections/pages/hooks/revalidate_page.rs": {
-    "revalidate_delete": "6f1386d3",
-    "revalidate_page": "53016f3c"
+    "revalidate_delete": "f9d188f4",
+    "revalidate_page": "ad01f203"
   },
   "src/collections/pages/mod.rs": {
     "meta": "1dcdd7bb",
@@ -67,7 +67,7 @@
     "published_on_before_change": "1a6e5421"
   },
   "src/collections/users/hooks/ensure_first_user_is_admin.rs": {
-    "ensure_first_user_is_admin": "48483cee"
+    "ensure_first_user_is_admin": "e715583a"
   },
   "src/collections/users/hooks/mod.rs": {},
   "src/collections/users/mod.rs": {

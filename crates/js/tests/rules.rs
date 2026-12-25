@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Context, Document, DocumentRef, Id, Operation, User, Value, document, json,
+    Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
 };
-use cargohold_js::{Assign, AssignShared, Header, Js, Prop};
+use cargohold_js::{
+    Append, Assign, AssignShared, Header, Js, Prop, add, entries, join_lists, keys, run, run_async,
+    sleep, stringify, values,
+};
 use http::{HeaderMap, HeaderValue};
 
 #[test]
@@ -122,4 +125,80 @@ fn headers_are_text() {
     let headers = HeaderMap::from_iter([(http::header::ORIGIN, HeaderValue::from_static("a"))]);
     assert!(headers.header("Origin").is("a"));
     assert_eq!(headers.header("x-missing"), None);
+}
+
+#[test]
+fn lists_grow_and_join() {
+    let mut data = document! { "tags": ["a"], "groups": [{ "tags": [] }] };
+    data.append_at(&["tags"], "b");
+    data.append_at(&["groups", "0", "tags"], 1);
+    data.append_at(&["missing"], 1);
+    assert_eq!(
+        json!(data),
+        json!({ "tags": ["a", "b"], "groups": [{ "tags": [1] }] })
+    );
+    let mut list = Some(json!([1]));
+    list.append(None::<Value>);
+    assert_eq!(list, Some(json!([1, null])));
+    assert_eq!(
+        join_lists([list, None, Some(json!(["x"])), Some(json!("yz"))]),
+        json!([1, null, "x", "y", "z"])
+    );
+}
+
+#[test]
+fn nested_values_are_assigned() {
+    let mut data = Some(json!({ "group": { "a": 1 }, "list": [{}] }));
+    data.assign_at(&["group", "a"], 2);
+    data.assign_at(&["list", "0", "b"], "x");
+    data.assign_at(&["list", "2"], true);
+    data.assign_at(&["missing", "b"], "x");
+    assert_eq!(
+        data,
+        Some(json!({ "group": { "a": 2 }, "list": [{ "b": "x" }, null, true] }))
+    );
+}
+
+#[test]
+fn plus_adds_numbers_and_joins_texts() {
+    assert_eq!(add(1, 2.5), json!(3.5));
+    assert_eq!(add(json!(null), true), json!(1));
+    assert_eq!(add("a", 1), json!("a1"));
+    assert_eq!(add(json!([1, 2]), None::<Value>), json!("1,2undefined"));
+    assert!(
+        add(None::<Value>, 1)
+            .to_json()
+            .is_some_and(|sum| sum.is_null())
+    );
+}
+
+#[test]
+fn objects_are_listed_in_their_order() {
+    let data = document! { "b": 1, "a": [2] };
+    assert_eq!(keys(&data), json!(["b", "a"]));
+    assert_eq!(values(&data), json!([1, [2]]));
+    assert_eq!(entries(&data), json!([["b", 1], ["a", [2]]]));
+    assert_eq!(keys(json!(["x"])), json!(["0"]));
+    assert_eq!(stringify(&data), r#"{"b":1,"a":[2]}"#);
+}
+
+#[test]
+fn texts_split_and_lists_join() {
+    assert_eq!(json!("a-b").split("-"), Some(json!(["a", "b"])));
+    assert_eq!(json!("ab").split(""), Some(json!(["a", "b"])));
+    assert_eq!(json!([1, null, "x"]).join("-"), Some("1--x".into()));
+    assert_eq!(Js::to_id(&json!(3)), Id::Number(3));
+    assert_eq!(Js::to_id(&json!("3")), Id::Text("3".into()));
+}
+
+#[tokio::test]
+async fn an_error_ends_only_the_work_it_belongs_to() {
+    let failed = run_async::<()>(async { Err(Error::internal("no")) }).await;
+    assert!(failed.is_err());
+    assert_eq!(run(|| 1), 1);
+    let start = std::time::Instant::now();
+    sleep(20).await;
+    sleep(-1).await;
+    sleep("x").await;
+    assert!(start.elapsed() >= std::time::Duration::from_millis(20));
 }

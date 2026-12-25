@@ -171,8 +171,8 @@
     "hidden_access_read_access": "6ec9c388",
     "inherited_read_versions_global_read_access": "5401ee17",
     "inherited_read_versions_read_access": "d3e9fcb5",
-    "parent_field_read_access": "d30084e7",
-    "parent_field_update_access": "9f78a5fd",
+    "parent_field_read_access": "53dba496",
+    "parent_field_update_access": "5179e278",
     "posts_read_access": "52c6c596",
     "public_readability_access": "20241787",
     "read_versions": "8779c38c",
@@ -183,12 +183,12 @@
     "roles_create_access": "b5cf5487",
     "roles_update_access": "186a836e",
     "self_referential_read_access": "ff24bffb",
-    "test_read_access": "93cc71e4",
+    "test_read_access": "7abd81be",
     "use_request_headers_access": "49639e38",
     "user_restricted_collection_read_access": "bab28328",
     "user_restricted_collection_update_access": "dae1c015",
     "user_restricted_global_update_access": "baf1dfeb",
-    "users_admin_access": "18e9802a",
+    "users_admin_access": "6d26708b",
     "users_unlock_access": "f41ca757",
     "where_cache_same_delete_access": "565a7bfb",
     "where_cache_same_read_access": "f491157e",
@@ -594,7 +594,7 @@
     "custom_ids": "0ab535ac",
     "custom_ids_update_access": "69d8ce73",
     "media": "e0ec7103",
-    "noop_handler": "4a7553d2",
+    "noop_handler": "cfadc0c9",
     "pages": "12e5e228",
     "pages_before_validate": "145fa40b",
     "pages_update_access": "84376bf0",
@@ -841,7 +841,7 @@
   },
   "database/migrate_to_blocks_as_json/mod.rs": {},
   "database/mod.rs": {},
-  "database/postgres_relationships_v2_v3_migration/config_text_i_ds.rs": {
+  "database/postgres_relationships_v2_v3_migration/config_text_ids.rs": {
     "config": "f793b295",
     "text_id_posts": "1f22c36d",
     "users": "d028d58a"
@@ -1189,7 +1189,7 @@
     "value_before_duplicate": "b0ebf00d"
   },
   "fields/collections/email.rs": {
-    "default_async_default_value": "bbd1ed8c",
+    "default_async_default_value": "664bf7a3",
     "default_function_default_value": "3db4dfb7",
     "email_fields": "af16c0f0"
   },
@@ -1282,16 +1282,16 @@
   },
   "fields/collections/text.rs": {
     "block_with_text": "70c62c0d",
-    "default_async_default_value": "fb964c53",
+    "default_async_default_value": "649326a1",
     "default_function_default_value": "ebba73ad",
     "dependent_on_field_with_default_value_before_change": "8499ed28",
     "field_with_default_value_default_value": "6fdcb144",
-    "localized_custom_validate_validate": "bf9c3788",
+    "localized_custom_validate_validate": "2ad7cafd",
     "text_before_duplicate": "51ccbde4",
     "text_fields": "84606f06"
   },
   "fields/collections/textarea.rs": {
-    "default_async_default_value": "25c766d6",
+    "default_async_default_value": "649326a1",
     "default_function_default_value": "ebba73ad",
     "dependent_on_field_with_default_value_before_change": "8499ed28",
     "field_with_default_value_default_value": "81dbb792",
@@ -1606,7 +1606,7 @@
   },
   "hooks/collections/context_hooks.rs": {
     "context_hooks": "c65a7bec",
-    "context_hooks_after_change": "94e76913",
+    "context_hooks_after_change": "29aba537",
     "context_hooks_before_change": "ae440b09",
     "context_hooks_before_operation": "a07d834c"
   },
@@ -1653,14 +1653,14 @@
     "relations": "058f87fa"
   },
   "hooks/collections/transform.rs": {
-    "localized_transform_after_change": "027f8839",
-    "localized_transform_after_read": "dd110ddb",
-    "localized_transform_before_change": "6785b4d8",
-    "localized_transform_before_validate": "bda9d4fd",
-    "transform_after_change": "01957fcb",
-    "transform_after_read": "2b9cdc4b",
-    "transform_before_change": "be501a4b",
-    "transform_before_validate": "e35e3ae5",
+    "localized_transform_after_change": "b6c7d712",
+    "localized_transform_after_read": "56dd80c1",
+    "localized_transform_before_change": "8b03df65",
+    "localized_transform_before_validate": "50bae4f5",
+    "transform_after_change": "226346af",
+    "transform_after_read": "367f29a9",
+    "transform_before_change": "f787d50e",
+    "transform_before_validate": "8bceb8ca",
     "transform_hooks": "6ab92a30",
     "transforms_after_change": "f413436a",
     "transforms_after_delete": "96de98ba",
@@ -1669,7 +1669,7 @@
     "transforms_before_read": "4ba5e33a"
   },
   "hooks/collections/users/after_login_hook.rs": {
-    "after_login_hook": "f02724f6"
+    "after_login_hook": "4dddefd6"
   },
   "hooks/collections/users/me_hook.rs": {
     "me_hook": "ee6a2f13"
@@ -1723,7 +1723,7 @@
   },
   "joins/collections/categories.rs": {
     "categories": "48df482d",
-    "join_with_error_before_validate": "c03d7281"
+    "join_with_error_before_validate": "e997496d"
   },
   "joins/collections/categories_versions.rs": {
     "categories_versions": "98f3ed42"
@@ -1950,7 +1950,7 @@
   },
   "lexical/collections/text.rs": {
     "block_with_text": "70c62c0d",
-    "default_async_default_value": "aa59ce09",
+    "default_async_default_value": "649326a1",
     "field_with_default_value_default_value": "d2c76bab",
     "text_fields": "ab6e5bd5"
   },
@@ -2608,7 +2608,7 @@
   },
   "plugin_seo/collections/mod.rs": {},
   "plugin_seo/collections/pages.rs": {
-    "featured_media_after_change": "40fdaed3",
+    "featured_media_after_change": "a6132a80",
     "pages": "1538652a",
     "pages_after_read": "aa70741e"
   },
@@ -2670,162 +2670,152 @@
   },
   "query_presets/mod.rs": {},
   "queues/config.rs": {
-    "config": "681eb9db",
-    "external_task_handler": "7420b0b9",
-    "external_workflow_handler": "1206e53b",
+    "config": "6eb501b0",
     "posts": "0f752062",
-    "simple": "880e94a0",
-    "update_post_json_workflow_handler": "8d852d26"
+    "simple": "880e94a0"
   },
   "queues/config_crash_worker.rs": {
-    "config": "6f9d8c14",
-    "external_task_handler": "7420b0b9",
-    "external_workflow_handler": "1206e53b",
+    "config": "a0923a25",
     "posts": "0f752062",
     "simple": "880e94a0",
-    "update_post_json_workflow_handler": "8d852d26"
+    "update_post_json_workflow_handler": "a42f14c1"
   },
   "queues/config_postgreslogs.rs": {
-    "config": "ccc87b01",
-    "external_task_handler": "7420b0b9",
-    "external_workflow_handler": "1206e53b",
+    "config": "aa4419ec",
     "posts": "0f752062",
-    "simple": "880e94a0",
-    "update_post_json_workflow_handler": "8d852d26"
+    "simple": "880e94a0"
   },
   "queues/config_schedules.rs": {
-    "config": "e11e7cdf",
-    "external_task_handler": "7420b0b9",
-    "external_workflow_handler": "1206e53b",
+    "config": "ba587a72",
     "posts": "0f752062",
-    "simple": "880e94a0",
-    "update_post_json_workflow_handler": "8d852d26"
+    "simple": "880e94a0"
   },
   "queues/config_schedules_autocron.rs": {
-    "config": "cb9852a5",
-    "external_task_handler": "7420b0b9",
-    "external_workflow_handler": "1206e53b",
+    "config": "4ddd6e41",
     "posts": "0f752062",
-    "simple": "880e94a0",
-    "update_post_json_workflow_handler": "8d852d26"
+    "simple": "880e94a0"
   },
   "queues/get_config.rs": {
     "jobs_collection_overrides": "d8d71d1d",
-    "posts_after_change": "4ff9e471"
+    "posts_after_change": "eadb5700"
   },
   "queues/mod.rs": {},
+  "queues/runners/external_task.rs": {
+    "external_task_handler": "d36eb997"
+  },
+  "queues/runners/external_workflow.rs": {
+    "external_workflow_handler": "9d175440"
+  },
   "queues/runners/mod.rs": {},
   "queues/runners/update_post.rs": {
-    "update_post_step1": "5325adc5",
-    "update_post_step2": "46dfbc42"
+    "update_post_step1": "b563624f",
+    "update_post_step2": "bd024285"
   },
   "queues/tasks/create_simple_retries0_task.rs": {
-    "create_simple_retries0_handler": "27077f1d"
+    "create_simple_retries0_handler": "78ae182d"
   },
   "queues/tasks/create_simple_retries_undefined_task.rs": {
-    "create_simple_retries_undefined_handler": "82994610"
+    "create_simple_retries_undefined_handler": "cea15c99"
   },
   "queues/tasks/create_simple_task.rs": {
-    "create_simple_handler": "f9038892"
+    "create_simple_handler": "f149e233"
   },
   "queues/tasks/create_simple_with_duplicate_message_task.rs": {
-    "create_simple_with_duplicate_message_handler": "e8339a74"
+    "create_simple_with_duplicate_message_handler": "2e3bc43d"
   },
-  "queues/tasks/do_nothing_task.rs": {
-    "do_nothing_task_handler": "9fdd0363"
-  },
+  "queues/tasks/do_nothing_task.rs": {},
   "queues/tasks/every_second_max2_task.rs": {
     "every_second_max2_after_schedule": "e5c9b808",
     "every_second_max2_before_schedule": "83ba4d86",
-    "every_second_max2_handler": "370e4e92"
+    "every_second_max2_handler": "50cb19b2"
   },
   "queues/tasks/every_second_task.rs": {
     "every_second_after_schedule": "74bee372",
     "every_second_before_schedule": "5ec2711b",
-    "every_second_handler": "14e2db45"
+    "every_second_handler": "ffe37bb2"
   },
   "queues/tasks/mod.rs": {},
   "queues/tasks/self_cancel_task.rs": {
-    "self_cancel_handler": "ef9b28d0"
+    "self_cancel_handler": "5dcd778a"
   },
   "queues/tasks/throw_error_task.rs": {
-    "throw_error_handler": "5115b61d"
+    "throw_error_handler": "4be94079"
   },
   "queues/workflows/exclusive_concurrency.rs": {
-    "exclusive_concurrency_handler": "c8854172"
+    "exclusive_concurrency_handler": "0953d303"
   },
   "queues/workflows/fails_immediately.rs": {
-    "fails_immediately_handler": "784624f4"
+    "fails_immediately_handler": "f87daef9"
   },
   "queues/workflows/fast_parallel_task_workflow.rs": {
     "fast_parallel_task_handler": "e0934e9b"
   },
   "queues/workflows/inline_task_test.rs": {
-    "inline_task_test_handler": "cf871173"
+    "inline_task_test_handler": "b1b8b073"
   },
   "queues/workflows/inline_task_test_delayed.rs": {
-    "inline_task_test_delayed_handler": "c67a8b91"
+    "inline_task_test_delayed_handler": "610cc95b"
   },
   "queues/workflows/long_running.rs": {
-    "long_running_handler": "2e9b6159"
+    "long_running_handler": "b75c3489"
   },
   "queues/workflows/mod.rs": {},
   "queues/workflows/no_concurrency.rs": {
-    "no_concurrency_handler": "154b34e2"
+    "no_concurrency_handler": "60a534ab"
   },
   "queues/workflows/no_retries_set.rs": {
-    "workflow_no_retries_set_handler": "37ac9510"
+    "workflow_no_retries_set_handler": "cfa75e46"
   },
   "queues/workflows/parallel_task_workflow.rs": {
     "parallel_task_handler": "a94d6cc3"
   },
   "queues/workflows/queue_specific_concurrency.rs": {
-    "queue_specific_concurrency_handler": "e5e11d81"
+    "queue_specific_concurrency_handler": "0de313b0"
   },
   "queues/workflows/retries0.rs": {
-    "workflow_retries0_handler": "5c3afd2a"
+    "workflow_retries0_handler": "a62d7263"
   },
   "queues/workflows/retries_backoff_test.rs": {
-    "retries_backoff_test_handler": "1363dd72"
+    "retries_backoff_test_handler": "c9651a48"
   },
   "queues/workflows/retries_rollback_test.rs": {
-    "retries_rollback_test_handler": "2b8eaa75"
+    "retries_rollback_test_handler": "bf0862ee"
   },
   "queues/workflows/retries_test.rs": {
-    "retries_test_handler": "820359ff"
+    "retries_test_handler": "71106167"
   },
   "queues/workflows/retries_workflow_level_test.rs": {
-    "retries_workflow_level_test_handler": "7d7369eb"
+    "retries_workflow_level_test_handler": "1036ccbb"
   },
   "queues/workflows/self_cancel.rs": {
-    "self_cancel_handler": "8e95fb7d"
+    "self_cancel_handler": "9207a62d"
   },
   "queues/workflows/sub_task.rs": {
-    "sub_task_handler": "5e0620f9"
+    "sub_task_handler": "5abc6ac3"
   },
   "queues/workflows/sub_task_fails.rs": {
-    "sub_task_fails_handler": "fc764b8c"
+    "sub_task_fails_handler": "5413e3ec"
   },
   "queues/workflows/supersedes_concurrency.rs": {
-    "supersedes_concurrency_handler": "cd960bf2"
+    "supersedes_concurrency_handler": "9ac3d306"
   },
   "queues/workflows/throws_in_handler_no_retries.rs": {
-    "throws_in_handler_no_retries_handler": "a9be1897"
+    "throws_in_handler_no_retries_handler": "adb2605e"
   },
   "queues/workflows/throws_in_handler_retries1.rs": {
-    "throws_in_handler_retries1_handler": "9ee5e99f"
+    "throws_in_handler_retries1_handler": "67b05f33"
   },
   "queues/workflows/update_post.rs": {
-    "update_post_handler": "52ff369b"
+    "update_post_handler": "c2101d94"
   },
   "queues/workflows/workflow_and_tasks_retries_undefined.rs": {
-    "workflow_and_tasks_retries_undefined_handler": "2a1d71ce"
+    "workflow_and_tasks_retries_undefined_handler": "e180e82d"
   },
   "queues/workflows/workflow_retries2_tasks_retries0.rs": {
-    "workflow_retries2_tasks_retries0_handler": "7b55e5ef"
+    "workflow_retries2_tasks_retries0_handler": "a74237c7"
   },
   "queues/workflows/workflow_retries2_tasks_retries_undefined.rs": {
-    "workflow_retries2_tasks_retries_undefined_handler": "0cc1785e"
+    "workflow_retries2_tasks_retries_undefined_handler": "02d54a10"
   },
   "relationships/config.rs": {
     "block": "d76e734b",
@@ -3227,7 +3217,7 @@
   },
   "trailing_slash/mod.rs": {},
   "trailing_slash/seed.rs": {
-    "seed": "00771b19"
+    "seed": "6fc3a422"
   },
   "trash/collections/differentiated_trash_collection.rs": {
     "differentiated_trash_collection": "96fa03a5",
@@ -3573,7 +3563,7 @@
     "locale_sensitive_value_validate": "aaf89d30",
     "localized_validation_block": "f45baec6",
     "location_validate": "6defe95a",
-    "nested_localized_array_before_validate": "030f6e25",
+    "nested_localized_array_before_validate": "eb9aa34d",
     "publish_collection": "a1edbb85",
     "shared_validation_block": "c97094ab",
     "title_after_read": "c0d13400",
@@ -3615,7 +3605,7 @@
     "config": "d5a964b4",
     "filter_available_locales": "5e648450",
     "validation_uploads": "6a2dfe4d",
-    "validation_write_guard_probe_handler": "f48b0a1c",
+    "validation_write_guard_probe_handler": "5ecb5604",
     "validation_write_targets": "d89eb017"
   },
   "validate/globals.rs": {
@@ -3669,8 +3659,8 @@
     "derive_from_title": "b01491db",
     "virtual_derived_title": "a9857b87"
   },
-  "versions/collections/custom_i_ds.rs": {
-    "custom_i_ds": "b8abf842"
+  "versions/collections/custom_ids.rs": {
+    "custom_ids": "67612361"
   },
   "versions/collections/diff.rs": {
     "collapsible_block": "88416cb2",
@@ -3772,7 +3762,7 @@
     "versions_disabled_collection": "177b5bca"
   },
   "versions/config.rs": {
-    "config": "418a3d69",
+    "config": "3efe5136",
     "restore_access_no_versions_global": "09ec96be"
   },
   "versions/globals/autosave.rs": {
@@ -3810,7 +3800,7 @@
   "versions/globals/restore_access.rs": {
     "restore_access_global": "f08336b9",
     "restore_access_global_read_versions_access": "a3ecb944",
-    "restore_access_global_update_access": "f07f9ac6"
+    "restore_access_global_update_access": "357cd85d"
   },
   "versions/globals/simple_draft.rs": {
     "simple_draft_global": "489e913e",

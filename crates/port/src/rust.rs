@@ -33,7 +33,13 @@ pub fn snake(text: &str) -> String {
                 name.push('_');
             }
         } else {
+            let is_plural = previous.is_ascii_uppercase() && {
+                let mut rest = letters.clone();
+                rest.next() == Some('s')
+                    && !rest.next().is_some_and(|next| next.is_ascii_lowercase())
+            };
             let starts_word = letter.is_ascii_uppercase()
+                && !is_plural
                 && (previous.is_ascii_lowercase()
                     || previous.is_ascii_digit()
                     || (previous.is_ascii_uppercase()

@@ -160,7 +160,7 @@ pub static STARTED: Signature = Signature {
 
 macro_rules! hooks {
     ($($name:ident($args:literal, $output:literal);)+) => {
-        $(static $name: Signature = asynchronous($args, $output);)+
+        $(pub static $name: Signature = asynchronous($args, $output);)+
     };
 }
 

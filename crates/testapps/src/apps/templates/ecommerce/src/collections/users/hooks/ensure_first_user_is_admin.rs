@@ -1,27 +1,24 @@
-use cargohold::{Error, FieldHookArgs, FieldHookOutput, Result};
+use cargohold::{
+    FieldHookArgs, FieldOperation, Find, LocalApi, Result, Value,
+    js::{Js, join_lists},
+    json,
+};
 
-// Not ported yet: src/collections/Users/hooks/ensureFirstUserIsAdmin.ts:10
-//
-// async ({ operation, req, value }) => {
-//   if (operation === 'create') {
-//     const users = await req.payload.find({
-//       collection: 'users',
-//       depth: 0,
-//       limit: 0,
-//       overrideAccess: true,
-//     })
-//     if (users.totalDocs === 0) {
-//       // if `admin` not in array of values, add it
-//       if (!(value || []).includes('admin')) {
-//         return [...(value || []), 'admin']
-//       }
-//     }
-//   }
-//
-//   return value
-// }
-pub fn ensure_first_user_is_admin(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "src/collections/Users/hooks/ensureFirstUserIsAdmin.ts:10",
-    ))
+pub async fn ensure_first_user_is_admin(args: FieldHookArgs) -> Result<Option<Value>> {
+    if args.operation == Some(FieldOperation::Create) {
+        let users = args
+            .req
+            .cms
+            .find(Find::new("users").depth(0).limit(0).override_access(true))
+            .await?;
+        if users.info.total_docs == 0 {
+            if !args.value.truthy_or(json!([])).includes("admin") {
+                return Ok(Some(join_lists([
+                    args.value.truthy_or(json!([])),
+                    Some(json!(["admin"])),
+                ])));
+            }
+        }
+    }
+    Ok(args.value)
 }
