@@ -56,15 +56,25 @@ bun build.ts --components components.json --styles custom.css --out dist
 
 `components.json` maps the name that the server sends to a file and its export: `{"/components/Logo#Logo": "app/components/Logo.tsx#Logo"}`. Each component is loaded when a page needs it. Environment variables that start with `NEXT_PUBLIC_` are replaced by their values. `--development` leaves out the minifier and turns on React's warnings.
 
-**Server components** of a Payload app, which are all components without `'use client'`, run in the browser too. The build wraps them, and they get the props that Payload gives them on the server:
+### Server components
+
+Components without `'use client'` run on the server in Payload. Here they run in the browser, and anyone can read their code there, also without a login. So the build stops until the app has marked each of them as safe:
+
+```json
+{ "/components/Logo#Logo": { "component": "app/components/Logo.tsx#Logo", "browserSafe": true } }
+```
+
+The build names every file of the app that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
+
+These components get the props that Payload gives them on the server:
 
 - `payload`, `req`, `initPageResult`, `user`, `i18n`, `locale`, `permissions`, `params`, `searchParams`, `clientConfig`, `collectionConfig`, `globalConfig`, `docID` and `server`. The configs are the ones for the browser.
 - `data`, `siblingData`, `value` and `clientField` for the parts of a field, from the form as it is when the component is drawn.
-- `payload.find` and the other methods of Payload's SDK call the REST API as the current user. `overrideAccess` has no effect.
+- `payload.find` and the other methods of Payload's SDK call the REST API as the current user, so access rules always apply. `overrideAccess` has no effect.
 - `req.server.redirect`, `notFound` and the functions of `next/navigation` work, and a component can be `async`. An `async` component inside another one does not work.
 - `DefaultTemplate` and `MinimalTemplate` of `@payloadcms/ui/rsc` work, if the server sends `templateProps`.
 
-Everything in such a component is visible in the browser. The server therefore does not send the `serverProps` of the app's config. A value that the component needs belongs in `clientProps`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
+The server does not send the `serverProps` of the app's config, because apps put things there that the browser must not see. A value that the component needs belongs in `clientProps`. Environment variables are missing, except for those that start with `NEXT_PUBLIC_`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
 
 ## Payload's browser tests
 

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "bun build.ts",
     "check": "tsc --noEmit",
-    "test": "bun test src"
+    "test": "bun test src review"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",

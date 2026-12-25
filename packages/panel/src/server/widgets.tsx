@@ -30,13 +30,17 @@ export const WelcomeWidget = ({ displayName }: { displayName?: string }) => {
 export const CollectionCards = ({ globalData = [] }: { globalData?: any[] }) => {
   const { config } = useConfig()
   const { permissions, user } = useAuth()
+  const navGroups = useNavGroups()
+  if (!user) {
+    return null
+  }
   return (
     <CollectionCardsClient
       adminRoute={config.routes.admin}
       globalData={globalData}
-      navGroups={useNavGroups()}
+      navGroups={navGroups}
       permissions={permissions!}
-      userId={user!.id}
+      userId={user.id}
     />
   )
 }

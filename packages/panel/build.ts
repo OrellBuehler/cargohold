@@ -3,10 +3,13 @@ import path from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 
+import { type Component, describe, directiveOf, review, split } from './review.ts'
+
 const { values: options } = parseArgs({
   options: {
     components: { type: 'string' },
     development: { default: false, type: 'boolean' },
+    list: { default: false, type: 'boolean' },
     out: { default: path.join(import.meta.dir, 'dist'), type: 'string' },
     styles: { multiple: true, type: 'string' },
   },
@@ -15,30 +18,42 @@ const { values: options } = parseArgs({
 const source = path.join(import.meta.dir, 'src')
 const out = path.resolve(options.out)
 
-const components: Record<string, string> = options.components
+const components: Record<string, Component> = options.components
   ? await Bun.file(options.components).json()
   : {}
 
 const entry = path.join(import.meta.dir, 'main.ts')
 
-const appFiles = Object.entries(components).map(([name, target]) => {
-  const index = target.lastIndexOf('#')
-  return { exportName: target.slice(index + 1), file: path.resolve(target.slice(0, index)), name }
+const reviews = await review(components)
+if (options.list) {
+  console.log(JSON.stringify(reviews, null, 2))
+  process.exit(0)
+}
+const unchecked = reviews.filter(({ browserSafe }) => !browserSafe)
+if (unchecked.length) {
+  console.error(`These components run on the server in Payload. Here they would run in the browser, where
+anyone can read their code, also without a login:
+
+${unchecked.map(describe).join('\n')}
+
+Check the files. Then mark each component in ${options.components}:
+  "${unchecked[0]!.name}": { "component": "…", "browserSafe": true }`)
+  process.exit(1)
+}
+const withFindings = reviews.filter(({ findings }) => findings.length)
+if (withFindings.length) {
+  console.warn(`Marked as safe for the browser, but look again:\n${withFindings.map(describe).join('\n')}`)
+}
+
+const onServer = new Set(reviews.map(({ name }) => name))
+
+const appComponents = Object.entries(components).map(([name, target]) => {
+  const { exportName, file } = split(target)
+  const load = `import(${JSON.stringify(file)})`
+  const component = `module[${JSON.stringify(exportName)}]`
+  const result = onServer.has(name) ? `serverComponent(${component})` : component
+  return `  ${JSON.stringify(name)}: () => ${load}.then((module) => ${result}),`
 })
-
-const directiveOf = (text: string) =>
-  text.match(/^(?:\s|\/\/.*|\/\*[^]*?\*\/)*['"](use client|use server)['"]/)?.[1]
-
-const isClient = async (file: string) => directiveOf(await Bun.file(file).text()) === 'use client'
-
-const appComponents = await Promise.all(
-  appFiles.map(async ({ exportName, file, name }) => {
-    const load = `import(${JSON.stringify(file)})`
-    const component = `module[${JSON.stringify(exportName)}]`
-    const result = (await isClient(file)) ? component : `serverComponent(${component})`
-    return `  ${JSON.stringify(name)}: () => ${load}.then((module) => ${result}),`
-  }),
-)
 
 const entrySource = `
 import { setAppComponents } from ${JSON.stringify(path.join(source, 'components.ts'))}

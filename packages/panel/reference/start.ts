@@ -45,7 +45,11 @@ rmSync(importMapFile)
 setAppNames(importMap)
 
 const componentsFile = path.join(workDir, 'components.json')
-writeFileSync(componentsFile, JSON.stringify(appComponents(), null, 2))
+const components = Object.entries(appComponents()).map(([name, component]) => [
+  name,
+  { browserSafe: true, component },
+])
+writeFileSync(componentsFile, JSON.stringify(Object.fromEntries(components), null, 2))
 const built = spawnSync(
   'bun',
   [
