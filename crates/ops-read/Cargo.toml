@@ -1,0 +1,12 @@
+[package]
+name = "cargohold-ops-read"
+description = "Find, count and distinct operations with population"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
