@@ -364,7 +364,9 @@ name = "cargohold-versions"
 version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
+ "cargohold-fields",
  "cargohold-query",
+ "http",
 ]
 
 [[package]]
