@@ -11,7 +11,7 @@ use crate::{
         is_many, is_nested_query, many_related, prefix_paths, resolve_virtual_fields,
         takes_nested_query,
     },
-    paths::{MAX_SEGMENTS, PathStart, Paths, QueryPath, is_safe_path},
+    paths::{MAX_SEGMENTS, PathStart, Paths, QueryPath, is_safe_path, joined},
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -361,17 +361,28 @@ impl<'a> QueryCheck<'a> {
             self.walk(collection.into(), filter).await?;
         }
 
-        if accesses.iter().any(Option::is_some) {
+        let relations = &paths[..paths.len().saturating_sub(1)];
+        let is_scoped = accesses.iter().any(Option::is_some)
+            && relations
+                .iter()
+                .any(|path| path.field.as_deref().is_some_and(is_many));
+        if is_scoped {
             return Ok(Checked {
                 value: None,
                 related_access: None,
                 required: vec![restrict_related(&paths, accesses, operator, value)],
             });
         }
+        let mut required = Vec::new();
+        let mut relation = String::new();
+        for (path, access) in paths.iter().zip(accesses) {
+            required.extend(access.map(|access| prefix_paths(access, &relation)));
+            relation = joined(&relation, &path.path);
+        }
         Ok(Checked {
             value: Some(value),
             related_access,
-            required: Vec::new(),
+            required,
         })
     }
 
@@ -473,7 +484,7 @@ fn restrict_related(
                 tail = if tail.is_empty() {
                     path.path.clone()
                 } else {
-                    format!("{}.{tail}", path.path)
+                    joined(&path.path, &tail)
                 };
                 None
             }

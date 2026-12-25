@@ -115,7 +115,7 @@ impl std::ops::DerefMut for FieldParts {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct FieldBase {
         name: Option<String>,
         label: Option<Label>,
@@ -139,38 +139,39 @@ model! {
         admin: FieldAdmin,
         #[serde(skip_serializing_if = "Document::is_empty")]
         custom: Document,
-        #[serde(rename = "jsonSchema")]
+        #[serde(rename = "jsonSchema", deserialize_with = "crate::data::if_list")]
         json_schema_overrides: Vec<SyncFunction<JsonSchemaArgs, Value>>,
         #[serde(rename = "graphQL")]
         graphql: Option<GraphqlField>,
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Virtual {
     Unstored(bool),
     Path(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum SaveToJwt {
     Enabled(bool),
     As(String),
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GraphqlField {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub complexity: Option<i64>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum DefaultValue {
-    Value(Value),
     Function(Function<DefaultValueArgs, Option<Value>>),
+    Value(Value),
 }
 
 impl DefaultValue {
@@ -185,7 +186,8 @@ impl<T: Into<Value>> From<T> for DefaultValue {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FieldAccess {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub create: Option<Function<FieldAccessArgs, bool>>,
@@ -208,8 +210,8 @@ impl FieldAccess {
 
 pub type FieldHook = Function<FieldHookArgs, FieldHookOutput>;
 
-#[derive(Clone, Debug, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct FieldHooks {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub after_change: Vec<FieldHook>,
@@ -234,7 +236,7 @@ impl FieldHooks {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct FieldAdmin {
         condition: fn(ConditionArgs) -> bool,
         description: Option<Label>,
@@ -280,8 +282,8 @@ impl FieldAdmin {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct DisabledIn {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bulk_edit: Option<bool>,
@@ -295,15 +297,15 @@ pub struct DisabledIn {
     pub group_by: Option<bool>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Position {
     Main,
     Sidebar,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
 pub struct FieldComponents {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cell: Option<Component>,
@@ -321,9 +323,17 @@ pub struct FieldComponents {
     pub label: Option<Component>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row_label: Option<Component>,
-    #[serde(rename = "afterInput", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        rename = "afterInput",
+        deserialize_with = "crate::data::one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub after_input: Vec<Component>,
-    #[serde(rename = "beforeInput", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        rename = "beforeInput",
+        deserialize_with = "crate::data::one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub before_input: Vec<Component>,
     #[serde(flatten)]
     pub other: BTreeMap<String, Component>,
@@ -385,7 +395,7 @@ impl<const N: usize> From<[&str; N]> for Relation {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum SelectOption {
     Value(String),
@@ -415,7 +425,8 @@ impl<L: Into<Label>> From<(&str, L)> for SelectOption {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Labels {
     pub plural: Label,
     pub singular: Label,
@@ -430,7 +441,7 @@ impl Labels {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum DbName {
     Name(String),
@@ -452,7 +463,7 @@ impl From<&str> for DbName {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum BlockRef {
     Slug(String),
@@ -472,7 +483,7 @@ impl From<Block> for BlockRef {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Block(slug: String) {
         fields: Vec<Field>,
         labels: Option<Labels>,
@@ -496,15 +507,15 @@ impl Block {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GraphqlBlock {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub singular_name: Option<String>,
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct BlockAdmin {
         #[serde(skip_serializing_if = "IndexMap::is_empty")]
         components: IndexMap<String, Component>,
@@ -517,7 +528,7 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Timezone {
     Enabled(bool),
@@ -525,27 +536,28 @@ pub enum Timezone {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct TimezoneConfig {
         default_timezone: Option<String>,
         #[serde(rename = "override")]
         override_field: fn(Field) -> Field,
         required: bool,
+        #[serde(deserialize_with = "crate::data::if_list")]
         supported_timezones: Vec<TimezoneOption>,
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimezoneOption {
     pub label: String,
     pub value: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FilterOptions {
-    Where(Where),
     Function(Function<FilterOptionsArgs, Access>),
+    Where(Where),
 }
 
 impl FilterOptions {
@@ -560,7 +572,7 @@ impl From<Where> for FilterOptions {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum BlocksFilter {
     Slugs(Vec<String>),
@@ -654,7 +666,7 @@ base_setters! {
 
 macro_rules! field_kinds {
     ($($variant:ident($kind:ident) $name:literal { $($body:tt)* })+) => {
-        #[derive(Clone, Debug, Serialize)]
+        #[derive(Clone, Debug, Serialize, Deserialize)]
         #[serde(tag = "type")]
         pub enum FieldKind {
             $(#[serde(rename = $name)] $variant($kind),)+
@@ -670,7 +682,7 @@ macro_rules! field_kinds {
 
         $(
             model! {
-                #[derive(Clone, Debug, Serialize)]
+                #[derive(Clone, Debug, Serialize, Deserialize)]
                 pub struct $kind via FieldBuilder.kind { $($body)* }
             }
 
@@ -734,6 +746,7 @@ field_kinds! {
     }
     Json(JsonField) "json" {
         interface_name: Option<String>,
+        #[serde(deserialize_with = "crate::data::unless_list")]
         json_schema: Option<JsonSchema>,
     }
     Number(NumberField) "number" {
@@ -809,7 +822,7 @@ field_kinds! {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JsonSchema {
     pub file_match: Vec<String>,

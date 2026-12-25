@@ -12,12 +12,15 @@ Signs users in with their existing passwords and decides what they may do.
 
 ## State
 
-From the first slice:
-
-- **There:** `hash_password`, which writes the same hash and salt as Payload. Payload logs in users that Cargohold created.
-- **Missing:** checking a password, older hashes, login, tokens, cookies, sessions, API keys, reset and verify by email, locked accounts, permissions, and the first user.
-- `crates/ops-write/src/users.rs` creates a user. The write path keeps it, the hash comes from here.
+- **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, reading the user from a token, a cookie, an API key or an own strategy, and encryption that reads Payload's values in both directions.
+- **Missing:** the login fields and API key fields as Payload builds them, forgot and reset password, unlock, verify by email, showing an API key, base access and permissions. They answer 501.
+- `cargohold_auth::endpoints` has the login routes. [App definition](app-definition.md) adds them to each collection with login.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
+
+What differs from Payload:
+
+- Only tokens signed with HS256 are accepted, the only kind that Payload creates.
+- A login, logout or refresh writes only the sessions of the user. Payload writes the whole user back, which can undo a change made at the same time.
 
 ## Work, in this order
 

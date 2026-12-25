@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use cargohold_auth::{change_password, ensure_username_or_email};
 use cargohold_contracts::{
     AfterReadFields, BulkResult, Document, DocumentExt, EntityConfig, Error, HookOperation, Id,
     OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
@@ -37,6 +38,16 @@ fn reject_options(req: &Req, collection: &Collection, args: &Update) -> Result<(
             "a status per language",
         )],
     )
+}
+
+fn has_password(collection: &Collection) -> bool {
+    let strategy = collection
+        .auth
+        .get()
+        .map(|auth| &auth.disable_local_strategy);
+    strategy.is_some_and(|disabled| {
+        !disabled.is_enabled() || disabled.get().is_some_and(|options| options.enable_fields)
+    })
 }
 
 fn is_present(value: Option<&Value>) -> bool {
@@ -277,11 +288,7 @@ async fn update_document(
             .map(|key| key.split('.').next().unwrap_or(key).into())
             .collect()
     });
-    if let Some(auth) = collection.auth.get()
-        && auth.login_with_username.is_enabled()
-    {
-        return Err(Error::not_implemented("login with a username"));
-    }
+    ensure_username_or_email(req, collection, &data, Some(&original_doc))?;
 
     let change = Change {
         req: req.clone(),
@@ -294,14 +301,19 @@ async fn update_document(
         override_access: args.override_access,
         override_lock: args.override_lock,
     };
-    let Changed { data, with_locales } = change.before(data).await?;
-    let has_password = data.text("password").is_some_and(|text| !text.is_empty());
-    if has_password && collection.auth.is_enabled() {
-        return Err(Error::not_implemented("changing a password"));
-    }
-
-    let mut doc = with_locales;
+    let Changed {
+        mut data,
+        with_locales: mut doc,
+    } = change.before(data).await?;
+    let password = has_password(collection)
+        .then(|| doc.shift_remove("password"))
+        .flatten();
     if !is_draft {
+        if let Some(Value::String(password)) = password.filter(|text| *text != "") {
+            data.shift_remove("password");
+            let stored = &change.doc_with_locales;
+            change_password(req, collection, stored, &mut doc, &password).await?;
+        }
         let now = js_date_string(now_milliseconds());
         doc.insert("updatedAt".into(), now.into());
         let update = db::UpdateOne {

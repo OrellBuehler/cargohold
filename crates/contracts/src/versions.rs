@@ -1,9 +1,9 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{Toggle, macros::model, toggle::toggles};
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Serialize)]
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct CollectionVersions {
         drafts: Toggle<Drafts>,
         max_per_doc: i64 = 100,
@@ -11,7 +11,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Serialize)]
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct GlobalVersions {
         drafts: Toggle<Drafts>,
         max: i64 = 100,
@@ -19,7 +19,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Serialize)]
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct Drafts {
         autosave: Toggle<Autosave>,
         localize_status: bool,
@@ -28,8 +28,8 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Autosave {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interval: Option<i64>,
@@ -46,8 +46,8 @@ impl Default for Autosave {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct SchedulePublish {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_format: Option<String>,

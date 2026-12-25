@@ -6,19 +6,23 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::{
     Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, CollectionAccess,
     Component, Db, Document, Editor, Email, Endpoint, Field, Function, Global, GlobalAccess, Hook,
-    I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req, SelectOption, Storage,
-    TimezoneOption, Toggle, Transformer, Value, collection::set_component, function::outputs,
-    macros::model, toggle::toggles,
+    I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req, SanitizedConfig,
+    SelectOption, Storage, SyncFunction, TimezoneOption, Toggle, Transformer, Value,
+    collection::set_component, function::outputs, macros::model, toggle::toggles,
 };
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
     #[serde(flatten)]
     pub settings: Settings,
     pub db: Db,
+    #[serde(default)]
     pub collections: Vec<Collection>,
+    #[serde(default)]
     pub globals: Vec<Global>,
+    #[serde(default)]
     pub blocks: Vec<Block>,
+    #[serde(default)]
     pub plugins: Vec<Plugin>,
 }
 
@@ -86,7 +90,7 @@ impl Config {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plugin {
     pub apply: Function<Config, Config>,
@@ -153,7 +157,7 @@ impl fmt::Debug for Secret {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Settings on Config.settings {
         admin: AdminConfig,
         auth: AuthSettings,
@@ -200,7 +204,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct BaseAccess {
         #[serde(skip_serializing_if = "CollectionAccess::is_empty")]
         collections: CollectionAccess,
@@ -215,8 +219,8 @@ impl BaseAccess {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AuthSettings {
     pub jwt_order: Vec<JwtSource>,
     pub password_hash_iterations: u32,
@@ -231,7 +235,7 @@ impl Default for AuthSettings {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum JwtSource {
     #[serde(rename = "JWT")]
     Jwt,
@@ -300,7 +304,8 @@ impl Serialize for Cors {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Routes {
     pub admin: String,
     pub api: String,
@@ -321,8 +326,8 @@ impl Default for Routes {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct ConfigHooks {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub after_error: Vec<Hook<AfterErrorArgs, Option<AfterErrorResult>>>,
@@ -343,7 +348,8 @@ pub enum LogLevel {
     Fatal,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LlmInstructions {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub access: Option<Function<AccessArgs, Access>>,
@@ -354,7 +360,7 @@ pub struct LlmInstructions {
 toggles!(LlmInstructions);
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Localization(locales: Vec<LocaleConfig>, default_locale: String) {
         fallback: bool = true,
         filter_available_locales: async fn(FilterLocalesArgs) -> Vec<LocaleConfig>,
@@ -387,8 +393,8 @@ impl From<&str> for LocaleConfig {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct I18nOptions {
     pub fallback_language: String,
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
@@ -428,13 +434,15 @@ impl I18nOptions {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct GraphqlConfig {
         disable: bool,
         disable_introspection_in_production: bool = true,
         disable_playground_in_production: bool = true,
         max_complexity: i64 = 1000,
+        #[serde(deserialize_with = "crate::data::if_list")]
         mutations: Vec<GraphqlOperation>,
+        #[serde(deserialize_with = "crate::data::if_list")]
         queries: Vec<GraphqlOperation>,
         schema_output_file: String = "schema.graphql".into(),
         type_definitions: Option<String>,
@@ -442,7 +450,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct GraphqlOperation(name: String, output: String) {
         #[serde(skip_serializing_if = "IndexMap::is_empty")]
         args: IndexMap<String, String>,
@@ -457,8 +465,8 @@ pub struct GraphqlOperationArgs {
     pub req: Req,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct QueryPresets {
     pub access: QueryPresetAccess,
     pub constraints: QueryPresetConstraints,
@@ -475,7 +483,8 @@ pub struct FilterConstraintsArgs {
     pub req: Req,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct QueryPresetAccess {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub create: Option<Function<AccessArgs, Access>>,
@@ -487,7 +496,8 @@ pub struct QueryPresetAccess {
     pub update: Option<Function<AccessArgs, Access>>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct QueryPresetConstraints {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub create: Vec<QueryPresetConstraint>,
@@ -499,27 +509,43 @@ pub struct QueryPresetConstraints {
     pub update: Vec<QueryPresetConstraint>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct QueryPresetConstraint {
     pub access: Function<AccessArgs, Access>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<Field>,
     pub label: String,
     pub value: String,
 }
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct TypescriptConfig {
         auto_generate: bool = true,
         declare: Toggle<TypescriptDeclare>,
         generate_input_types: bool,
         output_file: String = "payload-types.ts".into(),
+        post_process: Vec<SyncFunction<PostProcessArgs, String>>,
+        schema: Vec<SyncFunction<TypesSchemaArgs, Value>>,
         strict_draft_types: bool,
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug)]
+pub struct PostProcessArgs {
+    pub compiled_types: String,
+    pub config: Arc<SanitizedConfig>,
+}
+
+#[derive(Clone, Debug)]
+pub struct TypesSchemaArgs {
+    pub config: Arc<SanitizedConfig>,
+    pub i18n: I18n,
+    pub json_schema: Value,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TypescriptDeclare {
     #[serde(rename = "ignoreTSError")]
     pub ignore_ts_error: bool,
@@ -528,9 +554,9 @@ pub struct TypescriptDeclare {
 toggles!(TypescriptDeclare);
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct UploadConfig {
-        abort_on_limit: bool,
+        abort_on_limit: Option<bool>,
         adapters: Vec<String>,
         create_parent_path: bool,
         debug: bool,
@@ -554,8 +580,9 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct AdminConfig {
+        #[serde(deserialize_with = "crate::data::unless_false")]
         auto_login: Option<AutoLogin>,
         auto_refresh: bool,
         avatar: Avatar,
@@ -593,8 +620,8 @@ impl AdminConfig {
     }
 }
 
-#[derive(Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AutoLogin {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
@@ -612,7 +639,7 @@ impl fmt::Debug for AutoLogin {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Avatar {
     Default,
@@ -625,7 +652,7 @@ pub enum Avatar {
     },
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Theme {
     #[default]
@@ -635,7 +662,7 @@ pub enum Theme {
 }
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Serialize)]
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct AdminMeta {
         #[serde(rename = "defaultOGImageType")]
         default_og_image_type: String = "dynamic".into(),
@@ -646,8 +673,8 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AdminRoutes {
     pub account: String,
     pub create_first_user: String,
@@ -674,32 +701,35 @@ impl Default for AdminRoutes {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AdminTimezones {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_timezone: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        deserialize_with = "crate::data::if_list",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub supported_timezones: Vec<TimezoneOption>,
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Dashboard {
         default_layout: Option<DashboardLayout>,
         widgets: Vec<Widget>,
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum DashboardLayout {
     Fixed(Vec<WidgetInstance>),
     Function(Function<Req, Vec<WidgetInstance>>),
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct WidgetInstance {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<Document>,
@@ -720,8 +750,8 @@ pub enum WidgetWidth {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
-    pub struct Widget(slug: String, component: Component) {
+    #[derive(Clone, Debug, Serialize, Deserialize)]
+    pub struct Widget(slug: String, #[serde(rename = "Component")] component: Component) {
         fields: Vec<Field>,
         label: Option<Label>,
         max_width: Option<WidgetWidth>,

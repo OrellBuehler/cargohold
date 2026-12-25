@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+pub use cargohold_app::sanitize;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{Postgres, postgres};
 pub use cargohold_http::{handle, read_data, serve};
@@ -13,7 +14,7 @@ pub async fn start(config: Config) -> Result<Cms> {
             "missing secret key. A secret key is needed to secure Cargohold.",
         ));
     }
-    let (config, db) = cargohold_app::sanitize(config).await?;
+    let (config, db) = sanitize(config).await?;
     let config = Arc::new(config);
     let db = db.connect(config.clone()).await?;
     let kv = match &config.kv {
@@ -28,6 +29,7 @@ pub async fn start(config: Config) -> Result<Cms> {
         operations: Operations {
             read: Arc::new(cargohold_ops_read::Reads),
             write: Arc::new(cargohold_ops_write::Writes),
+            auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_fields::Fields),
             ..Operations::default()
         },

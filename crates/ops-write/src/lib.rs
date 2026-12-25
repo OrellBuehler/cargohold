@@ -6,7 +6,6 @@ mod locks;
 mod read;
 mod rows;
 mod update;
-mod users;
 
 use std::sync::Arc;
 

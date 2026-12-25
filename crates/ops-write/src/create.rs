@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use cargohold_auth::{ensure_username_or_email, register};
 use cargohold_contracts::{
     AccessArgs, Create, Document, DocumentExt, Error, HookOperation, OperationArgs, Req, Result,
     db, execute_access,
@@ -14,11 +15,11 @@ use crate::{
     db_context,
     read::{ReadOptions, with_collection},
     reject_missing,
-    users::with_password_hash,
 };
 
 pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Result<Document> {
     let override_access = args.override_access;
+    ensure_username_or_email(&req, &collection, &args.data, None)?;
     let args = before_operation(
         &req,
         &collection,
@@ -65,19 +66,15 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
     };
     let Changed { data, with_locales } = change.before(args.data).await?;
 
-    let custom_id = collection.custom_id_type.and_then(|_| with_locales.id());
-    let stored = with_password_hash(&req, &collection, with_locales).await?;
-    let doc = req
-        .cms
-        .db
-        .create(
-            &db_context(&req),
-            db::Create {
-                custom_id,
-                ..db::Create::new(collection.slug.as_str(), stored)
-            },
-        )
-        .await?;
+    let doc = if collection.auth.is_enabled() {
+        register(&req, &collection, with_locales).await?
+    } else {
+        let create = db::Create {
+            custom_id: collection.custom_id_type.and_then(|_| with_locales.id()),
+            ..db::Create::new(collection.slug.as_str(), with_locales)
+        };
+        req.cms.db.create(&db_context(&req), create).await?
+    };
     let options = ReadOptions {
         depth: args.depth,
         draft: args.draft,

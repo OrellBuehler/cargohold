@@ -5,6 +5,7 @@ mod cms;
 mod collection;
 mod component;
 mod config;
+mod data;
 pub mod db;
 mod endpoint;
 mod error;

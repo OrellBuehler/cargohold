@@ -12,8 +12,8 @@ Validates, transforms and stores documents on create, update, duplicate and dele
 
 ## State
 
-- **There:** create, update and delete, for one document by ID and for many by query, with access rules, collection hooks, one transaction per call, versions, drafts and document locks. Creating a user hashes the password. `crates/fields` has the validation of every field type, default values, field access rules, groups and tabs, hidden fields and points.
-- **Missing:** calling the validation on create and update, duplicate, a status per language, changing a password, `select`, uploads, and who created or changed a document.
+- **There:** create, update and delete, for one document by ID and for many by query, with access rules, collection hooks, one transaction per call, versions, drafts and document locks. A new password of a user is hashed. `crates/fields` has the validation of every field type, default values, field access rules, groups and tabs, hidden fields and points.
+- **Missing:** calling the validation on create and update, duplicate, a status per language, `select`, uploads, and who created or changed a document.
 - A write that needs something from this list is refused with 501, so that no wrong rows are stored. Validation is the exception: values are stored unchecked.
 - The walk over the fields with field hooks, locales and rows is written by [Hooks and Local API](hooks-and-local-api.md) in `crates/hooks`. It calls `validate` in `crates/fields` for each field. The checks and the hash for users come from [Login and access](login-and-access.md) in `crates/auth`.
 

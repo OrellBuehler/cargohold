@@ -1,10 +1,10 @@
 mod common;
 
 use cargohold::{
-    AccessArgs, AfterChangeArgs, AfterOperationArgs, BeforeChangeArgs, BeforeOperationArgs,
-    BeforeValidateArgs, Cms, Collection, Document, Error, HookOperation, LocalApi, Operation,
-    Update, UpdateById, User, Value, array, date, db, db::DbContext, document, field, group, json,
-    relationship, text,
+    AccessArgs, AfterChangeArgs, AfterOperationArgs, Auth, BeforeChangeArgs, BeforeOperationArgs,
+    BeforeValidateArgs, Cms, Collection, Document, Error, HookOperation, LocalApi, Login,
+    Operation, Update, UpdateById, User, Value, array, date, db, db::DbContext, document, field,
+    group, json, relationship, text,
 };
 use common::{cms, create, run};
 
@@ -63,6 +63,10 @@ fn one_document_is_updated_by_id() {
 #[test]
 fn hooks_see_the_change() {
     run(async {
+        let without_dates = |mut data: Document| {
+            data.retain(|key, _| !["createdAt", "updatedAt"].contains(&key.as_str()));
+            data
+        };
         let log = |args: &cargohold::Req, entry: Value| {
             let mut entries = args.context.get("log").unwrap_or_else(|| json!([]));
             entries.as_array_mut().unwrap().push(entry);
@@ -77,7 +81,7 @@ fn hooks_see_the_change() {
                     &args.req,
                     json!([
                         "beforeValidate",
-                        args.data,
+                        without_dates(args.data.clone()),
                         args.original_doc.unwrap()["title"]
                     ]),
                 );
@@ -86,13 +90,17 @@ fn hooks_see_the_change() {
             })
             .before_change(move |mut args: BeforeChangeArgs| {
                 assert_eq!(args.operation, Operation::Update);
-                log(&args.req, json!(["beforeChange", args.data]));
+                log(
+                    &args.req,
+                    json!(["beforeChange", without_dates(args.data.clone())]),
+                );
                 args.data.insert("title".into(), "changed".into());
                 args.data
             })
             .after_change(move |args: AfterChangeArgs| {
                 let previous = &args.previous_doc.unwrap()["title"];
-                let entry = json!(["afterChange", args.data, args.doc["title"], previous]);
+                let data = without_dates((*args.data).clone());
+                let entry = json!(["afterChange", data, args.doc["title"], previous]);
                 log(&args.req, entry);
             })
             .after_operation(move |args: AfterOperationArgs| {
@@ -266,5 +274,30 @@ fn rows_get_an_id_of_their_own_in_each_document() {
         assert_ne!(id(1, 0).unwrap_or_default(), "a");
         assert_ne!(id(0, 1).unwrap_or_default(), "x");
         assert_ne!(id(1, 1).unwrap_or_default(), "x");
+    });
+}
+
+#[test]
+fn a_user_gets_a_new_password() {
+    run(async {
+        let users = Collection::new("users").auth(Auth::default());
+        let cms = cms([users]).await;
+        let data = document! { "email": "dev@example.com", "password": "old password" };
+        create(&cms, "users", data).await;
+        let login = async |password: &str| {
+            let data = document! { "email": "dev@example.com", "password": password };
+            cms.login(Login::new("users", data)).await.is_ok()
+        };
+        assert!(login("old password").await);
+
+        let data = document! { "password": "new password" };
+        let update = UpdateById::new("users", 1, data).override_access(true);
+        let updated = cms.update_by_id(update).await.unwrap();
+        assert_eq!(updated.get("password"), None);
+        assert!(!login("old password").await);
+        assert!(login("new password").await);
+        let user = db::FindOne::new("users");
+        let user = cms.db.find_one(&DbContext::default(), user).await;
+        assert_eq!(user.unwrap().unwrap().get("password"), None);
     });
 }

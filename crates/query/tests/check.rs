@@ -196,10 +196,10 @@ fn queries_across_relationships_keep_to_readable_documents() {
     let filter = |filter: Where| check(&req, filter, false).unwrap();
     assert_eq!(
         filter(equals("author.name")),
-        value!({ "and": [{ "and": [
-            { "author.name": { "equals": "a" } },
-            { "author.role": { "equals": "public" } },
-        ] }] })
+        value!({
+            "author.name": { "equals": "a" },
+            "and": [{ "author.role": { "equals": "public" } }],
+        })
     );
     let person = value!({ "and": [
         { "name": { "equals": "a" } },
