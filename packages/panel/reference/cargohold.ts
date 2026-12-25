@@ -4,6 +4,8 @@ import path from 'node:path'
 
 import { app, config, configPath, dist, port } from './start.ts'
 
+import { answerSite } from './site.ts'
+
 import { getUploadDirectories } from '../__helpers/shared/clearAndSeed/getUploadDirectories.ts'
 import { getTestDataConfig } from '../__helpers/shared/clearAndSeed/testDataConfig.ts'
 import { localAPIEndpoint } from '../__helpers/shared/sdk/endpoint.ts'
@@ -97,7 +99,9 @@ const pass = (incoming: http.IncomingMessage, outgoing: http.ServerResponse) => 
 http
   .createServer(async (incoming, outgoing) => {
     const url = `http://localhost:${port}${incoming.url}`
-    const answer = endpoints[new URL(url).pathname]
+    const { pathname } = new URL(url)
+    const site = answerSite(pathname)
+    const answer = site ? () => site : endpoints[pathname]
     if (!answer) {
       await resets
       return pass(incoming, outgoing)
@@ -113,7 +117,7 @@ http
         method: incoming.method,
       }),
     )
-    outgoing.writeHead(response.status, { 'content-type': 'application/json' })
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers))
     outgoing.end(await response.text())
   })
   .listen(Number(port), async () => {
