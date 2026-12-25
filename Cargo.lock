@@ -293,6 +293,7 @@ dependencies = [
  "async-trait",
  "bytes",
  "cargohold-contracts",
+ "cargohold-fields",
  "futures-core",
  "http",
  "http-body-util",

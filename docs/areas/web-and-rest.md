@@ -34,6 +34,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 - The Open Graph image is drawn with skrifa and tiny-skia in Rust. It has Payload's layout and font, and Cargohold's logo. Characters that Roboto lacks are left out (Payload fetches a font for them from Google), and an own `admin.components.graphics.Icon` is not drawn, because it is a React component.
 - A query sent as a JSON body can choose `fallbackLocale`. Payload puts the value of `depth` in its place.
+- `limit` and `depth` that are no number count as 0, so there is no limit and no relationship is filled in. Payload does the same, but repeats the text in `limit` of the answer. A `page` that is no number is page 1.
 - A route parameter that is not valid percent-encoding is passed on as it is. Payload answers 500.
 - In a route pattern, `(.*)` is the only custom pattern.
 - Of the upload options, `limitHandler`, `debug`, `defCharset` and `defParamCharset` have no effect, `safeFileNames` takes no pattern of its own, and `parseNested` leaves names such as `photos[0]` as they are. `i64::MAX` as `request_size_limit` stands for no limit, `null` for any of the others.
