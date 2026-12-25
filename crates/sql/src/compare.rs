@@ -100,7 +100,7 @@ pub(crate) fn list(value: &Value) -> Option<Vec<Value>> {
     Some(match value {
         Value::Array(values) => values.clone(),
         Value::String(text) => text.split(',').map(Value::from).collect(),
-        Value::Number(_) => vec![value.clone()],
+        Value::Bool(_) | Value::Number(_) => vec![value.clone()],
         _ => return None,
     })
 }
@@ -189,9 +189,7 @@ pub(crate) fn is_comparable(target: &Target, operator: Operator, value: &Value) 
             json_path,
             ..
         } => !json_path.is_empty() || !matches!(single(kind, stored, value), Operand::Null),
-        Target::Related(_) | Target::RelationTo(_) => {
-            !value.is_null() && value.as_str() != Some("null")
-        }
+        Target::Related(_) | Target::RelationTo(_) => !is_nothing(value),
     }
 }
 
@@ -200,6 +198,19 @@ pub(crate) struct Rules<'a> {
     pub handlers: &'a [OperatorHandler],
     pub locale: Option<&'a str>,
     pub path: &'a str,
+}
+
+impl Rules<'_> {
+    fn refused(&self, operator: Operator) -> Error {
+        Error::query([format!("{}.{operator}", self.path)])
+    }
+}
+
+fn is_spatial(operator: Operator) -> bool {
+    matches!(
+        operator,
+        Operator::Intersects | Operator::Near | Operator::Within
+    )
 }
 
 pub(crate) fn compare(
@@ -218,6 +229,9 @@ pub(crate) fn compare(
             json_path,
         } => {
             if !json_path.is_empty() {
+                if is_spatial(operator) {
+                    return Err(rules.refused(operator));
+                }
                 return json_condition(column, json_path, operator, value);
             }
             let column = Column {
@@ -263,7 +277,11 @@ pub(crate) fn compare(
     }
 }
 
-fn is_true(value: &Value) -> bool {
+pub(crate) fn is_nothing(value: &Value) -> bool {
+    value.is_null() || value.as_str() == Some("null")
+}
+
+pub(crate) fn is_true(value: &Value) -> bool {
     value.as_bool() == Some(true) || value.as_str() == Some("true")
 }
 
@@ -283,7 +301,7 @@ fn related(
             .map(|(_, column, _)| suffixed(column, suffix));
         joined(separator, columns.collect())
     };
-    let is_null = value.is_null() || value.as_str() == Some("null");
+    let is_null = is_nothing(value);
     match operator {
         Operator::Exists if is_true(value) => nothing(" is not null", " or "),
         Operator::Exists => nothing(" is null", " and "),
@@ -401,6 +419,7 @@ impl Column<'_> {
                 self.kind,
                 ColumnKind::Numeric | ColumnKind::Integer | ColumnKind::Serial | ColumnKind::Uuid
             );
+        let is_text = matches!(self.kind, ColumnKind::Text | ColumnKind::Varchar);
         let is_null = || suffixed(column, " is null");
         let is_not_null = || suffixed(column, " is not null");
         let operand = |value: &Value| operand(self.kind, stored, value);
@@ -409,7 +428,6 @@ impl Column<'_> {
         {
             return Ok(Some(condition));
         }
-        let is_shape = matches!(operator, Operator::Within | Operator::Intersects);
         if self.kind == &ColumnKind::Geometry {
             match operator {
                 Operator::Exists | Operator::Within | Operator::Intersects => {}
@@ -417,8 +435,8 @@ impl Column<'_> {
                 _ if value.is_null() => {}
                 _ => return Ok(None),
             }
-        } else if is_shape {
-            return Err(Error::query([format!("{}.{operator}", self.rules.path)]));
+        } else if is_spatial(operator) {
+            return Err(self.rules.refused(operator));
         }
         Ok(Some(match operator {
             Operator::Exists if is_true(value) => is_not_null(),
@@ -451,13 +469,18 @@ impl Column<'_> {
                 let Some(values) = list(value) else {
                     return Ok(None);
                 };
+                let is_number = matches!(
+                    self.kind,
+                    ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial
+                );
+                let skips_empty = operator == Operator::NotIn && is_number && !is_related;
                 let mut has_null = false;
                 let mut items = Vec::with_capacity(values.len());
                 for value in &values {
                     match operand(value) {
                         Operand::Null => has_null = true,
                         Operand::Text(text) => items.push(Value::from(text)),
-                        Operand::Never => {}
+                        Operand::Never => has_null |= skips_empty,
                     }
                 }
                 let mut conditions = Vec::new();
@@ -491,7 +514,9 @@ impl Column<'_> {
                 Operand::Null | Operand::Never => "false".into(),
             },
             Operator::Like if is_exact => return self.condition(Operator::Equals, value),
-            Operator::NotLike if is_exact => return self.condition(Operator::NotEquals, value),
+            Operator::NotLike if is_exact && !is_text => {
+                return self.condition(Operator::NotEquals, value);
+            }
             Operator::Like => {
                 let text = value_text(value).unwrap_or_else(|| "null".into());
                 let words = text.split(' ');
@@ -502,6 +527,7 @@ impl Column<'_> {
                 let text = value_text(value).unwrap_or_else(|| "null".into());
                 self.compared(operator, text.into())
             }
+            Operator::Contains if is_related && is_nothing(value) => "false".into(),
             Operator::Contains if is_related || self.has_many && **stored == Stored::Choice => {
                 let operator = if value.is_array() {
                     Operator::In

@@ -120,16 +120,17 @@ impl Store {
         let plan = Plan::new(self, entity, search.reading)?;
         let limits = Limits {
             limit: (search.limit > 0).then_some(search.limit),
-            offset: (search.page - 1).max(0) * search.limit + search.skip,
+            offset: ((search.page - 1) * search.limit).max(0) + search.skip,
         };
         let mut statements = vec![filter.documents(plan.expression(), &limits)];
-        let is_counted = search.pagination && search.limit > 0;
+        let has_joins = filter.reads_other_tables();
+        let is_counted = search.pagination && (search.limit > 0 || search.limit < 0 && !has_joins);
         if is_counted {
             statements.push(filter.count());
         }
         let mut results = ctx.connection.run(statements).await?.into_iter();
         let rows = results.next().unwrap_or_default();
-        if rows.is_empty() && filter.has_joins() {
+        if rows.is_empty() && has_joins {
             return Ok(Page {
                 docs: Vec::new(),
                 info: PageInfo::empty(search.limit),
@@ -138,6 +139,16 @@ impl Store {
         let docs: Vec<_> = rows.into_iter().map(|row| plan.document(row)).collect();
         let found = docs.len() as i64;
         let info = match results.next().map(|rows| number(&rows)) {
+            Some(total) if total > 0 && search.limit < 0 => {
+                let total_pages = total / search.limit;
+                let has_next_page = total_pages > search.page;
+                PageInfo {
+                    has_next_page,
+                    next_page: has_next_page.then_some(search.page + 1),
+                    total_pages,
+                    ..PageInfo::new(total, search.limit, search.page)
+                }
+            }
             Some(total) if total > 0 => PageInfo::new(total, search.limit, search.page),
             _ => PageInfo::unpaged(found, search.limit, search.page),
         };
