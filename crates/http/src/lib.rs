@@ -4,6 +4,7 @@ mod global;
 mod handle;
 mod language;
 mod multipart;
+mod panel;
 mod params;
 mod query;
 mod route;
