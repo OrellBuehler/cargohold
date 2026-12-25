@@ -80,7 +80,7 @@ pub(crate) async fn delete_locks(
     req.cms.db.delete_many(&db_context(req), args).await
 }
 
-fn now_milliseconds() -> i64 {
+pub(crate) fn now_milliseconds() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()

@@ -1,0 +1,134 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use cargohold_contracts::{
+    Document, DocumentExt, Error, Id, Req, Result, SanitizedCollection, Value,
+    db::{CreateVersion, DbContext, DeleteVersions, Find, UpdateVersion},
+    document, field, js_date_string,
+};
+
+#[derive(Clone, Debug)]
+pub struct SaveVersion {
+    pub id: Id,
+    pub doc_with_locales: Document,
+    pub autosave: bool,
+    pub draft: bool,
+    pub unpublish: bool,
+}
+
+impl SaveVersion {
+    pub fn new(id: impl Into<Id>, doc_with_locales: Document) -> Self {
+        Self {
+            id: id.into(),
+            doc_with_locales,
+            autosave: false,
+            draft: false,
+            unpublish: false,
+        }
+    }
+}
+
+pub(crate) fn db_context(req: &Req) -> DbContext {
+    DbContext {
+        transaction: req.transaction.clone(),
+        i18n: req.i18n.clone(),
+    }
+}
+
+fn now() -> String {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let milliseconds = now.map_or(0, |now| now.as_millis());
+    js_date_string(i64::try_from(milliseconds).unwrap_or_default())
+}
+
+pub async fn save_version(
+    req: &Req,
+    collection: &SanitizedCollection,
+    args: SaveVersion,
+) -> Result<Document> {
+    let SaveVersion {
+        id,
+        mut doc_with_locales,
+        autosave,
+        draft,
+        unpublish,
+    } = args;
+    let now = now();
+    if collection.timestamps && draft {
+        doc_with_locales.insert("updatedAt".into(), now.as_str().into());
+    }
+
+    if (unpublish || autosave)
+        && let Some(latest) = nth_newest(req, collection, &id, 1).await?
+        && (!autosave || latest.get("autosave") == Some(&Value::Bool(true)))
+    {
+        let update = UpdateVersion {
+            id: latest.id(),
+            ..UpdateVersion::new(
+                collection.slug.as_str(),
+                document! {
+                    "createdAt": latest.get("createdAt"),
+                    "latest": true,
+                    "parent": id.clone(),
+                    "updatedAt": now.as_str(),
+                    "version": doc_with_locales.clone(),
+                },
+            )
+        };
+        let updated = req.cms.db.update_version(&db_context(req), update).await?;
+        if let Some(version) = updated {
+            return saved_doc(version, id);
+        }
+    }
+
+    let create = CreateVersion {
+        autosave,
+        created_at: now.clone(),
+        updated_at: now,
+        ..CreateVersion::new(collection.slug.as_str(), id.clone(), doc_with_locales)
+    };
+    let version = req.cms.db.create_version(&db_context(req), create).await?;
+    delete_oldest(req, collection, &id).await?;
+    saved_doc(version, id)
+}
+
+fn saved_doc(mut version: Document, id: Id) -> Result<Document> {
+    let Some(Value::Object(mut doc)) = version.shift_remove("version") else {
+        return Err(Error::internal(format!(
+            "The saved version of the document with ID {id} has no content."
+        )));
+    };
+    doc.insert("id".into(), id.into());
+    Ok(doc)
+}
+
+async fn nth_newest(
+    req: &Req,
+    collection: &SanitizedCollection,
+    id: &Id,
+    page: i64,
+) -> Result<Option<Document>> {
+    let find = Find::new(collection.slug.as_str())
+        .filter(field("parent").equals(id.clone()))
+        .limit(1)
+        .page(page)
+        .pagination(false)
+        .sort("-updatedAt");
+    let found = req.cms.db.find_versions(&db_context(req), find).await?;
+    Ok(found.docs.into_iter().next())
+}
+
+async fn delete_oldest(req: &Req, collection: &SanitizedCollection, id: &Id) -> Result<()> {
+    let max = match collection.versions.get() {
+        Some(versions) if versions.max_per_doc > 0 => versions.max_per_doc,
+        _ => return Ok(()),
+    };
+    let oldest = nth_newest(req, collection, id, max + 1).await?;
+    let Some(updated_at) = oldest.as_ref().and_then(|version| version.get("updatedAt")) else {
+        return Ok(());
+    };
+    let filter = field("parent")
+        .equals(id.clone())
+        .and(field("updatedAt").less_than_equal(updated_at.clone()));
+    let delete = DeleteVersions::new(collection.slug.as_str()).filter(filter);
+    req.cms.db.delete_versions(&db_context(req), delete).await
+}

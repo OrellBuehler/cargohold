@@ -60,7 +60,7 @@ macro_rules! nodes {
     };
 }
 
-nodes!(Column, Element, FieldState);
+nodes!(Element, FieldState, Table);
 
 fn escape_key(key: String) -> String {
     if key.starts_with('$') {
@@ -454,20 +454,19 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Column {
-    pub accessor: String,
-    pub active: bool,
-    #[serde(rename = "CustomLabel", skip_serializing_if = "Option::is_none")]
-    pub custom_label: Option<Node>,
-    #[serde(serialize_with = "data")]
-    pub field: Value,
-    #[serde(rename = "Heading")]
-    pub heading: Node,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub is_linked_column: Option<bool>,
-    pub rendered_cells: Vec<Node>,
+model! {
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    pub struct Table(columns: Vec<ColumnPreference>) {
+        #[serde(skip_serializing_if = "IndexMap::is_empty")]
+        custom_cell_props: IndexMap<String, Node>,
+        #[serde(skip_serializing_if = "IndexMap::is_empty")]
+        custom_cells: IndexMap<String, Node>,
+        #[serde(skip_serializing_if = "IndexMap::is_empty")]
+        custom_labels: IndexMap<String, Node>,
+        #[serde(rename = "documentURLs", skip_serializing_if = "IndexMap::is_empty")]
+        document_urls: IndexMap<String, Option<String>>,
+        hierarchy_parent_field_name: Option<String>,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -480,9 +479,7 @@ pub struct TableStateResult {
     #[serde(serialize_with = "data")]
     pub preferences: Option<Document>,
     pub rendered_filters: Node,
-    pub state: Vec<Column>,
-    #[serde(rename = "Table")]
-    pub table: Node,
+    pub table: Table,
 }
 
 model! {
