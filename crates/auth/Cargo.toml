@@ -17,6 +17,7 @@ aes-gcm.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-http.workspace = true
 ctr.workspace = true

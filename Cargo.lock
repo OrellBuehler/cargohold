@@ -152,6 +152,7 @@ dependencies = [
  "base64",
  "cargohold",
  "cargohold-contracts",
+ "cargohold-fields",
  "cargohold-hooks",
  "cargohold-http",
  "ctr",

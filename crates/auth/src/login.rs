@@ -226,14 +226,39 @@ async fn accept(
             eprintln!("Updating a stored password hash failed with {error}");
         }
     }
-    if user.text("lockUntil").is_some() || attempts(user) != 0 {
-        let data = document! { "lockUntil": null, "loginAttempts": 0 };
-        let update = UpdateOne::new(collection.slug.as_str(), data)
-            .id(id_of(user)?)
-            .returning(false);
-        db.update_one(&context, update).await?;
-    }
+    forget_failures(req, collection, user).await?;
 
+    let read = ReadBack {
+        depth: args.depth,
+        override_access: args.override_access,
+        show_hidden_fields: args.show_hidden_fields,
+    };
+    let (req, user) = enter(req, collection, user, &token.token, &read).await?;
+    let result = LoginResult {
+        exp: Some(token.exp),
+        refresh_token: token.refresh_token,
+        token: Some(token.token),
+        user: Some(user),
+    };
+    let override_access = args.override_access;
+    let args = OperationArgs::from(args);
+    let operation = HookOperation::Login;
+    after_operation(&req, collection, operation, override_access, &args, result).await
+}
+
+pub(crate) struct ReadBack {
+    pub depth: Option<i64>,
+    pub override_access: bool,
+    pub show_hidden_fields: bool,
+}
+
+pub(crate) async fn enter(
+    req: &Req,
+    collection: &Collection,
+    user: &mut Document,
+    token: &str,
+    read: &ReadBack,
+) -> Result<(Req, User)> {
     let hook_args = |req: &Req, token: Option<&str>, user: Document| LoginHookArgs {
         user,
         token: token.map(Into::into),
@@ -245,29 +270,35 @@ async fn accept(
     let req = req.with(|parts| parts.user = Some(User::from(user.clone())));
     let after = &collection.hooks.after_login;
     *user = run_hooks(after, user.clone(), |user| {
-        hook_args(&req, Some(&token.token), user)
+        hook_args(&req, Some(token), user)
     })
     .await?;
-
     let user = with_read_access(
         &req,
         collection,
         user.clone(),
-        args.depth,
-        args.override_access,
-        args.show_hidden_fields,
+        read.depth,
+        read.override_access,
+        read.show_hidden_fields,
     )
     .await?;
-    let result = LoginResult {
-        exp: Some(token.exp),
-        refresh_token: token.refresh_token,
-        token: Some(token.token),
-        user: Some(user),
-    };
-    let override_access = args.override_access;
-    let args = OperationArgs::from(args);
-    let operation = HookOperation::Login;
-    after_operation(&req, collection, operation, override_access, &args, result).await
+    Ok((req, user))
+}
+
+pub(crate) async fn forget_failures(
+    req: &Req,
+    collection: &Collection,
+    user: &Document,
+) -> Result<()> {
+    if user.text("lockUntil").is_none() && attempts(user) == 0 {
+        return Ok(());
+    }
+    let data = document! { "lockUntil": null, "loginAttempts": 0 };
+    let update = UpdateOne::new(collection.slug.as_str(), data)
+        .id(id_of(user)?)
+        .returning(false);
+    req.cms.db.update_one(&context(req), update).await?;
+    Ok(())
 }
 
 async fn rehash(
