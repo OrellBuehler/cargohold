@@ -28,11 +28,12 @@ fn locks() -> Collection {
         .versions(false)
         .field(relationship("document", ["posts"]))
         .field(text("globalSlug"))
-        .field(json("user"))
+        .field(relationship("user", ["users"]))
 }
 
 fn config(database: impl DatabaseAdapter + 'static, posts: Collection, menu: Global) -> Config {
     Config::new("secret", database)
+        .collection(Collection::new("users").auth(true))
         .collection(posts)
         .collection(locks())
         .global(menu)
