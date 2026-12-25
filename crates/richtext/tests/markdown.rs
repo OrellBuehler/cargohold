@@ -1,10 +1,10 @@
 use cargohold::{
-    Block, BlockJsx, Cms, Collection, Config, Document, Editor, FieldKind, JsPattern, JsxEnd,
-    JsxExport, JsxExportArgs, JsxImportArgs, Memory, Result, Value, array, checkbox, code,
-    document, group, json as json_field, rich_text, start, text, textarea,
+    Block, BlockJsx, Cms, Collection, Config, Document, Editor, FieldKind, JsxExport,
+    JsxExportArgs, JsxImportArgs, Memory, Result, Value, array, checkbox, code, document, group,
+    json as json_field, rich_text, start, text, textarea,
 };
 use cargohold_richtext::{
-    blocks_feature, bold_feature, collect_top_level_jsx_in_lines, default_features,
+    blocks_feature, bold_feature, code_converter, collect_top_level_jsx_in_lines, default_features,
     extract_frontmatter, extract_props_from_jsx_props_string, frontmatter_to_object,
     heading_feature, inline_code_feature, lexical, object_to_frontmatter, ordered_list_feature,
     props_to_jsx_string, table_feature,
@@ -62,44 +62,10 @@ fn inline_code() -> Block {
 }
 
 fn code_block() -> Block {
-    let jsx = BlockJsx::new()
-        .custom_start_regex(JsPattern::new(r"^[ \t]*```(\w+)?", ""))
-        .custom_end_regex(JsxEnd::optional(r"[ \t]*```$"))
-        .do_not_trim_children(true)
-        .import(|args: JsxImportArgs| -> Result<_> {
-            let language = args.open_match.groups[1].clone();
-            let code = args.children.strip_prefix('\n').unwrap_or(&args.children);
-            let code = code.strip_suffix('\n').unwrap_or(code);
-            let shown = language.as_deref().unwrap_or("undefined");
-            let is_single = args.close_match.is_some()
-                && !code.contains('\n')
-                && args.open_match.input.trim() != format!("```{shown}");
-            if is_single {
-                return Ok(Some(
-                    document! { "language": "", "code": format!("{shown}{code}") },
-                ));
-            }
-            let mut fields = document! { "code": code };
-            if let Some(language) = language {
-                fields.insert("language".into(), language.into());
-            }
-            Ok(Some(fields))
-        })
-        .export(|args: JsxExportArgs| -> Result<_> {
-            let (language, code) = (word(&args.fields, "language"), word(&args.fields, "code"));
-            let text = if !code.contains('\n') && language.is_empty() {
-                format!("```{code}```")
-            } else if code.is_empty() {
-                format!("```{language}\n```")
-            } else {
-                format!("```{language}\n{code}\n```")
-            };
-            Ok(Some(JsxExport::Text(text)))
-        });
     Block::new("Code")
         .field(text("language"))
         .field(code("code"))
-        .jsx(jsx)
+        .jsx(code_converter())
 }
 
 fn install_options() -> Block {

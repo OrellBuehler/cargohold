@@ -1,3 +1,4 @@
+mod code;
 mod export;
 mod format;
 mod import;
@@ -12,6 +13,7 @@ use std::{collections::HashSet, sync::Arc};
 use cargohold_contracts::{Block, BlockJsx, Error, Result, Value};
 use regress::Regex;
 
+pub use code::code_converter;
 pub use jsx::{
     Frontmatter, JsxTag, collect_top_level_jsx_in_lines, extract_frontmatter,
     extract_props_from_jsx_props_string, frontmatter_to_object, object_to_frontmatter,

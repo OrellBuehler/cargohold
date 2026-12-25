@@ -20,7 +20,7 @@ pub use feature::{Feature, Node, NodeValidateArgs, ValueHook};
 pub use features::*;
 pub use link::{DisableAutoLinks, LinkFeature, LinkFieldsArgs, link_feature};
 pub use markdown::{
-    Frontmatter, JsxTag, collect_top_level_jsx_in_lines, extract_frontmatter,
+    Frontmatter, JsxTag, code_converter, collect_top_level_jsx_in_lines, extract_frontmatter,
     extract_props_from_jsx_props_string, frontmatter_to_object, object_to_frontmatter,
     props_to_jsx_string,
 };
