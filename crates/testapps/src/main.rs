@@ -16,7 +16,8 @@ use std::{
 };
 
 use cargohold::{
-    Config, Error, Result, Start, db::PushSchema, json, log_to_stderr, postgres, serve, start_with,
+    Config, Error, Result, Start, Value, db::PushSchema, json, log_to_stderr, postgres, serve,
+    start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -34,6 +35,7 @@ struct Options {
     app: String,
     port: u16,
     is_definition: bool,
+    print_config: bool,
     recordings: Option<PathBuf>,
     stop_with_stdin: bool,
 }
@@ -77,6 +79,7 @@ fn run() -> Result<ExitCode> {
             "--dir" => {
                 value()?;
             }
+            "--config" => options.print_config = true,
             "--stop-with-stdin" => options.stop_with_stdin = true,
             name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
             unknown => return Err(Error::internal(format!("Unknown argument {unknown}"))),
@@ -88,12 +91,21 @@ fn run() -> Result<ExitCode> {
             .build()?
             .block_on(replay_apps(recordings, &options.app));
     }
+    if options.is_definition && options.app.is_empty() {
+        println!("{}", json!(read_config()?));
+        return Ok(ExitCode::SUCCESS);
+    }
     let Some((_, app)) = apps::APPS.iter().find(|(name, _)| *name == options.app) else {
         eprintln!("The app {:?} is not ported yet", options.app);
         return Ok(ExitCode::from(NOT_PORTED));
     };
     if options.is_definition {
         println!("{}", json!(app(Config::new("TEST_SECRET", postgres("")))));
+        return Ok(ExitCode::SUCCESS);
+    }
+    if options.print_config {
+        let config = app(Config::new("TEST_SECRET", postgres("")));
+        println!("{}", finish(with_defaults(&options.app, config))?);
         return Ok(ExitCode::SUCCESS);
     }
     tokio::runtime::Builder::new_multi_thread()
@@ -123,19 +135,24 @@ async fn replay_apps(recordings: &Path, only: &str) -> Result<ExitCode> {
     })
 }
 
-fn sanitize() -> Result<()> {
-    let mut json = String::new();
-    std::io::stdin().read_to_string(&mut json)?;
-    let config: Config = serde_json::from_str(&json)?;
-    let input = serde_json::to_value(&config)?;
+fn finish(config: Config) -> Result<Value> {
     let finished = tokio::runtime::Builder::new_current_thread()
         .build()?
         .block_on(cargohold::sanitize(config));
-    let answer = match finished {
-        Ok((config, _)) => json!({ "input": input, "finished": config }),
-        Err(error) => json!({ "input": input, "error": error.to_string() }),
-    };
-    println!("{answer}");
+    Ok(match finished {
+        Ok((config, _)) => json!({ "finished": config }),
+        Err(error) => json!({ "error": error.to_string() }),
+    })
+}
+
+fn read_config() -> Result<Config> {
+    let mut data = String::new();
+    std::io::stdin().read_to_string(&mut data)?;
+    Ok(serde_json::from_str(&data)?)
+}
+
+fn sanitize() -> Result<()> {
+    println!("{}", finish(read_config()?)?);
     Ok(())
 }
 

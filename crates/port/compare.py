@@ -47,7 +47,7 @@ def differences(want, got, path=""):
 def compare(file):
     app = str(file.relative_to(DATA).with_suffix(""))
     original = {**json.loads(file.read_text()), "db": {"$adapter": "postgres"}}
-    want = run("--sanitize", text=json.dumps(original))["input"]
+    want = run("--definition", text=json.dumps(original))
     return app, list(differences(want, run(app, "--definition")))
 
 

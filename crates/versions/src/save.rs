@@ -69,7 +69,20 @@ pub async fn save_version(
                 },
             )
         };
-        let updated = req.cms.db.update_version(&db_context(req), update).await?;
+        let updated = match req.cms.db.update_version(&db_context(req), update).await {
+            Ok(updated) => updated,
+            Err(error) => {
+                tracing::warn!(
+                    "Updating the latest version of {id} in {} failed with {error}",
+                    collection.slug
+                );
+                let newest = nth_newest(req, collection, &id, 1).await;
+                newest
+                    .ok()
+                    .flatten()
+                    .filter(|newest| is_newer(newest, &latest))
+            }
+        };
         if let Some(version) = updated {
             return saved_doc(version, id);
         }
@@ -85,8 +98,17 @@ pub async fn save_version(
         ..CreateVersion::new(collection.slug.as_str(), id.clone(), doc_with_locales)
     };
     let version = req.cms.db.create_version(&db_context(req), create).await?;
-    delete_oldest(req, collection, &id, version.id()).await?;
+    if let Err(error) = delete_oldest(req, collection, &id, version.id()).await {
+        tracing::error!(
+            "Deleting old versions of {id} in {} failed with {error}",
+            collection.slug
+        );
+    }
     saved_doc(version, id)
+}
+
+pub(crate) fn is_newer(version: &Document, than: &Document) -> bool {
+    version.text("updatedAt") > than.text("updatedAt")
 }
 
 fn saved_doc(mut version: Document, id: Id) -> Result<Document> {

@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5423 |
 | Endpoints | 35 |
 | Functions | 1084 of 1378 |
-| Others that are written by hand | 141 |
+| Others that are written by hand | 157 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1069 of 1233 |
 
 ## Left to do
@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 2 times: has an unknown form
 - 173 times: has no counterpart yet
 - 57 times: is not ported
-- 153 times: needs to be written by hand
+- 137 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -915,10 +915,6 @@ Written by `cargohold-port`, do not edit.
 
 - `seed` needs to be written by hand because it takes `Cms`, `trailing-slash/seed/index.ts:5`
 
-### trash/collections/registrations
-
-- `registrations_after_change` needs to be written by hand because it waits for `req.payload`, `trash/collections/Registrations/index.ts:29`
-
 ### trash/config
 
 - `editor (lexicalEditor)` has no counterpart yet, `trash/config.ts:33`
@@ -999,36 +995,9 @@ Written by `cargohold-port`, do not edit.
 
 - `richtext_with_constrained_relationship: editor (lexicalEditor)` has no counterpart yet, `versions/collections/Diff/index.ts:277`
 
-### versions/collections/drafts
-
-- `draft_posts_after_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:78`
-- `draft_posts_before_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:75`
-- `draft_posts_before_validate` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:71`
-- `draft_posts_update_access` needs to be written by hand because it calls `constraints.push`, `versions/collections/Drafts.ts:40`
-- `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:103`
-- `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:97`
-- `title_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:91`
-
-### versions/collections/error_on_unpublish
-
-- `error_on_unpublish_before_validate` needs to be written by hand because it reads `url`, `versions/collections/ErrorOnUnpublish.ts:38`
-
 ### versions/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `versions/config.ts:140`
-
-### versions/globals/restore_access
-
-- `restore_access_global_update_access` needs to be written by hand because it uses `switch (context?.restoreAccessMode) {`, `versions/globals/RestoreAccess.ts:16`
-
-### versions/globals/simple_draft
-
-- `simple_draft_global_after_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:20`
-- `simple_draft_global_before_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:17`
-- `simple_draft_global_before_validate` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:14`
-- `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:41`
-- `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:35`
-- `title_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:29`
 
 ## Packages
 

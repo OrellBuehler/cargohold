@@ -1,0 +1,1044 @@
+[
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text"
+            },
+            {
+              "name": "title",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "A field with the name 'title' was found multiple times on the same level. Field names must be unique.",
+      "name": "DuplicateFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "a.b",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Field a.b has invalid name 'a.b'. Field names can not include periods (.) and must be alphanumeric.",
+      "name": "InvalidFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "array",
+              "name": "list",
+              "fields": [
+                {
+                  "name": "one",
+                  "type": "text"
+                },
+                {
+                  "type": "row",
+                  "fields": [
+                    {
+                      "name": "one",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "A field with the name 'one' was found multiple times on the same level. Field names must be unique.",
+      "name": "DuplicateFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "file",
+              "type": "text"
+            }
+          ],
+          "upload": true
+        }
+      ]
+    },
+    "error": {
+      "message": "Field file has reserved name 'file'.",
+      "name": "ReservedFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "salt",
+              "type": "text"
+            }
+          ],
+          "auth": {}
+        }
+      ]
+    },
+    "error": {
+      "message": "Field salt has reserved name 'salt'.",
+      "name": "ReservedFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "salt",
+              "type": "text"
+            }
+          ],
+          "auth": {
+            "disableLocalStrategy": true
+          }
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "relationship",
+              "name": "author",
+              "relationTo": []
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Field \"author\" of type \"relationship\" has an empty relationTo array. At least one collection must be specified.",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "relationship",
+              "name": "author",
+              "relationTo": "authors"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Field Author has invalid relationship 'authors'.",
+      "name": "InvalidFieldRelationship"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "array",
+              "name": "list",
+              "fields": [
+                {
+                  "type": "join",
+                  "name": "others",
+                  "collection": "posts",
+                  "on": "title"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Invalid join field others. The config does not have a field 'title' in collection 'posts'.",
+      "name": "InvalidFieldJoin"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "join",
+              "name": "others",
+              "collection": "posts",
+              "on": "author"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Invalid join field others. The config does not have a field 'author' in collection 'posts'.",
+      "name": "InvalidFieldJoin"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text"
+            },
+            {
+              "type": "join",
+              "name": "others",
+              "collection": "posts",
+              "on": "title"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Invalid join field others. The config does not have a field 'title' in collection 'posts'.",
+      "name": "InvalidFieldJoin"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "relationship",
+              "name": "author",
+              "relationTo": "posts"
+            },
+            {
+              "type": "join",
+              "name": "others",
+              "collection": [
+                "posts"
+              ],
+              "on": "author",
+              "orderable": true
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Orderable joins must target a single collection",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "folders": true,
+          "tags": true
+        }
+      ]
+    },
+    "error": {
+      "message": "Collection \"posts\": Only one of 'folders', 'tags', or 'hierarchy' can be specified",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        },
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ]
+    },
+    "error": {
+      "message": "Collection slug already in use: \"posts\"",
+      "name": "DuplicateCollection"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "cookiePrefix": "my prefix"
+    },
+    "error": {
+      "message": "`cookiePrefix` must contain only valid cookie-name characters; whitespace is not allowed.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "jobs": {
+        "processingLease": {
+          "duration": 10,
+          "safetyBuffer": 10
+        }
+      }
+    },
+    "error": {
+      "message": "`jobs.processingLease.safetyBuffer` must be non-negative and less than `jobs.processingLease.duration`.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "auth": {
+        "passwordHashIterations": 5
+      }
+    },
+    "error": {
+      "message": "`auth.passwordHashIterations` must be one of 100000, 600000.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "admin": {
+        "user": "nobody"
+      }
+    },
+    "error": {
+      "message": "nobody is not a valid admin user collection",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "admin": {
+        "components": {
+          "sidebar": {
+            "tabs": {
+              "items": [
+                {
+                  "slug": "nav"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "message": "`admin.components.sidebar.tabs.items` cannot have a tab with the slug \"nav\", because the built-in Collections tab uses it. Give the tab a different slug.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "admin": {
+        "components": {
+          "sidebar": {
+            "tabs": {
+              "items": [
+                {
+                  "slug": "mine"
+                }
+              ],
+              "order": [
+                "nav",
+                "mine",
+                "other",
+                "more"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "message": "`admin.components.sidebar.tabs.order` has slugs that match no tab: other, more. Use \"nav\", a slug from `tabs.items`, or \"hierarchy-<collection-slug>\" for a hierarchy collection.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "admin": {
+        "timezones": {
+          "supportedTimezones": [
+            {
+              "label": "Mars",
+              "value": "Mars/Base"
+            }
+          ]
+        }
+      }
+    },
+    "error": {
+      "message": "Timezone Mars/Base in admin.timezones.supportedTimezones is not supported by the current runtime via the Intl API.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "date",
+              "name": "on",
+              "timezone": {
+                "supportedTimezones": [
+                  {
+                    "label": "Mars",
+                    "value": "Mars/Base"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Timezone Mars/Base in field \"on\" timezone.supportedTimezones is not supported by the current runtime via the Intl API.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "timestamps": false
+        }
+      ]
+    },
+    "error": {
+      "message": "Timestamps are required in the collection posts because you have opted in to Versions.",
+      "name": "TimestampsRequired"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "auth": {
+            "refreshTokens": true,
+            "useSessions": false
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "Collection \"posts\": auth.refreshTokens requires auth.useSessions",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "admin": {
+            "useAsTitle": "meta.title"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "\"useAsTitle\" cannot be a nested field. Please specify a top-level field in the collection \"posts\"",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "admin": {
+            "useAsTitle": "title"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "The field \"title\" specified in \"admin.useAsTitle\" does not exist in the collection \"posts\"",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text",
+              "virtual": true
+            }
+          ],
+          "admin": {
+            "useAsTitle": "title"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "The field \"title\" specified in \"admin.useAsTitle\" in the collection \"posts\" is virtual. A virtual field can be used as the title only when linked to a relationship field.",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "admin": {
+            "useAsThumbnail": "meta.image"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "\"useAsThumbnail\" cannot be a nested field. Please specify a top-level field in the collection \"posts\"",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [],
+          "admin": {
+            "useAsThumbnail": "image"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "The field \"image\" specified in \"admin.useAsThumbnail\" does not exist in the collection \"posts\"",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "image",
+              "type": "text"
+            }
+          ],
+          "admin": {
+            "useAsThumbnail": "image"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "The field \"image\" specified in \"admin.useAsThumbnail\" in the collection \"posts\" must be of type \"upload\"",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text"
+            }
+          ],
+          "indexes": [
+            {
+              "fields": [
+                "title",
+                "other"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Field other was not found",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text"
+            },
+            {
+              "name": "de",
+              "type": "text",
+              "localized": true
+            }
+          ],
+          "localization": true,
+          "indexes": [
+            {
+              "fields": [
+                "title",
+                "de"
+              ]
+            }
+          ]
+        }
+      ],
+      "localization": {
+        "defaultLocale": "en",
+        "locales": [
+          "en",
+          "de"
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text"
+            },
+            {
+              "type": "array",
+              "name": "list",
+              "fields": [
+                {
+                  "name": "one",
+                  "type": "text"
+                }
+              ]
+            }
+          ],
+          "indexes": [
+            {
+              "fields": [
+                "title",
+                "list.one"
+              ],
+              "unique": true,
+              "requireExists": [
+                "list.one"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Unique compound indexes with requireExists cannot index paths within arrays or blocks. Path: list.one",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "name": "title",
+              "type": "text"
+            }
+          ],
+          "indexes": [
+            {
+              "fields": [
+                "title"
+              ],
+              "unique": true,
+              "requireExists": [
+                "other"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Field other in requireExists was not found",
+      "name": "InvalidConfiguration"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "tags",
+          "fields": [
+            {
+              "name": "names",
+              "type": "text",
+              "hasMany": true
+            }
+          ]
+        },
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "relationship",
+              "name": "tags",
+              "relationTo": "tags",
+              "hasMany": true
+            },
+            {
+              "name": "all",
+              "type": "text",
+              "virtual": "tags.names"
+            }
+          ]
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "blocks",
+              "name": "layout",
+              "blocks": [
+                {
+                  "slug": "one",
+                  "fields": []
+                },
+                {
+                  "slug": "one",
+                  "fields": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "A field with the name 'one' was found multiple times on the same level. Field names must be unique.",
+      "name": "DuplicateFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": [
+            {
+              "type": "richText",
+              "name": "body"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "RichText field \"body\" is missing the editor prop. For sub-richText fields, the editor props is required, as it would otherwise create infinite recursion.",
+      "name": "MissingEditorProp"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "folders",
+          "fields": [
+            {
+              "name": "parent",
+              "type": "text"
+            },
+            {
+              "name": "name",
+              "type": "text"
+            }
+          ],
+          "folders": {
+            "parentFieldName": "parent"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "Hierarchy parent field \"parent\" in collection \"folders\" must be a relationship field",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "folders",
+          "fields": [
+            {
+              "type": "group",
+              "name": "meta",
+              "fields": [
+                {
+                  "name": "name",
+                  "type": "text"
+                }
+              ]
+            }
+          ],
+          "hierarchy": {},
+          "admin": {
+            "useAsTitle": "name"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "The hierarchy title field \"name\" was not found. It cannot be nested within named fields i.e. named groups, named tabs, etc.",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "folders",
+          "fields": [
+            {
+              "name": "parent",
+              "type": "relationship",
+              "relationTo": "folders",
+              "hasMany": true
+            }
+          ],
+          "hierarchy": {
+            "parentFieldName": "parent"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "Hierarchy parent field \"parent\" in collection \"folders\" must have hasMany set to false",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "folders",
+          "fields": [
+            {
+              "name": "parent",
+              "type": "relationship",
+              "relationTo": [
+                "folders"
+              ]
+            }
+          ],
+          "hierarchy": {
+            "parentFieldName": "parent"
+          }
+        }
+      ]
+    },
+    "error": {
+      "message": "Hierarchy parent field \"parent\" in collection \"folders\" must use relationTo: \"folders\"",
+      "name": "Error"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "blocks": [
+        {
+          "slug": "one",
+          "fields": [
+            {
+              "name": "a",
+              "type": "text"
+            },
+            {
+              "name": "a",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "A field with the name 'a' was found multiple times on the same level. Field names must be unique.",
+      "name": "DuplicateFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "globals": [
+        {
+          "slug": "menu",
+          "fields": [
+            {
+              "name": "a",
+              "type": "text"
+            },
+            {
+              "name": "a",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "A field with the name 'a' was found multiple times on the same level. Field names must be unique.",
+      "name": "DuplicateFieldName"
+    }
+  },
+  {
+    "config": {
+      "collections": [
+        {
+          "slug": "posts",
+          "fields": []
+        }
+      ],
+      "globals": [
+        {
+          "slug": "menu",
+          "fields": [
+            {
+              "type": "join",
+              "name": "others",
+              "collection": "posts",
+              "on": "author"
+            }
+          ]
+        }
+      ]
+    },
+    "error": {
+      "message": "Join fields cannot be added to arrays, blocks or globals.",
+      "name": "Error"
+    }
+  }
+]

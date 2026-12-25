@@ -1,5 +1,5 @@
 use cargohold::{
-    AfterChangeArgs, Collection, CollectionAdmin, Document, Error, Result, relationship, text,
+    AfterChangeArgs, Collection, CollectionAdmin, FindById, Id, LocalApi, relationship, text,
 };
 
 pub fn registrations() -> Collection {
@@ -10,21 +10,11 @@ pub fn registrations() -> Collection {
         .after_change(registrations_after_change)
 }
 
-// Not ported yet: trash/collections/Registrations/index.ts:29
-//
-// async ({ data, doc, req }) => {
-//   const postID = data?.post
-//
-//   if (postID) {
-//     await req.payload
-//       .findByID({ id: postID, collection: postsSlug, req, overrideAccess: true })
-//       .catch(() => null)
-//   }
-//
-//   return doc
-// }
-fn registrations_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "trash/collections/Registrations/index.ts:29",
-    ))
+async fn registrations_after_change(args: AfterChangeArgs) {
+    if let Some(id) = args.data.get("post").and_then(Id::from_value) {
+        let find = FindById::new("posts", id)
+            .req(&args.req)
+            .override_access(true);
+        args.req.cms.find_by_id(find).await.ok();
+    }
 }

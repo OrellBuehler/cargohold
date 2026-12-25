@@ -24,6 +24,7 @@ either pin projection for one of two values
 flate2 bindings to C libraries that are not compiled, ours uses miniz_oxide in Rust
 foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
 font-types marker traits for numbers read from fonts, maintained by Google Fonts
+form_urlencoded two text conversions of ASCII bytes, part of url
 futures-channel queue with raw list nodes between tasks, maintained by the Rust async team
 futures-core pin projection for streams and an internal waker cell
 futures-sink pin projection for two standard collections
@@ -42,12 +43,16 @@ hyper-util passes partly filled read buffers between hyper and Tokio, its proxy 
 icu_collections character sets read from checked tables, Unicode project, breaks lines of parser errors
 icu_locale_core cuts language tags at checked positions, Unicode project
 icu_locale_fallback one conversion of a checked table, Unicode project
+icu_normalizer cuts text at checked positions, Unicode project, used for domain names
 icu_provider shares loaded tables between owners, Unicode project
 icu_segmenter vector instructions of a line break model, Unicode project
+idna text conversions of checked ASCII bytes, domain names in email addresses, maintained by Servo
 indexmap converts slices with the same memory layout, keeps document keys in order
 inout pairs of input and output pointers with checked lengths, used by the RustCrypto ciphers
 itertools reads arrays that are filled item by item
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
+jiff time zones kept in a tagged pointer, tested with Miri, used for cron schedules
+jiff-core one conversion of checked bytes to text, part of jiff
 lazy_static one value set once behind a lock, used by sharded-slab
 libc declarations of the operating system calls that the standard library uses too
 lock_api guards of the parking_lot locks
@@ -55,6 +60,7 @@ log a static logger that is set once
 md-5 assembly for LoongArch, not compiled on our platforms
 memchr vector instructions for byte search, used by serde_json
 mio waits for sockets through the operating system, used by Tokio
+nom cuts input at checked positions, parses answers of mail servers
 nonmax numbers that are never the maximum, node numbers in oxc
 nu-ansi-term one call to the Windows console, not compiled elsewhere, colours in the log
 num-bigint division and subtraction with processor instructions, BigInt constants in oxc
@@ -113,10 +119,12 @@ tokio-util reads into partly filled buffers, used by tokio-postgres
 tracing pin projection and dropping a future inside its span, maintained by the Tokio project
 tracing-core shared log receiver with its own reference counting, maintained by the Tokio project
 tracing-subscriber casts between layers of the same receiver, maintained by the Tokio project
+try-lock a lock that never waits, used by hyper to ask for the next request
 unicode-bidi one conversion between types of the same layout, prepares Postgres passwords
 unicode-id-start table lookup at a position computed from the character
 unicode-ident one table lookup without a bounds check, runs at build time
 unicode-normalization characters from computed code points, prepares Postgres passwords
+url one text conversion of ASCII digits, maintained by Servo
 utf8_iter decodes UTF-8 after checking each byte, Unicode project
 utf_types number types for checked UTF-16 and UTF-8 units, Unicode project
 whoami name of the current system user, never called because the adapter always sets one
