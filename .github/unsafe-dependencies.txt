@@ -1,15 +1,21 @@
 aes processor instructions for AES, encrypts API keys
+allocator-api2 the standard library's allocator interface for stable Rust, used by oxc's arena
 async-trait only reads the keyword in signatures, runs at build time
 atomic-waker one waker in a cell behind an atomic state, used by hyper-util
 base64 vector instructions for encoding and decoding, used for the Postgres password exchange
 bitflags two marker traits behind an unused feature
 block-buffer hash input buffer with a tracked fill position, used by the RustCrypto hashes
+bytecount counts lines with whole machine words, prints parser errors
 byteorder views of number slices as bytes, reads and writes the Postgres protocol
 bytes shared byte buffers with their own reference counting, maintained by the Tokio project
+castaway compares types to pick a faster path, used by compact_str
 chacha20 vector instructions of the random number generator
 cmov compares secrets without branches, used by the RustCrypto hashes
+compact_str short strings kept inside the pointer, names in oxc
 const-oid one conversion of a checked byte slice, names of the RustCrypto hashes
+cow-utils replaces text without copying when nothing changes, prints parser errors
 cpufeatures asks the processor for its features
+either pin projection for one of two values
 foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
 futures-channel queue with raw list nodes between tasks, maintained by the Rust async team
 futures-core pin projection for streams and an internal waker cell
@@ -25,8 +31,14 @@ httparse vector instructions and a raw cursor for reading HTTP headers, fuzzed, 
 hybrid-array arrays filled item by item, used by the RustCrypto hashes
 hyper partly filled read buffers and header slots, the HTTP server used by most Rust web frameworks
 hyper-util passes partly filled read buffers between hyper and Tokio, its proxy code for macOS is not compiled
+icu_collections character sets read from checked tables, Unicode project, breaks lines of parser errors
+icu_locale_core cuts language tags at checked positions, Unicode project
+icu_locale_fallback one conversion of a checked table, Unicode project
+icu_provider shares loaded tables between owners, Unicode project
+icu_segmenter vector instructions of a line break model, Unicode project
 indexmap converts slices with the same memory layout, keeps document keys in order
 inout pairs of input and output pointers with checked lengths, used by the RustCrypto ciphers
+itertools reads arrays that are filled item by item
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
 libc declarations of the operating system calls that the standard library uses too
 lock_api guards of the parking_lot locks
@@ -34,29 +46,63 @@ log a static logger that is set once
 md-5 assembly for LoongArch, not compiled on our platforms
 memchr vector instructions for byte search, used by serde_json
 mio waits for sockets through the operating system, used by Tokio
+nonmax numbers that are never the maximum, node numbers in oxc
+num-bigint division and subtraction with processor instructions, BigInt constants in oxc
+num-traits one number conversion after a range check
 objc2-core-foundation macOS only, needed by whoami, never called
 objc2-system-configuration macOS only, needed by whoami, never called
+oxc_allocator the arena that holds a parsed file, port tool only
+oxc_ast views of syntax tree nodes that share a layout, port tool only
+oxc_ast_visit extends the lifetime of a node on the visitor's stack, port tool only
+oxc_data_structures stacks and text buffers without repeated bounds checks, port tool only
+oxc_diagnostics text that was checked when it was written, port tool only
+oxc_ecmascript one processor instruction for number conversion, port tool only
+oxc_estree writes the syntax tree as JSON, not called by us
+oxc_index checked number types used as list positions, port tool only
+oxc_parser reads source bytes with a raw cursor, tested on the JavaScript conformance suites, port tool only
+oxc_regular_expression extends the lifetime of a node on the visitor's stack, port tool only
+oxc_semantic several tables in one allocation, port tool only
+oxc_str strings inside the arena and a fast hash for names, port tool only
+oxc_syntax reads identifiers eight bytes at a time, port tool only
 parking_lot small locks, used by tokio-postgres
 parking_lot_core queue of waiting threads for parking_lot
 percent-encoding converts checked ASCII to text
+phf_shared views of number slices as bytes, runs at build time
 pin-project-lite macro for pin projection, checked by the compiler where it is used
 polyval processor instructions for the checksum of AES-GCM
+potential_utf byte slices with the same layout as strings, Unicode project
 proc-macro2 one move out of a value in the token parser, runs at build time
 rand a generator for each thread and number conversion, used for the Postgres password exchange
 scopeguard moves a value out of its guard once
+self_cell a value that borrows from its owner, tested with Miri, used by oxc
 serde converts buffers it filled with ASCII to text
 serde_core converts buffers it filled with ASCII to text
 serde_json converts checked bytes to text, the JSON values of documents
 sha2 processor instructions for SHA-2, used for the Postgres password exchange
+simdutf8 vector instructions that check UTF-8, used by oxc
 siphasher reads whole numbers from checked slices, the hash of the Postgres type table
 slab access to two different entries at once, used by futures-util
 smallvec short lists without an allocation, used by hyper and parking_lot
 socket2 socket options through the operating system, used by Tokio
+stable_deref_trait a marker trait
+static_assertions checks at build time
 syn a pointer cursor over parsed tokens, runs at build time
+synstructure only writes the keyword into generated code, runs at build time
+tinystr short checked ASCII strings, Unicode project
 tokio the async runtime, raw task and list pointers, tested with Miri and Loom
 tokio-util reads into partly filled buffers, used by tokio-postgres
 unicode-bidi one conversion between types of the same layout, prepares Postgres passwords
+unicode-id-start table lookup at a position computed from the character
 unicode-ident one table lookup without a bounds check, runs at build time
 unicode-normalization characters from computed code points, prepares Postgres passwords
+utf8_iter decodes UTF-8 after checking each byte, Unicode project
+utf_types number types for checked UTF-16 and UTF-8 units, Unicode project
 whoami name of the current system user, never called because the adapter always sets one
+writeable cuts a string at a position that was compared before, Unicode project
+yoke keeps borrowed data together with its owner, tested with Miri, Unicode project
+yoke-derive writes implementations for yoke, runs at build time
+zerotrie a lookup table with the same layout as its bytes, Unicode project
+zerovec number lists read from unaligned bytes, Unicode project
+zerovec-derive writes implementations for zerovec, runs at build time
 zmij writes floating point numbers into a fixed buffer, used by serde_json
+zmij_ecma prints numbers into a fixed buffer the way JavaScript does
