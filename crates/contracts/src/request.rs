@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page, Populate,
-    Result, Select, TransactionId, Value, macros::model, present,
+    Result, Select, TransactionId, Value,
+    db::{DbContext, ExecuteScript},
+    macros::model,
+    present,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +72,15 @@ impl Req {
 
     pub fn t_with(&self, key: &str, vars: &Document) -> String {
         self.i18n.t_with(key, vars)
+    }
+
+    pub async fn execute_script(&self, sql: impl Into<String>) -> Result<()> {
+        let ctx = DbContext {
+            transaction: self.transaction.clone(),
+            i18n: self.i18n.clone(),
+        };
+        let script = ExecuteScript::new(sql);
+        self.cms.db.execute_script(&ctx, script).await
     }
 
     pub async fn transaction<T, F>(&self, work: impl FnOnce(Self) -> F) -> Result<T>

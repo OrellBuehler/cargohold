@@ -1,16 +1,34 @@
 # collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold
+collections-rest/find-one.int.spec.ts > Local API - findOne > should apply field-level read access when overrideAccess is false
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return null when no document matches
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return only selected fields
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return the first document matching the where query in sort order
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return the latest draft when draft is true
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should return null instead of throwing when disableErrors is true
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should return the document when exactly one matches
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should throw when more than one document matches
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk delete
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk update
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk update with limit
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a bad query
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a bad relationship query
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a read restricted field query
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should return formatted errors for bulk deletes
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should return formatted errors for bulk updates
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should use the configured bulk delete strategy
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should allow querying by in
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should create
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should find
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should update
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should create
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should find
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should query - equals
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should query - like
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should update
+collections-rest/int.spec.ts > collections-rest > CRUD > can handle REST API requests with over 1mb of multipart/form-data
+collections-rest/int.spec.ts > collections-rest > CRUD > should accept supported numeric and relationship update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should accept valid array update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should accept valid blocks update shapes
 collections-rest/int.spec.ts > collections-rest > CRUD > should count
 collections-rest/int.spec.ts > collections-rest > CRUD > should create
 collections-rest/int.spec.ts > collections-rest > CRUD > should delete
@@ -18,7 +36,15 @@ collections-rest/int.spec.ts > collections-rest > CRUD > should find
 collections-rest/int.spec.ts > collections-rest > CRUD > should find where id
 collections-rest/int.spec.ts > collections-rest > CRUD > should find with pagination false
 collections-rest/int.spec.ts > collections-rest > CRUD > should include metadata
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid array update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid blocks update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid hooked polymorphic relationship object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid number object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid polymorphic relationship object draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid polymorphic relationship value types draft update shapes
+collections-rest/int.spec.ts > collections-rest > CRUD > should reject invalid relationship object draft update shapes
 collections-rest/int.spec.ts > collections-rest > CRUD > should return 400 when request body contains malformed JSON
+collections-rest/int.spec.ts > collections-rest > CRUD > should update existing
 collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom collection endpoints
 collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom root endpoints
 collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should parse a general API failure without inventing field errors
@@ -33,8 +59,53 @@ collections-rest/int.spec.ts > collections-rest > Querying > Operators > exists 
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > exists - true
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > in
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > in (relationships)
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > intersects > should not return a document with the point not intersecting a smaller polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > intersects > should return a document with the point intersecting the polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - cyrillic characters
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - cyrillic characters in multiple words
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - id should not crash
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - partial word match
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - !
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - "
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - #
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - $
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - %
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - &
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - (
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - )
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ) #2
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - *
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - +
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - + #2
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ,
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - -
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - .
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - /
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - :
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ;
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - <
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - >
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ?
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - @
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - [
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ]
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ^
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - _
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - {
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - |
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - }
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - } #2
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > like - special characters > like - special characters - ~
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should not return a point far away
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should omit maxDistance and not return a document because exceeds minDistance
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should omit maxDistance and return a document from minDistance
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should return a document near a point
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should sort find results by nearest distance
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > near > should use true geodetic meters at high latitudes
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_equals
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_in
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_in (relationships)
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > greater_than
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > greater_than_equal
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > less_than
@@ -49,15 +120,23 @@ collections-rest/int.spec.ts > collections-rest > Querying > Operators > text ma
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for contains
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for like
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for not_like
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > within > should not return a document with the point outside a smaller polygon
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > within > should return a document with the point inside the polygon
 collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by id
 collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by property value
 collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > should count query by property value
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > should query LIKE by ID
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > relationTo multi > nested by id
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > relationTo multi hasMany > nested by id
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > should query nested relationship - hasMany
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > should query relationships by not_equals
 collections-rest/int.spec.ts > collections-rest > should disable bulk delete for the collection with disableBulkDelete: true
 collections-rest/int.spec.ts > collections-rest > should disable bulk edit for the collection with disableBulkEdit: true
 collections-rest/int.spec.ts > collections-rest > should not mount auth endpoints for collection without auth
 collections-rest/int.spec.ts > collections-rest > should not mount upload endpoints for collection without auth
 endpoints/int.spec.ts > Endpoints > API > should call custom endpoint
 endpoints/int.spec.ts > Endpoints > API > should have i18n on req
+endpoints/int.spec.ts > Endpoints > Authentication > should not authenticate requests to endpoints with disableAuth
 endpoints/int.spec.ts > Endpoints > Collections > should GET a static endpoint
 endpoints/int.spec.ts > Endpoints > Collections > should GET an endpoint with a parameter
 endpoints/int.spec.ts > Endpoints > Collections > should POST an endpoint with data
@@ -68,3 +147,34 @@ endpoints/int.spec.ts > Endpoints > Open Graph image > should ignore description
 endpoints/int.spec.ts > Endpoints > Open Graph image > should render a description within the length limit intact
 endpoints/int.spec.ts > Endpoints > Root > should call custom OPTIONS endpoint with custom CORS headers
 endpoints/int.spec.ts > Endpoints > Root > should call custom root endpoint
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should have error data for ValidationError
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should return null with disableErrors: true on findByID not found
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on update with invalid data
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on validation error (duplicate unique field)
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep a document ID inside its own path segment
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep a verification token inside its own path segment
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep collection and global slugs inside their own path segment
+sdk/int.spec.ts > @payloadcms/sdk > should encode text IDs as one path segment
+sdk/int.spec.ts > @payloadcms/sdk > should execute access
+sdk/int.spec.ts > @payloadcms/sdk > should execute count with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute create
+sdk/int.spec.ts > @payloadcms/sdk > should execute delete (bulk) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute delete (by ID) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute docAccess
+sdk/int.spec.ts > @payloadcms/sdk > should execute docAccessGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with disableErrors: true
+sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute findGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute forgotPassword and resetPassword
+sdk/int.spec.ts > @payloadcms/sdk > should execute login
+sdk/int.spec.ts > @payloadcms/sdk > should execute logout
+sdk/int.spec.ts > @payloadcms/sdk > should execute logout with allSessions
+sdk/int.spec.ts > @payloadcms/sdk > should execute me
+sdk/int.spec.ts > @payloadcms/sdk > should execute refreshToken
+sdk/int.spec.ts > @payloadcms/sdk > should execute unlock
+sdk/int.spec.ts > @payloadcms/sdk > should execute update (bulk) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute update (by ID) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute updateGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute validate
+sdk/int.spec.ts > @payloadcms/sdk > should execute validate with several locales
+sdk/int.spec.ts > @payloadcms/sdk > should execute validateGlobal
