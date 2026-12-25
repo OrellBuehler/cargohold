@@ -12,5 +12,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-translations.workspace = true
