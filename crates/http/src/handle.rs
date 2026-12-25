@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    AfterErrorArgs, Api, Authenticate, Body, Cms, Document, Endpoint, Error, Origins, Req,
+    AfterErrorArgs, Api, Authenticate, Body, Cms, Document, Endpoint, Error, Locale, Origins, Req,
     RequestBody, RequestOptions, Response, Result, SanitizedCollection, Toggle, Value, json,
     json_response,
 };
@@ -9,13 +9,15 @@ use http::{
     HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri,
     header::{
         ACCESS_CONTROL_ALLOW_CREDENTIALS, ACCESS_CONTROL_ALLOW_HEADERS,
-        ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN, HOST, ORIGIN, SET_COOKIE,
+        ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN, HOST, ORIGIN,
     },
+    request::Parts,
 };
 
 use crate::{
-    body::{BODY_LIMIT, content_type},
-    collection::ENDPOINTS,
+    body::{BODY_LIMIT, content_type, parse_json, read_data},
+    collection, global,
+    language::request_language,
     query::parse_query,
     route,
 };
@@ -24,59 +26,97 @@ const ALLOWED_HEADERS: &str = "Origin, X-Requested-With, Content-Type, Accept, A
     Content-Encoding, x-apollo-tracing, X-Payload-HTTP-Method-Override";
 
 pub async fn handle(cms: &Cms, request: Request<Body>) -> Response {
-    let req = match request_from(cms, request).await {
-        Ok(req) => req,
-        Err(error) => {
-            let req = cms.request(RequestOptions::default());
-            return error_response(&req, None, error).await;
-        }
-    };
+    let (head, body) = request.into_parts();
     let mut collection = None;
-    match respond(&req, &mut collection).await {
+    let req = new_request(cms, head, body);
+    let result = match override_method(&req).await {
+        Ok(req) => respond(&req, &mut collection)
+            .await
+            .map_err(|error| (req, error)),
+        Err(error) => Err((req, error)),
+    };
+    match result {
         Ok(response) => response,
-        Err(error) => error_response(&req, collection, error).await,
+        Err((req, error)) => error_response(&req, collection, error).await,
     }
 }
 
-async fn request_from(cms: &Cms, request: Request<Body>) -> Result<Req> {
-    let (mut head, mut body) = request.into_parts();
-    let mut query = head.uri.query().unwrap_or_default().to_string();
-    let is_get = |name: &str| head.headers.get(name).is_some_and(|method| method == "GET");
-    if head.method == Method::POST
-        && (is_get("x-payload-http-method-override") || is_get("x-http-method-override"))
-    {
-        head.method = Method::GET;
-        match content_type(&head.headers) {
-            "application/x-www-form-urlencoded" => {
-                let form = std::mem::take(&mut body).collect(BODY_LIMIT).await?;
-                query = String::from_utf8_lossy(&form).into_owned();
-            }
-            "application/json" => {
-                return Err(Error::not_implemented("a GET request with a JSON body"));
-            }
-            _ => {}
-        }
-    }
-    let query = parse_query(&query);
-    let fallback_locale = ["fallbackLocale", "fallback-locale"]
-        .iter()
-        .find_map(|name| query.get(*name).cloned())
-        .and_then(|locale| serde_json::from_value(locale).ok());
+fn new_request(cms: &Cms, head: Parts, body: Body) -> Req {
+    let query = parse_query(head.uri.query().unwrap_or_default());
+    let language = request_language(&cms.config, &head.headers);
     let req = cms.request(RequestOptions::default()).with(|parts| {
         parts.api = Api::Rest;
         parts.method = head.method;
         parts.uri = absolute(head.uri, &head.headers);
         parts.headers = Arc::new(head.headers);
-        parts.query = Arc::new(query);
         parts.body = RequestBody::new(body);
+        parts.i18n = cms.config.i18n.language(&language);
+    });
+    with_query(&req, query)
+}
+
+fn with_query(req: &Req, query: Document) -> Req {
+    let locale = query.get("locale").map(|locale| match locale {
+        Value::Array(locales) => locales.first().unwrap_or(locale),
+        locale => locale,
+    });
+    let locale = locale
+        .and_then(Value::as_str)
+        .filter(|locale| !locale.is_empty())
+        .map(Locale::from)
+        .filter(|locale| match (&req.cms.config.localization, locale) {
+            (_, Locale::All) => true,
+            (Some(localization), Locale::Code(code)) => {
+                !localization.fallback || localization.locale(code).is_some()
+            }
+            (None, _) => false,
+        });
+    let fallback_locale = ["fallbackLocale", "fallback-locale"]
+        .iter()
+        .find_map(|name| query.get(*name).filter(|locale| **locale != "").cloned())
+        .and_then(|locale| serde_json::from_value(locale).ok());
+    let localization = req.cms.config.localization.as_ref();
+    let locale = locale.or_else(|| Some(localization?.default_locale.as_str().into()));
+    let req = req.with(|parts| {
+        parts.query = Arc::new(query);
         parts.locale = None;
         parts.fallback_locale = None;
     });
-    Ok(cms.request(RequestOptions {
-        req: Some(req),
+    req.cms.request(RequestOptions {
+        req: Some(req.clone()),
+        locale,
         fallback_locale,
         ..RequestOptions::default()
-    }))
+    })
+}
+
+async fn override_method(req: &Req) -> Result<Req> {
+    let is_get = |name: &str| req.headers.get(name).is_some_and(|method| method == "GET");
+    if req.method != Method::POST
+        || !is_get("x-payload-http-method-override") && !is_get("x-http-method-override")
+    {
+        return Ok(req.clone());
+    }
+    let req = req.with(|parts| parts.method = Method::GET);
+    match content_type(&req.headers) {
+        "application/x-www-form-urlencoded" => {
+            let form = req.body.take().collect(BODY_LIMIT).await?;
+            let form = String::from_utf8_lossy(&form);
+            let query = [req.uri.query().unwrap_or_default(), &form].join("&");
+            Ok(with_query(&req, parse_query(&query)))
+        }
+        "application/json" => {
+            let data = parse_json(&req.body.take().collect(BODY_LIMIT).await?)?;
+            let mut query = Document::clone(&req.query);
+            for name in ["locale", "fallbackLocale"] {
+                if let Some(value) = data.get(name).filter(|value| !value.is_null()) {
+                    query.insert(name.into(), value.clone());
+                }
+            }
+            Ok(with_query(&req, query).with(|parts| parts.data = Some(Arc::new(data))))
+        }
+        _ => Ok(req),
+    }
 }
 
 fn absolute(uri: Uri, headers: &HeaderMap) -> Uri {
@@ -120,10 +160,14 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
         match (current, global) {
             (Some(collection), _) => (
                 &collection.endpoints,
-                &ENDPOINTS,
+                &collection::ENDPOINTS,
                 &global_path[slug.len() + 1..],
             ),
-            (None, Some(global)) => (&global.endpoints, &[], &global_path[slug.len() + 1..]),
+            (None, Some(global)) => (
+                &global.endpoints,
+                &global::ENDPOINTS,
+                &global_path[slug.len() + 1..],
+            ),
             (None, None) => (&root, &[], global_path),
         };
     if endpoints.is_disabled() {
@@ -135,8 +179,14 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     }
 
     let path = if path.is_empty() { "/" } else { path };
+    let has_duplicate = current.is_none_or(|collection| !collection.disable_duplicate);
     let custom = endpoints.get().into_iter().flatten();
-    let Some((endpoint, mut params)) = route::find(custom.chain(builtin), &req.method, path) else {
+    let builtin = builtin
+        .iter()
+        .filter(|endpoint| has_duplicate || endpoint.path != collection::DUPLICATE);
+    let custom = route::find(custom, &req.method, path).map(|found| (found, false));
+    let found = custom.or_else(|| Some((route::find(builtin, &req.method, path)?, true)));
+    let Some(((endpoint, mut params), is_builtin)) = found else {
         if req.method == Method::OPTIONS {
             return with_cors(req, json_response(StatusCode::OK, &json!({}))?);
         }
@@ -151,6 +201,9 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     let mut req = req.with(|parts| parts.route_params = Arc::new(params));
     if !endpoint.disable_auth {
         req = authenticate(req).await?;
+    }
+    if is_builtin {
+        req = read_data(&req).await?;
     }
     let response = endpoint.handler.call(req.clone()).await?;
     with_cors(&req, response)
@@ -189,13 +242,9 @@ async fn authenticate(req: Req) -> Result<Req> {
 }
 
 fn with_cors(req: &Req, mut response: Response) -> Result<Response> {
-    let mut headers = req.response_headers.to_headers();
-    for (name, value) in response.headers() {
-        if name == SET_COOKIE {
-            headers.append(name, value.clone());
-        } else {
-            headers.insert(name, value.clone());
-        }
+    let headers = response.headers_mut();
+    for (name, value) in &req.response_headers.to_headers() {
+        headers.append(name, value.clone());
     }
     let cors = &req.cms.config.cors;
     let mut set = |name: HeaderName, value: HeaderValue| {
@@ -227,7 +276,6 @@ fn with_cors(req: &Req, mut response: Response) -> Result<Response> {
         }
         _ => {}
     }
-    *response.headers_mut() = headers;
     Ok(response)
 }
 
