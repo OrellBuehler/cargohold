@@ -1,0 +1,115 @@
+array-update/int.spec.ts > array-update > should assign fresh row IDs for localized arrays, groups and blocks on bulk update
+array-update/int.spec.ts > array-update > should assign fresh row IDs to each doc on bulk update when row IDs are reused
+array-update/int.spec.ts > array-update > should disregard existing array-based data while updating and NOT passing row ID
+array-update/int.spec.ts > array-update > should persist existing array-based data while updating and passing row ID
+array-update/int.spec.ts > array-update > should preserve existing row IDs of the matching doc during bulk update
+authorship/int.spec.ts > Authorship > should apply overrides from createCreatedByField / createUpdatedByField while preserving stamping
+authorship/int.spec.ts > Authorship > should clear updatedBy when null is explicitly passed even with a user present
+authorship/int.spec.ts > Authorship > should honor an explicit null updatedBy even when the stored value is already empty
+authorship/int.spec.ts > Authorship > should honor an explicit updatedBy on update via Local API
+authorship/int.spec.ts > Authorship > should honor an explicit updatedBy that matches the stored value (presence, not equality)
+authorship/int.spec.ts > Authorship > should ignore a client-provided createdBy (no spoofing) when overrideAccess is false
+authorship/int.spec.ts > Authorship > should ignore a client-provided null createdBy (no clearing) when overrideAccess is false
+authorship/int.spec.ts > Authorship > should ignore a client-provided updatedBy (no spoofing) when overrideAccess is false
+authorship/int.spec.ts > Authorship > should keep createdBy as an id reference when the reader lacks access to the related user
+authorship/int.spec.ts > Authorship > should leave updatedBy unchanged when updating without a user
+authorship/int.spec.ts > Authorship > should let an explicit value in data override the system user
+authorship/int.spec.ts > Authorship > should not change createdBy when explicitly provided on update (immutable via Local API)
+authorship/int.spec.ts > Authorship > should not change updatedBy when a user logs in
+authorship/int.spec.ts > Authorship > should not derive createdBy on a later write when the stored value is null (migrated/anonymous doc)
+authorship/int.spec.ts > Authorship > should populate createdBy when the reader has access to the related user
+authorship/int.spec.ts > Authorship > should set createdBy and updatedBy from req.user on create
+authorship/int.spec.ts > Authorship > should set createdBy on a global first draft save when a named group precedes it
+authorship/int.spec.ts > Authorship > should set updatedBy on update and leave createdBy unchanged
+authorship/int.spec.ts > Authorship > should stamp createdBy from the duplicating user on duplicate
+authorship/int.spec.ts > Authorship > should stamp only createdBy when updatedBy is disabled
+authorship/int.spec.ts > Authorship > should stamp only updatedBy when createdBy is disabled
+authorship/int.spec.ts > Authorship > should stamp updatedBy on every doc in a bulk update
+authorship/int.spec.ts > Authorship > should support polymorphic tracking across multiple auth collections
+authorship/int.spec.ts > Authorship > should track authorship on globals
+authorship/int.spec.ts > Authorship > should use a user-defined raw createdBy field as-is (no stamping or spoof protection)
+authorship/single-auth.int.spec.ts > Authorship - single auth collection > should let an explicit value in data override the system user
+authorship/single-auth.int.spec.ts > Authorship - single auth collection > should populate createdBy to the related user document when depth is requested
+authorship/single-auth.int.spec.ts > Authorship - single auth collection > should set updatedBy on update and leave createdBy unchanged
+authorship/single-auth.int.spec.ts > Authorship - single auth collection > should stamp and preserve createdBy on a global draft with defaults
+authorship/single-auth.int.spec.ts > Authorship - single auth collection > should store createdBy and updatedBy as polymorphic references on create
+field-paths/int.spec.ts > Field Paths > hooks > should pass correct field paths through field hooks
+fields-relationship/int.spec.ts > Relationship Fields > Versioned Relationship Field > should return the correct versioned relationship field via LocalAPI
+fields-relationship/int.spec.ts > Relationship Fields > Versioned Relationship Field > should return the correct versioned relationship field via REST
+fields-relationship/int.spec.ts > Relationship Fields > should allow elevated callers to set constrained relationship values
+fields-relationship/int.spec.ts > Relationship Fields > should validate constrained relationship values with read access
+validate/int.spec.ts > validate Local API > REST API > should deny REST validation when explicit validate access denies it
+validate/int.spec.ts > validate Local API > REST API > should merge by-ID validation data without persisting it
+validate/int.spec.ts > validate Local API > REST API > should not backfill API key metadata during REST validation
+validate/int.spec.ts > validate Local API > REST API > should not backfill API key metadata during REST validation with a trailing slash
+validate/int.spec.ts > validate Local API > REST API > should return 400 for invalid REST input
+validate/int.spec.ts > validate Local API > REST API > should return 404 for a nonexistent collection document
+validate/int.spec.ts > validate Local API > REST API > should return invalid collection create validation without creating a document
+validate/int.spec.ts > validate Local API > REST API > should validate global data without persisting it
+validate/int.spec.ts > validate Local API > collections > should accept null localized arrays and blocks when saving a secondary collection locale
+validate/int.spec.ts > validate Local API > collections > should apply required createdBy authorship during create validation
+validate/int.spec.ts > validate Local API > collections > should apply update access fallback constraints to stored collection validation
+validate/int.spec.ts > validate Local API > collections > should apply validation access to the latest collection draft before the main document
+validate/int.spec.ts > validate Local API > collections > should classify errors using data returned from collection hooks
+validate/int.spec.ts > validate Local API > collections > should exclude the stored document from configured uniqueness checks
+validate/int.spec.ts > validate Local API > collections > should let an explicit null user override an authenticated reused collection request
+validate/int.spec.ts > validate Local API > collections > should merge partial update data over the stored locale without persisting it
+validate/int.spec.ts > validate Local API > collections > should not add locale metadata to normal create validation errors
+validate/int.spec.ts > validate Local API > collections > should not add locale metadata to normal update validation errors
+validate/int.spec.ts > validate Local API > collections > should not duplicate a non-localized field error once per resolved locale
+validate/int.spec.ts > validate Local API > collections > should not fall back to an allowed main document when the latest draft is denied
+validate/int.spec.ts > validate Local API > collections > should not honor fallbackLocale when the checked locale has no value of its own
+validate/int.spec.ts > validate Local API > collections > should prefer explicit collection validate access over its update access fallback
+validate/int.spec.ts > validate Local API > collections > should prefer explicit field validate access over its update access fallback
+validate/int.spec.ts > validate Local API > collections > should preserve different messages for one non-localized path
+validate/int.spec.ts > validate Local API > collections > should preserve locale information for a stored localized field inside an omitted array
+validate/int.spec.ts > validate Local API > collections > should preserve locale information when an omitted array hook returns a nested localized error
+validate/int.spec.ts > validate Local API > collections > should preserve the locale when a non-localized field fails for one locale
+validate/int.spec.ts > validate Local API > collections > should prevent clearing both username and email during auth collection validation
+validate/int.spec.ts > validate Local API > collections > should reject a Where policy for collection create-candidate validation
+validate/int.spec.ts > validate Local API > collections > should reject a malformed point instead of restoring the stored collection value
+validate/int.spec.ts > validate Local API > collections > should reject an explicit null point instead of restoring the stored collection value
+validate/int.spec.ts > validate Local API > collections > should reject empty, unknown, and unavailable locale selectors
+validate/int.spec.ts > validate Local API > collections > should reject missing required runtime arguments
+validate/int.spec.ts > validate Local API > collections > should reject null localized rows when validating a secondary collection locale
+validate/int.spec.ts > validate Local API > collections > should report a compound unique index conflict with a trashed document
+validate/int.spec.ts > validate Local API > collections > should report a configured compound unique index conflict for a partial update
+validate/int.spec.ts > validate Local API > collections > should report a configured unique field conflict
+validate/int.spec.ts > validate Local API > collections > should report a localized unique field conflict
+validate/int.spec.ts > validate Local API > collections > should report a unique field conflict with a trashed document
+validate/int.spec.ts > validate Local API > collections > should require a username or email for auth collection create validation
+validate/int.spec.ts > validate Local API > collections > should restore the caller request operation after a collection hook throws
+validate/int.spec.ts > validate Local API > collections > should return a validation result instead of throwing when a collection hook throws a ValidationError
+validate/int.spec.ts > validate Local API > collections > should return a validation result when a collection field beforeValidate hook throws a ValidationError
+validate/int.spec.ts > validate Local API > collections > should return field errors for invalid create data without creating a document
+validate/int.spec.ts > validate Local API > collections > should use after-read values from a stored collection document
+validate/int.spec.ts > validate Local API > collections > should use the default locale when locale is omitted
+validate/int.spec.ts > validate Local API > collections > should use the published collection as the validation base unless draft is true
+validate/int.spec.ts > validate Local API > collections > should validate explicit locales and tag only the invalid locale
+validate/int.spec.ts > validate Local API > globals > should load a draft-only global only when draft validation is requested
+validate/int.spec.ts > validate Local API > globals > should not fall back to an allowed main global when the latest draft is denied
+validate/int.spec.ts > validate Local API > globals > should prefer explicit global validate access over its update access fallback
+validate/int.spec.ts > validate Local API > globals > should reject a Where policy that filters out the persisted main global
+validate/int.spec.ts > validate Local API > globals > should reject the newest global draft when only an older draft satisfies access
+validate/int.spec.ts > validate Local API > globals > should return errors for invalid partial global data without persisting it
+validate/int.spec.ts > validate Local API > globals > should use after-read values from a stored global document
+validate/int.spec.ts > validate Local API > globals > should use the default locale for global validation when locale is omitted
+validate/int.spec.ts > validate Local API > globals > should use the published global as the validation base unless draft is true
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection create when another locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection create with default draft settings when another locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish through REST with default draft settings
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all through the REST API
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all when a sibling changes after precheck
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all when a sibling uses a null localized fallback
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish with default draft settings when another locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish-all when a sibling locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should use the publication operation when filtering final validation locales
+validate/int.spec.ts > validate Local API > write safety > should reject a collection version restore before the document is written
+validate/int.spec.ts > validate Local API > write safety > should reject a create that reuses the validation request before a row is written
+validate/int.spec.ts > validate Local API > write safety > should reject a global update that reuses the validation request before data is written
+validate/int.spec.ts > validate Local API > write safety > should reject a global version restore before the global is written
+validate/int.spec.ts > validate Local API > write safety > should reject a login that reuses the validation request before login attempts are recorded
+validate/int.spec.ts > validate Local API > write safety > should reject a version save that reuses the validation request before a version is written
+validate/int.spec.ts > validate Local API > write safety > should reject auth writes that reuse the validation request
+validate/int.spec.ts > validate Local API > write safety > should reject document writes that reuse the validation request
+validate/int.spec.ts > validate Local API > write safety > should reject forgot password before the request interval reservation is written
