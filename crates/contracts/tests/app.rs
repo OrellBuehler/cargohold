@@ -5,12 +5,12 @@ use std::{
 };
 
 use cargohold_contracts::{
-    Access, AccessArgs, AdminConfig, BeforeChangeArgs, Block, Cms, CmsParts, Collection, Config,
-    DatabaseAdapter, Document, DocumentExt, Endpoint, Error, Find, Global, KvAdapter, LocaleConfig,
-    Localization, Memory, Operation, Operations, Req, RequestOptions, Response, Result,
-    SanitizedCollection, SanitizedConfig, SanitizedGlobal, User, ValidateArgs, Validity, array,
-    blocks, db, document, field, group, json, json_response, relationship, select, tabs, text,
-    unnamed_tab,
+    Access, AccessArgs, AdminConfig, BaseAccess, BeforeChangeArgs, Block, Cms, CmsParts,
+    Collection, CollectionAccess, Config, DatabaseAdapter, Document, DocumentExt, Endpoint, Error,
+    Find, Global, KvAdapter, LocaleConfig, Localization, Memory, Operation, Operations, Req,
+    RequestOptions, Response, Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, User,
+    ValidateArgs, Validity, array, blocks, db, document, field, group, json, json_response,
+    relationship, select, tabs, text, unnamed_tab,
 };
 use http::StatusCode;
 
@@ -91,6 +91,13 @@ async fn count(req: Req) -> Result<Response> {
 fn cms() -> Cms {
     let config = Config::new("secret", Memory)
         .admin(AdminConfig::new().user("users"))
+        .base_access(
+            BaseAccess::new().collections(
+                CollectionAccess::default()
+                    .admin(|_| true)
+                    .delete(|_| false),
+            ),
+        )
         .localization(Localization::new(
             ["en".into(), LocaleConfig::new("de", "Deutsch")],
             "en",
@@ -177,6 +184,10 @@ fn a_config_is_written_as_data() {
     assert!(config.get("secret").is_none());
     assert_eq!(config["routes"]["graphQLPlayground"], "/graphql-playground");
     assert_eq!(config["localization"]["locales"][1]["code"], "de");
+    assert_eq!(
+        config["baseAccess"],
+        json!({ "collections": { "admin": { "$function": true }, "delete": { "$function": true } } })
+    );
 
     let posts = &config["collections"][0];
     assert_eq!(posts["access"]["read"], json!({ "$function": true }));

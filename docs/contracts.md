@@ -10,6 +10,7 @@ How an app is written in Rust, and the finished config that comes out.
 
 - **Data:** collections, globals, blocks, localization, admin settings, and every field type of Payload: array, blocks, checkbox, code, collapsible, date, email, group, join, json, number, point, radio, relationship, richText, row, select, slug, tabs, text, textarea, ui, upload.
 - **Functions:** access rules, field access, validation, conditions, default values, filter options, endpoints, jobs, and the hooks below. Each takes one struct with all its arguments and owns it. It may be a plain function, an async function or a closure, and return a value or a `Result`. Hooks return the changed data, because documents are not shared mutable objects as in JavaScript.
+- **Base access:** access rules for all collections or all globals (`baseAccess`). They limit the rules of each collection and global further.
 - **Plugins:** functions from config to config, run in Payload's order.
 - **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's.
 

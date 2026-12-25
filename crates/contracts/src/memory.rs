@@ -152,10 +152,14 @@ impl MemoryDatabase {
             if !matches(filter, doc, locale)? {
                 continue;
             }
-            let id = doc.get("id").cloned();
+            let kept: Vec<_> = ["id", "updatedAt"]
+                .into_iter()
+                .filter(|key| *key == "id" || data.get(*key).is_some_and(Value::is_null))
+                .filter_map(|key| Some((key.to_owned(), doc.get(key)?.clone())))
+                .collect();
             merge(doc, data);
-            doc.extend(id.map(|id| ("id".to_owned(), id)));
-            if stamp && data.get("updatedAt").is_none_or(Value::is_null) {
+            doc.extend(kept);
+            if stamp && !data.contains_key("updatedAt") {
                 doc.insert("updatedAt".into(), now_iso().into());
             }
             changed.push(doc.clone());
@@ -565,6 +569,11 @@ impl Database for MemoryDatabase {
 
 fn merge(doc: &mut Document, data: &Document) {
     for (key, value) in data {
+        if let Some(step) = value.get("$inc").and_then(Value::as_i64) {
+            let number = doc.get(key).and_then(Value::as_i64).unwrap_or(0);
+            doc.insert(key.clone(), (number + step).into());
+            continue;
+        }
         match (doc.get_mut(key), value) {
             (Some(Value::Object(old)), Value::Object(new)) => merge(old, new),
             _ => {
@@ -870,6 +879,15 @@ mod tests {
             let update = UpdateOne::new("posts", document! { "group": { "b": 2 } }).id(2);
             let doc = db.update_one(&ctx, update).await.unwrap().unwrap();
             assert_eq!(doc["group"], json!({ "a": 1, "b": 2 }));
+
+            let data = document! { "updatedAt": "2020-01-01T00:00:00.000Z", "logins": 1 };
+            let update = UpdateOne::new("posts", data).id(2);
+            db.update_one(&ctx, update).await.unwrap();
+            let data = document! { "updatedAt": null, "logins": { "$inc": 1 } };
+            let update = UpdateOne::new("posts", data).id(2);
+            let doc = db.update_one(&ctx, update).await.unwrap().unwrap();
+            assert_eq!(doc["updatedAt"], "2020-01-01T00:00:00.000Z");
+            assert_eq!(doc["logins"], 2);
 
             let delete = DeleteMany::new("posts").filter(field("id").not_equals(2));
             db.delete_many(&ctx, delete).await.unwrap();
