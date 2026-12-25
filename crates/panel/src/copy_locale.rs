@@ -29,7 +29,11 @@ fn merge(config: &SanitizedConfig, fields: &[Field], from: &Document, to: &mut D
             merge(config, field.fields(), from, to);
             continue;
         };
-        let (Some(source), Some(target)) = (from.get(name), to.get_mut(name)) else {
+        let Some(source) = from.get(name) else {
+            continue;
+        };
+        let Some(target) = to.get_mut(name) else {
+            to.insert(name.into(), source.clone());
             continue;
         };
         let is_empty = matches!(field.kind, FieldKind::Blocks(_))
