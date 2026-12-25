@@ -6,6 +6,7 @@ use cargohold_contracts::{
     Value, db, execute_access,
 };
 use cargohold_fields::fill_empty_slugs;
+use cargohold_files::{FileOperation, Generate, generate, store_files, take_upload_data};
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::select_for;
 use cargohold_versions::{
@@ -19,8 +20,8 @@ use crate::{
     db_context,
     duplicate::{Source, duplicate_source},
     read::{ReadOptions, with_collection},
-    reject_uploads,
     validate::{Stored, check_all_locales},
+    with_file,
 };
 
 fn status_for_all(req: &Req, collection: &Collection, args: &Create) -> Option<&'static str> {
@@ -33,6 +34,12 @@ fn status_for_all(req: &Req, collection: &Collection, args: &Create) -> Option<&
 
 pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -> Result<Document> {
     let override_access = args.override_access;
+    let req = with_file(&req, args.file.as_ref());
+    let external = if collection.upload.is_enabled() && !override_access {
+        take_upload_data(&mut args.data, args.file.as_ref(), true)?
+    } else {
+        None
+    };
     let status = status_for_all(&req, &collection, &args);
     let intent = StatusIntent::set(&mut args.data, status);
     ensure_username_or_email(&req, &collection, &args.data, None)?;
@@ -44,7 +51,7 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         args,
     )
     .await?;
-    reject_uploads(&collection)?;
+    let req = with_file(&req, args.file.as_ref());
     let status = status_for_all(&req, &collection, &args);
     let status = StatusIntent::reconcile(intent, &mut args.data, status);
     let is_draft = args.draft && has_drafts(&collection);
@@ -67,6 +74,26 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         execute_access(collection.access.create.as_ref(), access_args, false).await?;
     }
 
+    let operation = match &args.duplicate_from_id {
+        Some(_) => FileOperation::Duplicate,
+        None => FileOperation::Create,
+    };
+    let upload = collection.upload.get();
+    let generated = generate(Generate {
+        req: &req,
+        collection: &collection,
+        operation,
+        data: args.data,
+        stored: &source.doc,
+        external,
+        is_draft,
+        overwrite_existing_files: args.overwrite_existing_files,
+        requires_file: !is_draft
+            && upload.is_some_and(|upload| upload.files_required_on_create != Some(false)),
+    })
+    .await?;
+    let req = generated.req;
+
     let source_with_locales = Arc::new(source.with_locales);
     let change = Change {
         req: req.clone(),
@@ -85,7 +112,7 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         mut with_locales,
         status: changed,
         ..
-    } = change.before(args.data).await?;
+    } = change.before(generated.data).await?;
     let copied = source_with_locales.get("_status");
     let copied = copied.filter(|status| status.is_object());
     if status.is_some() && !changed.applies_to_all && changed.is_allowed && !changed.is_given {
@@ -109,6 +136,7 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         .await?;
     }
 
+    store_files(&req, &collection, generated.files).await?;
     let doc = if collection.auth.is_enabled() {
         register(&req, &collection, with_locales).await?
     } else {

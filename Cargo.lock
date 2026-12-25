@@ -161,6 +161,7 @@ dependencies = [
  "cargohold-auth",
  "cargohold-contracts",
  "cargohold-db-postgres",
+ "cargohold-files",
  "cargohold-hooks",
  "cargohold-http",
  "cargohold-js",
@@ -182,6 +183,7 @@ dependencies = [
  "cargohold-auth",
  "cargohold-contracts",
  "cargohold-fields",
+ "cargohold-files",
  "cargohold-ops-write",
  "cargohold-translations",
  "cargohold-versions",
@@ -277,6 +279,31 @@ dependencies = [
 [[package]]
 name = "cargohold-files"
 version = "0.0.0"
+dependencies = [
+ "bytes",
+ "cargohold",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-hooks",
+ "cargohold-query",
+ "cargohold-versions",
+ "futures-core",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "miniz_oxide 0.8.9",
+ "percent-encoding",
+ "rustls",
+ "rustls-graviola",
+ "serde_json",
+ "tokio",
+ "tokio-postgres",
+ "tokio-rustls",
+ "tracing",
+ "url",
+ "webpki-roots",
+]
 
 [[package]]
 name = "cargohold-graphql"
@@ -390,7 +417,9 @@ dependencies = [
  "cargohold-auth",
  "cargohold-contracts",
  "cargohold-fields",
+ "cargohold-files",
  "cargohold-hooks",
+ "cargohold-http",
  "cargohold-query",
  "cargohold-versions",
  "http",
@@ -510,6 +539,8 @@ name = "cargohold-testapps"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
+ "bytes",
  "cargohold",
  "cargohold-fields",
  "cargohold-replay",

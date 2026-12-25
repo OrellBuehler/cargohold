@@ -76,9 +76,7 @@ fn run() -> Result<ExitCode> {
             "--definition" => options.is_definition = true,
             "--replay" => options.recordings = Some(value()?.into()),
             "--port" => options.port = value()?.parse()?,
-            "--dir" => {
-                value()?;
-            }
+            "--dir" => env::set_current_dir(value()?)?,
             "--config" => options.print_config = true,
             "--stop-with-stdin" => options.stop_with_stdin = true,
             name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
