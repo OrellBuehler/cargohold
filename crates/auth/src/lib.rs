@@ -30,8 +30,8 @@ use cargohold_contracts::{
 use cargohold_hooks::reject_write_in_validation;
 
 pub use base_access::{
-    can_access_admin, collection_access, global_access, read_collection_versions,
-    read_global_versions,
+    can_access_admin, collection_access, global_access, read_collection_version,
+    read_collection_versions, read_global_versions,
 };
 pub use cookies::{expired_cookie, token_cookie};
 pub use endpoints::{endpoints, root_endpoints};

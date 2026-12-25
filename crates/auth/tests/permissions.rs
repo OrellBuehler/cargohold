@@ -10,7 +10,7 @@ use cargohold::{
     DocumentPermission, FieldAccessArgs, Global, GlobalPermission, LocalApi, Memory, Permission,
     User, Value, array, blocks, document, field, group, json, start, text,
 };
-use cargohold_auth::can_access_admin;
+use cargohold_auth::{can_access_admin, read_collection_version};
 
 fn run<F: Future<Output = ()>>(config: Config, test: impl FnOnce(Cms) -> F) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -284,6 +284,26 @@ fn base_access_comes_first() {
                 { "version.status": { "equals": "published" } },
             ] })
         );
+    });
+}
+
+#[test]
+fn one_version_is_read_with_the_id_of_its_document() {
+    let read = |args: AccessArgs| args.id == Some(7.into());
+    let posts = with_access(plain("posts").read_access(read));
+    let mut config = config().collection(posts);
+    let base = &mut config.settings.base_access.collections;
+    *base = std::mem::take(base).read_versions(|args: AccessArgs| args.id == Some(8.into()));
+    run(config, async |cms| {
+        let posts = cms.collection("posts").unwrap().clone();
+        for (version, parent, is_allowed) in [(8, 7, true), (7, 7, false), (8, 8, false)] {
+            let args = AccessArgs {
+                id: Some(version.into()),
+                ..AccessArgs::new(&cms.request(Default::default()), "posts")
+            };
+            let access = read_collection_version(&posts, args, Some(parent.into()));
+            assert_eq!(!access.await.unwrap().is_denied(), is_allowed);
+        }
     });
 }
 
