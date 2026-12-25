@@ -141,6 +141,7 @@ async fn create(req: Req) -> Result<Response> {
     ];
     let args = Create {
         data: body(&req),
+        file: req.file.as_deref().cloned(),
         ..pick(&req.query, &names, target(&req)?)?
     };
     let doc = req.cms.operations.write.create(req.clone(), args).await?;
@@ -381,6 +382,7 @@ async fn update(req: Req) -> Result<Response> {
     ];
     let args = Update {
         data: body(&req),
+        file: req.file.as_deref().cloned(),
         ..pick(&req.query, &names, fixed)?
     };
     let result = req.cms.operations.write.update(req.clone(), args).await?;
@@ -407,6 +409,7 @@ async fn update_by_id(req: Req) -> Result<Response> {
     ];
     let args = UpdateById {
         data: body(&req),
+        file: req.file.as_deref().cloned(),
         ..pick(&req.query, &names, fixed)?
     };
     let write = &req.cms.operations.write;
