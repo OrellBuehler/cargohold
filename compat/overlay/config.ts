@@ -62,6 +62,8 @@ const entries = (value: any, parents: any[]) =>
       .filter(([, item]) => item !== undefined),
   )
 
+const isShown = ({ admin, name }: any) => name !== '_components' || Object.values(admin.components).some(Boolean)
+
 const describeEditors = (config: any) => {
   const editors: Record<string, unknown> = {}
   const walk = (fields: any[] = [], path: string, depth = 0) => {
@@ -88,7 +90,7 @@ const describeEditors = (config: any) => {
       const own = feature.generateSchemaMap?.({ config, i18n: {}, props, schemaMap: new Map(), schemaPath: '' })
       return [...(own ?? [])]
         .filter(([, schema]: any) => 'fields' in schema)
-        .map(([name, schema]: any) => [`${feature.key}.${name}`, schema.fields])
+        .map(([name, schema]: any) => [`${feature.key}.${name}`, schema.fields.filter(isShown)])
     })
     editors[path] = toData(
       {

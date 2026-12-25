@@ -1,0 +1,149 @@
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > allows safe URLs and includes fields hash
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > blocks disallowed protocols in autolink
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > blocks disallowed protocols in link
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > properly encodes special characters in href
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h2
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h3
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h4
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h5
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h6
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > rejects arbitrary tag names and defaults to h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > allows safe https URLs
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > blocks data: protocol in link
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > blocks javascript: protocol in autolink
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > escapes HTML entities in href attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > preserves query params with proper encoding
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > allows valid list tag: ol
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > allows valid list tag: ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > rejects arbitrary tag names and defaults to ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > validates listType against allowlist
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid 8-char hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid named color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid rgb() color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > ignores non-numeric colSpan and rowSpan values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > rejects invalid backgroundColor values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > renders th for header cells with correct attributes
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > escapes HTML entities in bold text
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > escapes script tags in text content
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > preserves normal text with formatting
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > properly encodes ampersands
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > escapes HTML in alt attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > escapes HTML in image URL
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > escapes HTML in non-image filename
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > renders normal image with correct attributes
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h2
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h3
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h4
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h5
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h6
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > rejects arbitrary tag names and defaults to h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > allows safe https URLs
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > blocks data: protocol in link
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > blocks javascript: protocol in autolink
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > escapes HTML entities in href attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > preserves query params with proper encoding
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > allows valid list tag: ol
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > allows valid list tag: ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > rejects arbitrary tag names and defaults to ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > validates listType against allowlist
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid 8-char hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid named color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid rgb() color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > ignores non-numeric colSpan and rowSpan values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > rejects invalid backgroundColor values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > renders th for header cells with correct attributes
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > escapes HTML entities in bold text
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > escapes script tags in text content
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > preserves normal text with formatting
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > properly encodes ampersands
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > escapes HTML in alt attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > escapes HTML in image URL
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > escapes HTML in non-image filename
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > renders normal image with correct attributes
+lexical/lexical.int.spec.ts > Lexical > Hooks > ensure hook within number field within lexical block runs
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Admin version diff) > should escape stored malformed values in number list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Async) > should escape stored malformed values in check list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Async) > should escape stored malformed values in number list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Sync) > should escape stored malformed values in check list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Sync) > should escape stored malformed values in number list items
+lexical/lexical.int.spec.ts > Lexical > Localization > ensure localized lexical field is different across locales
+lexical/lexical.int.spec.ts > Lexical > Localization > ensure localized text field within blocks field within unlocalized lexical field is different across locales
+lexical/lexical.int.spec.ts > Lexical > Node version > should accept existing rich text that still contains version
+lexical/lexical.int.spec.ts > Lexical > Node version > should accept rich text without version
+lexical/lexical.int.spec.ts > Lexical > Node version > should ignore the version of a node when loading it
+lexical/lexical.int.spec.ts > Lexical > Node version > should include the node version in the validation schema
+lexical/lexical.int.spec.ts > Lexical > Node version > should not include version in the CLI and MCP input schema
+lexical/lexical.int.spec.ts > Lexical > Node version > should reject unknown properties on rich text nodes
+lexical/lexical.int.spec.ts > Lexical > Node version > should still reject unknown properties inside block fields
+lexical/lexical.int.spec.ts > Lexical > Node version > should use discovery by default
+lexical/lexical.int.spec.ts > Lexical > UploadHTMLConverter — picture/source path > escapes HTML in source srcset and type attributes
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should correctly populate polymorphic hasMany relationships in blocks with depth=0
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should correctly populate polymorphic hasMany relationships in blocks with depth=1
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should not populate relationship nodes inside of a sub-editor from a blocks node with 0 depth
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should not populate relationships in blocks if depth is 0
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should populate relationship nodes inside of a sub-editor from a blocks node with 1 depth
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should populate relationship nodes inside of a sub-editor from a blocks node with depth 2
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should populate relationships in blocks with depth=1
+lexical/lexical.int.spec.ts > Lexical > basic > should add the frontend URL to internal links in GraphQL
+lexical/lexical.int.spec.ts > Lexical > basic > should allow querying on lexical content
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText collection restrictions for relationship nodes referencing text-fields
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText collection restrictions for upload nodes referencing uploads2
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText collection restrictions for upload nodes referencing users
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText3 collection restrictions for upload nodes referencing uploads
+lexical/lexical.int.spec.ts > Lexical > basic > should not save the frontend URL of internal links
+lexical/lexical.int.spec.ts > Lexical > basic > should not save the frontend URL of internal links when creating a document
+lexical/lexical.int.spec.ts > Lexical > basic > should populate relationship node
+lexical/lexical.int.spec.ts > Lexical > basic > should populate respect depth parameter and populate link node relationship
+lexical/lexical.int.spec.ts > Lexical > basic > should reject a REST update with a nonnumeric list item value
+lexical/lexical.int.spec.ts > Lexical > basic > should reject heading tags that are not enabled
+lexical/lexical.int.spec.ts > Lexical > basic > should reject list tags that are not supported
+lexical/lexical.int.spec.ts > Lexical > basic > should render populated internal links with their frontend URL
+lexical/lexical.int.spec.ts > Lexical > basic > should respect GraphQL rich text depth parameter and populate upload node
+lexical/lexical.int.spec.ts > Lexical > ensure link nodes convert to markdown
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should apply explicit clears without restoring stale descendant fields
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should preserve omitted group fields while replacing returned child values
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should preserve omitted row fields by ID without retaining removed JSON keys or rows
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should replace returned object and array field values as a whole
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL:
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: #section
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: ../parent/path
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: ./relative/path
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: /path/to/page
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: example.com
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: http://example.com
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: https://example.com/page
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: mailto:user@example.com
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: tel:+1234567890
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: JAVASCRIPT:void(0)
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: JavaScript:alert(document.cookie)
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: blob:http://example.com/uuid
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: data:text/html,<script>alert(1)</script>
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: javascript:alert(1)
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: vbscript:MsgBox("test")
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > trims whitespace
+lexical/lexical.int.spec.ts > Lexical > should encode parentheses in markdown link URLs
+lexical/lexical.int.spec.ts > Lexical > upload markdown: Lexical → Markdown (export) > exported markdown contains upload placeholder in seeded doc
+lexical/lexical.int.spec.ts > Lexical > upload markdown: Lexical → Markdown (export) > exports upload node to markdown placeholder when unpopulated
+live-preview/int.spec.ts > Collections - Live Preview > handles `postMessage`
+live-preview/int.spec.ts > Collections - Live Preview > should pass the frontendURL of the document to the preview functions
+live-preview/int.spec.ts > Collections - Live Preview > — arrays - can clear all rows
+live-preview/int.spec.ts > Collections - Live Preview > — blocks - adds, reorders, and removes blocks
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - can clear relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates localized relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates monomorphic has many relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates monomorphic has one relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates polymorphic has many relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates polymorphic has one relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within Lexical rich text editor
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within Localized Lexical rich text editor
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within arrays
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within tabs
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - re-populates externally updated relationships
+live-preview/int.spec.ts > Collections - Live Preview > — strings - merges data
+live-preview/int.spec.ts > Collections - Live Preview > — strings - merges localized data
+live-preview/int.spec.ts > Collections - Live Preview > — uploads - adds and removes media
+live-preview/int.spec.ts > Collections - Live Preview > — uploads - populates within Lexical rich text editor
