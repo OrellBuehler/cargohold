@@ -13,7 +13,8 @@ Runs background jobs and schedules, sends email and keeps key-value data.
 ## State
 
 - **There:** the job queue with tasks, workflows, retries, concurrency keys, cancelling, leases, schedules, crons and its two endpoints, scheduled publishing, email by SMTP, Resend and to the log, the key-value store in the database, on Redis and in memory, and for query presets the check that nobody locks themselves out. `start` in `crates/cargohold` connects all of it, with the same defaults as Payload: the key-value store in the database, and email that is only logged.
-- **Missing:** the commands `jobs:run` and `jobs:handle-schedules`, which belong to the command line in [App definition](app-definition.md), and the panel functions that schedule a publish and list what is scheduled, which belong to [Panel, server side](panel-server.md). `compat/pass/jobs-and-services.txt` lists what passes.
+- **Missing:** the commands `jobs:run` and `jobs:handle-schedules`, which belong to the command line in [App definition](app-definition.md). The panel's functions that schedule a publish and list what is scheduled are in [Panel, server side](panel-server.md).
+- `compat/pass/jobs-and-services.txt` lists what passes.
 
 ### Jobs
 
@@ -55,6 +56,11 @@ They change the running config, count database calls or never reach the server. 
 | `kv`, in memory and on Redis | `values_are_kept_in_memory`, `values_are_kept_on_redis` and, with `REDIS_URL` set, `values_are_kept_on_a_real_redis` in `kv.rs` |
 | `kv` and `query-presets`, no authorship fields in the internal collections | `bun compat/run.ts config` compares the fields of both collections |
 | `email-nodemailer`, `overrideRecipientAddress` (2) | `smtp_redirects_every_recipient` in `email.rs` |
+
+Browser tests, on Postgres with `bun packages/panel/e2e.ts --server cargohold query-presets queues`:
+
+- 24 of 25 tests of `query-presets` pass. "should display multiple relationship values in query preset modal" runs out of time at the same line with Cargohold and with real Payload on Postgres.
+- Both tests of `queues` are skipped, because they check how Next.js loads the files of handlers.
 
 ## Work, in this order
 
