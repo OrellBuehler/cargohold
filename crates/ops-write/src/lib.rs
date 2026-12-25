@@ -97,7 +97,7 @@ async fn in_transaction<T, F: Future<Output = Result<T>>>(
     work: impl FnOnce(Req) -> F,
 ) -> Result<T> {
     if is_disabled {
-        return work(req).await;
+        return req.without_transaction(work).await;
     }
     req.transaction(work).await
 }
