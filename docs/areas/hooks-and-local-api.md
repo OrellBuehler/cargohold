@@ -22,6 +22,7 @@ Different from Payload, on purpose:
 - The loader never gives a document that it fetched for one user to another user of the same request.
 - Related documents are filled in after all field hooks of the document. Payload starts earlier, so there a slow hook may or may not see them.
 - A rich text field without an editor is stored as it is. Payload refuses to start.
+- A point whose two numbers are cleared is stored as empty. Payload on Postgres answers with an error, so a point can never be removed there.
 
 As in Payload, easy to miss:
 

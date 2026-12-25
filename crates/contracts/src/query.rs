@@ -573,8 +573,8 @@ pub struct DistinctPage {
     pub values: Vec<Document>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct PageInfo {
     pub has_next_page: bool,
     pub has_prev_page: bool,

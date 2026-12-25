@@ -3,7 +3,7 @@ use std::sync::Arc;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
 
-use crate::{Document, SyncFunction, Value};
+use crate::{Document, Element, SyncFunction, Value};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -99,8 +99,14 @@ pub enum Label {
     Text(String),
     Languages(IndexMap<String, String>),
     Function(SyncFunction<I18n, String>),
+    #[serde(serialize_with = "function")]
+    Element(Box<Element>),
     #[serde(serialize_with = "disabled")]
     Hidden,
+}
+
+fn function<S: Serializer>(_: &Element, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_map([("$function", true)])
 }
 
 fn disabled<S: Serializer>(serializer: S) -> Result<S::Ok, S::Error> {
@@ -132,7 +138,7 @@ impl Label {
                 .or_else(|| labels.values().next())
                 .cloned(),
             Self::Function(function) => Some(function.call(i18n.clone())),
-            Self::Hidden => None,
+            Self::Element(_) | Self::Hidden => None,
         }
     }
 }
@@ -146,6 +152,12 @@ impl Default for Label {
 impl From<&str> for Label {
     fn from(text: &str) -> Self {
         Self::Text(text.into())
+    }
+}
+
+impl From<Element> for Label {
+    fn from(element: Element) -> Self {
+        Self::Element(Box::new(element))
     }
 }
 

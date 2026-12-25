@@ -328,12 +328,15 @@ impl Walk<'_> {
                         value => Some(value.clone()),
                     };
                     match value?.as_array()?.as_slice() {
-                        [x, y, ..] => Some([coordinate(x)?, coordinate(y)?]),
+                        [Value::Null, Value::Null] => Some(Value::Null),
+                        [x, y, ..] => {
+                            let coordinates = [coordinate(x)?, coordinate(y)?];
+                            Some(json!({ "type": "Point", "coordinates": coordinates }))
+                        }
                         _ => None,
                     }
                 });
-                if let Some(coordinates) = point {
-                    let point = json!({ "type": "Point", "coordinates": coordinates });
+                if let Some(point) = point {
                     level.data.set(name, point);
                 }
             }
