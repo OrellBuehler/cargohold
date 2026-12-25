@@ -1,0 +1,490 @@
+_community/e2e.spec.ts > Community > example test
+_community/e2e.spec.ts > Community > should keep the Welcome delete control inside the compact widget while editing
+_community/e2e.spec.ts > Community > should show the built-in dashboard widgets before optional widgets
+field-paths/e2e.spec.ts > Field Paths > can load document view
+field-paths/e2e.spec.ts > Field Paths > can load versions diff view
+fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should search using word boundaries within the relationship field
+fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should search within the relationship field
+fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show Untitled ID on restricted relation in list view
+fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show untitled ID on restricted relation
+fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show useAsTitle on relation
+fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > x in list view
+fields-relationship/e2e.spec.ts > Relationship Field > externally update relationship field > has many, many collections
+fields-relationship/e2e.spec.ts > Relationship Field > externally update relationship field > has many, one collection
+fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should allow usage of siblingData in `filterOptions`
+fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should show a relationship when `filterOptions` returns true
+fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=false relationship field - is in with multiple values
+fields-relationship/e2e.spec.ts > Relationship Field > should allow docs with same ID but different collections to be selectable
+fields-relationship/e2e.spec.ts > Relationship Field > should allow filtering by polymorphic relationships with version drafts enabled
+fields-relationship/e2e.spec.ts > Relationship Field > should open document drawer and append newly created docs onto the parent field
+fields-relationship/e2e.spec.ts > Relationship Field > should open document from drawer by clicking on ID Label
+fields-relationship/e2e.spec.ts > Relationship Field > should show draft-only title for related doc in list view cell
+fields-relationship/e2e.spec.ts > Relationship Field > should translate localized labels for create document drawer togglers
+fields-relationship/e2e.spec.ts > Relationship Field > should update relationship from drawer without enabling save in main doc
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should copy a nested array field and paste into a sibling nested array field
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should copy a nested array row and paste into a sibling nested array row
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should copy an array field and paste into a row with the same schema
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should copy an array row and paste into a field with the same schema
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should copy and paste array fields
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should copy and paste array rows
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should correctly paste a row with nested arrays into a row with no children
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should disable paste on a nested array row when the clipboard is empty
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should disable paste when the clipboard is empty
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should enable paste after copying a compatible field
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should generate unique array IDs when pasting arrays across documents
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should paste a copied row below the target row without replacing it
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should prevent copying an empty array field
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should prevent pasting into array field with different schema
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should prevent pasting into readonly array field
+fields/collections/Array/e2e.spec.ts > Array > copy paste > should replace the rows of a nested array field with those of its paste counterpart
+fields/collections/Array/e2e.spec.ts > Array > ensure functions passed to array field labels property are respected
+fields/collections/Array/e2e.spec.ts > Array > row manipulation > should add rows
+fields/collections/Array/e2e.spec.ts > Array > row manipulation > should duplicate rows
+fields/collections/Array/e2e.spec.ts > Array > row manipulation > should duplicate rows with nested arrays
+fields/collections/Array/e2e.spec.ts > Array > row manipulation > should remove rows
+fields/collections/Array/e2e.spec.ts > Array > should be readOnly
+fields/collections/Array/e2e.spec.ts > Array > should bypass min rows validation when no rows present and field is not required
+fields/collections/Array/e2e.spec.ts > Array > should externally update array rows and render custom fields
+fields/collections/Array/e2e.spec.ts > Array > should fail min rows validation when rows are present
+fields/collections/Array/e2e.spec.ts > Array > should initialize array rows with collapsed state
+fields/collections/Array/e2e.spec.ts > Array > should not collapse array rows on input change
+fields/collections/Array/e2e.spec.ts > Array > should render RowLabel using a component
+fields/collections/Array/e2e.spec.ts > Array > should render custom RowLabel after duplicating array item
+fields/collections/Array/e2e.spec.ts > Array > should render default array field within custom component
+fields/collections/Array/e2e.spec.ts > Array > should return empty array from getDataByPath for array fields without rows
+fields/collections/Array/e2e.spec.ts > Array > should show singular label for array rows
+fields/collections/Array/e2e.spec.ts > Array > sortable arrays > should have disabled admin sorting
+fields/collections/Array/e2e.spec.ts > Array > sortable arrays > the drag handle should be hidden
+fields/collections/Blocks/e2e.spec.ts > Block fields > block groups > should render group labels
+fields/collections/Blocks/e2e.spec.ts > Block fields > block groups > should render localized group labels
+fields/collections/Blocks/e2e.spec.ts > Block fields > block images > should display admin.images.thumbnail in blocks drawer
+fields/collections/Blocks/e2e.spec.ts > Block fields > block images > should display imageURL as thumbnail fallback in blocks drawer
+fields/collections/Blocks/e2e.spec.ts > Block fields > blockNames > should not show blockName field when it's disabled
+fields/collections/Blocks/e2e.spec.ts > Block fields > blockNames > should show blockName field
+fields/collections/Blocks/e2e.spec.ts > Block fields > conditional blocks > ensure dynamic filterOptions are respected
+fields/collections/Blocks/e2e.spec.ts > Block fields > conditional blocks > ensure static filterOptions are respected
+fields/collections/Blocks/e2e.spec.ts > Block fields > conditional blocks > should keep the block type when a referenced blocks field in a group becomes visible
+fields/collections/Blocks/e2e.spec.ts > Block fields > conditional blocks > should retain a default inline block type when a top-level condition becomes true
+fields/collections/Blocks/e2e.spec.ts > Block fields > conditional blocks > should retain block type when a block condition becomes true within a block reference
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should copy a block field and paste into a row with the same schema
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should copy a block row and paste into a field with the same schema
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should copy a nested block field and paste into a sibling nested block field
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should copy a nested block row and paste into a sibling nested block row
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should copy and paste block fields
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should copy and paste block rows
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should correctly paste a row with nested blocks into a row with no children
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should disable paste on a nested block row when the clipboard is empty
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should disable paste when the clipboard is empty
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should enable paste after copying a compatible field
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should generate unique block IDs when pasting blocks across documents
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should paste a copied row below the target row without replacing it
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should prevent copying an empty block field
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should prevent pasting into block field with different schema
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should prevent pasting into readonly block field
+fields/collections/Blocks/e2e.spec.ts > Block fields > copy paste > should replace the rows of a nested block field with those of its paste counterpart
+fields/collections/Blocks/e2e.spec.ts > Block fields > ensure functions passed to blocks field labels property are respected
+fields/collections/Blocks/e2e.spec.ts > Block fields > row manipulation > moving rows should immediately move custom row labels
+fields/collections/Blocks/e2e.spec.ts > Block fields > row manipulation > react hooks > should add 2 new block rows
+fields/collections/Blocks/e2e.spec.ts > Block fields > should add different blocks with similar field configs
+fields/collections/Blocks/e2e.spec.ts > Block fields > should bypass min rows validation when no rows present and field is not required
+fields/collections/Blocks/e2e.spec.ts > Block fields > should duplicate block
+fields/collections/Blocks/e2e.spec.ts > Block fields > should fail min rows validation when rows are present
+fields/collections/Blocks/e2e.spec.ts > Block fields > should hide add button on readOnly blocks field
+fields/collections/Blocks/e2e.spec.ts > Block fields > should initialize block rows with collapsed state
+fields/collections/Blocks/e2e.spec.ts > Block fields > should not collapse block rows on input change
+fields/collections/Blocks/e2e.spec.ts > Block fields > should only apply error styling to block with error
+fields/collections/Blocks/e2e.spec.ts > Block fields > should open blocks drawer and select first block
+fields/collections/Blocks/e2e.spec.ts > Block fields > should open blocks drawer from block row and add below
+fields/collections/Blocks/e2e.spec.ts > Block fields > should render custom block row label
+fields/collections/Blocks/e2e.spec.ts > Block fields > should reset search state in blocks drawer on re-open
+fields/collections/Blocks/e2e.spec.ts > Block fields > should save when duplicating subblocks
+fields/collections/Blocks/e2e.spec.ts > Block fields > should use i18n block labels
+fields/collections/Blocks/e2e.spec.ts > Block fields > sortable blocks > should not render drag handle when sorting is disabled
+fields/collections/Blocks/e2e.spec.ts > Block fields > sortable blocks > should not render sort controls when sorting is disabled
+fields/collections/Checkbox/e2e.spec.ts > Checkboxes > should keep the checkbox error adjacent and focusable
+fields/collections/Checkbox/e2e.spec.ts > Checkboxes > should not crash on filtering where checkbox is first field
+fields/collections/Code/e2e.spec.ts > Code > should keep the Monaco find widget close button clickable without showing its compact tooltip
+fields/collections/Collapsible/e2e.spec.ts > Collapsibles > should render CollapsibleLabel using a component
+fields/collections/Collapsible/e2e.spec.ts > Collapsibles > should render CollapsibleLabel using a function
+fields/collections/Collapsible/e2e.spec.ts > Collapsibles > should render collapsible as collapsed if initCollapsed is true
+fields/collections/Collapsible/e2e.spec.ts > Collapsibles > should render fields of collapsibles below the fold in a document drawer
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > ensure conditions receive document ID during form state request
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should conditionally render custom field that renders a Payload field
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should conditionally render custom field that wraps itself with the withCondition HOC (legacy)
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should conditionally render custom server field
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should conditionally render field based on another field's data
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should conditionally render rich text fields
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should hide entire tabs field UI when admin.condition is false
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should hide row field UI when admin.condition is false
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should not render fields when adding array or blocks rows until form state returns
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should render field based on operation argument
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should render field based on path argument
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should show conditional field based on nested field data
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should show conditional field based on siblingData
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should show conditional field based on user data
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should toggle conditional custom client field
+fields/collections/ConditionalLogic/e2e.spec.ts > Conditional Logic > should toggle conditional field when radio changes inside a block
+fields/collections/CustomID/e2e.spec.ts > Custom IDs > allow create of non standard ID
+fields/collections/CustomID/e2e.spec.ts > Custom IDs > should use custom ID field nested within row
+fields/collections/CustomID/e2e.spec.ts > Custom IDs > should use custom ID field nested within unnamed tab
+fields/collections/Date/e2e.spec.ts > Date > dates with offset timezones > can see UTC offset timezone options in picker
+fields/collections/Date/e2e.spec.ts > Date > dates with offset timezones > can see mixed IANA and offset timezone options
+fields/collections/Date/e2e.spec.ts > Date > dates with offset timezones > changing offset timezone updates displayed date value
+fields/collections/Date/e2e.spec.ts > Date > dates with offset timezones > default offset timezone is pre-selected
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > can change timezone inside a block
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > can change timezone inside an array
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > can clear a selected timezone
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > can see an error when the date field is required and timezone is empty
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > can see custom timezone in timezone picker
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > can see default timezone in timezone picker
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > changing the timezone should update the date to the new equivalent
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > creates the expected UTC value when the timezone is Tokyo
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > should display the value in the selected time
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > should not show UTC in timezone picker when no defaultTimezone is configured
+fields/collections/Date/e2e.spec.ts > Date > dates with timezones > should show configured defaultTimezone in timezone picker on create
+fields/collections/Date/e2e.spec.ts > Date > localized dates > EST > create EST day only date
+fields/collections/Date/e2e.spec.ts > Date > localized dates > PST > create PDT day only date
+fields/collections/Date/e2e.spec.ts > Date > localized dates > ST > create ST day only date
+fields/collections/Date/e2e.spec.ts > Date > should clear miliseconds from dates with time
+fields/collections/Date/e2e.spec.ts > Date > should display formatted date in list view table cell
+fields/collections/Date/e2e.spec.ts > Date > should display formatted date in useAsTitle
+fields/collections/Date/e2e.spec.ts > Date > should keep miliseconds when they're provided in the date format
+fields/collections/Date/e2e.spec.ts > Date > should preserve a filtered calendar day across browser timezones
+fields/collections/Date/e2e.spec.ts > Date > should retain date format in useAsTitle after modifying value
+fields/collections/Date/e2e.spec.ts > Date > should select and clear a date range
+fields/collections/Date/e2e.spec.ts > Date > should use admin.dateFormat in collection filter date picker
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > creates the expected UTC value when the selected timezone is Auckland - no daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > creates the expected UTC value when the selected timezone is Auckland - with daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > creates the expected UTC value when the selected timezone is Paris - no daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > creates the expected UTC value when the selected timezone is Paris - with daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > creates the expected UTC value when the selected timezone is UTC
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > date field with hidden timezone column should display date correctly in list view
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > displayed value in list view should remain unchanged
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > displayed value should remain unchanged
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > offset timezone handling > negative offset timezone saves correct UTC value regardless of browser context
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > offset timezone handling > offset timezone display is independent of browser timezone
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > offset timezone handling > offset timezone saves correct UTC value regardless of browser context
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > offset timezone handling > switching between IANA and offset timezone works correctly
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > readonly field should be disabled and timezone should not be selectable
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: America/Detroit > when only one timezone is supported the timezone should be disabled and enforced
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > creates the expected UTC value when the selected timezone is Auckland - no daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > creates the expected UTC value when the selected timezone is Auckland - with daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > creates the expected UTC value when the selected timezone is Paris - no daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > creates the expected UTC value when the selected timezone is Paris - with daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > creates the expected UTC value when the selected timezone is UTC
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > date field with hidden timezone column should display date correctly in list view
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > displayed value in list view should remain unchanged
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > displayed value should remain unchanged
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > offset timezone handling > negative offset timezone saves correct UTC value regardless of browser context
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > offset timezone handling > offset timezone display is independent of browser timezone
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > offset timezone handling > offset timezone saves correct UTC value regardless of browser context
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > offset timezone handling > switching between IANA and offset timezone works correctly
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > readonly field should be disabled and timezone should not be selectable
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Europe/London > when only one timezone is supported the timezone should be disabled and enforced
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > creates the expected UTC value when the selected timezone is Auckland - no daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > creates the expected UTC value when the selected timezone is Auckland - with daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > creates the expected UTC value when the selected timezone is Paris - no daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > creates the expected UTC value when the selected timezone is Paris - with daylight savings
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > creates the expected UTC value when the selected timezone is UTC
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > date field with hidden timezone column should display date correctly in list view
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > displayed value in list view should remain unchanged
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > displayed value should remain unchanged
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > offset timezone handling > negative offset timezone saves correct UTC value regardless of browser context
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > offset timezone handling > offset timezone display is independent of browser timezone
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > offset timezone handling > offset timezone saves correct UTC value regardless of browser context
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > offset timezone handling > switching between IANA and offset timezone works correctly
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > readonly field should be disabled and timezone should not be selectable
+fields/collections/Date/e2e.spec.ts > Date with TZ - Context: Pacific/Auckland > when only one timezone is supported the timezone should be disabled and enforced
+fields/collections/Email/e2e.spec.ts > Email > should display field in list view
+fields/collections/Email/e2e.spec.ts > Email > should have autocomplete
+fields/collections/Email/e2e.spec.ts > Email > should render beforeInput and afterInput
+fields/collections/Email/e2e.spec.ts > Email > should render custom error
+fields/collections/Email/e2e.spec.ts > Email > should render custom label
+fields/collections/Email/e2e.spec.ts > Email > should show i18n descriptions
+fields/collections/Email/e2e.spec.ts > Email > should show i18n label
+fields/collections/Email/e2e.spec.ts > Email > should show i18n placeholder
+fields/collections/Group/e2e.spec.ts > Group > Named > should render descriptions without a label or empty header spacing
+fields/collections/Group/e2e.spec.ts > Group > Unnamed > should display field in list view
+fields/collections/Group/e2e.spec.ts > Group > Unnamed > should display field visually within nested groups
+fields/collections/Group/e2e.spec.ts > Group > Unnamed > should display with no label when label is undefined
+fields/collections/Group/e2e.spec.ts > Group > should render fields of groups below the fold in a document drawer
+fields/collections/JSON/e2e.spec.ts > JSON > WhereBuilder > should only expose exists operator for json field
+fields/collections/JSON/e2e.spec.ts > JSON > should create
+fields/collections/JSON/e2e.spec.ts > JSON > should display field in list view
+fields/collections/JSON/e2e.spec.ts > JSON > should not truncate slightly long JSON values (>100 but <=150 chars)
+fields/collections/JSON/e2e.spec.ts > JSON > should not unflatten json field containing keys with dots
+fields/collections/JSON/e2e.spec.ts > JSON > should save field with "target" property
+fields/collections/JSON/e2e.spec.ts > JSON > should truncate long JSON values in list view
+fields/collections/JSON/e2e.spec.ts > JSON > should update
+fields/collections/Number/e2e.spec.ts > Number > should bypass min rows validation when no rows present and field is not required
+fields/collections/Number/e2e.spec.ts > Number > should create
+fields/collections/Number/e2e.spec.ts > Number > should create hasMany
+fields/collections/Number/e2e.spec.ts > Number > should display field in list view
+fields/collections/Number/e2e.spec.ts > Number > should fail min rows validation when rows are present
+fields/collections/Number/e2e.spec.ts > Number > should filter Number field hasMany: false in the collection view - in
+fields/collections/Number/e2e.spec.ts > Number > should filter Number field hasMany: false in the collection view - is not in
+fields/collections/Number/e2e.spec.ts > Number > should filter Number field hasMany: true in the collection view - in
+fields/collections/Number/e2e.spec.ts > Number > should filter Number field hasMany: true in the collection view - is not in
+fields/collections/Number/e2e.spec.ts > Number > should filter Number fields in the collection view - greaterThanOrEqual
+fields/collections/Number/e2e.spec.ts > Number > should keep data removed on save if deleted
+fields/collections/Point/e2e.spec.ts > Point > should be able to clear a value point
+fields/collections/Point/e2e.spec.ts > Point > should save point
+fields/collections/Point/e2e.spec.ts > Point > should update point
+fields/collections/Radio/e2e.spec.ts > Radio > should keep the radio error adjacent and focusable
+fields/collections/Radio/e2e.spec.ts > Radio > should show custom JSX label in list
+fields/collections/Radio/e2e.spec.ts > Radio > should show custom JSX label while editing
+fields/collections/Radio/e2e.spec.ts > Radio > should show i18n label in list
+fields/collections/Radio/e2e.spec.ts > Radio > should show i18n label while editing
+fields/collections/Radio/e2e.spec.ts > Radio > should show i18n radio labels
+fields/collections/Relationship/e2e.spec.ts > relationship > multi value relationship should open document in a new tab
+fields/collections/Relationship/e2e.spec.ts > relationship > should allow filtering by non-polymorphic hasMany relationship field / equals
+fields/collections/Relationship/e2e.spec.ts > relationship > should allow filtering by relationship field / equals
+fields/collections/Relationship/e2e.spec.ts > relationship > should be able to search within relationship list drawer
+fields/collections/Relationship/e2e.spec.ts > relationship > should be able to select relationship with drawer appearance
+fields/collections/Relationship/e2e.spec.ts > relationship > should create document within document drawer > has one
+fields/collections/Relationship/e2e.spec.ts > relationship > should create inline relationship within field with many relations
+fields/collections/Relationship/e2e.spec.ts > relationship > should create nested inline relationships
+fields/collections/Relationship/e2e.spec.ts > relationship > should duplicate document within document drawer > has one
+fields/collections/Relationship/e2e.spec.ts > relationship > should edit document in relationship drawer
+fields/collections/Relationship/e2e.spec.ts > relationship > should fail min rows validation when rows are present
+fields/collections/Relationship/e2e.spec.ts > relationship > should filter out existing values from polymorphic relationship list drawer
+fields/collections/Relationship/e2e.spec.ts > relationship > should filter out existing values from relationship list drawer
+fields/collections/Relationship/e2e.spec.ts > relationship > should filter relationship options
+fields/collections/Relationship/e2e.spec.ts > relationship > should handle `hasMany` polymorphic relationship when `appearance: "drawer"`
+fields/collections/Relationship/e2e.spec.ts > relationship > should handle `hasMany` relationship when `appearance: "drawer"`
+fields/collections/Relationship/e2e.spec.ts > relationship > should handle polymorphic relationship when `appearance: "drawer"`
+fields/collections/Relationship/e2e.spec.ts > relationship > should handle read-only relationship field when `appearance: "drawer"`
+fields/collections/Relationship/e2e.spec.ts > relationship > should hide edit button in main doc when relationship deleted
+fields/collections/Relationship/e2e.spec.ts > relationship > should hide relationship add new button
+fields/collections/Relationship/e2e.spec.ts > relationship > should hide relationship edit button
+fields/collections/Relationship/e2e.spec.ts > relationship > should not be allowed to create in relationship list drawer when `allowCreate` is `false`
+fields/collections/Relationship/e2e.spec.ts > relationship > should not duplicate relationship filter options when switching operators
+fields/collections/Relationship/e2e.spec.ts > relationship > should open related document in a new tab when meta key is applied
+fields/collections/Relationship/e2e.spec.ts > relationship > should populate relationship dynamic default value
+fields/collections/Relationship/e2e.spec.ts > relationship > should respect `filterOptions` in the relationship list drawer for filtered relationship
+fields/collections/Relationship/e2e.spec.ts > relationship > should save correct relationTo when creating doc in second collection (bug #14728)
+fields/collections/Relationship/e2e.spec.ts > relationship > should save using hotkey in document drawer
+fields/collections/Relationship/e2e.spec.ts > relationship > should sort relationHasManyPolymorphic options by sortOptions property: text-fields collection (items in descending order)
+fields/collections/Relationship/e2e.spec.ts > relationship > should sort relationship options by sortOptions property (ID in ascending order)
+fields/collections/Relationship/e2e.spec.ts > relationship > should update label for *all* relationship fields pointing to the same document, if the useAsTitle is updated from drawer
+fields/collections/Row/e2e.spec.ts > Row > should not show duplicative ID field
+fields/collections/Row/e2e.spec.ts > Row > should render nested row fields in the correct position
+fields/collections/Row/e2e.spec.ts > Row > should render row fields inline and with explicit widths
+fields/collections/Row/e2e.spec.ts > Row > should respect admin.width for Blocks fields inside a row
+fields/collections/Row/e2e.spec.ts > Row > should respect admin.width for array fields inside a row
+fields/collections/Row/e2e.spec.ts > Row > should show row fields as table columns
+fields/collections/Select/e2e.spec.ts > Select > should allow reordering hasMany select values with drag and drop
+fields/collections/Select/e2e.spec.ts > Select > should reduce options
+fields/collections/Select/e2e.spec.ts > Select > should reduce options via an async, DB-backed `filterOptions`
+fields/collections/Select/e2e.spec.ts > Select > should retain search when reducing options
+fields/collections/Select/e2e.spec.ts > Select > should show custom JSX option label in edit
+fields/collections/Select/e2e.spec.ts > Select > should show custom JSX option label in list
+fields/collections/Select/e2e.spec.ts > Select > should use i18n option labels
+fields/collections/SlugField/e2e.spec.ts > SlugField > custom slugify functions are supported
+fields/collections/SlugField/e2e.spec.ts > SlugField > custom values should be kept
+fields/collections/SlugField/e2e.spec.ts > SlugField > read-only slug field > should hide lock and generate buttons when slug field is read-only
+fields/collections/SlugField/e2e.spec.ts > SlugField > read-only slug field > should show lock button for non-read-only slug fields
+fields/collections/SlugField/e2e.spec.ts > SlugField > should generate slug for title field on save
+fields/collections/SlugField/e2e.spec.ts > SlugField > should generate slug on demand from client side
+fields/collections/SlugField/e2e.spec.ts > SlugField > should regenerate to the fallback when there is no source
+fields/collections/Tabs/e2e.spec.ts > Tabs > should fill and retain a new value within a tab while switching tabs
+fields/collections/Tabs/e2e.spec.ts > Tabs > should hide nested conditional tab when checkbox is toggled
+fields/collections/Tabs/e2e.spec.ts > Tabs > should keep the saved tab when a requested tab is hidden
+fields/collections/Tabs/e2e.spec.ts > Tabs > should not render a saved tab that is hidden on load
+fields/collections/Tabs/e2e.spec.ts > Tabs > should render array data within named tabs
+fields/collections/Tabs/e2e.spec.ts > Tabs > should render array data within unnamed tabs
+fields/collections/Tabs/e2e.spec.ts > Tabs > should render conditional tab when checkbox is toggled
+fields/collections/Tabs/e2e.spec.ts > Tabs > should retain updated values within tabs while switching between tabs
+fields/collections/Tabs/e2e.spec.ts > Tabs > should save preferences for tab order
+fields/collections/Tabs/e2e.spec.ts > Tabs > should switch and save tabs with useTabsField
+fields/collections/Tabs2/e2e.spec.ts > Tabs > should correctly save nested unnamed and named tabs
+fields/collections/Text/e2e.spec.ts > Text > hidden and disabled fields > hidden and disabled fields should not break subsequent field paths
+fields/collections/Text/e2e.spec.ts > Text > hidden and disabled fields > should not render top-level hidden fields in the UI
+fields/collections/Text/e2e.spec.ts > Text > hidden and disabled fields > should not show disabled fields in the UI
+fields/collections/Text/e2e.spec.ts > Text > hidden and disabled fields > should render hidden input for admin.hidden fields
+fields/collections/Text/e2e.spec.ts > Text > should allow editing hasMany text field values by clicking
+fields/collections/Text/e2e.spec.ts > Text > should create hasMany with multiple texts
+fields/collections/Text/e2e.spec.ts > Text > should display an empty placeholder for a field with an i18n label
+fields/collections/Text/e2e.spec.ts > Text > should display field in list view
+fields/collections/Text/e2e.spec.ts > Text > should filter Text field hasMany: false in the collection list view - in
+fields/collections/Text/e2e.spec.ts > Text > should filter Text field hasMany: false in the collection list view - is not in
+fields/collections/Text/e2e.spec.ts > Text > should filter Text field hasMany: true in the collection list view - contains multiple values
+fields/collections/Text/e2e.spec.ts > Text > should filter Text field hasMany: true in the collection list view - contains single value
+fields/collections/Text/e2e.spec.ts > Text > should filter Text field hasMany: true in the collection list view - in
+fields/collections/Text/e2e.spec.ts > Text > should filter Text field hasMany: true in the collection list view - is not in
+fields/collections/Text/e2e.spec.ts > Text > should not allow editing hasMany text field values when disabled
+fields/collections/Text/e2e.spec.ts > Text > should respect admin.disableListColumn despite preferences
+fields/collections/Text/e2e.spec.ts > Text > should show i18n descriptions
+fields/collections/Text/e2e.spec.ts > Text > should show i18n label
+fields/collections/Text/e2e.spec.ts > Text > should show i18n placeholder
+fields/collections/Textarea/e2e.spec.ts > Textarea > hidden and disabled fields > should not render top-level hidden fields in the UI
+fields/collections/Textarea/e2e.spec.ts > Textarea > hidden and disabled fields > should not show disabled fields in the UI
+fields/collections/Textarea/e2e.spec.ts > Textarea > hidden and disabled fields > should render hidden input for admin.hidden fields
+fields/collections/Textarea/e2e.spec.ts > Textarea > should display field in list view
+fields/collections/Textarea/e2e.spec.ts > Textarea > should respect admin.disableListColumn despite preferences
+fields/collections/Textarea/e2e.spec.ts > Textarea > should show i18n descriptions
+fields/collections/Textarea/e2e.spec.ts > Textarea > should show i18n label
+fields/collections/Textarea/e2e.spec.ts > Textarea > should show i18n placeholder
+fields/collections/UI/e2e.spec.ts > Radio > should render custom server Cell component in list view
+fields/collections/UI/e2e.spec.ts > Radio > should show custom: client configuration
+fields/collections/Upload/e2e.spec.ts > Upload > should clear selected upload
+fields/collections/Upload/e2e.spec.ts > Upload > should disable save button during upload progress from remote URL
+fields/collections/Upload/e2e.spec.ts > Upload > should open the paste-from-URL modal when the clipboard has no file or URL
+fields/collections/Upload/e2e.spec.ts > Upload > should render uploaded image
+fields/collections/Upload/e2e.spec.ts > Upload > should select using the list drawer and restrict mimetype based on filterOptions
+fields/collections/Upload/e2e.spec.ts > Upload > should upload files
+fields/collections/Upload/e2e.spec.ts > Upload > should upload files from remote URL
+fields/collections/Upload/e2e.spec.ts > Upload > should upload using the document drawer
+fields/collections/UploadMulti/e2e.spec.ts > Upload with hasMany > can insert new media with existing values
+fields/collections/UploadMulti/e2e.spec.ts > Upload with hasMany > should upload in new doc
+fields/collections/UploadMultiPoly/e2e.spec.ts > Upload polymorphic with hasMany > can insert new media with existing values
+fields/collections/UploadMultiPoly/e2e.spec.ts > Upload polymorphic with hasMany > should upload in new doc
+fields/collections/UploadPoly/e2e.spec.ts > Upload polymorphic > should upload in single polymorphic field
+fields/collections/UploadRestricted/e2e.spec.ts > Upload with restrictions > allowCreate = false should hide create new button and drag and drop text
+fields/collections/UploadRestricted/e2e.spec.ts > Upload with restrictions > allowCreate = false should hide create new button in the list drawer
+form-state/e2e.spec.ts > Block form-state regressions > should keep server-filtered rows removed on the next autosave
+form-state/e2e.spec.ts > Block form-state regressions > should preserve block identities and values when adding and reordering during autosave (#15226)
+form-state/e2e.spec.ts > Block form-state regressions > should preserve section edits when adding blocks during autosave (#15226)
+form-state/e2e.spec.ts > Block form-state regressions > should render block fields when edits are reverted during their pending refresh
+form-state/e2e.spec.ts > Block form-state regressions > should render editable block fields after an older form-state response returns (#18638)
+form-state/e2e.spec.ts > Document submission outcomes > should count a saved draft when slug generation makes its response stale
+form-state/e2e.spec.ts > Document submission outcomes > should ignore save callbacks after resetting during the post-save refresh
+form-state/e2e.spec.ts > Document submission outcomes > should save and reload a draft without another edit after a failed publish (#17517)
+form-state/e2e.spec.ts > Document submission outcomes > should show radio-dependent fields after an older form-state response returns (#18425)
+form-state/e2e.spec.ts > Form State > Throttled tests > optimistic rows should not disappear between pending network requests
+form-state/e2e.spec.ts > Form State > Throttled tests > should not cause nested custom components to disappear when adding a row then editing a field
+form-state/e2e.spec.ts > Form State > array and block rows and maintain consistent row IDs across duplication
+form-state/e2e.spec.ts > Form State > autosave - should not fetch new doc permissions on every autosave
+form-state/e2e.spec.ts > Form State > autosave - should render computed values after autosave
+form-state/e2e.spec.ts > Form State > should debounce onChange events
+form-state/e2e.spec.ts > Form State > should disable fields while processing
+form-state/e2e.spec.ts > Form State > should fetch new doc permissions after save
+form-state/e2e.spec.ts > Form State > should finish post-save rebuilding before a pending edit refresh
+form-state/e2e.spec.ts > Form State > should fire a single network request for onChange events when manipulating blocks
+form-state/e2e.spec.ts > Form State > should keep block fields and collapsed state with their IDs after a beforeChange reorder
+form-state/e2e.spec.ts > Form State > should not render stale values for server components while form state is in flight
+form-state/e2e.spec.ts > Form State > should not throw fields into an infinite rendering loop
+form-state/e2e.spec.ts > Form State > should only validate on submit via the `event` argument
+form-state/e2e.spec.ts > Form State > should persist programmatic updates made during the post-save refresh
+form-state/e2e.spec.ts > Form State > should preserve a hidden custom field when it becomes visible after a server reorder
+form-state/e2e.spec.ts > Form State > should preserve cached paths for unchanged fields and rows after saving
+form-state/e2e.spec.ts > Form State > should preserve content after sorting blocks with different field shapes
+form-state/e2e.spec.ts > Form State > should re-enable fields after save
+form-state/e2e.spec.ts > Form State > should render computed values after save
+form-state/e2e.spec.ts > Form State > should render the create form ready to edit
+form-state/e2e.spec.ts > Form State > should update the document title after a burst of input events
+form-state/e2e.spec.ts > Form State > stale autosave responses > should ignore errors from stale autosave responses
+form-state/e2e.spec.ts > Form State > stale autosave responses > should persist programmatic updates made during autosave
+form-state/e2e.spec.ts > Form State > stale autosave responses > should preserve edits to two fields during autosave and persist the latest revision (#17676)
+form-state/e2e.spec.ts > Form State > stale autosave responses > should retain radio and select edits made during an autosave (#19368)
+form-state/e2e.spec.ts > Shared form request queue > Superseded autosaves > should autosave a draft after the publish replacing it fails on the server
+form-state/e2e.spec.ts > Shared form request queue > Superseded autosaves > should recover conditional fields after an autosave failure displaces their refresh
+form-state/e2e.spec.ts > Shared form request queue > should clear the saving indicator when an explicit save supersedes a pending autosave
+form-state/e2e.spec.ts > Shared form request queue > should keep the form disabled when an autosave settles while a save is queued
+form-state/e2e.spec.ts > Shared form request queue > should not allow saving a draft while a publish is queued
+form-state/e2e.spec.ts > Shared form request queue > should preserve edits made during a queued autosave (#18348)
+form-state/e2e.spec.ts > Shared form request queue > should refresh conditional fields after an explicit save HTTP error
+form-state/e2e.spec.ts > Shared form request queue > should refresh conditional fields after an explicit save network error
+form-state/e2e.spec.ts > Shared form request queue > should refresh conditional fields when an autosave supersedes a refresh and fails
+form-state/e2e.spec.ts > Shared form request queue > should refresh form state after an autosave HTTP error without a pending refresh
+form-state/e2e.spec.ts > Shared form request queue > should refresh form state after an autosave network error without a pending refresh
+form-state/e2e.spec.ts > Shared form request queue > should reject submissions until the saved document state is applied
+form-state/e2e.spec.ts > Shared form request queue > should restore field focus after a keyboard save
+form-state/e2e.spec.ts > Shared form request queue > should retain client validation errors after a rejected autosave
+form-state/e2e.spec.ts > Shared form request queue > should retain client validation errors after a rejected submit
+form-state/e2e.spec.ts > Shared form request queue > should retain save errors when saving during an older form-state request (#18425)
+form-state/e2e.spec.ts > Shared form request queue > should submit values merged by the preceding queued autosave
+form-state/e2e.spec.ts > Shared form request queue > should wait for a form-state refresh before starting an explicit save
+hooks/e2e.spec.ts > Hooks > beforeDelete errors > ensure document with erroring beforeDelete hook cannot be deleted from edit view while public 401 error is shown in toast
+hooks/e2e.spec.ts > Hooks > beforeDelete errors > ensure document with erroring beforeDelete hook cannot be deleted from list view while public 401 error is shown in toast
+hooks/e2e.spec.ts > Hooks > beforeDelete errors > ensure private 500 error is not shown when deleting document with erroring beforeDelete hook from edit view
+hooks/e2e.spec.ts > Hooks > beforeDelete errors > ensure private 500 error is not shown when deleting document with erroring beforeDelete hook from list view
+hooks/e2e.spec.ts > Hooks > should reflect changes made in beforeChange collection hooks within ui after save
+hooks/e2e.spec.ts > Hooks > should replace value with before validate response
+joins/e2e.spec.ts > Join Field > should apply defaultLimit and defaultSort on relationship table
+joins/e2e.spec.ts > Join Field > should create a new document from join field with array of collections
+joins/e2e.spec.ts > Join Field > should create join collection from polymorphic localized relationships
+joins/e2e.spec.ts > Join Field > should create join collection from polymorphic relationships
+joins/e2e.spec.ts > Join Field > should create join collection from polymorphic, hasMany relationships
+joins/e2e.spec.ts > Join Field > should create join collection from polymorphic, hasMany, localized relationships
+joins/e2e.spec.ts > Join Field > should display relationship table with columns from admin.defaultColumns
+joins/e2e.spec.ts > Join Field > should edit joined document and update relationship table
+joins/e2e.spec.ts > Join Field > should edit joined document and update relationship table when autosave is enabled
+joins/e2e.spec.ts > Join Field > should fetch draft documents in joins
+joins/e2e.spec.ts > Join Field > should hide collection type column of monomorphic relationship table by default
+joins/e2e.spec.ts > Join Field > should hide the add new button when create access is denied
+joins/e2e.spec.ts > Join Field > should keep the drawer closed after deleting through a polymorphic join table
+joins/e2e.spec.ts > Join Field > should not break editing via drawer for polymorphic relationships
+joins/e2e.spec.ts > Join Field > should not overwrite list view columns when rendering relationship table with default columns
+joins/e2e.spec.ts > Join Field > should not render collection type in polymorphic relationship table with disableRowTypes true
+joins/e2e.spec.ts > Join Field > should populate joined relationships in table cells of list view
+joins/e2e.spec.ts > Join Field > should refresh sibling join tables when a document is created through another join table
+joins/e2e.spec.ts > Join Field > should render collection type in first column of polymorphic relationship table by default
+joins/e2e.spec.ts > Join Field > should render collection type in first column of relationship table when disableRowTypes false
+joins/e2e.spec.ts > Join Field > should render create-first-user with when users collection has a join field and hide it
+joins/e2e.spec.ts > Join Field > should render drawer toggler without document link in second column of relationship table with row types
+joins/e2e.spec.ts > Join Field > should render empty relationship table when creating new document
+joins/e2e.spec.ts > Join Field > should render error message when ValidationError is thrown
+joins/e2e.spec.ts > Join Field > should render initial rows within relationship table
+joins/e2e.spec.ts > Join Field > should render initial rows within relationship table respecting access control
+joins/e2e.spec.ts > Join Field > should render join field for hidden posts
+joins/e2e.spec.ts > Join Field > should render join field with array of collections
+joins/e2e.spec.ts > Join Field > should render localized data in table when locale changes
+joins/e2e.spec.ts > Join Field > should render the create page and create doc with the join field
+joins/e2e.spec.ts > Join Field > should sort relationship table by clicking on column headers
+joins/e2e.spec.ts > Join Field > should update relationship table when document is deleted
+joins/e2e.spec.ts > Join Field > should update relationship table when new document is created
+joins/e2e.spec.ts > Join Field > should update relationship table when new upload is created
+localization/e2e.spec.ts > Localization > RTL Lexical richtext > should have RTL direction in the Lexical editor before typing
+localization/e2e.spec.ts > Localization > RTL Lexical richtext > should not render the Lexical editor with RTL direction when English locale is active
+localization/e2e.spec.ts > Localization > RTL Lexical richtext > should render the Lexical editor with RTL direction when Arabic locale is active
+localization/e2e.spec.ts > Localization > access control > should have req.locale within access control
+localization/e2e.spec.ts > Localization > cached document drawer locale > should edit relationship drawers in the restored document locale after browser back
+localization/e2e.spec.ts > Localization > cached document drawer locale > should keep document edits in their rendered locale when another tab changes preferences
+localization/e2e.spec.ts > Localization > cached list locale > should bulk edit the rendered list locale after browser back navigation
+localization/e2e.spec.ts > Localization > copy localized data > should copy data to correct locale
+localization/e2e.spec.ts > Localization > copy localized data > should copy nested array to locale
+localization/e2e.spec.ts > Localization > copy localized data > should default source locale to current locale
+localization/e2e.spec.ts > Localization > copy localized data > should handle back to back copies
+localization/e2e.spec.ts > Localization > copy localized data > should not include current locale in toLocale options
+localization/e2e.spec.ts > Localization > copy localized data > should not lose source locale data when copying with autosave enabled
+localization/e2e.spec.ts > Localization > copy localized data > should not overwrite existing data when overwrite is unchecked
+localization/e2e.spec.ts > Localization > copy localized data > should overwrite existing data when overwrite is checked
+localization/e2e.spec.ts > Localization > copy localized data > should show Copy To Locale button and drawer
+localization/e2e.spec.ts > Localization > copy localized data > should show copy to locale in dot menu for globals without drafts
+localization/e2e.spec.ts > Localization > copy localized data > should show error when copying to locale without update access
+localization/e2e.spec.ts > Localization > copy localized data > should throw error if unsaved data
+localization/e2e.spec.ts > Localization > fallback checkbox > blocks - should show fallback checkbox for non-default locale
+localization/e2e.spec.ts > Localization > fallback checkbox > should save correct data when fallback checkbox is checked
+localization/e2e.spec.ts > Localization > fallback checkbox > should save document successfully when fallback checkbox is checked
+localization/e2e.spec.ts > Localization > fallback checkbox > should show fallback checkbox for non-default locale
+localization/e2e.spec.ts > Localization > locale change > should disable fields during locale change
+localization/e2e.spec.ts > Localization > locale change > should not show fallback data after saving data
+localization/e2e.spec.ts > Localization > locale preference > should not render default locale in locale selector when prefs are not default
+localization/e2e.spec.ts > Localization > locale preference > should set preference on locale change and use preference no locale param is present
+localization/e2e.spec.ts > Localization > localize status > should not show stale data modal when editing a localized global draft
+localization/e2e.spec.ts > Localization > localize status > versions list > should only show published status when viewing the published locale
+localization/e2e.spec.ts > Localization > localize status > versions list > should show currently published doc in version list
+localization/e2e.spec.ts > Localization > localized duplicate > should duplicate even if missing some localized data
+localization/e2e.spec.ts > Localization > localized duplicate > should duplicate localized checkbox correctly
+localization/e2e.spec.ts > Localization > localized relationships > ensure relationship edit drawers are opened in currently selected locale
+localization/e2e.spec.ts > Localization > localized relationships > ensure relationship field fetches are localized as well
+localization/e2e.spec.ts > Localization > localized text > create arabic post, add english
+localization/e2e.spec.ts > Localization > localized text > create english post, switch to spanish
+localization/e2e.spec.ts > Localization > localized text > create spanish post, add english
+localization/e2e.spec.ts > Localization > localizer > should filter locale with filterAvailableLocales
+localization/e2e.spec.ts > Localization > localizer > should filter version locale selector with filterAvailableLocales
+localization/e2e.spec.ts > Localization > localizer > should identify the active locale as selected
+localization/e2e.spec.ts > Localization > localizer > should show localizer controls
+localization/e2e.spec.ts > Localization > publish specific locale > blocks - ensure publish locale popup is visible on smaller screen sizes
+localization/e2e.spec.ts > Localization > publish specific locale > should create post in correct locale when publishing a specific locale
+localization/e2e.spec.ts > Localization > publish specific locale > unpublish button > should not show unpublish in specific locale when no localized fields exist
+localization/e2e.spec.ts > Localization > publish specific locale > unpublish button > should show unpublish in specific locale when localized fields exist
+localization/e2e.spec.ts > Localization > should not show publish all locales option when no localized fields exist
+localization/e2e.spec.ts > Localization > should use label in search filter when string or object
+localization/e2e.spec.ts > Localization > unique localized field validation errors > should show correct field name in toast and highlight seoTitle inside tabs on duplicate unique value
+sort/e2e.spec.ts > Sort functionality > Orderable collection
+sort/e2e.spec.ts > Sort functionality > Orderable join fields
+validate/e2e.spec.ts > Publish all locales > should block publishing all locales and toast the invalid locale when a sibling locale is missing required data
+validate/e2e.spec.ts > Publish all locales > should render a translated validation label
+validate/e2e.spec.ts > Publish all locales > should report a denied validation request without publishing
