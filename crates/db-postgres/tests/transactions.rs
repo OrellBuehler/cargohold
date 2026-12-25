@@ -218,3 +218,23 @@ fn says_when_nothing_was_saved() {
         assert_eq!(titles(&cms).await.len(), 1);
     });
 }
+
+#[test]
+fn undoes_everything_when_one_step_fails() {
+    with_database("one_step_fails", async |db| {
+        for (transactions, left) in [(true, 0), (false, 1)] {
+            let cms = app(db.clone().transactions(transactions)).await;
+            let req: Req = cms.request(RequestOptions::default());
+            let work = req.transaction(|req| async move {
+                let ctx = DbContext {
+                    transaction: req.transaction.clone(),
+                    ..DbContext::default()
+                };
+                create(&req.cms, &ctx, "posts", document! { "title": "first" }).await;
+                Err::<(), _>(Error::internal("the second step failed"))
+            });
+            assert!(work.await.is_err());
+            assert_eq!(titles(&cms).await.len(), left);
+        }
+    });
+}

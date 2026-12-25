@@ -13,7 +13,7 @@ use cargohold_contracts::{
     db::{CreateMigration, CreatedMigration, Migration, Migrations},
 };
 use cargohold_migrate::{TablesFilter, create};
-use cargohold_sql::{Dialect, Options, Store};
+use cargohold_sql::{Dialect, Options, SchemaHook, Store};
 
 use crate::{
     connections::Connections,
@@ -22,13 +22,18 @@ use crate::{
     pool::Pool,
 };
 
-pub use cargohold_sql::{Comparison, IdColumn, Operand, OperatorHandler, Sql};
+pub use cargohold_sql::{
+    Column, ColumnDefault, ColumnKind, Comparison, ForeignKey, IdColumn, Index, OnDelete, Operand,
+    OperatorHandler, Reference, Schema, Sql, Table,
+};
 pub use handlers::postgres_unaccent;
 
 #[derive(Clone, Debug)]
 pub struct Postgres {
     url: Url,
     max_connections: usize,
+    idle_timeout: Duration,
+    transactions: bool,
     read_replicas: Vec<Url>,
     read_replicas_after_write_interval: Duration,
     create_database: bool,
@@ -54,6 +59,8 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
     Postgres {
         url: Url(url.into()),
         max_connections: 10,
+        idle_timeout: Duration::from_secs(10),
+        transactions: true,
         read_replicas: Vec::new(),
         read_replicas_after_write_interval: Duration::from_secs(2),
         create_database: true,
@@ -74,6 +81,16 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
 impl Postgres {
     pub fn max_connections(mut self, max_connections: usize) -> Self {
         self.max_connections = max_connections;
+        self
+    }
+
+    pub fn idle_timeout(mut self, timeout: Duration) -> Self {
+        self.idle_timeout = timeout;
+        self
+    }
+
+    pub fn transactions(mut self, transactions: bool) -> Self {
+        self.transactions = transactions;
         self
     }
 
@@ -137,6 +154,14 @@ impl Postgres {
         self
     }
 
+    pub fn after_schema_init(
+        mut self,
+        change: impl Fn(&mut Schema) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        self.options.schema_hooks.push(SchemaHook(Arc::new(change)));
+        self
+    }
+
     pub fn read_replica(mut self, url: impl Into<String>) -> Self {
         self.read_replicas.push(Url(url.into()));
         self
@@ -191,7 +216,7 @@ impl DatabaseAdapter for Postgres {
         store.allow_id_on_create = self.allow_id_on_create;
         store.set_operator_handlers(self.operator_handlers.clone())?;
         let schema = self.options.schema_name.as_deref();
-        let pool = |url: &Url| Pool::new(&url.0, self.max_connections, schema);
+        let pool = |url: &Url| Pool::new(&url.0, self.max_connections, self.idle_timeout, schema);
         let primary = pool(&self.url)?;
         if self.create_database {
             primary.create_missing_database().await?;
@@ -213,6 +238,7 @@ impl DatabaseAdapter for Postgres {
             extensions,
             migrations,
             self.tables_filter.clone(),
+            self.transactions,
         )))
     }
 }

@@ -27,6 +27,7 @@ pub(crate) struct PostgresDatabase {
     extensions: Vec<String>,
     migrations: Migrations,
     tables_filter: TablesFilter,
+    has_transactions: bool,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
 }
@@ -54,6 +55,7 @@ impl PostgresDatabase {
         extensions: Vec<String>,
         migrations: Migrations,
         tables_filter: TablesFilter,
+        has_transactions: bool,
     ) -> Self {
         Self {
             connections,
@@ -61,6 +63,7 @@ impl PostgresDatabase {
             extensions,
             migrations,
             tables_filter,
+            has_transactions,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
         }
@@ -154,6 +157,9 @@ macro_rules! stored {
             }
 
             async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
+                if !self.has_transactions {
+                    return Ok(None);
+                }
                 let connection = self.connections.primary().await?;
                 let number = self.next_transaction.fetch_add(1, Ordering::Relaxed);
                 let id = TransactionId::from(number.to_string());

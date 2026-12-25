@@ -14,7 +14,10 @@ pub use cargohold_migrate::{
 pub use cargohold_translations as languages;
 
 pub mod sql {
-    pub use cargohold_db_postgres::{Comparison, Operand, OperatorHandler, Sql, postgres_unaccent};
+    pub use cargohold_db_postgres::{
+        Column, ColumnDefault, ColumnKind, Comparison, ForeignKey, Index, OnDelete, Operand,
+        OperatorHandler, Reference, Schema, Sql, Table, postgres_unaccent,
+    };
 }
 
 #[derive(Clone, Debug)]

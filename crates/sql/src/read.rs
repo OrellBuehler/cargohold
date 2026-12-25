@@ -535,6 +535,10 @@ pub(crate) fn output(kind: &ColumnKind, mut name: Sql) -> Sql {
             name.push(" at time zone 'UTC'");
             name
         }
+        kind if kind.is_vector() => {
+            name.push("::text::json");
+            name
+        }
         _ => name,
     }
 }
