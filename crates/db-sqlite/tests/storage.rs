@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, Error, IdColumn, LocalApi, Localization,
-    Req, RequestOptions, Sqlite, Start, UpdateById, Value, array, blocks, date,
+    Req, RequestOptions, Sqlite, Start, UpdateById, Value, Where, array, blocks, date,
     db::{Create, DbContext, DeleteMany, Execute, Find, PushSchema, Reset, UpdateJobs, UpdateMany},
-    document, json, relationship, sqlite, start_with, text,
+    document, field, json, number, relationship, sqlite, start_with, text,
 };
 
 struct File(PathBuf);
@@ -251,4 +251,56 @@ async fn stores_blocks_as_json() {
     let ctx = DbContext::default();
     let tables = cms.db.execute(&ctx, Execute::new(tables)).await;
     assert!(tables.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn keeps_every_digit_of_numbers() {
+    let file = File::new("numbers");
+    let numbers = Collection::new("numbers")
+        .versions(false)
+        .field(number("id"))
+        .field(number("one"))
+        .field(number("many").has_many(true))
+        .field(json("data"))
+        .field(relationship("parent", "numbers"));
+    let cms = start(Config::new("secret", file.sqlite()).collection(numbers)).await;
+    let ctx = DbContext::default();
+    let values = [
+        0.1 + 0.2,
+        1_000_000_000_000_000.5,
+        123_456_789.123_456_79,
+        -1.0 / 3.0,
+        7.0 / 3e40,
+        2e60 / 3.0,
+    ];
+    let mut parent = Value::Null;
+    for value in values {
+        let data = document! {
+            "id": value, "one": value, "many": [value, 2.5], "data": { "value": value },
+            "parent": parent,
+        };
+        parent = create(&cms, &ctx, "numbers", data.clone()).await;
+        assert_eq!(parent, json!(value));
+        let stored = all(&cms, "numbers").await;
+        let stored = stored.iter().find(|stored| stored["id"] == parent).unwrap();
+        for name in ["one", "many", "data", "parent"] {
+            assert_eq!(stored[name], data[name], "{name}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn finds_by_very_many_conditions() {
+    let file = File::new("conditions");
+    let cms = app(file.sqlite()).await;
+    let ctx = DbContext::default();
+    create(&cms, &ctx, "posts", document! { "title": "title 1999" }).await;
+    let titles = (0..2000).map(|index| format!("title {index}"));
+    let conditions: Vec<_> = titles.map(|title| field("title").equals(title)).collect();
+    let found = async |filter: Where| {
+        let find = Find::new("posts").filter(filter);
+        cms.db.find(&ctx, find).await.unwrap().docs.len()
+    };
+    assert_eq!(found(Where::any_of(conditions.clone())).await, 1);
+    assert_eq!(found(Where::all_of(conditions)).await, 0);
 }

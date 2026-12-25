@@ -175,7 +175,7 @@ impl<'a> Plan<'a> {
         let numbers = list(
             entity.numbers.as_ref(),
             numbers,
-            "item.\"number\"".into(),
+            output(&ColumnKind::Numeric, "item.\"number\"".into()),
             order,
         );
         let targets = entity.relations.as_ref().filter(|_| relations);
@@ -185,7 +185,7 @@ impl<'a> Plan<'a> {
                 target.push(" when ").column("item", &column.name);
                 target.push(" is not null then ").array();
                 target.push(&format!("{index}, "));
-                target.column("item", &column.name).push(")");
+                target.append(read_column("item", column)).push(")");
             }
             target.push(" end");
             list(Some(&relations.table), true, target, order)
@@ -402,17 +402,15 @@ impl<'a, 's> Builder<'a, 's> {
         fixed: &[&str],
     ) -> Result<RowPlan<'a>> {
         let table = self.store.schema.table(&rows.table);
-        let columns = fixed.iter().map(|key| {
-            let mut sql = Sql::default();
-            match table.and_then(|table| table.columns.get(*key)) {
-                Some(column) => sql.column(alias, &column.name),
-                None => sql.push("null"),
-            };
-            sql
-        });
-        let id_kind = table.and_then(|table| Some(table.columns.get("id")?.kind.clone()));
+        let columns =
+            fixed.iter().map(
+                |key| match table.and_then(|table| table.columns.get(*key)) {
+                    Some(column) => read_column(alias, column),
+                    None => "null".into(),
+                },
+            );
         let mut plan = RowPlan {
-            id_kind: id_kind.unwrap_or(ColumnKind::Varchar),
+            id_kind: rows.id_kind(&self.store.schema).clone(),
             columns: columns.collect(),
             locale_columns: vec!["loc.\"_locale\"".into()],
             locales: None,
@@ -539,6 +537,14 @@ fn read_column(alias: &str, column: &Column) -> Sql {
     output(&column.kind, name)
 }
 
+pub(crate) fn returned(columns: &[(&ColumnKind, Sql)]) -> Sql {
+    let columns = columns.iter();
+    let columns = columns.map(|(kind, name)| output(kind, name.clone()));
+    let mut sql = Sql::default();
+    sql.array().append(Sql::joined(", ", columns)).push(")");
+    sql
+}
+
 pub(crate) fn output(kind: &ColumnKind, mut name: Sql) -> Sql {
     match kind {
         ColumnKind::Geometry => {
@@ -555,6 +561,16 @@ pub(crate) fn output(kind: &ColumnKind, mut name: Sql) -> Sql {
         ColumnKind::Timestamp => {
             name.either(" at time zone 'UTC'", "");
             name
+        }
+        ColumnKind::Numeric => {
+            let mut sql = Sql::from("iif(typeof(");
+            sql.append(name.clone())
+                .push(") = 'real', format('%!.17g', ");
+            sql.append(name.clone()).push("), ").append(name.clone());
+            sql.push(")");
+            let mut either = Sql::default();
+            either.either(name, sql);
+            either
         }
         kind if kind.is_vector() => {
             name.push("::text::json");

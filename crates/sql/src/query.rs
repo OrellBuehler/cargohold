@@ -486,16 +486,16 @@ impl<'a> Builder<'a> {
                 if name == "id" {
                     let mut column = Sql::default();
                     column.push(&at.row).push(".\"id\"");
-                    let kind = at.rows.id_kind(&self.store.schema).cloned();
+                    let kind = at.rows.id_kind(&self.store.schema).clone();
                     let target = Target::Column {
                         field: Some(self.store.id_field()),
-                        stored: match &kind {
-                            Some(
-                                ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial,
-                            ) => Stored::Number,
+                        stored: match kind {
+                            ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial => {
+                                Stored::Number
+                            }
                             _ => Stored::Text,
                         },
-                        kind: kind.unwrap_or(ColumnKind::Varchar),
+                        kind,
                         column,
                         has_many: false,
                         json_path: Vec::new(),

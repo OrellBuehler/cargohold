@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use cargohold_contracts::{
     Clause, Condition, Document, Error, Join as Query, Operator, Relation, Result, Sort, Value,
-    Where, js_number, json,
+    Where, json,
 };
 use cargohold_query::{append_version, draft_sort};
 
@@ -10,6 +10,7 @@ use crate::{
     compare::{Target, list},
     layout::{Entity, JoinNode, NodeKind, Stored},
     query::{At, Builder, Filter, Limits, segments},
+    read::{convert, output},
     schema::ColumnKind,
     sql::Sql,
     store::Store,
@@ -71,7 +72,7 @@ impl Store {
                 } = branch(slug, sort, false)?;
                 let locale = filter.locale().filter(|_| place.is_localized);
                 let mut value = Sql::default();
-                value.array().append(id).push(", ");
+                value.array().append(output(&id_kind, id)).push(", ");
                 value.append(locale.clone().unwrap_or_else(|| "null".into()));
                 value.push(") as value");
                 let group = locale.as_ref();
@@ -101,7 +102,7 @@ impl Store {
                     let mut value = Sql::default();
                     value
                         .array()
-                        .append(id.clone())
+                        .append(output(&id_kind, id.clone()))
                         .push(&format!(", {index}) as value, "));
                     value.bind(Some(slug.clone())).either("::text", "");
                     value.push(" as target, ");
@@ -274,7 +275,7 @@ impl Store {
         match path {
             "relationTo" => return Some(Shape::Value("text".into())),
             "id" => {
-                let kind = entity.rows.id_kind(&self.schema)?;
+                let kind = entity.rows.id_kind(&self.schema);
                 return Some(Shape::Value(kind.type_name()));
             }
             _ => {}
@@ -340,11 +341,8 @@ impl JoinRead {
             limit => limit as usize,
         };
         let id = |value: Value, target: usize| match self.id_kinds.get(target) {
-            Some(ColumnKind::Numeric) => match value.as_f64() {
-                Some(number) => js_number(number),
-                None => value,
-            },
-            _ => value,
+            Some(kind) => convert(kind, value),
+            None => value,
         };
         let result = |mut docs: Vec<Value>| {
             let has_next_page = docs.len() > limit;

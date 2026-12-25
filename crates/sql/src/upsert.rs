@@ -7,7 +7,7 @@ use indexmap::IndexMap;
 
 use crate::{
     layout::{Entity, Relations},
-    read::{Plan, Reading},
+    read::{Plan, Reading, convert, returned},
     schema::{Column, ColumnKind, IdColumn, Table},
     sql::{Sql, bind_column, value_text},
     sqlite,
@@ -227,12 +227,13 @@ impl Store {
             batch.begin();
         }
         before.into_iter().for_each(|sql| batch.add(sql));
+        let id_kind = entity.rows.id_kind(&self.schema);
         let output = match &plan {
             Some(plan) if is_simple => plan.expression(),
             _ => {
                 let mut id = Sql::default();
-                id.array().either("\"doc\".", "").push("\"id\")");
-                id
+                id.either("\"doc\".", "").push("\"id\"");
+                returned(&[(id_kind, id)])
             }
         };
         let row = std::mem::take(&mut writes.main.row);
@@ -277,7 +278,7 @@ impl Store {
                 return Ok(Some(Saved { id, document: None }));
             }
             (id, Some(statement)) if is_simple => {
-                let Some(row) = batch.finish(Some(statement)).await?.into_iter().next() else {
+                let Some(mut row) = batch.finish(Some(statement)).await?.into_iter().next() else {
                     return Ok(None);
                 };
                 return Ok(Some(match &plan {
@@ -289,18 +290,18 @@ impl Store {
                         }
                     }
                     None => Saved {
-                        id: id.unwrap_or_else(|| row[0].clone()),
+                        id: id.unwrap_or_else(|| convert(id_kind, row[0].take())),
                         document: None,
                     },
                 }));
             }
             (_, Some(statement)) => {
                 let rows = batch.fetch(vec![statement]).await?;
-                let Some(row) = rows.into_iter().flatten().next() else {
+                let Some(mut row) = rows.into_iter().flatten().next() else {
                     batch.finish(None).await?;
                     return Ok(None);
                 };
-                row[0].clone()
+                convert(id_kind, row[0].take())
             }
             (None, None) => return Ok(None),
         };
@@ -659,29 +660,37 @@ impl Store {
                     inserts.into_iter().for_each(|sql| batch.add(sql));
                     continue;
                 }
-                let keys: Vec<_> = ["_parentID", "_path", "_locale", "_order"]
+                let columns: Vec<_> = ["id", "_parentID", "_path", "_locale", "_order"]
                     .into_iter()
-                    .filter(|key| definition.columns.contains_key(*key))
+                    .filter_map(|key| Some((key, definition.columns.get(key)?)))
                     .collect();
+                let output: Vec<_> = columns
+                    .iter()
+                    .map(|(_, column)| {
+                        let mut name = Sql::default();
+                        name.name(&column.name);
+                        (&column.kind, name)
+                    })
+                    .collect();
+                let output = returned(&output);
                 let count = inserts.len();
                 statements.extend(inserts.into_iter().map(|mut sql| {
-                    sql.push(" returning ").array().push("\"id\"");
-                    for key in &keys {
-                        sql.push(", ").name(&definition.columns[*key].name);
-                    }
-                    sql.push(")");
+                    sql.push(" returning ").append(output.clone());
                     sql
                 }));
-                waiting.push((targets, keys, locales, count));
+                waiting.push((targets, columns, locales, count));
             }
             if statements.is_empty() {
                 break;
             }
             let mut results = batch.fetch(statements).await?.into_iter();
-            for (targets, keys, locales, count) in waiting {
+            for (targets, columns, locales, count) in waiting {
                 let mut ids: HashMap<String, Value> = HashMap::new();
                 for row in results.by_ref().take(count).flatten() {
-                    if let Value::Array(mut row) = row {
+                    if let Value::Array(row) = row {
+                        let row = row.into_iter().zip(&columns);
+                        let row = row.map(|(value, (_, column))| convert(&column.kind, value));
+                        let mut row: Vec<_> = row.collect();
                         let id = row.remove(0);
                         ids.insert(Value::Array(row).to_string(), id);
                     }
@@ -689,7 +698,8 @@ impl Store {
                 let mut locale_values = Vec::new();
                 let mut choices: IndexMap<&str, Vec<Row<'_>>> = IndexMap::new();
                 for (_, target) in targets {
-                    let key = keys.iter().map(|key| match target.row.get(key) {
+                    let keys = columns[1..].iter();
+                    let key = keys.map(|(key, _)| match target.row.get(key) {
                         Some(Cell::Value(value)) => value.clone(),
                         _ => Value::Null,
                     });

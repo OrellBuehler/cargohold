@@ -9,7 +9,7 @@ use cargohold_contracts::{
 use crate::{
     layout::{Entity, Node, NodeKind, Rows},
     query::{At, Builder, Filter, Limits, segments},
-    read::{Plan, Reading},
+    read::{Plan, Reading, convert, returned},
     sql::{Sql, value_text},
     sqlite::new_uuid,
     store::{Batch, Connection, Context, Failure, Store},
@@ -526,12 +526,13 @@ impl Store {
             .table(&entity.rows.table)
             .ok_or_else(|| Error::internal(format!("There is no table for {slug}.")))?;
         let mut sql = Sql::from(if row.is_empty() { "select " } else { "" });
+        let id_kind = entity.rows.id_kind(&self.schema);
         let output = match returning {
             Some(_) if !self.is_sqlite() => plan.expression(),
             _ => {
                 let mut id = Sql::default();
-                id.array().either("doc.", "").push("\"id\")");
-                id
+                id.either("doc.", "").push("\"id\"");
+                returned(&[(id_kind, id)])
             }
         };
         if row.is_empty() {
@@ -553,7 +554,9 @@ impl Store {
             }
             batch.begin();
             let updated = batch.fetch(vec![sql]).await?.into_iter().flatten();
-            let updated: Vec<_> = updated.map(|row| value_text(&row[0])).collect();
+            let updated: Vec<_> = updated
+                .map(|mut row| value_text(&convert(id_kind, row[0].take())))
+                .collect();
             let mut select = Sql::from("select ");
             select.append(plan.expression()).push(" from ");
             select.table(&table.name).push(" as doc where doc.\"id\"");
@@ -568,9 +571,9 @@ impl Store {
                 return Err(self.explain(ctx, entity, owner, None, failure));
             }
         };
-        let documents = rows.into_iter().map(|row| match returning {
+        let documents = rows.into_iter().map(|mut row| match returning {
             Some(_) => plan.document(row),
-            None => with_id(&row[0]),
+            None => with_id(&convert(id_kind, row[0].take())),
         });
         let mut documents: Vec<_> = documents.collect();
         let position = |document: &Document| {
@@ -591,8 +594,8 @@ impl Store {
         locale: Option<&str>,
     ) -> Result<Vec<Value>> {
         let filter = self.matching(entity, filter, Some(sort), locale)?;
-        let mut id = Sql::default();
-        id.array().push("doc.\"id\")");
+        let id_kind = entity.rows.id_kind(&self.schema);
+        let id = returned(&[(id_kind, "doc.\"id\"".into())]);
         let limits = Limits {
             limit: limit.filter(|&limit| limit > 0),
             offset: 0,
@@ -600,7 +603,9 @@ impl Store {
         let statement = filter.documents(id, &limits);
         let rows = ctx.connection.run(vec![statement]).await?;
         let rows = rows.into_iter().flatten();
-        Ok(rows.map(|mut row| row[0].take()).collect())
+        Ok(rows
+            .map(|mut row| convert(id_kind, row[0].take()))
+            .collect())
     }
 
     pub async fn update_many(
@@ -833,6 +838,10 @@ impl Store {
         let mut version = args.version_data;
         version.shift_remove("id");
         let parent = Value::from(args.parent);
+        let updated_at = match args.updated_at {
+            time if time.is_empty() => now_iso(),
+            time => time,
+        };
         let has_drafts = self.has_drafts(slug);
         let mut before = Vec::new();
         if has_drafts {
@@ -841,7 +850,7 @@ impl Store {
             sql.push(" set \"latest\" = false where \"latest\" is distinct from false");
             sql.push(" and \"parent_id\" = ").bind(value_text(&parent));
             sql.push(" and \"updated_at\" < ")
-                .bind(Some(args.updated_at.clone()));
+                .bind(Some(updated_at.clone()));
             before.push(sql);
         }
         let select = args.select.map(|mut select| {
@@ -855,7 +864,7 @@ impl Store {
             created_at: args.created_at,
             published_locale: args.published_locale,
             snapshot: args.snapshot,
-            updated_at: args.updated_at,
+            updated_at,
         };
         let mut data = data.document(version);
         data.insert("parent".into(), parent);

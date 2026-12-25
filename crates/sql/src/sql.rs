@@ -4,6 +4,8 @@ use cargohold_contracts::{Value, js_date_string, js_number_to_string};
 
 use crate::schema::{Column, ColumnKind, Dialect};
 
+const MAX_CONDITIONS: usize = 20;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sql {
     text: String,
@@ -127,6 +129,16 @@ impl Sql {
     }
 
     pub fn joined(separator: &str, parts: impl IntoIterator<Item = Self>) -> Self {
+        let mut parts: Vec<_> = parts.into_iter().collect();
+        while matches!(separator, " and " | " or ") && parts.len() > MAX_CONDITIONS {
+            let groups = parts.chunks(MAX_CONDITIONS).map(|group| {
+                let mut sql = Self::from("(");
+                sql.append(Self::joined(separator, group.iter().cloned()));
+                sql.push(")");
+                sql
+            });
+            parts = groups.collect();
+        }
         let mut sql = Self::default();
         for (index, part) in parts.into_iter().enumerate() {
             if index > 0 {
