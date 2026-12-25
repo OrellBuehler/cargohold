@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cargohold_contracts::{
     AfterOperationArgs, BeforeOperationArgs, EntityConfig, Error, Hook, HookOperation,
-    OperationArgs, OperationResult, Req, Result, SanitizedCollection,
+    OperationArgs, OperationResult, Req, Result, SanitizedCollection, SanitizedGlobal,
 };
 
 pub async fn run_hooks<A, T: Clone>(
@@ -29,13 +29,44 @@ where
     T: Into<OperationArgs> + TryFrom<OperationArgs, Error = Error>,
 {
     let hooks = &collection.hooks.before_operation;
+    let entity = || EntityConfig::Collection(collection.clone());
+    let operation = operation.before_operation_name();
+    change_args(req, hooks, entity, operation, override_access, args).await
+}
+
+pub async fn before_global_operation<T>(
+    req: &Req,
+    global: &Arc<SanitizedGlobal>,
+    operation: HookOperation,
+    override_access: bool,
+    args: T,
+) -> Result<T>
+where
+    T: Into<OperationArgs> + TryFrom<OperationArgs, Error = Error>,
+{
+    let hooks = &global.hooks.before_operation;
+    let entity = || EntityConfig::Global(global.clone());
+    change_args(req, hooks, entity, operation, override_access, args).await
+}
+
+async fn change_args<T>(
+    req: &Req,
+    hooks: &[Hook<BeforeOperationArgs, Option<OperationArgs>>],
+    entity: impl Fn() -> EntityConfig,
+    operation: HookOperation,
+    override_access: bool,
+    args: T,
+) -> Result<T>
+where
+    T: Into<OperationArgs> + TryFrom<OperationArgs, Error = Error>,
+{
     if hooks.is_empty() {
         return Ok(args);
     }
     run_hooks(hooks, args.into(), |args| BeforeOperationArgs {
         args,
-        operation: operation.before_operation_name(),
-        entity: EntityConfig::Collection(collection.clone()),
+        operation,
+        entity: entity(),
         override_access,
         req: req.clone(),
     })
