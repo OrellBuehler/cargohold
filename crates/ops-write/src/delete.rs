@@ -4,7 +4,7 @@ use cargohold_contracts::{
     execute_access, field,
 };
 use cargohold_hooks::{after_operation, before_operation, run_hooks};
-use cargohold_query::check_access;
+use cargohold_query::{QueryCheck, resolve_virtual_fields};
 use http::StatusCode;
 
 use crate::{
@@ -191,9 +191,13 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
         ));
     };
     let access = delete_filter(req, collection, None, override_access).await?;
-    if !override_access {
-        check_access(&collection.flattened_fields, &filter, None)?;
-    }
+    let fields = &collection.flattened_fields;
+    let filter = QueryCheck::new(req, override_access)
+        .filter(
+            collection,
+            resolve_virtual_fields(&req.cms.config, fields, filter),
+        )
+        .await?;
     let filter = filter.and(access.unwrap_or_default());
     let found = db::Find {
         locale: locale(req),

@@ -259,7 +259,15 @@ pub struct SanitizedIndex {
     pub fields: Vec<IndexedField>,
     pub unique: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub require_exists: Vec<String>,
+    pub require_exists: Vec<RequiredPath>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequiredPath {
+    pub localized_path: String,
+    pub path: String,
+    pub path_has_localized: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

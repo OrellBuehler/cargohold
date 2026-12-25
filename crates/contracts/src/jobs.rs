@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     BoxFuture, Cms, Collection, Document, Error, Field, Function, IntoFunction, Req, Result,
@@ -8,7 +8,7 @@ use crate::{
 };
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Jobs {
         access: JobAccess,
         auto_run: Option<AutoRun>,
@@ -23,7 +23,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct JobAccess {
         cancel: async fn(Req) -> bool,
         queue: async fn(Req) -> bool,
@@ -31,8 +31,8 @@ model! {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct ProcessingLease {
     pub duration: i64,
     pub safety_buffer: i64,
@@ -47,7 +47,7 @@ impl Default for ProcessingLease {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum AutoRun {
     Crons(Vec<AutoRunCron>),
@@ -55,7 +55,7 @@ pub enum AutoRun {
 }
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Serialize)]
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct AutoRunCron {
         all_queues: bool,
         cron: Option<String>,
@@ -66,7 +66,7 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ProcessingOrder {
     Sort(Sort),
@@ -79,9 +79,10 @@ pub enum ProcessingOrder {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Task(slug: String) {
         concurrency: Option<Concurrency>,
+        #[serde(deserialize_with = "crate::data::handler")]
         handler: async fn(TaskArgs) -> TaskOutput,
         input_schema: Vec<Field>,
         interface_name: Option<String>,
@@ -95,9 +96,10 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Workflow(slug: String) {
         concurrency: Option<Concurrency>,
+        #[serde(deserialize_with = "crate::data::handler")]
         handler: async fn(WorkflowArgs) -> (),
         input_schema: Vec<Field>,
         interface_name: Option<String>,
@@ -146,7 +148,7 @@ impl From<i64> for Retries {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Backoff {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delay: Option<i64>,
@@ -154,14 +156,14 @@ pub struct Backoff {
     pub kind: BackoffKind,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BackoffKind {
     Exponential,
     Fixed,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ShouldRestore {
     Always(bool),
@@ -169,8 +171,15 @@ pub enum ShouldRestore {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Schedule(cron: String, queue: String) {
+        hooks: ScheduleHooks,
+    }
+}
+
+model! {
+    #[derive(Clone, Debug, Serialize, Deserialize)]
+    pub struct ScheduleHooks on Schedule.hooks {
         after_schedule: async fn(AfterScheduleArgs) -> (),
         before_schedule: async fn(BeforeScheduleArgs) -> ScheduleDecision,
     }

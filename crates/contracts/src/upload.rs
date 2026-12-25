@@ -1,13 +1,13 @@
 use http::HeaderMap;
 use indexmap::IndexMap;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Document, Function, Req, Response, SyncFunction, Toggle, Value, macros::model, toggle::toggles,
 };
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Upload {
         adapter: Option<String>,
         #[serde(skip_serializing_if = "Document::is_empty")]
@@ -52,7 +52,7 @@ pub struct UploadHandlerArgs {
     pub upload_reference: Option<Value>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum AdminThumbnail {
     Variant(String),
@@ -65,13 +65,14 @@ impl From<&str> for AdminThumbnail {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct PasteUrl {
     pub allow_list: Vec<AllowedUrl>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AllowedUrl {
     pub hostname: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,8 +85,8 @@ pub struct AllowedUrl {
     pub search: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct VariantOwner {
     pub mime_types: Vec<String>,
     pub slug: String,
@@ -95,7 +96,7 @@ pub struct VariantOwner {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct ImageSize(name: String) {
         #[serde(skip_serializing_if = "Document::is_empty")]
         admin: Document,
