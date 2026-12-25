@@ -1,6 +1,7 @@
 use cargohold_contracts::{
     Document, DocumentExt, Id, Req, Result, Value, db::UpdateOne, document, json, now_iso,
 };
+use cargohold_hooks::reject_write_in_validation;
 
 use crate::{
     encoding::{iso_in, uuid},
@@ -116,6 +117,7 @@ pub async fn revoke_session(
     user: &mut Document,
     sid: &str,
 ) -> Result<()> {
+    reject_write_in_validation(req)?;
     let mut all = sessions(user);
     if all.is_empty() || !auth_of(collection)?.use_sessions {
         return Ok(());
@@ -137,6 +139,7 @@ pub async fn create_auth_token(
     session: NewSession,
     with_refresh_token: bool,
 ) -> Result<AuthToken> {
+    reject_write_in_validation(req)?;
     let expiration = if with_refresh_token {
         refresh_expiration(collection)?
     } else {

@@ -92,8 +92,11 @@ fn step(whole: &str, is_up: bool) -> Option<String> {
     let kept = digits.trim_end_matches(full);
     let wrapped = empty.to_string().repeat(digits.len() - kept.len());
     if let Some(last) = kept.chars().last() {
-        let last = digit(Some(last))?;
-        let last = letter(if is_up { last + 1 } else { last - 1 });
+        let last = letter(match digit(Some(last)) {
+            Some(digit) if is_up => digit + 1,
+            Some(digit) => digit - 1,
+            None => 0,
+        });
         let kept = kept.get(..kept.len() - 1)?;
         return Some(format!("{head}{kept}{last}{wrapped}"));
     }
@@ -275,5 +278,6 @@ mod tests {
         assert_eq!(keys(Some("a0"), Some("a1"), 5), "a05 a09 a0i a0n a0r");
         assert_eq!(keys(None, Some("a0"), 1), "9z");
         assert_eq!(keys(None, Some("90"), 3), "8zx 8zy 8zz");
+        assert_eq!(keys(Some("aA"), None, 1), "a0");
     }
 }

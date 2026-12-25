@@ -1,7 +1,8 @@
 mod common;
 
 use cargohold::{
-    Auth, Create, DocumentExt, Error, LocalApi, Login, LoginHookArgs, Result, Value, document, json,
+    Auth, Create, DocumentExt, Error, ForgotPassword, LocalApi, Login, LoginHookArgs, Operation,
+    Result, Value, document, json,
 };
 use cargohold_auth::hash_password;
 use http::StatusCode;
@@ -129,6 +130,31 @@ fn a_failing_hook_ends_the_new_session() {
         let user = stored_user(&client).await;
         let sessions = user.get("sessions").and_then(Value::as_array);
         assert!(sessions.is_none_or(Vec::is_empty), "{sessions:?}");
+    });
+}
+
+#[test]
+fn a_validation_cannot_log_in() {
+    run(users(Auth::default()), async |client| {
+        add_user(&client).await;
+        let req = client.cms.request(Default::default());
+        let req = req.with(|parts| parts.operation = Some(Operation::Validate));
+        let data = document! { "email": "dev@example.com", "password": "wrong" };
+        let login = Login::new("users", data.clone()).req(&req);
+        let forgot = ForgotPassword::new("users", data).req(&req);
+        let errors = [
+            client.cms.login(login).await.unwrap_err(),
+            client.cms.forgot_password(forgot).await.unwrap_err(),
+        ];
+        for error in errors {
+            assert_eq!(
+                error.message,
+                "Payload writes are not allowed during validation."
+            );
+        }
+        let user = stored_user(&client).await;
+        assert_eq!(user["loginAttempts"], 0);
+        assert_eq!(user.get("resetPasswordRequestedAt"), None);
     });
 }
 

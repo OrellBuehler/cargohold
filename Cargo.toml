@@ -57,6 +57,7 @@ tokio-postgres = "0.7"
 tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
+webpki-roots = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
