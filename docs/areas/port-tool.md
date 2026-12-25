@@ -20,7 +20,7 @@ Three of Payload's templates are ported next to them, in `templates/blank`, `tem
 | Website | 34 of 34 | the same, five official plugins |
 | Ecommerce | 32 of 32 | rich text, MongoDB, three official plugins |
 
-The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 729 ports give the same answers to the same calls. 106 are stubs or of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). 14 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks.
+The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 744 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 14 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks.
 
 The migrations of Payload's templates and test suites are converted too, and every SQL statement in them comes out the same as the original sends it. What is left are the five of `examples` that fill in example content with the Local API, and two steps that call functions of Payload's own migrations.
 
