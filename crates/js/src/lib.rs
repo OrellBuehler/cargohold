@@ -1,9 +1,12 @@
 mod assign;
+mod date;
 mod error;
 mod header;
 pub mod log;
 mod next;
+mod number;
 mod object;
+mod pattern;
 mod prop;
 mod request;
 mod run;
@@ -11,10 +14,13 @@ mod uri;
 mod view;
 
 pub use assign::{Append, Assign, AssignShared};
+pub use date::{iso_date, time_of};
 pub use error::field_error;
 pub use header::Header;
 pub use next::{revalidate_path, revalidate_tag};
+pub use number::{largest, parse_float, parse_int, smallest, to_fixed};
 pub use object::{add, entries, join_lists, keys, stringify, values};
+pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};
 pub use request::read_json;
 pub use run::{now_ms, run, run_async, sleep};

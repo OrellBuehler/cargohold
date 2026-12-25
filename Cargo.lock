@@ -331,11 +331,14 @@ name = "cargohold-js"
 version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
+ "cargohold-fields",
  "http",
+ "regress",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -407,6 +410,7 @@ version = "0.0.0"
 name = "cargohold-port"
 version = "0.0.0"
 dependencies = [
+ "cargohold-js",
  "indexmap",
  "oxc",
  "serde",

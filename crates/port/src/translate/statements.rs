@@ -8,7 +8,9 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Body, Kind, Output, Part, Result, Stop, Term, Translator, ends, inside, part, stop,
+    Body, Kind, Output, Part, Result, Stop, Term, Translator,
+    changes::is_field_data,
+    ends, inside, part, stop,
     values::{Property, bare, boolean},
 };
 use crate::rust::{quote, snake};
@@ -211,7 +213,7 @@ impl<'a> Translator<'_, 'a> {
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
             || matches!(
                 term.kind,
-                Kind::Constant | Kind::Undefined | Kind::Data | Kind::Translate
+                Kind::Constant | Kind::Undefined | Kind::Data | Kind::Pattern | Kind::Translate
             );
         if is_free {
             return Ok(term);
@@ -250,6 +252,10 @@ impl<'a> Translator<'_, 'a> {
                 let object = self.value(&member.object)?;
                 let method = match object.kind {
                     Kind::Context => "remove",
+                    Kind::Object | Kind::Optional if is_field_data(&object) => {
+                        let key = quote(member.property.name.as_str());
+                        return self.fill(&object, &[key], None).map(Some);
+                    }
                     Kind::Document if object.is_place => {
                         self.change(&object.code)?;
                         "shift_remove"

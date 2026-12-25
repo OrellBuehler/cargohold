@@ -214,6 +214,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Cms
             | Kind::Context
             | Kind::Data
+            | Kind::Date
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
@@ -225,11 +226,13 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Jobs
             | Kind::Logger
             | Kind::Object
+            | Kind::Pattern
             | Kind::Request
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
             Kind::Integer => compared(code, BinaryOperator::GreaterThan, 0),
-            Kind::Header
+            Kind::Found
+            | Kind::Header
             | Kind::Item
             | Kind::Json
             | Kind::Number
@@ -258,10 +261,18 @@ impl<'a> Translator<'_, 'a> {
                     return Ok(Some(condition));
                 }
                 let is_number = |term: &Term| {
-                    matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
+                    matches!(term.kind, Kind::Date | Kind::Integer | Kind::Number)
+                        || term.constant.is_number()
                 };
                 if !is_number(&left) && !is_number(&right) {
-                    return stop(format!("compares {}", self.snippet(binary)));
+                    let method = match binary.operator {
+                        LessThan => "is_below",
+                        LessEqualThan => "is_at_most",
+                        GreaterThan => "is_above",
+                        _ => "is_at_least",
+                    };
+                    let (left, right) = (self.reference(&left)?, self.by_reference(&right)?);
+                    return Ok(Some(Condition::new(format!("{left}.{method}({right})"))));
                 }
                 let (left, right) = (self.number(&left)?, self.number(&right)?);
                 Condition {
@@ -386,7 +397,7 @@ impl<'a> Translator<'_, 'a> {
                     true => missing(),
                     false => Condition::constant(false),
                 },
-                Kind::Json | Kind::Owned | Kind::Scalar | Kind::Item => {
+                Kind::Found | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Item => {
                     Condition::new(match (is_loose, is_null) {
                         (true, _) => format!("{code}.is_nullish()"),
                         (false, true) => format!("{code}.is_null()"),

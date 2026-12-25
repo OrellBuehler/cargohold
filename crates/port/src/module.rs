@@ -43,9 +43,13 @@ const JS_FUNCTIONS: &[&str] = &[
     "encode_uri_component",
     "entries",
     "field_error",
+    "iso_date",
     "join_lists",
     "keys",
+    "largest",
     "now_ms",
+    "parse_float",
+    "parse_int",
     "read_json",
     "revalidate_path",
     "revalidate_tag",
@@ -53,7 +57,10 @@ const JS_FUNCTIONS: &[&str] = &[
     "run_async",
     "search_params",
     "sleep",
+    "smallest",
     "stringify",
+    "time_of",
+    "to_fixed",
     "values",
 ];
 
@@ -88,22 +95,38 @@ const TRAITS: &[(&str, &[&str])] = &[
     (
         "Js",
         &[
+            "char_at",
             "defined_or",
             "ends_with",
+            "found",
             "includes",
+            "index_of",
             "is",
+            "is_above",
             "is_array",
+            "is_at_least",
+            "is_at_most",
+            "is_below",
             "is_null",
             "is_nullish",
             "is_truthy",
             "is_undefined",
+            "is_whole",
             "join",
             "length",
             "list",
             "lower_case",
+            "normalized",
+            "pad_end",
+            "pad_start",
+            "replaced",
+            "replaced_all",
+            "replaced_with",
+            "slice",
             "split",
             "starts_with",
             "string",
+            "substring",
             "to_id",
             "to_json",
             "to_number",
@@ -286,6 +309,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         match token.after {
             Some('!') if matches!(name, "json" | "document") => {
                 library.insert(name);
+            }
+            Some('!') if name == "pattern" => {
+                traits.insert(name);
             }
             Some('(') if FUNCTIONS.contains(&name) => {
                 library.insert(name);

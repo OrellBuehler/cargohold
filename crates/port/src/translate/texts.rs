@@ -1,0 +1,336 @@
+use cargohold_js::Pattern;
+use oxc::ast::ast::{Argument, CallExpression, Expression, NewExpression};
+use serde_json::{Value, json};
+
+use super::{
+    Kind, Result, Term, Translator, calls::single, conditions::Condition, stop, values::boolean,
+};
+use crate::rust::raw;
+
+pub const NOW: &str = "now_ms()";
+
+pub fn pattern(source: &str, flags: &str) -> Result<Term> {
+    if Pattern::new(source, flags).is_err() || flags.contains(['d', 'y']) {
+        return stop(format!("uses the pattern `/{source}/{flags}`"));
+    }
+    let code = match flags {
+        "" => format!("pattern!({})", raw(source)),
+        flags => format!("pattern!({}, \"{flags}\")", raw(source)),
+    };
+    Ok(Term {
+        constant: json!({ "source": source, "flags": flags }),
+        ..Term::new(code, Kind::Pattern)
+    })
+}
+
+pub fn pattern_of(text: &str) -> Result<Term> {
+    match text
+        .strip_prefix('/')
+        .and_then(|text| text.rsplit_once('/'))
+    {
+        Some((source, flags)) => pattern(source, flags),
+        None => stop(format!("uses the pattern `{text}`")),
+    }
+}
+
+pub fn date_value(term: &Term) -> Term {
+    match term.code.as_str() {
+        NOW => Term::new("now_iso()", Kind::Text),
+        code => Term::new(format!("iso_date({code})"), Kind::Scalar),
+    }
+}
+
+fn is_text(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Text | Kind::Header
+    )
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn date(&mut self, new: &NewExpression<'a>) -> Result<Term> {
+        let code = match new.arguments.as_slice() {
+            [] => NOW.into(),
+            [date] => match date.as_expression() {
+                Some(date) => {
+                    let term = self.value(date)?;
+                    if term.kind == Kind::Date {
+                        return Ok(term);
+                    }
+                    format!("time_of({})", self.by_reference(&term)?)
+                }
+                None => return stop("spreads a list"),
+            },
+            _ => return stop("creates a date in the server's time zone"),
+        };
+        Ok(Term::new(code, Kind::Date))
+    }
+
+    pub fn new_pattern(&mut self, new: &NewExpression<'a>) -> Result<Term> {
+        let mut parts = Vec::new();
+        for argument in &new.arguments {
+            let Some(argument) = argument.as_expression() else {
+                return stop("spreads a list");
+            };
+            parts.push(self.value(argument)?.constant);
+        }
+        match parts.as_slice() {
+            [Value::String(source)] => pattern(source, ""),
+            [Value::String(source), Value::String(flags)] => pattern(source, flags),
+            _ => stop("creates a pattern from a computed text"),
+        }
+    }
+
+    pub fn tested(&mut self, pattern: &Term, call: &CallExpression<'a>) -> Result<Condition> {
+        self.has_own_place(pattern, call)?;
+        let Some(text) = call.arguments.first().and_then(Argument::as_expression) else {
+            return stop("tests a pattern without a text");
+        };
+        let text = self.value(text)?;
+        let text = self.by_reference(&text)?;
+        Ok(Condition::new(format!("{}.test({text})", pattern.code)))
+    }
+
+    fn has_own_place(&self, pattern: &Term, call: &CallExpression<'a>) -> Result<()> {
+        let is_literal = call
+            .callee
+            .get_inner_expression()
+            .as_member_expression()
+            .is_some_and(|callee| {
+                matches!(
+                    callee.object().get_inner_expression(),
+                    Expression::RegExpLiteral(_)
+                )
+            });
+        let is_global = pattern.constant["flags"]
+            .as_str()
+            .is_some_and(|flags| flags.contains('g'));
+        match is_global && !is_literal {
+            true => stop("uses a pattern that keeps the place of its last match"),
+            false => Ok(()),
+        }
+    }
+
+    pub fn global_function(
+        &mut self,
+        name: &str,
+        call: &CallExpression<'a>,
+    ) -> Result<Option<Term>> {
+        let mut terms = Vec::new();
+        for argument in &call.arguments {
+            let Some(argument) = argument.as_expression() else {
+                return Ok(None);
+            };
+            terms.push(argument);
+        }
+        let term = match (name, terms.as_slice()) {
+            ("parseFloat" | "Number.parseFloat", [text]) => {
+                let text = self.value(text)?;
+                let text = self.by_reference(&text)?;
+                Term::new(format!("parse_float({text})"), Kind::Number)
+            }
+            ("parseInt" | "Number.parseInt", [text, rest @ ..]) if rest.len() < 2 => {
+                let text = self.value(text)?;
+                let text = self.by_reference(&text)?;
+                let radix = match rest.first() {
+                    Some(radix) => self.value(radix)?.constant,
+                    None => 0.into(),
+                };
+                let Some(radix) = radix.as_u64() else {
+                    return stop("reads a number with a computed radix");
+                };
+                Term::new(format!("parse_int({text}, {radix})"), Kind::Number)
+            }
+            ("isNaN", [number]) => {
+                let number = self.value(number)?;
+                boolean(format!("{}.is_nan()", self.number(&number)?))
+            }
+            ("Number.isNaN", [number]) => {
+                let number = self.value(number)?;
+                match number.kind {
+                    Kind::Number => boolean(format!("{}.is_nan()", number.code)),
+                    _ => return Ok(None),
+                }
+            }
+            ("Number.isInteger", [number]) => {
+                let number = self.value(number)?;
+                boolean(format!("{}.is_whole()", self.reference(&number)?))
+            }
+            ("Math.round", [number]) => {
+                let number = self.value(number)?;
+                let number = self.number(&number)?;
+                Term::new(format!("({number} + 0.5).floor()"), Kind::Number)
+            }
+            ("Math.trunc" | "Math.sqrt", [number]) => {
+                let number = self.value(number)?;
+                let method = name.trim_start_matches("Math.");
+                Term::new(
+                    format!("{}.{method}()", self.number(&number)?),
+                    Kind::Number,
+                )
+            }
+            ("Math.max" | "Math.min", [_, ..]) => {
+                let mut numbers = Vec::new();
+                for number in terms {
+                    let number = self.value(number)?;
+                    numbers.push(self.number(&number)?);
+                }
+                let function = match name {
+                    "Math.max" => "largest",
+                    _ => "smallest",
+                };
+                Term::new(
+                    format!("{function}([{}])", numbers.join(", ")),
+                    Kind::Number,
+                )
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(term))
+    }
+
+    pub fn text_method(
+        &mut self,
+        object: &Term,
+        method: &str,
+        call: &CallExpression<'a>,
+    ) -> Result<Option<Term>> {
+        let mut arguments = Vec::new();
+        for argument in &call.arguments {
+            match argument.as_expression() {
+                Some(argument) => arguments.push(argument),
+                None => return Ok(None),
+            }
+        }
+        match (object.kind, method, arguments.as_slice()) {
+            (Kind::Date, "getTime" | "valueOf", []) => {
+                return Ok(Some(Term::new(&*object.code, Kind::Number)));
+            }
+            (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
+            (Kind::Pattern, "exec", [text]) => {
+                self.has_own_place(object, call)?;
+                let pattern = &object.constant;
+                let flags = pattern["flags"].as_str().unwrap_or_default();
+                let source = pattern["source"].as_str().unwrap_or_default();
+                let pattern = self::pattern(source, &flags.replace('g', ""))?;
+                let text = self.value(text)?;
+                let text = self.reference(&text)?;
+                let code = format!("{text}.found({})", pattern.code);
+                return Ok(Some(Term::new(code, Kind::Found)));
+            }
+            (kind, "toFixed", digits) if is_text(kind) || kind == Kind::Number => {
+                let digits = match digits.first() {
+                    Some(digits) => self.value(digits)?.constant.as_u64(),
+                    None => Some(0),
+                };
+                let Some(digits) = digits else {
+                    return stop("writes a number with a computed number of digits");
+                };
+                let number = self.number(object)?;
+                let code = format!("to_fixed({number}, {digits})");
+                return Ok(Some(Term::new(code, Kind::Text)));
+            }
+            (Kind::Constant, ..) if object.constant.is_string() => {}
+            (kind, ..) if is_text(kind) => {}
+            _ => return Ok(None),
+        }
+        let text = self.reference(object)?;
+        let scalar = |code: String| Ok(Some(Term::new(code, Kind::Scalar)));
+        let (kind, count) = match method {
+            "match" | "replace" | "replaceAll" | "split" => (Kind::Scalar, 0),
+            "slice" => (Kind::Owned, 2),
+            "substring" | "padStart" | "padEnd" => (Kind::Scalar, 2),
+            "charAt" => (Kind::Scalar, 1),
+            "indexOf" => (Kind::Number, 1),
+            "normalize" => {
+                let form = match arguments.first() {
+                    Some(form) => self.value(form)?.constant,
+                    None => "NFC".into(),
+                };
+                return match form.as_str() {
+                    Some(form) => scalar(format!("{text}.normalized(\"{form}\")")),
+                    None => Ok(None),
+                };
+            }
+            _ => return Ok(None),
+        };
+        match (method, arguments.as_slice()) {
+            ("match", [search]) => {
+                let search = self.value(search)?;
+                if search.kind != Kind::Pattern {
+                    return Ok(None);
+                }
+                let is_global = search.constant["flags"]
+                    .as_str()
+                    .is_some_and(|flags| flags.contains('g'));
+                let kind = if is_global { Kind::Owned } else { Kind::Found };
+                let code = format!("{text}.found({})", search.code);
+                Ok(Some(Term::new(code, kind)))
+            }
+            ("split", [separator]) => {
+                let separator = self.value(separator)?;
+                let separator = self.search(&separator)?;
+                let code = match object.kind {
+                    Kind::Constant | Kind::Header | Kind::Text => {
+                        format!("Js::split(&{text}, {separator})")
+                    }
+                    _ => format!("{text}.split({separator})"),
+                };
+                Ok(Some(Term::new(code, Kind::Owned)))
+            }
+            ("replace" | "replaceAll", [search, by]) => {
+                let search = self.value(search)?;
+                let search = self.search(&search)?;
+                if let Some(source) = self.function_at(by) {
+                    let (Some(body), "replace", false) =
+                        (single(source.body), method, source.is_async)
+                    else {
+                        return stop("replaces a text with a longer function");
+                    };
+                    let name = self.name("found");
+                    self.names.remove(&name);
+                    for (at, parameter) in source.parameters.items.iter().enumerate() {
+                        let part = Term::place(format!("{name}.group({at})"), Kind::Scalar);
+                        self.bind(&parameter.pattern, Ok(part));
+                    }
+                    let by = self.inside_callback(|own| {
+                        let term = own.value(body)?;
+                        own.text(&term)
+                    })?;
+                    return scalar(format!("{text}.replaced_with({search}, |{name}| {by})"));
+                }
+                let by = self.value(by)?;
+                let by = self.by_reference(&by)?;
+                let method = match method {
+                    "replace" => "replaced",
+                    _ => "replaced_all",
+                };
+                scalar(format!("{text}.{method}({search}, {by})"))
+            }
+            (_, given) if count > 0 && given.len() <= count => {
+                let mut code = Vec::new();
+                for at in 0..count {
+                    code.push(match given.get(at) {
+                        Some(argument) => {
+                            let term = self.value(argument)?;
+                            self.by_reference(&term)?
+                        }
+                        None => "None::<Value>".into(),
+                    });
+                }
+                let method = crate::rust::snake(method);
+                let code = format!("{text}.{method}({})", code.join(", "));
+                Ok(Some(Term::new(code, kind)))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn search(&mut self, term: &Term) -> Result<String> {
+        match term.kind {
+            Kind::Pattern => Ok(term.code.clone()),
+            Kind::Constant if term.constant.is_string() => self.by_reference(term),
+            _ => self.text(term),
+        }
+    }
+}

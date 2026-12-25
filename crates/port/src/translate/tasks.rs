@@ -150,7 +150,7 @@ impl<'a> Translator<'_, 'a> {
         };
         let mut taken = None;
         let mut is_fallible = false;
-        let translation = attempts(true, |mode| {
+        let translation = attempts(true, false, |mode| {
             is_fallible = mode.throws;
             let mut locals = HashMap::new();
             for (symbol, local) in &self.locals {
@@ -175,6 +175,7 @@ impl<'a> Translator<'_, 'a> {
                     outer: self.outer_symbols(),
                     ..Captures::default()
                 }),
+                filled: HashSet::new(),
                 first: Vec::new(),
                 mode,
                 changes: false,

@@ -72,7 +72,17 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn field_value(&self, value: String) -> String {
+        match self.mode.fills_output {
+            true => format!("FieldHookOutput {{ value: {value}, ..output }}"),
+            false => value,
+        }
+    }
+
     pub fn nothing(&self, output: Output) -> Result<String> {
+        if output == Output::FieldValue && self.mode.fills_output {
+            return Ok(self.leaf("output"));
+        }
         if let (Output::Document, Some(place)) = (output, &self.mode.kept) {
             return Ok(self.leaf(format!("Some({place})")));
         }
@@ -221,7 +231,9 @@ impl<'a> Translator<'_, 'a> {
             (Output::AccessCondition, Value::Bool(value)) => value.to_string(),
             (Output::Validity, Value::Bool(true)) => "Validity::Valid".into(),
             (Output::Validity, Value::String(text)) => format!("Validity::from({})", quote(text)),
-            (Output::FieldValue, value) => format!("Some({})", constant_value(value)),
+            (Output::FieldValue, value) => {
+                self.field_value(format!("Some({})", constant_value(value)))
+            }
             (Output::Value, value) => constant_value(value),
             (Output::Document | Output::OptionalString | Output::OptionalWhere, Value::Null) => {
                 "None".into()
@@ -263,7 +275,10 @@ impl<'a> Translator<'_, 'a> {
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),
-            (Output::FieldValue, _) => self.json_option(term, true)?,
+            (Output::FieldValue, _) => {
+                let value = self.json_option(term, true)?;
+                self.field_value(value)
+            }
             (Output::Value, Kind::Bool | Kind::Text | Kind::Document) => {
                 format!("Value::from({code})")
             }

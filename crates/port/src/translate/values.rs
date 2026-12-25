@@ -5,7 +5,7 @@ use oxc::ast::ast::{
 };
 use serde_json::Value;
 
-use super::{Kind, Part, Result, Term, Translator, part, stop};
+use super::{Kind, Part, Result, Term, Translator, changes::is_field_data, part, stop, texts};
 use crate::{
     json,
     rust::{json as json_code, quote},
@@ -77,9 +77,8 @@ impl<'a> Translator<'_, 'a> {
                     .first()
                     .and_then(|first| first.as_expression());
                 match (self.snippet(&new.callee).as_str(), first) {
-                    ("`Date`", None) if new.arguments.is_empty() => {
-                        Ok(Term::new("now_iso()", Kind::Text))
-                    }
+                    ("`Date`", _) => self.date(new),
+                    ("`RegExp`", _) => self.new_pattern(new),
                     ("`URLSearchParams`", Some(first))
                         if matches!(
                             first.get_inner_expression(),
@@ -92,6 +91,10 @@ impl<'a> Translator<'_, 'a> {
                     }
                     _ => stop(format!("creates {}", self.snippet(expression))),
                 }
+            }
+            Expression::RegExpLiteral(literal) => {
+                let pattern = literal.regex.pattern.text.as_str();
+                texts::pattern(pattern, &literal.regex.flags.to_string())
             }
             Expression::AwaitExpression(awaited) => self.awaited(&awaited.argument),
             Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => {
@@ -163,7 +166,12 @@ impl<'a> Translator<'_, 'a> {
                 if index.is_u64()
                     && matches!(
                         object.kind,
-                        Kind::Json | Kind::Owned | Kind::Item | Kind::Object | Kind::Optional
+                        Kind::Found
+                            | Kind::Json
+                            | Kind::Owned
+                            | Kind::Item
+                            | Kind::Object
+                            | Kind::Optional
                     ) =>
             {
                 Ok(Term {
@@ -226,6 +234,9 @@ impl<'a> Translator<'_, 'a> {
         let mut format = String::new();
         let mut arguments = Vec::new();
         for part in parts {
+            if part.kind == Kind::Date {
+                return stop("writes a date in the server's time zone");
+            }
             if part.kind == Kind::Constant {
                 let text = constant_text(&part.constant);
                 format.push_str(&text.replace('{', "{{").replace('}', "}}"));
@@ -354,6 +365,9 @@ impl<'a> Translator<'_, 'a> {
         };
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
         match binary.operator {
+            BinaryOperator::Addition if left.kind == Kind::Date || right.kind == Kind::Date => {
+                stop("writes a date in the server's time zone")
+            }
             BinaryOperator::Addition if is_text(&left) || is_text(&right) => {
                 self.concat(&[left, right])
             }
@@ -463,7 +477,7 @@ impl<'a> Translator<'_, 'a> {
                     false => number.to_string(),
                 })
             }
-            (Kind::Number, _) => Ok(term.code.clone()),
+            (Kind::Date | Kind::Number, _) => Ok(term.code.clone()),
             (Kind::Integer, _) => Ok(format!("({} as f64)", term.code)),
             _ => Ok(format!("{}.to_number()", self.reference(term)?)),
         }
@@ -471,6 +485,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn text(&mut self, term: &Term) -> Result<String> {
         Ok(match (term.kind, &term.constant) {
+            (Kind::Date, _) => return stop("writes a date in the server's time zone"),
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if term.code.starts_with("format!") => term.code.clone(),
             (Kind::Integer, _) => format!("{}.to_string()", term.code),
@@ -480,6 +495,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn reference(&self, term: &Term) -> Result<String> {
+        if is_field_data(term) && !self.filled.is_empty() {
+            return stop(format!("reads `{}` after it changed", term.code));
+        }
         match term.kind {
             Kind::Constant => Ok(match &term.constant {
                 Value::String(text) => quote(text),
@@ -488,6 +506,8 @@ impl<'a> Translator<'_, 'a> {
             Kind::Undefined => Ok("None::<Value>".into()),
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Data => stop(format!("uses `{}`", term.code)),
+            Kind::Date => stop("uses a date as a value"),
+            Kind::Pattern => stop("uses a pattern as a value"),
             Kind::Documents => Ok(match term.is_place {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
                 false => format!("{}.into_iter().collect::<Value>()", term.code),
@@ -511,6 +531,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn by_reference(&mut self, term: &Term) -> Result<String> {
         match term.kind {
+            Kind::Date => self.by_reference(&texts::date_value(term)),
             Kind::Constant => Ok(match &term.constant {
                 Value::Null => "Value::Null".into(),
                 value => constant_code(value),
@@ -525,6 +546,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn json(&mut self, term: &Term, can_move: bool) -> Result<String> {
         Ok(match term.kind {
+            Kind::Date => texts::date_value(term).code,
             Kind::Constant => constant_json(&term.constant),
             Kind::Bool | Kind::Integer | Kind::Number | Kind::Text => term.code.clone(),
             Kind::Documents => self.reference(term)?,
@@ -535,6 +557,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn json_option(&mut self, term: &Term, can_move: bool) -> Result<String> {
         Ok(match term.kind {
+            Kind::Date => self.json_option(&texts::date_value(term), can_move)?,
             Kind::Constant => format!("Some({})", constant_value(&term.constant)),
             Kind::Undefined => "None".into(),
             Kind::Owned if can_move || !term.is_place => term.code.clone(),
