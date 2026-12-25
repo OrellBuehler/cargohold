@@ -13,6 +13,7 @@ KNOWN = {
     "plugins": "official plugins come with their own area",
     "storage": "storage adapters come with Files",
     "transformers": "upload transformers come with Files",
+    "supportedTimezones": "a function in the source, ported by hand",
     "autoLogin": "the defaults of the test suites are applied when the app starts",
     "v4.collections[39].fields[18].name": "a `tabs` field has no name, Payload ignores it",
 }
@@ -47,7 +48,7 @@ def differences(want, got, path=""):
 def compare(file):
     app = str(file.relative_to(DATA).with_suffix(""))
     original = {**json.loads(file.read_text()), "db": {"$adapter": "postgres"}}
-    want = run("--sanitize", text=json.dumps(original))["input"]
+    want = run("--definition", text=json.dumps(original))
     return app, list(differences(want, run(app, "--definition")))
 
 

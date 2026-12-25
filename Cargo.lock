@@ -441,6 +441,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cargohold-replay"
+version = "0.0.0"
+dependencies = [
+ "cargohold-app",
+ "cargohold-contracts",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cargohold-richtext"
 version = "0.0.0"
 
@@ -512,6 +524,7 @@ dependencies = [
  "cargohold",
  "cargohold-fields",
  "cargohold-graphql",
+ "cargohold-replay",
  "cargohold-versions",
  "http",
  "serde",

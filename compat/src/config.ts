@@ -311,7 +311,7 @@ export const checkWrongConfigs = async () => {
   )
 }
 
-const waitsForPlugin = /^plugin-(form-builder|multi-tenant)(\/|$)/
+const waitsForPlugin = /^(plugin-(form-builder|multi-tenant)|templates\/(ecommerce|website))(\/|$)/
 
 export const startPortedApps = async () => {
   const waiting = [...(await portedApps())].filter((app) => !waitsForPlugin.test(app))

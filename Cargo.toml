@@ -21,6 +21,7 @@ cargohold-graphql = { path = "crates/graphql" }
 cargohold-hooks = { path = "crates/hooks" }
 cargohold-http = { path = "crates/http" }
 cargohold-js = { path = "crates/js" }
+cargohold-replay = { path = "crates/replay" }
 cargohold-local-api = { path = "crates/local-api" }
 cargohold-migrate = { path = "crates/migrate" }
 cargohold-ops-read = { path = "crates/ops-read" }

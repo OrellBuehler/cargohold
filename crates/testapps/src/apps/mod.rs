@@ -1,4 +1,8 @@
-#![allow(clippy::module_inception, clippy::needless_bool)]
+#![allow(
+    clippy::collapsible_if,
+    clippy::module_inception,
+    clippy::needless_bool
+)]
 
 mod a11y;
 mod access_control;
@@ -90,6 +94,7 @@ mod storage_r2;
 mod storage_s3;
 mod storage_vercel_blob;
 mod tags;
+mod templates;
 mod trailing_slash;
 mod trash;
 mod types;
@@ -344,6 +349,18 @@ pub const APPS: &[(&str, App)] = &[
         storage_vercel_blob::upload_sessions::config::config,
     ),
     ("tags", tags::config::config),
+    (
+        "templates/blank",
+        templates::blank::src::payload_config::config,
+    ),
+    (
+        "templates/ecommerce",
+        templates::ecommerce::src::payload_config::config,
+    ),
+    (
+        "templates/website",
+        templates::website::src::payload_config::config,
+    ),
     ("trailing-slash", trailing_slash::config::config),
     ("trash", trash::config::config),
     ("types", types::config::config),

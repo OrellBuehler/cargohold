@@ -1,11 +1,18 @@
-use oxc::ast::ast::{Argument, CallExpression, Expression, Statement};
+use oxc::ast::ast::{
+    Argument, ArrowFunctionBody, BindingPattern, BindingProperty, CallExpression, Expression,
+    FormalParameters, ObjectExpression, ObjectPattern, Statement,
+};
 use serde_json::Value;
 
 use super::{
-    Body, HashMap, Kind, NodeKind, Part, Result, Stop, Term, Translator, conditions::Condition,
-    conditions::variant, part, source, statements::branch, stop, values::constant_code,
+    Body, HashMap, Kind, NodeKind, Output, Part, Result, Source, Stop, Term, Translator,
+    conditions::{Condition, variant},
+    part, source,
+    statements::branch,
+    stop,
+    values::{Property, bare, constant_code},
 };
-use crate::{graph::Item, rust::quote};
+use crate::{graph::Item, json, rust::quote};
 
 const MAX_DEPTH: usize = 5;
 
@@ -59,6 +66,10 @@ impl<'a> Translator<'_, 'a> {
                 self.reference(&object)?,
                 quote(key)
             ))));
+        }
+        if let ("some" | "every", Some(first)) = (method, first) {
+            let object = self.value(&callee.object)?;
+            return self.any_or_all(&object, first, method == "every").map(Some);
         }
         let (Some(first), true) = (
             first,
@@ -125,6 +136,108 @@ impl<'a> Translator<'_, 'a> {
         )))
     }
 
+    fn any_or_all(
+        &mut self,
+        object: &Term,
+        callback: &Expression<'a>,
+        is_all: bool,
+    ) -> Result<Condition> {
+        if let Value::Array(items) = &object.constant {
+            let mut all = Condition::constant(is_all);
+            for item in items {
+                let own = self.test(callback, Term::constant(item.clone()))?;
+                all = match is_all {
+                    true => all.and(own),
+                    false => all.or(own),
+                };
+            }
+            return Ok(all);
+        }
+        let name = self.name(parameter_name(callback));
+        let test = self.test(callback, Term::place(&*name, Kind::Item));
+        self.names.remove(&name);
+        let test = test?;
+        let method = if is_all { "all" } else { "any" };
+        Ok(Condition::new(format!(
+            "{}.list().is_some_and(|items| items.iter().{method}(|{name}| {}))",
+            self.reference(object)?,
+            test.into_code()
+        )))
+    }
+
+    fn test(&mut self, callback: &Expression<'a>, item: Term) -> Result<Condition> {
+        if matches!(callback, Expression::Identifier(name) if name.name == "Boolean") {
+            return self.truthy(&item);
+        }
+        let (parameters, body) = self.callback(callback)?;
+        self.bind_callback(parameters, item);
+        self.condition(body)
+    }
+
+    fn callback<'e>(
+        &self,
+        callback: &'e Expression<'a>,
+    ) -> Result<(&'e FormalParameters<'a>, &'e Expression<'a>)> {
+        let Expression::ArrowFunctionExpression(arrow) = callback.get_inner_expression() else {
+            return stop(format!("calls a list with {}", self.snippet(callback)));
+        };
+        let body = match &arrow.body {
+            ArrowFunctionBody::FunctionBody(body) => match body.statements.as_slice() {
+                [Statement::ReturnStatement(statement)] => statement.argument.as_ref(),
+                _ => None,
+            },
+            body => body.as_expression(),
+        };
+        match (body, arrow.params.items.len()) {
+            (Some(body), 0 | 1) => Ok((&arrow.params, body)),
+            _ => stop(format!("calls a list with {}", self.snippet(callback))),
+        }
+    }
+
+    fn bind_callback(&mut self, parameters: &FormalParameters<'a>, item: Term) {
+        if let Some(parameter) = parameters.items.first() {
+            self.bind(&parameter.pattern, Ok(item));
+        }
+    }
+
+    fn list(&mut self, object: &Term, method: &str, callback: &Expression<'a>) -> Result<Term> {
+        let name = self.name(parameter_name(callback));
+        self.names.remove(&name);
+        let item = Term::place(&*name, Kind::Item);
+        let (code, kind) = match method {
+            "map" => {
+                let (parameters, body) = self.callback(callback)?;
+                self.bind_callback(parameters, item);
+                let term = self.value(body)?;
+                let value = self.json_option(&term, true)?;
+                let value = bare(&value);
+                (
+                    format!("map(|items| items.iter().map(|{name}| {value}).collect::<Value>())"),
+                    Kind::Owned,
+                )
+            }
+            _ => {
+                let test = self.test(callback, item)?.into_code();
+                match method {
+                    "find" => (
+                        format!("and_then(|items| items.iter().find(|{name}| {test}))"),
+                        Kind::Json,
+                    ),
+                    _ => (
+                        format!(
+                            "map(|items| items.iter().filter(|{name}| {test}).cloned().collect::<Value>())"
+                        ),
+                        Kind::Owned,
+                    ),
+                }
+            }
+        };
+        Ok(Term::new(
+            format!("{}.list().{code}", self.reference(object)?),
+            kind,
+        ))
+    }
+
     fn is_global(&self, expression: &Expression<'a>) -> bool {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return false;
@@ -166,6 +279,14 @@ impl<'a> Translator<'_, 'a> {
                         _ => Ok(Term::new(self.text(&term)?, Kind::Text)),
                     }
                 }
+                ("encodeURIComponent", Some(first)) => {
+                    let term = self.value(first)?;
+                    let code = self.by_reference(&term)?;
+                    Ok(Term::new(
+                        format!("encode_uri_component({code})"),
+                        Kind::Text,
+                    ))
+                }
                 ("Number", Some(first)) => {
                     let term = self.value(first)?;
                     Ok(Term::new(self.number(&term)?, Kind::Number))
@@ -204,6 +325,10 @@ impl<'a> Translator<'_, 'a> {
                 self.translated(&object, call, first)
             }
             (Kind::Text, "toISOString", None) if object.code == "now_iso()" => Ok(object),
+            (Kind::Text, "toString", None) => Ok(object),
+            (Kind::Json | Kind::Owned | Kind::Item, "filter" | "find" | "map", Some(callback)) => {
+                self.list(&object, method, callback)
+            }
             (
                 Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Text | Kind::Header,
                 "toUpperCase" | "toLowerCase" | "trim" | "toString",
@@ -255,6 +380,49 @@ impl<'a> Translator<'_, 'a> {
             return Ok(None);
         }
         let unknown = || stop(format!("calls `{}`", name.name));
+        let (mut inner, source) = self.helper(call)?;
+        let result = match (single(source.body), source.body) {
+            (Some(body), _) if inner.is_boolean(body) => {
+                inner.condition(body).map(Inlined::Condition)
+            }
+            (Some(body), _) => inner.value(body).map(Inlined::Value),
+            (None, Body::Statements(statements)) => match inner.guarded(statements)? {
+                Some(condition) => Ok(Inlined::Condition(condition)),
+                None => return unknown(),
+            },
+            (None, _) => return unknown(),
+        };
+        match result {
+            Ok(result) => Ok(Some(result)),
+            Err(Stop::Reason(reason)) => stop(format!("calls `{}`, which {reason}", name.name)),
+            Err(stop) => Err(stop),
+        }
+    }
+
+    pub fn delegated(&mut self, call: &CallExpression<'a>, output: Output) -> Result<String> {
+        let (mut inner, source) = self.helper(call)?;
+        let Body::Statements(statements) = source.body else {
+            return stop(format!("calls {}", self.snippet(&call.callee)));
+        };
+        let code = inner
+            .block(statements, Some(output))
+            .map_err(|stop| match stop {
+                Stop::Reason(reason) => Stop::Reason(format!(
+                    "calls {}, which {reason}",
+                    self.snippet(&call.callee)
+                )),
+                stop => stop,
+            })?;
+        self.changes |= inner.changes;
+        Ok(format!("{{\n{code}\n}}"))
+    }
+
+    fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
+        let callee = self.snippet(&call.callee);
+        let unknown = || stop(format!("calls {callee}"));
+        let Expression::Identifier(name) = &call.callee else {
+            return unknown();
+        };
         let Some((_, value)) = self
             .environment
             .iter()
@@ -274,13 +442,6 @@ impl<'a> Translator<'_, 'a> {
         if self.depth >= MAX_DEPTH {
             return unknown();
         }
-        let mut terms = Vec::new();
-        for argument in &call.arguments {
-            let Some(argument) = argument.as_expression() else {
-                return unknown();
-            };
-            terms.push(self.value(argument));
-        }
         let mut inner = Translator {
             project: self.project,
             graph: self.graph,
@@ -292,31 +453,73 @@ impl<'a> Translator<'_, 'a> {
             changes: self.changes,
             depth: self.depth + 1,
         };
-        let mut terms = terms.into_iter();
-        for parameter in &source.parameters.items {
-            let term = terms.next().unwrap_or_else(|| Ok(Term::undefined()));
+        for (at, parameter) in source.parameters.items.iter().enumerate() {
+            let argument = match call.arguments.get(at).map(Argument::as_expression) {
+                Some(Some(argument)) => Some(argument),
+                Some(None) => return unknown(),
+                None => None,
+            };
+            if let BindingPattern::ObjectPattern(pattern) = &parameter.pattern
+                && let Some(Expression::ObjectExpression(object)) =
+                    argument.map(Expression::get_inner_expression)
+                && self.bind_properties(&mut inner, pattern, object)
+            {
+                continue;
+            }
+            let term = match argument {
+                Some(argument) => self.value(argument),
+                None => Ok(Term::undefined()),
+            };
             let term = match &parameter.initializer {
                 Some(default) => term.and_then(|term| inner.with_default(term, default)),
                 None => term,
             };
             inner.bind(&parameter.pattern, term);
         }
-        let result = match (single(source.body), source.body) {
-            (Some(body), _) if inner.is_boolean(body) => {
-                inner.condition(body).map(Inlined::Condition)
-            }
-            (Some(body), _) => inner.value(body).map(Inlined::Value),
-            (None, Body::Statements(statements)) => match inner.guarded(statements)? {
-                Some(condition) => Ok(Inlined::Condition(condition)),
-                None => return unknown(),
-            },
-            (None, _) => return unknown(),
+        Ok((inner, source))
+    }
+
+    fn bind_properties(
+        &mut self,
+        inner: &mut Self,
+        pattern: &ObjectPattern<'a>,
+        object: &ObjectExpression<'a>,
+    ) -> bool {
+        let Ok(properties) = self.properties(object) else {
+            return false;
         };
-        match result {
-            Ok(result) => Ok(Some(result)),
-            Err(Stop::Reason(reason)) => stop(format!("calls `{}`, which {reason}", name.name)),
-            Err(stop) => Err(stop),
+        let has_spread = |property: &Property| matches!(property, Property::Spread(_));
+        let is_known = |property: &BindingProperty| json::key(&property.key).is_some();
+        if pattern.rest.is_some()
+            || properties.iter().any(has_spread)
+            || !pattern.properties.iter().all(is_known)
+        {
+            return false;
         }
+        for property in &pattern.properties {
+            let key = json::key(&property.key);
+            let value = properties.iter().rev().find_map(|property| match property {
+                Property::Value(own, value) if Some(own) == key.as_ref() => Some(*value),
+                _ => None,
+            });
+            let term = match value {
+                Some(value) => self.value(value),
+                None => Ok(Term::undefined()),
+            };
+            inner.bind(&property.value, term);
+        }
+        true
+    }
+}
+
+fn parameter_name<'e>(callback: &'e Expression<'_>) -> &'e str {
+    let pattern = match callback.get_inner_expression() {
+        Expression::ArrowFunctionExpression(arrow) => arrow.params.items.first(),
+        _ => None,
+    };
+    match pattern.map(|parameter| &parameter.pattern) {
+        Some(BindingPattern::BindingIdentifier(name)) => name.name.as_str(),
+        _ => "item",
     }
 }
 

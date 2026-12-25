@@ -3,9 +3,9 @@ use std::{fmt, ops::Deref, sync::Arc};
 use http::{HeaderMap, Method, StatusCode};
 
 use crate::{
-    Api, Context, Database, Email, Error, FallbackLocale, FollowUps, KvStore, Locale, Localization,
-    Operations, Outcome, Req, ReqParts, RequestBody, RequestOptions, ResponseHeaders, Result,
-    SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User, Value,
+    Api, Context, Database, Email, EmailMessage, Error, FallbackLocale, FollowUps, KvStore, Locale,
+    Localization, Operations, Outcome, Req, ReqParts, RequestBody, RequestOptions, ResponseHeaders,
+    Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User, Value,
 };
 
 #[derive(Clone)]
@@ -48,6 +48,13 @@ impl Cms {
 
     pub(crate) fn follow_ups(&self) -> &FollowUps {
         &self.follow_ups
+    }
+
+    pub async fn send_email(&self, message: EmailMessage) -> Result<Value> {
+        match &self.email {
+            Some(email) => email.send(message).await,
+            None => Ok(Value::Null),
+        }
     }
 
     pub fn collection(&self, slug: &str) -> Result<&Arc<SanitizedCollection>> {
