@@ -225,6 +225,10 @@ pub trait RichTextEditor: Send + Sync {
         Vec::new()
     }
 
+    fn llm_instructions(&self) -> Option<Editor> {
+        None
+    }
+
     fn json_schema(&self, _field: &Field, is_required: bool) -> Value {
         if is_required {
             crate::json!({ "type": "array" })

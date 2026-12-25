@@ -179,7 +179,7 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     }
 
     let path = if path.is_empty() { "/" } else { path };
-    let has_duplicate = current.is_none_or(|collection| !collection.disable_duplicate);
+    let has_duplicate = current.is_none_or(|collection| collection.disable_duplicate != Some(true));
     let custom = endpoints.get().into_iter().flatten();
     let builtin = builtin
         .iter()
