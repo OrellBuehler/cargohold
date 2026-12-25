@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Access, AccessArgs, Authorship, BeforeOperationArgs, Component, DbName, Document,
@@ -9,7 +9,7 @@ use crate::{
 };
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Global(slug: String) {
         #[serde(skip_serializing_if = "GlobalAccess::is_empty")]
         access: GlobalAccess,
@@ -62,8 +62,8 @@ impl Global {
 
 macro_rules! global_access {
     ($($method:ident $field:ident)+) => {
-        #[derive(Clone, Debug, Default, Serialize)]
-        #[serde(rename_all = "camelCase")]
+        #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
         pub struct GlobalAccess {
             $(#[serde(skip_serializing_if = "Option::is_none")]
             pub $field: Option<Function<AccessArgs, Access>>,)+
@@ -98,8 +98,8 @@ global_access! {
 
 macro_rules! global_hooks {
     ($($hook:ident($args:ty) -> $output:ty;)+) => {
-        #[derive(Clone, Debug, Default, Serialize)]
-        #[serde(rename_all = "camelCase")]
+        #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
         pub struct GlobalHooks {
             $(#[serde(skip_serializing_if = "Vec::is_empty")]
             pub $hook: Vec<Hook<$args, $output>>,)+
@@ -130,7 +130,7 @@ global_hooks! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct GlobalAdmin {
         #[serde(skip_serializing_if = "Document::is_empty")]
         components: Document,
@@ -158,8 +158,8 @@ impl GlobalAdmin {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GraphqlGlobal {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub disable_mutations: bool,

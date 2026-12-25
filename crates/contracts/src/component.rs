@@ -1,4 +1,4 @@
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::Document;
 
@@ -10,8 +10,8 @@ pub enum Component {
     WithProps(Box<ComponentConfig>),
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct ComponentConfig {
     pub path: String,
     #[serde(skip_serializing_if = "Option::is_none")]

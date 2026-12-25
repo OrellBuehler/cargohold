@@ -50,6 +50,10 @@ fn run() -> Result<ExitCode> {
                 println!("{}", json!(names));
                 return Ok(ExitCode::SUCCESS);
             }
+            "--sanitize" => {
+                sanitize()?;
+                return Ok(ExitCode::SUCCESS);
+            }
             "--cli" => {
                 eprintln!("The command line is not implemented yet");
                 return Ok(ExitCode::FAILURE);
@@ -72,6 +76,22 @@ fn run() -> Result<ExitCode> {
         .build()?
         .block_on(serve_app(&options, *app))?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn sanitize() -> Result<()> {
+    let mut json = String::new();
+    std::io::stdin().read_to_string(&mut json)?;
+    let config: Config = serde_json::from_str(&json)?;
+    let input = serde_json::to_value(&config)?;
+    let finished = tokio::runtime::Builder::new_current_thread()
+        .build()?
+        .block_on(cargohold::sanitize(config));
+    let answer = match finished {
+        Ok((config, _)) => json!({ "input": input, "finished": config }),
+        Err(error) => json!({ "input": input, "error": error.to_string() }),
+    };
+    println!("{answer}");
+    Ok(())
 }
 
 async fn serve_app(options: &Options, app: App) -> Result<()> {

@@ -1,5 +1,5 @@
 use indexmap::IndexMap;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Access, AccessArgs, AdminAccessArgs, AfterChangeArgs, AfterDeleteArgs, AfterErrorArgs,
@@ -13,7 +13,7 @@ use crate::{
 };
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Collection(slug: String) {
         #[serde(skip_serializing_if = "CollectionAccess::is_empty")]
         access: CollectionAccess,
@@ -91,8 +91,8 @@ impl Collection {
 
 macro_rules! collection_access {
     ($($method:ident $field:ident)+) => {
-        #[derive(Clone, Debug, Default, Serialize)]
-        #[serde(rename_all = "camelCase")]
+        #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
         pub struct CollectionAccess {
             #[serde(skip_serializing_if = "Option::is_none")]
             pub admin: Option<Function<AdminAccessArgs, bool>>,
@@ -137,8 +137,8 @@ collection_access! {
 
 macro_rules! collection_hooks {
     ($($hook:ident($args:ty) -> $output:ty;)+) => {
-        #[derive(Clone, Debug, Default, Serialize)]
-        #[serde(rename_all = "camelCase")]
+        #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
         pub struct CollectionHooks {
             $(#[serde(skip_serializing_if = "Vec::is_empty")]
             pub $hook: Vec<Hook<$args, $output>>,)+
@@ -181,7 +181,7 @@ collection_hooks! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct CollectionAdmin {
         base_filter: async fn(BaseFilterArgs) -> Option<Where>,
         base_list_filter: async fn(BaseFilterArgs) -> Option<Where>,
@@ -198,7 +198,9 @@ model! {
         #[serde(rename = "formatDocURL")]
         format_doc_url: async fn(UrlArgs) -> Option<String>,
         group: Option<Label>,
+        group_by: bool,
         hidden: Option<Hidden>,
+        #[serde(deserialize_with = "crate::data::one_or_many")]
         list_searchable_fields: Vec<String>,
         live_preview: Option<LivePreview>,
         #[serde(skip_serializing_if = "Document::is_empty")]
@@ -246,7 +248,7 @@ pub(crate) fn set_component(
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Hidden {
     Always(bool),
@@ -259,8 +261,8 @@ impl From<bool> for Hidden {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Pagination {
     pub default_limit: i64,
     pub limits: Vec<i64>,
@@ -276,7 +278,7 @@ impl Default for Pagination {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct LivePreview {
         breakpoints: Vec<Breakpoint>,
         collections: Vec<String>,
@@ -286,7 +288,7 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Breakpoint {
     pub height: Value,
     pub label: String,
@@ -294,15 +296,15 @@ pub struct Breakpoint {
     pub width: Value,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PreviewUrl {
     Url(String),
     Function(Function<UrlArgs, Option<String>>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Authorship {
     pub created_by: bool,
     pub updated_by: bool,
@@ -317,7 +319,8 @@ impl Default for Authorship {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DocumentLocks {
     pub duration: i64,
 }
@@ -328,8 +331,8 @@ impl Default for DocumentLocks {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GraphqlCollection {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub disable_mutations: bool,
@@ -341,14 +344,15 @@ pub struct GraphqlCollection {
     pub singular_name: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Typescript {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interface: Option<String>,
 }
 
 model! {
-    #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
     pub struct CompoundIndex {
         fields: Vec<String>,
         require_exists: Vec<String>,
@@ -357,7 +361,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Hierarchy {
         admin: HierarchyAdmin,
         allow_has_many: bool,
@@ -372,8 +376,8 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct HierarchyAdmin {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inject_sidebar_tab: Option<bool>,
@@ -383,14 +387,14 @@ pub struct HierarchyAdmin {
     pub use_header_button: Option<bool>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct CollectionSpecific {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field_name: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelatedCollection {
     pub field_name: String,
