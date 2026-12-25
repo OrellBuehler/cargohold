@@ -28,7 +28,7 @@ pub async fn join_all<'a, T>(
     Ok(outputs.into_iter().flatten().collect())
 }
 
-pub(crate) async fn tick() {
+pub async fn tick() {
     let mut has_waited = false;
     poll_fn(|cx| {
         if has_waited {
