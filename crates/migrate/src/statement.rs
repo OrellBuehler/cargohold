@@ -201,7 +201,7 @@ fn type_name(column: &Column, names_public: bool) -> String {
     format!("{schema}{}{}", quote(name), &kind[name.len()..])
 }
 
-fn column_type(column: &Column) -> String {
+pub fn column_type(column: &Column) -> String {
     type_name(column, false)
 }
 

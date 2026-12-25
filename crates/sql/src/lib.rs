@@ -1,6 +1,6 @@
 mod compare;
 mod joins;
-mod layout;
+pub mod layout;
 mod name;
 mod ops;
 mod query;

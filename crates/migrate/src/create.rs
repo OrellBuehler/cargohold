@@ -6,22 +6,18 @@ use std::{
 
 use cargohold_contracts::{
     Error, Result,
-    db::{CreateMigration, CreatedMigration},
+    db::{CreateMigration, CreatedMigration, Prompt},
     now_iso,
 };
-use cargohold_sql::Schema;
+use cargohold_sql::Store;
 use tracing::info;
 
 use crate::{
     diff::{Mode, changes},
+    predefined::{self, Code, Created},
     snapshot::Snapshot,
     statement::sql,
 };
-
-struct Code {
-    up: String,
-    down: String,
-}
 
 fn failed(path: &Path) -> impl FnOnce(io::Error) -> Error {
     move |error| Error::internal(format!("{}: {error}", path.display()))
@@ -39,14 +35,14 @@ fn files(directory: &Path, extension: &str) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn latest_snapshot(directory: &Path) -> Result<Snapshot> {
-    match files(directory, "json")?.pop() {
-        Some(file) => Snapshot::from_json(&fs::read_to_string(&file).map_err(failed(&file))?),
-        None => Ok(Snapshot::default()),
-    }
+fn latest_snapshot(directory: &Path) -> Result<Option<Snapshot>> {
+    let Some(file) = files(directory, "json")?.pop() else {
+        return Ok(None);
+    };
+    Snapshot::from_json(&fs::read_to_string(&file).map_err(failed(&file))?).map(Some)
 }
 
-fn raw_string(text: &str) -> String {
+pub(crate) fn raw_string(text: &str) -> String {
     let mut fence = String::from("#");
     while text.contains(&format!("\"{fence}")) {
         fence.push('#');
@@ -62,12 +58,26 @@ fn script(sql: &[String]) -> String {
     format!("    req.execute_script(\n        {sql},\n    )\n    .await")
 }
 
-fn function(name: &str, body: &str) -> String {
-    let (req, body) = match body {
-        "" => ("_req", "    // Migration code\n    Ok(())"),
-        body => ("req", body),
+fn function(name: &str, code: &Code) -> String {
+    let body = match code {
+        Code::Script(sql) => script(sql),
+        Code::Predefined(migration) => {
+            format!("    req.predefined_migration({migration})\n    .await")
+        }
+        Code::Nothing(_) => String::new(),
+    };
+    let (req, body) = match (body.as_str(), code) {
+        ("", Code::Nothing(reason)) if !reason.is_empty() => {
+            ("_req", format!("    // {reason}\n    Ok(())"))
+        }
+        ("", _) => ("_req", "    // Migration code\n    Ok(())".into()),
+        _ => ("req", body),
     };
     format!("\npub async fn {name}({req}: Req) -> Result<()> {{\n{body}\n}}\n")
+}
+
+fn is_empty(code: &Code) -> bool {
+    matches!(code, Code::Script(sql) if sql.is_empty())
 }
 
 fn write_index(directory: &Path) -> Result<()> {
@@ -110,24 +120,34 @@ fn file_name(name: Option<&str>) -> String {
     }
 }
 
-pub fn create(
-    directory: &Path,
-    schema: &Schema,
-    args: &CreateMigration,
-) -> Result<CreatedMigration> {
-    fs::create_dir_all(directory).map_err(failed(directory))?;
-    let before = latest_snapshot(directory)?;
-    let after = Snapshot::of(schema, &before)?;
-    let prompt = args.prompt.as_deref();
+fn next(store: &Store, before: Option<Snapshot>, prompt: Option<&dyn Prompt>) -> Result<Created> {
+    let before = before.unwrap_or_default();
+    let after = Snapshot::of(&store.schema, &before)?;
     let between = |before, after| {
         let statements = changes(before, after, Mode::Migration, prompt)?;
-        Ok::<_, Error>(script(&sql(&statements)))
+        Ok::<_, Error>(Code::Script(sql(&statements)))
     };
-    let code = Code {
+    Ok(Created {
         up: between(&before, &after)?,
         down: between(&after, &before)?,
+        snapshot: Some(after),
+    })
+}
+
+pub fn create(directory: &Path, store: &Store, args: &CreateMigration) -> Result<CreatedMigration> {
+    fs::create_dir_all(directory).map_err(failed(directory))?;
+    let before = latest_snapshot(directory)?;
+    let prompt = args.prompt.as_deref();
+    let source = args.file.as_ref().or(args.migration_name.as_ref());
+    let predefined = match source {
+        Some(source) => predefined::named(source, args.file.is_some())?,
+        None => None,
     };
-    let is_empty = code.up.is_empty() && code.down.is_empty();
+    let code = match predefined {
+        Some(name) => predefined::create(name, store, before, prompt)?,
+        None => next(store, before, prompt)?,
+    };
+    let is_empty = is_empty(&code.up) && is_empty(&code.down);
     if is_empty && !args.force_accept_warning {
         let question =
             "No schema changes detected. Would you like to create a blank migration file?";
@@ -139,12 +159,19 @@ pub fn create(
             return Ok(CreatedMigration::default());
         }
     }
-    let name = file_name(args.migration_name.as_deref());
-    let path = directory.join(format!("{name}.json"));
-    fs::write(&path, after.to_json()?).map_err(failed(&path))?;
+    let name = file_name(args.migration_name.as_deref().or(predefined));
+    if let Some(snapshot) = &code.snapshot {
+        let path = directory.join(format!("{name}.json"));
+        fs::write(&path, snapshot.to_json()?).map_err(failed(&path))?;
+    }
     let path = directory.join(format!("{name}.rs"));
+    let is_predefined = |code| matches!(code, &Code::Predefined(_));
+    let import = match is_predefined(&code.up) || is_predefined(&code.down) {
+        true => "Req, Result, db::PredefinedMigration",
+        false => "Req, Result",
+    };
     let source = format!(
-        "use cargohold::{{Req, Result}};\n{}{}",
+        "use cargohold::{{{import}}};\n{}{}",
         function("up", &code.up),
         function("down", &code.down),
     );

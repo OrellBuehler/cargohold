@@ -16,8 +16,10 @@ use cargohold::{
     json, migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
     number, postgres, relationship, sanitize, start_with, text,
 };
-use tokio_postgres::NoTls;
+use cms::{database, directory, nothing, push, rows, run};
 
+#[path = "common/cms.rs"]
+mod cms;
 #[path = "migrations/mod.rs"]
 mod migrations;
 
@@ -41,25 +43,6 @@ impl Prompt for Answers {
     }
 }
 
-async fn database(name: &str) -> String {
-    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL points to a Postgres server");
-    let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
-    tokio::spawn(connection);
-    let database = format!("cargohold_migrate_{name}");
-    for statement in ["drop database if exists", "create database"] {
-        let sql = format!("{statement} {database}");
-        client.batch_execute(&sql).await.unwrap();
-    }
-    let (server, _) = url.rsplit_once('/').unwrap();
-    format!("{server}/{database}")
-}
-
-fn directory(name: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("cargohold-migrate-{name}"));
-    let _ = fs::remove_dir_all(&directory);
-    directory
-}
-
 fn posts() -> Collection {
     Collection::new("posts")
         .authorship(false)
@@ -79,25 +62,6 @@ async fn develop(url: &str, posts: Collection, prompt: Option<Arc<Answers>>) -> 
         ..PushSchema::default()
     };
     start_with(config(postgres(url), posts), Start::Development(push)).await
-}
-
-async fn rows(cms: &Cms, sql: &str) -> Vec<Document> {
-    let ctx = DbContext::default();
-    cms.db.execute(&ctx, Execute::new(sql)).await.unwrap()
-}
-
-async fn run(cms: &Cms, sql: &str) {
-    let ctx = DbContext::default();
-    cms.db
-        .execute_script(&ctx, ExecuteScript::new(sql))
-        .await
-        .unwrap();
-}
-
-async fn push(cms: &Cms) -> Vec<String> {
-    let ctx = DbContext::default();
-    let pushed = cms.db.push_schema(&ctx, PushSchema::default()).await;
-    pushed.unwrap().statements
 }
 
 async fn columns(cms: &Cms) -> Vec<String> {
@@ -209,10 +173,6 @@ fn migration(created: &CreatedMigration, name: &str) -> Migration {
         }
     };
     Migration::new(name, run(up), run(down))
-}
-
-async fn nothing(_: Req) -> Result<()> {
-    Ok(())
 }
 
 async fn command(url: &str, posts: Collection, list: Vec<Migration>) -> Cms {

@@ -6,6 +6,7 @@ import { fetchPayload, payloadDir, repositoryDir } from '../../../compat/src/che
 import { loadDrizzleKit, resetAnswers } from './drizzle.ts'
 import { findPushCases } from './push.ts'
 import { changeSnapshot, createRandom, randomSnapshot } from './random.ts'
+import { findRowIdCases } from './row-ids.ts'
 
 const usage = `bun crates/migrate/check/run.ts <command>
 
@@ -14,6 +15,7 @@ const usage = `bun crates/migrate/check/run.ts <command>
                            bun crates/storage-check/run.ts schema
   push [count] [seed]      compare random changes to the tables of a real database
   push-configs [count]     the same for the tables of Payload's test configs
+  row-ids                  compare the plans for row IDs with Payload's, for the same tables
   fixture                  write the cases that cargo test checks`
 
 const [command, count, firstSeed] = process.argv.slice(2)
@@ -67,6 +69,12 @@ switch (command) {
     const file = path.join(payloadDir, '.migrate-check/configs.jsonl')
     await writeFile(file, await findCases(bases.length, 0, bases))
     await test(file)
+    break
+  }
+  case 'row-ids': {
+    const file = path.join(payloadDir, '.migrate-check/row-ids.jsonl')
+    await writeFile(file, await findRowIdCases(createRandom, await readBases(), generateMigration))
+    await test(file, 'row_ids')
     break
   }
   case 'push':

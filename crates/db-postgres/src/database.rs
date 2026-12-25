@@ -11,7 +11,7 @@ use cargohold_contracts::{
     Database, DistinctPage, Document, IdType, Page, Result, TotalDocs, TransactionId, Value,
     db::{self, DbContext, Migrations},
 };
-use cargohold_migrate::{TablesFilter, push, quote};
+use cargohold_migrate::{TablesFilter, migrate_predefined, push, quote};
 use cargohold_sql::{Context, Failure, Rows, Sql, Store, value_text};
 
 use crate::{
@@ -167,6 +167,19 @@ macro_rules! stored {
             async fn execute_script(&self, ctx: &DbContext, args: db::ExecuteScript) -> Result<()> {
                 let session = self.session(ctx).await?;
                 script(&session, &args.sql).await
+            }
+
+            async fn predefined_migration(
+                &self,
+                ctx: &DbContext,
+                migration: db::PredefinedMigration,
+            ) -> Result<()> {
+                let session = self.session(ctx).await?;
+                let context = Context {
+                    connection: &session,
+                    i18n: &ctx.i18n,
+                };
+                migrate_predefined(self, ctx, &self.store, context, migration).await
             }
 
             async fn drop_database(&self, ctx: &DbContext, _args: db::DropDatabase) -> Result<()> {

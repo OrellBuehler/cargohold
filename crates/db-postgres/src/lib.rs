@@ -131,7 +131,7 @@ impl DatabaseAdapter for Postgres {
         args: CreateMigration,
     ) -> Result<CreatedMigration> {
         let store = Store::new(config, self.options.clone())?;
-        create(&self.migration_dir, &store.schema, &args)
+        create(&self.migration_dir, &store, &args)
     }
 
     async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>> {

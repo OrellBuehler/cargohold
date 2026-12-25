@@ -286,6 +286,12 @@ impl Snapshot {
         Ok(snapshot)
     }
 
+    pub(crate) fn renew(&mut self, previous: &Self) -> Result<()> {
+        self.id = random_id()?;
+        self.prev_id.clone_from(&previous.id);
+        Ok(())
+    }
+
     pub fn from_json(text: &str) -> Result<Self> {
         let mut snapshot: Document = serde_json::from_str(text)?;
         let version = |snapshot: &Document| {
