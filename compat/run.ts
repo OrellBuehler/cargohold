@@ -11,7 +11,7 @@ import {
   pinNewest,
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
-import { compareRandomRequests } from './src/random.ts'
+import { compareRandomRequests, writeDatabaseAdapter } from './src/random.ts'
 import {
   matches,
   readAreas,
@@ -349,6 +349,7 @@ const loopback = async () => {
 
 const random = async () => {
   await prepare()
+  await writeDatabaseAdapter(database)
   const ported = await portedApps()
   const problems: string[] = []
   await report(`## Random requests to Payload and Cargohold on ${database}, seed ${options.seed}\n`)

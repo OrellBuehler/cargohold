@@ -1,7 +1,8 @@
+import { $ } from 'bun'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
-import { compatDir, resultsDir } from './checkout.ts'
+import { compatDir, payloadDir, resultsDir } from './checkout.ts'
 import { createDatabase } from './database.ts'
 import { environment } from './suites.ts'
 
@@ -353,6 +354,11 @@ const startServer = async (command: string[], env: Record<string, string>, log: 
   }
   throw new Error(`${command[0]} did not start, see ${log}`)
 }
+
+export const writeDatabaseAdapter = (database: string) =>
+  $`node --import tsx --input-type=module -e ${`import { generateDatabaseAdapter } from './test/dbAdapters.ts'; generateDatabaseAdapter('${database}')`}`
+    .cwd(payloadDir)
+    .quiet()
 
 export const compareRandomRequests = async ({
   app,
