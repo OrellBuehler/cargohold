@@ -14,19 +14,26 @@ bun compat/run.ts mixed collections-rest           # both take turns on one data
 bun compat/run.ts pass                             # what CI runs
 ```
 
+`bun compat/run.ts update` pins the newest release of Payload 4, and `lock` updates the lockfile to match.
+
 `bun compat/run.ts` lists every command and option. Set `PAYLOAD_CHECKOUT` to a folder of your own to run two of these at the same time.
 
 ## How it works
 
 Every integration test in Payload starts through one helper, `test/__helpers/int/vitest.ts`. The harness replaces what that helper starts and leaves the tests alone:
 
-- `getPayload` starts `cargohold-testapp <app>`. Calls to the returned object go to `POST /__test/call`.
+- `getPayload` starts `cargohold-testapp <app>`. Operations on the returned object, `payload.db` and `payload.jobs` go to `POST /__test/call`.
+- The rest of that object, such as `payload.config`, `payload.logger` and the Drizzle tables in `payload.db`, comes from a Payload that runs no operations. With it a test can look at the rows that Cargohold wrote. Parts that would do Cargohold's work, such as `payload.authStrategies` and migrations, throw an error.
 - REST and GraphQL requests go to the server as they are.
+- The command line tests run `cargohold-testapp <app> --cli -- <arguments>`.
+- Some tests change a plain value of the config, such as `jobs.deleteJobOnComplete`. Those listed in `overlay/server.ts` are sent to `POST /__test/config`.
 - The reset between tests calls `POST /__test/reset`, then runs the suite's seed through the stand-in.
 
 An app is named after its config file: `test/fields/config.ts` is `fields`, `test/auth/config.foo.ts` is `auth/config.foo`. A suite whose app is not ported is reported as not run.
 
-A test cannot pass through the stand-in when it replaces a hook, a function or the database adapter while it runs, because that happens in JavaScript. `compat/unreachable/` lists those tests with the error they give. They need an adapted version or an exclusion.
+A test counts as passed only if it called Cargohold. Tests that pass without a call, such as unit tests of a Payload function, are shown as untouched and cannot be in a pass list. It counts as failed if Cargohold answered "is not implemented yet" to any call during the test, because some tests expect just any error.
+
+A test cannot pass through the stand-in when it replaces a hook, a function or the database adapter while it runs, because that happens in JavaScript. `unreachable/` lists those tests with the error they give, and the untouched ones. They need an adapted version, a Rust test or an exclusion.
 
 ## Files
 
@@ -38,6 +45,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 | `overlay/` | The stand-in. It is copied into the Payload checkout before each run |
 | `reference/<database>/` | Every test that passes on real Payload |
 | `excluded.toml` | Tests that do not pass on real Payload, with the reason |
+| `unreachable/<database>/` | Tests that pass on real Payload but not through the stand-in. `bun compat/run.ts loopback --record` writes them |
 | `pass/<area>.txt` | Tests that pass on Cargohold. CI fails if one of them stops passing or leaves the list without a reason |
 | `loopback.sh` | Speaks the protocol of `cargohold-testapp`, but runs real Payload. Shows whether a failure comes from the harness or from Cargohold |
 

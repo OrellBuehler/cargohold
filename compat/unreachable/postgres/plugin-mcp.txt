@@ -1,0 +1,90 @@
+# Error POSTing to endpoint: {"errors":[{"message":"MCP overrideAccess is only available in development."}]}
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > getCollectionSchema: should hide inaccessible collection fields unless access is overridden
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should reject when Payload access denies all write operations
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getConfigInfo: should include entities when access is overridden
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Plugin access > should skip the plugin access when overrideAccess is enabled
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > getGlobalSchema: should hide inaccessible global fields unless access is overridden
+
+# Not Found
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should set isError when a bulk deleteDocuments result has errors
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should set isError when deleteDocuments throws
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should set isError when a bulk deleteDocuments result has errors
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should set isError when deleteDocuments throws
+
+# Payload itself is not available when testing Cargohold
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should include the base path in the MCP address
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should include the base path in the MCP address
+
+# Unexpected end of JSON input
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should base the metadata on oauth.resource when it is a function
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should serve authorization servers returned by a function of the request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should tell clients which scopes to request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should base the metadata on oauth.resource when it is a function
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should serve authorization servers returned by a function of the request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should tell clients which scopes to request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should base the login server's issuer on oauth.resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should give clients new tokens for their refresh token
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should not ask users the plugin access denies to allow MCP clients
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should not issue tokens to users who lost access after the Allow page was shown
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should not send users to the client for invalid sign-in requests
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should only accept access tokens for MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should only issue tokens to the client that started the sign-in
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should only let the browser's login allow MCP clients
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should only offer token exchange when exchangeToken is set
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should refuse Allow clicks made inside a frame
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should send users who are not logged in to the admin login
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should sign clients out when a used refresh token comes back later
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should trade tokens from another service for MCP tokens
+
+# Version negotiation failed: the server did not offer pinned protocol version 2026-07-28 via server/discover (no fallback in pin mode)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > getCollectionSchema: should hide inaccessible collection fields unless access is overridden
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should reject when Payload access denies all write operations
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getConfigInfo: should include entities when access is overridden
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Plugin access > should skip the plugin access when overrideAccess is enabled
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > getGlobalSchema: should hide inaccessible global fields unless access is overridden
+
+# expected "Mock" to be called with arguments: [ ObjectContaining{…} ]
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should pass populate, joins, and trash to findDocuments ID queries
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should pass populate, joins, trash, and pagination to findDocuments list queries
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should pass trash to deleteDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should pass populate to findGlobal
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should pass populate, joins, and trash to findDocuments ID queries
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should pass populate, joins, trash, and pagination to findDocuments list queries
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should pass trash to deleteDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should pass populate to findGlobal
+
+# expected "vi.fn()" to be called with arguments: [ { …(2) } ]
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Plugin access > should give the plugin access the user and their permissions
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Plugin access > should give the plugin access the user and their permissions
+
+# expected 200 to be 401 // Object.is equality
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should challenge requests without an authenticated user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should challenge signed-out requests before running the plugin access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should challenge signed-out requests when access callbacks expect a user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should challenge requests without an authenticated user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should challenge signed-out requests before running the plugin access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should challenge signed-out requests when access callbacks expect a user
+
+# expected 200 to be 403 // Object.is equality
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Plugin access > should only let users the plugin access allows use MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Plugin access > should only let users the plugin access allows use MCP
+
+# expected 401 to be 200 // Object.is equality
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should run requests as the user oauth.authenticate returns
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should run requests as the user oauth.authenticate returns
+
+# expected 404 to be 201 // Object.is equality
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should only register redirect URIs that keep the code private
+
+# expected 405 to be 401 // Object.is equality
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should challenge signed-out GET requests, which some clients use to find the sign-in
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should challenge signed-out GET requests, which some clients use to find the sign-in
+
+# payload.authStrategies is not available when testing Cargohold
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should run the auth strategies once per MCP request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should tell auth strategies which address MCP access tokens are for
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should run the auth strategies once per MCP request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should tell auth strategies which address MCP access tokens are for
+
+# promise resolved "undefined" instead of rejecting
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > OAuth authorization server > should sign MCP clients in through the admin login

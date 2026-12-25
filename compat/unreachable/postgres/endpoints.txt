@@ -1,0 +1,2 @@
+# expected 500 to be 200 // Object.is equality
+endpoints/tanstack.int.spec.ts > TanStack Start endpoints > should handle REST requests under a custom API route

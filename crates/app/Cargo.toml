@@ -13,4 +13,4 @@ workspace = true
 
 [dependencies]
 cargohold-contracts.workspace = true
-indexmap.workspace = true
+cargohold-translations.workspace = true

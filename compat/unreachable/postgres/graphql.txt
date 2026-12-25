@@ -1,0 +1,6 @@
+# it never calls Cargohold, so it says nothing about it
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit empty input types when all fields are hidden
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from createHiddenFields inputs
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from updateHiddenFields inputs
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from updateHiddenGlobal inputs
+graphql/int.spec.ts > graphql > graphql > nullable schema types > should not mark required virtual fields as non-null in the mutation input type

@@ -1,0 +1,5 @@
+# expected undefined to match object { limit: 1, pagination: false }
+sdk/int.spec.ts > @payloadcms/sdk > findOne > should execute findOne with limit 1 and no count query
+
+# it never calls Cargohold, so it says nothing about it
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should reject dot segments without sending a request

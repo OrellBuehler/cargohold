@@ -1,0 +1,8 @@
+# it never calls Cargohold, so it says nothing about it
+localization/int.spec.ts > Localization > Localization with fallback true > nested localized field sanitization > ensure nested localized fields keep localized property in monorepo
+localization/int.spec.ts > Localization > generateFrontendURL > should keep the fallbackLocale of the request
+localization/int.spec.ts > Localization > localize status > collections > on create > should set other locales to draft upon creation
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should add _status column to existing locales table
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should create localized status columns with the enum types the schema generator declares
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should migrate with the Drizzle transaction handle a migration receives
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 4: Test publishedLocale handling > should handle publishedLocale correctly

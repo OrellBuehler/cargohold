@@ -1,0 +1,14 @@
+# Document with ID 3 is currently locked by another user and cannot be updated.
+locked-documents/int.spec.ts > Locked documents > should allow update of stale locked document - collection
+
+# Document with ID 6 is currently locked and cannot be deleted.
+locked-documents/int.spec.ts > Locked documents > should allow delete of stale locked document - collection
+
+# Global with slug "menu" is currently locked by another user and cannot be updated.
+locked-documents/int.spec.ts > Locked documents > should allow update of stale locked document - global
+
+# expected 'related before' to be 'related after' // Object.is equality
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should commit a save and its nested hook update with a full pool
+
+# expected 'updated global text' to deeply equal 'global text 2'
+locked-documents/int.spec.ts > Locked documents > should not allow update of locked document - global

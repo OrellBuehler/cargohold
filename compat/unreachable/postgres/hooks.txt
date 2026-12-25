@@ -1,0 +1,48 @@
+# expected [] to deeply equal [ false, false ]
+hooks/int.spec.ts > Hooks > auth collection hooks > should call afterLogin and pass the main save mode on password reset
+
+# expected undefined to be false // Object.is equality
+hooks/int.spec.ts > Hooks > should expose overrideAccess false to collection write hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock false to collection update and delete hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock false to global update hooks
+
+# expected undefined to be true // Object.is equality
+hooks/int.spec.ts > Hooks > should expose overrideAccess true to collection write hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock true to collection update and delete hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock true to global update hooks
+
+# expected undefined to deeply equal 'count'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on count
+
+# expected undefined to deeply equal 'countVersions'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on countVersions
+
+# expected undefined to deeply equal 'create'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on create
+
+# expected undefined to deeply equal 'delete'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on delete
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on deleteByID
+
+# expected undefined to deeply equal 'read'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on findVersionByID
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on findVersions
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (find)
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (findByID)
+
+# expected undefined to deeply equal 'readDistinct'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on readDistinct (findDistinct)
+
+# expected undefined to deeply equal 'restoreVersion'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on restoreVersion
+
+# expected undefined to deeply equal 'update'
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on update
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on updateByID
+
+# it never calls Cargohold, so it says nothing about it
+hooks/int.spec.ts > Hooks > config level hooks with Sentry > should preserve afterHotReload hooks registered by an earlier plugin
+hooks/int.spec.ts > Hooks > config level hooks with Sentry > should preserve afterInit hooks registered by an earlier plugin
+
+# payload.constructor is not available when testing Cargohold
+hooks/int.spec.ts > Hooks > config level after init hook > should run with the initialized Payload instance

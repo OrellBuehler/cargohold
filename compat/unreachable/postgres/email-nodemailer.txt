@@ -1,0 +1,3 @@
+# it never calls Cargohold, so it says nothing about it
+email-nodemailer/int.spec.ts > @payloadcms/email-nodemailer > with overrideRecipientAddress > sends email with overrideRecipientAddress
+email-nodemailer/int.spec.ts > @payloadcms/email-nodemailer > without basic config > sends email with overrideRecipientAddress

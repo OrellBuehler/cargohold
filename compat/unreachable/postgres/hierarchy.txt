@@ -1,0 +1,11 @@
+# expected 0 to be greater than or equal to 1
+hierarchy/int.spec.ts > Hierarchy > Ancestor Cache Performance > should cache ancestors when computing paths for multiple documents
+
+# expected 0 to be greater than or equal to 2
+hierarchy/int.spec.ts > Hierarchy > Ancestor Cache Performance > should show cache benefit: 10 docs with shared ancestors
+
+# it never calls Cargohold, so it says nothing about it
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should add virtual path fields to collection
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should have sanitized hierarchy config
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should hide virtual path fields from the admin panel
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should support custom field names
