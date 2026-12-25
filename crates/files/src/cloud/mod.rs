@@ -13,6 +13,8 @@ use cargohold_contracts::{
     Result, UploadHandlerArgs, UploadInstructions, Value,
 };
 
+use crate::names::encode;
+
 pub use folder::{CloudFolder, Reserved};
 pub use plugin::CloudStorage;
 
@@ -44,6 +46,13 @@ pub struct CloudFile {
     pub key: String,
     pub prefix: String,
     pub variant: Option<ImageSize>,
+}
+
+impl CloudFile {
+    pub fn path(&self) -> String {
+        let folder = self.key.strip_suffix(&self.filename).unwrap_or_default();
+        format!("{folder}{}", encode(&self.filename))
+    }
 }
 
 #[derive(Clone, Debug)]

@@ -1,6 +1,7 @@
 use cargohold::{Config, Endpoint, TypescriptConfig, UploadConfig};
 
 use crate::apps::plugin_cloud_storage::{
+    cloud,
     collections::{
         media, media_with_composite_prefixes, media_with_custom_url, media_with_disabled_plugin,
         media_with_generate_file_url, media_with_overwrite, media_with_prefix,
@@ -8,16 +9,15 @@ use crate::apps::plugin_cloud_storage::{
         unversioned_cloud_media, users, versioned_cloud_media, versioned_converted_cloud_media,
         versioned_public_cloud_media, versioned_public_variant_cloud_media, versioned_s3_media,
     },
-    r2,
+    r2, sharp,
 };
 
-// Not ported yet: plugins (cloudStoragePlugin), plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199
-// Not ported yet: plugins (cloudStoragePlugin), plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248
-// Not ported yet: plugins (cloudStoragePlugin), plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:190
 // Not ported yet: storage, plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294
-// Not ported yet: upload.transformers, plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300
 pub fn config(config: Config) -> Config {
     config
+        .plugin(cloud::test_metadata().plugin())
+        .plugin(cloud::versioned().plugin())
+        .plugin(cloud::disabled().plugin())
         .collection(media::media())
         .collection(media_with_composite_prefixes::media_with_composite_prefixes())
         .collection(media_with_custom_url::media_with_custom_url())
@@ -45,5 +45,9 @@ pub fn config(config: Config) -> Config {
             r2::post_storage_r2_multi_part_upload_handler,
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .upload(UploadConfig::new().use_temp_files(true))
+        .upload(
+            UploadConfig::new()
+                .transformers([sharp::transformer()])
+                .use_temp_files(true),
+        )
 }
