@@ -54,7 +54,7 @@ fn documents_let_go_of_deleted_ones() {
             "category": id.clone(),
             "other": { "en": id.clone() },
             "many": [id.clone()],
-            "rows": [{ "inRow": id.clone() }],
+            "rows": [{ "id": "row", "inRow": id.clone() }],
         };
         cms.db
             .create(&ctx, Create::new("posts", post))

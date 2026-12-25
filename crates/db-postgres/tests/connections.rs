@@ -24,7 +24,7 @@ async fn create(cms: &Cms, title: &str) {
     let data = document! {
         "title": { "en": title },
         "tags": ["b"],
-        "notes": [{ "note": "one" }],
+        "notes": [{ "id": "row", "note": "one" }],
     };
     let args = Create::new("posts", data);
     cms.db.create(&DbContext::default(), args).await.unwrap();
