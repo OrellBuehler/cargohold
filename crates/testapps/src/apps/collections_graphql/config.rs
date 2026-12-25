@@ -1,6 +1,7 @@
 use cargohold::{
     AfterDeleteArgs, BeforeChangeArgs, Collection, CollectionVersions, Config, Document, Error,
-    FieldHookArgs, Localization, Result, TypescriptConfig, checkbox, collapsible, field, group,
+    FieldHookArgs, GraphqlConfig, GraphqlOperation, Localization, Result, TypescriptConfig, Value,
+    checkbox, collapsible, field, group,
     js::{Header, Js, Prop},
     number, point, relationship, row, tab, tabs, text, unnamed_tab, upload,
 };
@@ -181,7 +182,13 @@ fn sort() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: graphQL.queries, collections-graphql/config.ts:414
+fn query_with_internal_error() -> GraphqlOperation {
+    GraphqlOperation::new("QueryWithInternalError", "QueryWithInternalError").resolve(|_| {
+        let message = "Lost connection to the Pentagon. Secret data: ******";
+        Err::<Value, _>(Error::internal(message).with_name("Error"))
+    })
+}
+
 pub fn config(config: Config) -> Config {
     config
         .collection(users())
@@ -197,6 +204,11 @@ pub fn config(config: Config) -> Config {
         .collection(cyclical_relationship())
         .collection(media())
         .collection(sort())
+        .graphql(
+            GraphqlConfig::new()
+                .type_definitions("type QueryWithInternalError { text: String }")
+                .queries([query_with_internal_error()]),
+        )
         .localization(Localization::new(vec!["en".into(), "es".into()], "en"))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

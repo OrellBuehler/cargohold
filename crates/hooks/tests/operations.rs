@@ -11,7 +11,7 @@ use cargohold::{
     GlobalBeforeValidateArgs, HookOperation, Id, LocalApi, LoginHookArgs, Memory, Plugin,
     ReadHookArgs, RequestOptions, ResetPassword, RestoreVersion, Update, UpdateById, UpdateGlobal,
     db::{self, DbContext},
-    document, field, group, json, relationship, start, text,
+    document, field, group, handle, json, relationship, start, text,
 };
 
 fn run(test: impl Future<Output = ()>) {
@@ -335,6 +335,16 @@ fn field_rules_know_whose_field_it_is() {
         cms.find_by_id(args).await.unwrap();
         let of_child = ("childRead", "collection children");
         seen(&[("read", "collection posts"), of_child]);
+        let query = json!({ "query": "{ Posts(limit: 1) { docs { id read } } }" });
+        let request = http::Request::post("/api/graphql")
+            .header("host", "localhost")
+            .header("content-type", "application/json")
+            .body(query.to_string().into())
+            .unwrap();
+        let body = handle(&cms, request).await.into_body();
+        let body = body.collect(usize::MAX).await.unwrap();
+        assert!(body.starts_with(br#"{"data""#));
+        seen(&[("read", "collection posts")]);
         let args = FindDistinct::new("posts", "read");
         cms.find_distinct(args).await.unwrap();
         seen(&[("read", "collection posts")]);

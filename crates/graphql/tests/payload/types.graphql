@@ -1,0 +1,49 @@
+enum Color {
+  RED
+  GREEN @deprecated(reason: "Use RED")
+  BLUE
+}
+
+input Shape {
+  x: Float!
+  y: Float = 1.5
+  tags: [String!]
+  color: Color = RED
+  inner: Shape
+}
+
+type Dog {
+  name: String!
+  barks: Boolean
+}
+
+type Cat {
+  name: String
+  lives: Int
+  friends: [Pet]
+}
+
+union Pet = Dog | Cat
+
+"""Every kind of value"""
+type Everything {
+  string: String
+  int: Int
+  float: Float
+  boolean: Boolean
+  id: ID
+  date: DateTime
+  mail: EmailAddress
+  json: JSON
+  object: JSONObject
+  color: Color
+  pet: Pet
+  pets: [Pet!]
+  required: String!
+  list: [Int]
+  strict: [Int!]
+  matrix: [[Int!]]
+  nested: Everything
+  needed: Everything!
+  old: String @deprecated(reason: "Gone")
+}
