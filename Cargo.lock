@@ -183,6 +183,7 @@ dependencies = [
  "cargohold-fields",
  "cargohold-ops-write",
  "cargohold-translations",
+ "cargohold-versions",
  "getrandom 0.4.4",
  "serde_json",
  "tokio",
