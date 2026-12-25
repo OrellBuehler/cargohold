@@ -144,6 +144,14 @@ tests = [
   "fields/collections/Code/e2e.spec.ts > Code > should show Monaco suggestions outside of the editor bounds",
   "auth-api-key/e2e.spec.ts > API key fields > should regenerate and revoke an API key",
   "auth-api-key/e2e.spec.ts > revealable keys > should report an API key update request failure",
+  "lexical/collections/LexicalSlugFieldNameCollision",
+]
+
+[[excluded]]
+reason = "Counts the requests from the moment a new block shows. The answers come so fast that the update for the text typed before it, which the form holds back for 250 ms, is counted as well."
+tests = [
+  "lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > ensure block name can be saved and loaded",
+  "lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > auto upload > ensure block contents are not reset on save on both create and update",
 ]
 
 [[excluded]]

@@ -435,6 +435,8 @@ joins/e2e.spec.ts > Join Field > should sort relationship table by clicking on c
 joins/e2e.spec.ts > Join Field > should update relationship table when document is deleted
 joins/e2e.spec.ts > Join Field > should update relationship table when new document is created
 joins/e2e.spec.ts > Join Field > should update relationship table when new upload is created
+llm-instructions/e2e.spec.ts > should manage LLM instructions from the collection menu
+llm-instructions/e2e.spec.ts > should open the correct instructions document from the global menu
 localization/e2e.spec.ts > Localization > RTL Lexical richtext > should have RTL direction in the Lexical editor before typing
 localization/e2e.spec.ts > Localization > RTL Lexical richtext > should not render the Lexical editor with RTL direction when English locale is active
 localization/e2e.spec.ts > Localization > RTL Lexical richtext > should render the Lexical editor with RTL direction when Arabic locale is active
