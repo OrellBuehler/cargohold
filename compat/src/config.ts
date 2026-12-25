@@ -294,6 +294,24 @@ export const checkWrongConfigs = async () => {
   )
 }
 
+const waitsForPlugin = /^plugin-(form-builder|multi-tenant)(\/|$)/
+
+export const startPortedApps = async () => {
+  const waiting = [...(await portedApps())].filter((app) => !waitsForPlugin.test(app))
+  const errors = new Map<string, string>()
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let app; (app = waiting.shift()); ) {
+        const { error } = await runTestApp([app, '--config'])
+        if (error && !error.includes('is not implemented yet')) {
+          errors.set(app, error)
+        }
+      }
+    }),
+  )
+  return errors
+}
+
 export const compareApps = async (files: string[], jobs: number, checkPorted: boolean) => {
   const ported = checkPorted ? await portedApps() : new Set<string>()
   const waiting = files.filter((file) => !checkPorted || ported.has(appOf(file)))

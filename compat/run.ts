@@ -11,7 +11,7 @@ import {
   pinNewest,
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
-import { checkWrongConfigs, compareApps, findConfigs } from './src/config.ts'
+import { checkWrongConfigs, compareApps, findConfigs, startPortedApps } from './src/config.ts'
 import {
   matches,
   readAreas,
@@ -409,6 +409,9 @@ const config = async () => {
     if (lines.length) {
       problems.push(`${app}\n    ${lines.slice(0, 10).join('\n    ')}${more}`)
     }
+  }
+  for (const [app, error] of await startPortedApps()) {
+    problems.push(`${app} does not start: ${error}`)
   }
   const same = [...differences.values()].filter((lines) => !lines.length).length
   await report(`${same} of ${differences.size} test apps have the finished config of Payload`)

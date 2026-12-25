@@ -60,7 +60,7 @@ const TIMEZONES: [(&str, &str); 47] = [
     ("Pacific/Fiji", "(UTC+12:00) Fiji"),
 ];
 
-pub(crate) fn default_timezones() -> Vec<TimezoneOption> {
+pub fn default_timezones() -> Vec<TimezoneOption> {
     TIMEZONES
         .iter()
         .map(|(value, label)| TimezoneOption {
