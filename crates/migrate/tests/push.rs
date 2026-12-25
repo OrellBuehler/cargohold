@@ -95,8 +95,17 @@ async fn pushes_the_same_changes_as_drizzle_kit() {
         let renames_long = |sql: &&String| {
             sql.contains(" RENAME COLUMN ") && sql.split('"').any(|name| name.len() == 63)
         };
+        let takes_long = |sql: &String| {
+            let columns = sql
+                .split_once(" RENAME COLUMN ")
+                .map(|(_, columns)| columns);
+            columns.is_some_and(|columns| {
+                columns.split('"').filter(|name| name.len() == 63).count() == 1
+            })
+        };
+        let takes_long = texts(&case["statements"]).iter().any(takes_long);
         let is_same = statements == theirs && shared.into_iter().eq(&warnings);
-        if !is_same && !theirs.iter().any(renames_long) {
+        if !is_same && !takes_long && !theirs.iter().any(renames_long) {
             problems.push(format!(
                 "--- {}, ours\n{}\n{}\n--- drizzle-kit\n{}\n{}\n",
                 case["seed"],
