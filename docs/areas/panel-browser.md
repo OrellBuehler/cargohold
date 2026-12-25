@@ -1,0 +1,56 @@
+# Panel, browser side
+
+Ships Payload's React panel as plain browser files that talk to the Rust API.
+
+| | |
+| --- | --- |
+| Stage | 3 |
+| Owns | `packages/panel` |
+| Starts after | [Contracts](contracts.md) |
+| Contracts | [6. Panel data](../contracts.md#6-panel-data) |
+| Needed by | [Rich text](rich-text.md) |
+
+## Work, in this order
+
+1. The Bun project: fixed Bun version, frozen lockfile, `ignoreScripts`, `exact`, a 7 day `minimumReleaseAge`, and DOMPurify overridden to 3.5.0 or later.
+2. Start page, router and login.
+3. Document view with all field types.
+4. Navigation, dashboard, lists, versions, account and the other views. These contain most of the roughly 27 server-only component files that need rewriting.
+5. A build step for an app's own React components.
+6. Payload's browser tests, against real Payload first and Cargohold later.
+
+## Done when
+
+- The panel makes no request that needs JavaScript on the server.
+- These Payload suites pass, apart from exclusions listed with a reason in the pass list.
+
+| Suite | Integration tests | Browser tests |
+| --- | ---: | ---: |
+| `admin` | 0 | 295 |
+| `admin-bar` | 0 | 1 |
+| `admin-root` | 2 | 13 |
+| `admin-routing` | 7 | 8 |
+| `a11y` | 0 | 60 |
+| `base-path` | 0 | 4 |
+| `trailing-slash` | 0 | 6 |
+| `server-url` | 0 | 2 |
+| `bulk-edit` | 0 | 26 |
+| `embed` | 0 | 2 |
+| `field-error-states` | 0 | 13 |
+| `field-perf` | 0 | 0 |
+| `group-by` | 0 | 45 |
+| `i18n` | 0 | 8 |
+| `v4` | 0 | 4 |
+
+## Watch out
+
+- This area can start during the core stage. Until the server side is ready, a real Payload app with two extra JSON endpoints can stand in for it. A trial of this worked for login and for editing a document with rich text.
+- `@payloadcms/ui` needs React 19.3.1 or later. Bun installs older versions without an error.
+- The build must replace `process.env`, and the views need `EntityVisibilityProvider` and `ActionsProvider` around them.
+- Reuse Payload's published packages. Copy a component only when it has to change, and keep the licence notice.
+
+## Read in Payload
+
+- [`packages/ui/src`](https://github.com/payloadcms/payload/tree/c3bb921197a77055b2870b1f63206c935adb3893/packages/ui/src)
+- [`packages/tanstack-start/src/adapters/router.tsx`](https://github.com/payloadcms/payload/tree/c3bb921197a77055b2870b1f63206c935adb3893/packages/tanstack-start/src/adapters/router.tsx)
+- [`packages/next/src`](https://github.com/payloadcms/payload/tree/c3bb921197a77055b2870b1f63206c935adb3893/packages/next/src)
