@@ -92,6 +92,7 @@ impl Cms {
                 .config
                 .i18n
                 .language(&self.config.i18n.fallback_language),
+            operation: None,
             transaction: None,
             context: Context::default(),
             response_headers: ResponseHeaders::default(),

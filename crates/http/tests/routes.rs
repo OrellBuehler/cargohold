@@ -94,8 +94,8 @@ impl WriteOperations for Echo {
 
 #[async_trait]
 impl GlobalOperations for Echo {
-    async fn find_global(&self, _: Req, args: FindGlobal) -> Result<Document> {
-        Ok(echo(args))
+    async fn find_global(&self, _: Req, args: FindGlobal) -> Result<Option<Document>> {
+        Ok(Some(echo(args)))
     }
 
     async fn update_global(&self, _: Req, args: UpdateGlobal) -> Result<Document> {

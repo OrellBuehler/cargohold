@@ -56,7 +56,7 @@ impl<E: StdError + Send + Sync + 'static> From<E> for Error {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FieldError {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<Label>,
