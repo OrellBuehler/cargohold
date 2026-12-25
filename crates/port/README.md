@@ -97,6 +97,16 @@ CREATE TABLE "posts" (…);
 }
 ```
 
+The migrations that Payload wrote for a new version call the same step of Cargohold:
+
+| Payload | Cargohold: `req.predefined_migration(…)` |
+| --- | --- |
+| `migrateSQLRowIDs({ db, plan })` | `PredefinedMigration::RowIds { plan }` |
+| `migrateSizesToVariants({ db, payload })`, with `direction: 'down'` | `SizesToVariants`, `VariantsToSizes` |
+| `migrateLocalizeStatus(…)`, `migratePostgresLocalizeStatus(…)` | `LocalizeStatus`, once for the whole app |
+| `getBlocksToJsonMigrator(payload)` and its steps | `BlocksAsJson { before, after }`, without a temporary folder |
+| `migratePostgresV2toV3(…)` | Nothing. Run it with Payload first if the database still has the tables of Payload 2 |
+
 Every other step of a migration stands there as a comment, and the migration fails at that place until you write it. A migration that exists already is never written again. To get a new version, delete its file.
 
 ## Packages
@@ -109,7 +119,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt` and three of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt` and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
 To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

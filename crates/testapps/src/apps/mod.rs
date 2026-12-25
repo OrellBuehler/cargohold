@@ -361,6 +361,10 @@ pub const APPS: &[(&str, App)] = &[
         "templates/website",
         templates::website::src::payload_config::config,
     ),
+    (
+        "templates/with-postgres",
+        templates::with_postgres::src::payload_config::config,
+    ),
     ("trailing-slash", trailing_slash::config::config),
     ("trash", trash::config::config),
     ("types", types::config::config),
