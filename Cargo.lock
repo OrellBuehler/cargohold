@@ -234,7 +234,9 @@ dependencies = [
  "cargohold",
  "cargohold-contracts",
  "cargohold-fields",
+ "http",
  "indexmap",
+ "serde_json",
  "tokio",
 ]
 
