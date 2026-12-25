@@ -4,6 +4,7 @@ use cargohold_contracts::{
 use serde::Deserialize;
 
 use crate::{
+    component::Props,
     entity,
     form_state::Build,
     schema::{self, Paths, Schema},
@@ -36,6 +37,7 @@ fn target(req: &Req, path: &str) -> Option<(String, Field)> {
 
 pub(crate) async fn render(req: &Req, args: RenderField) -> Result<Value> {
     let path = &args.schema_path;
+    let schema_path = path.split_once('.').map_or("", |(_, path)| path);
     let Some((slug, mut field)) = target(req, path) else {
         return Err(Error::internal(format!(
             "Could not find target field at schemaPath: {path}"
@@ -57,21 +59,22 @@ pub(crate) async fn render(req: &Req, args: RenderField) -> Result<Value> {
         (None, Some(Value::Object(data))) => data,
         _ => Document::new(),
     };
-    let name = field.name().map(str::to_owned);
-    let schema_path = path.split_once('.').map_or("", |(_, path)| path);
-    let parent = schema_path
-        .rsplit_once('.')
-        .map_or(slug.as_str(), |(parent, _)| parent);
-    let mut build = Build::new(req, parent);
+    let path = args.path.or_else(|| field.name().map(str::to_owned));
+    let path = path.unwrap_or_default();
+    let mut build = Build::new(req, slug);
+    build.field_paths = Some(Paths {
+        path: path.clone(),
+        ..Paths::root(schema_path)
+    });
     build.operation = FieldOperation::Create;
     build.permissions = Some(AllOr::All);
     build.render_all = true;
     build.skip_validation = true;
     let state = build.run(&[field], data).await?;
-    let state = name.and_then(|name| state.get(&name).cloned());
     Ok(json!(
         state
-            .map(|state| state.custom_components)
-            .unwrap_or_default()
+            .get(&path)
+            .map(|state| &state.custom_components)
+            .unwrap_or(&Props::new())
     ))
 }
