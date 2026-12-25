@@ -1,7 +1,9 @@
+use std::env;
+
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, Component, ConditionArgs, DisabledIn,
-    Error, FieldAdmin, FieldComponents, Function, Label, Labels, LivePreview, Position, PreviewUrl,
-    Result, Timezone, UrlArgs, array, blocks, checkbox, code, collapsible, date, document, group,
+    FieldAdmin, FieldComponents, Function, Label, Labels, LivePreview, Position, PreviewUrl,
+    Timezone, UrlArgs, array, blocks, checkbox, code, collapsible, date, document, group,
     js::{Js, Prop},
     json, number, point, relationship, rich_text, select, tab, tabs, text, textarea, ui,
     unlabeled_collapsible, unnamed_tab, upload,
@@ -13,9 +15,15 @@ pub fn posts_collection() -> Collection {
         .admin(
             CollectionAdmin::new()
                 .default_columns(["title", "accessibilitySelect", "updatedAt"])
-                .live_preview(
-                    LivePreview::new().url(PreviewUrl::Function(Function::new(posts_url))),
-                )
+                .live_preview(LivePreview::new().url(PreviewUrl::Function(Function::new(
+                    |args: UrlArgs| {
+                        Some(format!(
+                            "http://localhost:{}/preview/{}",
+                            env::var("PORT").ok().truthy_or(3000).to_text(),
+                            args.data.prop("id").truthy_or("").to_text()
+                        ))
+                    },
+                ))))
                 .use_as_title("title"),
         )
         .field(text("title").localized().required())
@@ -264,13 +272,6 @@ pub fn posts_collection() -> Collection {
         .llm_instructions("Use descriptive post titles.")
         .trash(true)
         .versions(CollectionVersions::new().drafts(true).max_per_doc(10))
-}
-
-// Not ported yet: a11y/collections/Posts/index.ts:21
-//
-// ({ data }) => `http://localhost:${process.env.PORT || 3000}/preview/${data?.id || ''}`
-fn posts_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented("a11y/collections/Posts/index.ts:21"))
 }
 
 // Not ported yet: body: editor (lexicalEditor), a11y/collections/Posts/index.ts:281

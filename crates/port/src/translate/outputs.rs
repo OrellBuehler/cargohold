@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, part, stop,
+    Kind, Part, Result, Stop, Term, Translator, part, stop,
     values::{Property, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -86,6 +86,17 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn output(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
+        match (self.direct(expression, output), part(expression)) {
+            (Err(Stop::Reason(reason)), Some(Part::Call(call)))
+                if reason == format!("calls {}", self.snippet(&call.callee)) =>
+            {
+                self.delegated(call, output)
+            }
+            (result, _) => result,
+        }
+    }
+
+    fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
         if output == Output::Condition {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));
@@ -305,7 +316,7 @@ impl<'a> Translator<'_, 'a> {
             return self.response(&awaited.argument);
         }
         if !self.throws {
-            return Err(super::Stop::Throws);
+            return Err(Stop::Throws);
         }
         let Some(Part::Call(call)) = part(expression) else {
             return stop(format!("returns {}", self.snippet(expression)));
