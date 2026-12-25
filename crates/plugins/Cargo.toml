@@ -10,3 +10,19 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+cargohold-auth.workspace = true
+cargohold-contracts.workspace = true
+cargohold-js.workspace = true
+cargohold-local-api.workspace = true
+http.workspace = true
+indexmap.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+cargohold.workspace = true
+tokio.workspace = true

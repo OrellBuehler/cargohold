@@ -1,11 +1,12 @@
-use cargohold::{Error, FieldHookArgs, FieldHookOutput, Result};
+use cargohold::{
+    FieldHookArgs, Value,
+    js::{Js, Prop},
+};
 
-// Not ported yet: plugin-nested-docs/collections/populateFullTitle.ts:16
-//
-// ({ data, originalDoc }) =>
-// generateFullTitle(data?.breadcrumbs || originalDoc?.breadcrumbs)
-pub fn populate_full_title(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "plugin-nested-docs/collections/populateFullTitle.ts:16",
-    ))
+pub fn populate_full_title(args: FieldHookArgs) -> Option<Value> {
+    let breadcrumbs = args.data.prop("breadcrumbs");
+    let breadcrumbs = breadcrumbs.truthy_or(args.original_doc.prop("breadcrumbs"));
+    let labels = breadcrumbs.list()?.iter();
+    let labels: Vec<String> = labels.map(|row| row.prop("label").to_text()).collect();
+    Some(labels.join(" > ").into())
 }

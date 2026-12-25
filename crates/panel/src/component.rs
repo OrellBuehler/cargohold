@@ -23,7 +23,11 @@ const CLIENT_NAMES: [(&str, &str); 5] = [
     ),
 ];
 
-const FORWARDED: [(&str, &[&str]); 2] = [
+const FORWARDED: [(&str, &[&str]); 3] = [
+    (
+        "@payloadcms/plugin-search/client#ReindexButton",
+        &["collectionLabels", "searchCollections", "searchSlug"],
+    ),
     (
         "@payloadcms/ui/rsc#HierarchyButton",
         &["fieldName", "hasMany", "hierarchyCollectionSlug"],
