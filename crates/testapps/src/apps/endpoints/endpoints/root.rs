@@ -15,17 +15,9 @@ pub fn post_path_handler(_: Req) -> Result<Response> {
     json_response(StatusCode::OK, &json!({}))
 }
 
-pub fn get_path_handler(_: Req) -> Result<Response> {
-    json_response(StatusCode::OK, &json!({ "message": "Hello, world!" }))
-}
-
 pub fn get_path_i18n_handler(req: Req) -> Result<Response> {
     let message = req.t("general:updatedSuccessfully");
     json_response(StatusCode::OK, &json!({ "message": message }))
-}
-
-pub fn get_root_handler(_: Req) -> Result<Response> {
-    json_response(StatusCode::OK, &json!({ "message": "Hello, world!" }))
 }
 
 pub fn post_root_handler(_: Req) -> Result<Response> {

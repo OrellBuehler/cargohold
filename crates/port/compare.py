@@ -14,7 +14,6 @@ KNOWN = {
     "storage": "storage adapters come with Files",
     "transformers": "upload transformers come with Files",
     "autoLogin": "the defaults of the test suites are applied when the app starts",
-    "saveToJWT": "the contract cannot write `false`",
     "v4.collections[39].fields[18].name": "a `tabs` field has no name, Payload ignores it",
 }
 

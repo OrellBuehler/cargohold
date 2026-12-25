@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page, Populate,
     Result, Select, TransactionId, Value,
-    db::{DbContext, ExecuteScript},
+    db::{DbContext, ExecuteScript, PredefinedMigration},
     macros::model,
     present,
 };
@@ -76,13 +76,21 @@ impl Req {
         self.i18n.t_with(key, vars)
     }
 
-    pub async fn execute_script(&self, sql: impl Into<String>) -> Result<()> {
-        let ctx = DbContext {
+    fn db_context(&self) -> DbContext {
+        DbContext {
             transaction: self.transaction.clone(),
             i18n: self.i18n.clone(),
-        };
+        }
+    }
+
+    pub async fn execute_script(&self, sql: impl Into<String>) -> Result<()> {
         let script = ExecuteScript::new(sql);
-        self.cms.db.execute_script(&ctx, script).await
+        self.cms.db.execute_script(&self.db_context(), script).await
+    }
+
+    pub async fn predefined_migration(&self, migration: PredefinedMigration) -> Result<()> {
+        let ctx = self.db_context();
+        self.cms.db.predefined_migration(&ctx, migration).await
     }
 
     pub async fn transaction<T, F>(&self, work: impl FnOnce(Self) -> F) -> Result<T>

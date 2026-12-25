@@ -185,17 +185,28 @@ model! {
     }
 }
 
+model! {
+    #[derive(Clone, Debug, Serialize)]
+    pub struct Queueable(schedule_config: Schedule) {
+        task_config: Option<Task>,
+        wait_until: Option<String>,
+        workflow_config: Option<Workflow>,
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct BeforeScheduleArgs {
+    pub default_before_schedule: Function<BeforeScheduleArgs, ScheduleDecision>,
     pub req: Req,
-    pub queueable: Value,
+    pub queueable: Queueable,
     pub job_stats: Option<Value>,
 }
 
 #[derive(Clone, Debug)]
 pub struct AfterScheduleArgs {
+    pub default_after_schedule: Function<AfterScheduleArgs, ()>,
     pub req: Req,
-    pub queueable: Value,
+    pub queueable: Queueable,
     pub job_stats: Option<Value>,
     pub outcome: ScheduleOutcome,
 }
@@ -240,7 +251,10 @@ pub struct TaskCallbackArgs {
 }
 
 #[derive(Clone, Debug)]
-pub struct TaskRunner(Function<RunTask, TaskOutput>);
+pub struct TaskRunner {
+    run: Function<RunTask, TaskOutput>,
+    job: SyncFunction<(), Arc<Document>>,
+}
 
 #[derive(Clone, Debug)]
 pub struct RunTask {
@@ -257,8 +271,18 @@ pub enum TaskReference {
 }
 
 impl TaskRunner {
-    pub fn new<M>(run: impl IntoFunction<RunTask, TaskOutput, M>) -> Self {
-        Self(run.into_function())
+    pub fn new<M>(
+        run: impl IntoFunction<RunTask, TaskOutput, M>,
+        job: impl Fn(()) -> Arc<Document> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            run: run.into_function(),
+            job: SyncFunction::new(job),
+        }
+    }
+
+    pub fn job(&self) -> Arc<Document> {
+        self.job.call(())
     }
 
     pub fn run(
@@ -290,7 +314,7 @@ impl TaskRunner {
     }
 
     pub fn start(&self, task: RunTask) -> BoxFuture<'static, Result<TaskOutput>> {
-        self.0.call(task)
+        self.run.call(task)
     }
 }
 

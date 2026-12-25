@@ -1,7 +1,18 @@
 import { type BrowserType, chromium, defineConfig } from '@playwright/test'
+import { registerHooks } from 'node:module'
 import path from 'node:path'
 
 import base from '../playwright.config.ts'
+
+registerHooks({
+  resolve: (specifier, context, nextResolve) =>
+    specifier === 'seroval'
+      ? {
+          shortCircuit: true,
+          url: 'data:text/javascript,export const fromJSON = (data) => ({ data })',
+        }
+      : nextResolve(specifier, context),
+})
 
 const launch = chromium.launch.bind(chromium)
 
@@ -20,7 +31,7 @@ export default defineConfig({
     ['line'],
     ['json', { outputFile: path.join(process.env.PANEL_WORK!, 'results.json') }],
   ],
-  retries: 2,
+  retries: Number(process.env.PANEL_RETRIES),
   testDir: path.resolve(import.meta.dirname, '..'),
   use: { ...base.use, trace: 'off' },
   workers: Number(process.env.PANEL_WORKERS ?? 1),

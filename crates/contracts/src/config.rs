@@ -41,6 +41,11 @@ impl Config {
         }
     }
 
+    pub fn db(mut self, db: impl Into<Db>) -> Self {
+        self.db = db.into();
+        self
+    }
+
     pub fn collection(mut self, collection: Collection) -> Self {
         self.collections.push(collection);
         self
@@ -449,7 +454,29 @@ model! {
         queries: Vec<GraphqlOperation>,
         schema_output_file: String = "schema.graphql".into(),
         type_definitions: Option<String>,
+        validation_rules: fn(GraphqlRuleArgs) -> Vec<GraphqlRuleError>,
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct GraphqlRuleArgs {
+    pub query: Arc<str>,
+    pub operation_name: Option<String>,
+    pub variables: Arc<Document>,
+    pub fields: Vec<GraphqlQueryField>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GraphqlQueryField {
+    pub name: String,
+    pub depth: usize,
+    pub position: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GraphqlRuleError {
+    pub message: String,
+    pub position: Option<usize>,
 }
 
 model! {

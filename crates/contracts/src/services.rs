@@ -62,6 +62,10 @@ pub trait EmailAdapter: Send + Sync {
     fn default_from_address(&self) -> &str;
     fn default_from_name(&self) -> &str;
     async fn send(&self, message: EmailMessage) -> Result<Value>;
+
+    async fn verify(&self) -> Result<()> {
+        Ok(())
+    }
 }
 
 model! {
@@ -269,6 +273,21 @@ pub trait RichTextEditor: Send + Sync {
     async fn after_read(&self, args: RichTextArgs) -> Result<Option<Value>> {
         Ok(args.value)
     }
+
+    async fn populate_graphql(&self, args: RichTextPopulationArgs) -> Result<Value> {
+        Ok(args.value)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct RichTextPopulationArgs {
+    pub value: Value,
+    pub req: Req,
+    pub field: Field,
+    pub parent_is_localized: bool,
+    pub sibling_data: Document,
+    pub depth: i64,
+    pub draft: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

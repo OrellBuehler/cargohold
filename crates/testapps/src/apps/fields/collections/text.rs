@@ -97,8 +97,9 @@ pub fn text_fields() -> Collection {
         .field(text("withMinRows").has_many(true).min_rows(2))
         .field(text("withMaxRows").has_many(true).max_rows(4))
         .field(
-            text("defaultValueFromReq")
-                .default_value(DefaultValue::function(default_value_from_req_default_value)),
+            text("defaultValueFromReq").default_value(DefaultValue::function(
+                |args: DefaultValueArgs| args.req.context.get("defaultValue").unwrap_or_default(),
+            )),
         )
         .field(array("array").field(text("texts").has_many(true)))
         .field(blocks("blocks").block(block_with_text()))
@@ -147,10 +148,6 @@ fn dependent_on_field_with_default_value_before_change(args: FieldHookArgs) -> V
         .filter(|value| !value.is_null())
         .cloned()
         .unwrap_or_else(|| "".into())
-}
-
-fn default_value_from_req_default_value(args: DefaultValueArgs) -> Value {
-    args.req.context.get("defaultValue").unwrap_or_default()
 }
 
 fn block_with_text() -> Block {
