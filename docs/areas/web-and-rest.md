@@ -12,10 +12,17 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 ## State
 
-- **There:** the server, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks, the panel's start page, files and data.
-- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)), HTTPS, configurable limits, logging, the Open Graph image. The limit for JSON bodies is fixed at 64 MiB.
+- **There:** the server with HTTPS, time limits, graceful stop and logs, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks, the panel's start page, files and data.
+- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)), the Open Graph image.
 - The login routes and `GET /access` are written in [Login and access](login-and-access.md). They reach the router through `endpoints` of the collection and the app.
 - A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes.
+
+### The server
+
+- `Server::default().tls(Tls::from_files("site.crt", "site.key")?).serve(listener, handler, shutdown)`. Without `tls` it speaks plain HTTP, for use behind a proxy that sends `X-Forwarded-Proto`. Only HTTP/1.1, as in Next.js. A new certificate needs a restart.
+- Limits, with Node's values: 60 seconds for the headers and between two requests, 300 seconds for the whole request. On stop, running requests get 10 seconds. A JSON body can have 64 MiB, or the `request_size_limit` of uploads if that is larger.
+- An answer that comes before the whole body was read, such as 413, still reaches the client: the server reads on for up to 30 seconds and 256 MiB.
+- `log_to_stderr()` turns on the log. `LOG_LEVEL` is `info` unless set, and `DISABLE_LOGGING=true` turns it off, as in Payload. Errors are logged with the level from `logging_levels`.
 
 ### Where other areas hook in
 
