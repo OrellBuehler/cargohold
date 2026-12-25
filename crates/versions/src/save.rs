@@ -5,6 +5,7 @@ use cargohold_contracts::{
     db::{CreateVersion, DbContext, DeleteVersions, Find, UpdateVersion},
     document, field, js_date_string,
 };
+use cargohold_hooks::reject_write_in_validation;
 
 #[derive(Clone, Debug)]
 pub struct SaveVersion {
@@ -45,6 +46,7 @@ pub async fn save_version(
     collection: &SanitizedCollection,
     args: SaveVersion,
 ) -> Result<Document> {
+    reject_write_in_validation(req)?;
     let SaveVersion {
         id,
         mut doc_with_locales,

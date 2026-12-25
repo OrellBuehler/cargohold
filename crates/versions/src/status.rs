@@ -52,6 +52,20 @@ impl StatusRequest {
         }
         self.publishes_all(drafts, locale).then_some(PUBLISHED)
     }
+
+    pub fn validates_all(
+        self,
+        req: &Req,
+        drafts: Option<&Drafts>,
+        locale: Option<&Locale>,
+        applies_to_all: bool,
+    ) -> bool {
+        req.cms.config.localization.is_some()
+            && drafts.is_some()
+            && self.publishes_all(drafts, locale)
+            && !self.unpublish_all
+            && (!localizes_status(drafts) || applies_to_all)
+    }
 }
 
 pub fn localizes_status(drafts: Option<&Drafts>) -> bool {

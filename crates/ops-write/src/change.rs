@@ -28,6 +28,7 @@ pub(crate) struct Change {
 
 pub(crate) struct Changed {
     pub data: Document,
+    pub original_doc: Arc<Document>,
     pub with_locales: Document,
     pub status: Status,
 }
@@ -129,7 +130,7 @@ impl Change {
                     entity: self.entity(),
                     id: self.id.clone(),
                     data: with_id,
-                    doc: original,
+                    doc: original.clone(),
                     doc_with_locales,
                     draft: self.is_draft,
                     fields_to_validate: self.fields_to_validate.clone(),
@@ -152,6 +153,7 @@ impl Change {
         };
         Ok(Changed {
             data,
+            original_doc: original,
             with_locales,
             status,
         })
