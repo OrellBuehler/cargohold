@@ -19,7 +19,7 @@ model! {
         crop: Option<bool>,
         disable_local_storage: bool,
         display_preview: Option<bool>,
-        external_file_header_filter: fn(HeaderMap) -> HeaderMap,
+        external_file_header_filter: fn(ExternalHeadersArgs) -> HeaderMap,
         filename_compound_index: Vec<String>,
         files_required_on_create: Option<bool>,
         focal_point: Option<bool>,
@@ -31,12 +31,38 @@ model! {
         modify_response_headers: fn(HeaderMap) -> HeaderMap,
         #[serde(rename = "pasteURL")]
         paste_url: Toggle<PasteUrl>,
-        skip_safe_fetch: Toggle<Vec<AllowedUrl>>,
+        skip_safe_fetch: Option<SkipSafeFetch>,
         static_dir: Option<String>,
         #[serde(skip_serializing_if = "Document::is_empty")]
         transfer: Document,
         variant_owners: Vec<VariantOwner>,
         variants: Vec<ImageSize>,
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ExternalHeadersArgs {
+    pub headers: HeaderMap,
+    pub is_same_origin: bool,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum SkipSafeFetch {
+    Always(bool),
+    For(Vec<AllowedUrl>),
+}
+
+impl From<bool> for SkipSafeFetch {
+    fn from(skips: bool) -> Self {
+        Self::Always(skips)
+    }
+}
+
+impl From<Vec<AllowedUrl>> for SkipSafeFetch {
+    fn from(urls: Vec<AllowedUrl>) -> Self {
+        Self::For(urls)
     }
 }
 
@@ -106,6 +132,7 @@ model! {
         height: Option<i64>,
         position: Option<String>,
         trim_options: Option<Value>,
+        uses_transform_keys: Option<Vec<String>>,
         width: Option<i64>,
         without_enlargement: Option<bool>,
         #[serde(flatten)]
@@ -122,4 +149,4 @@ pub struct ImageNameArgs {
     pub width: u32,
 }
 
-toggles!(PasteUrl, Upload, Vec<AllowedUrl>);
+toggles!(PasteUrl, Upload);
