@@ -5,6 +5,9 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { appendFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
+import { setImmediate } from 'node:timers/promises'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { ValidationError } from 'payload'
 import { getNestedRelationshipReadConstraint } from 'payload/internal'
 
@@ -41,6 +44,9 @@ const methods = [
   'updateVersion',
   'upsert',
 ]
+
+setFlagsFromString('--expose_gc')
+const collectGarbage = runInNewContext('gc')
 
 const stopped = { error: { name: 'Error', message: 'The storage process stopped' } }
 
@@ -195,6 +201,9 @@ export const onStorage = (outer: any, url: string, hasTransactions: boolean) => 
         if (isFile) {
           adapter.client.close()
           Object.assign(adapter.client, sqliteClient(call))
+          // The file stays locked until the statements of the closed client are collected
+          await setImmediate()
+          collectGarbage()
         }
         start()
       }
@@ -204,6 +213,10 @@ export const onStorage = (outer: any, url: string, hasTransactions: boolean) => 
       }
       for (const method of methods) {
         adapter[method] = async (parameters: any) => {
+          if (method === 'create') {
+            // Payload's storage changes the caller's object too, and a test relies on it
+            parameters.data.createdAt ||= new Date().toISOString()
+          }
           const isGlobal = method === 'deleteVersions' && parameters.globalSlug
           const name = isGlobal ? 'deleteGlobalVersions' : method
           const result = await call(name, parameters)
