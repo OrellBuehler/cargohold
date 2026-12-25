@@ -134,6 +134,7 @@ fn without(value: impl Serialize, keys: &[&str]) -> Document {
 pub(crate) fn static_label(label: &Label, i18n: &I18n) -> Value {
     match label {
         Label::Function(function) => function.call(i18n.clone()).into(),
+        Label::Element(element) => json!(element),
         label => json!(label),
     }
 }

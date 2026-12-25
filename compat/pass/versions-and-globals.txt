@@ -1,6 +1,9 @@
 globals/int.spec.ts > globals > REST > should create
 globals/int.spec.ts > globals > REST > should read
 globals/int.spec.ts > globals > REST > should update with localization
+globals/int.spec.ts > globals > graphql > should create
+globals/int.spec.ts > globals > graphql > should not show globals with disabled graphql
+globals/int.spec.ts > globals > graphql > should read
 globals/int.spec.ts > globals > local > should create
 globals/int.spec.ts > globals > local > should get globals with defaultValues populated before first creation
 globals/int.spec.ts > globals > local > should read
@@ -82,6 +85,28 @@ trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanentl
 trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanently deleting documents > should allow admin to permanently delete a trashed document
 trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow admin to trash (soft-delete) a document
 trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow regular user to trash (soft-delete) a document
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of all documents including soft-deleted when trash=true
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of non-soft-deleted documents by default (trash=false)
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of only soft-deleted docs with where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > deleteByID query > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > deleteByID query > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > find query > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return all docs including soft-deleted docs in find with trash=true
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return only normal docs when trash=false
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return only soft-deleted docs with trash=true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should find versions where version.deletedAt is null after restore
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > GRAPHQL API > findByID query > should 404 when trying to get a soft-deleted doc without trash=true
+trash/int.spec.ts > trash > GRAPHQL API > findByID query > should return a soft-deleted doc by ID with trash=true
+trash/int.spec.ts > trash > GRAPHQL API > findVersionByID endpoint > should return a soft-deleted document when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > findVersionByID endpoint > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should update a single normal document when trash: false
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should update a single soft-deleted doc when trash=true
 trash/int.spec.ts > trash > LOCAL API > count operation > should return count of only soft-deleted documents when where[deletedAt][exists]=true
 trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of all documents including soft-deleted when trash: true
 trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of non-soft-deleted documents by default (trash: false)
@@ -154,6 +179,150 @@ trash/int.spec.ts > trash > Relationship population > should populate a non-tras
 trash/int.spec.ts > trash > Relationship population > should return null for a trashed document in a single relationship
 trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document created over REST whose relationship points at a trashed document
 trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document whose required relationship points at a trashed document
+versions/int.spec.ts > Versions > Collections - GraphQL > Create > should allow a new doc to be created with draft status
+versions/int.spec.ts > Versions > Collections - GraphQL > Read > should allow read of versions by querying version content
+versions/int.spec.ts > Versions > Collections - GraphQL > Read > should allow read of versions by version id
+versions/int.spec.ts > Versions > Collections - GraphQL > Restore > should allow a version to be restored through GraphQL
+versions/int.spec.ts > Versions > Collections - Local > Create > should allow a new version to be created and updated
+versions/int.spec.ts > Versions > Collections - Local > Create > should allow a version to be retrieved by ID
+versions/int.spec.ts > Versions > Collections - Local > Create > should allow a version to save locales properly
+versions/int.spec.ts > Versions > Collections - Local > Create > should allow creating a draft with missing required field data
+versions/int.spec.ts > Versions > Collections - Local > Create > should allow saving multiple versions of models with unique fields
+versions/int.spec.ts > Versions > Collections - Local > Create > should allow to create with a localized relationships inside a localized array and a block
+versions/int.spec.ts > Versions > Collections - Local > Create > should have different createdAt in a new version while the same version.createdAt
+versions/int.spec.ts > Versions > Collections - Local > Create > should not create new versions with autosave:true
+versions/int.spec.ts > Versions > Collections - Local > Create > should query drafts with relation
+versions/int.spec.ts > Versions > Collections - Local > Create > should return null when saving a version with returning:false
+versions/int.spec.ts > Versions > Collections - Local > Create > should show autosave changes after reload on a published document
+versions/int.spec.ts > Versions > Collections - Local > Create > should update existing draft version during repeated autosaves instead of creating new ones
+versions/int.spec.ts > Versions > Collections - Local > Delete > should delete drafts
+versions/int.spec.ts > Versions > Collections - Local > Draft Count > creates proper number of drafts
+versions/int.spec.ts > Versions > Collections - Local > Draft Types > should allow all fields to be optional with draft: true
+versions/int.spec.ts > Versions > Collections - Local > Draft Types > should allow creating drafts without required fields
+versions/int.spec.ts > Versions > Collections - Local > Draft Types > should require all required fields when draft is false
+versions/int.spec.ts > Versions > Collections - Local > Draft Types > should require all required fields when draft is not specified
+versions/int.spec.ts > Versions > Collections - Local > Draft read access > should deny findByID access when only the base document matches
+versions/int.spec.ts > Versions > Collections - Local > Draft read access > should evaluate findByID access against the latest draft when the base document is denied
+versions/int.spec.ts > Versions > Collections - Local > Draft read access > should return a base document without versions when reading drafts
+versions/int.spec.ts > Versions > Collections - Local > Duplicate > should duplicate a draft document with empty required fields via REST API without explicit draft param
+versions/int.spec.ts > Versions > Collections - Local > Duplicate > should duplicate a draft document with empty required fields via local API
+versions/int.spec.ts > Versions > Collections - Local > Duplicate > should duplicate a versioned document as a draft
+versions/int.spec.ts > Versions > Collections - Local > Max Versions > retains correct versions
+versions/int.spec.ts > Versions > Collections - Local > Query operations > should `findVersions` with sort
+versions/int.spec.ts > Versions > Collections - Local > Query operations > should findVersions with limit: 0
+versions/int.spec.ts > Versions > Collections - Local > Query operations > should paginate versions
+versions/int.spec.ts > Versions > Collections - Local > Query operations > should query drafts with sort
+versions/int.spec.ts > Versions > Collections - Local > Race conditions > should fall back to creating a new version when updateVersion fails due to a concurrent write
+versions/int.spec.ts > Versions > Collections - Local > Race conditions > should keep latest true with parallel writes
+versions/int.spec.ts > Versions > Collections - Local > Restore > should allow a version to be restored
+versions/int.spec.ts > Versions > Collections - Local > Restore > should not copy current document fields into restored version
+versions/int.spec.ts > Versions > Collections - Local > Restore > should restore a version via REST when a relationship field with filterOptions is set
+versions/int.spec.ts > Versions > Collections - Local > Restore > should return `findVersions` in correct order
+versions/int.spec.ts > Versions > Collections - Local > Restore > should save the full document as the new version when a restore has select
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should not create a new version when unpublishing a collection document
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should not create a new version when unpublishing a global
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should unpublish a collection document with localized required fields from a non-default locale
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should unpublish a global with localized required fields from a non-default locale
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should update main table _status to draft when unpublishing
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should validate submitted collection fields when unpublishing
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should validate submitted dotted field paths when unpublishing
+versions/int.spec.ts > Versions > Collections - Local > Unpublish > should validate submitted global fields when unpublishing
+versions/int.spec.ts > Versions > Collections - Local > Update > should allow a draft to be patched
+versions/int.spec.ts > Versions > Collections - Local > Update > should have correct updatedAt timestamps when saving drafts
+versions/int.spec.ts > Versions > Collections - Local > Update > should have correct updatedAt timestamps when saving drafts with autosave
+versions/int.spec.ts > Versions > Collections - Local > Update > should save draft with hasMany select nested two array levels deep
+versions/int.spec.ts > Versions > Collections - Local > Update > should update correct version at doc that has hasMany field when saving with autosave
+versions/int.spec.ts > Versions > Collections - Local > Update > should update with autosave: true
+versions/int.spec.ts > Versions > Collections - Local > Update > should validate when publishing with the draft arg
+versions/int.spec.ts > Versions > Collections - Local > Update Many > should update many using drafts
+versions/int.spec.ts > Versions > Collections - Local > findVersions - pagination should work correctly
+versions/int.spec.ts > Versions > Collections - Local > should restore a published version when required localized fields are empty in a non-default locale
+versions/int.spec.ts > Versions > Collections - Local > should restore published version with correct data
+versions/int.spec.ts > Versions > Collections - REST > sholud query versions
+versions/int.spec.ts > Versions > Collections - REST > should allow query by latest
+versions/int.spec.ts > Versions > Collections - versions disabled > should respond with 404 instead of 500 for REST versions of a collection without versions
+versions/int.spec.ts > Versions > Collections - versions disabled > should respond with 404 instead of 500 for a REST version by ID of a collection without versions
+versions/int.spec.ts > Versions > Collections - versions disabled > should throw NotFound when finding a version by ID of a collection without versions
+versions/int.spec.ts > Versions > Collections - versions disabled > should throw NotFound when finding versions of a collection without versions
+versions/int.spec.ts > Versions > Globals - GraphQL > Read > should allow read of global versions by querying version content
+versions/int.spec.ts > Versions > Globals - GraphQL > Read > should allow read of global versions by version id
+versions/int.spec.ts > Versions > Globals - GraphQL > Restore > should allow a global version to be restored through GraphQL
+versions/int.spec.ts > Versions > Globals - Local > Create > ensure global can be published after saving draft
+versions/int.spec.ts > Versions > Globals - Local > Create > should allow a new version to be created
+versions/int.spec.ts > Versions > Globals - Local > Create > should have different createdAt in a new global version while the same version.createdAt
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should allow a matching id constraint on a non-versioned global
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should allow updates when the current global matches the access constraint
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should publish when both the latest draft and main document match update access
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should reject an id-based access constraint without treating the id as a parent
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should reject non-versioned global updates outside the access constraint
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should reject publishing an accessible draft when the main document fails update access
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should reject updates when the current global does not match the access constraint
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should reject updates when the latest draft does not match access but the main document does
+versions/int.spec.ts > Versions > Globals - Local > Patch > should allow a draft to be published
+versions/int.spec.ts > Versions > Globals - Local > Patch > should allow a global draft to be patched
+versions/int.spec.ts > Versions > Globals - Local > Read > should allow a global version to be retrieved by ID
+versions/int.spec.ts > Versions > Globals - Local > Read > should findGlobalVersions with limit: 0
+versions/int.spec.ts > Versions > Globals - Local > Restore - access control > should restore when the current global matches the update Where constraint
+versions/int.spec.ts > Versions > Globals - Local > Restore - access control > should restore when update access returns true
+versions/int.spec.ts > Versions > Globals - Local > Restore - access control > should throw Forbidden when read-version access filters out the selected version
+versions/int.spec.ts > Versions > Globals - Local > Restore - access control > should throw Forbidden when the current global does not match the update Where constraint
+versions/int.spec.ts > Versions > Globals - Local > Restore - access control > should throw Forbidden when update access returns false
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should allow restoring a draft version under the publish gate
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should authorize the draft intent when restoring a published global as a draft
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should deny restoring a draft version when update access denies unpublishing
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should deny restoring a mixed-locale version that unpublishes a locale under the unpublish gate
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should deny restoring a published global version when update access denies publishing
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should deny restoring a published version when update access denies publishing
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should reject a global draft restore outside the update access constraint
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should restore a collection version when read-version and update access allow it
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should throw Forbidden when collection read-version access filters out the selected version
+versions/int.spec.ts > Versions > Globals - Local > Restore - publication access control > should throw Forbidden when restoring a collection version without read-version access
+versions/int.spec.ts > Versions > Globals - Local > Restore > should allow a global version to be restored
+versions/int.spec.ts > Versions > Globals - Local > Restore > should restore a never-published global as a draft without creating a live global
+versions/int.spec.ts > Versions > Globals - Local > Update > should allow a global version to save locales properly
+versions/int.spec.ts > Versions > Globals - Local > Update > should have correct updatedAt timestamps for globals when saving drafts
+versions/int.spec.ts > Versions > Globals - Local > Update > should have correct updatedAt timestamps for globals when saving drafts with autosave
+versions/int.spec.ts > Versions > Globals - Local > findGlobalVersions - pagination should work correctly
+versions/int.spec.ts > Versions > Globals - Local > should properly clean up old versions when reached versions.max
+versions/int.spec.ts > Versions > Globals - versions disabled > should respond with 404 instead of 500 for REST versions of a global without versions
+versions/int.spec.ts > Versions > Globals - versions disabled > should respond with 404 instead of 500 for a REST version by ID of a global without versions
+versions/int.spec.ts > Versions > Globals - versions disabled > should throw NotFound when finding a version by ID of a global without versions
+versions/int.spec.ts > Versions > Globals - versions disabled > should throw NotFound when finding versions of a global without versions
+versions/int.spec.ts > Versions > Publish Individual Locale > Collections > should merge draft data from other locales when publishing all
+versions/int.spec.ts > Versions > Publish Individual Locale > Collections > should not leak draft data
+versions/int.spec.ts > Versions > Publish Individual Locale > Collections > should preserve block metadata when publishing specific locale with blocks added after initial save
+versions/int.spec.ts > Versions > Publish Individual Locale > Collections > should publish non-default individual locale
+versions/int.spec.ts > Versions > Publish Individual Locale > Collections > should save correct doc data when publishing individual locale
+versions/int.spec.ts > Versions > Publish Individual Locale > Collections > should show correct data in latest version
+versions/int.spec.ts > Versions > Publish Individual Locale > Globals > should merge draft data from other locales when publishing all locales of a global
+versions/int.spec.ts > Versions > Publish Individual Locale > Globals > should not leak draft data of a global
+versions/int.spec.ts > Versions > Publish Individual Locale > Globals > should publish a non-default individual locale of a global
+versions/int.spec.ts > Versions > Publish Individual Locale > Globals > should save correct global data when publishing individual locale
+versions/int.spec.ts > Versions > Publish Individual Locale > Globals > should show correct data in the latest global version
+versions/int.spec.ts > Versions > Querying > should allow querying a draft doc from main collection
+versions/int.spec.ts > Versions > Querying > should be able to query blockType fields with contains and draft=true
+versions/int.spec.ts > Versions > Querying > should be able to query by id AND any other field with draft=true
+versions/int.spec.ts > Versions > Querying > should be able to query by id with draft=true
+versions/int.spec.ts > Versions > Querying > should be able to query the newest draft version with draft=true
+versions/int.spec.ts > Versions > Querying > should not be able to query an old draft version with draft=true
+versions/int.spec.ts > Versions > Querying > should not be able to query old drafts that don't match with draft=true
+versions/int.spec.ts > Versions > Querying > should return more than 10 `totalDocs`
+versions/int.spec.ts > Versions > Restore - collection > should normalize localized statuses when restoring a draft
+versions/int.spec.ts > Versions > Restore - global > should normalize localized statuses when restoring a draft
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not delete a job that is not a scheduled publish
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not get scheduled publish events without publish permission
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not schedule a publish without publish permission
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should recognize default publish and all-locales events as duplicates
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should return a translated error when scheduling fails
+versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should not delete the published file when saving a draft with a new file
+versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should not unpublish the main document when saving a draft with a new file
+versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should persist adapter metadata to the main document on a non-draft update
+versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should publish the draft file when the draft is later published
+versions/int.spec.ts > Versions > Upload Collections with Drafts > should correctly publish a draft with a new file using the PublishMany pattern
+versions/int.spec.ts > Versions > Upload Collections with Drafts > should create a draft when duplicating a published upload document with draft: true
+versions/int.spec.ts > Versions > Upload Collections with Drafts > should not delete the published file from disk when saving a draft with a new file
+versions/int.spec.ts > Versions > Upload Collections with Drafts > should not modify the published document when saving a draft with a new file
+versions/point.int.spec.ts > Versions - point field > should save a version when updating a document with a point field
 # folders/int.spec.ts > Folders Helpers > createFolderField > should add folder relationship field to collection: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
 # folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add collectionSpecific field when configured: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
 # folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add parent field with correct name: looks at the config in JavaScript only, covered by `bun compat/run.ts config`

@@ -9,7 +9,7 @@ mod status;
 
 use cargohold_contracts::{Req, db::DbContext};
 
-pub use collections::Versions;
+pub use collections::{Versions, check_file_access};
 pub use globals::Globals;
 pub use latest::{has_drafts, latest_version};
 pub use save::{SaveVersion, save_version};

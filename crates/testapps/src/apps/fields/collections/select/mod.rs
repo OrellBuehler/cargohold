@@ -109,7 +109,7 @@ pub fn select_fields() -> Collection {
                 [
                     SelectOption::from(("one", "Value One")),
                     SelectOption::from(("two", "Value Two")),
-                    SelectOption::from(("three", Label::new(custom_jsx_label::custom_jsx_label))),
+                    SelectOption::from(("three", custom_jsx_label::custom_jsx_label())),
                 ],
             )
             .label("Select with JSX label option")

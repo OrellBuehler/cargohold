@@ -1,5 +1,5 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Id, Req, Result, SanitizedCollection, Value,
+    Document, DocumentExt, Error, Id, RemoveVersionFiles, Req, Result, SanitizedCollection, Value,
     db::{CreateVersion, DeleteVersions, Find, UpdateVersion},
     document, field, now_iso,
 };
@@ -160,6 +160,34 @@ async fn delete_oldest(
     if let Some(saved) = saved {
         filter = filter.and(field("id").not_equals(saved));
     }
-    let delete = DeleteVersions::new(collection.slug.as_str()).filter(filter);
-    req.cms.db.delete_versions(&db_context(req), delete).await
+    let ctx = db_context(req);
+    let slug = collection.slug.as_str();
+    let mut contents = Vec::new();
+    if collection.upload.is_enabled() {
+        let find = Find::new(slug).filter(filter.clone()).limit(0);
+        let found = req
+            .cms
+            .db
+            .find_versions(&ctx, find.pagination(false))
+            .await?;
+        contents.extend(found.docs.into_iter().filter_map(content_of));
+    }
+    let delete = DeleteVersions::new(slug).filter(filter);
+    req.cms.db.delete_versions(&ctx, delete).await?;
+    if contents.is_empty() {
+        return Ok(());
+    }
+    let remove = RemoveVersionFiles {
+        collection: req.cms.collection(slug)?.clone(),
+        versions: contents,
+    };
+    let files = &req.cms.operations.files;
+    files.remove_version_files(req.clone(), remove).await
+}
+
+fn content_of(mut version: Document) -> Option<Document> {
+    match version.shift_remove("version")? {
+        Value::Object(content) => Some(content),
+        _ => None,
+    }
 }

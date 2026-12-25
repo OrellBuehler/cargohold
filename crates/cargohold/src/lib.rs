@@ -1,9 +1,17 @@
+mod command;
+mod frontend;
+mod typed;
+
 use std::sync::Arc;
 
 use cargohold_contracts::db::{DbContext, Migrate, PushSchema};
 use cargohold_panel::AdminPanel;
 
-pub use cargohold_app::{default_timezones, sanitize};
+pub use cargohold_app::{
+    config_schema, default_timezones, entity_schema, folder_field, generate_rust_types,
+    generate_types, input_schema, sanitize, tag_field,
+};
+pub use cargohold_cli::Program;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
 pub use cargohold_files::file_at;
@@ -16,6 +24,10 @@ pub use cargohold_migrate::{
 pub use cargohold_panel::PanelFiles;
 pub use cargohold_richtext as richtext;
 pub use cargohold_translations as languages;
+pub use command::{run, run_command};
+pub use frontend::{frontend_url, global_frontend_url};
+pub use serde;
+pub use typed::{Related, from_document, to_document};
 
 pub mod sql {
     pub use cargohold_db_postgres::{
@@ -36,6 +48,11 @@ pub async fn start(config: Config) -> Result<Cms> {
 }
 
 pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
+    let (config, db) = finish(config).await?;
+    connect(Arc::new(config), db, mode).await
+}
+
+async fn finish(config: Config) -> Result<(SanitizedConfig, Db)> {
     if config.settings.secret.is_empty() {
         return Err(Error::configuration(
             "InvalidConfiguration",
@@ -45,7 +62,10 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
     let (mut config, db) = sanitize(config).await?;
     let graphql = cargohold_graphql::endpoints(&config);
     config.settings.endpoints.splice(0..0, graphql);
-    let config = Arc::new(config);
+    Ok((config, db))
+}
+
+async fn connect(config: Arc<SanitizedConfig>, db: Db, mode: Start) -> Result<Cms> {
     let db = db.connect(config.clone()).await?;
     let runs_hooks = !matches!(mode, Start::Command);
     let runs_migrations = matches!(mode, Start::Production) && db.migrations().run_on_start;
@@ -72,6 +92,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             versions: Arc::new(cargohold_versions::Versions),
             globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
+            files: Arc::new(cargohold_files::Files),
             fields: Arc::new(cargohold_hooks::Fields),
             panel: Arc::new(AdminPanel::new(PanelFiles::from_env()?)),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),

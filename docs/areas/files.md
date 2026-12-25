@@ -12,8 +12,8 @@ Accepts, checks, resizes, stores and serves uploads.
 
 ## State
 
-- **There:** uploads by form, by the Local API and from a URL, for create, update, duplicate and delete, with one or many documents. File checks (real type against claimed type, SVG content, PDF, names, sizes and dimensions), free file names, storage on the local disk, and the removal of replaced files after the transaction ends. Files are served with access rules, range requests, versions and handlers. A URL must not reach internal addresses, also after a redirect or a name lookup. The panel can paste a URL.
-- **Missing:** image sizes, crop, focal point, formats and files built on request. There is no transformer yet, and without one Cargohold stores the original only, as Payload does. A crop is refused with 501. Files sent from the browser straight to the storage are refused with 501. Cloud storage is not there yet. Versions of upload collections are refused by [Versions and globals](versions-and-globals.md) until both sides are connected.
+- **There:** uploads by form, by the Local API and from a URL, for create, update, duplicate and delete, with one or many documents. File checks (real type against claimed type, SVG content, PDF, names, sizes and dimensions), free file names, storage on the local disk, and the removal of replaced files after the transaction ends. Files are served with access rules, range requests, versions and handlers. Restoring a version brings its files back. A URL must not reach internal addresses, also after a redirect or a name lookup. The panel can paste a URL.
+- **Missing:** image sizes, crop, focal point, formats and files built on request. There is no transformer yet, and without one Cargohold stores the original only, as Payload does. A crop is refused with 501. Files sent from the browser straight to the storage are refused with 501. Cloud storage is not there yet.
 - `crates/files/src/address.rs` decides which URLs may be fetched, `fetch.rs` fetches them. HTTPS checks certificates against Mozilla's list, which is built in.
 
 What it does differently from Payload:
@@ -55,7 +55,10 @@ What it does differently from Payload:
 ## Watch out
 
 - This area owns the official `plugin-cloud-storage`, because the storage packages are built on it.
-- `image`, `image-webp`, `fast_image_resize`, `moxcms` and `resvg` from version 0.51 build without C when their assembly features are off, and pass the dependency checks. `ravif` does not, because it depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
+- Payload 4 never resizes SVG files, so `resvg` with its abandoned font crates is not needed.
+- Images are read and written by `image` (GIF, JPEG, PNG, TIFF, and reading WebP), `jpeg-encoder`, `gamut-webp` and `gamut-avif`, resized by `fast_image_resize`, and `moxcms` converts colour profiles. None of them needs C. `ravif` depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
+- `jpeg-encoder` is based in part on the work of the Independent JPEG Group. Their licence asks for this sentence in the documentation of every program that contains it.
+- `gamut-webp` 1.0.0 stops with a panic on lossless images and transparency of more than about a million pixels, so the encoder of `image` writes those.
 
 ## Read in Payload
 

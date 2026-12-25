@@ -1,0 +1,8203 @@
+[
+  {
+    "schema": {
+      "type": "string"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "data": "text"
+        }
+      ],
+      [
+        "",
+        {
+          "data": ""
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received boolean",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received null",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "data": 5
+        }
+      ],
+      [
+        5.5,
+        {
+          "data": 5.5
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received boolean",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received null",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "integer"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "data": 5
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected int, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received boolean",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received null",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "boolean"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "data": true
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received null",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "null"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received boolean",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "data": null
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received boolean",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received null",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "data": []
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "data": [
+            "a"
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object"
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received boolean",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received null",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "data": {}
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "answers": [
+      [
+        "text",
+        {
+          "data": "text"
+        }
+      ],
+      [
+        "",
+        {
+          "data": ""
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received number",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        5.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received number",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received boolean",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received boolean",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "data": null
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received array",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received array",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received array",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received array",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received object",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received object",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "minimum": 3,
+      "minLength": 3
+    },
+    "answers": [
+      [
+        2,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >=3",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        3,
+        {
+          "data": 3
+        }
+      ],
+      [
+        "ab",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=3 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "abc",
+        {
+          "data": "abc"
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected number, received null",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected string, received null",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 3
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ab",
+        {
+          "data": "ab"
+        }
+      ],
+      [
+        "abcd",
+        {
+          "issues": [
+            {
+              "message": "Too big: expected string to have <=3 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "äö",
+        {
+          "data": "äö"
+        }
+      ],
+      [
+        "😀",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "email"
+    },
+    "answers": [
+      [
+        "a@b.ch",
+        {
+          "data": "a@b.ch"
+        }
+      ],
+      [
+        "a@b",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a b@c.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a@b..ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a.@b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        ".a@b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a..b@c.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a+b@c-d.ch",
+        {
+          "data": "a+b@c-d.ch"
+        }
+      ],
+      [
+        "@b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ä@b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a@b.c",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a@-b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a_b@c.ch",
+        {
+          "data": "a_b@c.ch"
+        }
+      ],
+      [
+        "a'b@c.ch",
+        {
+          "data": "a'b@c.ch"
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "uri"
+    },
+    "answers": [
+      [
+        "https://a.ch",
+        {
+          "data": "https://a.ch"
+        }
+      ],
+      [
+        "a.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "mailto:a@b.ch",
+        {
+          "data": "mailto:a@b.ch"
+        }
+      ],
+      [
+        "https://",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "http:a",
+        {
+          "data": "http:a"
+        }
+      ],
+      [
+        "/a",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a:b",
+        {
+          "data": "a:b"
+        }
+      ],
+      [
+        "1a:b",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "https://a b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "uri-reference"
+    },
+    "answers": [
+      [
+        "https://a.ch",
+        {
+          "data": "https://a.ch"
+        }
+      ],
+      [
+        "/a",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "answers": [
+      [
+        "2026-01-01T00:00:00.000Z",
+        {
+          "data": "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      [
+        "2026-01-01T00:00:00Z",
+        {
+          "data": "2026-01-01T00:00:00Z"
+        }
+      ],
+      [
+        "2026-01-01",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO datetime",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "2026-01-01T00:00:00+01:00",
+        {
+          "data": "2026-01-01T00:00:00+01:00"
+        }
+      ],
+      [
+        "2026-13-01T00:00:00Z",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO datetime",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "2026-01-01T00:00Z",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO datetime",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "2026-02-30T00:00:00Z",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO datetime",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO datetime",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "date"
+    },
+    "answers": [
+      [
+        "2026-01-01",
+        {
+          "data": "2026-01-01"
+        }
+      ],
+      [
+        "2026-02-30",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO date",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "2024-02-29",
+        {
+          "data": "2024-02-29"
+        }
+      ],
+      [
+        "2026-1-1",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO date",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "time"
+    },
+    "answers": [
+      [
+        "12:00:00",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$/",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "25:00:00",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$/",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "12:00",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$/",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "answers": [
+      [
+        "0b5e3a2c-6f0a-4c1e-9f0b-0d3f2f8a7b11",
+        {
+          "data": "0b5e3a2c-6f0a-4c1e-9f0b-0d3f2f8a7b11"
+        }
+      ],
+      [
+        "no",
+        {
+          "issues": [
+            {
+              "message": "Invalid UUID",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "0b5e3a2c-6f0a-0c1e-9f0b-0d3f2f8a7b11",
+        {
+          "issues": [
+            {
+              "message": "Invalid UUID",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "ipv4"
+    },
+    "answers": [
+      [
+        "1.2.3.4",
+        {
+          "data": "1.2.3.4"
+        }
+      ],
+      [
+        "1.2.3",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv4 address",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "unknown"
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+    },
+    "answers": [
+      [
+        "abc",
+        {
+          "data": "abc"
+        }
+      ],
+      [
+        "ABC",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^[a-z]+$/",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^[a-z]+$/",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "answers": [
+      [
+        0,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >=1",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        3,
+        {
+          "data": 3
+        }
+      ],
+      [
+        4,
+        {
+          "issues": [
+            {
+              "message": "Too big: expected number to be <=3",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        0.5,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >=1",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "exclusiveMinimum": 1,
+      "exclusiveMaximum": 3
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >1",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        2,
+        {
+          "data": 2
+        }
+      ],
+      [
+        3,
+        {
+          "issues": [
+            {
+              "message": "Too big: expected number to be <3",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "multipleOf": 0.1
+    },
+    "answers": [
+      [
+        0.3,
+        {
+          "data": 0.3
+        }
+      ],
+      [
+        0.35,
+        {
+          "issues": [
+            {
+              "message": "Invalid number: must be a multiple of 0.1",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "data": 1
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "answers": [
+      [
+        0,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >=1",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        1.5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected int, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        9007199254740992,
+        {
+          "issues": [
+            {
+              "message": "Too big: expected int to be <=9007199254740991",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        -9007199254740992,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected int to be >=-9007199254740991",
+              "path": []
+            },
+            {
+              "message": "Too small: expected number to be >=1",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 2
+    },
+    "answers": [
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Too small: expected array to have >=1 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "data": [
+            "a"
+          ]
+        }
+      ],
+      [
+        [
+          "a",
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=2 items",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "answers": [
+      [
+        [
+          [
+            1
+          ]
+        ],
+        {
+          "data": [
+            [
+              1
+            ]
+          ]
+        }
+      ],
+      [
+        [
+          [
+            1,
+            "a"
+          ]
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received number",
+              "path": [
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "answers": [
+      [
+        [
+          1,
+          2
+        ],
+        {
+          "data": [
+            1,
+            2
+          ]
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                0
+              ]
+            },
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                0
+              ]
+            },
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "additionalItems": {
+        "type": "string"
+      }
+    },
+    "answers": [
+      [
+        [
+          1,
+          2
+        ],
+        {
+          "data": [
+            1,
+            2
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2,
+          "a"
+        ],
+        {
+          "data": [
+            1,
+            2,
+            "a"
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "answers": [
+      [
+        [
+          1,
+          "a"
+        ],
+        {
+          "data": [
+            1,
+            "a"
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "data": [
+            1
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          "a",
+          true
+        ],
+        {
+          "data": [
+            1,
+            "a",
+            true
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "items": {
+        "type": "boolean"
+      }
+    },
+    "answers": [
+      [
+        [
+          1,
+          "a",
+          true
+        ],
+        {
+          "data": [
+            1,
+            "a",
+            true
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          "a",
+          2
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected boolean, received number",
+              "path": [
+                2
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        "a",
+        "b"
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        "c",
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"a\"|\"b\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"a\"|\"b\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"a\"|\"b\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        "c",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected \"a\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        "a",
+        1,
+        null
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        null,
+        {
+          "data": null
+        }
+      ],
+      [
+        "b",
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"a\"",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected 1",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        2,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"a\"",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected 1",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "answers": [
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        3,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected 1",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected 2",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": []
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected never, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "const": "a"
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        "b",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected \"a\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "const": 1
+    },
+    "answers": [
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        "b",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected 1",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "const": null
+    },
+    "answers": [
+      [
+        null,
+        {
+          "data": null
+        }
+      ],
+      [
+        "b",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected null",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "const": true
+    },
+    "answers": [
+      [
+        true,
+        {
+          "data": true
+        }
+      ],
+      [
+        false,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected true",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "age": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "answers": [
+      [
+        {
+          "name": "a"
+        },
+        {
+          "data": {
+            "name": "a"
+          }
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received undefined",
+              "path": [
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "name": 1,
+          "age": "b"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "name"
+              ]
+            },
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "age"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "name": "a",
+          "other": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized key: \"other\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "name": "a",
+          "b": 1,
+          "c": 2
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized keys: \"b\", \"c\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "b": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received undefined",
+              "path": [
+                "name"
+              ]
+            },
+            {
+              "message": "Unrecognized key: \"b\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "name": null
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received null",
+              "path": [
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received array",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received null",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": "b",
+          "c": 1
+        },
+        {
+          "data": {
+            "a": "b",
+            "c": 1
+          }
+        }
+      ],
+      [
+        {
+          "c": 1
+        },
+        {
+          "data": {
+            "c": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": "b",
+          "c": 1
+        },
+        {
+          "data": {
+            "a": "b",
+            "c": 1
+          }
+        }
+      ],
+      [
+        {
+          "c": "d"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "c"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1,
+          "c": "d"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "a"
+              ]
+            },
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "c"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": "b"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received array",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "answers": [
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "a",
+          "b"
+        ]
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": 1,
+          "b": 1
+        },
+        {
+          "data": {
+            "a": 1,
+            "b": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "c": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "c"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": "b"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "b"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": {}
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received undefined",
+              "path": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": {
+            "b": 1
+          }
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": {
+            "b": "c",
+            "d": 1
+          }
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized key: \"d\"",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received undefined",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {}
+      },
+      "required": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected nonoptional, received undefined",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": null
+        },
+        {
+          "data": {
+            "a": null
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "default": "b"
+        }
+      }
+    },
+    "answers": [
+      [
+        {},
+        {
+          "data": {
+            "a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "a": "c"
+        },
+        {
+          "data": {
+            "a": "c"
+          }
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "default": "b"
+        }
+      },
+      "required": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        {},
+        {
+          "data": {
+            "a": "b"
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "enum": [
+            "x",
+            "y"
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"x\"|\"y\"",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": "z"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"x\"|\"y\"",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [
+                "a"
+              ],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received undefined",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received undefined",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": true
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [
+                "a"
+              ],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received boolean",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received boolean",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": false
+      }
+    },
+    "answers": [
+      [
+        {},
+        {
+          "data": {}
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected never, received number",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received boolean",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received boolean",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received null",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received null",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 3
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=3 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received boolean",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received boolean",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 3
+        },
+        {
+          "type": "string",
+          "minLength": 5
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Too small: expected string to have >=3 characters",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Too small: expected string to have >=5 characters",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "abcd",
+        {
+          "data": "abcd"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "age": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "name": "a",
+          "x": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized key: \"x\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "age": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received undefined",
+                    "path": [
+                      "name"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received undefined",
+                    "path": [
+                      "name"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        true,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received boolean",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received boolean",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: more than one option matched",
+              "path": [],
+              "errors": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "data": ""
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "oneOf": [
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "blockType": {
+              "const": "one"
+            },
+            "a": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "blockType"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "blockType": {
+              "const": "two"
+            },
+            "b": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "blockType"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "blockType": "one",
+          "a": "b"
+        },
+        {
+          "data": {
+            "blockType": "one",
+            "a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "blockType": "one",
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": [
+                      "a"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"two\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  },
+                  {
+                    "message": "Unrecognized key: \"a\"",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "blockType": "two",
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"one\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  },
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": [
+                      "a"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Unrecognized key: \"a\"",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "blockType": "three"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"one\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"two\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"one\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"two\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "blockType": {
+                "const": "one"
+              },
+              "a": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "blockType"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "blockType": {
+                "const": "two"
+              },
+              "b": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "blockType"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "answers": [
+      [
+        [
+          {
+            "blockType": "one",
+            "a": 1
+          },
+          {
+            "blockType": "no"
+          }
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [
+                0
+              ],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": [
+                      "a"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"two\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  },
+                  {
+                    "message": "Unrecognized key: \"a\"",
+                    "path": []
+                  }
+                ]
+              ]
+            },
+            {
+              "message": "Invalid input",
+              "path": [
+                1
+              ],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"one\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"two\"",
+                    "path": [
+                      "blockType"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "a"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "b"
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": "b",
+          "b": 1
+        },
+        {
+          "data": {
+            "a": "b",
+            "b": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": "b"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                "b"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received undefined",
+              "path": [
+                "a"
+              ]
+            },
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                "b"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "age": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "name": "a",
+          "b": 1
+        },
+        {
+          "data": {
+            "name": "a",
+            "b": 1
+          }
+        }
+      ],
+      [
+        {
+          "name": "a"
+        },
+        {
+          "data": {
+            "name": "a"
+          }
+        }
+      ],
+      [
+        {
+          "name": "a",
+          "b": 1,
+          "c": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized key: \"c\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "a"
+          ],
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "c"
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": "b"
+        },
+        {
+          "data": {
+            "a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "c": 1
+        },
+        {
+          "data": {
+            "c": 1
+          }
+        }
+      ],
+      [
+        {
+          "c": "d"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received undefined",
+                    "path": [
+                      "a"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received string",
+                    "path": [
+                      "c"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received undefined",
+                    "path": [
+                      "a"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received undefined",
+                    "path": [
+                      "c"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "a"
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": "b"
+        },
+        {
+          "data": {
+            "a": "b"
+          }
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected string, received undefined",
+                    "path": [
+                      "a"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        null,
+        {
+          "data": null
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected object, received number",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected null, received number",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$defs": {
+        "node": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "$ref": "#/$defs/node"
+    },
+    "answers": [
+      [
+        {
+          "name": "a",
+          "children": [
+            {
+              "name": "b"
+            }
+          ]
+        },
+        {
+          "data": {
+            "name": "a",
+            "children": [
+              {
+                "name": "b"
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "name": "a",
+          "children": [
+            {
+              "name": 1
+            }
+          ]
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "children",
+                0,
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "name": "a",
+          "children": [
+            {
+              "name": "b",
+              "children": [
+                {}
+              ]
+            }
+          ]
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received undefined",
+              "path": [
+                "children",
+                0,
+                "children",
+                0,
+                "name"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "not": {}
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected never, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "not": {}
+    },
+    "answers": [
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected never, received object",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {},
+    "answers": [
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        null,
+        {
+          "data": null
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "additionalItems": false
+    },
+    "answers": [
+      [
+        [
+          1,
+          2
+        ],
+        {
+          "data": [
+            1,
+            2
+          ]
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            },
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            },
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2,
+          3
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a",
+          1,
+          2
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=2 items",
+              "path": []
+            },
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected tuple, received object",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ab",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected tuple, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected tuple, received string",
+              "path": []
+            },
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "items": false
+    },
+    "answers": [
+      [
+        [
+          1,
+          "a"
+        ],
+        {
+          "data": [
+            1,
+            "a"
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          "a",
+          2
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "data": []
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received string",
+              "path": []
+            },
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ab",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected array, received string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                0
+              ]
+            },
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 3
+    },
+    "answers": [
+      [
+        [
+          1.5
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected int, received number",
+              "path": [
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                0
+              ]
+            },
+            {
+              "message": "Too small: expected array to have >=3 items",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "minItems": 2
+    },
+    "answers": [
+      [
+        [],
+        {
+          "data": []
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "data": [
+            1
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "maxItems": 1
+      },
+      "minItems": 2
+    },
+    "answers": [
+      [
+        [
+          [
+            1,
+            2
+          ]
+        ],
+        {
+          "issues": [
+            {
+              "message": "Too big: expected array to have <=1 items",
+              "path": [
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          [
+            "a"
+          ]
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                0,
+                0
+              ]
+            },
+            {
+              "message": "Too small: expected array to have >=2 items",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "uniqueItems": true
+    },
+    "answers": [
+      [
+        [
+          {
+            "a": 1,
+            "b": 2
+          },
+          {
+            "b": 2,
+            "a": 1
+          }
+        ],
+        {
+          "issues": [
+            {
+              "message": "Array items must be unique: element at index 1 duplicates the one at index 0",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          {
+            "a": 1
+          },
+          {
+            "a": 2
+          }
+        ],
+        {
+          "data": [
+            {
+              "a": 1
+            },
+            {
+              "a": 2
+            }
+          ]
+        }
+      ],
+      [
+        [
+          [
+            1
+          ]
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received array",
+              "path": [
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Array items must be unique: element at index 1 duplicates the one at index 0",
+              "path": [
+                1
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "uniqueItems": true
+    },
+    "answers": [
+      [
+        [
+          1,
+          1,
+          "1",
+          true,
+          true,
+          null,
+          null,
+          [
+            1
+          ],
+          [
+            1
+          ],
+          "1"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Array items must be unique: element at index 1 duplicates the one at index 0",
+              "path": [
+                1
+              ]
+            },
+            {
+              "message": "Array items must be unique: element at index 4 duplicates the one at index 3",
+              "path": [
+                4
+              ]
+            },
+            {
+              "message": "Array items must be unique: element at index 6 duplicates the one at index 5",
+              "path": [
+                6
+              ]
+            },
+            {
+              "message": "Array items must be unique: element at index 8 duplicates the one at index 7",
+              "path": [
+                8
+              ]
+            },
+            {
+              "message": "Array items must be unique: element at index 9 duplicates the one at index 2",
+              "path": [
+                9
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "contains": {
+        "type": "number"
+      }
+    },
+    "answers": [
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Array must contain at least 1 matching element; found 0",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1
+        ],
+        {
+          "data": [
+            1
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Array must contain at least 1 matching element; found 0",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "contains": {
+        "type": "number"
+      },
+      "minContains": 2,
+      "maxContains": 3
+    },
+    "answers": [
+      [
+        [
+          1
+        ],
+        {
+          "issues": [
+            {
+              "message": "Array must contain at least 2 matching elements; found 1",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2
+        ],
+        {
+          "data": [
+            1,
+            2
+          ]
+        }
+      ],
+      [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        {
+          "issues": [
+            {
+              "message": "Array must contain at most 3 matching elements",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "contains": {
+        "type": "number"
+      },
+      "minContains": 0
+    },
+    "answers": [
+      [
+        [],
+        {
+          "data": []
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 2
+    },
+    "answers": [
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Too small: expected object to have >=1 properties",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": 1,
+          "b": 1,
+          "c": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Too big: expected object to have <=2 properties",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "minProperties": 2,
+      "properties": {
+        "a": {
+          "type": "number"
+        }
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": "b"
+        },
+        {
+          "issues": [
+            {
+              "message": "Too small: expected object to have >=2 properties",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "A": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "A"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "A": 1,
+          "b": 1,
+          "C": 2
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "A"
+              ]
+            },
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "C"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "propertyNames": {
+        "maxLength": 2
+      }
+    },
+    "answers": [
+      [
+        {
+          "ab": 1
+        },
+        {
+          "data": {
+            "ab": 1
+          }
+        }
+      ],
+      [
+        {
+          "abc": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "abc"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "propertyNames": false
+    },
+    "answers": [
+      [
+        {},
+        {
+          "data": {}
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "propertyNames": true
+    },
+    "answers": [
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "patternProperties": {
+        "^x-": {
+          "type": "string"
+        }
+      }
+    },
+    "answers": [
+      [
+        {
+          "x-a": "b"
+        },
+        {
+          "data": {
+            "x-a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "x-a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "x-a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected record, received number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected record, received array",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "a"
+      ],
+      "patternProperties": {
+        "^x-": {
+          "type": "string"
+        }
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": 1,
+          "x-a": "b"
+        },
+        {
+          "data": {
+            "a": 1,
+            "x-a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "a": "b",
+          "x-a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "a"
+              ]
+            },
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "x-a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received undefined",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "b": 1,
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1,
+            "b": 1
+          }
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received number",
+              "path": []
+            },
+            {
+              "message": "Invalid input: expected record, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        }
+      },
+      "patternProperties": {
+        "^x-": {
+          "type": "string"
+        },
+        "y$": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "answers": [
+      [
+        {
+          "a": 1,
+          "x-a": "b"
+        },
+        {
+          "data": {
+            "a": 1,
+            "x-a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "b": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized key: \"b\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "b": 1,
+          "c": 2
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized keys: \"b\", \"c\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "x-y": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "x-y"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "x-y": "a"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "x-y"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "a": "b",
+          "c": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "a"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected object, received number",
+              "path": []
+            },
+            {
+              "message": "Invalid input: expected record, received number",
+              "path": []
+            },
+            {
+              "message": "Invalid input: expected record, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "patternProperties": {
+        "^x-": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "answers": [
+      [
+        {
+          "a": "b"
+        },
+        {
+          "data": {
+            "a": "b"
+          }
+        }
+      ],
+      [
+        {
+          "x-a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": [
+                "x-a"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "number"
+      },
+      "minItems": 1,
+      "minLength": 2
+    },
+    "answers": [
+      [
+        [],
+        {
+          "issues": [
+            {
+              "message": "Too small: expected array to have >=1 items",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        [
+          "a"
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected number, received string",
+                    "path": [
+                      0
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected string, received array",
+                    "path": []
+                  },
+                  {
+                    "message": "Too small: expected array to have >=2 items",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ab",
+        {
+          "data": "ab"
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected array, received number",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected string, received number",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": [
+        "object",
+        "array"
+      ]
+    },
+    "answers": [
+      [
+        {},
+        {
+          "data": {}
+        }
+      ],
+      [
+        [],
+        {
+          "data": []
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected object, received number",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected array, received number",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^[a-z/]+$"
+    },
+    "answers": [
+      [
+        "A",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            },
+            {
+              "message": "Invalid string: must match pattern /^[a-z/]+$/",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ab",
+        {
+          "data": "ab"
+        }
+      ],
+      [
+        "A/",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^[a-z/]+$/",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "pattern": "a\\/b[/]"
+    },
+    "answers": [
+      [
+        "a/b/",
+        {
+          "data": "a/b/"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /a\\/b[/]/",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "pattern": "^(?=.*\\d)(?!.*\\s)\\w{3,}$"
+    },
+    "answers": [
+      [
+        "ab1",
+        {
+          "data": "ab1"
+        }
+      ],
+      [
+        "abc",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^(?=.*\\d)(?!.*\\s)\\w{3,}$/",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a 1b",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /^(?=.*\\d)(?!.*\\s)\\w{3,}$/",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "pattern": "\\u00e4"
+    },
+    "answers": [
+      [
+        "ä",
+        {
+          "data": "ä"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid string: must match pattern /\\u00e4/",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "email",
+      "minLength": 10
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid email address",
+              "path": []
+            },
+            {
+              "message": "Too small: expected string to have >=10 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a@b.ch",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=10 characters",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "duration"
+    },
+    "answers": [
+      [
+        "P1D",
+        {
+          "data": "P1D"
+        }
+      ],
+      [
+        "P",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO duration",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "PT1H30M",
+        {
+          "data": "PT1H30M"
+        }
+      ],
+      [
+        "1D",
+        {
+          "issues": [
+            {
+              "message": "Invalid ISO duration",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "P1W",
+        {
+          "data": "P1W"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "hostname"
+    },
+    "answers": [
+      [
+        "a.ch",
+        {
+          "data": "a.ch"
+        }
+      ],
+      [
+        "-a.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid hostname",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a_b.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid hostname",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "ipv6"
+    },
+    "answers": [
+      [
+        "::1",
+        {
+          "data": "::1"
+        }
+      ],
+      [
+        "2001:db8::1",
+        {
+          "data": "2001:db8::1"
+        }
+      ],
+      [
+        "1.2.3.4",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv6 address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "::ffff:1.2.3.4",
+        {
+          "data": "::ffff:1.2.3.4"
+        }
+      ],
+      [
+        "fe80::1%eth0",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv6 address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "1::2::3",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv6 address",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "cidr"
+    },
+    "answers": [
+      [
+        "10.0.0.0/8",
+        {
+          "data": "10.0.0.0/8"
+        }
+      ],
+      [
+        "10.0.0.0/33",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv4 range",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "10.0.0.0",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv4 range",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "cidr-v6"
+    },
+    "answers": [
+      [
+        "2001:db8::/32",
+        {
+          "data": "2001:db8::/32"
+        }
+      ],
+      [
+        "2001:db8::/129",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv6 range",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "2001:db8::/032",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv6 range",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "::1",
+        {
+          "issues": [
+            {
+              "message": "Invalid IPv6 range",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "mac"
+    },
+    "answers": [
+      [
+        "00:1a:2b:3c:4d:5e",
+        {
+          "data": "00:1a:2b:3c:4d:5e"
+        }
+      ],
+      [
+        "00:1A:2B:3C:4D:5E",
+        {
+          "data": "00:1A:2B:3C:4D:5E"
+        }
+      ],
+      [
+        "00:1a:2B:3c:4d:5e",
+        {
+          "issues": [
+            {
+              "message": "Invalid MAC address",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "00-1a-2b-3c-4d-5e",
+        {
+          "issues": [
+            {
+              "message": "Invalid MAC address",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "base64"
+    },
+    "answers": [
+      [
+        "",
+        {
+          "data": ""
+        }
+      ],
+      [
+        "YQ==",
+        {
+          "data": "YQ=="
+        }
+      ],
+      [
+        "YWI=",
+        {
+          "data": "YWI="
+        }
+      ],
+      [
+        "YWJj",
+        {
+          "data": "YWJj"
+        }
+      ],
+      [
+        "YQ",
+        {
+          "issues": [
+            {
+              "message": "Invalid base64-encoded string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "YQ=",
+        {
+          "issues": [
+            {
+              "message": "Invalid base64-encoded string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "Y Q=",
+        {
+          "issues": [
+            {
+              "message": "Invalid base64-encoded string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a===",
+        {
+          "issues": [
+            {
+              "message": "Invalid base64-encoded string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "YWJjZA==",
+        {
+          "data": "YWJjZA=="
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "base64url"
+    },
+    "answers": [
+      [
+        "",
+        {
+          "data": ""
+        }
+      ],
+      [
+        "YQ",
+        {
+          "data": "YQ"
+        }
+      ],
+      [
+        "YWI",
+        {
+          "data": "YWI"
+        }
+      ],
+      [
+        "YWJj",
+        {
+          "data": "YWJj"
+        }
+      ],
+      [
+        "Y",
+        {
+          "issues": [
+            {
+              "message": "Invalid base64url-encoded string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a+b/",
+        {
+          "issues": [
+            {
+              "message": "Invalid base64url-encoded string",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a-b_",
+        {
+          "data": "a-b_"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "e164"
+    },
+    "answers": [
+      [
+        "+41791234567",
+        {
+          "data": "+41791234567"
+        }
+      ],
+      [
+        "0791234567",
+        {
+          "issues": [
+            {
+              "message": "Invalid E.164 number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "+0123456789",
+        {
+          "issues": [
+            {
+              "message": "Invalid E.164 number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "emoji"
+    },
+    "answers": [
+      [
+        "😀",
+        {
+          "data": "😀"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid emoji",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "👨‍👩‍👧",
+        {
+          "data": "👨‍👩‍👧"
+        }
+      ],
+      [
+        "1",
+        {
+          "issues": [
+            {
+              "message": "Invalid emoji",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "🇨🇭",
+        {
+          "data": "🇨🇭"
+        }
+      ],
+      [
+        "😀a",
+        {
+          "issues": [
+            {
+              "message": "Invalid emoji",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "nanoid"
+    },
+    "answers": [
+      [
+        "V1StGXR8_Z5jdHi6B-myT",
+        {
+          "data": "V1StGXR8_Z5jdHi6B-myT"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid nanoid",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "cuid"
+    },
+    "answers": [
+      [
+        "cjld2cjxh0000qzrmn831i7rn",
+        {
+          "data": "cjld2cjxh0000qzrmn831i7rn"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid cuid",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "cuid2"
+    },
+    "answers": [
+      [
+        "tz4a98xxat96iws9zmbrgj3a",
+        {
+          "data": "tz4a98xxat96iws9zmbrgj3a"
+        }
+      ],
+      [
+        "A",
+        {
+          "issues": [
+            {
+              "message": "Invalid cuid2",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "ulid"
+    },
+    "answers": [
+      [
+        "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        {
+          "data": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid ULID",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "xid"
+    },
+    "answers": [
+      [
+        "9m4e2mr0ui3e8a215n4g",
+        {
+          "data": "9m4e2mr0ui3e8a215n4g"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid XID",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "ksuid"
+    },
+    "answers": [
+      [
+        "0ujtsYcgvSTl8PAuAdqWYSMnLOv",
+        {
+          "data": "0ujtsYcgvSTl8PAuAdqWYSMnLOv"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid KSUID",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "guid"
+    },
+    "answers": [
+      [
+        "0b5e3a2c-6f0a-4c1e-9f0b-0d3f2f8a7b11",
+        {
+          "data": "0b5e3a2c-6f0a-4c1e-9f0b-0d3f2f8a7b11"
+        }
+      ],
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Invalid UUID",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "uri"
+    },
+    "answers": [
+      [
+        " https://a.ch ",
+        {
+          "data": "https://a.ch"
+        }
+      ],
+      [
+        "https://a.ch/a\nb",
+        {
+          "data": "https://a.ch/ab"
+        }
+      ],
+      [
+        "https://[::1]/",
+        {
+          "data": "https://[::1]/"
+        }
+      ],
+      [
+        "https://a.ch:99999",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "javascript:alert(1)",
+        {
+          "data": "javascript:alert(1)"
+        }
+      ],
+      [
+        "https://ä.ch",
+        {
+          "data": "https://ä.ch"
+        }
+      ],
+      [
+        "//a.ch",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "a b:c",
+        {
+          "issues": [
+            {
+              "message": "Invalid URL",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "minimum": 1,
+      "exclusiveMinimum": true,
+      "maximum": 3,
+      "exclusiveMaximum": true
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >1",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        2,
+        {
+          "data": 2
+        }
+      ],
+      [
+        3,
+        {
+          "issues": [
+            {
+              "message": "Too big: expected number to be <3",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "multipleOf": 0.07
+    },
+    "answers": [
+      [
+        2.03,
+        {
+          "data": 2.03
+        }
+      ],
+      [
+        2.04,
+        {
+          "issues": [
+            {
+              "message": "Invalid number: must be a multiple of 0.07",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "multipleOf": 0
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid number: must be a multiple of 0",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "number",
+      "minimum": 1.5
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Too small: expected number to be >=1.5",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        {
+          "a": 1
+        },
+        "b"
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected [object Object]",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"b\"",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "b",
+        {
+          "data": "b"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        1.5,
+        true
+      ]
+    },
+    "answers": [
+      [
+        1.5,
+        {
+          "data": 1.5
+        }
+      ],
+      [
+        2,
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected 1.5",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected true",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "enum": [
+        "a",
+        "b"
+      ]
+    },
+    "answers": [
+      [
+        "c",
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"a\"|\"b\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid option: expected one of \"a\"|\"b\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "anyOf": [
+        {
+          "enum": [
+            "a"
+          ]
+        },
+        {
+          "const": "b"
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "data": "a"
+        }
+      ],
+      [
+        "c",
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"a\"",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"b\"",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            },
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input: expected \"a\"",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected \"b\"",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "allOf": [
+        {
+          "type": "string",
+          "minLength": 2
+        },
+        {
+          "type": "string",
+          "maxLength": 3
+        }
+      ]
+    },
+    "answers": [
+      [
+        "a",
+        {
+          "issues": [
+            {
+              "message": "Too small: expected string to have >=2 characters",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ab",
+        {
+          "data": "ab"
+        }
+      ],
+      [
+        "abcd",
+        {
+          "issues": [
+            {
+              "message": "Too big: expected string to have <=3 characters",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "allOf": []
+    },
+    "answers": [
+      [
+        1,
+        {
+          "data": 1
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "allOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "b",
+              "c"
+            ]
+          }
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "b": 1
+        },
+        {
+          "data": {
+            "b": 1
+          }
+        }
+      ],
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "d": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "d"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "d": 1,
+          "e": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "d"
+              ]
+            },
+            {
+              "message": "Invalid key in record",
+              "path": [
+                "e"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "object",
+              "properties": {
+                "b": {
+                  "type": "string",
+                  "default": "x"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "object",
+              "properties": {
+                "c": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": {
+            "c": 1
+          }
+        },
+        {
+          "data": {
+            "a": {
+              "b": "x",
+              "c": 1
+            }
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "allOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "a": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    "answers": [
+      [
+        {
+          "a": 1
+        },
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      [
+        {
+          "b": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized key: \"b\"",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "b": 1,
+          "c": 1
+        },
+        {
+          "issues": [
+            {
+              "message": "Unrecognized keys: \"b\", \"c\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "contains": {
+            "const": 1
+          }
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "answers": [
+      [
+        [
+          2
+        ],
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Array must contain at least 1 matching element; found 0",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected string, received array",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "anyOf": [
+        {
+          "type": "object",
+          "minProperties": 1
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "answers": [
+      [
+        {},
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Too small: expected object to have >=1 properties",
+                    "path": []
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected string, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "a": {
+          "type": "number"
+        }
+      },
+      "type": "object",
+      "properties": {
+        "b": {
+          "$ref": "#/definitions/a"
+        }
+      }
+    },
+    "answers": [
+      [
+        {
+          "b": 1
+        },
+        {
+          "data": {
+            "b": 1
+          }
+        }
+      ],
+      [
+        {
+          "b": "c"
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "b"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$defs": {
+        "a/b": {
+          "type": "number"
+        }
+      },
+      "$ref": "#/$defs/a~1b"
+    },
+    "answers": [
+      [
+        1,
+        {
+          "data": 1
+        }
+      ],
+      [
+        "b",
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$defs": {
+        "a": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/b"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "b": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/a"
+            }
+          }
+        }
+      },
+      "$ref": "#/$defs/a"
+    },
+    "answers": [
+      [
+        {
+          "a": {
+            "a": 1
+          }
+        },
+        {
+          "data": {
+            "a": {
+              "a": 1
+            }
+          }
+        }
+      ],
+      [
+        {
+          "a": {
+            "a": "b"
+          }
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input",
+              "path": [],
+              "errors": [
+                [
+                  {
+                    "message": "Invalid input",
+                    "path": [
+                      "a"
+                    ],
+                    "errors": [
+                      [
+                        {
+                          "message": "Invalid input",
+                          "path": [
+                            "a"
+                          ],
+                          "errors": [
+                            [
+                              {
+                                "message": "Invalid input: expected object, received string",
+                                "path": []
+                              }
+                            ],
+                            [
+                              {
+                                "message": "Invalid input: expected number, received string",
+                                "path": []
+                              }
+                            ]
+                          ]
+                        }
+                      ],
+                      [
+                        {
+                          "message": "Invalid input: expected number, received object",
+                          "path": []
+                        }
+                      ]
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "message": "Invalid input: expected number, received object",
+                    "path": []
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "self": {
+          "$ref": "#"
+        },
+        "n": {
+          "type": "number"
+        }
+      }
+    },
+    "answers": [
+      [
+        {
+          "self": {
+            "self": {
+              "n": "a"
+            }
+          }
+        },
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected number, received string",
+              "path": [
+                "self",
+                "self",
+                "n"
+              ]
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "text"
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "Unsupported type: text"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "not": {
+        "type": "null"
+      }
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "not is not supported in Zod (except { not: {} } for never)"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "if": {}
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "Conditional schemas (if/then/else) are not supported"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "unevaluatedItems": false
+        }
+      }
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "unevaluatedItems is not supported"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "dependentRequired": {}
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "dependentSchemas and dependentRequired are not supported"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$ref": "#/$defs/no"
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "Reference not found: #/$defs/no"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$ref": "#/definitions/a",
+      "definitions": {
+        "a": {
+          "type": "number"
+        }
+      }
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "Reference not found: #/definitions/a"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$ref": "other.json"
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "External $ref is not supported, only local refs (#/...) are allowed"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/no/a"
+        }
+      }
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "Reference not found: #/no/a"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "unevaluatedProperties": false
+    },
+    "answers": [
+      [
+        1,
+        {
+          "error": "unevaluatedProperties is not supported"
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "enum": [
+        "a"
+      ],
+      "type": "text"
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected \"a\"",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "$defs": {
+        "a": {
+          "type": "text"
+        }
+      },
+      "type": "string"
+    },
+    "answers": [
+      [
+        1,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "credit_card"
+    },
+    "answers": [
+      [
+        "4242424242424242",
+        {
+          "data": "4242424242424242"
+        }
+      ],
+      [
+        "4242 4242 4242 4242",
+        {
+          "data": "4242 4242 4242 4242"
+        }
+      ],
+      [
+        "4242-4242-4242-4242",
+        {
+          "data": "4242-4242-4242-4242"
+        }
+      ],
+      [
+        "4242424242424241",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "4242  424242424242",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "123456789012",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "378282246310005",
+        {
+          "data": "378282246310005"
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "iban"
+    },
+    "answers": [
+      [
+        "CH9300762011623852957",
+        {
+          "data": "CH9300762011623852957"
+        }
+      ],
+      [
+        "DE89370400440532013000",
+        {
+          "data": "DE89370400440532013000"
+        }
+      ],
+      [
+        "GB29NWBK60161331926819",
+        {
+          "data": "GB29NWBK60161331926819"
+        }
+      ],
+      [
+        "CH9300762011623852958",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "DE89 3704 0044 0532 0130 00",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ch9300762011623852957",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "DE00370400440532013000",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "jwt"
+    },
+    "answers": [
+      [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2ln",
+        {
+          "data": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2ln"
+        }
+      ],
+      [
+        "a.b.c",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "..",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2ln.more",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiAibm9uZSJ9.a.b",
+        {
+          "data": "eyJhbGciOiAibm9uZSJ9.a.b"
+        }
+      ],
+      [
+        "eyJhbGciOiAiIn0=.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJ0eXAiOiAiSk9TRSIsICJhbGciOiAiSFMyNTYifQ==.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJ0eXAiOiBudWxsLCAiYWxnIjogIkhTMjU2In0=.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiAwfQ==.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiBbXX0=.a.b",
+        {
+          "data": "eyJhbGciOiBbXX0=.a.b"
+        }
+      ],
+      [
+        "WzFd.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiAiSFMyNTYifQ..",
+        {
+          "data": "eyJhbGciOiAiSFMyNTYifQ.."
+        }
+      ],
+      [
+        "eyJ0eXAiOiAiSldUIn0=.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  }
+]

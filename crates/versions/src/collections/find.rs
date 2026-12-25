@@ -6,8 +6,7 @@ use cargohold_query::{Queried, QueryCheck, Scope};
 
 use super::{
     Collection,
-    query::{Output, Versioned},
-    reject_uploads,
+    query::{Output, Versioned, select_parent},
 };
 use crate::{db_context, locale_of};
 
@@ -24,7 +23,6 @@ pub(super) async fn find_versions(
     if !collection.versions.is_enabled() {
         return Err(Error::not_found(&req.i18n));
     }
-    reject_uploads(&collection)?;
 
     let versioned = Versioned::new(&req, &collection, override_access);
     let access = versioned.access(false).await?;
@@ -36,6 +34,10 @@ pub(super) async fn find_versions(
     let filter = versioned.restrict(filter, access);
     let filter = versioned.without_trash(filter, args.trash);
     let select = versioned.select(args.select);
+    let (with_parent, omits_parent) = match collection.upload.is_enabled() && !override_access {
+        true => select_parent(select.clone()),
+        false => (select.clone(), false),
+    };
 
     let uses_pages = args.pagination && args.limit != Some(0);
     let query = db::Find {
@@ -43,7 +45,7 @@ pub(super) async fn find_versions(
         locale: locale_of(&req),
         page: Some(args.page.filter(|page| *page != 0).unwrap_or(1)),
         pagination: args.pagination,
-        select: select.clone(),
+        select: with_parent,
         sort: args.sort,
         filter: filter.clone(),
         ..db::Find::new(collection.slug.as_str())
@@ -55,6 +57,7 @@ pub(super) async fn find_versions(
         current_depth: None,
         depth: args.depth,
         find_many: true,
+        omits_parent,
         override_access,
         populate: args.populate,
         query: filter,

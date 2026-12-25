@@ -8,5 +8,23 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "cargohold"
+path = "src/main.rs"
+
 [lints]
 workspace = true
+
+[dependencies]
+async-trait.workspace = true
+cargohold-app.workspace = true
+cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
+cargohold-files.workspace = true
+cargohold-local-api.workspace = true
+getrandom.workspace = true
+indexmap.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

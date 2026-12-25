@@ -59,12 +59,22 @@ tests = [
 
 [[excluded]]
 database = "postgres"
-reason = "Expects what MongoDB stores or counts. Real Payload shows something else on Postgres, and Cargohold follows it."
+reason = "Expects what MongoDB stores, counts or sorts. Real Payload shows something else on Postgres, and Cargohold follows it."
 tests = [
+  "admin/e2e/list-view/e2e.spec.ts > List View > sorting > should allow sorting by nested field within group in separate column",
+  "admin/e2e/list-view/e2e.spec.ts > List View > sorting > should allow sorting by nested field within tab in separate column",
   "group-by/e2e.spec.ts > Group By > should paginate globally when grouping by virtual relationship field",
   "versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for relationship fields with deleted relation",
   "versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for upload fields with deleted upload",
   "versions/e2e.spec.ts > Versions > Versions diff view > should render a replaced block when both block schemas contain unnamed layouts",
+]
+
+[[excluded]]
+database = "postgres"
+reason = "Expects category 1 before category 2. The seed creates both at the same time, so the order of their ids on Postgres is random."
+tests = [
+  "group-by/e2e.spec.ts > Group By > should sort the group-by field globally",
+  "group-by/e2e.spec.ts > Group By > should sort by columns within each table (will affect all tables)",
 ]
 
 [[excluded]]
@@ -82,3 +92,8 @@ tests = [
   "group-by/e2e.spec.ts > Group By > should group by polymorphic has many relationship field",
   "group-by/e2e.spec.ts > Group By > should group by polymorphic has one relationship field",
 ]
+
+[[excluded]]
+server = "cargohold"
+reason = "Expects a server without the address `/api/og`, as with TanStack. Cargohold serves it, as Payload with Next.js does."
+tests = ["admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should fall back to the static og:image without an og endpoint"]

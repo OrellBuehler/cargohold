@@ -15,7 +15,7 @@ Validates, transforms and stores documents on create, update, duplicate and dele
 - **There:** create, update, duplicate, delete and validate, for one document by ID and update and delete for many by query, with access rules, collection hooks, validation, a check of every language when all are published at once, one transaction per call, versions, drafts, a publish status per language and document locks. A new password of a user is hashed. `crates/fields` has the validation of every field type, the fields that record who created and changed a document, generated slugs, the keys of orderable collections, and the merging of languages. `crates/ops-write` has the endpoint that moves documents in an orderable collection.
 - Files of upload collections are checked and stored by [Files](files.md) in `crates/files`. Create, update and delete call it.
 - **Missing:** `requireExists` of a unique index over several fields is not read yet, because only MongoDB uses it.
-- **Payload's tests:** 115 of the 224 tests of `authorship`, `array-update`, `field-paths`, `fields-relationship` and `validate` pass and are listed in `compat/pass/write-path.txt`. 88 cannot pass through the stand-in. The others wait for GraphQL and jobs. `fields` is not listed yet: 237 of its 272 tests pass, 23 cannot pass through the stand-in and 12 wait for GraphQL.
+- **Payload's tests:** 382 of the 496 tests of this area's suites pass and are listed in `compat/pass/write-path.txt`. 111 cannot pass through the stand-in. The other 3 wait for scheduled and queued jobs.
 - The walk over the fields with field hooks, locales and rows is written by [Hooks and Local API](hooks-and-local-api.md) in `crates/hooks`. It calls `validate` in `crates/fields` for each field. The checks and the hash for users come from [Login and access](login-and-access.md) in `crates/auth`.
 
 What a delete does differently from Payload:
@@ -39,7 +39,7 @@ What an update of many documents does differently from Payload:
 What validation does differently from Payload:
 
 - A date without a time zone, such as `12/31/2024`, is read as UTC. Payload uses the time zone of the server.
-- JSON schemas support the keywords that Payload's tests and types use. `pattern`, `patternProperties`, `format` and schemas that are only given as an address are refused with 501 instead of being ignored.
+- JSON schemas are checked by `crates/fields/src/json_schema`, which gives the same answers as zod for the cases in `crates/fields/tests/schemas.json`. The formats `credit_card`, `iban` and `jwt` and schemas that are only given as an address are refused with 501 instead of being ignored.
 - A related document that cannot be checked because a part of Cargohold is missing is answered with 501. Payload logs every error of that check and calls the value invalid.
 
 ### Tests that cannot pass as they are

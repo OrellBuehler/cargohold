@@ -12,6 +12,9 @@ dashboard/documents.int.spec.ts > Dashboard document pagination > should show th
 dashboard/pins.int.spec.ts > Pinned document preferences > should deduplicate references and tolerate stale or malformed preference items
 dashboard/pins.int.spec.ts > Pinned document preferences > should isolate pin reads and writes between authenticated users
 dashboard/pins.int.spec.ts > Pinned document preferences > should respect document read access when displaying stored pins
+dashboard/thumbnails.int.spec.ts > Dashboard upload thumbnails > should generate upload URLs when the title is not the filename
+dashboard/thumbnails.int.spec.ts > Dashboard upload thumbnails > should populate thumbnail metadata despite a minimal upload defaultPopulate
+dashboard/thumbnails.int.spec.ts > Dashboard upload thumbnails > should retain custom callback fields for direct and populated upload thumbnails
 form-state/int.spec.ts > Form State > should add `addedByServer` flag to fields that originate on the server
 form-state/int.spec.ts > Form State > should build entire form state
 form-state/int.spec.ts > Form State > should not render custom Field components for fields hidden by admin.condition

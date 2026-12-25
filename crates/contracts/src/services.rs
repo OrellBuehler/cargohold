@@ -8,12 +8,13 @@ use std::{
 use async_trait::async_trait;
 use bytes::Bytes;
 use http::HeaderMap;
+use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     Block, ByteStream, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef,
     EntityConfig, Error, FallbackLocale, Field, FieldError, FieldOperation, FlattenedField,
-    Function, Locale, PathSegment, Populate, Req, Response, Result, SanitizedConfig, SchemaPurpose,
+    Function, Label, Locale, PathSegment, Populate, Req, Result, SanitizedConfig, SchemaPurpose,
     SchemaVariant, User, ValidateArgs, Validity, Value, macros::model,
 };
 
@@ -58,7 +59,6 @@ handles! {
     Email(EmailAdapter);
     Kv(KvAdapter);
     Storage(StorageAdapter);
-    Transformer(UploadTransformer);
 }
 
 #[async_trait]
@@ -185,46 +185,6 @@ pub struct UploadRequest {
     pub mime_type: String,
 }
 
-#[async_trait]
-pub trait UploadTransformer: Send + Sync {
-    fn name(&self) -> &str;
-    fn mime_types(&self) -> &[String];
-
-    async fn transform_file(&self, args: TransformArgs) -> Result<TransformResult> {
-        Ok(TransformResult::Continue(args.file))
-    }
-
-    async fn transform_variant(&self, _args: TransformArgs) -> Result<Option<TransformedVariant>> {
-        Ok(None)
-    }
-
-    async fn handle_request(&self, _args: TransformArgs) -> Result<Option<Response>> {
-        Ok(None)
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct TransformArgs {
-    pub req: Req,
-    pub collection_slug: String,
-    pub doc: Arc<Document>,
-    pub file: crate::File,
-    pub variant_name: Option<String>,
-}
-
-#[derive(Clone, Debug)]
-pub enum TransformResult {
-    Continue(crate::File),
-    Complete(crate::File),
-}
-
-#[derive(Clone, Debug)]
-pub struct TransformedVariant {
-    pub file: crate::File,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-}
-
 pub trait JsonSchemas {
     fn config(&self) -> &SanitizedConfig;
 
@@ -272,8 +232,16 @@ pub trait RichTextEditor: Any + Send + Sync {
         None
     }
 
-    fn sub_fields(&self) -> Vec<(String, Vec<Field>)> {
+    fn sub_fields(&self, _config: &SanitizedConfig) -> Vec<(String, Vec<Field>)> {
         Vec::new()
+    }
+
+    fn panel(&self) -> Option<EditorPanel> {
+        None
+    }
+
+    fn translations(&self, _language: &str) -> Document {
+        Document::new()
     }
 
     fn llm_instructions(&self) -> Option<Editor> {
@@ -393,6 +361,32 @@ pub struct EditorComponents {
     pub cell: Component,
     pub diff: Option<Component>,
     pub field: Component,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditorPanel {
+    pub admin: EditorAdmin,
+    pub config: Option<Value>,
+    pub features: Vec<EditorFeature>,
+    pub views: Option<Component>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditorAdmin {
+    pub hide_add_block_button: bool,
+    pub hide_draggable_block_element: bool,
+    pub hide_gutter: bool,
+    pub hide_insert_paragraph_at_end: bool,
+    pub placeholder: Option<Label>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditorFeature {
+    pub key: String,
+    pub client: Option<Component>,
+    pub client_props: Document,
+    pub imports: IndexMap<String, Component>,
+    pub schemas: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug)]

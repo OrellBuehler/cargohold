@@ -13,7 +13,10 @@ How an app is written in Rust, and the finished config that comes out.
 - **GraphQL:** custom queries and mutations name their types as in a GraphQL schema, and `type_definitions` holds the types that they add. `validation_rules` gets the fields of a query and returns errors, before anything runs.
 - **Base access:** access rules for all collections or all globals (`baseAccess`). They limit the rules of each collection and global further.
 - **Plugins:** functions from config to config, run in Payload's order.
+- **Upload transformers:** `UploadTransformer`, with a slug, MIME types and up to five functions: `init` changes the config after the plugins, `can_transform` says whether it runs and which saved edits it applies, `transform_file` and `transform_variant` work on an upload, `handle_request` on a requested file. A function that is left out means the same as in Payload. A `FileSource` reads the file only when it is asked to, and keeps what a transformer parsed from it (`keep_parsed`) for the next variant. `marker` holds data by which copies of a transformer find each other, instead of Payload's symbol. Payload lets `transformFile` change `doc._transforms`, here the function returns the new value in `transforms`.
 - **Rich text editor:** the trait `RichTextEditor` checks values, converts them and names the panel's components. `prepare` runs once at startup. It gets the finished config and a function that finishes the fields the editor holds. For each node of a value, the editor names its fields (their data is in `fields` of the node), a document to fill in at `value`, and hooks. The field pipeline then treats these fields like all others, in place.
+- **Rich text editor in the panel:** `panel` describes the editor as data: its settings, its features in their order with their client components and props, and the names in `sub_fields` that belong to each feature. A name is the end of a path in Payload's schema map, after `<field>.lexical_internal_feature.`, such as `link.fields`. `translations` returns the editor's own texts in a language. They are merged into the texts of the config.
+- **Blocks in Markdown:** `jsx` of a block reads it from a tag in Markdown and writes it back. `import` gets the properties and the text of the tag and returns the fields, `export` does the reverse. A pattern of its own (`JsPattern`, a JavaScript regular expression) can replace the tag, for example for code fences.
 - **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's. `Config` can also be read from such data, with placeholders for the functions: the comparison feeds Payload's own test configs in this way.
 
 | Level | Hooks |
@@ -61,6 +64,7 @@ Used by operations, Postgres, SQLite and MongoDB.
 - Which API was called: REST, GraphQL or local.
 - The transaction, so that a hook's own writes belong to the same change.
 - Work to do after the transaction, such as deleting files. It learns whether the change was saved, rolled back, or whether that is unknown because there was no transaction or it failed to end.
+- Whether an access rule is asked about a changed file, in `is_file_transform`.
 - The operation, set to `validate` while a document is only validated. Writes through such a request are refused.
 - Shared state that all hooks of one request can read and write, including across calls that a hook makes itself.
 - The Local API and the batch loader for related documents.

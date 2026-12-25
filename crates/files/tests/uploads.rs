@@ -5,9 +5,15 @@ use std::{
 
 use cargohold::{
     AfterChangeArgs, Cms, Collection, Config, Create, Delete, DeleteById, Document, DocumentExt,
-    Duplicate, Error, File, Id, LocalApi, Result, Start, Update, UpdateById, Upload, Value,
+    Duplicate, Error, File, Id, LocalApi, RequestOptions, Result, Start, Update, UpdateById,
+    Upload, Value,
     db::{DbContext, Find, PushSchema},
     document, field, json, postgres, start_with, text,
+};
+use cargohold_files::file_from_url;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
 };
 use tokio_postgres::NoTls;
 
@@ -143,6 +149,52 @@ fn an_upload_is_described_and_stored() {
             let none = Create::new("media", Document::new()).override_access(true);
             let error = media.cms.create(none).await.unwrap_err();
             assert!(error.is("MissingFile"));
+        },
+    );
+}
+
+#[test]
+fn a_file_is_read_from_an_address() {
+    with_media(
+        "files_from_url",
+        |mut media| {
+            let upload = Upload::new().skip_safe_fetch(true);
+            media.upload = upload.static_dir("media").into();
+            media
+        },
+        async |media| {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let server = format!("http://{}", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                loop {
+                    let (mut stream, _) = listener.accept().await.unwrap();
+                    let _ = stream.read(&mut [0; 4096]).await.unwrap();
+                    let head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n\
+                         Content-Length: 5\r\nConnection: close\r\n\r\nhello";
+                    stream.write_all(head.as_bytes()).await.unwrap();
+                }
+            });
+            let req = media.cms.request(RequestOptions::default());
+            let read = async |path: &str, name| {
+                let url = format!("{server}{path}");
+                let file = file_from_url(&req, "media", &url, name, false)
+                    .await
+                    .unwrap();
+                assert_eq!((&file.data[..], file.size), (&b"hello"[..], 5));
+                assert_eq!(file.mimetype, "text/plain");
+                file.name
+            };
+            assert_eq!(read("/a/b%20c.txt?d=e", None).await, "b c.txt");
+            assert_eq!(read("/", None).await, "upload");
+            assert_eq!(read("/a%FF", None).await, "a%FF");
+            assert_eq!(read("/a.txt", Some("b/c.txt")).await, "c.txt");
+
+            let error = file_from_url(&req, "media", &server, None, true).await;
+            let message = "Server-side URL uploads require upload.pasteURL.allowList.";
+            assert_eq!(error.unwrap_err().message, message);
+            let error = file_from_url(&req, "users", &server, None, false).await;
+            let message = "This collection does not support file uploads.";
+            assert_eq!(error.unwrap_err().message, message);
         },
     );
 }

@@ -1,4 +1,5 @@
 import { Glob } from 'bun'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -21,6 +22,10 @@ const exclusions: { path: RegExp; reason: string; when?: (expected: any, actual:
   {
     path: /^\.(graphQL\.schemaOutputFile|typescript\.outputFile)$/,
     reason: 'the default is a path on this machine',
+  },
+  {
+    path: /^\.upload\.transformers\[[^\]]+\]\.init$/,
+    reason: 'the saved config already has the changes that this function makes',
   },
   {
     path: /^\.localization\.(localeCodes|locales\[\w+\]\.toString)$/,
@@ -106,6 +111,42 @@ const dataOnly: { app: RegExp; path: RegExp; reason: string }[] = [
     path: /^\.queryPresets\.constraints\.\w+\[0\]\.fields\[roles\]\.label$/,
     reason: 'Payload changes the fields of the app, Cargohold changes a copy',
   },
+]
+
+const portedOnly: typeof dataOnly = [
+  {
+    app: /^trailing-slash\//,
+    path: /^(\.|line \d+ of the GraphQL schema)/,
+    reason: 'Payload starts this app without its settings, because its config is written for an older test helper',
+  },
+  {
+    app: /^admin\//,
+    path: /\.views\.edit\.api\.tab\.condition$/,
+    reason: 'a function that always says no is the setting `false`',
+  },
+  {
+    app: /^joins\//,
+    path: /\.custom\.useCaseInsensitiveComparison$/,
+    reason: 'the app keeps a function in its own data',
+  },
+  {
+    app: /^collections-graphql\//,
+    path: /^\.graphQL\.typeDefinitions$/,
+    reason: 'Payload describes types of the app with JavaScript objects, Cargohold with text',
+  },
+  {
+    app: /^field-error-states\//,
+    path: /^\.collections\[uploads\]\.upload\.staticDir$/,
+    reason: 'the app takes the folder where the tests start',
+  },
+]
+
+const withoutTypes: { app: RegExp; reason: string }[] = [
+  { app: /^(fields|plugin-ecommerce|types)\//, reason: 'the app changes its types with functions' },
+  { app: /^(plugin-import-export|queues)\//, reason: 'the app changes the jobs collection with a function' },
+  { app: /^storage-[\w-]+\//, reason: 'the storage adapter adds the upload sessions' },
+  { app: /^upload-transformers\//, reason: 'a transformer of the app adds a field' },
+  { app: /^localization\//, reason: 'the app uses one list of fields twice' },
 ]
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -202,6 +243,9 @@ export const compareConfigs = (
       flattenedBlocks: undefined,
     })
   }
+  if (isObject(expected) && typeof actual === 'string' && expected.$date === actual) {
+    return []
+  }
   if (isObject(expected) && isObject(actual)) {
     if (expected.$function && (actual.$function || actual.$adapter || actual.key)) {
       return []
@@ -233,6 +277,11 @@ export const compareSchemas = (expected: string, actual = ''): string[] => {
   return [`line ${at + 1} of the GraphQL schema: ${show(there[at])} in Payload, ${show(here[at])} here`]
 }
 
+const inFolder = (finished: unknown, app: string) => {
+  const folder = path.join(payloadDir, 'test', app.split('/')[0]!)
+  return JSON.parse(JSON.stringify(finished).replaceAll(`"${folder}/`, '"'))
+}
+
 const appOf = (file: string) => file.replace(/\.ts$/, '').replace(/\/config$/, '')
 
 export const findConfigs = async () => {
@@ -253,7 +302,7 @@ export const findConfigs = async () => {
 const runNode = async (script: string, ...args: string[]) => {
   const child = Bun.spawn(['node', '--import', 'tsx', `test/__cargohold/${script}`, ...args], {
     cwd: payloadDir,
-    env: { ...process.env, ...environment },
+    env: { ...process.env, ...environment, PAYLOAD_DATABASE: 'postgres' },
     stderr: 'pipe',
     stdout: 'ignore',
   })
@@ -263,19 +312,47 @@ const runNode = async (script: string, ...args: string[]) => {
   }
 }
 
-const withoutOverrides = (value: any): any => {
+const firstDifference = (expected: any, actual: any, path: string): string[] => {
+  if (JSON.stringify(expected) === JSON.stringify(actual)) {
+    return []
+  }
+  if (typeof expected === 'string' && typeof actual === 'string' && expected.includes('\n')) {
+    const [there, here] = [expected.split('\n'), actual.split('\n')]
+    const line = there.findIndex((text, index) => text !== here[index])
+    return firstDifference(there[line], here[line], `${path}:${line + 1}`)
+  }
+  if (typeof expected === 'object' && typeof actual === 'object' && expected && actual) {
+    const [there, here] = [Object.keys(expected), Object.keys(actual)]
+    return there.join() === here.join()
+      ? there.flatMap((key) => firstDifference(expected[key], actual[key], `${path}.${key}`)).slice(0, 1)
+      : [`${path}: the keys ${show(there)} in Payload, ${show(here)} here`]
+  }
+  return [`${path}: ${show(expected)} in Payload, ${show(actual)} here`]
+}
+
+const compareTypes = (expected: any, actual: any) =>
+  actual.error
+    ? [`payload-types.ts: ${actual.error}`]
+    : [
+        ...firstDifference(expected.text, actual.text, 'payload-types.ts'),
+        ...firstDifference(expected.inputs, actual.inputs, 'input schemas'),
+      ]
+
+const withoutOverrides = (value: any, hasTypes: boolean): any => {
   if (Array.isArray(value)) {
-    return value.map(withoutOverrides)
+    return value.map((item) => withoutOverrides(item, hasTypes))
   }
   if (!isObject(value)) {
     return value
   }
   const isOverride = ([key, item]: [string, any]) =>
-    key === 'jobsCollectionOverrides' || (key === 'override' && item?.$function)
+    key === 'jobsCollectionOverrides' ||
+    (key === 'override' && item?.$function) ||
+    (hasTypes && key === 'editor' && isObject(item))
   return Object.fromEntries(
     Object.entries(value)
       .filter((entry) => !isOverride(entry))
-      .map(([key, item]) => [key, withoutOverrides(item)]),
+      .map(([key, item]) => [key, withoutOverrides(item, hasTypes)]),
   )
 }
 
@@ -295,20 +372,28 @@ const runTestApp = async (args: string[], input = ''): Promise<any> => {
   return JSON.parse(answer)
 }
 
-const wrongConfigs = path.join(compatDir, '../crates/app/tests/wrong-configs.json')
+const recorded = [
+  ['wrong-configs.ts', '../crates/app/tests/wrong-configs.json'],
+  ['input.ts', '../crates/app/tests/input.json'],
+  ['schemas.ts', '../crates/fields/tests/schemas.json'],
+] as const
 
-export const checkWrongConfigs = async () => {
-  const output = path.join(resultsDir, 'wrong-configs.json')
+export const checkRecorded = async () => {
   await mkdir(resultsDir, { recursive: true })
-  await runNode('wrong-configs.ts', wrongConfigs, output)
-  const [known, now] = await Promise.all(
-    [wrongConfigs, output].map(async (file) => JSON.parse(await readFile(file, 'utf8'))),
-  )
-  return known.flatMap((one: any, index: number) =>
-    Bun.deepEquals(one, now[index])
-      ? []
-      : [`${JSON.stringify(one.config)}: Payload answers ${JSON.stringify(now[index].error)}`],
-  )
+  const problems = recorded.map(async ([script, file]) => {
+    const output = path.join(resultsDir, path.basename(file))
+    await runNode(script, path.join(compatDir, file), output)
+    const [known, now] = await Promise.all(
+      [path.join(compatDir, file), output].map(async (file) => JSON.parse(await readFile(file, 'utf8'))),
+    )
+    return firstDifference(now, known, path.basename(file))
+  })
+  const commands = Bun.spawn(['bun', path.join(compatDir, '../crates/cli/update.ts'), '--check'], {
+    env: { ...process.env, PAYLOAD_CHECKOUT: payloadDir },
+    stderr: 'pipe',
+  })
+  const message = await new Response(commands.stderr).text()
+  return [...(await Promise.all(problems)).flat(), ...((await commands.exited) ? [message.trim()] : [])]
 }
 
 const waitsForPlugin = /^(plugin-(form-builder|multi-tenant)|templates\/(ecommerce|website))(\/|$)/
@@ -329,23 +414,35 @@ export const startPortedApps = async () => {
   return errors
 }
 
-export const compareApps = async (files: string[], jobs: number, checkPorted: boolean) => {
+export const compareApps = async (
+  files: string[],
+  { checkPorted, isSaved, jobs }: { checkPorted: boolean; isSaved: boolean; jobs: number },
+) => {
   const ported = checkPorted ? await portedApps() : new Set<string>()
   const waiting = files.filter((file) => !checkPorted || ported.has(appOf(file)))
   const differences = new Map<string, string[]>()
   const check = async (file: string) => {
     const app = appOf(file)
     const output = path.join(resultsDir, 'configs', `${app.replaceAll('/', '+')}.json`)
-    await runNode('config.ts', path.join(payloadDir, 'test', file), output)
-    const { finished, input, schema, schemaError } = JSON.parse(await readFile(output, 'utf8'))
-    const data = JSON.stringify(withoutOverrides({ ...input, plugins: [] }))
+    if (!isSaved || !existsSync(output)) {
+      await runNode('config.ts', path.join(payloadDir, 'test', file), output)
+    }
+    const { finished, input, schema, schemaError, types } = JSON.parse(await readFile(output, 'utf8'))
+    const hasTypes = !checkPorted && !withoutTypes.some((one) => one.app.test(file))
+    const data = {
+      config: withoutOverrides({ ...input, plugins: [] }, hasTypes),
+      editors: hasTypes ? types.editors : null,
+    }
     const answer = checkPorted
       ? await runTestApp([app, '--config'])
-      : await runTestApp(['--sanitize'], data)
+      : await runTestApp(['--sanitize'], JSON.stringify(data))
     if (answer.error) {
       return [answer.error]
     }
-    const differences = compareConfigs(finished, answer.finished, file)
+    const differences = compareConfigs(checkPorted ? inFolder(finished, app) : finished, answer.finished, file)
+    if (hasTypes) {
+      differences.push(...compareTypes(types, answer.types))
+    }
     if (schemaError && !schemaError.endsWith(answer.schemaError)) {
       differences.push(`GraphQL schema: ${show(schemaError)} in Payload, ${show(answer.schemaError)} here`)
     }
@@ -359,7 +456,9 @@ export const compareApps = async (files: string[], jobs: number, checkPorted: bo
     Array.from({ length: jobs }, async () => {
       for (let file; (file = waiting.shift()); ) {
         const found = await check(file).catch((error: Error) => [error.message])
-        differences.set(appOf(file), found)
+        const known = checkPorted ? portedOnly.filter((one) => one.app.test(file)) : []
+        const isKnown = (difference: string) => known.some((one) => one.path.test(difference.split(': ')[0]!))
+        differences.set(appOf(file), found.filter((difference) => !isKnown(difference)))
       }
     }),
   )

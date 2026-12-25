@@ -70,15 +70,22 @@ fn escape_key(key: String) -> String {
     }
 }
 
-fn escape(value: Value) -> Value {
+fn escape_unless(is_kept: fn(&Document) -> bool, value: Value) -> Value {
     match value {
-        Value::Array(items) => items.into_iter().map(escape).collect(),
-        Value::Object(object) => object
+        Value::Array(items) => {
+            let items = items.into_iter();
+            items.map(|item| escape_unless(is_kept, item)).collect()
+        }
+        Value::Object(object) if !is_kept(&object) => object
             .into_iter()
-            .map(|(key, value)| (escape_key(key), escape(value)))
+            .map(|(key, value)| (escape_key(key), escape_unless(is_kept, value)))
             .collect(),
         value => value,
     }
+}
+
+fn escape(value: Value) -> Value {
+    escape_unless(|_| false, value)
 }
 
 fn data<T: Serialize, S: Serializer>(
@@ -86,6 +93,14 @@ fn data<T: Serialize, S: Serializer>(
     serializer: S,
 ) -> std::result::Result<S::Ok, S::Error> {
     escape(serde_json::to_value(value).map_err(S::Error::custom)?).serialize(serializer)
+}
+
+fn config<T: Serialize, S: Serializer>(
+    value: &T,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    let value = serde_json::to_value(value).map_err(S::Error::custom)?;
+    escape_unless(|object| object.contains_key("$component"), value).serialize(serializer)
 }
 
 model! {
@@ -155,7 +170,7 @@ pub struct BootRoutes {
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct Layout {
-        #[serde(serialize_with = "data")]
+        #[serde(serialize_with = "config")]
         client_config: Value,
         #[serde(rename = "dateFNSKey")]
         date_fns_key: String,
@@ -222,7 +237,7 @@ pub enum PageAnswer {
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct PageView(view: Node, view_type: String) {
-        #[serde(serialize_with = "data")]
+        #[serde(serialize_with = "config")]
         client_config: Value,
         collection_icons: Option<Node>,
         collection_slug: Option<String>,
@@ -369,7 +384,7 @@ model! {
 model! {
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct FormStateResult(state: FormState) {
-        #[serde(serialize_with = "data")]
+        #[serde(serialize_with = "config")]
         client_config: Option<Value>,
         #[serde(rename = "frontendURL")]
         frontend_url: Option<String>,
@@ -477,7 +492,7 @@ model! {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableStateResult {
-    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "data")]
+    #[serde(skip_serializing_if = "Option::is_none", serialize_with = "config")]
     pub client_config: Option<Value>,
     #[serde(serialize_with = "data")]
     pub data: Page,
@@ -499,8 +514,8 @@ model! {
         override_entity_visibility: bool,
         params_override: Option<Document>,
         redirect_after_create: Option<bool>,
-        redirect_after_delete: bool,
-        redirect_after_duplicate: bool,
+        redirect_after_delete: Option<bool>,
+        redirect_after_duplicate: Option<bool>,
         redirect_after_restore: Option<bool>,
         search_params: Document,
         versions: Option<Document>,
@@ -551,8 +566,8 @@ model! {
         enable_row_selections: bool,
         override_entity_visibility: bool,
         query: ListQuery,
-        redirect_after_delete: bool,
-        redirect_after_duplicate: bool,
+        redirect_after_delete: Option<bool>,
+        redirect_after_duplicate: Option<bool>,
     }
 }
 
