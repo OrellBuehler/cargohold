@@ -22,6 +22,7 @@ bytes.workspace = true
 cargohold.workspace = true
 cargohold-fields.workspace = true
 cargohold-files.workspace = true
+cargohold-graphql.workspace = true
 cargohold-replay.workspace = true
 cargohold-versions.workspace = true
 http.workspace = true
