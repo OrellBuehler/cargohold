@@ -5,11 +5,11 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, CollectionAccess,
-    Command, Component, Db, Document, Editor, Email, Endpoint, Field, Function, Global,
-    GlobalAccess, Hook, I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req,
-    SanitizedConfig, SelectOption, Storage, SyncFunction, TimezoneOption, Toggle,
-    UploadTransformer, Value, collection::set_component, function::outputs, macros::model,
-    toggle::toggles,
+    Command, Component, ComponentData, ComponentDataArgs, Db, Document, Editor, Email, Endpoint,
+    Field, Function, Global, GlobalAccess, Hook, I18n, IntoFunction, Jobs, Kv, Label, Labels,
+    Language, LivePreview, Req, SanitizedConfig, SelectOption, Storage, SyncFunction,
+    TimezoneOption, Toggle, UploadTransformer, Value, collection::set_component, function::outputs,
+    macros::model, toggle::toggles,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -628,6 +628,8 @@ model! {
         auto_login: Toggle<AutoLogin>,
         auto_refresh: bool,
         avatar: Avatar,
+        #[serde(skip)]
+        component_data: IndexMap<String, Function<ComponentDataArgs, ComponentData>>,
         #[serde(skip_serializing_if = "Document::is_empty")]
         components: Document,
         constrain_width: bool,
@@ -658,6 +660,16 @@ impl AdminConfig {
 
     pub fn add_component(mut self, path: &str, component: impl Into<Component>) -> Self {
         set_component(&mut self.components, path, &component.into(), true);
+        self
+    }
+
+    pub fn load_component_data<M>(
+        mut self,
+        component: impl Into<String>,
+        data: impl IntoFunction<ComponentDataArgs, ComponentData, M>,
+    ) -> Self {
+        self.component_data
+            .insert(component.into(), data.into_function());
         self
     }
 }

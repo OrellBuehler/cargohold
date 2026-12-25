@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Component, Document, Element, EntityConfig, FallbackLocale, HasFirstUser, Hidden, HiddenArgs,
-    Node, PageAnswer, PageArgs, PageView, RenderDocument, RenderList, Req, Result, TemplateType,
-    Value, VerifyEmail, VisibleEntities, json,
+    Component, ComponentDataArgs, Document, Element, EntityConfig, FallbackLocale, HasFirstUser,
+    Hidden, HiddenArgs, Node, PageAnswer, PageArgs, PageView, RenderDocument, RenderList, Req,
+    Result, TemplateType, Value, VerifyEmail, VisibleEntities, json,
 };
 use tracing::error;
 
@@ -11,12 +11,15 @@ use crate::{
     account,
     client_config::ClientConfigs,
     component::{self, Props, panel, ui},
+    component_data,
     context::{Context, chosen_locale},
     dashboard,
     document::{DocumentPage, Outcome},
     layout::filter_locales,
     list::ListPage,
-    meta, nav, preferences,
+    meta,
+    nav::{self, Template},
+    preferences,
     route::{self, Route, View},
     url,
 };
@@ -215,19 +218,52 @@ pub(crate) async fn page(configs: &ClientConfigs, req: Req, args: PageArgs) -> R
         search_params: &search_params,
         visible,
     };
-    let view = match page.render().await? {
+    let (template, leave) = page.template().await?;
+    if let Some(url) = leave {
+        return redirect(url);
+    }
+    let mut view = match page.render().await? {
         Rendered::View(view) => view,
         Rendered::Redirect(url) => return redirect(url),
         Rendered::NotFound => {
             return not_found(configs, page.context, &page.segments, &page.current).await;
         }
     };
-    let answer = page.answer(client_config, view).await?;
+    if let Some(url) = component_data::load(&page.component_data_args(), vec![&mut view]).await? {
+        return redirect(url);
+    }
+    let answer = page.answer(client_config, view, template);
     Ok(PageAnswer::View(Box::new(answer)))
 }
 
 impl Page<'_> {
-    async fn answer(self, client_config: Value, view: Node) -> Result<PageView> {
+    fn component_data_args(&self) -> ComponentDataArgs {
+        let route = &self.route;
+        ComponentDataArgs {
+            req: self.context.req.clone(),
+            collection_slug: route.collection.as_ref().map(|one| one.slug.clone()),
+            global_slug: route.global.as_ref().map(|one| one.slug.clone()),
+            id: route.id.clone(),
+            view_type: (!route.view_type.is_empty()).then(|| route.view_type.clone()),
+        }
+    }
+
+    async fn template(&self) -> Result<(Option<Template>, Option<String>)> {
+        let Route {
+            custom, template, ..
+        } = &self.route;
+        let has_template =
+            *template == Some(TemplateType::Default) || (custom.is_some() && template.is_none());
+        if !has_template {
+            return Ok((None, None));
+        }
+        let mut template = nav::template(&self.context.req, &self.route, &self.visible).await?;
+        let nodes = template.props.values_mut().chain(&mut template.actions);
+        let leave = component_data::load(&self.component_data_args(), nodes.collect()).await?;
+        Ok((Some(template), leave))
+    }
+
+    fn answer(self, client_config: Value, view: Node, template: Option<Template>) -> PageView {
         let Context {
             req,
             user,
@@ -249,19 +285,17 @@ impl Page<'_> {
         if permissions.can_access_admin {
             answer.collection_icons = Some(collection_icons(req));
         }
-        let is_default = route.template == Some(TemplateType::Default);
-        if is_default || (route.custom.is_some() && route.template.is_none()) {
-            let template = nav::template(req, route, &self.visible).await?;
+        if let Some(template) = template {
             answer.template_props = template.props;
             answer.view_actions = template.actions;
             answer.permissions = permissions.clone();
             answer.user.clone_from(user);
         }
-        if !is_default {
+        if route.template != Some(TemplateType::Default) {
             answer.template_class_name.clone_from(&route.class_name);
         }
         answer.visible_entities = self.visible;
-        Ok(answer)
+        answer
     }
 
     async fn render(&self) -> Result<Rendered> {
@@ -507,9 +541,8 @@ async fn not_found(
         client_config = configs.for_user(&page.context.req);
         filter_locales(&page.context.req, &mut client_config).await?;
     }
-    let mut answer = page
-        .answer(client_config, ui("NotFoundClient").into())
-        .await?;
+    let (template, _) = page.template().await?;
+    let mut answer = page.answer(client_config, ui("NotFoundClient").into(), template);
     answer.not_found = true;
     answer.collection_icons = None;
     if !is_allowed {

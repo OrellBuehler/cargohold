@@ -479,6 +479,21 @@ pub struct HiddenArgs {
 }
 
 #[derive(Clone, Debug)]
+pub struct ComponentDataArgs {
+    pub req: Req,
+    pub collection_slug: Option<String>,
+    pub global_slug: Option<String>,
+    pub id: Option<Id>,
+    pub view_type: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ComponentData {
+    Props(Document),
+    Redirect(String),
+}
+
+#[derive(Clone, Debug)]
 pub struct AuthEmailArgs {
     pub req: Req,
     pub token: String,
@@ -503,6 +518,8 @@ outputs! {
     Option<MeResult> => Option<MeResult>: |result| result;
     Option<RefreshResult> => Option<RefreshResult>: |result| result;
     Vec<SelectOption> => Vec<SelectOption>: |options| options;
+    ComponentData => ComponentData: |data| data;
+    Document => ComponentData: |props| ComponentData::Props(props);
     Vec<String> => Option<Vec<String>>: |slugs| Some(slugs);
     Option<Vec<String>> => Option<Vec<String>>: |slugs| slugs;
 }

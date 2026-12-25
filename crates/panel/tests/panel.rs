@@ -1,10 +1,11 @@
 use std::{env, fs};
 
 use cargohold::{
-    AccessArgs, Auth, Body, Cms, Collection, CollectionAdmin, ConditionArgs, Config, Create,
-    DocumentExt, Element, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id,
-    LocalApi, Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value,
-    array, document, handle, json, select, slug, start, text,
+    AccessArgs, AdminConfig, Auth, Body, Cms, Collection, CollectionAdmin, ComponentData,
+    ComponentDataArgs, ConditionArgs, Config, Create, DocumentExt, Element, FallbackLocale,
+    FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id, LocalApi, Localization, Memory, Panel,
+    PanelFiles, UpdateById, ValidateArgs, Validity, Value, array, document, handle, json, select,
+    slug, start, text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -22,8 +23,12 @@ struct Answer {
 
 impl Client {
     async fn post(&self, path: &str, body: Value) -> Answer {
+        self.send("POST", path, body).await
+    }
+
+    async fn send(&self, method: &str, path: &str, body: Value) -> Answer {
         let mut request = Request::builder()
-            .method("POST")
+            .method(method)
             .uri(path)
             .header("host", "localhost")
             .header("content-type", "application/json");
@@ -63,7 +68,16 @@ impl Client {
 }
 
 fn run<F: Future<Output = ()>>(collections: Vec<Collection>, test: impl FnOnce(Client) -> F) {
+    run_with(AdminConfig::default(), collections, test);
+}
+
+fn run_with<F: Future<Output = ()>>(
+    admin: AdminConfig,
+    collections: Vec<Collection>,
+    test: impl FnOnce(Client) -> F,
+) {
     let mut config = Config::new("a secret of the app", Memory)
+        .admin(admin)
         .collection(Collection::new("users").auth(Auth::default()));
     for collection in collections {
         config = config.collection(collection);
@@ -362,5 +376,35 @@ fn an_option_can_have_a_drawing_as_label() {
         let label = &kind["options"][0]["label"];
         assert_eq!(label["$component"], "svg");
         assert_eq!(label["props"]["id"], "ship");
+    });
+}
+
+#[test]
+fn components_get_data_from_the_server() {
+    let banner = "/Banner#Banner";
+    let admin = AdminConfig::new()
+        .add_component("beforeNav", banner)
+        .add_component("providers", banner)
+        .load_component_data(banner, |args: ComponentDataArgs| {
+            match args.collection_slug.as_deref() {
+                Some("hidden") => ComponentData::Redirect("/admin".into()),
+                slug => ComponentData::Props(document! { "slug": slug }),
+            }
+        });
+    let hidden = Collection::new("hidden").field(text("title"));
+    run_with(admin, vec![posts(), hidden], async |client| {
+        let client = client.login().await;
+        let page = client.page(&["collections", "posts"]).await;
+        let nav = &page["templateProps"]["nav"]["props"]["beforeNav"][0];
+        assert_eq!(nav["$component"], banner);
+        assert_eq!(nav["props"]["slug"], "posts");
+        let page = client.page(&["collections", "hidden"]).await;
+        assert_eq!(page, json!({ "type": "redirect", "url": "/admin" }));
+
+        let layout = client.send("GET", "/api/panel/layout", json!({})).await;
+        let providers = &layout.body["providers"];
+        assert_eq!(providers["$component"], banner);
+        assert_eq!(providers["props"]["slug"], Value::Null);
+        assert!(providers["props"]["children"].is_object());
     });
 }
