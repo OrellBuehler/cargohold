@@ -403,6 +403,9 @@ fn values_are_validated() {
             data["place"],
             json!({ "type": "Point", "coordinates": [1.5, 2] })
         );
+        let data = document! { "title": "a", "place": [null, null] };
+        let data = setup.changed("en", data, Document::new()).await;
+        assert_eq!(data["place"], Value::Null);
 
         let mut args = setup.change(document! { "deletedAt": "now" }, document! { "a": 1 });
         args.fields_to_validate = Some(vec!["deletedAt".into()]);
