@@ -20,6 +20,7 @@ cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-http.workspace = true
+indexmap.workspace = true
 ctr.workspace = true
 getrandom.workspace = true
 hkdf.workspace = true

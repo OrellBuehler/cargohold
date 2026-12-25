@@ -10,6 +10,7 @@ mod keyring;
 mod login;
 mod mail;
 mod password;
+mod permissions;
 mod recovery;
 mod refresh;
 mod register;
@@ -20,12 +21,16 @@ mod user;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    AuthOperations, Authenticate, Authenticated, ForgotPassword, HasFirstUser, Login, LoginResult,
-    Logout, Me, MeResult, Refresh, RefreshResult, RegisterFirstUser, Req, ResetPassword, Result,
-    Unlock, VerifyEmail,
+    AuthOperations, Authenticate, Authenticated, CollectionPermissions, DocumentPermission,
+    ForgotPassword, GlobalPermission, GlobalPermissions, HasFirstUser, Login, LoginResult, Logout,
+    Me, MeResult, Permission, Permissions, Refresh, RefreshResult, RegisterFirstUser, Req,
+    ResetPassword, Result, Unlock, VerifyEmail,
 };
 
-pub use base_access::{can_access_admin, collection_access, global_access};
+pub use base_access::{
+    can_access_admin, collection_access, global_access, read_collection_versions,
+    read_global_versions,
+};
 pub use cookies::{expired_cookie, token_cookie};
 pub use endpoints::{endpoints, root_endpoints};
 pub use extract::extract_token;
@@ -80,6 +85,26 @@ impl AuthOperations for Logins {
 
     async fn verify_email(&self, req: Req, args: VerifyEmail) -> Result<bool> {
         recovery::verify_email(req, args).await
+    }
+
+    async fn permissions(&self, req: Req, _args: Permission) -> Result<Permissions> {
+        permissions::permissions(req).await
+    }
+
+    async fn document_permissions(
+        &self,
+        req: Req,
+        args: DocumentPermission,
+    ) -> Result<CollectionPermissions> {
+        permissions::document_permissions(req, args).await
+    }
+
+    async fn global_permissions(
+        &self,
+        req: Req,
+        args: GlobalPermission,
+    ) -> Result<GlobalPermissions> {
+        permissions::global_permissions(req, args).await
     }
 
     async fn has_first_user(&self, req: Req, args: HasFirstUser) -> Result<bool> {

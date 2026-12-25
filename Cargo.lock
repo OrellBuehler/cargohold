@@ -160,6 +160,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "http",
+ "indexmap",
  "pbkdf2",
  "serde",
  "serde_json",
