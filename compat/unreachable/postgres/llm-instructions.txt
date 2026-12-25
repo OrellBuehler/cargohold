@@ -1,0 +1,37 @@
+# expected "Mock" to be called with arguments: [ ObjectContaining{…} ]
+llm-instructions/access.int.spec.ts > LLM instruction target access > should allow conditional collection access without applying target document filters to instructions
+llm-instructions/access.int.spec.ts > LLM instruction target access > should allow conditional global access without applying target document filters to instructions
+
+# expected '## System LLM instructions for the Pa…' to be '## System LLM instructions for the Pa…' // Object.is equality
+llm-instructions/int.spec.ts > LLM instructions > should keep configured instructions when reading saved instructions fails
+
+# expected 'Pages' to be 'Seiten' // Object.is equality
+llm-instructions/int.spec.ts > LLM instructions > should search and sort instructions by slug regardless of the display language
+
+# expected [ 'global-site-settings', …(2) ] to not include 'collection-pages'
+llm-instructions/access.int.spec.ts > LLM instruction target access > should omit collection instructions from lists when target read access is denied
+
+# expected [ 'global-site-settings', …(2) ] to not include 'global-site-settings'
+llm-instructions/access.int.spec.ts > LLM instruction target access > should omit global instructions from lists when target read access is denied
+
+# expected [ { id: 'collection-pages', …(7) } ] to deeply equal [ ObjectContaining{…} ]
+llm-instructions/int.spec.ts > LLM instructions > should display changed config labels without rewriting searchable instructions
+
+# expected [] to deeply equal ArrayContaining{…}
+llm-instructions/int.spec.ts > LLM instructions > should preserve concurrent request properties while isolating sync context
+
+# it never calls Cargohold, so it says nothing about it
+llm-instructions/int.spec.ts > LLM instructions > should exclude instructions from field-level Lexical relationship and link targets
+llm-instructions/int.spec.ts > LLM instructions > should return only configured instructions for non-target hidden-pages
+llm-instructions/int.spec.ts > LLM instructions > should return only configured instructions for non-target hidden-settings
+llm-instructions/int.spec.ts > LLM instructions > should return only configured instructions for non-target payload-llm-instructions
+
+# promise resolved "{ id: 'collection-pages', …(9) }" instead of rejecting
+llm-instructions/access.int.spec.ts > LLM instruction target access > should deny direct reads of collection instructions without target read access
+llm-instructions/access.int.spec.ts > LLM instruction target access > should deny editing collection instructions without target read access
+llm-instructions/access.int.spec.ts > LLM instruction target access > should deny editing collection instructions without target update access
+
+# promise resolved "{ id: 'global-site-settings', …(9) }" instead of rejecting
+llm-instructions/access.int.spec.ts > LLM instruction target access > should deny direct reads of global instructions without target read access
+llm-instructions/access.int.spec.ts > LLM instruction target access > should deny editing global instructions without target read access
+llm-instructions/access.int.spec.ts > LLM instruction target access > should deny editing global instructions without target update access
