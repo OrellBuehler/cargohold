@@ -286,6 +286,7 @@ dependencies = [
  "cargohold-contracts",
  "cargohold-hooks",
  "cargohold-query",
+ "cargohold-versions",
  "http",
  "tokio",
 ]
@@ -353,6 +354,10 @@ dependencies = [
 [[package]]
 name = "cargohold-versions"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "cargohold-query",
+]
 
 [[package]]
 name = "castaway"
