@@ -12,7 +12,9 @@ Runs Payload's own tests against real Payload and against Cargohold, and runs ev
 
 ## State
 
-How to use the harness is in [compat/README.md](../../compat/README.md). Real Payload passes 4,760 tests through it on Postgres and fails none. Payload itself skips 259 more on Postgres, because they are written for another database, and marks 14 as todo. They are listed in `compat/reference/postgres.skipped.txt`.
+How to use the harness is in [compat/README.md](../../compat/README.md). Real Payload passes 4,760 tests through it on Postgres, 4,690 on SQLite and 4,713 on MongoDB, and fails none, so `excluded.toml` is empty. The tests that Payload itself skips on a database, or marks as todo, are listed in `compat/reference/<database>.skipped.txt`.
+
+On Postgres 3,725 of the 4,760 tests can pass on Cargohold unchanged. The other 1,035 are in `compat/unreachable/postgres`: about half only test JavaScript functions of Payload, the rest replace hooks, functions or the clock while they run. The area that owns a suite covers them with Rust tests.
 
 ## Work, in this order
 
@@ -23,8 +25,9 @@ How to use the harness is in [compat/README.md](../../compat/README.md). Real Pa
 5. Done: side by side. A suite runs on both, then every answer, stored row and table is compared.
 6. Done: back and forth. Payload and Cargohold take turns on one database.
 7. Done: the full suites on the newest Payload beta every Monday, in `newest-payload.yml`. The run fails when a test of the reference is gone, new or fails. `bun compat/run.ts update` and `lock` then move the pin.
-8. Next: the full suites on Postgres, SQLite and MongoDB every night.
-9. Next: random-input tests every night, as soon as the crates have something to test.
+8. Done: the full suites on Postgres, SQLite and MongoDB every night, in `nightly.yml`.
+9. Done: random reads to both on one database every night, in `random.yml`. The run fails as long as an answer differs.
+10. Next: random writes, uploads and rich text, as soon as the areas that own them have them on main.
 
 ## Done when
 

@@ -15,7 +15,8 @@ use std::{
 };
 
 use cargohold::{
-    Config, Error, Result, Value, db::PushSchema, json, log_to_stderr, postgres, serve, start,
+    Config, Error, Result, Start, Value, db::PushSchema, json, log_to_stderr, postgres, serve,
+    start_with,
 };
 use tokio::{net::TcpListener, sync::oneshot};
 
@@ -126,17 +127,15 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         return Err(Error::not_implemented(&format!("the database {database}")));
     }
     let url = env::var("DATABASE_URL").map_err(|_| Error::internal("DATABASE_URL is not set"))?;
-    let mut db = postgres(url);
-    if variable("PAYLOAD_DROP_DATABASE") == "true" {
-        db = db.push(PushSchema {
+    let mode = match variable("PAYLOAD_DROP_DATABASE") == "true" {
+        true => Start::Development(PushSchema {
             drop_database: true,
-        });
-    }
-    let cms = start(with_defaults(
-        &options.app,
-        app(Config::new("TEST_SECRET", db)),
-    ))
-    .await?;
+            ..PushSchema::default()
+        }),
+        false => Start::Production,
+    };
+    let config = app(Config::new("TEST_SECRET", postgres(url)));
+    let cms = start_with(with_defaults(&options.app, config), mode).await?;
 
     let listener = TcpListener::bind(("127.0.0.1", options.port)).await?;
     let ready = json!({

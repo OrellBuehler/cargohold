@@ -1,0 +1,4 @@
+login-with-username/int.spec.ts > Login With Username Feature > should allow login with either username or email
+login-with-username/int.spec.ts > Login With Username Feature > should allow mutliple creates with optional email and username
+login-with-username/int.spec.ts > Login With Username Feature > should not allow creation with neither email nor username
+login-with-username/int.spec.ts > Login With Username Feature > should not allow removing both username and email fields

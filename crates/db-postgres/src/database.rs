@@ -9,7 +9,7 @@ use std::{
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DistinctPage, Document, IdType, Page, Result, TotalDocs, TransactionId, Value,
-    db::{self, DbContext},
+    db::{self, DbContext, Migrations},
 };
 use cargohold_sql::{Context, Failure, Rows, Sql, Store, value_text};
 
@@ -22,6 +22,7 @@ use crate::{
 pub(crate) struct PostgresDatabase {
     pool: Pool,
     store: Store,
+    migrations: Migrations,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
 }
@@ -43,10 +44,11 @@ impl cargohold_sql::Connection for Session {
 }
 
 impl PostgresDatabase {
-    pub fn new(pool: Pool, store: Store) -> Self {
+    pub fn new(pool: Pool, store: Store, migrations: Migrations) -> Self {
         Self {
             pool,
             store,
+            migrations,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
         }
@@ -94,6 +96,17 @@ macro_rules! stored {
 
             fn allow_id_on_create(&self) -> bool {
                 self.store.allow_id_on_create
+            }
+
+            fn migrations(&self) -> &Migrations {
+                &self.migrations
+            }
+
+            async fn has_migrations_table(&self, ctx: &DbContext) -> Result<bool> {
+                let session = self.session(ctx).await?;
+                let sql = "select to_regclass('public.payload_migrations') is not null as found";
+                let rows = execute(&session, db::Execute::new(sql)).await?;
+                Ok(rows.first().and_then(|row| row.get("found")) == Some(&Value::Bool(true)))
             }
 
             async fn disconnect(&self) -> Result<()> {
@@ -144,6 +157,16 @@ macro_rules! stored {
                 execute(&session, args).await
             }
 
+            async fn execute_script(&self, ctx: &DbContext, args: db::ExecuteScript) -> Result<()> {
+                let session = self.session(ctx).await?;
+                script(&session, &args.sql).await
+            }
+
+            async fn drop_database(&self, ctx: &DbContext, _args: db::DropDatabase) -> Result<()> {
+                let session = self.session(ctx).await?;
+                script(&session, "drop schema if exists public cascade;\ncreate schema public;").await
+            }
+
             async fn reset(&self, ctx: &DbContext, _args: db::Reset) -> Result<()> {
                 let session = self.session(ctx).await?;
                 let tables = self.store.schema.tables.keys().map(|name| quote(name));
@@ -155,9 +178,10 @@ macro_rules! stored {
                 Ok(())
             }
 
-            async fn push_schema(&self, ctx: &DbContext, args: db::PushSchema) -> Result<()> {
+            async fn push_schema(&self, ctx: &DbContext, args: db::PushSchema) -> Result<db::PushedSchema> {
                 let session = self.session(ctx).await?;
-                create_missing(&session.connection, &self.store.schema, args.drop_database).await
+                create_missing(&session.connection, &self.store.schema, args.drop_database).await?;
+                Ok(db::PushedSchema::default())
             }
         }
     };
@@ -190,6 +214,12 @@ stored! {
     update_global_version(UpdateGlobalVersion) -> Option<Document>;
     delete_global_versions(DeleteGlobalVersions) -> ();
     update_jobs(UpdateJobs) -> Option<Vec<Document>>;
+}
+
+async fn script(session: &Session, sql: &str) -> Result<()> {
+    let connection = &session.connection;
+    connection.run(Vec::new(), session.in_transaction).await?;
+    Ok(connection.batch_execute(sql).await?)
 }
 
 async fn execute(session: &Session, args: db::Execute) -> Result<Vec<Document>> {

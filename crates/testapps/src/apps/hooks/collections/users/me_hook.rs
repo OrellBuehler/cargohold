@@ -1,17 +1,12 @@
-use cargohold::{Error, MeHookArgs, MeResult, Result};
+use cargohold::{MeHookArgs, MeResult, User};
 
-// Not ported yet: hooks/collections/Users/meHook.ts:3
-//
-// ({ user }) => {
-//   if (user.email === 'dontrefresh@payloadcms.com') {
-//     return {
-//       exp: 10000,
-//       user,
-//     }
-//   }
-// }
-pub fn me_hook(_: MeHookArgs) -> Result<Option<MeResult>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Users/meHook.ts:3",
-    ))
+pub fn me_hook(args: MeHookArgs) -> Option<MeResult> {
+    if args.user.get("email")? != "dontrefresh@payloadcms.com" {
+        return None;
+    }
+    Some(MeResult {
+        exp: Some(10000),
+        user: Some(User::from(args.user)),
+        ..MeResult::default()
+    })
 }

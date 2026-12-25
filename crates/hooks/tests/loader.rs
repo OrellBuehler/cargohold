@@ -103,7 +103,14 @@ fn relations_are_filled_up_to_the_depth() {
                         .has_many(true)
                         .max_depth(1),
                 )
-                .field(relationship("any", ["people", "posts"]).has_many(true)),
+                .field(relationship("any", ["people", "posts"]).has_many(true))
+                .field(text("authorName").virtual_path("author.name"))
+                .field(text("friendName").virtual_path("author.friend.name"))
+                .field(
+                    text("readerNames")
+                        .has_many(true)
+                        .virtual_path("readers.name"),
+                ),
         ])
         .await;
         let ada = create(&cms, "people", document! { "name": "Ada" }).await;
@@ -124,6 +131,11 @@ fn relations_are_filled_up_to_the_depth() {
         let doc = find(0).await;
         assert_eq!((&doc["id"], &doc["author"]), (&post, &ben));
         assert_eq!(doc["readers"], json!([ada, ben, 99]));
+        assert_eq!(
+            (&doc["authorName"], &doc["friendName"]),
+            (&"Ben".into(), &"Ada".into())
+        );
+        assert_eq!(doc["readerNames"], json!(["Ada", "Ben"]));
 
         let doc = find(2).await;
         assert_eq!(doc["author"]["friend"]["name"], "Ada");

@@ -1,0 +1,13 @@
+globals/int.spec.ts > globals > REST > should create
+globals/int.spec.ts > globals > REST > should read
+globals/int.spec.ts > globals > REST > should update with localization
+globals/int.spec.ts > globals > graphql > should create
+globals/int.spec.ts > globals > graphql > should not show globals with disabled graphql
+globals/int.spec.ts > globals > graphql > should read
+globals/int.spec.ts > globals > local > should create
+globals/int.spec.ts > globals > local > should get globals with defaultValues populated before first creation
+globals/int.spec.ts > globals > local > should read
+globals/int.spec.ts > globals > local > should respect valid access query constraint
+globals/int.spec.ts > globals > local > should return null when user is unauthorised and using findGlobal with disableErrors: true
+globals/int.spec.ts > globals > local > should save empty json objects
+globals/int.spec.ts > globals > local > should update with localization

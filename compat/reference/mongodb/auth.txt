@@ -1,0 +1,157 @@
+auth/api-key/int.spec.ts > API key authentication > should allow applications to further restrict API key management
+auth/api-key/int.spec.ts > API key authentication > should backfill the final four characters after successful authentication
+auth/api-key/int.spec.ts > API key authentication > should clear all API key storage when revoked
+auth/api-key/int.spec.ts > API key authentication > should expose write-only API key fields without the legacy enable field
+auth/api-key/int.spec.ts > API key authentication > should ignore direct last-four and index updates
+auth/api-key/int.spec.ts > API key authentication > should not register a built-in reveal route
+auth/api-key/int.spec.ts > API key authentication > should omit secrets before hooks and return only the final four characters
+auth/api-key/int.spec.ts > API key authentication > should preserve the current key when restoring a version
+auth/api-key/int.spec.ts > API key authentication > should restrict API key management to accepted admin users by default
+auth/api-key/int.spec.ts > API key authentication > should return a user with read access from API key authentication
+auth/api-key/int.spec.ts > API key authentication > should run afterRead hooks and populate req.user at the configured auth depth
+auth/custom-strategy/int.spec.ts > AuthStrategies > create user > should return a logged in user from /me
+auth/custom-strategy/int.spec.ts > AuthStrategies > create user > should say which strategy logged the user in
+auth/first-user/int.spec.ts > First user registration > should return a user with read access from the first user registration operation
+auth/forgot-password-localized/int.spec.ts > Forgot password operation with localized fields > should not throw validation errors for localized fields
+auth/forgot-password-localized/int.spec.ts > Forgot password operation with localized fields > should successfully process forgotPassword operation with localized fields
+auth/int.spec.ts > Auth > API Key > should allow authentication with an API key saved with sha1
+auth/int.spec.ts > Auth > API Key > should authenticate via the correct API key user
+auth/int.spec.ts > Auth > API Key > should disable api key after updating apiKey: null
+auth/int.spec.ts > Auth > API Key > should not remove an API key from a user when updating other fields
+auth/int.spec.ts > Auth > Email - format validation > should allow standard formatted emails
+auth/int.spec.ts > Auth > Email - format validation > should not allow domains starting or ending with a hyphen
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails that have a comma
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails that start with dot
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with consecutive dots
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with double quotes
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with invalid domains
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with spaces
+auth/int.spec.ts > Auth > GraphQL - admin user > should expose strategy on the GraphQL me user
+auth/int.spec.ts > Auth > GraphQL - admin user > should expose strategy on the GraphQL refresh token user
+auth/int.spec.ts > Auth > GraphQL - admin user > should have fields saved to JWT
+auth/int.spec.ts > Auth > GraphQL - admin user > should login
+auth/int.spec.ts > Auth > GraphQL - admin user > should not expose strategy on the GraphQL me result
+auth/int.spec.ts > Auth > GraphQL - admin user > should not expose strategy on the GraphQL refresh token result
+auth/int.spec.ts > Auth > Local API > Login Attempts > should allow admin auth users to unlock any auth collection user by default
+auth/int.spec.ts > Auth > Local API > Login Attempts > should allow force unlocking of a user
+auth/int.spec.ts > Auth > Local API > Login Attempts > should always unlock a user after password reset
+auth/int.spec.ts > Auth > Local API > Login Attempts > should deny default unlock access to non-admin auth users
+auth/int.spec.ts > Auth > Local API > Login Attempts > should lock the user after too many failed login attempts
+auth/int.spec.ts > Auth > Local API > Login Attempts > should reset the login attempts after a successful login
+auth/int.spec.ts > Auth > Local API > reset password with a password field override > should accept a new password that meets the field minLength
+auth/int.spec.ts > Auth > Local API > reset password with a password field override > should reject a new password shorter than the field minLength
+auth/int.spec.ts > Auth > Local API > reset password with a password field override > should reject a new password that fails the field custom validate
+auth/int.spec.ts > Auth > Local API > should forget and reset password
+auth/int.spec.ts > Auth > Local API > should login via the local API
+auth/int.spec.ts > Auth > Local API > should not allow reset password if forgotPassword expiration token is expired
+auth/int.spec.ts > Auth > Local API > should return collection property on api-keys auth collection
+auth/int.spec.ts > Auth > Local API > should return collection property on user documents
+auth/int.spec.ts > Auth > Preference updates > should not update or return another user preference by ID
+auth/int.spec.ts > Auth > Preference updates > should only update and return owned preferences in a bulk update
+auth/int.spec.ts > Auth > Preference updates > should update an owned preference by ID
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > ensure that login session expires if max login attempts is reached within narrow time-frame
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > should lock the user after too many attempts
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > should lock the user after too many parallel attempts
+auth/int.spec.ts > Auth > REST - admin user > logged in > Account Locking > should unlock account once lockUntil period is over
+auth/int.spec.ts > Auth > REST - admin user > logged in > Cross-Collection Preference Isolation > should isolate preferences by user ID and collection
+auth/int.spec.ts > Auth > REST - admin user > logged in > Cross-Collection Preference Isolation > should not delete other collection preferences via REST
+auth/int.spec.ts > Auth > REST - admin user > logged in > Cross-Collection Preference Isolation > should only return own preferences via REST find
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should create
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should delete
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should only have one preference per user per key
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should read
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should update
+auth/int.spec.ts > Auth > REST - admin user > logged in > keeps apiKey encrypted in DB after refresh operation
+auth/int.spec.ts > Auth > REST - admin user > logged in > omits apiKey after refresh
+auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should create the alternate user with the same ID as the logged-in user
+auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should not refresh through a different auth collection via GraphQL
+auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should not refresh through a different auth collection via REST
+auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should refresh through the authenticated collection via GraphQL
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow a user to be created
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow a user to change password without returning password
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow authentication with an API key with useAPIKey
+auth/int.spec.ts > Auth > REST - admin user > logged in > should allow verification of a user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should have fields saved to JWT
+auth/int.spec.ts > Auth > REST - admin user > logged in > should not crash when building JWT for user with missing group/tab fields
+auth/int.spec.ts > Auth > REST - admin user > logged in > should refresh a token and receive an up-to-date user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should refresh a token and reset its expiration
+auth/int.spec.ts > Auth > REST - admin user > logged in > should return strategy only on the /me user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should return strategy only on the /refresh-token user
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should preserve a password changed during login
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should rehash a 100k password hash to 600k after login
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should update an existing password hash after login
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should update an existing password hash when the password is shorter than required
+auth/int.spec.ts > Auth > REST - admin user > should allow forgot-password by email
+auth/int.spec.ts > Auth > REST - admin user > should allow reset password
+auth/int.spec.ts > Auth > REST - admin user > should enforce access control on the me route
+auth/int.spec.ts > Auth > REST - admin user > should enforce the minimum request interval when reserving an email
+auth/int.spec.ts > Auth > REST - admin user > should handle constrained dotted data
+auth/int.spec.ts > Auth > REST - admin user > should login a user successfully
+auth/int.spec.ts > Auth > REST - admin user > should not allow refreshing an invalid token
+auth/int.spec.ts > Auth > REST - admin user > should not lose data if login throws
+auth/int.spec.ts > Auth > REST - admin user > should prevent registering a new first user
+auth/int.spec.ts > Auth > REST - admin user > should release the request interval after an email error
+auth/int.spec.ts > Auth > REST - admin user > should return a user with read access from the login operation
+auth/int.spec.ts > Auth > REST - admin user > should return a user with read access from the password reset operation
+auth/int.spec.ts > Auth > REST - admin user > should say which browser a login session is from
+auth/int.spec.ts > Auth > REST - admin user > should serialize concurrent reset email requests
+auth/int.spec.ts > Auth > Sessions > should clean up expired sessions when logging in
+auth/int.spec.ts > Auth > Sessions > should log out a user and delete only the session being logged out
+auth/int.spec.ts > Auth > Sessions > should not authenticate a user who has a JWT but its session has been terminated
+auth/int.spec.ts > Auth > Sessions > should not update updatedAt when creating a session
+auth/int.spec.ts > Auth > Sessions > should not update updatedAt when logging out
+auth/int.spec.ts > Auth > Sessions > should not update updatedAt when refreshing a session
+auth/int.spec.ts > Auth > Sessions > should refresh an existing session
+auth/int.spec.ts > Auth > Sessions > should reject a refresh when its session is revoked after authentication
+auth/int.spec.ts > Auth > Sessions > should set a session on a user
+auth/int.spec.ts > Auth > config defaults > should default auth.depth to 0 when the collection does not set it
+auth/int.spec.ts > Auth > credential change sessions > should keep the acting user signed in when changing another user's password
+auth/int.spec.ts > Auth > credential change sessions > should remove all sessions when a password is changed without a live session
+auth/int.spec.ts > Auth > credential change sessions > should remove other sessions when a user changes their own password
+auth/int.spec.ts > Auth > credential change sessions > should remove pre-existing sessions after a password reset
+auth/int.spec.ts > Auth > disableLocalStrategy > rest - should prevent login
+auth/int.spec.ts > Auth > disableLocalStrategy > should allow create of a user with disableLocalStrategy
+auth/int.spec.ts > Auth > disableLocalStrategy > should allow to use password field
+auth/int.spec.ts > Auth > disableLocalStrategy > should prevent login of user with disableLocalStrategy.
+auth/int.spec.ts > Auth > disableLocalStrategy > should retain fields when auth.disableLocalStrategy.enableFields is true
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should encrypt with the v1 aes-256-gcm envelope and round-trip
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should reject a token without the authentication header version
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should still decrypt legacy aes-256-ctr values
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should throw when a v1 value has been tampered with
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should throw when no keyring secret matches the value key id
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should verify a JWT signed under a previous secret, and reject an unknown secret
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > reencrypt should re-key a value to the active secret
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should abort without writing when the old secret is wrong
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should authenticate an api key indexed under a previous secret, then re-key it
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should be idempotent and skip already-migrated rows on re-run
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should keep earlier migrations after an abort and complete on a fixed re-run
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should leave password logins working on a rotated collection
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should mask (not throw) an apiKey encrypted under a secret not in the keyring
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should not modify data during a dry run
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should re-key and upgrade a legacy aes-256-ctr value to the v1 envelope
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should re-key apiKey and apiKeyIndex from the old secret to the current secret
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > should skip rows that have an apiKey ciphertext but no apiKeyIndex
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate a trusted iframe when method is HEAD
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate a trusted iframe when method is undefined
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate an iframe navigation from an allowed frontend
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject an iframe POST even with an allowed referrer
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a fetch request
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a malformed referrer
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a missing referrer
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with a non-iframe destination
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with an unlisted Origin
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should reject cookie auth with an unlisted referrer
+auth/jwt/int.spec.ts > JWT authentication read access > should return a user with read access from JWT authentication
+auth/jwt/int.spec.ts > JWT authentication read access > should return a user with read access from the refresh operation
+auth/jwt/int.spec.ts > JWT authentication read access > should run afterRead hooks and populate req.user at the configured auth depth
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should keep the refresh token working when refreshing with the token
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should log out the session when a used refresh token comes back later
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should log out the session when an older refresh token comes back right after a refresh
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should refresh with a refresh token through GraphQL
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should stay logged in after refreshing twice at once
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should trade a refresh token for new tokens after the token expired
+auth/removed-token/int.spec.ts > Remove token from auth responses > should not include token in response from /login
+auth/removed-token/int.spec.ts > Remove token from auth responses > should not include token in response from /me
+auth/removed-token/int.spec.ts > Remove token from auth responses > should not include token in response from /reset-password
+auth/removed-token/int.spec.ts > Remove token from auth responses > should preserve a provider cookie without including its token in the response
+auth/removed-token/int.spec.ts > Remove token from auth responses > should preserve access-controlled fields in the framework server login result

@@ -1,4 +1,4 @@
-use cargohold::{Collection, Document, Error, ReadHookArgs, Result, text};
+use cargohold::{Collection, Document, ReadHookArgs, text};
 
 pub fn after_read_collection() -> Collection {
     Collection::new("after-read")
@@ -8,27 +8,10 @@ pub fn after_read_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/AfterRead/index.ts:9
-//
-// ({ doc }) => {
-//   return {
-//     ...doc,
-//     title: 'afterRead',
-//   }
-// }
-fn after_read_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/AfterRead/index.ts:9",
-    ))
+fn after_read_after_read(args: ReadHookArgs) -> Document {
+    let mut doc = args.doc;
+    doc.insert("title".into(), "afterRead".into());
+    doc
 }
 
-// Not ported yet: hooks/collections/AfterRead/index.ts:15
-//
-// () => {
-//   return undefined
-// }
-fn after_read_after_read_2(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/AfterRead/index.ts:15",
-    ))
-}
+fn after_read_after_read_2(_: ReadHookArgs) {}

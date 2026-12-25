@@ -79,7 +79,16 @@ const request = async (path: string, body?: unknown, signal?: AbortSignal) => {
 const context = {} as TableContext
 
 export const toLayout = async (value: unknown) => {
-  const layout = await toReact<Layout>(value)
+  const layout = {
+    highContrastMode: false,
+    isEmbedded: false,
+    isNavOpen: false,
+    languageOptions: [],
+    shouldShowHelpTooltips: false,
+    suppressHydrationWarning: false,
+    translations: {},
+    ...(await toReact<Layout>(value)),
+  } as Layout
   const { clientConfig, dateFNSKey, fallbackLang, languageCode, permissions, translations } = layout
   Object.assign(context, {
     config: clientConfig,
@@ -97,11 +106,12 @@ export const toLayout = async (value: unknown) => {
 
 export const toPage = async (value: unknown) => {
   const page = await toReact<PageAnswer>(value)
-  if (page.type === 'view') {
-    context.config = page.clientConfig ?? context.config
-    context.permissions = page.permissions ?? context.permissions
+  if (page.type === 'redirect') {
+    return page
   }
-  return page
+  context.config = page.clientConfig ?? context.config
+  context.permissions = page.permissions ?? context.permissions
+  return { ...page, viewActions: page.viewActions ?? [] }
 }
 
 export const getLayout = async (signal?: AbortSignal) =>

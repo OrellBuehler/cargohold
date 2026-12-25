@@ -1,0 +1,23 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [postgres, sqlite, mongodb]
+    uses: ./.github/workflows/reference.yml
+    with:
+      database: ${{ matrix.database }}

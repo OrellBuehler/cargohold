@@ -1,0 +1,114 @@
+file-versioning/fileOperationManager.int.spec.ts > File operation manager > should wait for a no-transaction outer update and its hooks
+file-versioning/int.spec.ts > File versioning fields > should archive an outgoing original for every version that shares it
+file-versioning/int.spec.ts > File versioning fields > should archive the outgoing file when restoring a version without a file
+file-versioning/int.spec.ts > File versioning fields > should archive the outgoing original on a bulk file replacement
+file-versioning/int.spec.ts > File versioning fields > should check access before reporting a damaged historical file
+file-versioning/int.spec.ts > File versioning fields > should clean a nontransactional delete when its afterOperation hook fails
+file-versioning/int.spec.ts > File versioning fields > should clean a persisted nested delete when a nontransactional outer update fails
+file-versioning/int.spec.ts > File versioning fields > should clean files pruned by a bulk replacement
+file-versioning/int.spec.ts > File versioning fields > should clean files pruned by a version restore
+file-versioning/int.spec.ts > File versioning fields > should clean persisted bulk deletes despite a failed afterDelete hook
+file-versioning/int.spec.ts > File versioning fields > should compensate nested uploads when a bulk update rolls back
+file-versioning/int.spec.ts > File versioning fields > should compensate nested uploads when a version restore rolls back
+file-versioning/int.spec.ts > File versioning fields > should compensate staged objects when a later hook rejects the upload
+file-versioning/int.spec.ts > File versioning fields > should create a readable baseline when a legacy file is first replaced
+file-versioning/int.spec.ts > File versioning fields > should delete a stored file only after its last version is pruned
+file-versioning/int.spec.ts > File versioning fields > should delete an unversioned file after it is removed from the document
+file-versioning/int.spec.ts > File versioning fields > should expose the retained original consistently through read APIs
+file-versioning/int.spec.ts > File versioning fields > should give a duplicated upload independent managed objects
+file-versioning/int.spec.ts > File versioning fields > should give the original a counter name when a new local upload is cropped
+file-versioning/int.spec.ts > File versioning fields > should ignore client supplied original data
+file-versioning/int.spec.ts > File versioning fields > should keep a trashed upload through restore and remove it on permanent delete
+file-versioning/int.spec.ts > File versioning fields > should keep cropped main and configured size separate from the retained source
+file-versioning/int.spec.ts > File versioning fields > should keep files committed by an earlier document when a later bulk update document fails
+file-versioning/int.spec.ts > File versioning fields > should keep files when an afterDelete hook rejects the operation
+file-versioning/int.spec.ts > File versioning fields > should keep files when an outer transaction rolls back a nested delete
+file-versioning/int.spec.ts > File versioning fields > should keep the uploaded original after repeated edits and version pruning
+file-versioning/int.spec.ts > File versioning fields > should leave legacy file references unchanged on a metadata-only update with bytes missing
+file-versioning/int.spec.ts > File versioning fields > should leave legacy file references unchanged on a metadata-only update with bytes present
+file-versioning/int.spec.ts > File versioning fields > should leave stored objects unchanged on a metadata-only update with overrideAccess false
+file-versioning/int.spec.ts > File versioning fields > should leave stored objects unchanged on a metadata-only update with overrideAccess true
+file-versioning/int.spec.ts > File versioning fields > should limit cleanup reads as unrelated documents and history grow
+file-versioning/int.spec.ts > File versioning fields > should not add original=true to original.url for local storage
+file-versioning/int.spec.ts > File versioning fields > should not claim a custom URL as a Payload-managed file
+file-versioning/int.spec.ts > File versioning fields > should preserve stored files through draft, autosave, publish, and unpublish
+file-versioning/int.spec.ts > File versioning fields > should read an untouched legacy local file without changing stored data or files
+file-versioning/int.spec.ts > File versioning fields > should reject a missing legacy source before changing the current document
+file-versioning/int.spec.ts > File versioning fields > should remove managed files after a bulk permanent delete
+file-versioning/int.spec.ts > File versioning fields > should require parent read access for current and archived file bytes
+file-versioning/int.spec.ts > File versioning fields > should require read access before revealing missing historical files
+file-versioning/int.spec.ts > File versioning fields > should require readVersions access before revealing missing historical files
+file-versioning/int.spec.ts > File versioning fields > should require version read access for an archived file
+file-versioning/int.spec.ts > File versioning fields > should reset a saved crop to the retained original without copying its bytes
+file-versioning/int.spec.ts > File versioning fields > should restore a saved converted output without replaying its transformation
+file-versioning/int.spec.ts > File versioning fields > should restore saved original and output bytes without changing the selected version
+file-versioning/int.spec.ts > File versioning fields > should retain PDFs and videos without duplicating their source object
+file-versioning/int.spec.ts > File versioning fields > should retain a historical file when the current file is removed
+file-versioning/int.spec.ts > File versioning fields > should retain a legacy file referenced by another document
+file-versioning/int.spec.ts > File versioning fields > should retain a removed variant in history without restoring it to the current file
+file-versioning/int.spec.ts > File versioning fields > should retain a server-staged upload as the saved original
+file-versioning/int.spec.ts > File versioning fields > should retain an untouched server upload as one original and default object
+file-versioning/int.spec.ts > File versioning fields > should retain trusted original data in a version snapshot
+file-versioning/int.spec.ts > File versioning fields > should retain unlimited versions until a permanent delete removes their files
+file-versioning/int.spec.ts > File versioning fields > should return 404 without reading unrelated history for an unmatched public filename
+file-versioning/int.spec.ts > File versioning fields > should return not found for a file missing from a version that has an unsafe storage key
+file-versioning/int.spec.ts > File versioning fields > should reuse the original main file when resetting a crop and moving the focal point
+file-versioning/int.spec.ts > File versioning fields > should roll back an archived revision when a later hook rejects replacement
+file-versioning/int.spec.ts > File versioning fields > should serve a historical file when another entry in its version has an unsafe storage key
+file-versioning/int.spec.ts > File versioning fields > should serve the latest draft file with request transformers false
+file-versioning/int.spec.ts > File versioning fields > should serve the latest draft file with request transformers true
+file-versioning/int.spec.ts > File versioning fields > should serve the retained original without running a request-time transform
+file-versioning/int.spec.ts > File versioning fields > should still serve a beta local document whose original is named -original
+file-versioning/int.spec.ts > File versioning fields > should synthesize each legacy version from its own saved file fields
+file-versioning/int.spec.ts > File versioning fields > should use a previously cropped stored file as the best available original
+file-versioning/rename.int.spec.ts > File rename > should enforce update access through all three rename APIs
+file-versioning/rename.int.spec.ts > File rename > should expose the same rename behavior through Local, REST, and GraphQL
+file-versioning/rename.int.spec.ts > File rename > should honor draft selection in REST and GraphQL rename
+file-versioning/rename.int.spec.ts > File rename > should keep local sources readable during rename and remove them after success
+file-versioning/rename.int.spec.ts > File rename > should keep the requested name on the main file when renaming a local crop
+file-versioning/rename.int.spec.ts > File rename > should keep the requested name on the main file when renaming a local crop made on update
+file-versioning/rename.int.spec.ts > File rename > should leave the published upload unchanged when renaming a draft
+file-versioning/rename.int.spec.ts > File rename > should preserve an earlier name when first renaming a legacy upload
+file-versioning/rename.int.spec.ts > File rename > should preserve every locale when renaming a draft
+file-versioning/rename.int.spec.ts > File rename > should preserve every locale when renaming a published upload
+file-versioning/rename.int.spec.ts > File rename > should reject unsafe names, extension changes, and destination collisions
+file-versioning/rename.int.spec.ts > File rename > should reject with 400 when the main file is renamed to the name of its own original
+file-versioning/rename.int.spec.ts > File rename > should rename a beta upload whose original has the -original suffix
+file-versioning/rename.int.spec.ts > File rename > should rename a folder-qualified legacy file and preserve its historical URL
+file-versioning/rename.int.spec.ts > File rename > should rename an upload whose own name contains -original
+file-versioning/rename.int.spec.ts > File rename > should rename an upload whose own name ends with -original
+file-versioning/rename.int.spec.ts > File rename > should rename current files while retaining earlier version bytes
+file-versioning/rename.int.spec.ts > File rename > should rename every transformed representation without changing bytes
+file-versioning/rename.int.spec.ts > File rename > should retain local sources and remove new copies when the rename commit fails
+file-versioning/rename.int.spec.ts > File rename > should roll back staged copies when a later representation collides
+file-versioning/transformState.int.spec.ts > File transform state > should apply Sharp's adjustments to an old document without an original when the admin crop selects the whole image
+file-versioning/transformState.int.spec.ts > File transform state > should apply transform state to every document in a bulk update
+file-versioning/transformState.int.spec.ts > File transform state > should check and apply a saved crop on a create from a URL, after the file is read
+file-versioning/transformState.int.spec.ts > File transform state > should check and apply an admin crop on a create from a URL, after the file is read
+file-versioning/transformState.int.spec.ts > File transform state > should clear transform state when restoring a version saved before it existed
+file-versioning/transformState.int.spec.ts > File transform state > should crop the main file, and crop from the original when the saved crop changes
+file-versioning/transformState.int.spec.ts > File transform state > should cut image sizes again around a focal point that an update saves
+file-versioning/transformState.int.spec.ts > File transform state > should cut image sizes around the saved focal point
+file-versioning/transformState.int.spec.ts > File transform state > should give beforeChange hooks the final cropped dimensions
+file-versioning/transformState.int.spec.ts > File transform state > should keep the cropped file and drop the crop when duplicating
+file-versioning/transformState.int.spec.ts > File transform state > should keep the published transform state until a draft is published
+file-versioning/transformState.int.spec.ts > File transform state > should keep the saved crop when another claimed key rebuilds the file
+file-versioning/transformState.int.spec.ts > File transform state > should keep the saved crop when only the focal point changes
+file-versioning/transformState.int.spec.ts > File transform state > should make image sizes from the original again when the saved crop changes
+file-versioning/transformState.int.spec.ts > File transform state > should not apply claimed keys again when duplicating
+file-versioning/transformState.int.spec.ts > File transform state > should plan a rebuild with the fields of the original, not of the converted main file
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop outside the original and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop outside the version original on a draft restore, which skips field validation
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop with non-integer pixels and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop with zero size and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a custom key that is not JSON and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a custom key that is not a finite number and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a focal point above 100 and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a nested non-finite custom value and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a value of the wrong type and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject an admin crop larger than the image and give both sizes
+file-versioning/transformState.int.spec.ts > File transform state > should restore the crop that belongs to the restored version
+file-versioning/transformState.int.spec.ts > File transform state > should return transform state, with custom keys, as JSON through GraphQL
+file-versioning/transformState.int.spec.ts > File transform state > should save an admin crop 1 pixel narrower than the image as the saved crop
+file-versioning/transformState.int.spec.ts > File transform state > should save an admin crop and focal point sent in the query string
+file-versioning/transformState.int.spec.ts > File transform state > should serve the original again when the saved crop is removed

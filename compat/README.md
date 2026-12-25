@@ -12,6 +12,7 @@ bun compat/run.ts try --area web-and-rest --add    # add the tests that pass to 
 bun compat/run.ts compare collections-rest         # side by side: answers, stored rows and tables
 bun compat/run.ts mixed collections-rest           # both take turns on one database
 bun compat/run.ts config                           # compare the finished config of every test app
+bun compat/run.ts random collections-rest          # random requests to both, on one database
 bun compat/run.ts pass                             # what CI runs
 ```
 
@@ -30,11 +31,13 @@ Every integration test in Payload starts through one helper, `test/__helpers/int
 - Some tests change a plain value of the config, such as `jobs.deleteJobOnComplete`. Those listed in `overlay/server.ts` are sent to `POST /__test/config`.
 - The reset between tests calls `POST /__test/reset`, then runs the suite's seed through the stand-in.
 
+Suites run in parallel, each group with a database of its own. The suites that empty the same storage buckets run one after the other.
+
 An app is named after its config file: `test/fields/config.ts` is `fields`, `test/auth/config.foo.ts` is `auth/config.foo`. A suite whose app is not ported is reported as not run.
 
 A test counts as passed only if it called Cargohold. Tests that pass without a call, such as unit tests of a Payload function, are shown as untouched and cannot be in a pass list. It counts as failed if Cargohold answered "is not implemented yet" to any call during the test, because some tests expect just any error.
 
-A test cannot pass through the stand-in when it replaces a hook, a function or the database adapter while it runs, because that happens in JavaScript. `unreachable/` lists those tests with the error they give, and the untouched ones. They need an adapted version, a Rust test or an exclusion.
+A test cannot pass through the stand-in when it replaces a hook, a function or the database adapter while it runs, because that happens in JavaScript. `unreachable/` lists those tests with the error they give, and the untouched ones. They need an adapted version, a Rust test or an exclusion. `mixed` skips them, because some do not undo their change when they fail.
 
 ## Files
 
@@ -53,3 +56,12 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 ## Side by side
 
 `compare` runs each test once on each side, with a database of its own, and records every call, answer, table and stored row. IDs, tokens and times of the run may differ. IDs still have to point to the same document, and a time that is not from today has to be equal. The order of keys in an object is not compared.
+
+## Random requests
+
+`random` starts both servers on one database, lets Payload store random documents in every collection of the app and then sends the same random reads to both: lists, counts and single documents with conditions, sorting, pages, depth and selected fields, some of them with damaged query strings. Status and body have to be equal.
+
+- **Report:** each kind of difference once, with the shortest request that still shows it. Payload is asked again before a difference counts.
+- **Repeat:** `--seed` with the number from the report sends the same requests again.
+- **Not compared:** requests that Payload answers with status 500. Cargohold only has to answer them.
+- **Left out so far:** collections with login or uploads, writes and GraphQL.

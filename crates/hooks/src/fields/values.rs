@@ -14,7 +14,10 @@ pub(super) fn float(text: &str) -> Value {
 
 fn to_number(value: Value) -> Value {
     match value {
-        Value::String(text) => float(&text),
+        Value::String(text) => match float(&text) {
+            Value::Null => "NaN".into(),
+            number => number,
+        },
         value => value,
     }
 }

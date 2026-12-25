@@ -15,3 +15,7 @@ workspace = true
 async-trait.workspace = true
 cargohold-contracts.workspace = true
 http.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
+tokio.workspace = true

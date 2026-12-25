@@ -1,0 +1,2 @@
+admin-root/int.spec.ts > Admin (Root) Tests > local API example
+admin-root/int.spec.ts > Admin (Root) Tests > rest API example

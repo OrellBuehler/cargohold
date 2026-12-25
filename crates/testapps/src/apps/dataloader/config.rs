@@ -1,6 +1,6 @@
 use cargohold::{
-    Collection, Config, Error, FieldHookArgs, FieldHookOutput, Labels, Result, TypescriptConfig,
-    relationship, rich_text, text,
+    Collection, Config, DocumentExt, FieldHookArgs, Labels, TypescriptConfig, Value, relationship,
+    rich_text, text,
 };
 
 fn posts() -> Collection {
@@ -10,11 +10,8 @@ fn posts() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: dataloader/config.ts:33
-//
-// ({ req: { user } }) => user?.id
-fn owner_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("dataloader/config.ts:33"))
+fn owner_before_change(args: FieldHookArgs) -> Option<Value> {
+    args.req.user.as_ref()?.id().map(Value::from)
 }
 
 // Not ported yet: rich_text: editor (lexicalEditor), dataloader/config.ts:51

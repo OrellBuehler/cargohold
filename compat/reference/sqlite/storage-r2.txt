@@ -1,0 +1,38 @@
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should delete the stored file with its document
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should reject a range past the end of the file
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should return 404 when the file is not found
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should serve an upload with its stored content type and response headers
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should serve image variants stored next to the upload
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should serve only the requested byte range
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should store and serve uploads under the collection prefix
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > client uploads > should send a file in parts, report progress per part and complete the upload
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > client uploads > should stop at a rejected part without completing the upload
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should delete the stored file with its document
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should reject a range past the end of the file
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should return 404 when the file is not found
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should serve an upload with its stored content type and response headers
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should serve image variants stored next to the upload
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should serve only the requested byte range
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should store and serve uploads under the collection prefix
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should abort the upload and remove its markers when the session is cancelled
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should ask for every part again when R2 rejects a recorded part
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should ask for segments again once the isolate holds 64 MiB of them
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should complete with a segment sent again after its response was lost
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should drop a segment body that stops arriving
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should finish a completion retried after R2 completed the multipart upload
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should not let an unexpired segment URL change the stored file
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should not reserve memory for a segment whose body has not started
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should only return missing segments after an interruption
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a segment URL that was changed
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a segment whose size differs from the plan
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a signature with characters outside base64url
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse an expired segment URL
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should reject completion while a part is missing
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should remove a marker left behind once the segment URLs expire
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should remove the object when a session is cancelled after R2 completed its upload
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should replace the file of an existing document
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should resume a browser upload without resending confirmed segments
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should return a file reference that a normal create request can claim
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should send segments to the R2 endpoint and remove their markers on completion
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should upload a file in segments and create the document on completion

@@ -1,0 +1,34 @@
+# Test timed out in 90000ms.
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should drop a segment body that stops arriving
+
+# completeMultipartUpload: We encountered an internal error. Please try again. (10001)
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should finish a completion retried after R2 completed the multipart upload
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should remove the object when a session is cancelled after R2 completed its upload
+
+# expected 200 to be 403 // Object.is equality
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse an expired segment URL
+
+# expected 200 to be 503 // Object.is equality
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should ask for segments again once the isolate holds 64 MiB of them
+
+# expected [ Array(1) ] to have a length of +0 but got 1
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should remove a marker left behind once the segment URLs expire
+
+# expected [] to deeply equal [ { key: StringMatching{…}, …(1) } ]
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > client uploads > should send a file in parts, report progress per part and complete the upload
+
+# expected [] to have a length of 1 but got +0
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should abort the upload and remove its markers when the session is cancelled
+
+# expected [] to have a length of 3 but got +0
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should send segments to the R2 endpoint and remove their markers on completion
+
+# expected null not to be null
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should delete the stored file with its document
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should delete the stored file with its document
+
+# expected undefined to be 'video/mp4' // Object.is equality
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should upload a file in segments and create the document on completion
+
+# uploadPart: The specified multipart upload does not exist. (10024)
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should ask for every part again when R2 rejects a recorded part

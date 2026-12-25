@@ -1,0 +1,20 @@
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should exclude descendants after a restricted save without exposing hidden IDs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should leave unreadable descendants unchanged during an editor refresh
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should break a stored loop when the parent is cleared
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should publish a parent when a child draft points back at it
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should reject a parent that closes a loop through another locale
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should reject saving a document that is already part of a stored loop
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should save a draft whose new parent is still published under it
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should stop building breadcrumbs when an ancestor loop is reached
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > overrides > should allow custom breadcrumb and parent slugs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > overrides > should allow overriding breadcrumbs field
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > overrides > should allow overriding parent field
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > scheduled publish > should allow scheduled publish on a collection with a nested-docs breadcrumbs field
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate three levels of breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate two levels of breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should return breadcrumbs as an array of objects
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should update child doc breadcrumb without affecting any other data
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should update more than 10 (default limit) breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should preserve published version of child when parent is saved and child has unpublished draft
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should update breadcrumbs for both published and draft versions when parent changes
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should update breadcrumbs for draft-only children when parent is saved

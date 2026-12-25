@@ -1,7 +1,9 @@
+mod globals;
 mod latest;
 mod save;
 mod status;
 
+pub use globals::Globals;
 pub use latest::{has_drafts, latest_version};
 pub use save::{SaveVersion, save_version};
 pub use status::{

@@ -1,0 +1,52 @@
+# Cannot read properties of undefined (reading 'exportDoc')
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should preserve submitted fields named like authentication values on download
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should keep export preview options separate from same-named form fields
+
+# Cannot read properties of undefined (reading 'importDoc')
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should keep import preview options separate from same-named form fields
+
+# expected 'should be ignored' to not be truthy
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should skip disabled fields during import
+
+# expected 0 to be greater than or equal to 2
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before once per batch when multiple batches occur
+
+# expected [] to have a length of 1 but got +0
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.after with correct args after write
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before for JSON exports with nested docs
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before via streaming download
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before with correct args and apply its return value to CSV output
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.after with per-batch ImportResult
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.before for JSON imports
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.before with correct args and apply its return value to DB write
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should pass originalData (raw pre-transform rows) to import.hooks.after
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should pass originalData as raw parsed JSON (before field hooks) to import hooks
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should not let a submitted id make the download path look like a saved document
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the after hook on the download path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the after hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the before hook on the download path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the before hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc to the after hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc with an id to the before hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the after hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the after hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the before hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the before hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should not let a submitted id make the export preview path look like a saved document
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should pass exportDoc carrying the submitted form values, without an id, on the export preview path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should pass importDoc carrying the submitted form values, without an id, on the import preview path
+
+# expected [] to have a length of 2 but got +0
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.before once per batch
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass the same exportDoc to every batch
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass the same importDoc to every batch
+
+# it never calls Cargohold, so it says nothing about it
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > custom export collection should only have its target collection slug
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > custom import collection should only have its target collection slug
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > should exclude collections with custom export collections from base exports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > should exclude collections with custom import collections from base imports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > should exclude disabled default columns from the export field selection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should apply format and disableSave options to custom export collection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should apply per-collection overrideCollection to create custom export collection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > i18n scoping > should only merge plugin translations for supportedLanguages

@@ -1,6 +1,6 @@
 use cargohold::{
     AfterChangeArgs, AfterDeleteArgs, BeforeChangeArgs, Collection, Document, Error, FieldHookArgs,
-    FieldHookOutput, ReadHookArgs, Result, point,
+    ReadHookArgs, Result, Value, point,
 };
 
 pub fn transform_hooks() -> Collection {
@@ -32,134 +32,71 @@ pub fn transform_hooks() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:26
-//
-// ({ value }) => validateFieldTransformAction('beforeValidate', value)
-fn transform_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:26",
-    ))
+fn transform_before_validate(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:27
-//
-// ({ value }) => validateFieldTransformAction('beforeChange', value)
-fn transform_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:27",
-    ))
+fn checked(args: FieldHookArgs) -> Result<Option<Value>> {
+    match args.value {
+        None | Some(Value::Null | Value::Array(_)) => Ok(args.value),
+        Some(_) => Err(Error::internal(
+            "Field transformAction should convert value to array [x, y] and not { coordinates: [x, y] }",
+        )
+        .with_name("Error")),
+    }
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:28
-//
-// ({ value }) => validateFieldTransformAction('afterChange', value)
-fn transform_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:28",
-    ))
+fn transform_before_change(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:29
-//
-// ({ value }) => validateFieldTransformAction('afterRead', value)
-fn transform_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:29",
-    ))
+fn transform_after_change(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:37
-//
-// ({ value }) => validateFieldTransformAction('beforeValidate', value)
-fn localized_transform_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:37",
-    ))
+fn transform_after_read(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:38
-//
-// ({ value }) => validateFieldTransformAction('beforeChange', value)
-fn localized_transform_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:38",
-    ))
+fn localized_transform_before_validate(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:39
-//
-// ({ value }) => validateFieldTransformAction('afterChange', value)
-fn localized_transform_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:39",
-    ))
+fn localized_transform_before_change(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:40
-//
-// ({ value }) => validateFieldTransformAction('afterRead', value)
-fn localized_transform_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:40",
-    ))
+fn localized_transform_after_change(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:45
-//
-// (operation) => operation.doc
-fn transforms_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:45",
-    ))
+fn localized_transform_after_read(args: FieldHookArgs) -> Result<Option<Value>> {
+    checked(args)
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:47
-//
-// (operation) => {
-//   operation.data.beforeChange = !operation.data.location?.coordinates
-//   return operation.data
-// }
-fn transforms_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:47",
-    ))
+fn transforms_before_read(args: ReadHookArgs) -> Document {
+    args.doc
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:53
-//
-// (operation) => {
-//   const { doc } = operation
-//   doc.afterReadHook = !doc.location?.coordinates
-//   return doc
-// }
-fn transforms_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:53",
-    ))
+fn transforms_before_change(args: BeforeChangeArgs) -> Document {
+    without_coordinates(args.data, "beforeChange")
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:60
-//
-// (operation) => {
-//   const { doc } = operation
-//   doc.afterChangeHook = !doc.location?.coordinates
-//   return doc
-// }
-fn transforms_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:60",
-    ))
+fn without_coordinates(mut doc: Document, name: &str) -> Document {
+    let location = doc.get("location").and_then(Value::as_object);
+    let is_missing = location.is_none_or(|location| !location.contains_key("coordinates"));
+    doc.insert(name.into(), is_missing.into());
+    doc
 }
 
-// Not ported yet: hooks/collections/Transform/index.ts:67
-//
-// (operation) => {
-//   const { doc } = operation
-//   operation.doc.afterDeleteHook = !doc.location?.coordinates
-//   return doc
-// }
-fn transforms_after_delete(_: AfterDeleteArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Transform/index.ts:67",
-    ))
+fn transforms_after_read(args: ReadHookArgs) -> Document {
+    without_coordinates(args.doc, "afterReadHook")
+}
+
+fn transforms_after_change(args: AfterChangeArgs) -> Document {
+    without_coordinates(args.doc, "afterChangeHook")
+}
+
+fn transforms_after_delete(args: AfterDeleteArgs) -> Document {
+    without_coordinates(args.doc, "afterDeleteHook")
 }

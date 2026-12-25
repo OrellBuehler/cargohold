@@ -93,15 +93,29 @@ export const portedApps = async () => {
   return new Set<string>(await $`${binary} --list`.json())
 }
 
+const usesSharedBuckets = (suite: string) =>
+  ['plugin-cloud-storage', 'plugin-import-export'].includes(suite) || suite.startsWith('storage-')
+
+const groupOf = (file: string) => (usesSharedBuckets(suiteOf(file)) ? 'storage' : suiteOf(file))
+
 export const split = async (files: string[], jobs: number) => {
   const timings = await readTimings()
-  const suites = Map.groupBy(files, suiteOf)
+  const groups = Map.groupBy(files, groupOf)
+  const costs = new Map(
+    [...groups].map(([group, members]) => [
+      group,
+      [...new Set(members.map(suiteOf))].reduce(
+        (sum, suite) =>
+          sum + (timings[suite] ?? 10 * members.filter((file) => suiteOf(file) === suite).length),
+        0,
+      ),
+    ]),
+  )
   const parts = Array.from({ length: jobs }, () => ({ files: [] as string[], seconds: 0 }))
-  const cost = (suite: string) => timings[suite] ?? 10 * suites.get(suite)!.length
-  for (const suite of [...suites.keys()].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
+  for (const [group, cost] of [...costs].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
     const part = parts.reduce((least, next) => (next.seconds < least.seconds ? next : least))
-    part.files.push(...suites.get(suite)!)
-    part.seconds += cost(suite)
+    part.files.push(...groups.get(group)!)
+    part.seconds += cost
   }
   return parts.map((part) => part.files)
 }
@@ -135,6 +149,7 @@ export const runSuites = async ({
   files,
   jobs,
   retry = 0,
+  skip = [],
   target,
   transcript = false,
 }: {
@@ -142,6 +157,7 @@ export const runSuites = async ({
   files: string[]
   jobs: number
   retry?: number
+  skip?: string[]
   target: Target
   transcript?: boolean
 }): Promise<Results> => {
@@ -174,6 +190,9 @@ export const runSuites = async ({
   await rm(folder, { force: true, recursive: true })
   await mkdir(folder, { recursive: true })
 
+  const skipFile = path.join(folder, 'skip.txt')
+  await writeFile(skipFile, skip.join('\n'))
+
   const parts = (await split(selected, jobs)).filter((part) => part.length)
   await Promise.all(
     parts.map(async (part, index) => {
@@ -203,6 +222,7 @@ export const runSuites = async ({
             ...(await createDatabase(database, name, folder)),
             CARGOHOLD_RESULTS: output,
             CARGOHOLD_RETRY: String(retry),
+            CARGOHOLD_SKIP: skipFile,
             CARGOHOLD_TARGET: target,
             CARGOHOLD_TOUCHED: target === 'payload' ? '' : touchedFile,
             CARGOHOLD_TRANSCRIPT: transcript ? transcriptFile : '',
