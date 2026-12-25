@@ -161,6 +161,7 @@ dependencies = [
  "cargohold-auth",
  "cargohold-contracts",
  "cargohold-db-postgres",
+ "cargohold-graphql",
  "cargohold-hooks",
  "cargohold-http",
  "cargohold-js",
@@ -277,6 +278,21 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-graphql"
 version = "0.0.0"
+dependencies = [
+ "cargohold-app",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-hooks",
+ "cargohold-http",
+ "cargohold-query",
+ "http",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "cargohold-hooks"
@@ -2277,7 +2293,19 @@ dependencies = [
  "mio",
  "pin-project-lite",
  "socket2",
+ "tokio-macros",
  "windows-link 0.101.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

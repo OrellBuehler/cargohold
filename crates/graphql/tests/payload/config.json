@@ -1,0 +1,42 @@
+{
+  "secret": "secret",
+  "telemetry": false,
+  "db": { "defaultIDType": "number" },
+  "localization": { "locales": ["en", "de"], "defaultLocale": "en" },
+  "collections": [
+    {
+      "slug": "posts",
+      "versions": { "drafts": true },
+      "fields": [
+        { "name": "title", "type": "text", "required": true },
+        { "name": "count", "type": "number" },
+        { "name": "published", "type": "checkbox" },
+        { "name": "day", "type": "date" },
+        { "name": "mail", "type": "email" },
+        { "name": "place", "type": "point" },
+        { "name": "tag", "type": "select", "options": ["red", "dark-blue"], "hasMany": true },
+        { "name": "author", "type": "relationship", "relationTo": "people" },
+        { "name": "source", "type": "relationship", "relationTo": ["people", "posts"] },
+        { "name": "meta", "type": "group", "fields": [{ "name": "note", "type": "text" }] },
+        { "name": "rows", "type": "array", "fields": [{ "name": "label", "type": "text", "required": true }] },
+        {
+          "name": "layout",
+          "type": "blocks",
+          "blocks": [
+            { "slug": "quote", "fields": [{ "name": "text", "type": "text" }, { "name": "size", "type": "number" }] },
+            { "slug": "image", "fields": [{ "name": "text", "type": "json" }, { "name": "alt", "type": "text" }] }
+          ]
+        },
+        { "name": "data", "type": "json" }
+      ]
+    },
+    {
+      "slug": "people",
+      "fields": [
+        { "name": "name", "type": "text" },
+        { "name": "posts", "type": "join", "collection": "posts", "on": "author" }
+      ]
+    }
+  ],
+  "globals": [{ "slug": "menu", "fields": [{ "name": "label", "type": "text", "localized": true }] }]
+}

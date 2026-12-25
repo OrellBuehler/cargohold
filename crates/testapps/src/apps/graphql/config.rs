@@ -1,6 +1,6 @@
 use cargohold::{
     Collection, Config, FieldHookArgs, Global, GlobalVersions, GraphqlConfig, GraphqlField,
-    GraphqlGlobal, TypescriptConfig, Value, array, blocks,
+    GraphqlGlobal, GraphqlRuleArgs, GraphqlRuleError, TypescriptConfig, Value, array, blocks,
     js::{Js, Prop},
     relationship, text,
 };
@@ -43,6 +43,19 @@ fn virtual_fields() -> Collection {
         .versions(false)
 }
 
+fn no_introspection(args: GraphqlRuleArgs) -> Vec<GraphqlRuleError> {
+    let message =
+        "GraphQL introspection is not allowed, but the query contained __schema or __type";
+    args.fields
+        .iter()
+        .filter(|field| ["__schema", "__type"].contains(&field.name.as_str()))
+        .map(|field| GraphqlRuleError {
+            message: message.into(),
+            position: Some(field.position),
+        })
+        .collect()
+}
+
 fn hidden_global() -> Global {
     Global::new("hidden-global")
         .read_access(|_| true)
@@ -79,7 +92,6 @@ fn home() -> Global {
         .versions(GlobalVersions::new().drafts(true))
 }
 
-// Not ported yet: graphQL.validationRules, graphql/config.ts:132
 pub fn config(config: Config) -> Config {
     config
         .collection(collections::hidden_fields())
@@ -89,6 +101,10 @@ pub fn config(config: Config) -> Config {
         .global(hidden_global())
         .global(all_hidden_global())
         .global(home())
-        .graphql(GraphqlConfig::new().max_complexity(800))
+        .graphql(
+            GraphqlConfig::new()
+                .max_complexity(800)
+                .validation_rules(no_introspection),
+        )
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }
