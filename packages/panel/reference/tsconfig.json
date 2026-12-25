@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "jsx": "react-jsx"
+  },
+  "exclude": [],
+  "include": ["../../packages/**/*", "../../test/**/*"]
+}
