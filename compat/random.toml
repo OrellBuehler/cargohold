@@ -96,6 +96,41 @@ request = '^point exists'
 
 [[on_purpose]]
 area = "postgres"
+reason = "A condition on a field that several block types have asks all of them, Payload asks only the first"
+request = '^\S+ of several blocks '
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Conditions inside JSON take any value"
+request = '^(json|richText)\.nope '
+difference = '^status: Payload 400, Cargohold 200 '
+
+[[on_purpose]]
+area = "postgres"
+reason = "`in` and `not_in` work with a single `true` or `false`"
+request = '\[(not_)?in\](\[\d*\])?=(true|false)(&|$)'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
+request = '^select=(false)?$'
+difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold '
+
+[[on_purpose]]
+area = "postgres"
+reason = "An empty page with `limit=0` says so"
+difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
+
+[[on_purpose]]
+area = "postgres"
+reason = "The `_` in the name of a list is no placeholder for any character"
+request = '\[\S*related_sections\S*\]\['
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
 reason = "Sorting by a field inside an array, a block or a has-many field gives full pages"
 request = '^sort \S+ many$'
 

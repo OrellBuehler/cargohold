@@ -232,7 +232,8 @@ const conditions = (
   const name = random.chance(0.03) ? `${at}.nope` : at
   const operator = random.chance(0.02) ? 'nope' : random.pick(operators)
   const key = `${prefix}[${name}][${operator}]`
-  const shape = `${field.type}${name === at ? '' : '.nope'} ${operator}`
+  const isShared = leaves.filter((leaf) => leaf.path === at).length > 1
+  const shape = `${field.type}${name === at ? '' : '.nope'}${isShared ? ' of several blocks' : ''} ${operator}`
   if (operator === 'exists') {
     return [pair(key, random.pick(['true', 'false', ...odd]), shape)]
   }
