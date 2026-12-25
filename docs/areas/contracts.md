@@ -5,14 +5,14 @@ Writes the seven shared interfaces as Rust types with stub implementations, so t
 | | |
 | --- | --- |
 | Stage | 0 |
-| Owns | `crates/contracts`<br>`Cargo.toml`, `rust-toolchain.toml` and the workspace lint settings |
+| Owns | `crates/contracts`<br>`Cargo.toml`, `rust-toolchain.toml` and the workspace lint settings<br>`crates/testapps`, except the folders of the suites |
 | Starts after | Nothing, it can start now |
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations), [6. Panel data](../contracts.md#6-panel-data), [7. Server under test](../contracts.md#7-server-under-test) |
 | Needed by | [First slice](first-slice.md), [Panel, browser side](panel-browser.md) |
 
 ## Work, in this order
 
-1. Set up the workspace: `members = ["crates/*"]`, shared versions in `[workspace.dependencies]`, `unsafe_code = "forbid"`, a pinned stable toolchain.
+1. Keep the workspace small: shared versions in `[workspace.dependencies]`, `unsafe_code = "forbid"`, a pinned stable toolchain, one crate for each part of the system.
 2. Write the seven contracts in the order of [contracts.md](../contracts.md), one pull request each.
 3. Give every trait a stub that returns a clear "not implemented" error, so that dependent crates compile and can test against it.
 4. Add an in-memory storage stub that the hooks, operations and panel areas can use before Postgres is ready.

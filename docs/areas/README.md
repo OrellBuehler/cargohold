@@ -15,7 +15,7 @@ The work is split into 22 areas. Each has one owner at a time and its own folder
 | 2 Core | [Read path](read-path.md) | `crates/query`, `crates/ops-read` | First slice |
 | 2 Core | [Postgres](postgres.md) | `crates/sql`, `crates/db-postgres` | First slice |
 | 2 Core | [Login and access](login-and-access.md) | `crates/auth` | First slice |
-| 3 Breadth | [Versions and globals](versions-and-globals.md) | `crates/versions`, `crates/hierarchy` | Write path, Read path |
+| 3 Breadth | [Versions and globals](versions-and-globals.md) | `crates/versions` | Write path, Read path |
 | 3 Breadth | [GraphQL](graphql.md) | `crates/graphql` | Read path |
 | 3 Breadth | [Files](files.md) | `crates/files`, `crates/images` | Write path |
 | 3 Breadth | [Jobs and services](jobs-and-services.md) | `crates/services` | Write path |
@@ -29,9 +29,9 @@ The work is split into 22 areas. Each has one owner at a time and its own folder
 
 ## Rules
 
-1. **Stay in your folders.** An area edits only what it owns, its own page here, `compat/pass/<area>.txt` and the test apps of its suites.
+1. **Stay in your folders.** An area edits only what it owns, its own page here, `compat/pass/<area>.txt` and the test apps of its suites in `crates/testapps`.
 2. **Contracts change on their own.** A contract change is a small pull request that merges before the work that needs it.
-3. **Dependencies come on their own.** A new dependency is a small pull request with its version in `[workspace.dependencies]`. It has to pass the memory and supply chain checks.
+3. **Dependencies come on their own.** A new dependency is a small pull request with its version in `[workspace.dependencies]`. It has to pass the memory and supply chain checks. If it contains `unsafe`, the same pull request lists it with a reason.
 4. **Pass lists only grow.** Add each test that passes. Take one out only when the test itself was wrong, and say why.
 5. **Do not wait.** Until a neighbour is ready, work against the stub from the contracts.
 6. **Merge often.** Keep pull requests small, start them from the latest `main` and merge when CI is green. Main always builds.
@@ -40,4 +40,4 @@ The work is split into 22 areas. Each has one owner at a time and its own folder
 
 ## Crates
 
-`crates/cargohold` is the library that apps depend on. It brings the other crates together. Folders are named `crates/<name>`, the packages `cargohold-<name>`.
+`crates/cargohold` is the library that apps depend on. It brings the other crates together. Folders are named `crates/<name>`, the packages `cargohold-<name>`. A new crate is fine when an area needs one, as long as its page lists it.

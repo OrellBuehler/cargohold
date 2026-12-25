@@ -19,8 +19,8 @@ Payload's MIT licence allows reuse of its code and tests if its copyright notice
 | Path | Content | Owner |
 | --- | --- | --- |
 | `compat/` | Harness, stand-in package, runners | [Test harness and CI](areas/test-harness.md) |
-| `compat/apps/<suite>/` | The suite's config, ported to Rust | The area that owns the suite |
-| `compat/pass/<area>.txt` | The tests this area passes | That area |
+| `crates/testapps`, one folder for each suite | The suite's config, ported to Rust | The area that owns the suite |
+| `compat/pass/<area>.txt` | The tests this area passes. `<area>` is the file name of the area's page | That area |
 
 ## Checks on every pull request
 

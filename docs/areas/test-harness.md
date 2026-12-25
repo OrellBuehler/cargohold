@@ -5,7 +5,7 @@ Runs Payload's own tests against real Payload and against Cargohold, and runs ev
 | | |
 | --- | --- |
 | Stage | 0 |
-| Owns | `compat/`, except the folders in `compat/apps/` and the files in `compat/pass/`<br>`.github/`<br>`deny.toml` |
+| Owns | `compat/`, except the files in `compat/pass/`<br>`.github/`<br>`deny.toml` |
 | Starts after | Nothing, it can start now |
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [7. Server under test](../contracts.md#7-server-under-test) |
 | Needed by | [First slice](first-slice.md) |
@@ -31,7 +31,7 @@ Runs Payload's own tests against real Payload and against Cargohold, and runs ev
 - The test database needs the PostGIS extension. Suites with point fields fail without it.
 - Tests that replace hooks while running cannot cross into Rust. List them as adapted or excluded, with the reason.
 - Payload's tests run on Node through Vitest, also after an install with Bun.
-- Do not commit Payload's code. Files derived from it, such as ported test configs, keep its copyright notice in `compat/apps/NOTICE`.
+- Do not commit Payload's code. Files derived from it, such as ported test configs, keep its copyright notice in `crates/testapps/NOTICE`.
 
 ## Read in Payload
 
