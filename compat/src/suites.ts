@@ -85,7 +85,7 @@ const configOf = async (file: string) => {
   return config && path.join(path.dirname(file), config)
 }
 
-const portedApps = async () => {
+export const portedApps = async () => {
   const binary = process.env.CARGOHOLD_TESTAPP
   if (!binary) {
     throw new Error('CARGOHOLD_TESTAPP has to be the path of the cargohold-testapp program')
@@ -119,7 +119,7 @@ const idOf = ({ test, testPath }: { test: string; testPath: string }) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const environment = {
+export const environment = {
   AWS_ACCESS_KEY_ID: 'localstack',
   AWS_ENDPOINT_URL: 'http://127.0.0.1:4566',
   AWS_REGION: 'us-east-1',

@@ -21,12 +21,6 @@ fn config() -> Config {
     Config::new("secret", Memory).collection(Collection::new("users").auth(true))
 }
 
-fn with_access(mut collection: Collection) -> Collection {
-    let access = std::mem::take(&mut collection.access);
-    collection.access = cargohold_auth::collection_access(&collection.slug, access);
-    collection
-}
-
 fn plain(slug: &str) -> Collection {
     Collection::new(slug)
         .authorship(false)
@@ -99,7 +93,7 @@ fn fields_inherit_from_their_parent() {
 
 #[test]
 fn nothing_allowed_is_an_empty_answer() {
-    let locked = with_access(plain("locked").field(text("title")));
+    let locked = plain("locked").field(text("title"));
     run(config().collection(locked), async |cms| {
         let args = DocumentPermission::new("locked");
         let permissions = cms.document_permissions(args.clone()).await.unwrap();
@@ -134,6 +128,8 @@ fn shared_blocks_are_checked_once() {
                 "fields": {
                     "title": true,
                     "private": { "create": true, "update": true, "validate": true },
+                    "id": true,
+                    "blockName": true,
                 },
             });
             for parent in ["first", "second"] {
@@ -235,12 +231,10 @@ fn equal_queries_run_once() {
 #[test]
 fn base_access_comes_first() {
     let own = |_: AccessArgs| field("status").equals("published");
-    let posts = with_access(
-        plain("posts")
-            .create_access(|_: AccessArgs| true)
-            .read_access(own)
-            .field(text("status")),
-    );
+    let posts = plain("posts")
+        .create_access(|_: AccessArgs| true)
+        .read_access(own)
+        .field(text("status"));
     let mut config = config().collection(posts);
     let base = &mut config.settings.base_access.collections;
     *base = std::mem::take(base)
@@ -310,7 +304,7 @@ fn globals_have_permissions() {
     run(config().global(settings), async |cms| {
         let args = GlobalPermission::new("settings").data(document! { "title": "a" });
         let permissions = cms.global_permissions(args.user(user())).await.unwrap();
-        let title = json!({ "read": true, "validate": true });
+        let title = json!({ "read": true });
         let permissions = serde_json::to_value(permissions).unwrap();
         assert_eq!(permissions["read"], true);
         assert_eq!(permissions["fields"]["title"], title);

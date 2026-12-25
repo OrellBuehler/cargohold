@@ -1,5 +1,7 @@
 use cargohold_contracts::Labels;
 
+use crate::inflect::{is_plural, plural, singular};
+
 pub fn to_words(text: &str) -> String {
     let words: Vec<_> = text
         .split(|character: char| character.is_whitespace() || character == '-')
@@ -32,34 +34,6 @@ pub fn format_labels(slug: &str) -> Labels {
     }
 }
 
-fn is_plural(word: &str) -> bool {
-    word.ends_with('s') && !["ss", "us", "is"].iter().any(|end| word.ends_with(end))
-}
-
-fn singular(word: &str) -> String {
-    if let Some(stem) = word.strip_suffix("ies") {
-        return format!("{stem}y");
-    }
-    for end in ["sses", "shes", "ches", "xes"] {
-        if word.ends_with(end) {
-            return word[..word.len() - 2].into();
-        }
-    }
-    word.strip_suffix('s').unwrap_or(word).into()
-}
-
-fn plural(word: &str) -> String {
-    if let Some(stem) = word.strip_suffix('y')
-        && !stem.ends_with(['a', 'e', 'i', 'o', 'u'])
-    {
-        return format!("{stem}ies");
-    }
-    if ["s", "sh", "ch", "x"].iter().any(|end| word.ends_with(end)) {
-        return format!("{word}es");
-    }
-    format!("{word}s")
-}
-
 #[cfg(test)]
 mod tests {
     use cargohold_contracts::json;
@@ -76,6 +50,7 @@ mod tests {
             ("categories", "Category", "Categories"),
             ("LargeDocuments", "Large Document", "Large Documents"),
             ("media-box", "Media Box", "Media Boxes"),
+            ("media", "Media", "Media"),
         ] {
             assert_eq!(
                 json!(format_labels(slug)),
