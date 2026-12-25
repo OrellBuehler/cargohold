@@ -5,6 +5,8 @@ use cargohold_contracts::{
 };
 use http::{Method, StatusCode, header::CONTENT_TYPE};
 
+use crate::multipart::read_form;
+
 pub(crate) const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 pub(crate) fn content_type(headers: &http::HeaderMap) -> &str {
@@ -22,7 +24,7 @@ pub async fn read_data(req: &Req) -> Result<Req> {
     }
     let content_type = content_type(&req.headers);
     if content_type.contains("multipart/") {
-        return Err(Error::not_implemented("multipart form data"));
+        return Ok(with_locales(&read_multipart(req).await?));
     }
     if content_type != "application/json" {
         return Ok(req.clone());
@@ -38,6 +40,47 @@ pub async fn read_data(req: &Req) -> Result<Req> {
     };
     Ok(with_locales(
         &req.with(|parts| parts.data = Some(Arc::new(data))),
+    ))
+}
+
+async fn read_multipart(req: &Req) -> Result<Req> {
+    let body = req.body.take();
+    if matches!(body, Body::Empty) {
+        return Ok(req.clone());
+    }
+    let content_type = req
+        .headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    let form = read_form(&req.cms.config, content_type, body).await?;
+    let file = match form.files.get("file").map(Vec::as_slice) {
+        Some([file]) => Some(Arc::new(file.clone())),
+        _ => None,
+    };
+    if let (None, Some(instructions)) = (&file, form.file) {
+        read_instructions(req, &instructions)?;
+    }
+    let data = form
+        .payload
+        .map(|payload| serde_json::from_str(&payload))
+        .transpose()?;
+    Ok(req.with(|parts| {
+        parts.data = data.map(Arc::new);
+        parts.file = file;
+        parts.files = Arc::new(form.files);
+    }))
+}
+
+fn read_instructions(req: &Req, instructions: &str) -> Result<()> {
+    let error = |message| Error::api(message, StatusCode::BAD_REQUEST);
+    serde_json::from_str::<Value>(instructions).map_err(|_| error("A file name is required."))?;
+    let slug = req.route_params.get("collection").and_then(Value::as_str);
+    slug.and_then(|slug| req.cms.config.collection(slug))
+        .filter(|collection| collection.upload.is_enabled())
+        .ok_or_else(|| error("Invalid upload collection."))?;
+    Err(Error::not_implemented(
+        "a file uploaded straight to storage",
     ))
 }
 

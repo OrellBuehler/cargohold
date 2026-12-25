@@ -38,8 +38,15 @@ impl ReadOperations for Echo {
 
 #[async_trait]
 impl WriteOperations for Echo {
-    async fn create(&self, _: Req, args: Create) -> Result<Document> {
-        Ok(echo(args))
+    async fn create(&self, req: Req, args: Create) -> Result<Document> {
+        let mut doc = echo(args);
+        let files = req.files.values().map(Vec::len).sum::<usize>();
+        doc.insert("files".into(), files.into());
+        doc.insert(
+            "file".into(),
+            req.file.as_ref().map(|file| file.name.as_str()).into(),
+        );
+        Ok(doc)
     }
 
     async fn duplicate(&self, _: Req, args: Duplicate) -> Result<Document> {
@@ -349,6 +356,52 @@ fn locales_and_language_follow_the_request() {
                 expected,
                 "{query} {language}"
             );
+        }
+    });
+}
+
+#[test]
+fn forms_carry_data_and_files() {
+    run(async {
+        let cms = cms(|settings| {
+            settings
+                .body_parser
+                .insert("limits".into(), json!({ "fileSize": 9 }));
+        })
+        .await;
+        let form = async |parts: &[(&str, &str)]| {
+            let mut body = String::new();
+            for (name, value) in parts {
+                body += &format!(
+                    "--b\r\nContent-Disposition: form-data; name={name}\r\n\r\n{value}\r\n"
+                );
+            }
+            let request = Request::post("/api/posts")
+                .header("content-type", "multipart/form-data; boundary=b")
+                .body((body + "--b--").into());
+            send(&cms, request.unwrap()).await
+        };
+        let data = ("_payload", r#"{"title":"a"}"#);
+        let file = ("file; filename=a.txt", "text");
+
+        let (status, answer) = form(&[data, file, ("other; filename=b.txt", "text")]).await;
+        assert_eq!(status, StatusCode::CREATED);
+        has(
+            &answer["doc"],
+            json!({ "data": { "title": "a" }, "file": "a.txt", "files": 2 }),
+        );
+        let (_, answer) = form(&[data, file, file]).await;
+        has(&answer["doc"], json!({ "file": null, "files": 2 }));
+
+        let (status, answer) = form(&[("file; filename=a", "too much text")]).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(
+            answer["errors"][0],
+            json!({ "name": "APIError", "data": { "size": 9 }, "message": "File size limit has been reached" })
+        );
+        for value in ["nonsense", r#"{"filename":"a"}"#] {
+            let (status, _) = form(&[("file", value)]).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
         }
     });
 }
