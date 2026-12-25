@@ -27,6 +27,7 @@ Everything is available at the root, except storage. `Find` is the operation, `d
 - **Requests.** `Req` is a cheap handle too. `req.with(|parts| ...)` makes a changed request. The context, the response headers and the data loader stay shared. `cms.request(options)` builds the request of a Local API call. Locale and user of a nested call never leak into the outer request, which they do in Payload.
 - **Transactions.** `req.transaction(|req| async move { ... })` starts a transaction, or joins the one of the request. Only the call that started it commits or rolls back.
 - **Operations.** `cms.operations` holds one trait object for each area. A trait method without an implementation answers "not implemented" with status 501, so an area can add its methods one by one.
+- **Jobs.** `tasks.run`, `tasks.inline` and `tasks.job()` stand in for Payload's `tasks`, `inlineTask` and the job that changes while a workflow runs. A failed `Error::job_cancelled(...)` cancels the job for good. Schedule hooks get the default hook in their arguments, as in Payload.
 - **JSON.** Every type serializes to Payload's names. In the finished config a function is `{"$function": true}`, an adapter `{"$adapter": "name"}`. Secrets are left out. A `Config` can be read back from such JSON. Its functions and adapters are placeholders that answer "not implemented".
 
 ## The memory database
