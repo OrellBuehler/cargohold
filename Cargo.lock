@@ -285,6 +285,7 @@ dependencies = [
 name = "cargohold-files"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "bytes",
  "cargohold",
  "cargohold-auth",
@@ -293,6 +294,7 @@ dependencies = [
  "cargohold-query",
  "cargohold-versions",
  "futures-core",
+ "getrandom 0.4.4",
  "http",
  "http-body-util",
  "hyper",
