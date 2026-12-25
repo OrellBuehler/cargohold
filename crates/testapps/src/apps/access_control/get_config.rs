@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use cargohold::{
     Access, AccessArgs, AdminAccessArgs, BeforeDeleteArgs, Document, DocumentExt, FieldAccessArgs,
-    FindGlobal, LocalApi, Req, Result, User, Value, Where, field,
+    FindGlobal, Id, LocalApi, Req, Result, User, Value, Where, field,
 };
 
 pub fn public_readability_access(args: FieldAccessArgs) -> bool {
@@ -90,8 +90,8 @@ pub fn hidden_access_count_read_access(args: AccessArgs) -> Access {
 
 pub fn inherited_read_versions_read_access(args: AccessArgs) -> Access {
     match args.id {
-        Some(_) => Access::Deny,
-        None => field("secret").equals("allowed").into(),
+        Some(id) if id != Id::Number(0) => Access::Deny,
+        _ => field("secret").equals("allowed").into(),
     }
 }
 
@@ -147,8 +147,8 @@ pub fn self_referential_read_access(args: AccessArgs) -> Access {
 
 pub fn inherited_read_versions_global_read_access(args: AccessArgs) -> Access {
     match args.id {
-        Some(_) => Access::Deny,
-        None => field("visible").equals(true).into(),
+        Some(id) if id != Id::Number(0) => Access::Deny,
+        _ => field("visible").equals(true).into(),
     }
 }
 
