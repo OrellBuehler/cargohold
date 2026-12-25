@@ -250,15 +250,23 @@ async fn row_ids_keep_every_row() {
     assert!(error.contains("\"public.notes\" references"), "{error}");
     run(
         &cms,
-        "drop table notes; create index own on pages_items (label)",
+        "drop table notes;
+         create function own() returns trigger language plpgsql as 'begin return new; end;'",
     )
     .await;
-    let error = migrated(config()).await.unwrap_err().to_string();
-    assert!(
-        error.contains("custom triggers, grants, or indexes"),
-        "{error}"
-    );
-    run(&cms, "drop index own").await;
+    for (own, drop) in [
+        ("create index own on pages_items (label)", "drop index own"),
+        (
+            "create trigger own after insert on pages_items for each row execute function own()",
+            "drop trigger own on pages_items",
+        ),
+    ] {
+        run(&cms, own).await;
+        let error = migrated(config()).await.unwrap_err().to_string();
+        let problem = "custom triggers, grants, or indexes";
+        assert!(error.contains(problem), "{error}");
+        run(&cms, drop).await;
+    }
 
     let cms = migrated(config()).await.unwrap();
     assert_is_page(&find(&cms, "pages", 1).await);
@@ -333,6 +341,7 @@ async fn row_ids_become_uuids() {
 fn media(db: Postgres) -> Config {
     Config::new("secret", db).collection(
         Collection::new("media")
+            .db_name("me\"dia")
             .authorship(false)
             .versions(true)
             .upload(Upload::default().variants([ImageSize::new("bigCard")])),
@@ -389,8 +398,8 @@ async fn sizes_become_variants_and_back() {
     assert!(json!(sizes).to_string().contains("sizes_big_card_filename"));
     run(
         &cms,
-        "insert into media (id, filename, sizes_big_card_filename) values (1, 'a.png', 'b.png');
-         insert into _media_v (parent_id, version_sizes_big_card_filename) values (1, 'c.png');",
+        "insert into \"me\"\"dia\" (id, filename, sizes_big_card_filename) values (1, 'a.png', 'b.png');
+         insert into \"_me\"\"dia_v\" (parent_id, version_sizes_big_card_filename) values (1, 'c.png');",
     )
     .await;
     let source = create(&directory, media, "sizes-to-variants").await;
@@ -418,7 +427,7 @@ async fn sizes_become_variants_and_back() {
         json!(
             rows(
                 &cms,
-                "select version_variants_big_card_filename as name from _media_v"
+                "select version_variants_big_card_filename as name from \"_me\"\"dia_v\""
             )
             .await
         ),
@@ -429,14 +438,31 @@ async fn sizes_become_variants_and_back() {
     run(&cms, "delete from payload_migrations where batch = -1").await;
     migrate_down(&cms).await.unwrap();
     assert_eq!(names(&cms).await, sizes);
-    run(&cms, "alter table media add column variants_other varchar").await;
-    let error = migrate(&cms, Migrate::default()).await.unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("contains both the \"sizes\" and \"variants\" fields")
-    );
-    assert!(names(&cms).await.len() > sizes.len());
+    for (column, problem) in [
+        (
+            "other",
+            "contains both the \"sizes\" and \"variants\" fields",
+        ),
+        (
+            "big_card_filename",
+            "contains both \"sizes_big_card_filename\" and \"variants_big_card_filename\"",
+        ),
+    ] {
+        let column = format!("variants_{column}");
+        run(
+            &cms,
+            &format!("alter table \"me\"\"dia\" add column {column} varchar"),
+        )
+        .await;
+        let error = migrate(&cms, Migrate::default()).await.unwrap_err();
+        assert!(error.to_string().contains(problem), "{error}");
+        assert!(names(&cms).await.len() > sizes.len());
+        run(
+            &cms,
+            &format!("alter table \"me\"\"dia\" drop column {column}"),
+        )
+        .await;
+    }
     fs::remove_dir_all(directory).unwrap();
 }
 
@@ -457,6 +483,12 @@ fn drafts(db: Postgres) -> Config {
                 .versions(CollectionVersions::default().drafts(per_language()))
                 .field(text("title"))
                 .field(text("summary").localized()),
+        )
+        .collection(
+            Collection::new("tags")
+                .authorship(false)
+                .versions(false)
+                .field(text("title").localized()),
         )
         .global(
             Global::new("site")

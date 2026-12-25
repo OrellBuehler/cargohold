@@ -5,19 +5,20 @@ Changes the tables of an existing database, with migrations or directly in devel
 | | |
 | --- | --- |
 | Stage | 2 |
-| Owns | `crates/migrate`<br>`crates/db-postgres/src/schema.rs`. The rest of that crate belongs to [Postgres](postgres.md) |
+| Owns | `crates/migrate` |
 | Starts after | [Postgres](postgres.md), step 1: the wanted tables, `Schema` in `crates/sql/src/schema.rs` |
 | Contracts | [3. Storage](../contracts.md#3-storage) |
 | Needed by | [App definition](app-definition.md) for the command `migrate`, [SQLite](sqlite.md), [Port tool](port-tool.md) |
 
 ## State
 
-Steps 1 to 3 are written in `crates/migrate`:
+All steps are written in `crates/migrate`, for Postgres:
 
 - `Snapshot::of` writes the wanted tables in drizzle-kit's snapshot format, `Snapshot::from_json` reads the files of an existing app (versions 5 to 7). `changes` compares two snapshots, `sql` writes the statements.
 - `create` writes `<time>_<name>.json` (the snapshot), `<time>_<name>.rs` with the functions `up` and `down`, and `mod.rs` with the list of all migrations. The app passes that list on with `.migrations(migrations::all())`.
 - `migrate`, `migrate_down`, `migrate_refresh`, `migrate_reset`, `migrate_fresh` and `migrate_status` take a `Cms`. They keep their rows in `payload_migrations` like Payload, so an existing database knows which of its migrations ran.
 - `push` reads the tables of the database, compares them with the wanted ones and changes them. It runs when an app starts with `Start::Development`.
+- `create` with `file` writes one of Payload's predefined migrations: `row-ids`, `sizes-to-variants`, `localize-status`, `relationships-v2-v3` and `blocks-as-json`, by that name or as `@payloadcms/db-postgres/<name>`. The migration then calls `req.predefined_migration(...)`. `relationships-v2-v3` is plain SQL.
 
 Checks against drizzle-kit, after `bun compat/run.ts services`:
 
@@ -26,6 +27,8 @@ bun crates/migrate/check/run.ts changes 3000    # random changes between two sna
 bun crates/migrate/check/run.ts configs         # the same from the tables of Payload's test configs
 bun crates/migrate/check/run.ts push 200        # random changes to a real database
 bun crates/migrate/check/run.ts push-configs    # the same from the tables of Payload's test configs, 5 minutes
+bun crates/migrate/check/run.ts row-ids         # the plans for row IDs, against Payload's
+bun crates/migrate/check/run.ts version-3       # brings the database of Payload's own version 3 app up to date
 bun crates/migrate/check/run.ts fixture         # writes the cases of cargo test -p cargohold-migrate
 ```
 
@@ -49,6 +52,20 @@ Where a question is needed and there is no terminal, nothing is changed and the 
 | Rolls back until it meets a migration without a file | Looks for all files first |
 | Names in SQL are not escaped | Escaped |
 
+Predefined migrations:
+
+| Payload | Cargohold |
+| --- | --- |
+| `--file` takes any TypeScript file or package | Only the names above. An unknown name is an error |
+| `localize-status` writes no snapshot, so the next migration contains its changes again | Writes one |
+| `localize-status` drops the status of documents without a table for languages, and all of them become drafts | Creates the table and keeps the status, also for documents without versions |
+| `localize-status` fails for globals that have a table for languages, and for tables that do not exist yet | Handles both |
+| `relationships-v2-v3` reads the newest snapshot when it runs, so on a new database it does nothing once later migrations exist | The SQL is fixed when the file is created |
+| `relationships-v2-v3` finds paths with `LIKE` and can delete rows of other blocks | Compares the whole path |
+| `relationships-v2-v3` leaves out the new indexes and writes no snapshot | Writes both. `row-ids` has to run first |
+| `blocks-as-json` keeps the documents in a temporary folder between two runs, and turns on the option in the config file | Runs in one go. Set `.blocks_as_json(true)` by hand |
+| `blocks-as-json` leaves the relation rows of the old blocks behind | Deletes them |
+
 Roles, and policies that do not belong to a table, are ignored.
 
 ## Work, in this order
@@ -68,7 +85,7 @@ Roles, and policies that do not belong to a table, are ignored.
 | `migrations-cli` | 0 | 0 |
 | `drizzle-kit-runtime` | 0 | 0 |
 
-Both suites hold only a config. The tests of migrations are in `database`, `localization` and `sizes-to-variants`, whose areas keep the rest of those suites.
+Both suites hold only an app without tests. `drizzle-kit-runtime` is for a script that checks how Next.js bundles drizzle-kit. The tests of migrations are in the suites `database`, `localization` and `sizes-to-variants`, whose areas keep the rest of those. They run TypeScript files or call the JavaScript migrations, so they never reach Cargohold. `compat/pass/migrations.txt` lists each of them with the Rust test that covers it.
 
 ## Watch out
 
