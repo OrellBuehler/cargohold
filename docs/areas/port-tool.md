@@ -22,7 +22,7 @@ Three of Payload's templates are ported next to them, in `templates/blank`, `tem
 
 The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 745 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 16 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks. One hook writes a random id, and one writes the HTTP method, which Rust also has when no HTTP request came in.
 
-The migrations of Payload's templates and test suites are converted too, and every SQL statement in them comes out the same as the original sends it. What is left are the five of `examples` that fill in example content with the Local API, and two steps that call functions of Payload's own migrations.
+The migrations of Payload's templates and test suites are converted too, and every SQL statement in them comes out the same as the original sends it. The functions of Payload's own migrations become the steps that Cargohold has for them. What is left are the five of `examples` that fill in example content with the Local API. The migration of `with-postgres` was run and rolled back on a real database.
 
 ## Work, in this order
 
