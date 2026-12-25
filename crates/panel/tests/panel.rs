@@ -1,10 +1,13 @@
 use std::{env, fs};
 
+use async_trait::async_trait;
 use cargohold::{
     AccessArgs, Auth, Body, Cms, Collection, CollectionAdmin, ConditionArgs, Config, Create,
-    DocumentExt, Element, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id,
-    LocalApi, Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value,
-    array, document, handle, json, select, slug, start, text,
+    DocumentExt, EditorAdmin, EditorComponents, EditorFeature, EditorPanel, Element,
+    FallbackLocale, Field, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id, LocalApi,
+    Localization, Memory, Panel, PanelFiles, Result, RichTextEditor, SanitizedConfig, UpdateById,
+    ValidateArgs, Validity, Value, array, document, handle, json, rich_text, select, slug, start,
+    text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -362,5 +365,129 @@ fn an_option_can_have_a_drawing_as_label() {
         let label = &kind["options"][0]["label"];
         assert_eq!(label["$component"], "svg");
         assert_eq!(label["props"]["id"], "ship");
+    });
+}
+
+struct Notes;
+
+#[async_trait]
+impl RichTextEditor for Notes {
+    fn name(&self) -> &str {
+        "lexical"
+    }
+
+    fn components(&self) -> EditorComponents {
+        EditorComponents {
+            cell: "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell".into(),
+            diff: None,
+            field: "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField".into(),
+        }
+    }
+
+    fn sub_fields(&self, _: &SanitizedConfig) -> Vec<(String, Vec<Field>)> {
+        let name = "blocks.lexical_blocks.banner.fields";
+        vec![(
+            name.into(),
+            vec![text("style").default_value("info").into()],
+        )]
+    }
+
+    fn panel(&self) -> Option<EditorPanel> {
+        Some(EditorPanel {
+            admin: EditorAdmin {
+                hide_gutter: true,
+                placeholder: Some("Write".into()),
+                ..EditorAdmin::default()
+            },
+            features: vec![
+                EditorFeature {
+                    key: "indent".into(),
+                    ..EditorFeature::default()
+                },
+                EditorFeature {
+                    key: "blocks".into(),
+                    client: Some("@payloadcms/richtext-lexical/client#BlocksFeatureClient".into()),
+                    imports: [("Icon".into(), "/Icon#Icon".into())].into(),
+                    schemas: Some(vec!["blocks.lexical_blocks.banner.fields".into()]),
+                    ..EditorFeature::default()
+                },
+            ],
+            ..EditorPanel::default()
+        })
+    }
+
+    async fn validate(&self, _: ValidateArgs) -> Result<Validity> {
+        Ok(Validity::Valid)
+    }
+}
+
+#[test]
+fn an_editor_gets_its_features_and_the_state_of_its_blocks() {
+    let posts = posts().field(rich_text("body").editor(Notes));
+    run(vec![posts], async |client| {
+        let client = client.login().await;
+        let banner = json!({ "id": "a1", "blockType": "banner" });
+        let block = json!({ "type": "block", "fields": banner });
+        let quote = json!({ "type": "quote", "children": [block] });
+        let args = json!({
+            "collectionSlug": "posts",
+            "data": { "body": { "root": { "children": [quote] } } },
+            "docPermissions": { "create": true, "fields": true, "read": true, "update": true },
+            "docPreferences": { "fields": { "body": { "collapsed": ["a1"] } } },
+            "operation": "update",
+            "schemaPath": "posts",
+        });
+        let answer = client.call("form-state", args).await.body;
+        let field = &answer["state"]["body"]["customComponents"]["Field"]["props"]["children"];
+        assert_eq!(
+            field["$component"],
+            "@payloadcms/richtext-lexical/client#RichTextField"
+        );
+        let props = &field["props"];
+        let schema = "posts.body.lexical_internal_feature.blocks.lexical_blocks.banner.fields";
+        assert_eq!(
+            props["admin"],
+            json!({ "hideGutter": true, "placeholder": "Write" })
+        );
+        assert_eq!(
+            props["clientFeatures"],
+            json!({
+                "blocks": {
+                    "clientFeatureProps": { "featureKey": "blocks", "order": 1 },
+                    "clientFeatureProvider": {
+                        "$reference": "@payloadcms/richtext-lexical/client#BlocksFeatureClient",
+                    },
+                },
+                "indent": {},
+            })
+        );
+        assert_eq!(
+            props["featureClientImportMap"],
+            json!({ "blocks.Icon": { "$reference": "/Icon#Icon" } })
+        );
+        assert_eq!(
+            props["featureClientSchemaMap"]["blocks"][schema][0]["name"],
+            "style"
+        );
+        let banner = &props["initialLexicalFormState"]["a1"];
+        assert_eq!(banner["collapsed"], true);
+        assert_eq!(banner["schemaPath"], schema);
+        assert_eq!(banner["formState"]["style"]["value"], "info");
+
+        let args = json!({
+            "collectionSlug": "posts",
+            "data": {},
+            "docPermissions": { "create": true, "fields": true, "read": true, "update": true },
+            "operation": "update",
+            "schemaPath": schema,
+        });
+        let answer = client.call("form-state", args).await.body;
+        assert_eq!(answer["state"]["style"]["value"], "info");
+
+        let args = json!({ "name": "note", "schemaPath": "collection.posts.body" });
+        let answer = client.call("render-field", args).await.body;
+        let props = &answer["Field"]["props"]["children"]["props"];
+        assert_eq!(props["path"], "note");
+        assert_eq!(props["schemaPath"], "posts.body");
     });
 }
