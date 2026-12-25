@@ -128,7 +128,7 @@ Write the body, name the argument and remove the comment. Keep the name of the f
 
 ## Database and migrations
 
-`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options that Cargohold knows. Other databases stay in the report.
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
 
 The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
 

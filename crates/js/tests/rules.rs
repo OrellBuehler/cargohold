@@ -128,7 +128,12 @@ fn logical_operators_give_a_value() {
 fn headers_are_text() {
     let headers = HeaderMap::from_iter([(http::header::ORIGIN, HeaderValue::from_static("a"))]);
     assert!(headers.header("Origin").is("a"));
-    assert_eq!(headers.header("x-missing"), None);
+    let missing = headers.header("x-missing");
+    assert!(missing.is_none() && missing.is_null() && !missing.is_undefined());
+    assert_eq!(
+        (missing.to_json(), missing.to_text()),
+        (Some(json!(null)), "null".into())
+    );
 }
 
 #[test]

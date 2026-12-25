@@ -9,6 +9,7 @@ pub mod log;
 mod next;
 mod number;
 mod object;
+mod or_null;
 mod pattern;
 mod prop;
 mod recode;
@@ -35,6 +36,7 @@ pub use number::{largest, parse_float, parse_int, random, random_uuid, smallest,
 pub use object::{
     add, entries, join_lists, keys, objects_mut, parse_json, stringify, sum_of, values, without,
 };
+pub use or_null::OrNull;
 pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};
 pub use recode::recode;

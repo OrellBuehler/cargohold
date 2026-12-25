@@ -20,7 +20,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `tags.push('a')`, `data.tags.push('a')` | `tags.append("a")`, `data.append_at(&["tags"], "a")` |
 | `[...tags, 'a']` | `join_lists([tags, Some(json!(["a"]))])` |
 | `a + b` when either can be a text | `add(a, b)` |
-| `headers.get('x-tenant')` | `headers.header("x-tenant")` |
+| `headers.get('x-tenant')` | `headers.header("x-tenant")`, which is `null` when it is missing |
 | `tags.map(…)`, `tags.filter(…)`, `tags.some(…)` | `tags.list().map(|items| items.iter().map(…))` and so on |
 | `Object.keys(doc)`, `JSON.stringify(doc)` | `keys(doc)`, `stringify(doc)` |
 | `payload.logger.info('saved')`, `console.log('saved')` | `log::info("saved")` |
@@ -48,7 +48,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `for (const item of data.items) item.seen = true` | `for item in objects_mut(&mut items) { item.assign("seen", true); }` |
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
 | `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
-| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")` |
+| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")`, also `null` when it is missing |
 | `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")` |
