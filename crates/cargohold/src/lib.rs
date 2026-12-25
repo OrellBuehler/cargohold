@@ -14,12 +14,20 @@ pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
 pub use cargohold_panel::PanelFiles;
+pub use cargohold_richtext as richtext;
 pub use cargohold_services::{
     ConsoleEmail, DatabaseKv, JobQueue, RedisKv, ResendEmail, RunnableJobs, SmtpEmail, Step, Tick,
     auto_run, console_email, count_runnable_or_active_jobs, database_kv, redis_kv, resend_email,
     smtp_email, steps,
 };
 pub use cargohold_translations as languages;
+
+pub mod sql {
+    pub use cargohold_db_postgres::{
+        Column, ColumnDefault, ColumnKind, Comparison, ForeignKey, Index, OnDelete, Operand,
+        OperatorHandler, Reference, Schema, Sql, Table, postgres_unaccent,
+    };
+}
 
 #[derive(Clone, Debug)]
 pub enum Start {
@@ -39,7 +47,9 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             "missing secret key. A secret key is needed to secure Cargohold.",
         ));
     }
-    let (config, db) = sanitize(config).await?;
+    let (mut config, db) = sanitize(config).await?;
+    let graphql = cargohold_graphql::endpoints(&config);
+    config.settings.endpoints.splice(0..0, graphql);
     let config = Arc::new(config);
     let db = db.connect(config.clone()).await?;
     let runs_hooks = !matches!(mode, Start::Command);

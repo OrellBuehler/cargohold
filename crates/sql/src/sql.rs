@@ -5,14 +5,20 @@ use crate::schema::{Column, ColumnKind};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sql {
     text: String,
-    binds: Vec<(usize, Option<String>)>,
+    marks: Vec<(usize, Mark)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Mark {
+    Bind(Option<String>),
+    Schema,
 }
 
 impl From<&str> for Sql {
     fn from(text: &str) -> Self {
         Self {
             text: text.into(),
-            binds: Vec::new(),
+            marks: Vec::new(),
         }
     }
 }
@@ -52,10 +58,21 @@ impl Sql {
     }
 
     pub fn name(&mut self, name: &str) -> &mut Self {
-        self.text.push('"');
-        self.text.push_str(&name.replace('"', "\"\""));
-        self.text.push('"');
+        push_name(&mut self.text, name);
         self
+    }
+
+    pub fn table(&mut self, name: &str) -> &mut Self {
+        self.marks.push((self.text.len(), Mark::Schema));
+        self.name(name)
+    }
+
+    pub fn cast(&mut self, kind: &ColumnKind) -> &mut Self {
+        self.push("::");
+        if matches!(kind, ColumnKind::Enum { .. } | ColumnKind::Locale) {
+            self.marks.push((self.text.len(), Mark::Schema));
+        }
+        self.push(&kind.type_name())
     }
 
     pub fn column(&mut self, table: &str, column: &str) -> &mut Self {
@@ -63,19 +80,16 @@ impl Sql {
     }
 
     pub fn bind(&mut self, value: Option<String>) -> &mut Self {
-        self.binds.push((self.text.len(), value));
+        self.marks.push((self.text.len(), Mark::Bind(value)));
         self
     }
 
     pub fn append(&mut self, other: Self) -> &mut Self {
         let offset = self.text.len();
         self.text.push_str(&other.text);
-        self.binds.extend(
-            other
-                .binds
-                .into_iter()
-                .map(|(at, value)| (offset + at, value)),
-        );
+        let marks = other.marks.into_iter();
+        self.marks
+            .extend(marks.map(|(at, mark)| (offset + at, mark)));
         self
     }
 
@@ -100,19 +114,36 @@ impl Sql {
         self.text.is_empty()
     }
 
-    pub fn render(&self) -> (String, Vec<Option<&str>>) {
-        let mut text = String::with_capacity(self.text.len() + 4 * self.binds.len());
+    pub fn render(&self, schema: Option<&str>) -> (String, Vec<Option<&str>>) {
+        let mut text = String::with_capacity(self.text.len() + 4 * self.marks.len());
+        let mut binds = Vec::new();
         let mut start = 0;
-        for (index, (at, _)) in self.binds.iter().enumerate() {
+        for (at, mark) in &self.marks {
             text.push_str(&self.text[start..*at]);
-            text.push('$');
-            text.push_str(&(index + 1).to_string());
             start = *at;
+            match mark {
+                Mark::Bind(value) => {
+                    binds.push(value.as_deref());
+                    text.push('$');
+                    text.push_str(&binds.len().to_string());
+                }
+                Mark::Schema => {
+                    if let Some(schema) = schema {
+                        push_name(&mut text, schema);
+                        text.push('.');
+                    }
+                }
+            }
         }
         text.push_str(&self.text[start..]);
-        let binds = self.binds.iter().map(|(_, value)| value.as_deref());
-        (text, binds.collect())
+        (text, binds)
     }
+}
+
+fn push_name(text: &mut String, name: &str) {
+    text.push('"');
+    text.push_str(&name.replace('"', "\"\""));
+    text.push('"');
 }
 
 pub fn array_literal(items: impl IntoIterator<Item = Option<String>>) -> String {
@@ -181,7 +212,7 @@ mod tests {
             .push(" where ")
             .append(Sql::joined(" and ", [first, second]));
         assert_eq!(
-            sql.render(),
+            sql.render(None),
             (
                 "select \"x\"\"y\" where a = $1 and b = $2 or c".into(),
                 vec![Some("1"), None]

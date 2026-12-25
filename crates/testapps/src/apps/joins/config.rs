@@ -2,8 +2,10 @@ use std::env;
 
 use cargohold::{
     AdminConfig, Collection, CollectionAdmin, CollectionSpecific, Config, FieldAdmin,
-    FieldComponents, Hierarchy, LocaleConfig, Localization, Position, TypescriptConfig, checkbox,
-    document, field, join, postgres, relationship, text,
+    FieldComponents, Hierarchy, LocaleConfig, Localization, Operator, Position, Postgres,
+    TypescriptConfig, checkbox, document, field, join, json, postgres, relationship,
+    sql::{Comparison, Operand, OperatorHandler, Sql, postgres_unaccent},
+    text,
 };
 
 use crate::apps::joins::collections::{
@@ -253,15 +255,70 @@ fn folder_poly2() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: db.extensions, joins/config.ts:98
-// Not ported yet: db.query, joins/config.ts:103
+fn lower(operand: Sql) -> Sql {
+    let mut sql = Sql::from("lower(");
+    sql.append(operand).push(")");
+    sql
+}
+
+fn case_insensitive_custom_field(comparison: &Comparison<'_>) -> (Sql, Operand) {
+    let (column, value) = (comparison.column.clone(), comparison.value.clone());
+    let setting = comparison.field.custom.get("useCaseInsensitiveComparison");
+    if setting == Some(&true.into()) {
+        (lower(column), Operand::Sql(lower(value.sql())))
+    } else {
+        (column, value)
+    }
+}
+
+fn empty_in_availability(comparison: &Comparison<'_>) -> (Sql, Operand) {
+    let is_empty = matches!(&comparison.value, Operand::Value(value) if *value == json!([]));
+    let value = if is_empty && comparison.field.name.as_deref() == Some("availability") {
+        Operand::Value(json!(["available"]))
+    } else {
+        comparison.value.clone()
+    };
+    (comparison.column.clone(), value)
+}
+
+fn system_id_constraint(comparison: &Comparison<'_>) -> (Sql, Operand) {
+    if comparison.field.name.as_deref() == Some("id") {
+        let value = Operand::Value("same-value".into());
+        (Sql::from("'same-value'"), value)
+    } else {
+        (comparison.column.clone(), comparison.value.clone())
+    }
+}
+
+fn database() -> Postgres {
+    let case_insensitive = OperatorHandler::transform(
+        "case-insensitive-custom-field",
+        [Operator::NotEquals],
+        case_insensitive_custom_field,
+    );
+    let empty_in = OperatorHandler::transform(
+        "empty-in-availability",
+        [Operator::In],
+        empty_in_availability,
+    );
+    let url = env::var("POSTGRES_URL")
+        .or_else(|_| env::var("DATABASE_URL"))
+        .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into());
+    postgres(url)
+        .extension("unaccent")
+        .operator_handler(postgres_unaccent())
+        .operator_handler(case_insensitive.field_types(["text"]))
+        .operator_handler(empty_in.field_types(["text"]))
+        .operator_handler(OperatorHandler::transform(
+            "system-id-constraint",
+            [Operator::NotEquals],
+            system_id_constraint,
+        ))
+}
+
 pub fn config(config: Config) -> Config {
     config
-        .db(postgres(
-            env::var("POSTGRES_URL")
-                .or_else(|_| env::var("DATABASE_URL"))
-                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
-        ))
+        .db(database())
         .admin(AdminConfig::new().user("users"))
         .collection(access_join_articles::access_join_articles())
         .collection(access_join_notes::access_join_notes())

@@ -121,8 +121,12 @@ fn file_name(name: Option<&str>) -> String {
 }
 
 fn next(store: &Store, before: Option<Snapshot>, prompt: Option<&dyn Prompt>) -> Result<Created> {
-    let before = before.unwrap_or_default();
+    let is_first = before.is_none();
+    let mut before = before.unwrap_or_default();
     let after = Snapshot::of(&store.schema, &before)?;
+    if is_first {
+        before.schemas.clone_from(&after.schemas);
+    }
     let between = |before, after| {
         let statements = changes(before, after, Mode::Migration, prompt)?;
         Ok::<_, Error>(Code::Script(sql(&statements)))

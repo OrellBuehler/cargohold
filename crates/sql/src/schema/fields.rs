@@ -185,6 +185,7 @@ impl Builder<'_> {
                         name: index,
                         on,
                         unique,
+                        ..Index::default()
                     },
                 );
             }
@@ -290,10 +291,10 @@ impl Builder<'_> {
                     }
                     let collection = self.related(&relation.collections()[0])?;
                     let column = Column {
-                        reference: Some(Reference {
-                            table: self.collection_table(collection)?,
-                            on_delete: OnDelete::SetNull,
-                        }),
+                        reference: Some(Reference::id_of(
+                            self.collection_table(collection)?,
+                            OnDelete::SetNull,
+                        )),
                         not_null: field.required && !level.optional && !condition,
                         ..Column::new(format!("{column_name}_id"), self.related_id(collection))
                     };
@@ -416,7 +417,7 @@ impl Builder<'_> {
         columns.insert("id".into(), self.id_column(&[]).0);
         let indexes = indexed.into_iter().map(|(key, column)| {
             let index = self.fit(&format!("{name}_{column}"), "_idx");
-            (key.into(), Index::on(index, column))
+            (key.into(), Index::new(index, [column]))
         });
         let table = Table {
             indexes: indexes.collect(),
@@ -425,14 +426,11 @@ impl Builder<'_> {
                 ForeignKey {
                     name: self.fit(&format!("{name}_parent"), "_fk"),
                     column: "parent".into(),
-                    reference: Reference {
-                        table: parent.into(),
-                        on_delete: OnDelete::Cascade,
-                    },
+                    reference: Reference::id_of(parent, OnDelete::Cascade),
                 },
             )]),
             columns,
-            name,
+            ..Table::new(name)
         };
         self.track(&table.name, TableUse::Field);
         self.schema.tables.insert(table.name.clone(), table);
@@ -463,7 +461,7 @@ impl Builder<'_> {
         let mut indexes: IndexMap<String, Index> = IndexMap::new();
         for (key, column, suffix) in indexed {
             let index = self.fit(&format!("{name}{suffix}"), "_idx");
-            indexes.insert(key.into(), Index::on(index, column));
+            indexes.insert(key.into(), Index::new(index, [column]));
         }
         if has_row_id && !sub_table.path && !root.versions {
             let on: &[&str] = if sub_table.is_localized {
@@ -473,11 +471,7 @@ impl Builder<'_> {
             };
             indexes.insert(
                 "_parentUUIDIdx".into(),
-                Index {
-                    name: self.fit(&name, "_parent_uuid_idx"),
-                    on: on.iter().map(|&column| column.into()).collect(),
-                    unique: true,
-                },
+                Index::new(self.fit(&name, "_parent_uuid_idx"), on.iter().copied()).unique(),
             );
         }
         if sub_table.is_localized {
@@ -486,24 +480,21 @@ impl Builder<'_> {
                 Column::required("_locale", ColumnKind::Locale),
             );
             let index = self.fit(&format!("{name}_locale"), "_idx");
-            indexes.insert("_localeIdx".into(), Index::on(index, "_locale"));
+            indexes.insert("_localeIdx".into(), Index::new(index, ["_locale"]));
         }
         let (id_column, id) = self.id_column(&[]);
         columns.insert("id".into(), id_column);
         let foreign_key = ForeignKey {
             name: self.fit(&format!("{name}_parent_id"), "_fk"),
             column: "_parentID".into(),
-            reference: Reference {
-                table: sub_table.parent.into(),
-                on_delete: OnDelete::Cascade,
-            },
+            reference: Reference::id_of(sub_table.parent, OnDelete::Cascade),
         };
         let mut draft = Draft {
             table: Table {
-                name: name.clone(),
                 columns,
                 foreign_keys: IndexMap::from([("_parentIDFk".into(), foreign_key)]),
                 indexes,
+                ..Table::new(name.clone())
             },
             locale_columns: IndexMap::new(),
             locale_indexes: IndexMap::new(),

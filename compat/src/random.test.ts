@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { ask, difference, generator, write } from './random.ts'
+import { ask, difference, generator, readConfig, write } from './random.ts'
 
 const collections = [
   {
@@ -28,6 +28,15 @@ test('asks for every field', () => {
   for (const name of ['title', 'shape.size', 'seen']) {
     expect(all).toContain(`[${name}][`)
   }
+})
+
+test('finds the fields of a block given by its name', () => {
+  const field = { blocks: ['quote'], name: 'content', type: 'blocks' }
+  const quote = { fields: [{ name: 'text', type: 'text' }, field], slug: 'quote' }
+  const config = readConfig(JSON.stringify({ blocks: [quote], collections: [{ fields: [field], slug: 'pages' }] }))
+  const { pairs } = Array.from({ length: 50 }, (_, index) => ask(generator(index), config.collections, new Map([['pages', [1]]])))
+    .find(({ pairs }) => pairs.some(({ key }) => key.startsWith('where')))!
+  expect(pairs.map(({ key }) => key).join()).toContain('content.text')
 })
 
 test('names the first difference', () => {

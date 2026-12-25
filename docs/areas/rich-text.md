@@ -32,7 +32,24 @@ Stores, checks, populates and edits rich text in Payload's Lexical format.
 
 - The server half needs only the read and write path, so it can start before the panel is done.
 - The website template depends on this area.
-- Until the editor exists, the test apps use `PlainEditor` in `crates/testapps/src/defaults.rs`. It stores the value unchanged and does not look at its nodes.
+- `default_editor()` in `crates/testapps/src/defaults.rs` is the editor of Payload's `test/buildConfigWithDefaults.ts`. A test app without an editor of its own gets it.
+
+## State
+
+- `lexical()` takes the features of Payload's `lexicalEditor`, all of them. It checks every node type, fills defaults and runs the hooks of features and nodes.
+- Hooks, access rules, defaults and documents inside links, uploads and blocks go through the same walk as all other fields, in `crates/hooks/src/fields/nodes.rs`.
+- `to_html` and `to_plaintext` convert a value, `html_field` adds the HTML as a field.
+- Missing: Markdown, the JSON schema, GraphQL population, the panel's data and live preview.
+
+The files in `crates/richtext/tests/payload` hold the answers of Payload's own code. `bun <name>.ts` in that folder writes them again.
+
+## Differences from Payload
+
+- One `to_html` stands for Payload's two converters, the one that waits for documents and the one that does not.
+- Indent and alignment in HTML can be switched off for all nodes only. Payload takes a list of nodes too, but then switches them off for all nodes as well.
+- A block with `null` for a named tab is accepted. Payload answers with an error 500.
+- After documents are filled in, the hooks for that step run once per node.
+- A check of a field inside a node does not get the ID of the node as document ID.
 
 ## Read in Payload
 

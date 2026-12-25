@@ -12,12 +12,13 @@ import {
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
 import { checkWrongConfigs, compareApps, findConfigs, startPortedApps } from './src/config.ts'
-import { compareRandomRequests } from './src/random.ts'
+import { compareRandomRequests, writeDatabaseAdapter } from './src/random.ts'
 import {
   matches,
   readAreas,
   readExclusions,
   readPassLists,
+  readRandomExclusions,
   readReference,
   readUnreachable,
   suiteOf,
@@ -46,7 +47,7 @@ const usage = `bun compat/run.ts <command>
   reference [suite...]   run Payload's suites against real Payload and compare with compat/reference
   try [suite...]         run Payload's suites against Cargohold and show what fails
   compare [suite...]     run suites on both and compare every answer, row and table
-  config [app...]        compare the finished config of every Payload test app
+  config [app...]        compare the finished config and GraphQL schema of every Payload test app
   mixed [suite...]       run suites on one database, Payload and Cargohold taking turns
   loopback [suite...]    run suites through the stand-in with real Payload behind it
   random [app...]        send the same random requests to both and compare the answers
@@ -224,7 +225,14 @@ const chooseFiles = async () => {
     return selectFiles(suites)
   }
   const { owners } = await readAreas()
-  return (await findFiles()).filter((file) => owners.get(suiteOf(file)) === area)
+  const files = await findFiles()
+  const tested = new Set(files.map(suiteOf))
+  for (const [suite, owner] of owners) {
+    if (owner === area && !tested.has(suite)) {
+      console.log(`not run  ${suite}: Payload has no integration tests for it`)
+    }
+  }
+  return files.filter((file) => owners.get(suiteOf(file)) === area)
 }
 
 const tryOut = async (target: Target = 'cargohold') => {
@@ -354,21 +362,32 @@ const loopback = async () => {
 
 const random = async () => {
   await prepare()
+  await writeDatabaseAdapter(database)
   const ported = await portedApps()
   const problems: string[] = []
   await report(`## Random requests to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
-  for (const app of suites.length ? suites : ported) {
+  const exclusions = await readRandomExclusions()
+  const queue = suites.length ? [...suites] : [...ported].sort()
+  const check = async (app: string) => {
     if (!ported.has(app)) {
-      await report(`- not run, ${app}: it is not ported to Rust yet`)
-      continue
+      return report(`- not run, ${app}: it is not ported to Rust yet`)
     }
-    const { accepted, differences, documents, requests } = await compareRandomRequests({
+    if (exclusions.has(app)) {
+      return report(`- not run, ${app}: ${exclusions.get(app)}`)
+    }
+    const result = await compareRandomRequests({
       app,
       database,
       seconds: Number(options.seconds),
       seed: Number(options.seed),
     })
-    await report(`- ${app}: ${requests} requests on ${documents} documents, ${accepted} answered with 200 by Payload, ${differences.length} kinds of difference`)
+    if (!result) {
+      return report(`- not run, ${app}: all its collections have logins or uploads`)
+    }
+    const { accepted, differences, documents, loggedIn, requests, unanswered } = result
+    await report(
+      `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${accepted} answered with 200 by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
+    )
     problems.push(
       ...differences
         .slice(0, 50)
@@ -378,6 +397,13 @@ const random = async () => {
       problems.push(`${app}: ${differences.length - 50} rarer kinds of difference are not shown`)
     }
   }
+  await Promise.all(
+    Array.from({ length: jobs }, async () => {
+      for (let app = queue.shift(); app; app = queue.shift()) {
+        await check(app).catch((error) => problems.push(`${app}: ${error.message}`))
+      }
+    }),
+  )
   await finish(problems)
 }
 
@@ -453,7 +479,7 @@ const config = async () => {
     problems.push(`${app} does not start: ${error}`)
   }
   const same = [...differences.values()].filter((lines) => !lines.length).length
-  await report(`${same} of ${differences.size} test apps have the finished config of Payload`)
+  await report(`${same} of ${differences.size} test apps have the finished config and GraphQL schema of Payload`)
   await finish(problems)
 }
 

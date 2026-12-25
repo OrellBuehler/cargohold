@@ -7,18 +7,45 @@ use cargohold::{
         Create, CreateMigration, CreatedMigration, DbContext, FindGlobal, FindOne, Migrate,
         Migration, PredefinedMigration, UpdateGlobal,
     },
-    document, field, json, migrate, migrate_down, postgres, relationship, sanitize, start_with,
-    text,
+    document, field, json, migrate, migrate_down, relationship, sanitize, start_with, text,
 };
 use cargohold_migrate::{Mode, Snapshot, changes, sql};
 use cargohold_sql::{Dialect, Options, Schema};
-use cms::{database, directory, nothing, push, rows, run};
+use cms::{database, directory, nothing, postgres, push, rows, run, schema, table};
 
 #[path = "common/cms.rs"]
 mod cms;
 
 async fn command(config: Config) -> Cms {
     start_with(config, Start::Command).await.unwrap()
+}
+
+fn move_to(snapshot: &mut Snapshot, schema: &str) {
+    if schema == "public" {
+        return;
+    }
+    let moved = |key: &str| key.replacen("public.", &format!("{schema}."), 1);
+    snapshot.schemas = [(schema.into(), schema.into())].into();
+    let enums = std::mem::take(&mut snapshot.enums).into_iter();
+    snapshot.enums = enums
+        .map(|(key, mut values)| {
+            values.schema = schema.into();
+            (moved(&key), values)
+        })
+        .collect();
+    let tables = std::mem::take(&mut snapshot.tables).into_iter();
+    snapshot.tables = tables
+        .map(|(key, mut table)| {
+            table.schema = schema.into();
+            for column in table.columns.values_mut() {
+                column.type_schema = column.type_schema.take().map(|_| schema.into());
+            }
+            for foreign_key in table.foreign_keys.values_mut() {
+                foreign_key.schema_to = Some(schema.into());
+            }
+            (moved(&key), table)
+        })
+        .collect();
 }
 
 async fn set_up(
@@ -29,9 +56,11 @@ async fn set_up(
 ) -> Cms {
     let (sanitized, _) = sanitize(config(postgres(url))).await.unwrap();
     let schema = Schema::new(&sanitized, Options::new(Dialect::Postgres)).unwrap();
-    let empty = Snapshot::default();
+    let mut empty = Snapshot::default();
     let mut old = Snapshot::of(&schema, &empty).unwrap();
     change(&mut old);
+    move_to(&mut old, cms::schema());
+    move_to(&mut empty, cms::schema());
     fs::create_dir_all(directory).unwrap();
     fs::write(directory.join("0_old.json"), old.to_json().unwrap()).unwrap();
     let cms = command(config(postgres(url))).await;
@@ -203,7 +232,6 @@ fn assert_is_page(doc: &Document) {
     }
 }
 
-#[tokio::test]
 async fn row_ids_keep_every_row() {
     let url = database("row_ids").await;
     let directory = directory("row-ids");
@@ -228,7 +256,11 @@ async fn row_ids_keep_every_row() {
     let old_ids = rows(&cms, "select id, label from pages_items order by id").await;
     let mut broken: Value = serde_json::from_str(&plan).unwrap();
     let indexes = broken["indexStatements"].as_array_mut().unwrap();
-    indexes.push(json!("create unique index broken on pages_items ((1));"));
+    let index = format!(
+        "create unique index broken on {} ((1));",
+        table("pages_items")
+    );
+    indexes.push(json!(index));
     let plan_of_broken = broken.to_string();
     let broken = PredefinedMigration::RowIds {
         plan: plan_of_broken,
@@ -247,7 +279,8 @@ async fn row_ids_keep_every_row() {
     )
     .await;
     let error = migrated(config()).await.unwrap_err().to_string();
-    assert!(error.contains("\"public.notes\" references"), "{error}");
+    let notes = format!("\"{}.notes\" references", schema());
+    assert!(error.contains(&notes), "{error}");
     run(
         &cms,
         "drop table notes;
@@ -292,7 +325,6 @@ async fn row_ids_keep_every_row() {
     fs::remove_dir_all(directory).unwrap();
 }
 
-#[tokio::test]
 async fn row_ids_become_uuids() {
     for (name, id) in [
         ("uuid", cargohold_sql::IdColumn::Uuid),
@@ -311,11 +343,15 @@ async fn row_ids_become_uuids() {
         let mut options = Options::new(Dialect::Postgres);
         options.id = id;
         let schema = Schema::new(&sanitized, options).unwrap();
-        let after = Snapshot::of(&schema, &Snapshot::default()).unwrap();
+        let mut after = Snapshot::of(&schema, &Snapshot::default()).unwrap();
         let mut before = after.clone();
         to_version_3(&mut before);
+        move_to(&mut before, cms::schema());
+        move_to(&mut after, cms::schema());
         let cms = command(config(postgres(&url))).await;
-        let old = changes(&Snapshot::default(), &before, Mode::Migration, None).unwrap();
+        let mut empty = Snapshot::default();
+        move_to(&mut empty, cms::schema());
+        let old = changes(&empty, &before, Mode::Migration, None).unwrap();
         run(&cms, &sql(&old).join("\n")).await;
         run(
             &cms,
@@ -381,7 +417,7 @@ async fn names(cms: &Cms) -> Vec<Document> {
         cms,
         "select c.relname as \"table\", a.attname as name from pg_class c
             join pg_attribute a on a.attrelid = c.oid
-         where c.relnamespace = 'public'::regnamespace
+         where c.relnamespace = current_schema()::regnamespace
             and (c.relname like '%sizes%' or c.relname like '%variants%'
                 or a.attname like '%sizes%' or a.attname like '%variants%')
          order by 1, 2",
@@ -389,7 +425,6 @@ async fn names(cms: &Cms) -> Vec<Document> {
     .await
 }
 
-#[tokio::test]
 async fn sizes_become_variants_and_back() {
     let url = database("sizes").await;
     let directory = directory("sizes");
@@ -527,7 +562,6 @@ fn to_one_status(snapshot: &mut Snapshot) {
     }
 }
 
-#[tokio::test]
 async fn status_becomes_one_per_language() {
     let url = database("status").await;
     let directory = directory("status");
@@ -557,9 +591,13 @@ async fn status_becomes_one_per_language() {
     let source = create(&directory, drafts, "localize-status").await;
     assert!(source.contains("PredefinedMigration::LocalizeStatus"));
     let missing = [
-        r#"ALTER TABLE "_notes_v_locales" ADD COLUMN "version_summary" varchar;"#,
-        r#"ALTER TABLE "notes_locales" ADD COLUMN "summary" varchar;"#,
+        ("_notes_v_locales", "version_summary"),
+        ("notes_locales", "summary"),
     ];
+    let missing = missing.map(|(name, column)| {
+        let table = table(name);
+        format!("ALTER TABLE {table} ADD COLUMN \"{column}\" varchar;")
+    });
     let next = create(&directory, drafts, "").await;
     assert_eq!(raw_strings(&next)[0].trim(), missing.join("\n"));
 
@@ -647,7 +685,6 @@ fn to_version_2(snapshot: &mut Snapshot) {
     relations.columns.insert("locale".into(), locale);
 }
 
-#[tokio::test]
 async fn relationships_of_version_2_move_into_columns() {
     let url = database("relationships").await;
     let directory = directory("relationships");
@@ -717,7 +754,6 @@ fn blocks_everywhere(db: Postgres) -> Config {
         )
 }
 
-#[tokio::test]
 async fn blocks_become_json() {
     let url = database("blocks").await;
     let directory = directory("blocks");
@@ -766,4 +802,38 @@ async fn blocks_become_json() {
     assert_eq!(found.unwrap()["layout"], site["layout"]);
     assert_eq!(push(&cms).await, Vec::<String>::new());
     fs::remove_dir_all(directory).unwrap();
+}
+
+mod in_each_schema {
+    use super::cms::in_each_schema;
+
+    #[tokio::test]
+    async fn row_ids_keep_every_row() {
+        in_each_schema(super::row_ids_keep_every_row).await;
+    }
+
+    #[tokio::test]
+    async fn row_ids_become_uuids() {
+        in_each_schema(super::row_ids_become_uuids).await;
+    }
+
+    #[tokio::test]
+    async fn sizes_become_variants_and_back() {
+        in_each_schema(super::sizes_become_variants_and_back).await;
+    }
+
+    #[tokio::test]
+    async fn status_becomes_one_per_language() {
+        in_each_schema(super::status_becomes_one_per_language).await;
+    }
+
+    #[tokio::test]
+    async fn relationships_of_version_2_move_into_columns() {
+        in_each_schema(super::relationships_of_version_2_move_into_columns).await;
+    }
+
+    #[tokio::test]
+    async fn blocks_become_json() {
+        in_each_schema(super::blocks_become_json).await;
+    }
 }

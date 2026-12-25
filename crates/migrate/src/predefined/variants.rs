@@ -9,7 +9,7 @@ use tracing::info;
 
 use crate::{
     database,
-    snapshot::{Index, Snapshot, Table},
+    snapshot::{Index, Snapshot, Table, key, or_public, schema_name},
     statement::{Name, literal, quote},
 };
 
@@ -340,12 +340,10 @@ pub async fn migrate(
     direction: Direction,
 ) -> Result<()> {
     let plan = plan(config, schema, direction);
-    let mut database = database::read(db, ctx, "public").await?;
+    let place = schema_name(schema);
+    let mut database = database::read(db, ctx, or_public(place)).await?;
     for renames in &plan {
-        if let Some(table) = database
-            .tables
-            .get(&crate::snapshot::key("", &renames.table))
-        {
+        if let Some(table) = database.tables.get(&key(place, &renames.table)) {
             check(
                 renames,
                 table,
@@ -358,7 +356,7 @@ pub async fn migrate(
     if direction == Direction::ToSizes {
         let query = format!(
             "select relname as name from pg_class where relnamespace = {}::regnamespace",
-            literal("public")
+            literal(&quote(or_public(place)))
         );
         let names = db.execute(ctx, Execute::new(query)).await?;
         let names = names.iter().filter_map(|row| row["name"].as_str());
@@ -366,8 +364,7 @@ pub async fn migrate(
     }
     let mut script = Vec::new();
     for mut renames in plan {
-        let key = crate::snapshot::key("", &renames.table);
-        let Some(table) = database.tables.get_mut(&key) else {
+        let Some(table) = database.tables.get_mut(&key(place, &renames.table)) else {
             continue;
         };
         let name = Name::of(table);

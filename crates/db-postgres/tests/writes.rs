@@ -1,8 +1,9 @@
 mod common;
 
 use cargohold::{
-    Cms, Collection, Config, Document, Value, array, date,
-    db::{Create, DbContext, Find, UpdateJobs, UpdateMany},
+    Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
+    Value, array, blocks, date,
+    db::{Create, DbContext, Execute, Find, UpdateJobs, UpdateMany},
     document, json, text,
 };
 use common::{start_app, with_database};
@@ -106,5 +107,45 @@ fn claims_jobs_once_and_appends_to_their_log() {
             assert_eq!(texts(&jobs[0]["log"], "state"), ["failed", "succeeded"]);
             assert!(jobs[0]["processingToken"].is_string());
         }
+    });
+}
+
+#[test]
+fn stores_blocks_as_json() {
+    with_database("blocks_as_json", async |db| {
+        let note = || Block::new("note").field(text("text"));
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(blocks("blocks").block(note()))
+            .field(blocks("translated").block(note()).localized());
+        let config = Config::new("secret", db.blocks_as_json(true))
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .collection(posts);
+        let cms = start_app(config).await.unwrap();
+        let blocks = |text: &str| json!([{ "blockType": "note", "text": text }]);
+        let post = document! { "blocks": blocks("one"), "translated": blocks("text") };
+        let args = cargohold::Create::new("posts", post).override_access(true);
+        let created = cms.create(args).await.unwrap();
+        assert_eq!(created["blocks"][0]["text"], "one");
+        assert_eq!(created["translated"][0]["text"], "text");
+
+        let post = document! { "blocks": blocks("two"), "translated": blocks("texto") };
+        let args = UpdateById::new("posts", created.id().unwrap(), post)
+            .locale("es")
+            .override_access(true);
+        let updated = cms.update_by_id(args).await.unwrap();
+        assert_eq!(updated["blocks"][0]["text"], "two");
+        assert_eq!(updated["translated"][0]["text"], "texto");
+
+        let post = &all(&cms, "posts").await[0];
+        assert_eq!(post["blocks"][0]["text"], "two");
+        assert_eq!(post["translated"]["en"][0]["text"], "text");
+        assert_eq!(post["translated"]["es"][0]["text"], "texto");
+        let tables = "select 1 from pg_tables where tablename like '%blocks%'";
+        let tables = cms
+            .db
+            .execute(&DbContext::default(), Execute::new(tables))
+            .await;
+        assert!(tables.unwrap().is_empty());
     });
 }

@@ -13,7 +13,7 @@ use crate::{
     database,
     diff::{Mode, changes},
     filter::TablesFilter,
-    snapshot::{Column, Snapshot, key},
+    snapshot::{Column, Snapshot, key, or_public, schema_name},
     statement::{ColumnChange, Name, Statement, literal},
 };
 
@@ -33,7 +33,8 @@ pub async fn push(
     if columns.any(|column| column.kind == ColumnKind::Geometry) {
         run(db, ctx, "create extension if not exists postgis").await?;
     }
-    let mut before = database::read(db, ctx, "public").await?;
+    let place = schema_name(schema);
+    let mut before = database::read(db, ctx, or_public(place)).await?;
     before.tables.retain(|_, table| filter.matches(&table.name));
     before.views.retain(|_, view| filter.matches(&view.name));
     let mut after = Snapshot::of(schema, &before)?;
@@ -44,7 +45,7 @@ pub async fn push(
     if is_accepted {
         plan.apply(db, ctx).await?;
         if schema.tables.contains_key("payload_migrations") {
-            mark(db, ctx).await?;
+            mark(db, ctx, &Name::new(place, "payload_migrations")).await?;
         }
     }
     Ok(PushedSchema {
@@ -391,8 +392,8 @@ async fn drop_primary_key(db: &dyn Database, ctx: &DbContext, table: &Name) -> R
     Ok(sql.concat())
 }
 
-async fn mark(db: &dyn Database, ctx: &DbContext) -> Result<()> {
-    let update = "update payload_migrations set updated_at = now() where batch = -1 returning id";
+async fn mark(db: &dyn Database, ctx: &DbContext, table: &Name) -> Result<()> {
+    let update = format!("update {table} set updated_at = now() where batch = -1 returning id");
     if db.execute(ctx, Execute::new(update)).await?.is_empty() {
         let data = document! { "name": "dev", "batch": -1 };
         let args = Create::new("payload-migrations", data).returning(false);
