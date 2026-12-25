@@ -18,6 +18,8 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `{ ...doc, title: 'a' }` | `doc.with("title", "a")` |
 | `context.count = 1` | `context.assign("count", 1)` |
 | `headers.get('x-tenant')` | `headers.header("x-tenant")` |
+| `tags.map(…)`, `tags.filter(…)`, `tags.some(…)` | `tags.list().map(|items| items.iter().map(…))` and so on |
+| `encodeURIComponent(slug)`, `new URLSearchParams({ slug })` | `encode_uri_component(slug)`, `search_params(…)` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
 

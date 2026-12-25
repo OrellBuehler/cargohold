@@ -91,13 +91,12 @@ fn run() -> Result<()> {
             eprintln!("{} could not be read: {error}", config.entry.display());
         }
     }
-    let emitted = Emitter::new(&project, &graph, edited(&target)?).emit();
+    let mut emitted = Emitter::new(&project, &graph, edited(&target)?, &target.base).emit();
     if let Some(folder) = data {
         write_data(&emitted, &folder)?;
     }
-    let summary = summary(&emitted);
-    let written = write_modules(emitted, &target)?;
-    println!("{} files, {summary:#}", written.files);
+    let written = write_modules(&mut emitted, &target)?;
+    println!("{} files, {:#}", written.files, summary(&emitted));
     for item in written.kept {
         println!("kept {item}");
     }

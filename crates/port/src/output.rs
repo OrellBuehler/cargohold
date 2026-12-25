@@ -10,8 +10,10 @@ use crate::{
     Result,
     emit::{Edited, Emitted, Left, group_left},
     merge::{Hashes, hash, merge, read},
+    migrations::write_migrations,
     module::publish,
-    rust::{align, format, write},
+    packages::advice,
+    rust::{align, format, format_wide_lines, write},
 };
 
 const LOCK: &str = "port.lock.json";
@@ -37,16 +39,16 @@ pub struct Written {
     pub kept: Vec<String>,
 }
 
-pub fn write_modules(mut emitted: Emitted, target: &Target) -> Result<Written> {
+pub fn write_modules(emitted: &mut Emitted, target: &Target) -> Result<Written> {
     publish(&mut emitted.modules);
     let temporary =
         std::env::temp_dir().join(format!("cargohold-port-output-{}", std::process::id()));
-    let result = write_all(&emitted, target, &temporary);
+    let result = write_all(emitted, target, &temporary);
     let _ = fs::remove_dir_all(&temporary);
     result
 }
 
-fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Written> {
+fn write_all(emitted: &mut Emitted, target: &Target, temporary: &Path) -> Result<Written> {
     let paths: BTreeSet<&[String]> = emitted
         .modules
         .iter()
@@ -77,12 +79,26 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
     for (name, text) in &files {
         write(&temporary.join(name), text)?;
     }
+    let mut kept = Vec::new();
+    for migrations in emitted.migrations.values() {
+        let folder = migrations.module.join("/");
+        files.remove(&format!("{folder}.rs"));
+        let written = write_migrations(migrations, &target.folder.join(&folder))?;
+        kept.extend(written.kept.iter().map(|file| format!("{folder}/{file}")));
+        emitted.left.extend(written.left);
+    }
     write(&temporary.join("mod.rs"), &root)?;
     format(&temporary.join("mod.rs"))?;
+    let mut has_wide_lines = false;
+    for name in files.keys() {
+        has_wide_lines |= format_wide_lines(&temporary.join(name))?;
+    }
+    if has_wide_lines {
+        format(&temporary.join("mod.rs"))?;
+    }
 
     let lock = read_lock(target)?;
     let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
-    let mut kept = Vec::new();
     for name in files.keys() {
         let text = align(&fs::read_to_string(temporary.join(name))?);
         let path = target.folder.join(name);
@@ -191,7 +207,9 @@ fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> Stri
     }
     top.sort();
     let visibility = if target.is_list { "" } else { "pub " };
-    let mut text = String::from("#![allow(clippy::module_inception, clippy::needless_bool)]\n\n");
+    let mut text = String::from(
+        "#![allow(clippy::collapsible_if, clippy::module_inception, clippy::needless_bool)]\n\n",
+    );
     for name in top {
         text.push_str(&format!("{visibility}mod {name};\n"));
     }
@@ -235,6 +253,10 @@ fn report(emitted: &Emitted) -> String {
         counts.converted_short_functions,
         counts.short_functions,
     );
+    let migrations: usize = emitted.migrations.values().map(|m| m.list.len()).sum();
+    if migrations > 0 {
+        text.push_str(&format!("| Migrations | {migrations} |\n"));
+    }
     text.push_str("\n## Left to do\n\n");
     for (reason, count) in group_left(&emitted.left) {
         text.push_str(&format!("- {count} times: {reason}\n"));
@@ -259,6 +281,21 @@ fn report(emitted: &Emitted) -> String {
             })
             .collect();
         text.extend(lines);
+    }
+    if !emitted.packages.is_empty() {
+        text.push_str("\n## Packages\n\n| Package | What to do | Used in |\n| --- | --- | --- |\n");
+    }
+    for (package, files) in &emitted.packages {
+        let mut names: Vec<String> = files.iter().map(|file| format!("`{file}`")).collect();
+        if names.len() > 4 {
+            let others = names.split_off(3).len();
+            names.push(format!("{others} other files"));
+        }
+        let advice = advice(package);
+        text.push_str(&format!(
+            "| `{package}` | {advice} | {} |\n",
+            names.join(", ")
+        ));
     }
     text
 }

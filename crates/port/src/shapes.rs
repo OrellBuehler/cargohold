@@ -53,6 +53,7 @@ pub enum Kind {
     Components,
     Concurrency,
     Cors,
+    Database,
     DbName,
     DefaultValue,
     Document,
@@ -146,6 +147,8 @@ pub static BEFORE_SCHEDULE: Signature = asynchronous("BeforeScheduleArgs", "Sche
 pub static DASHBOARD: Signature = asynchronous("Req", "Vec<WidgetInstance>");
 pub static FILTER_CONSTRAINTS: Signature =
     asynchronous("FilterConstraintsArgs", "Vec<SelectOption>");
+static GRAPHQL_RULES: Signature =
+    synchronous("GraphqlRuleArgs", "Vec<GraphqlRuleError>", "Vec::new()");
 static POST_PROCESS: Signature = synchronous("PostProcessArgs", "String", "args.compiled_types");
 static TYPES_SCHEMA: Signature = synchronous("TypesSchemaArgs", "Value", "args.json_schema");
 pub static STARTED: Signature = Signature {
@@ -1233,6 +1236,11 @@ static GRAPHQL: Shape = Shape {
         ),
         prop("maxComplexity", "max_complexity", Int),
         prop("schemaOutputFile", "schema_output_file", Kind::Path),
+        prop(
+            "validationRules",
+            "validation_rules",
+            Function(&GRAPHQL_RULES),
+        ),
     ],
 };
 
@@ -1539,6 +1547,26 @@ pub static BLOCK_SHAPE: Shape = Shape {
     props: BLOCK,
 };
 
+pub static POOL: &[Prop] = &[prop("max", "max_connections", Int)];
+
+pub static POSTGRES: &[Prop] = &[
+    prop("allowIDOnCreate", "allow_id_on_create", Bool),
+    prop("blocksAsJSON", "blocks_as_json", Bool),
+    prop(
+        "idType",
+        "id_type",
+        Kind::Enumeration(
+            "IdColumn",
+            &[("serial", "Serial"), ("uuid", "Uuid"), ("uuidv7", "UuidV7")],
+        ),
+    ),
+    prop("localesSuffix", "locales_suffix", Text),
+    prop("push", "push", Bool),
+    prop("relationshipsSuffix", "relationships_suffix", Text),
+    prop("tablesFilter", "tables_filter", List(&Text)),
+    prop("versionsSuffix", "versions_suffix", Text),
+];
+
 pub static CONFIG: &[Prop] = &[
     prop("admin", "admin", Kind::Shape(&ADMIN)),
     prop("auth", "auth", Kind::Struct(&AUTH_SETTINGS)),
@@ -1550,6 +1578,7 @@ pub static CONFIG: &[Prop] = &[
     prop("cors", "cors", Kind::Cors),
     prop("csrf", "csrf", List(&Text)),
     prop("custom", "custom", Document),
+    prop("db", "db", Kind::Database),
     prop("debug", "debug", Bool),
     prop("defaultDepth", "default_depth", Int),
     prop("defaultMaxTextLength", "default_max_text_length", Int),

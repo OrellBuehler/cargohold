@@ -76,20 +76,24 @@ fn content() -> Field {
 fn blocks_field() -> Field {
     blocks("blocks")
         .block(text_block())
-        .before_change(blocks_before_change)
+        .before_change(|args: FieldHookArgs| {
+            if args.value.is_array() {
+                args.value.list().map(|items| {
+                    items
+                        .iter()
+                        .filter(|block| !block.prop("text").is("Remove on server"))
+                        .cloned()
+                        .collect::<Value>()
+                })
+            } else {
+                args.value
+            }
+        })
         .into()
 }
 
 fn text_block() -> Block {
     Block::new("text").field(text("text"))
-}
-
-fn blocks_before_change(args: FieldHookArgs) -> Option<Value> {
-    let mut value = args.value;
-    if let Some(Value::Array(blocks)) = &mut value {
-        blocks.retain(|block| !block.prop("text").is("Remove on server"));
-    }
-    value
 }
 
 fn non_dirty_field_updater() -> Field {
