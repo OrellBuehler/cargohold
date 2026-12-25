@@ -26,4 +26,5 @@ serde_json.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true
+cargohold-app.workspace = true
 tokio.workspace = true
