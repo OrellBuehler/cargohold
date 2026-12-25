@@ -38,6 +38,8 @@ const BUILDERS: &[&str] = &[
 
 const FUNCTIONS: &[&str] = &["json_response", "now_iso"];
 
+const JS_FUNCTIONS: &[&str] = &["encode_uri_component", "search_params"];
+
 const TRAITS: &[(&str, &[&str])] = &[
     ("Assign", &["assign", "with", "with_all"]),
     ("Header", &["header"]),
@@ -54,6 +56,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "is_truthy",
             "is_undefined",
             "length",
+            "list",
             "lower_case",
             "starts_with",
             "string",
@@ -227,6 +230,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             Some('(') if FUNCTIONS.contains(&name) => {
                 library.insert(name);
+            }
+            Some('(') if JS_FUNCTIONS.contains(&name) => {
+                traits.insert(name);
             }
             Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {
                 library.insert(name);

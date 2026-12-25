@@ -10,22 +10,21 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1081 of 1377 |
+| Functions | 1084 of 1377 |
 | Others that are written by hand | 139 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1067 of 1232 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1069 of 1232 |
 
 ## Left to do
 
 - 2 times: has an unknown form
 - 176 times: has no counterpart yet
 - 57 times: is not ported
-- 157 times: needs to be written by hand
+- 154 times: needs to be written by hand
 
 ### a11y/collections/posts
 
 - `body: editor (lexicalEditor)` has no counterpart yet, `a11y/collections/Posts/index.ts:281`
 - `content: editor (lexicalEditor)` has no counterpart yet, `a11y/collections/Posts/index.ts:200`
-- `posts_url` needs to be written by hand because it uses `process`, `a11y/collections/Posts/index.ts:21`
 
 ### a11y/config
 
@@ -219,10 +218,6 @@ Written by `cargohold-port`, do not edit.
 ### file_versioning/config
 
 - `upload.transformers` has no counterpart yet, `file-versioning/config.ts:59`
-
-### form_state/collections/autosave
-
-- `blocks_before_change` needs to be written by hand because it calls `value.filter`, `form-state/collections/Autosave/index.tsx:66`
 
 ### form_state/collections/autosave_reorder_corruption
 
@@ -562,10 +557,6 @@ Written by `cargohold-port`, do not edit.
 - `collection_tenant_update_and_delete_access` needs to be written by hand because it calls `getUserTenantIDs`, `plugin-multi-tenant/collections/MenuItems.ts:46`
 - `content: editor (lexicalEditor)` has no counterpart yet, `plugin-multi-tenant/collections/MenuItems.ts:99`
 
-### plugin_multi_tenant/collections/tenants
-
-- `tenant_access` needs to be written by hand because it calls `(`, `plugin-multi-tenant/collections/Tenants.ts:5`
-
 ### plugin_multi_tenant/config
 
 - `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
@@ -581,7 +572,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_nested_docs/collections/populate_full_title
 
-- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, `plugin-nested-docs/collections/populateFullTitle.ts:16`
+- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which calls `breadcrumbs.reduce`, `plugin-nested-docs/collections/populateFullTitle.ts:16`
 
 ### plugin_nested_docs/config
 
@@ -1029,9 +1020,9 @@ Written by `cargohold-port`, do not edit.
 
 ### versions/collections/drafts
 
-- `draft_posts_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:78`
-- `draft_posts_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:75`
-- `draft_posts_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:71`
+- `draft_posts_after_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:78`
+- `draft_posts_before_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:75`
+- `draft_posts_before_validate` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:71`
 - `draft_posts_update_access` needs to be written by hand because it calls `constraints.push`, `versions/collections/Drafts.ts:40`
 - `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:103`
 - `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:97`
@@ -1051,9 +1042,9 @@ Written by `cargohold-port`, do not edit.
 
 ### versions/globals/simple_draft
 
-- `simple_draft_global_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:20`
-- `simple_draft_global_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:17`
-- `simple_draft_global_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:14`
+- `simple_draft_global_after_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:20`
+- `simple_draft_global_before_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:17`
+- `simple_draft_global_before_validate` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:14`
 - `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:41`
 - `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:35`
 - `title_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:29`

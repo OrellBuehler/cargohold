@@ -11,7 +11,7 @@ use crate::{
     emit::{Edited, Emitted, Left, group_left},
     merge::{Hashes, hash, merge, read},
     module::publish,
-    rust::{align, format, write},
+    rust::{align, format, format_wide_lines, write},
 };
 
 const LOCK: &str = "port.lock.json";
@@ -79,6 +79,13 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
     }
     write(&temporary.join("mod.rs"), &root)?;
     format(&temporary.join("mod.rs"))?;
+    let mut has_wide_lines = false;
+    for name in files.keys() {
+        has_wide_lines |= format_wide_lines(&temporary.join(name))?;
+    }
+    if has_wide_lines {
+        format(&temporary.join("mod.rs"))?;
+    }
 
     let lock = read_lock(target)?;
     let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
