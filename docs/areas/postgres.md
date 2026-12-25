@@ -29,7 +29,6 @@ The work below is written. Migrations and changes to existing tables are an area
 - **Log of all SQL statements:** start the app with `LOG_LEVEL=trace` instead of `logger: true`.
 - **On Cargohold alone:** 247 of the tests of this area pass, listed in `compat/pass/postgres.txt`. Tests that change JavaScript objects while they run, or that need Payload's database library, are listed there with the Rust test that covers them. The largest suite, `joins`, uploads a file before its first test, so it waits for [Files](files.md).
 - **Not run on Postgres by Payload:** `compound-index-require-exists` covers MongoDB only. `uuid-v7` needs a separate setting, `crates/db-postgres/tests/ids.rs` checks the same things.
-- **Missing:** the message for a value that has to be unique in every language.
 - **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`.
 
 ### What differs from Payload on purpose
