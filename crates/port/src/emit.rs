@@ -1940,7 +1940,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .and_then(|site| self.project.binding(site))
             .filter(|binding| binding.name != "default")
             .map(|binding| snake(&binding.name));
-        let is_positional = matches!(name, "external_file_header_filter" | "preview");
+        let is_positional = name == "preview";
         let translated = translate(self.project, self.graph, node, signature, is_positional);
         let body = translated
             .as_ref()
