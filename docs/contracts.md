@@ -9,7 +9,7 @@ A later change to a contract is its own small pull request. It updates the types
 How an app is written in Rust, and the finished config that comes out.
 
 - **Data:** collections, globals, blocks, localization, admin settings, and every field type of Payload: array, blocks, checkbox, code, collapsible, date, email, group, join, json, number, point, radio, relationship, richText, row, select, slug, tabs, text, textarea, ui, upload.
-- **Functions:** access rules, field access, validation, conditions, default values, filter options, endpoints, jobs, and the hooks below. Each takes one struct with all its arguments and owns it. It may be a plain function, an async function or a closure, and return a value or a `Result`. Hooks return the changed data, because documents are not shared mutable objects as in JavaScript.
+- **Functions:** access rules, field access, validation, conditions, default values, filter options, endpoints, jobs, and the hooks below. Each takes one struct with all its arguments and owns it. It may be a plain function, an async function or a closure, and return a value or a `Result`. Hooks return the changed data, because documents are not shared mutable objects as in JavaScript. A default value may be nothing, and then the field stays unset.
 - **Plugins:** functions from config to config, run in Payload's order.
 - **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's.
 
@@ -76,6 +76,8 @@ The one entry point for REST, GraphQL, jobs and the Local API. No API talks to t
 - **Errors:** the types in `packages/payload/src/errors`, each with the same status code, message and data as in Payload.
 
 One trait stands for each area that writes operations: `ReadOperations`, `WriteOperations`, `VersionOperations`, `GlobalOperations`, `AuthOperations` and `JobOperations`. `FieldPipeline` runs the hooks and validation of all fields of a document and is shared by them. Until an area has written a method, it answers "not implemented" with status 501.
+
+`FieldPipeline` returns what an operation needs besides the document: the paths that field access refused, and the data as it was for one language before all languages were merged. A `beforeOperation` hook gets the short name of an operation (`read`, `update`, `delete`), an `afterOperation` hook the exact one (`findByID`, `updateByID`, `deleteByID`), as in Payload. Operations pass the exact name to both.
 
 The order inside an operation is part of the contract: access rule, hooks, validation, storage, hooks, field access on the answer.
 

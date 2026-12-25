@@ -541,8 +541,8 @@ operations! {
 
     pub trait FieldPipeline {
         before_duplicate(BeforeDuplicateFields) -> Document;
-        before_validate(BeforeValidateFields) -> Document;
-        before_change(BeforeChangeFields) -> Document;
+        before_validate(BeforeValidateFields) -> ValidatedFields;
+        before_change(BeforeChangeFields) -> ChangedFields;
         after_change(AfterChangeFields) -> Document;
         after_read(AfterReadFields) -> Document;
     }
@@ -765,6 +765,12 @@ pub struct BeforeValidateFields {
     pub override_access: bool,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct ValidatedFields {
+    pub data: Document,
+    pub denied: Vec<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct BeforeChangeFields {
     pub entity: EntityConfig,
@@ -774,10 +780,23 @@ pub struct BeforeChangeFields {
     pub doc_with_locales: Arc<Document>,
     pub draft: bool,
     pub fields_to_validate: Option<Vec<String>>,
+    pub is_validation: bool,
     pub operation: FieldOperation,
     pub override_access: bool,
     pub skip_hooks: bool,
     pub skip_validation: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ChangedFields {
+    pub data: Document,
+    pub data_for_locale: Option<Document>,
+}
+
+impl ChangedFields {
+    pub fn data_for_locale(&self) -> &Document {
+        self.data_for_locale.as_ref().unwrap_or(&self.data)
+    }
 }
 
 #[derive(Clone, Debug)]

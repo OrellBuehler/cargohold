@@ -1,3 +1,4 @@
+aes processor instructions for AES, encrypts API keys
 allocator-api2 the standard library's allocator interface for stable Rust, used by oxc's arena
 async-trait only reads the keyword in signatures, runs at build time
 atomic-waker one waker in a cell behind an atomic state, used by hyper-util
@@ -36,6 +37,7 @@ icu_locale_fallback one conversion of a checked table, Unicode project
 icu_provider shares loaded tables between owners, Unicode project
 icu_segmenter vector instructions of a line break model, Unicode project
 indexmap converts slices with the same memory layout, keeps document keys in order
+inout pairs of input and output pointers with checked lengths, used by the RustCrypto ciphers
 itertools reads arrays that are filled item by item
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
 libc declarations of the operating system calls that the standard library uses too
@@ -67,6 +69,7 @@ parking_lot_core queue of waiting threads for parking_lot
 percent-encoding converts checked ASCII to text
 phf_shared views of number slices as bytes, runs at build time
 pin-project-lite macro for pin projection, checked by the compiler where it is used
+polyval processor instructions for the checksum of AES-GCM
 potential_utf byte slices with the same layout as strings, Unicode project
 proc-macro2 one move out of a value in the token parser, runs at build time
 rand a generator for each thread and number conversion, used for the Postgres password exchange
