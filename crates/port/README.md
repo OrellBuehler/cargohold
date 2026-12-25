@@ -62,6 +62,33 @@ A field hook that changes other fields of the document answers with `FieldHookOu
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context or the job inside of an inline task, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
 
+## Rich text
+
+`lexicalEditor` with its features becomes `lexical()` from `cargohold::richtext`:
+
+```ts
+editor: lexicalEditor({
+  features: ({ rootFeatures }) => [
+    ...rootFeatures,
+    HeadingFeature({ enabledHeadingSizes: ['h2', 'h3'] }),
+    BlocksFeature({ blocks: [Banner] }),
+  ],
+})
+```
+
+```rust
+.editor(lexical().features_with(|args| {
+    let mut features = args.root_features;
+    features.extend([
+        heading_feature().enabled_heading_sizes(["h2", "h3"]).into(),
+        blocks_feature().block(config::banner()).into(),
+    ]);
+    features
+}))
+```
+
+Features that the app made with `createServerFeature` have to be written by hand, the report names them.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
@@ -149,7 +176,7 @@ cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
 | `project`, `instrument` | Parse the source with oxc and mark each object, array and function with its place |
 | `graph`, `reader/read.mjs` | Run the configs once in Node and read the finished objects with their marks |
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
-| `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs |
+| `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs, and the editors of rich text fields |
 | `migrations`, `packages`, `components` | Convert migrations, list the packages and the admin components of an app |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |

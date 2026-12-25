@@ -10,16 +10,16 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,155 of 1,366 functions. Of the 1,233 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,100 convert. Of all that the tool leaves, 138 were written by hand. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,161 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,106 convert. Of all that the tool leaves, 140 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
 | Template | Functions | Left |
 | --- | --- | --- |
-| Blank | 1 of 1 | rich text, MongoDB, image sizes |
-| Website | 34 of 34 | the same, five official plugins |
-| Ecommerce | 32 of 32 | rich text, MongoDB, three official plugins |
-| With Postgres | None in the app | rich text, image sizes |
+| Blank | 1 of 1 | MongoDB, image sizes, one official plugin |
+| Website | 37 of 37 | MongoDB, image sizes, five official plugins |
+| Ecommerce | 34 of 34 | MongoDB, three official plugins |
+| With Postgres | 1 of 1 | image sizes |
 
 Their own components for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
@@ -66,12 +66,13 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - The recorder does not write Rust tests. `cargohold-replay` reads the recordings in one test, so new recordings need no new code.
 - A recording names a function by its place in the config, such as `collections.posts.access.read`. The port has the same places, so nothing has to be mapped by hand.
 - Functions changed by hand survive the next run. `port.lock.json` holds a hash of each generated item, and the tool replaces only items that still have theirs.
+- The editor of a rich text field comes from the calls in the source, such as `LinkFeature({ fields })`, because the finished config only holds what they made of it. A function that chooses the features runs once with marks for the defaults, so the port adds to or takes away from the defaults like the original. A feature that the app made itself is left to do by hand.
 - A migration is converted step by step, unlike a function, because its SQL has to stay in order. It fails at the first step that is not ported, and the transaction undoes the rest.
 - A converted migration is never written again, because a migration that ran must not change.
 - `components.json` never marks a component as safe for the browser. Someone has to read its code first.
 - Nodemailer is replaced while a config is read, because it opens a mail account on the internet.
 - The configs under `test/evals` are left out, because they test coding assistants. So is `test/benchmark-blocks`: it generates 600 block types in a loop for one memory measurement.
-- `buildConfigWithDefaults` is ported by hand in `crates/testapps/src/defaults.rs`. For now it sets automatic login, languages and the declaration of types.
+- `buildConfigWithDefaults` is ported by hand in `crates/testapps/src/defaults.rs`. It sets automatic login, the default editor, languages and the declaration of types.
 
 ## Read in Payload
 

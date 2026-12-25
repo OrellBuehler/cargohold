@@ -1406,7 +1406,7 @@ static LLM: Shape = Shape {
     new: &[],
     props: &[
         prop("access", "access", Maybe(&Function(&ACCESS))),
-        prop("editor", "editor", Skip),
+        prop("editor", "editor", Kind::Editor),
     ],
 };
 
