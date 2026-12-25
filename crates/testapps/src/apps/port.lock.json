@@ -59,9 +59,8 @@
   },
   "access_control/collections/mod.rs": {},
   "access_control/collections/owned_documents.rs": {
-    "details_read_access": "fda90ce1",
     "is_document_owner": "9b3c0fef",
-    "owned_documents": "9891a3e9",
+    "owned_documents": "ac6c9076",
     "owner_before_duplicate": "dd756ddc"
   },
   "access_control/collections/read_restricted.rs": {
@@ -436,7 +435,7 @@
     "rotate_secret_login": "1366ac3a",
     "rotate_secret_read_access": "b5825070",
     "rotate_secret_secondary": "2ac2a183",
-    "users": "138c1d54"
+    "users": "4e88632d"
   },
   "auth/custom_strategy/config.rs": {
     "config": "e3e15f6f",
@@ -952,15 +951,14 @@
   },
   "embed/mod.rs": {},
   "endpoints/config.rs": {
-    "config": "0482d3c7",
-    "endpoints": "69d15e99",
+    "config": "72ea58ab",
+    "endpoints": "ae610154",
     "global_endpoints": "76a2f74e",
     "global_no_endpoints": "df9a992e",
     "no_endpoints": "dc4a6ba5"
   },
   "endpoints/endpoints/collections.rs": {
     "get_say_hello_group_name_handler": "f29eeada",
-    "get_say_hello_joe_bloggs_handler": "2e63d881",
     "get_say_hello_name_handler": "d080196d",
     "post_whoami_handler": "bec8c31b"
   },
@@ -969,9 +967,7 @@
   },
   "endpoints/endpoints/mod.rs": {},
   "endpoints/endpoints/root.rs": {
-    "get_path_handler": "b308f30a",
     "get_path_i18n_handler": "1f831edb",
-    "get_root_handler": "a834fde5",
     "get_user_handler": "cba43b9e",
     "get_user_without_auth_handler": "7c364570",
     "options_custom_cors_handler": "73a74b25",
@@ -1070,9 +1066,7 @@
     "users": "c2d06f37"
   },
   "fields/collections/array.rs": {
-    "array_fields": "52e9edef",
-    "array_with_labels_plural": "a879faa1",
-    "array_with_labels_singular": "ce17464b"
+    "array_fields": "82cf0a9e"
   },
   "fields/collections/blocks.rs": {
     "block1_text_validate": "2174d0ae",
@@ -1089,9 +1083,7 @@
     "block_two": "e3c2a0a7",
     "block_with_group_one": "552d5eb1",
     "block_with_group_two": "ec683b5f",
-    "block_with_labels": "d328293f",
-    "block_with_labels_plural": "a8f2d67e",
-    "block_with_labels_singular": "8b64f9bd",
+    "block_with_labels": "9381cf8e",
     "block_with_localized_group": "ba906bde",
     "block_with_min_rows": "1e54a959",
     "block_without_group": "87e7b8f4",
@@ -1145,11 +1137,9 @@
     "test_block": "7c5e6ec9",
     "test_blocks": "9fffa81c",
     "test_blocks_condition": "ff69a8ac",
-    "text_block": "7cf1d1e9",
+    "text_block": "cbd80e2c",
     "text_in_i18n_block": "77488605",
-    "text_plural": "8dfe92c5",
     "text_required": "ccf44d3c",
-    "text_singular": "0c3594c8",
     "ui_field": "d6aaa3f3",
     "with_icon": "90873210"
   },
@@ -1268,18 +1258,18 @@
   },
   "fields/collections/slug_field.rs": {
     "custom_slugify_slugify": "99423e5b",
-    "slug_field": "a66baec4"
+    "slug_field": "e4363e2e"
   },
   "fields/collections/slug_field_access.rs": {
-    "slug_field_access": "2db7edd1"
+    "slug_field_access": "800f1d80"
   },
   "fields/collections/slug_field_autosave.rs": {
     "slug_field_autosave": "5c6fc362"
   },
   "fields/collections/slug_field_localized_required.rs": {
     "slug_field_localized_required": "6dafa6cb",
-    "slug_localized_required_nested_group": "7bee5921",
-    "slug_localized_required_nested_tab": "8dc58207",
+    "slug_localized_required_nested_group": "93f8dc8f",
+    "slug_localized_required_nested_tab": "e1152a40",
     "slug_localized_required_siblings": "a5f1b617"
   },
   "fields/collections/tabs.rs": {
@@ -1308,21 +1298,19 @@
     "block_with_text": "70c62c0d",
     "default_async_default_value": "fb964c53",
     "default_function_default_value": "ebba73ad",
-    "default_value_from_req_default_value": "ffe2062c",
     "dependent_on_field_with_default_value_before_change": "8499ed28",
     "field_with_default_value_default_value": "6fdcb144",
     "localized_custom_validate_validate": "bf9c3788",
     "text_before_duplicate": "51ccbde4",
-    "text_fields": "bbeabc24"
+    "text_fields": "84606f06"
   },
   "fields/collections/textarea.rs": {
     "default_async_default_value": "25c766d6",
     "default_function_default_value": "ebba73ad",
-    "default_value_from_req_default_value": "ffe2062c",
     "dependent_on_field_with_default_value_before_change": "8499ed28",
     "field_with_default_value_default_value": "81dbb792",
     "text_before_duplicate": "51ccbde4",
-    "textarea_fields": "3c276d55"
+    "textarea_fields": "01b2f820"
   },
   "fields/collections/ui.rs": {
     "ui_fields": "ecf62bf2"
@@ -1469,7 +1457,7 @@
     "conditional_field": "b28a2233",
     "content": "c2cdf45d",
     "document_info_data": "52f5cbeb",
-    "draft_posts_collection": "77c5c086",
+    "draft_posts_collection": "fbfa79ef",
     "non_dirty_field_updater": "0240d79a",
     "programmatic_value": "2aec4f10",
     "restricted_value": "79e6086b",
@@ -2149,8 +2137,7 @@
     "localized_drafts": "8e40b158"
   },
   "localization/collections/localized_field_access.rs": {
-    "localized_field_access": "32ba3c23",
-    "notes_read_access": "6af9be1d"
+    "localized_field_access": "01834c8f"
   },
   "localization/collections/localized_query_access.rs": {
     "localized_query_references": "16515d0d",
@@ -3035,18 +3022,18 @@
   "storage_azure/client_uploads/collections/mod.rs": {},
   "storage_azure/client_uploads/config.rs": {
     "config": "ea937390",
-    "media": "172f115f",
+    "media": "b8041ef5",
     "media_header_only": "3adca51e",
     "media_header_only_video": "b9ac9700",
     "media_header_only_with_sizes": "89350389",
-    "media_modify_response_headers": "f14e3a03",
     "media_video_allow_list": "44171568",
     "media_with_doc_prefix": "fa7c4aed",
     "media_with_prefix": "8213043d"
   },
   "storage_azure/client_uploads/mod.rs": {},
   "storage_azure/collections/media.rs": {
-    "media": "52a6d44f"
+    "media": "5858c057",
+    "media_modify_response_headers": "40a952f2"
   },
   "storage_azure/collections/media_with_always_insert_fields.rs": {
     "media_with_always_insert_fields": "f9669aba"
@@ -3547,7 +3534,7 @@
     "rubbish_with_drafts": "54f45b24",
     "search_bar_test": "b6f16ba1",
     "select_fields": "57755fd7",
-    "slug_fields": "6de9a0c6",
+    "slug_fields": "e58e0273",
     "tabs_field": "a1f5c9c6",
     "tabs_fields": "5f1e35d5",
     "tabs_fields_tabs": "7caec0a7",
