@@ -224,3 +224,25 @@ fn panel_data_is_served_below_the_api_route() {
         assert_eq!(status, StatusCode::BAD_REQUEST);
     });
 }
+
+#[test]
+fn open_graph_images_can_be_turned_off() {
+    run(async {
+        let request = |cms| async move {
+            let path = "/api/og?title=Dashboard&description=Text&leader=a-b";
+            let request = Request::get(path).body(Body::Empty).unwrap();
+            let (head, body) = handle(&cms, request).await.into_parts();
+            (head, body.collect(usize::MAX).await.unwrap())
+        };
+        let (head, body) = request(cms(|_| {}).await).await;
+        assert_eq!(head.status, StatusCode::OK);
+        assert_eq!(head.headers["content-type"], "image/png");
+        assert!(body.starts_with(b"\x89PNG"));
+
+        let off = cms(|settings| settings.admin.meta.default_og_image_type = "off".into()).await;
+        let (head, body) = request(off).await;
+        assert_eq!(head.status, StatusCode::BAD_REQUEST);
+        let error = json!({ "error": "Open Graph images are disabled" });
+        assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), error);
+    });
+}

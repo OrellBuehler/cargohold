@@ -12,7 +12,9 @@ use std::{
     time::Instant,
 };
 
-use cargohold::{Config, Error, Result, db::PushSchema, json, postgres, serve, start};
+use cargohold::{
+    Config, Error, Result, db::PushSchema, json, log_to_stderr, postgres, serve, start,
+};
 use tokio::{net::TcpListener, sync::oneshot};
 
 use crate::{apps::App, control::control, defaults::with_defaults};
@@ -102,6 +104,7 @@ fn sanitize() -> Result<()> {
 }
 
 async fn serve_app(options: &Options, app: App) -> Result<()> {
+    log_to_stderr();
     let started = Instant::now();
     let variable = |name: &str| env::var(name).unwrap_or_default();
     let database = variable("PAYLOAD_DATABASE");

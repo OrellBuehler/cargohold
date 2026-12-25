@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use bytes::Bytes;
 use cargohold_contracts::{
     Body, Document, Error, FallbackLocale, Locale, Req, RequestOptions, Result, Value,
 };
@@ -7,7 +8,13 @@ use http::{Method, StatusCode, header::CONTENT_TYPE};
 
 use crate::multipart::read_form;
 
-pub(crate) const BODY_LIMIT: usize = 64 * 1024 * 1024;
+const BODY_LIMIT: usize = 64 * 1024 * 1024;
+
+pub(crate) async fn read_all(req: &Req, body: Body) -> Result<Bytes> {
+    let limit = req.cms.config.upload.request_size_limit;
+    let limit = limit.and_then(|limit| usize::try_from(limit).ok());
+    body.collect(limit.unwrap_or(0).max(BODY_LIMIT)).await
+}
 
 pub(crate) fn content_type(headers: &http::HeaderMap) -> &str {
     headers
@@ -31,7 +38,7 @@ pub async fn read_data(req: &Req) -> Result<Req> {
     }
     let body = match req.body.take() {
         Body::Empty => return Ok(req.clone()),
-        body => body.collect(BODY_LIMIT).await?,
+        body => read_all(req, body).await?,
     };
     let data = if body.is_empty() {
         Value::Object(Document::new())
