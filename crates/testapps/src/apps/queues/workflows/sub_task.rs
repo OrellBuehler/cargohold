@@ -1,57 +1,71 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{
+    Create, Document, LocalApi, Result, TaskArgs, WorkflowArgs,
+    js::{Assign, Prop, run_async},
+};
 
-// Not ported yet: queues/workflows/subTask.ts:12
-//
-// async ({ job, inlineTask }) => {
-//   await inlineTask('create two docs', {
-//     task: async ({ input, inlineTask }) => {
-//       const { newSimple } = await inlineTask('create doc 1', {
-//         task: async ({ req }) => {
-//           const newSimple = await req.payload.create({
-//             collection: 'simple',
-//             req,
-//             data: {
-//               title: input.message,
-//             },
-//             overrideAccess: true,
-//           })
-//           return {
-//             output: {
-//               newSimple,
-//             },
-//           }
-//         },
-//       })
-//
-//       const { newSimple2 } = await inlineTask('create doc 2', {
-//         task: async ({ req }) => {
-//           const newSimple2 = await req.payload.create({
-//             collection: 'simple',
-//             req,
-//             data: {
-//               title: input.message,
-//             },
-//             overrideAccess: true,
-//           })
-//           return {
-//             output: {
-//               newSimple2,
-//             },
-//           }
-//         },
-//       })
-//       return {
-//         output: {
-//           simpleID1: newSimple.id,
-//           simpleID2: newSimple2.id,
-//         },
-//       }
-//     },
-//     input: {
-//       message: job.input.message,
-//     },
-//   })
-// }
-pub fn sub_task_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/workflows/subTask.ts:12"))
+pub async fn sub_task_handler(args: WorkflowArgs) -> Result<()> {
+    args.tasks
+        .inline(
+            "create two docs",
+            Document::new().with("message", args.job.prop("input").prop("message")),
+            |args: TaskArgs| {
+                run_async(async move {
+                    let source = args
+                        .tasks
+                        .inline("create doc 1", Document::new(), {
+                            let input = args.input.clone();
+                            move |args: TaskArgs| {
+                                let input = input.clone();
+                                run_async(async move {
+                                    let new_simple = args
+                                        .req
+                                        .cms
+                                        .create(
+                                            Create::new(
+                                                "simple",
+                                                Document::new()
+                                                    .with("title", input.prop("message")),
+                                            )
+                                            .req(&args.req)
+                                            .override_access(true),
+                                        )
+                                        .await?;
+                                    Ok(Document::new().with("newSimple", &new_simple))
+                                })
+                            }
+                        })
+                        .await?;
+                    let source_2 = args
+                        .tasks
+                        .inline("create doc 2", Document::new(), {
+                            let input = args.input.clone();
+                            move |args: TaskArgs| {
+                                let input = input.clone();
+                                run_async(async move {
+                                    let new_simple2 = args
+                                        .req
+                                        .cms
+                                        .create(
+                                            Create::new(
+                                                "simple",
+                                                Document::new()
+                                                    .with("title", input.prop("message")),
+                                            )
+                                            .req(&args.req)
+                                            .override_access(true),
+                                        )
+                                        .await?;
+                                    Ok(Document::new().with("newSimple2", &new_simple2))
+                                })
+                            }
+                        })
+                        .await?;
+                    Ok(Document::new()
+                        .with("simpleID1", source.prop("newSimple").prop("id"))
+                        .with("simpleID2", source_2.prop("newSimple2").prop("id")))
+                })
+            },
+        )
+        .await?;
+    Ok(())
 }

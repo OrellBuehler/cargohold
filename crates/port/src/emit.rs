@@ -176,6 +176,7 @@ pub struct Emitter<'e, 'a> {
     by_path: HashMap<Vec<String>, ModuleId>,
     bound: HashMap<(FileId, String), NodeIndex>,
     entities: HashMap<(NodeIndex, Entity), (ModuleId, String)>,
+    handlers: HashMap<(String, &'static str), (ModuleId, String)>,
     functions: HashMap<(FunctionKey, &'static str, &'static str, String), (ModuleId, String)>,
     bodies: HashMap<(ModuleId, String), String>,
     uses: Vec<usize>,
@@ -232,6 +233,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             by_path: HashMap::new(),
             bound,
             entities: HashMap::new(),
+            handlers: HashMap::new(),
             functions: HashMap::new(),
             bodies: HashMap::new(),
             uses,
@@ -1919,22 +1921,30 @@ impl<'e, 'a> Emitter<'e, 'a> {
             self.leave(scope, value, name, "", "is not a function");
             return None;
         };
-        let NodeKind::Function {
-            source, name: own, ..
-        } = &node.kind
-        else {
+        if !matches!(node.kind, NodeKind::Function { .. }) {
             self.leave(scope, value, name, "", "is not a function");
             return None;
-        };
+        }
+        let key = node
+            .site
+            .map_or(FunctionKey::Node(index), FunctionKey::Site);
+        Some(self.function_of(scope, name, signature, node, key))
+    }
+
+    fn function_of(
+        &mut self,
+        scope: &Scope,
+        name: &str,
+        signature: &'static Signature,
+        node: &Node,
+        key: FunctionKey,
+    ) -> String {
         if let Some(site) = node.site
             && let Some(closure) = closure::convert(self.project, site, signature)
         {
             self.count(node, true);
-            return Some(closure);
+            return closure;
         }
-        let id = node
-            .site
-            .map_or(FunctionKey::Node(index), FunctionKey::Site);
         let binding = node
             .site
             .and_then(|site| self.project.binding(site))
@@ -1950,12 +1960,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .ok()
             .filter(|_| binding.is_none())
             .and_then(|function| function.closure(signature.args));
-        let id = (id, signature.args, signature.output, body);
+        let id = (key, signature.args, signature.output, body);
         if let Some((module, name)) = self.functions.get(&id) {
-            return Some(match closure {
+            return match closure {
                 Some(closure) if !self.is_edited(*module, name) => closure,
                 _ => reference(*module, name),
-            });
+            };
         }
         self.count(node, translated.is_ok());
         let (module, at, location, original) = match node.site {
@@ -1970,6 +1980,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             None => {
                 let origin = node.call.as_ref().map(|call| self.callee(call.site));
+                let NodeKind::Function {
+                    source, name: own, ..
+                } = &node.kind
+                else {
+                    return String::new();
+                };
                 (
                     scope.module,
                     scope.at,
@@ -1996,7 +2012,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             && !self.is_edited(module, &name)
         {
             self.functions.insert(id, (module, name));
-            return Some(closure);
+            return closure;
         }
         match translated {
             Ok(function) => {
@@ -2005,12 +2021,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     at,
                     notes: Vec::new(),
                     original: None,
-                    signature: format!(
-                        "({}: {}) -> {}",
-                        function.parameter, signature.args, function.output
-                    ),
+                    signature: match function.output.as_str() {
+                        "()" => format!("({}: {})", function.parameter, signature.args),
+                        output => {
+                            format!("({}: {}) -> {output}", function.parameter, signature.args)
+                        }
+                    },
                     body: function.body,
-                    is_async: false,
+                    is_async: function.waits,
                     is_public: false,
                 });
             }
@@ -2024,7 +2042,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
         let call = reference(module, &name);
         self.functions.insert(id, (module, name));
-        Some(call)
+        call
     }
 
     fn is_edited(&self, module: ModuleId, name: &str) -> bool {
@@ -2065,7 +2083,23 @@ impl<'e, 'a> Emitter<'e, 'a> {
         signature: &'static Signature,
         value: &'e Value,
     ) -> Option<String> {
-        self.counts.functions += 1;
+        if let Some((file, export)) = value.as_str().and_then(|path| path.split_once('#'))
+            && let Some(file) = self.project.file(Path::new(file))
+            && let Some(site) = self.project.function(file, export)
+        {
+            let node = Node {
+                kind: NodeKind::Function {
+                    name: export.into(),
+                    source: None,
+                    environment: Vec::new(),
+                    properties: Vec::new(),
+                },
+                site: Some(site),
+                call: None,
+            };
+            let key = FunctionKey::Site(site);
+            return Some(self.function_of(scope, name, signature, &node, key));
+        }
         let (location, original) = match (value.as_str(), self.graph.item(value)) {
             (Some(path), _) => {
                 let file = path.split('#').next().unwrap_or_default();
@@ -2089,6 +2123,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Some(job) => vec![format!("{job}_{name}")],
             None => vec![name.into()],
         };
+        let key = (location.clone(), signature.args);
+        if let Some((module, own)) = self.handlers.get(&key) {
+            return Some(reference(*module, own));
+        }
+        self.counts.functions += 1;
         let own = self.modules[scope.module].name(&candidates);
         self.stub(
             scope.module,
@@ -2098,7 +2137,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             original,
             signature,
         );
-        Some(reference(scope.module, &own))
+        let call = reference(scope.module, &own);
+        self.handlers.insert(key, (scope.module, own));
+        Some(call)
     }
 
     fn stub(

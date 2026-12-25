@@ -1,53 +1,45 @@
-use cargohold::{AfterChangeArgs, AfterDeleteArgs, Document, Error, Result};
+use cargohold::{
+    AfterChangeArgs, AfterDeleteArgs, Document,
+    js::{Js, Prop, log, revalidate_path, revalidate_tag},
+};
 
-// Not ported yet: src/collections/Pages/hooks/revalidatePage.ts:7
-//
-// ({
-//   doc,
-//   previousDoc,
-//   req: { payload, context },
-// }) => {
-//   if (!context.disableRevalidate) {
-//     if (doc._status === 'published') {
-//       const path = doc.slug === 'home' ? '/' : `/${doc.slug}`
-//
-//       payload.logger.info(`Revalidating page at path: ${path}`)
-//
-//       revalidatePath(path)
-//       revalidateTag('pages-sitemap', 'max')
-//     }
-//
-//     // If the page was previously published, we need to revalidate the old path
-//     if (previousDoc?._status === 'published' && doc._status !== 'published') {
-//       const oldPath = previousDoc.slug === 'home' ? '/' : `/${previousDoc.slug}`
-//
-//       payload.logger.info(`Revalidating old page at path: ${oldPath}`)
-//
-//       revalidatePath(oldPath)
-//       revalidateTag('pages-sitemap', 'max')
-//     }
-//   }
-//   return doc
-// }
-pub fn revalidate_page(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "src/collections/Pages/hooks/revalidatePage.ts:7",
-    ))
+pub fn revalidate_page(args: AfterChangeArgs) -> Option<Document> {
+    if !args.req.context.get("disableRevalidate").is_truthy() {
+        if args.doc.prop("_status").is("published") {
+            let path = if args.doc.prop("slug").is("home") {
+                "/".to_string()
+            } else {
+                format!("/{}", args.doc.prop("slug").to_text())
+            };
+            log::info(format!("Revalidating page at path: {}", path));
+            revalidate_path(&path);
+            revalidate_tag("pages-sitemap");
+        }
+        if args.previous_doc.prop("_status").is("published")
+            && !args.doc.prop("_status").is("published")
+        {
+            let old_path = if args.previous_doc.prop("slug").is("home") {
+                "/".to_string()
+            } else {
+                format!("/{}", args.previous_doc.prop("slug").to_text())
+            };
+            log::info(format!("Revalidating old page at path: {}", old_path));
+            revalidate_path(&old_path);
+            revalidate_tag("pages-sitemap");
+        }
+    }
+    Some(args.doc)
 }
 
-// Not ported yet: src/collections/Pages/hooks/revalidatePage.ts:35
-//
-// ({ doc, req: { context } }) => {
-//   if (!context.disableRevalidate) {
-//     const path = doc?.slug === 'home' ? '/' : `/${doc?.slug}`
-//     revalidatePath(path)
-//     revalidateTag('pages-sitemap', 'max')
-//   }
-//
-//   return doc
-// }
-pub fn revalidate_delete(_: AfterDeleteArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "src/collections/Pages/hooks/revalidatePage.ts:35",
-    ))
+pub fn revalidate_delete(args: AfterDeleteArgs) -> Option<Document> {
+    if !args.req.context.get("disableRevalidate").is_truthy() {
+        let path = if args.doc.prop("slug").is("home") {
+            "/".to_string()
+        } else {
+            format!("/{}", args.doc.prop("slug").to_text())
+        };
+        revalidate_path(&path);
+        revalidate_tag("pages-sitemap");
+    }
+    Some(args.doc)
 }

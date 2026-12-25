@@ -1,17 +1,17 @@
 use oxc::{
     ast::ast::{
-        AssignmentTarget, BindingPattern, CallExpression, Expression, NewExpression, Statement,
+        ArrayExpression, BindingPattern, CallExpression, Expression, NewExpression, Statement,
         UnaryOperator, VariableDeclarationKind,
     },
-    syntax::operator::AssignmentOperator,
+    syntax::operator::UpdateOperator,
 };
 use serde_json::Value;
 
 use super::{
-    Kind, Output, Part, Result, Stop, Term, Translator, inside, part, stop,
-    values::{bare, boolean},
+    Body, Kind, Output, Part, Result, Stop, Term, Translator, ends, inside, part, stop,
+    values::{Property, bare, boolean},
 };
-use crate::rust::quote;
+use crate::rust::{quote, snake};
 
 impl<'a> Translator<'_, 'a> {
     pub fn block(
@@ -22,7 +22,7 @@ impl<'a> Translator<'_, 'a> {
         self.statements(statements, tail, tail)
     }
 
-    fn statements(
+    pub fn statements(
         &mut self,
         statements: &'a [Statement<'a>],
         output: Option<Output>,
@@ -49,7 +49,7 @@ impl<'a> Translator<'_, 'a> {
                     return Ok(lines.join("\n"));
                 }
                 Statement::ThrowStatement(statement) => {
-                    if !self.throws {
+                    if !self.mode.throws {
                         return Err(Stop::Throws);
                     }
                     let error = self.error(&statement.argument)?;
@@ -104,6 +104,36 @@ impl<'a> Translator<'_, 'a> {
                         return stop("uses `var`");
                     }
                     for declarator in &declaration.declarations {
+                        if let BindingPattern::BindingIdentifier(identifier) = &declarator.id {
+                            let symbol = identifier.symbol_id();
+                            let scoping = self.project.files[self.file].semantic.scoping();
+                            if scoping.symbol_is_mutated(symbol) || self.is_changed(symbol) {
+                                self.declare_variable(
+                                    identifier,
+                                    declarator.init.as_ref(),
+                                    &mut lines,
+                                )?;
+                                continue;
+                            }
+                        }
+                        if let (BindingPattern::ArrayPattern(pattern), Some(value)) =
+                            (&declarator.id, &declarator.init)
+                            && let Some(array) = all_elements(value)
+                            && pattern.rest.is_none()
+                            && pattern.elements.len() <= array.elements.len()
+                        {
+                            for (pattern, value) in pattern.elements.iter().zip(&array.elements) {
+                                let (Some(pattern), Some(value)) =
+                                    (pattern.as_binding_pattern(), value.as_expression())
+                                else {
+                                    return stop("takes a list apart");
+                                };
+                                let term = self.awaited(value);
+                                let term = self.declare(pattern, term, &mut lines);
+                                self.bind(pattern, term);
+                            }
+                            continue;
+                        }
                         let term = match &declarator.init {
                             Some(value) => self.value(value),
                             None => stop("declares a variable without a value"),
@@ -118,6 +148,44 @@ impl<'a> Translator<'_, 'a> {
                     }
                 }
                 Statement::EmptyStatement(_) => {}
+                Statement::ContinueStatement(_) | Statement::BreakStatement(_)
+                    if !self.is_in_loop =>
+                {
+                    return stop("leaves a loop from an unusual place");
+                }
+                Statement::ContinueStatement(statement) if statement.label.is_none() => {
+                    lines.push("continue;".into());
+                    return Ok(lines.join("\n"));
+                }
+                Statement::BreakStatement(statement) if statement.label.is_none() => {
+                    lines.push("break;".into());
+                    return Ok(lines.join("\n"));
+                }
+                Statement::ForOfStatement(statement) => lines.push(self.for_of(statement, output)?),
+                Statement::ForStatement(statement) => {
+                    lines.push(self.for_count(statement, output)?);
+                }
+                Statement::WhileStatement(statement) => {
+                    let test = self.condition(&statement.test)?.into_code();
+                    let is_in_loop = std::mem::replace(&mut self.is_in_loop, true);
+                    let body = self.statements(branch(&statement.body), output, None);
+                    self.is_in_loop = is_in_loop;
+                    lines.push(format!("while {test} {{\n{}\n}}", body?));
+                }
+                Statement::SwitchStatement(statement) => {
+                    let (code, is_done) = self.switch(statement, output, tail)?;
+                    lines.push(code);
+                    if is_done {
+                        return Ok(lines.join("\n"));
+                    }
+                }
+                Statement::TryStatement(statement) => {
+                    let (code, is_done) = self.try_catch(statement, output, tail)?;
+                    lines.push(code);
+                    if is_done {
+                        return Ok(lines.join("\n"));
+                    }
+                }
                 other => {
                     return stop(format!("uses {}", self.snippet(other)));
                 }
@@ -132,7 +200,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(lines.join("\n"))
     }
 
-    fn declare(
+    pub fn declare(
         &mut self,
         pattern: &BindingPattern<'a>,
         term: Result<Term>,
@@ -165,57 +233,15 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
+    pub fn effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
         match expression.get_inner_expression() {
-            Expression::AssignmentExpression(assignment)
-                if assignment.operator == AssignmentOperator::Assign =>
-            {
-                let (object, key) = match &assignment.left {
-                    AssignmentTarget::StaticMemberExpression(member) => (
-                        self.value(&member.object)?,
-                        member.property.name.to_string(),
-                    ),
-                    AssignmentTarget::ComputedMemberExpression(member) => {
-                        let object = self.value(&member.object)?;
-                        let key = self.value(&member.expression)?;
-                        match key.constant {
-                            Value::String(key) => (object, key),
-                            _ => return stop("sets a property by a computed name"),
-                        }
-                    }
-                    target => return stop(format!("sets {}", self.snippet(target))),
+            Expression::AssignmentExpression(assignment) => self.assignment(assignment).map(Some),
+            Expression::UpdateExpression(update) => {
+                let by = match update.operator {
+                    UpdateOperator::Increment => 1,
+                    UpdateOperator::Decrement => -1,
                 };
-                let value = self.value(&assignment.right)?;
-                match object.kind {
-                    Kind::Context => {}
-                    Kind::Document if object.is_place => self.changes = true,
-                    _ => return stop(format!("sets {}", self.snippet(&assignment.left))),
-                }
-                let value = match object.kind == Kind::Document && value.code.contains(&object.code)
-                {
-                    true if matches!(value.kind, Kind::Json | Kind::Document) => {
-                        let value = self.json_option(&value, false)?;
-                        return Ok(Some(format!(
-                            "let value = {value};\n{}.assign({}, value);",
-                            object.code,
-                            quote(&key)
-                        )));
-                    }
-                    true => {
-                        let value = self.by_reference(&value)?;
-                        return Ok(Some(format!(
-                            "let value = {value};\n{}.assign({}, value);",
-                            object.code,
-                            quote(&key)
-                        )));
-                    }
-                    false => self.by_reference(&value)?,
-                };
-                Ok(Some(format!(
-                    "{}.assign({}, {value});",
-                    object.code,
-                    quote(&key)
-                )))
+                self.step(&update.argument, by).map(Some)
             }
             Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::Delete => {
                 let Some(Part::Static(member)) = part(&unary.argument) else {
@@ -225,7 +251,7 @@ impl<'a> Translator<'_, 'a> {
                 let method = match object.kind {
                     Kind::Context => "remove",
                     Kind::Document if object.is_place => {
-                        self.changes = true;
+                        self.change(&object.code)?;
                         "shift_remove"
                     }
                     _ => return stop(format!("uses {}", self.snippet(expression))),
@@ -236,21 +262,136 @@ impl<'a> Translator<'_, 'a> {
                     quote(member.property.name.as_str())
                 )))
             }
-            Expression::AwaitExpression(awaited) => {
-                let is_settled = matches!(
-                    part(&awaited.argument),
-                    Some(Part::Call(call)) if self.snippet(call) == "`Promise.resolve()`"
-                );
-                match is_settled {
-                    true => Ok(None),
-                    false => stop(format!("waits for {}", self.snippet(&awaited.argument))),
-                }
-            }
+            Expression::AwaitExpression(awaited) => self.awaited_effect(&awaited.argument),
             _ => match part(expression) {
-                Some(Part::Call(call)) => self.header_change(call),
+                Some(Part::Call(call)) => self.call_effect(call),
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
         }
+    }
+
+    fn awaited_effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
+        let Some(Part::Call(call)) = part(expression) else {
+            let term = self.awaited(expression)?;
+            return Ok(is_effect(&term).then(|| format!("{};", term.code)));
+        };
+        if self.snippet(&call.callee) == "`Promise.all`"
+            && let Some(first) = Self::first_argument(call)
+        {
+            return self.all_effects(first).map(Some);
+        }
+        if self.package_function(&call.callee).as_deref() == Some("addDataAndFileToRequest")
+            && let Some(first) = Self::first_argument(call)
+        {
+            let req = self.value(first)?;
+            return match req.kind == Kind::Request && !req.code.contains('.') {
+                true => Ok(Some(format!("let {0} = read_data(&{0}).await?;", req.code))),
+                false => stop("reads the body of a request"),
+            };
+        }
+        if let Some(code) = self.own_effect(call, true)? {
+            return Ok(Some(code));
+        }
+        let term = self.awaited(expression)?;
+        Ok(is_effect(&term).then(|| format!("{};", term.code)))
+    }
+
+    fn all_effects(&mut self, list: &Expression<'a>) -> Result<String> {
+        if let Expression::ArrayExpression(array) = list.get_inner_expression() {
+            let mut lines = Vec::new();
+            for element in &array.elements {
+                let Some(element) = element.as_expression() else {
+                    return stop("spreads a list");
+                };
+                lines.extend(self.awaited_effect(element)?);
+            }
+            return Ok(lines.join("\n"));
+        }
+        if let Some(Part::Call(call)) = part(list)
+            && let Some(Part::Static(callee)) = part(&call.callee)
+            && callee.property.name == "map"
+            && let Some(source) =
+                Self::first_argument(call).and_then(|first| self.function_at(first))
+            && let [parameter] = source.parameters.items.as_slice()
+        {
+            let list = self.value(&callee.object)?;
+            return self.each(&list, &parameter.pattern, |own| {
+                own.is_in_loop = false;
+                match source.body {
+                    Body::Value(value) => Ok(own.awaited_effect(value)?.unwrap_or_default()),
+                    Body::Statements(statements) => match statements.split_last() {
+                        Some((Statement::ReturnStatement(last), first)) => {
+                            let mut code = own.statements(first, None, None)?;
+                            if let Some(last) = &last.argument
+                                && let Some(last) = own.awaited_effect(last)?
+                            {
+                                code.push_str(&format!("\n{last}"));
+                            }
+                            Ok(code)
+                        }
+                        _ => own.statements(statements, None, None),
+                    },
+                }
+            });
+        }
+        stop(format!("waits for {}", self.snippet(list)))
+    }
+
+    fn own_effect(
+        &mut self,
+        call: &CallExpression<'a>,
+        is_awaited: bool,
+    ) -> Result<Option<String>> {
+        if !matches!(&call.callee, Expression::Identifier(_))
+            || self.is_global(&call.callee)
+            || self.package_function(&call.callee).is_some()
+        {
+            return Ok(None);
+        }
+        let Ok((mut inner, source)) = self.helper(call) else {
+            return Ok(None);
+        };
+        if source.is_async && !is_awaited {
+            return stop(format!("does not wait for {}", self.snippet(&call.callee)));
+        }
+        let code = match source.body {
+            Body::Statements(statements) => inner.statements(statements, None, None),
+            Body::Value(value) => inner.awaited_effect(value).map(Option::unwrap_or_default),
+        };
+        let code = code.map_err(|stop| inner.inside_of(call, stop))?;
+        let code = inner.with_first(code);
+        self.changes |= inner.changes;
+        self.changed.extend(inner.changed);
+        Ok(Some(format!("{{\n{code}\n}}")))
+    }
+
+    fn call_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        if let Some(code) = self.log(call)? {
+            return Ok(Some(code));
+        }
+        if let Some(code) = self.for_each(call)? {
+            return Ok(Some(code));
+        }
+        if let (Some("revalidatePath" | "revalidateTag"), Some(first)) = (
+            self.package_function(&call.callee).as_deref(),
+            Self::first_argument(call),
+        ) {
+            let name = snake(self.snippet(&call.callee).trim_matches('`'));
+            let term = self.value(first)?;
+            let code = self.by_reference(&term)?;
+            return Ok(Some(format!("{name}({code});")));
+        }
+        if let Some(Part::Static(callee)) = part(&call.callee)
+            && callee.property.name == "push"
+            && let [item] = call.arguments.as_slice()
+            && let Some(item) = item.as_expression()
+        {
+            return self.append(&callee.object, item).map(Some);
+        }
+        if let Some(code) = self.own_effect(call, false)? {
+            return Ok(Some(code));
+        }
+        self.header_change(call)
     }
 
     fn header_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
@@ -298,12 +439,22 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn error(&mut self, expression: &Expression<'a>) -> Result<String> {
+        if let Expression::Identifier(_) = expression.get_inner_expression() {
+            let term = self.value(expression)?;
+            return match term.kind {
+                Kind::Error => Ok(term.code),
+                _ => stop("throws an unknown error"),
+            };
+        }
         let Expression::NewExpression(new) = expression.get_inner_expression() else {
             return stop("throws an unknown error");
         };
         let Expression::Identifier(name) = &new.callee else {
             return stop("throws an unknown error");
         };
+        if name.name == "ValidationError" {
+            return self.validation_error(new);
+        }
         let message = match new
             .arguments
             .first()
@@ -314,14 +465,96 @@ impl<'a> Translator<'_, 'a> {
         };
         let message = match (&message.constant, message.kind) {
             (Value::String(message), _) => quote(message),
+            (_, Kind::Text) if message.is_place => format!("{}.clone()", message.code),
             (_, Kind::Text) => message.code,
-            _ => return stop("throws an error with a computed message"),
+            _ => self.text(&message)?,
         };
         match name.name.as_str() {
             "Error" => Ok(format!("Error::internal({message}).with_name(\"Error\")")),
             "APIError" => self.api_error(new, message),
+            "JobCancelledError" => Ok(format!("Error::job_cancelled({message})")),
             name => stop(format!("throws `{name}`")),
         }
+    }
+
+    fn validation_error(&mut self, new: &NewExpression<'a>) -> Result<String> {
+        let (Some(Expression::ObjectExpression(options)), translate) = (
+            new.arguments
+                .first()
+                .and_then(|options| options.as_expression())
+                .map(Expression::get_inner_expression),
+            new.arguments.get(1).and_then(|own| own.as_expression()),
+        ) else {
+            return stop("throws an error with computed options");
+        };
+        let i18n = match translate {
+            Some(translate) => match self.value(translate)? {
+                term if term.kind == Kind::Translate => format!("&{}", term.code),
+                _ => return stop("throws an error in a computed language"),
+            },
+            None => "&I18n::default()".into(),
+        };
+        let (mut entity, mut id, mut errors) = ("None".into(), "None".into(), None);
+        for property in self.properties(options)? {
+            let Property::Value(key, value) = property else {
+                return stop("throws an error with computed options");
+            };
+            match key.as_str() {
+                "collection" | "global" => {
+                    let term = self.value(value)?;
+                    let Some(slug) = term.constant.as_str() else {
+                        return stop("throws an error with computed options");
+                    };
+                    let kind = if key == "global" {
+                        "Global"
+                    } else {
+                        "Collection"
+                    };
+                    entity = format!("Some(Entity::{kind}({}))", quote(slug));
+                }
+                "errors" => errors = Some(value),
+                "id" => {
+                    let term = self.value(value)?;
+                    id = match term.kind == Kind::Scalar && term.is_place {
+                        true => format!("{}.as_ref()", term.code),
+                        false => return stop("throws an error with computed options"),
+                    };
+                }
+                "req" => {}
+                _ => return stop("throws an error with computed options"),
+            }
+        }
+        let Some(Expression::ArrayExpression(errors)) =
+            errors.map(Expression::get_inner_expression)
+        else {
+            return stop("throws an error with computed options");
+        };
+        let mut fields = Vec::new();
+        for error in &errors.elements {
+            let Some(Expression::ObjectExpression(error)) =
+                error.as_expression().map(Expression::get_inner_expression)
+            else {
+                return stop("throws an error with computed options");
+            };
+            let (mut path, mut message) = (None, None);
+            for property in self.properties(error)? {
+                match property {
+                    Property::Value(key, value) if key == "message" => message = Some(value),
+                    Property::Value(key, value) if key == "path" => path = Some(value),
+                    _ => return stop("throws an error with computed options"),
+                }
+            }
+            let (Some(path), Some(message)) = (path, message) else {
+                return stop("throws an error with computed options");
+            };
+            let (path, message) = (self.value(path)?, self.value(message)?);
+            let (path, message) = (self.by_reference(&path)?, self.by_reference(&message)?);
+            fields.push(format!("field_error({path}, {message})"));
+        }
+        Ok(format!(
+            "Error::validation({i18n}, {entity}, {id}, vec![{}])",
+            fields.join(", ")
+        ))
     }
 
     fn api_error(&mut self, new: &NewExpression<'a>, message: String) -> Result<String> {
@@ -385,9 +618,32 @@ pub fn branch<'a>(statement: &'a Statement<'a>) -> &'a [Statement<'a>] {
     }
 }
 
-fn ends(statements: &[Statement<'_>]) -> bool {
-    matches!(
-        statements.last(),
-        Some(Statement::ReturnStatement(_) | Statement::ThrowStatement(_))
-    )
+fn all_elements<'e, 'a>(expression: &'e Expression<'a>) -> Option<&'e ArrayExpression<'a>> {
+    match expression.get_inner_expression() {
+        Expression::ArrayExpression(array) => Some(array),
+        Expression::AwaitExpression(awaited) => {
+            let Some(Part::Call(call)) = part(&awaited.argument) else {
+                return None;
+            };
+            let Some(Part::Static(callee)) = part(&call.callee) else {
+                return None;
+            };
+            let is_all = matches!(&callee.object, Expression::Identifier(name) if name.name == "Promise")
+                && callee.property.name == "all";
+            match call
+                .arguments
+                .first()?
+                .as_expression()?
+                .get_inner_expression()
+            {
+                Expression::ArrayExpression(array) if is_all => Some(array),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn is_effect(term: &Term) -> bool {
+    term.code.contains(".await")
 }

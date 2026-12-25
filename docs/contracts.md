@@ -85,7 +85,7 @@ The one entry point for REST, GraphQL, jobs and the Local API. No API talks to t
 - **Login:** login, logout, refresh, me, forgot password, reset password, verify email, unlock, first user, access results.
 - **Errors:** the types in `packages/payload/src/errors`, each with the same status code, message and data as in Payload.
 
-One trait stands for each area that writes operations: `ReadOperations`, `WriteOperations`, `VersionOperations`, `GlobalOperations`, `AuthOperations` and `JobOperations`. `FieldPipeline` runs the hooks and validation of all fields of a document and is shared by them. Until an area has written a method, it answers "not implemented" with status 501.
+One trait stands for each area that writes operations: `ReadOperations`, `WriteOperations`, `VersionOperations`, `GlobalOperations`, `AuthOperations` and `JobOperations`. `FieldPipeline` runs the hooks and validation of all fields of a document and is shared by them. `FileOperations` lets versions restore and remove the files of uploads without knowing how they are stored. Until an area has written a method, it answers "not implemented" with status 501.
 
 `FieldPipeline` returns what an operation needs besides the document: the paths that field access refused, and the data as it was for one language before all languages were merged. A `beforeOperation` hook gets the short name of an operation (`read`, `update`, `delete`), an `afterOperation` hook the exact one (`findByID`, `updateByID`, `deleteByID`), as in Payload. Operations pass the exact name to both.
 

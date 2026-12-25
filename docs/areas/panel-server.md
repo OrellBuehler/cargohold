@@ -10,6 +10,57 @@ Answers the admin panel's requests with data, where Payload renders components o
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations), [6. Panel data](../contracts.md#6-panel-data) |
 | Needed by | [Rich text](rich-text.md), [Official plugins](official-plugins.md) |
 
+## State
+
+- **There:** the start data, form state with conditions, validation and filter options, the pages for documents, versions, lists, trash, folders with their tree in the sidebar, dashboard, account, login and the first user, and all 15 server functions. The preferences of Payload's own endpoints are in `crates/app`.
+- **Not finished:** uploads in the panel (they wait for [Files](files.md)) and the rich text editor ([Rich text](rich-text.md)).
+
+What other areas and apps use:
+
+| Item | Use |
+| --- | --- |
+| `AdminPanel::new(files)` | Implements `Panel` of the contracts |
+| `PanelFiles::from_env()` | The panel's files: the folder that `CARGOHOLD_PANEL_DIR` names, or the files inside the program |
+| `PanelFiles::from_dir(dir)`, `PanelFiles::embedded()` | One or the other |
+
+### Files inside the program
+
+`crates/panel/build.rs` puts a built panel into the program. It takes the folder that `CARGOHOLD_PANEL_DIR` names while Cargo runs, or `crates/panel/files/dist`, which releases contain. Without either the program needs the variable at run time. An app with React components of its own builds its panel and names the folder in `.cargo/config.toml`:
+
+```sh
+bun packages/panel/build.ts --components components.json --out panel
+```
+
+```toml
+[env]
+CARGOHOLD_PANEL_DIR = { value = "panel", relative = true }
+```
+
+During development the same variable at run time serves the folder directly, without a new build of the program.
+
+### What differs from Payload
+
+- The client config leaves out `importMap`, the root `auth` settings and `loggingLevels`, which the panel does not read. It never contains a function, only a mark where one is set.
+- `serverProps` of a component stay on the server. The browser gets `clientProps`. Payload's own folder button and field for allowed types are the exception, their props are known.
+- A server component of the app becomes a browser component. It gets the props that Payload's client components get. A row label also gets `rowLabel`, `rowNumber` and `blockType`.
+- Form state shows a private error as "Something went wrong.", as the REST API does. Payload shows its text.
+- `switch-language` accepts only letters, digits, `-` and `_`, because the value ends up in a cookie.
+- The condition of a document tab is `true` or `false`. Payload calls a function.
+- Lists do not repeat `depth` in the query they send back.
+- Searching a list for a word skips number fields. Payload on Postgres then finds every document without a number, or fails if the ID is searched.
+
+### Tests that cannot pass as they are
+
+| Payload's test | Instead |
+| --- | --- |
+| `form-state`, 83 integration tests of `mergeServerFormState`, `reduceFieldsToValues` and other functions of the browser | The panel contains these functions unchanged, and the browser tests of `form-state` use them |
+| `dashboard`, should ignore a default sort on a field the reader cannot access | It changes a rule in the running JavaScript. `pinned_documents_ignore_a_sort_the_user_may_not_use` in `crates/panel` |
+| `dashboard`, should reject unauthenticated preference writes | `preferences_belong_to_a_user` in `crates/panel` |
+| `dashboard`, the three about widget types | None. They check generated TypeScript types and never call the server |
+| `admin/e2e/general`, should fall back to the static og:image without an og endpoint | None. Cargohold draws preview images, as Payload does with Next.js |
+| `admin/e2e/document-view`, should render `id` as `useAsTitle` fallback | None. Payload fails it on Postgres too, where IDs are numbers |
+| `group-by`, one that counts a group without a value, and `bulk-edit`, five that type a number into an ID field | None. Payload fails them on Postgres too |
+
 ## Work, in this order
 
 1. The start data: client config, user, permissions, language and theme.

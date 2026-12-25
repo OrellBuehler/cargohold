@@ -7,6 +7,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,7 +16,10 @@ import {
 
 import { boot, getLayout, getPage, type Layout, type PageView, toLayout, toPage } from './api.ts'
 
+type Arrival = { mode: Mode; signal: AbortSignal; target: URL; url: URL }
+
 export type State = {
+  arrival?: Arrival
   layout: Layout
   page: PageView
   pathname: string
@@ -93,6 +97,12 @@ const saveScroll = () => {
 
 const savedScroll = () => Number(sessionStorage.getItem(scrollKey()) ?? 0)
 
+const pushState = window.history.pushState.bind(window.history)
+const replaceState = window.history.replaceState.bind(window.history)
+
+const staysHere = ({ mode, target, url }: Pick<Arrival, 'mode' | 'target' | 'url'>) =>
+  mode === 'refresh' && url === target
+
 const newEntry = () => ({ entry: crypto.randomUUID() })
 
 const maxRedirects = 10
@@ -130,7 +140,7 @@ export const loadInitialState = async (): Promise<State | undefined> => {
     return
   }
   if (url.href !== window.location.href) {
-    window.history.replaceState(window.history.state, '', url)
+    replaceState(window.history.state, '', url)
   }
   return { layout, page, ...locationOf(url), scroll: savedScroll() }
 }
@@ -169,38 +179,56 @@ export const Navigator = ({
         window.location.assign(url)
         return
       }
-      if (mode === 'push' && url.href !== window.location.href) {
+      if (mode === 'push') {
         saveScroll()
-        window.history.pushState(newEntry(), '', url)
-      } else {
-        window.history.replaceState(window.history.state ?? newEntry(), '', url)
       }
-      const location = locationOf(url)
-      current.current = location
       const position =
         mode === 'pop' ? savedScroll() : mode === 'refresh' || !scroll ? undefined : 0
+      const arrival = { mode, signal, target, url }
       startTransition(() =>
         setState((previous) => ({
+          ...previous,
+          ...(!staysHere(arrival) && locationOf(url)),
+          arrival,
           layout: layout ?? previous.layout,
           page,
-          ...location,
           scroll: position,
         })),
       )
     } catch (error) {
       if (!signal.aborted) {
+        pending.current = undefined
         console.error(error)
         if (mode !== 'refresh') {
           window.location.assign(target)
         }
       }
     } finally {
-      if (pending.current?.signal === signal) {
-        pending.current = undefined
-      }
       release()
     }
   }, [])
+
+  const shown = useRef<Arrival>(undefined)
+  useInsertionEffect(() => {
+    const { arrival } = state
+    if (!arrival || arrival === shown.current) {
+      return
+    }
+    shown.current = arrival
+    const { mode, signal, target, url } = arrival
+    if (signal.aborted) {
+      return
+    }
+    pending.current = undefined
+    if (staysHere(arrival)) {
+      return
+    }
+    current.current = locationOf(url)
+    if (mode === 'push' && url.href !== window.location.href) {
+      pushState(newEntry(), '', target)
+    }
+    replaceState(window.history.state ?? newEntry(), '', url)
+  }, [state])
 
   const refresh = useCallback(() => {
     const { mode, scroll, target } = pending.current ?? {
@@ -211,29 +239,61 @@ export const Navigator = ({
     return load(target, mode, scroll, true)
   }, [load])
 
-  const setURL = useCallback((url: URL) => {
-    window.history.replaceState(window.history.state, '', url)
-    const location = locationOf(url)
+  const followURL = useCallback(() => {
+    const location = locationOf(new URL(window.location.href))
+    const { pathname, search } = current.current
+    if (location.pathname === pathname && location.search === search) {
+      return
+    }
     current.current = location
-    startTransition(() => setState((previous) => ({ ...previous, ...location, scroll: undefined })))
+    startTransition(() =>
+      setState((previous) =>
+        previous.arrival === shown.current
+          ? { ...previous, ...location, scroll: undefined }
+          : previous,
+      ),
+    )
   }, [])
+
+  const setURL = useCallback(
+    (url: URL) => {
+      replaceState(window.history.state, '', url)
+      followURL()
+    },
+    [followURL],
+  )
 
   useEffect(() => {
     window.history.scrollRestoration = 'manual'
     const onPop = () => {
       const url = new URL(window.location.href)
-      const { pathname, search } = locationOf(url)
-      if (pathname !== current.current.pathname || search !== current.current.search) {
-        void load(url, 'pop')
+      const isCurrent = (target: URL) => {
+        const { pathname, search } = locationOf(target)
+        return pathname === current.current.pathname && search === current.current.search
       }
+      if (!isCurrent(url)) {
+        void load(url, 'pop')
+      } else if (pending.current && !isCurrent(pending.current.target)) {
+        controller.current?.abort()
+        pending.current = undefined
+      }
+    }
+    window.history.pushState = (data, unused, url) => {
+      pushState(data ?? newEntry(), unused, url)
+      followURL()
+    }
+    window.history.replaceState = (data, unused, url) => {
+      replaceState(data ?? window.history.state, unused, url)
+      followURL()
     }
     window.addEventListener('popstate', onPop)
     window.addEventListener('pagehide', saveScroll)
     return () => {
+      Object.assign(window.history, { pushState, replaceState })
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('pagehide', saveScroll)
     }
-  }, [load])
+  }, [followURL, load])
 
   useLayoutEffect(() => {
     if (state.scroll !== undefined) {
