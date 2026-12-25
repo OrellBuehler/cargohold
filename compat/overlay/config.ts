@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rename, writeFile } from 'node:fs/promises'
 import module from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -85,8 +85,10 @@ module.registerHooks({
 })
 
 process.chdir(path.resolve(import.meta.dirname, '..'))
-const { generateDatabaseAdapter } = await import('../dbAdapters.ts')
-generateDatabaseAdapter('postgres')
+const { dbAdapters } = await import('../dbAdapters.ts')
+const adapterFile = path.resolve('databaseAdapter.js')
+await writeFile(`${adapterFile}.${process.pid}`, dbAdapters.postgres.source)
+await rename(`${adapterFile}.${process.pid}`, adapterFile)
 const loaded = await import(pathToFileURL(path.resolve(configFile)).href)
 const config = await loaded.default
 if (!snapshots.input) {
