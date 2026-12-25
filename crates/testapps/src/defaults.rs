@@ -1,11 +1,44 @@
-use std::env;
+use std::{env, sync::Arc};
 
-use cargohold::{AutoLogin, Config, TypescriptDeclare, languages};
+use async_trait::async_trait;
+use cargohold::{
+    AutoLogin, Component, Config, Editor, EditorComponents, Result, RichTextEditor,
+    TypescriptDeclare, ValidateArgs, Validity, Value, languages,
+};
 
 const WITHOUT_DEFAULTS: &[&str] = &[
     "database/migrate-to-blocks-as-json",
     "database/migrate-to-blocks-as-json/GENERATED_after_migration.config",
 ];
+
+struct PlainEditor;
+
+#[async_trait]
+impl RichTextEditor for PlainEditor {
+    fn name(&self) -> &str {
+        "plain"
+    }
+
+    fn components(&self) -> EditorComponents {
+        EditorComponents {
+            cell: Component::Disabled,
+            diff: None,
+            field: Component::Disabled,
+        }
+    }
+
+    fn llm_instructions(&self) -> Option<Editor> {
+        Some(Editor(Arc::new(Self)))
+    }
+
+    async fn validate(&self, args: ValidateArgs) -> Result<Validity> {
+        let is_empty = args.value.as_ref().is_none_or(Value::is_null);
+        if args.field.required && is_empty {
+            return Ok(args.req.t("validation:required").into());
+        }
+        Ok(Validity::Valid)
+    }
+}
 
 pub fn with_defaults(app: &str, mut config: Config) -> Config {
     if WITHOUT_DEFAULTS.contains(&app) {
@@ -21,6 +54,9 @@ pub fn with_defaults(app: &str, mut config: Config) -> Config {
             }
             .into(),
         };
+    }
+    if settings.editor.is_none() {
+        settings.editor = Some(Editor(Arc::new(PlainEditor)));
     }
     if settings.i18n.supported_languages.is_empty() {
         settings.i18n.supported_languages =

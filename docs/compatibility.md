@@ -68,7 +68,7 @@ An area owns both kinds. Its browser tests can only run once both panel areas ar
 | `dashboard` | [Panel, server side](areas/panel-server.md) | 21 | 43 |
 | `database` | [Postgres](areas/postgres.md) | 356 | 0 |
 | `dataloader` | [Hooks and Local API](areas/hooks-and-local-api.md) | 4 | 0 |
-| `drizzle-kit-runtime` | [Postgres](areas/postgres.md) | 0 | 0 |
+| `drizzle-kit-runtime` | [Migrations](areas/migrations.md) | 0 | 0 |
 | `email` | [Jobs and services](areas/jobs-and-services.md) | 0 | 0 |
 | `email-nodemailer` | [Jobs and services](areas/jobs-and-services.md) | 2 | 0 |
 | `email-resend` | [Jobs and services](areas/jobs-and-services.md) | 0 | 0 |
@@ -102,7 +102,7 @@ An area owns both kinds. Its browser tests can only run once both panel areas ar
 | `localization-rtl` | [Read path](areas/read-path.md) | 0 | 0 |
 | `locked-documents` | [Versions and globals](areas/versions-and-globals.md) | 20 | 49 |
 | `login-with-username` | [Login and access](areas/login-and-access.md) | 4 | 0 |
-| `migrations-cli` | [Postgres](areas/postgres.md) | 0 | 0 |
+| `migrations-cli` | [Migrations](areas/migrations.md) | 0 | 0 |
 | `mongodb-schema-build-cache` | [MongoDB](areas/mongodb.md) | 7 | 0 |
 | `nested-fields` | [Write path](areas/write-path.md) | 0 | 0 |
 | `plugin-cloud-storage` | [Files](areas/files.md) | 99 | 3 |

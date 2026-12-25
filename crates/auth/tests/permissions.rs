@@ -6,10 +6,11 @@ use std::sync::{
 };
 
 use cargohold::{
-    Access, AccessArgs, Block, Cms, Collection, Config, Create, DocumentExt, DocumentPermission,
-    FieldAccessArgs, Global, GlobalPermission, LocalApi, Memory, Permission, User, Value, array,
-    blocks, document, field, group, json, start, text,
+    Access, AccessArgs, AdminAccessArgs, Block, Cms, Collection, Config, Create, DocumentExt,
+    DocumentPermission, FieldAccessArgs, Global, GlobalPermission, LocalApi, Memory, Permission,
+    User, Value, array, blocks, document, field, group, json, start, text,
 };
+use cargohold_auth::can_access_admin;
 
 fn run<F: Future<Output = ()>>(config: Config, test: impl FnOnce(Cms) -> F) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -278,6 +279,21 @@ fn base_access_comes_first() {
             ] })
         );
     });
+}
+
+#[test]
+fn base_access_closes_the_panel() {
+    for is_open in [true, false] {
+        let users = with_access(Collection::new("users").auth(true));
+        let mut config = Config::new("secret", Memory).collection(users);
+        let base = &mut config.settings.base_access.collections;
+        *base = std::mem::take(base).admin(move |_: AdminAccessArgs| is_open);
+        run(config, async |cms| {
+            let req = cms.request(Default::default());
+            let req = req.with(|parts| parts.user = Some(user()));
+            assert_eq!(can_access_admin(&req).await.is_ok(), is_open);
+        });
+    }
 }
 
 #[test]
