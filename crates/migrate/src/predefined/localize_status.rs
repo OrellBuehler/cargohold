@@ -11,16 +11,16 @@ use crate::{
     statement::{Name, Statement, column_type, literal, sql},
 };
 
-const VERSION_STATUS: &str = "version__status";
-const STATUS: &str = "_status";
+pub(crate) const VERSION_STATUS: &str = "version__status";
+pub(crate) const STATUS: &str = "_status";
 
-struct Localized {
-    main: String,
-    versions: String,
-    is_global: bool,
+pub(crate) struct Localized {
+    pub main: String,
+    pub versions: String,
+    pub is_global: bool,
 }
 
-fn localized(config: &SanitizedConfig, schema: &Schema) -> Vec<Localized> {
+pub(crate) fn localized(config: &SanitizedConfig, schema: &Schema) -> Vec<Localized> {
     if config.localization.is_none() {
         return Vec::new();
     }
@@ -267,7 +267,14 @@ impl Script<'_> {
     }
 }
 
-enum Added {
+pub(crate) fn without_status(versions: &str) -> Error {
+    Error::internal(format!(
+        "Migration aborted: version__status column not found in {versions} table. This migration \
+         should only run on schemas that have NOT yet been migrated to per-locale status."
+    ))
+}
+
+pub(crate) enum Added {
     Table,
     Column,
     Nothing,
@@ -301,11 +308,7 @@ pub fn localize(
                 info!("Skipping {versions}, which has a status per language already");
                 continue;
             }
-            return Err(Error::internal(format!(
-                "Migration aborted: version__status column not found in {versions} table. This \
-                 migration should only run on schemas that have NOT yet been migrated to \
-                 per-locale status."
-            )));
+            return Err(without_status(versions));
         }
         script.versions(&entity)?;
         script.main(&entity)?;

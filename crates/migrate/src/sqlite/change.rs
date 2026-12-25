@@ -59,7 +59,7 @@ pub fn default_text(value: &Value) -> String {
     value_text(value).unwrap_or_else(|| "null".into())
 }
 
-fn column_sql(column: &Column) -> String {
+pub fn column_sql(column: &Column) -> String {
     let mut sql = format!("{} {}", quote(&column.name), column.kind);
     if column.primary_key {
         sql += " PRIMARY KEY";

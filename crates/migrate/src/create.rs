@@ -141,10 +141,9 @@ fn next(store: &Store, before: Option<Snapshot>, prompt: Option<&dyn Prompt>) ->
 
 fn next_sqlite(
     store: &Store,
-    before: Option<&str>,
+    before: Option<sqlite::Snapshot>,
     prompt: Option<&dyn Prompt>,
 ) -> Result<Created> {
-    let before = before.map(sqlite::Snapshot::from_json).transpose()?;
     let before = before.unwrap_or_default();
     let after = sqlite::Snapshot::of(&store.schema, &before)?;
     let between = |before, after| {
@@ -167,19 +166,21 @@ pub fn create(directory: &Path, store: &Store, args: &CreateMigration) -> Result
         Some(source) => predefined::named(source, args.file.is_some())?,
         None => None,
     };
-    let code = match (store.schema.options.dialect, predefined) {
-        (Dialect::Postgres, predefined) => {
-            let before = before.as_deref().map(Snapshot::from_json).transpose()?;
+    let before = before.as_deref();
+    let code = match store.schema.options.dialect {
+        Dialect::Postgres => {
+            let before = before.map(Snapshot::from_json).transpose()?;
             match predefined {
                 Some(name) => predefined::create(name, store, before, prompt)?,
                 None => next(store, before, prompt)?,
             }
         }
-        (Dialect::Sqlite, None) => next_sqlite(store, before.as_deref(), prompt)?,
-        (Dialect::Sqlite, Some(name)) => {
-            return Err(Error::not_implemented(&format!(
-                "The migration {name} for SQLite"
-            )));
+        Dialect::Sqlite => {
+            let before = before.map(sqlite::Snapshot::from_json).transpose()?;
+            match predefined {
+                Some(name) => sqlite::create(name, store, before)?,
+                None => next_sqlite(store, before, prompt)?,
+            }
         }
     };
     let is_empty = is_empty(&code.up) && is_empty(&code.down);

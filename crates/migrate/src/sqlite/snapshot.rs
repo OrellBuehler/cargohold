@@ -6,7 +6,8 @@ use serde_json::json;
 
 use crate::{
     snapshot::{
-        Check, ForeignKey, Generated, NO_SNAPSHOT, PrimaryKey, plain_number, present, random_id,
+        self, Check, ForeignKey, Generated, NO_SNAPSHOT, PrimaryKey, plain_number, present,
+        random_id,
     },
     statement::literal,
 };
@@ -145,6 +146,12 @@ impl Snapshot {
         })
     }
 
+    pub(crate) fn renew(&mut self, previous: &Self) -> Result<()> {
+        self.id = random_id()?;
+        self.prev_id.clone_from(&previous.id);
+        Ok(())
+    }
+
     pub fn from_json(text: &str) -> Result<Self> {
         let mut snapshot: Self = serde_json::from_str(text)?;
         if snapshot.dialect != "sqlite" || !["5", "6"].contains(&snapshot.version.as_str()) {
@@ -159,6 +166,55 @@ impl Snapshot {
 
     pub fn to_json(&self) -> Result<String> {
         Ok(serde_json::to_string_pretty(self)?)
+    }
+}
+
+pub(crate) fn shared(table: &Table) -> snapshot::Table {
+    let columns = table.columns.iter().map(|(name, column)| {
+        let column = snapshot::Column {
+            name: column.name.clone(),
+            kind: column.kind.clone(),
+            primary_key: column.primary_key,
+            not_null: column.not_null,
+            ..snapshot::Column::default()
+        };
+        (name.clone(), column)
+    });
+    let indexes = table.indexes.iter().map(|(name, index)| {
+        let columns = index.columns.iter().map(|column| snapshot::IndexColumn {
+            expression: column.clone(),
+            is_expression: !table.columns.contains_key(column),
+            asc: true,
+            nulls: None,
+            opclass: None,
+        });
+        let index = snapshot::Index {
+            name: index.name.clone(),
+            columns: columns.collect(),
+            is_unique: index.is_unique,
+            filter: index.filter.clone(),
+            concurrently: false,
+            method: String::new(),
+            with: Document::new(),
+        };
+        (name.clone(), index)
+    });
+    let uniques = table.unique_constraints.iter().map(|(name, unique)| {
+        let unique = snapshot::Unique {
+            name: unique.name.clone(),
+            nulls_not_distinct: false,
+            columns: unique.columns.clone(),
+        };
+        (name.clone(), unique)
+    });
+    snapshot::Table {
+        name: table.name.clone(),
+        columns: columns.collect(),
+        indexes: indexes.collect(),
+        foreign_keys: table.foreign_keys.clone(),
+        composite_primary_keys: table.composite_primary_keys.clone(),
+        unique_constraints: uniques.collect(),
+        ..snapshot::Table::default()
     }
 }
 

@@ -177,7 +177,7 @@ pub(crate) fn point_text(value: &Value) -> String {
     }
 }
 
-pub(crate) fn new_uuid(is_v7: bool) -> Result<String> {
+pub fn new_uuid(is_v7: bool) -> Result<String> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).map_err(|error| Error::internal(error.to_string()))?;
     let mut version = 0x40;

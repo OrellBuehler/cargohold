@@ -11,7 +11,10 @@ use cargohold_contracts::{
     Database, DistinctPage, Document, DocumentExt, IdType, Page, Result, TotalDocs, TransactionId,
     db::{self, DbContext, Migrations},
 };
-use cargohold_migrate::{TablesFilter, sqlite::push};
+use cargohold_migrate::{
+    TablesFilter,
+    sqlite::{migrate_predefined, push},
+};
 use cargohold_sql::{Context, Failure, Rows, Sql, Store};
 
 use crate::{
@@ -89,6 +92,14 @@ impl SqliteDatabase {
         })
     }
 
+    async fn begin(&self) -> Result<TransactionId> {
+        let connection = self.engine.get().await?;
+        let number = self.next_transaction.fetch_add(1, Ordering::Relaxed);
+        let id = TransactionId::from(number.to_string());
+        lock(&self.transactions).insert(id.clone(), Arc::new(connection));
+        Ok(id)
+    }
+
     fn take(&self, id: &TransactionId) -> Option<Arc<Connection>> {
         lock(&self.transactions).remove(id)
     }
@@ -126,14 +137,10 @@ macro_rules! stored {
             }
 
             async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
-                if !self.has_transactions {
-                    return Ok(None);
+                match self.has_transactions {
+                    true => self.begin().await.map(Some),
+                    false => Ok(None),
                 }
-                let connection = self.engine.get().await?;
-                let number = self.next_transaction.fetch_add(1, Ordering::Relaxed);
-                let id = TransactionId::from(number.to_string());
-                lock(&self.transactions).insert(id.clone(), Arc::new(connection));
-                Ok(Some(id))
             }
 
             async fn commit_transaction(&self, id: &TransactionId) -> Result<()> {
@@ -182,6 +189,34 @@ macro_rules! stored {
 
             async fn execute_script(&self, ctx: &DbContext, args: db::ExecuteScript) -> Result<()> {
                 script(&self.session(ctx).await?, args.sql).await
+            }
+
+            async fn predefined_migration(
+                &self,
+                ctx: &DbContext,
+                migration: db::PredefinedMigration,
+            ) -> Result<()> {
+                let session = self.session(ctx).await?;
+                if !session.in_transaction {
+                    drop(session);
+                    let id = self.begin().await?;
+                    let within = DbContext {
+                        transaction: Some(id.clone()),
+                        ..ctx.clone()
+                    };
+                    return match self.predefined_migration(&within, migration).await {
+                        Ok(()) => self.commit_transaction(&id).await,
+                        Err(error) => {
+                            self.rollback_transaction(&id).await?;
+                            Err(error)
+                        }
+                    };
+                }
+                let context = Context {
+                    connection: &session,
+                    i18n: &ctx.i18n,
+                };
+                migrate_predefined(self, ctx, &self.store, context, migration).await
             }
 
             async fn drop_database(&self, ctx: &DbContext, _args: db::DropDatabase) -> Result<()> {

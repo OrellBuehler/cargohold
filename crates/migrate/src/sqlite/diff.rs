@@ -133,7 +133,7 @@ fn rename_table(snapshot: &mut Snapshot, from: &str, to: &str) {
     }
 }
 
-fn rename_column(snapshot: &mut Snapshot, table: &str, from: &str, to: &str) {
+pub fn rename_column(snapshot: &mut Snapshot, table: &str, from: &str, to: &str) {
     let rename = |columns: &mut Vec<String>| {
         for column in columns.iter_mut().filter(|column| *column == from) {
             *column = to.into();
