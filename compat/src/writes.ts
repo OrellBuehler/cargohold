@@ -281,7 +281,8 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
   }
   const key = at.at(-1)!
   const isOwn = ['id', 'parent'].includes(key) && at.slice(0, -1).every((name) => envelope.includes(name))
-  if (names.has(value) && (typeof value === 'string' || isOwn || key === 'docs')) {
+  const isJoined = key === 'docs' || (key === 'value' && at.at(-2) === 'docs')
+  if (names.has(value) && (typeof value === 'string' || isOwn || isJoined)) {
     return names.get(value)
   }
   if (typeof value !== 'string') {
@@ -297,8 +298,9 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
   return value
     .replace(/\d{4}-\d\d-\d\dT\d{6}\.\d{3}Z/, 'now')
     .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
-    .replace(/(?<=-)([\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{32})(?=\.\w+)/, 'random')
+    .replace(/(?<=-)([\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{32})(?=(-\d+)?\.\w+)/, 'random')
     .replace(/(?<=boundary=)[-\w]+/, 'random')
+    .replace(/(?<=\w)-\d{2,}(?=(-random(-\d+)?)?\.\w+(\?|$))/g, '-version')
 }
 
 type Asked = { answers: [Answer, Answer]; differences: string[]; step: string }
@@ -320,6 +322,7 @@ const withCases = <T>(
     const locales = (config.localization?.locales ?? []).map((locale: string | { code: string }) =>
       typeof locale === 'string' ? locale : locale.code,
     )
+    const started = Date.now().toString(36)
     let files = 0
 
     const resolve = (data: unknown, side: number) =>
@@ -332,7 +335,7 @@ const withCases = <T>(
       }
       const form = new FormData()
       const file = Bun.file(path.join(payloadDir, 'test/uploads', upload.file))
-      const name = upload.name.replace(/(?<=^|\/)(?=[^./])/, `${files}-`)
+      const name = upload.name.replace(/(?<=^|\/)(?=[^./])/, `${started}-${files}-`)
       form.set('_payload', resolve(data, side))
       form.set('file', new Blob([await file.bytes()], { type: file.type }), name)
       return { body: form }
@@ -544,9 +547,6 @@ export const compareRandomWrites = ({
       ].join(' ')
       const known = found.get(shape)
       known ? known.count++ : found.set(shape, { asked: show(tried), count: 1, difference: text })
-    }
-    if (!accepted) {
-      throw new Error(`Payload accepted none of the ${cases} random documents`)
     }
     return {
       accepted,

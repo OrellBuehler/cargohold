@@ -400,12 +400,12 @@ export const withServers = async <T>(
   const folder = path.join(resultsDir, ownDatabases ? 'writes' : 'random', name)
   await rm(folder, { force: true, recursive: true })
   await mkdir(folder, { recursive: true })
-  const create = async (suffix: string) => ({
-    ...(await createDatabase(database, `random_${name.replace(/\W/g, '_')}${suffix}`, folder)),
+  const create = async (prefix: string) => ({
+    ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
     PAYLOAD_DATABASE: database,
   })
-  const env = await create('')
-  const own = ownDatabases ? await create('_own') : env
+  const env = await create(ownDatabases ? 'writes' : 'random')
+  const own = ownDatabases ? await create('writes_too') : env
   const payload = new Server(
     [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
     { ...env, PAYLOAD_DROP_DATABASE: 'true' },

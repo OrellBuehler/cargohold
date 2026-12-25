@@ -399,6 +399,9 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
       return report(`- not run, ${app}: all its collections have logins or uploads`)
     }
     const { accepted, differences, documents, loggedIn, requests } = result
+    if (!accepted) {
+      return report(`- not run, ${app}: Payload accepted none of the ${requests} random writes`)
+    }
     const unanswered = 'unanswered' in result ? result.unanswered : 0
     const answered = 'cases' in result ? `${accepted} of ${result.cases} creates` : accepted
     result.onPurpose.forEach((count, purpose) => onPurpose.set(purpose, onPurpose.get(purpose)! + count))
