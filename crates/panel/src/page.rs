@@ -249,13 +249,15 @@ impl Page<'_> {
         if permissions.can_access_admin {
             answer.collection_icons = Some(collection_icons(req));
         }
-        if route.template == Some(TemplateType::Default) {
+        let is_default = route.template == Some(TemplateType::Default);
+        if is_default || (route.custom.is_some() && route.template.is_none()) {
             let template = nav::template(req, route, &self.visible).await?;
             answer.template_props = template.props;
             answer.view_actions = template.actions;
             answer.permissions = permissions.clone();
             answer.user.clone_from(user);
-        } else {
+        }
+        if !is_default {
             answer.template_class_name.clone_from(&route.class_name);
         }
         answer.visible_entities = self.visible;
