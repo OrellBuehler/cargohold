@@ -1,16 +1,14 @@
 use std::{
-    collections::BTreeSet,
     fs, io,
     path::{Component, Path, PathBuf},
 };
 
 use bytes::Bytes;
-use cargohold_contracts::{Error, File, Req, Result, Upload};
+use cargohold_contracts::{Error, File, Result, Upload};
 use http::StatusCode;
-use tracing::error;
 
 use crate::{
-    content::{Content, blocking, temp_path},
+    content::{Content, blocking},
     detect::detect,
 };
 
@@ -99,18 +97,4 @@ pub async fn file_at(path: impl Into<PathBuf>) -> Result<File> {
         })
     })
     .await
-}
-
-pub async fn remove_temp_files(req: &Req, file: Option<&File>) {
-    let given = req.file.as_deref().into_iter().chain(file);
-    let paths: BTreeSet<_> = given
-        .chain(req.files.values().flatten())
-        .filter(|file| req.cms.config.upload.use_temp_files || file.upload_reference.is_some())
-        .filter_map(temp_path)
-        .collect();
-    for path in paths {
-        if let Err(cause) = tokio::fs::remove_file(path).await {
-            error!("Failed to remove a temporary file: {cause}");
-        }
-    }
 }

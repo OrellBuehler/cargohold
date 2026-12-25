@@ -10,9 +10,11 @@ use cargohold_query::{exclude_trashed, select_for};
 use http::StatusCode;
 
 use crate::{
-    Collection, access_filter, check_filter,
+    Collection, access_filter,
+    bulk::{Bulk, bulk_error, run_bulk},
+    check_filter,
     cleanup::{delete_preferences, delete_versions},
-    db_context, in_transaction,
+    db_context,
     locks::{delete_locks, locked_ids},
     read::{ReadOptions, after_read, with_collection},
 };
@@ -102,12 +104,6 @@ pub(crate) async fn delete_by_id(
     .await
 }
 
-struct Deleted {
-    args: OperationArgs,
-    result: BulkResult,
-    batch_error: Option<Error>,
-}
-
 pub(crate) async fn delete(req: Req, collection: Collection, args: Delete) -> Result<BulkResult> {
     let override_access = args.override_access;
     if collection.disable_bulk_delete && !override_access {
@@ -116,38 +112,19 @@ pub(crate) async fn delete(req: Req, collection: Collection, args: Delete) -> Re
             StatusCode::FORBIDDEN,
         ));
     }
-    let finish = async |req: &Req, args: &OperationArgs, result: BulkResult| {
-        after_operation(
-            req,
-            &collection,
-            HookOperation::Delete,
-            override_access,
-            args,
-            result,
-        )
-        .await
-    };
-    let no_transaction =
-        args.disable_transaction || req.cms.db.bulk_operations_single_transaction();
-    let mut failed = None;
-    let result = in_transaction(req.clone(), no_transaction, async |req| {
-        let deleted = delete_documents(&req, &collection, args).await?;
-        match deleted.batch_error {
-            None => finish(&req, &deleted.args, deleted.result).await,
-            Some(error) => {
-                failed = Some((deleted.args, deleted.result));
-                Err(error)
-            }
-        }
-    })
-    .await;
-    match failed {
-        Some((args, result)) => finish(&req, &args, result).await,
-        None => result,
-    }
+    let no_transaction = args.disable_transaction;
+    run_bulk(
+        req,
+        &collection,
+        HookOperation::Delete,
+        override_access,
+        no_transaction,
+        async |req| delete_documents(&req, &collection, args).await,
+    )
+    .await
 }
 
-async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> Result<Deleted> {
+async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> Result<Bulk> {
     let override_access = args.override_access;
     let args = before_operation(
         req,
@@ -190,7 +167,7 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
 
     let ids: Vec<_> = docs.iter().map(|(id, _)| id.clone()).collect();
     let mut result = BulkResult::default();
-    let mut batch_error = None;
+    let mut failure = None;
     if req.cms.db.bulk_operations_single_transaction() {
         for doc in docs {
             let id = doc.0.clone();
@@ -212,15 +189,15 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
             }
         }
     } else {
-        batch_error = delete_batch(req, collection, docs, &args, &mut result).await?;
+        failure = delete_batch(req, collection, docs, &args, &mut result).await?;
     }
-    if batch_error.is_none() && !ids.is_empty() {
+    if failure.is_none() && !ids.is_empty() {
         delete_preferences(req, collection, &ids).await?;
     }
-    Ok(Deleted {
+    Ok(Bulk {
         args: operation_args,
         result,
-        batch_error,
+        failure,
     })
 }
 
@@ -302,14 +279,6 @@ async fn delete_batch(
 
 pub(crate) fn locale(req: &Req) -> Option<String> {
     req.locale.as_ref().map(|locale| locale.as_str().into())
-}
-
-pub(crate) fn bulk_error(req: &Req, id: Id, error: &Error) -> BulkError {
-    BulkError {
-        id,
-        is_public: req.cms.config.debug || error.is_public,
-        message: error.message.clone(),
-    }
 }
 
 async fn run_before_delete(

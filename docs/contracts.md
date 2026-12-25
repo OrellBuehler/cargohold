@@ -13,6 +13,7 @@ How an app is written in Rust, and the finished config that comes out.
 - **GraphQL:** custom queries and mutations name their types as in a GraphQL schema, and `type_definitions` holds the types that they add. `validation_rules` gets the fields of a query and returns errors, before anything runs.
 - **Base access:** access rules for all collections or all globals (`baseAccess`). They limit the rules of each collection and global further.
 - **Plugins:** functions from config to config, run in Payload's order.
+- **Rich text editor:** the trait `RichTextEditor` checks values, converts them and names the panel's components. `prepare` runs once at startup. It gets the finished config and a function that finishes the fields the editor holds. For each node of a value, the editor names its fields (their data is in `fields` of the node), a document to fill in at `value`, and hooks. The field pipeline then treats these fields like all others, in place.
 - **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's. `Config` can also be read from such data, with placeholders for the functions: the comparison feeds Payload's own test configs in this way.
 
 | Level | Hooks |

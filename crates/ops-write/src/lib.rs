@@ -1,3 +1,4 @@
+mod bulk;
 mod change;
 mod cleanup;
 mod create;
@@ -19,8 +20,8 @@ use cargohold_contracts::{
     Function, Id, Req, Result, SanitizedCollection, Update, UpdateById, Validate, ValidationResult,
     Where, WriteOperations, db::DbContext, execute_access,
 };
-use cargohold_files::remove_temp_files;
 use cargohold_hooks::reject_write_in_validation;
+use cargohold_http::remove_temp_files;
 use cargohold_query::{QueryCheck, resolve_virtual_fields};
 
 pub use reorder::reorder_endpoint;

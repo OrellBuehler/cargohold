@@ -1,5 +1,6 @@
 use std::{path::Path, sync::Arc};
 
+use bytes::Bytes;
 use cargohold_contracts::{
     Document, DocumentExt, Error, File, Req, Result, SanitizedCollection, Upload, Value, db,
     document, field,
@@ -25,6 +26,15 @@ use crate::{
 pub struct FileToSave {
     pub(crate) name: String,
     pub(crate) source: Source,
+}
+
+impl FileToSave {
+    pub fn new(name: impl Into<String>, data: impl Into<Bytes>) -> Self {
+        Self {
+            name: name.into(),
+            source: Source::Bytes(data.into()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

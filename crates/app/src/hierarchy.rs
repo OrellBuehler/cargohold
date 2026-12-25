@@ -5,8 +5,9 @@ use cargohold_contracts::{
     document, join, json, relationship, select, text,
 };
 use cargohold_fields::slugify;
+use cargohold_versions::hierarchy::{self as hooks, title_field};
 
-use crate::{base_fields::translated, hierarchy_hooks as hooks, position_of};
+use crate::{base_fields::translated, position_of};
 
 const CONTENTS: &str = "_h_contents";
 const SLUG_PATH: &str = "_h_slugPath";
@@ -189,19 +190,13 @@ pub(crate) fn sanitize(collection: &mut Collection) -> Result<()> {
         _ => Toggle::Disabled,
     };
     let slug_field = hierarchy.slug_field;
-    let paths = [slug_path.clone(), title_path.clone()];
     let own = &mut collection.hooks;
     own.after_read.push(hooks::add_paths());
-    own.before_change.push(hooks::check_parent(parent.clone()));
-    own.before_delete
-        .push(hooks::delete_children(parent.clone()));
-    own.before_operation.push(hooks::select_paths(paths));
-    if let Some(name) = specific
-        .get()
-        .and_then(|specific| specific.field_name.clone())
-    {
-        own.before_validate
-            .push(hooks::check_types(parent.clone(), name));
+    own.before_change.push(hooks::check_parent());
+    own.before_delete.push(hooks::delete_children());
+    own.before_operation.push(hooks::select_paths());
+    if specific.is_enabled() {
+        own.before_validate.push(hooks::check_types());
     }
     collection.hierarchy = Toggle::Enabled(Hierarchy {
         admin: HierarchyAdmin {
@@ -225,24 +220,6 @@ pub(crate) fn sanitize(collection: &mut Collection) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn title_field<'a>(fields: &'a [Field], name: &str) -> Option<&'a Field> {
-    fields.iter().find_map(|field| match &field.kind {
-        FieldKind::Number(_) | FieldKind::Text(_) | FieldKind::Textarea(_) => {
-            (field.name() == Some(name)).then_some(field)
-        }
-        FieldKind::Collapsible(_)
-        | FieldKind::Group(_)
-        | FieldKind::Row(_)
-        | FieldKind::Tab(_)
-        | FieldKind::Tabs(_)
-            if field.name().is_none() =>
-        {
-            title_field(field.fields(), name)
-        }
-        _ => None,
-    })
-}
-
 pub(crate) fn resolve(settings: &mut Settings, collections: &mut [Collection]) {
     for index in 0..collections.len() {
         let Toggle::Enabled(mut hierarchy) = std::mem::take(&mut collections[index].hierarchy)
@@ -264,8 +241,8 @@ pub(crate) fn resolve(settings: &mut Settings, collections: &mut [Collection]) {
                 continue;
             };
             field.base.name = Some(parent.clone());
-            if specific.is_some() {
-                hooks::check_item(field);
+            if let Some(types) = &specific {
+                hooks::check_item(field, &slug, types);
             }
             let in_header = has_header_button(field);
             let is_hidden = field
@@ -301,13 +278,8 @@ pub(crate) fn resolve(settings: &mut Settings, collections: &mut [Collection]) {
                 let field = contents_field(collections, &slug, &related, &parent);
                 collections[index].fields.push(field);
             }
-            let names = hierarchy
-                .related_collections
-                .iter()
-                .map(|(slug, related)| (slug.clone(), related.field_name.clone()))
-                .collect();
             let own = &mut collections[index].hooks;
-            own.after_delete.push(hooks::clear_references(names));
+            own.after_delete.push(hooks::clear_references());
         }
         if hierarchy.admin.inject_sidebar_tab != Some(false) {
             add_sidebar_tab(settings, &collections[index]);

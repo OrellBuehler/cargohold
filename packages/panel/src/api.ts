@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { t } from '@payloadcms/translations'
 
+import { withDateLabels } from './dates.ts'
 import { toReact } from './element.ts'
 import { buildTable, type TableContext } from './server/table.tsx'
 
@@ -125,6 +126,9 @@ export const getPage = async (
 
 export const serverFunction: ServerFunctionClient = async ({ name, args, locale }) => {
   const answer = await toReact<any>(await request('server-function', { name, args, locale }))
+  if (name === 'get-activity-widget-docs') {
+    return withDateLabels(answer, context.i18n.language)
+  }
   if (name !== 'table-state' || !answer?.table) {
     return answer
   }

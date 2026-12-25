@@ -1,7 +1,4 @@
-use cargohold::{
-    AdminConfig, AdminTimezones, Config, Localization, TimezoneOption, TypescriptConfig,
-    default_timezones, document,
-};
+use cargohold::{AdminConfig, Config, Localization, TypescriptConfig, document};
 
 use crate::apps::fields::{base_config, config_blockreferences};
 
@@ -19,22 +16,7 @@ pub fn config(config: Config) -> Config {
                     },
                 })
                 .custom(document! { "client": { "new-value": "client available" } })
-                .timezones(AdminTimezones {
-                    default_timezone: Some("America/Monterrey".into()),
-                    supported_timezones: default_timezones()
-                        .into_iter()
-                        .chain([
-                            TimezoneOption {
-                                label: "(GMT-6) Monterrey, Nuevo Leon".into(),
-                                value: "America/Monterrey".into(),
-                            },
-                            TimezoneOption {
-                                label: "Custom UTC".into(),
-                                value: "UTC".into(),
-                            },
-                        ])
-                        .collect(),
-                }),
+                .timezones(base_config::timezones()),
         )
         .block(config_blockreferences::config_block_test())
         .block(config_blockreferences::conditional_reference())

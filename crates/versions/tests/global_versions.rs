@@ -3,7 +3,7 @@ use std::time::Duration;
 use cargohold::{
     Access, AccessArgs, Cms, Config, CountGlobalVersions, Document, DocumentExt, Drafts,
     FindGlobal, FindGlobalVersionById, FindGlobalVersions, Global, GlobalReadHookArgs,
-    GlobalVersions, LocalApi, Memory, RequestOptions, RestoreGlobalVersion, UpdateGlobal, User,
+    GlobalVersions, Id, LocalApi, Memory, RequestOptions, RestoreGlobalVersion, UpdateGlobal, User,
     Value, document, field, start, text,
 };
 
@@ -91,9 +91,11 @@ fn versions_follow_the_rule_for_reading() {
         assert!(refused.unwrap_err().is("Forbidden"));
         let quiet = one(1).disable_errors(true);
         assert_eq!(cms.find_global_version_by_id(quiet).await.unwrap(), None);
-        let missing = FindGlobalVersionById::new("menu", 99).override_access(true);
-        let missing = cms.find_global_version_by_id(missing).await;
-        assert!(missing.unwrap_err().is("NotFound"));
+        for id in [Id::from(99), "".into()] {
+            let missing = FindGlobalVersionById::new("menu", id).override_access(true);
+            let missing = cms.find_global_version_by_id(missing).await;
+            assert!(missing.unwrap_err().is("NotFound"));
+        }
     });
 }
 

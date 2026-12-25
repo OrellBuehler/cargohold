@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use cargohold_contracts::{Document, DocumentRef, FieldHookOutput, PathSegment, Value};
 use cargohold_fields::js::is_truthy;
 
+use super::nodes;
 use crate::join::tick;
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -135,6 +136,13 @@ impl Place {
         row
     }
 
+    pub fn below(&self, path: impl IntoIterator<Item = PathSegment>) -> Self {
+        Self {
+            root: self.root.clone(),
+            path: self.path.iter().cloned().chain(path).collect(),
+        }
+    }
+
     pub fn snapshot(&self) -> Arc<Document> {
         self.root.snapshot()
     }
@@ -153,6 +161,10 @@ impl Place {
             Some(document) => read(document),
             None => read(&Document::new()),
         }
+    }
+
+    pub fn each_node(&self, mut visit: impl FnMut(&Document, &[usize])) {
+        self.read(|value| nodes::each(value, &mut visit));
     }
 
     pub fn with<R>(&self, name: &str, read: impl FnOnce(Option<&Value>) -> R) -> R {

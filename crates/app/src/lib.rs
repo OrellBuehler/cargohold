@@ -3,7 +3,6 @@ mod editors;
 mod entity;
 mod fields;
 mod hierarchy;
-mod hierarchy_hooks;
 mod hooks;
 mod inflect;
 mod instructions;
@@ -26,7 +25,7 @@ use cargohold_contracts::{
 };
 
 use crate::{
-    editors::Entities,
+    editors::{Editors, has_rich_text},
     entity::{sanitize_collection, sanitize_global},
     fields::{FieldSanitizer, Place, Shared},
 };
@@ -144,19 +143,21 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
         collections.push(own);
     }
 
-    let mut entities = Entities {
-        blocks: &mut blocks,
-        collections: &mut collections,
-        globals: &mut globals,
-    };
-    if entities.fill(settings.editor.as_ref())? {
-        let draft = finish(
-            &settings,
-            entities.blocks,
-            entities.collections,
-            entities.globals,
-        )?;
-        entities.prepare(&draft)?;
+    let fields = (blocks.iter().map(|one| &one.fields))
+        .chain(collections.iter().map(|one| &one.fields))
+        .chain(globals.iter().map(|one| &one.fields));
+    if settings.editor.is_some() || fields.into_iter().any(|fields| has_rich_text(fields)) {
+        let draft = finish(&settings, &blocks, &collections, &globals)?;
+        let mut editors = Editors {
+            config: &draft,
+            default: None,
+            shared: &shared,
+        };
+        if let Some(editor) = &settings.editor {
+            settings.editor = Some(editors.prepare(editor, true, false)?);
+            editors.default = settings.editor.as_ref();
+        }
+        editors.finish(&mut blocks, &mut collections, &mut globals)?;
     }
     let config = finish(&settings, &blocks, &collections, &globals)?;
     Ok((config, db))

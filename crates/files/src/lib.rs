@@ -19,6 +19,6 @@ mod svg;
 pub use cleanup::delete_files;
 pub use data::{merge_stored_data, take_upload_data};
 pub use generate::{FileOperation, FileToSave, Generate, Generated, generate};
-pub use local::{file_at, remove_temp_files};
+pub use local::file_at;
 pub use replace::{replace_files, store_files};
 pub use serve::endpoints;

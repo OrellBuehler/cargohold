@@ -5,6 +5,7 @@ use cargohold_contracts::{
     db::{Find, UpdateVersion},
     document, field,
 };
+use cargohold_hooks::reject_write_in_validation;
 use cargohold_versions::{SaveVersion, save_version};
 
 use crate::{
@@ -21,6 +22,7 @@ pub async fn store_files(
     collection: &Arc<SanitizedCollection>,
     files: Vec<FileToSave>,
 ) -> Result<()> {
+    reject_write_in_validation(req)?;
     let Some(upload) = local_upload(collection).filter(|_| !files.is_empty()) else {
         return Ok(());
     };

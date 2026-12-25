@@ -10,16 +10,19 @@ const assets = /\.(css|scss|svg|png|jpe?g|webp|woff2?)$/
 
 const stub = (file) => {
   const names = [...exportsOf(file).keys()]
+  const type = parse(file).isClient ? `Symbol.for('react.client.reference')` : 'undefined'
   return [
     `const reference = (name) => Object.defineProperties(`,
     `  () => { throw new Error(name + ' only runs in the browser') },`,
-    `  { $$typeof: { value: Symbol.for('react.client.reference') }, $$id: { value: ${JSON.stringify(file)} + '#' + name } })`,
+    `  { $$typeof: { value: ${type} }, $$id: { value: ${JSON.stringify(file)} + '#' + name } })`,
     ...names.map((name, index) => `const _${index} = reference(${JSON.stringify(name)})`),
     `export { ${names.map((name, index) => `_${index} as ${name}`).join(', ')} }`,
   ].join('\n')
 }
 
 globalThis.clientFiles = new Set()
+
+const browserFiles = new Set()
 
 const renderTable = new URL('./table.ts', import.meta.url).href
 const databaseAdapter = new URL('../databaseAdapter.js', import.meta.url).href
@@ -34,9 +37,14 @@ registerHooks({
     if (specifier.endsWith('/renderTable.js') && context.parentURL !== renderTable) {
       return nextResolve(renderTable, context)
     }
-    return specifier.endsWith('/databaseAdapter.js')
-      ? { format: 'module', shortCircuit: true, url: databaseAdapter }
-      : nextResolve(specifier, context)
+    if (specifier.endsWith('/databaseAdapter.js')) {
+      return { format: 'module', shortCircuit: true, url: databaseAdapter }
+    }
+    const resolved = nextResolve(specifier, context)
+    if (specifier.startsWith('.') && context.parentURL?.includes('/.panel-import-map-')) {
+      browserFiles.add(fileURLToPath(resolved.url.split('?')[0]))
+    }
+    return resolved
   },
   load(url, context, nextLoad) {
     if (url === databaseAdapter) {
@@ -51,7 +59,11 @@ registerHooks({
       const type = file.endsWith('css') ? '' : `/__reference/${path.basename(file)}`
       return { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(type)}` }
     }
-    if (sources.test(file) && !file.includes('/node_modules/') && parse(file).isClient) {
+    if (
+      sources.test(file) &&
+      !file.includes('/node_modules/') &&
+      (browserFiles.has(file) || parse(file).isClient)
+    ) {
       const real = realpathSync(file)
       globalThis.clientFiles.add(real)
       return { format: 'module', shortCircuit: true, source: stub(real) }

@@ -1,6 +1,6 @@
 use cargohold::{
-    AdminConfig, AdminTimezones, Block, Collection, Config, FieldAdmin, Labels, Localization,
-    Plugin, TypescriptConfig, blocks, document, json, text,
+    AdminConfig, Block, Collection, Config, FieldAdmin, Labels, Localization, Plugin,
+    TypescriptConfig, blocks, document, json, text,
 };
 
 use crate::apps::{
@@ -94,7 +94,6 @@ pub fn shared_block() -> Block {
     )
 }
 
-// Not ported yet: admin.timezones.supportedTimezones, fields/baseConfig.ts:133
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -109,10 +108,7 @@ pub fn config(config: Config) -> Config {
                     },
                 })
                 .custom(document! { "client": { "new-value": "client available" } })
-                .timezones(AdminTimezones {
-                    default_timezone: Some("America/Monterrey".into()),
-                    ..AdminTimezones::default()
-                }),
+                .timezones(base_config::timezones()),
         )
         .block(config_block_test())
         .block(conditional_reference())

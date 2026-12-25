@@ -18,6 +18,7 @@ cargohold-files.workspace = true
 cargohold-fields.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-translations.workspace = true
+cargohold-versions.workspace = true
 getrandom.workspace = true
 
 [dev-dependencies]

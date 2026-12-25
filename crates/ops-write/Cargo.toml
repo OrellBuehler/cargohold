@@ -18,6 +18,7 @@ cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-files.workspace = true
 cargohold-hooks.workspace = true
+cargohold-http.workspace = true
 cargohold-query.workspace = true
 cargohold-versions.workspace = true
 http.workspace = true
