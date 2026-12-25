@@ -21,11 +21,12 @@ const RELATIONS: &str = "
 
 const COLUMNS: &str = "
     select a.attrelid::int8 as relation, a.attname as name, a.attnotnull as not_null,
-        case when t.typnamespace <> 'pg_catalog'::regnamespace and t.typtype <> 'd'
+        case when item.typtype = 'e' then item.typname || '[]'
+            when t.typnamespace <> 'pg_catalog'::regnamespace and t.typtype <> 'd'
                 and t.typcategory <> 'A'
                 and t.typname not in ('vector', 'geometry', 'halfvec', 'sparsevec', 'bit')
             then t.typname else format_type(a.atttypid, a.atttypmod) end as kind,
-        t.typtype = 'e' and t.typnamespace = c.relnamespace as is_enum,
+        'e' in (t.typtype, item.typtype) and t.typnamespace = c.relnamespace as is_enum,
         case when t.typcategory = 'A' then a.attndims else 0 end as dimensions,
         a.attidentity as identity, a.attgenerated as generated,
         pg_get_expr(d.adbin, d.adrelid) as expression,
@@ -36,6 +37,7 @@ const COLUMNS: &str = "
     from pg_attribute a
         join pg_class c on c.oid = a.attrelid
         join pg_type t on t.oid = a.atttypid
+        left join pg_type item on t.typcategory = 'A' and item.oid = t.typelem
         left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
         cross join lateral (select pg_get_serial_sequence(
             c.oid::regclass::text, a.attname) as name) s
