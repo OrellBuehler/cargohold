@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    AccessArgs, AfterChangeArgs, AfterChangeFields, BeforeChangeArgs, BeforeChangeFields,
-    BeforeValidateArgs, BeforeValidateFields, Create, Document, DocumentExt, EntityConfig,
-    FieldOperation, HookOperation, Operation, OperationArgs, Req, Result, db, execute_access,
+    AccessArgs, Create, Document, DocumentExt, HookOperation, OperationArgs, Req, Result, db,
+    execute_access,
 };
-use cargohold_hooks::{after_operation, before_operation, run_hooks};
+use cargohold_hooks::{after_operation, before_operation};
 
 use crate::{
-    Collection, db_context,
-    read::{ReadOptions, after_read},
+    Collection,
+    change::{Change, Changed},
+    db_context,
+    read::{ReadOptions, with_collection},
     reject_missing,
     users::with_password_hash,
 };
@@ -36,10 +37,6 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         ],
     )?;
     let operation_args = OperationArgs::from(args.clone());
-    let entity = EntityConfig::Collection(collection.clone());
-    let fields = &req.cms.operations.fields;
-    let nothing = Arc::new(Document::new());
-
     if !override_access {
         let access_args = AccessArgs {
             data: Some(Arc::new(args.data.clone())),
@@ -48,75 +45,28 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         execute_access(collection.access.create.as_ref(), access_args, false).await?;
     }
 
-    let data = fields
-        .before_validate(
-            req.clone(),
-            BeforeValidateFields {
-                entity: entity.clone(),
-                id: None,
-                data: args.data,
-                doc: None,
-                doc_for_hooks: None,
-                draft: false,
-                operation: FieldOperation::Create,
-                override_access,
-            },
-        )
-        .await?
-        .data;
-    let data = run_hooks(&collection.hooks.before_validate, data, |data| {
-        BeforeValidateArgs {
-            data,
-            original_doc: Some(nothing.clone()),
-            operation: Operation::Create,
-            collection: collection.clone(),
-            draft: false,
-            req: req.clone(),
-        }
-    })
-    .await?;
-    let data = run_hooks(&collection.hooks.before_change, data, |data| {
-        BeforeChangeArgs {
-            data,
-            original_doc: Some(nothing.clone()),
-            operation: Operation::Create,
-            collection: collection.clone(),
-            draft: false,
-            override_access,
-            override_lock: false,
-            req: req.clone(),
-        }
-    })
-    .await?;
-    let data = fields
-        .before_change(
-            req.clone(),
-            BeforeChangeFields {
-                entity: entity.clone(),
-                id: None,
-                data,
-                doc: nothing.clone(),
-                doc_with_locales: nothing.clone(),
-                draft: false,
-                fields_to_validate: None,
-                is_validation: false,
-                operation: FieldOperation::Create,
-                override_access,
-                skip_hooks: false,
-                skip_validation: false,
-            },
-        )
-        .await?
-        .data;
+    let nothing = Arc::new(Document::new());
+    let change = Change {
+        req: req.clone(),
+        collection: collection.clone(),
+        id: None,
+        original_doc: nothing.clone(),
+        doc_with_locales: nothing,
+        fields_to_validate: None,
+        override_access,
+        override_lock: false,
+    };
+    let Changed { data, with_locales } = change.before(args.data).await?;
 
-    let stored = with_password_hash(&req, &collection, data.clone()).await?;
+    let custom_id = collection.custom_id_type.and_then(|_| with_locales.id());
+    let stored = with_password_hash(&req, &collection, with_locales).await?;
     let doc = req
         .cms
         .db
         .create(
             &db_context(&req),
             db::Create {
-                custom_id: collection.custom_id_type.and_then(|_| data.id()),
+                custom_id,
                 ..db::Create::new(collection.slug.as_str(), stored)
             },
         )
@@ -125,34 +75,10 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         depth: args.depth,
         override_access,
         show_hidden_fields: args.show_hidden_fields,
+        ..ReadOptions::default()
     };
-    let doc = after_read(&req, &collection, doc, &options).await?;
-    let data = Arc::new(data);
-    let doc = fields
-        .after_change(
-            req.clone(),
-            AfterChangeFields {
-                entity,
-                data: data.clone(),
-                doc,
-                draft: false,
-                operation: FieldOperation::Create,
-                previous_doc: nothing.clone(),
-            },
-        )
-        .await?;
-    let doc = run_hooks(&collection.hooks.after_change, doc, |doc| AfterChangeArgs {
-        doc,
-        data: data.clone(),
-        previous_doc: Some(nothing.clone()),
-        operation: Operation::Create,
-        collection: collection.clone(),
-        draft: false,
-        override_access,
-        select: None,
-        req: req.clone(),
-    })
-    .await?;
+    let doc = with_collection(&collection, doc);
+    let doc = change.after(data, doc, &options).await?;
     after_operation(
         &req,
         &collection,

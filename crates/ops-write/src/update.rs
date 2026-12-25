@@ -1,0 +1,305 @@
+use std::sync::Arc;
+
+use cargohold_contracts::{
+    AfterReadFields, BulkResult, Document, DocumentExt, EntityConfig, Error, HookOperation, Id,
+    OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
+};
+use cargohold_hooks::{after_operation, before_operation};
+use cargohold_query::check_access;
+use http::StatusCode;
+
+use crate::{
+    Collection, access_filter,
+    change::{Change, Changed},
+    db_context,
+    delete::{bulk_error, locale},
+    in_transaction,
+    locks::{delete_locks, locked_ids, now_milliseconds},
+    read::{ReadOptions, with_collection, without_trash},
+    reject_missing,
+    rows::with_fresh_row_ids,
+};
+
+fn reject_options(collection: &Collection, args: &Update) -> Result<()> {
+    if args.publish_all_locales && args.unpublish_all_locales {
+        return Err(Error::api(
+            "publishAllLocales and unpublishAllLocales cannot both be true.",
+            StatusCode::BAD_REQUEST,
+        ));
+    }
+    reject_missing(
+        collection,
+        &[
+            (collection.versions.is_enabled(), "saving versions"),
+            (args.populate.is_some(), "populate"),
+            (
+                args.select.is_some() || collection.select.is_some(),
+                "select",
+            ),
+        ],
+    )
+}
+
+fn is_present(value: Option<&Value>) -> bool {
+    value.is_some_and(|value| !value.is_null())
+}
+
+fn is_trashing(collection: &Collection, data: &Document) -> bool {
+    collection.trash && is_present(data.get("deletedAt"))
+}
+
+pub(crate) async fn update_by_id(
+    req: Req,
+    collection: Collection,
+    args: UpdateById,
+) -> Result<Document> {
+    let override_access = args.override_access;
+    let args = before_operation(
+        &req,
+        &collection,
+        HookOperation::UpdateById,
+        override_access,
+        args,
+    )
+    .await?;
+    let operation_args = OperationArgs::from(args.clone());
+    let UpdateById { id, data, .. } = args;
+    let options = Update {
+        autosave: args.autosave,
+        depth: args.depth,
+        draft: args.draft,
+        override_access,
+        override_lock: args.override_lock,
+        populate: args.populate,
+        publish_all_locales: args.publish_all_locales,
+        select: args.select,
+        show_hidden_fields: args.show_hidden_fields,
+        trash: args.trash,
+        unpublish_all_locales: args.unpublish_all_locales,
+        ..Update::new(args.collection, Document::new())
+    };
+    reject_options(&collection, &options)?;
+    if matches!(&id, Id::Text(id) if id.is_empty()) || id == Id::Number(0) {
+        return Err(Error::api(
+            "Missing ID of document to update.",
+            StatusCode::BAD_REQUEST,
+        ));
+    }
+
+    let mut missing = Error::not_found(&req.i18n);
+    let mut filter = field("id").equals(id.clone());
+    if !override_access {
+        let rule = collection.access.update.as_ref();
+        if let Some(access) = access_filter(&req, &collection, rule, Some(&id), Some(&data)).await?
+        {
+            missing = Error::forbidden(&req.i18n);
+            filter = filter.and(access);
+        }
+        filter = with_trash_access(&req, &collection, Some(&id), &data, filter).await?;
+    }
+    let found = db::FindOne {
+        locale: locale(&req),
+        filter: without_trash(&collection, args.trash, filter),
+        ..db::FindOne::new(collection.slug.as_str())
+    };
+    let Some(existing) = req.cms.db.find_one(&db_context(&req), found).await? else {
+        return Err(missing);
+    };
+
+    let doc = update_document(&req, &collection, id, existing, data, &options).await?;
+    after_operation(
+        &req,
+        &collection,
+        HookOperation::UpdateById,
+        override_access,
+        &operation_args,
+        doc,
+    )
+    .await
+}
+
+async fn with_trash_access(
+    req: &Req,
+    collection: &Collection,
+    id: Option<&Id>,
+    data: &Document,
+    filter: Where,
+) -> Result<Where> {
+    if !is_trashing(collection, data) {
+        return Ok(filter);
+    }
+    let rule = collection.access.delete.as_ref();
+    let access = access_filter(req, collection, rule, id, Some(data)).await?;
+    Ok(filter.and(access.unwrap_or_default()))
+}
+
+pub(crate) async fn update(req: Req, collection: Collection, args: Update) -> Result<BulkResult> {
+    if collection.disable_bulk_edit && !args.override_access {
+        return Err(Error::api(
+            format!("Collection {} has disabled bulk edit", collection.slug),
+            StatusCode::FORBIDDEN,
+        ));
+    }
+    let no_transaction =
+        args.disable_transaction || req.cms.db.bulk_operations_single_transaction();
+    in_transaction(req, no_transaction, |req| {
+        update_documents(req, collection, args)
+    })
+    .await
+}
+
+async fn update_documents(req: Req, collection: Collection, args: Update) -> Result<BulkResult> {
+    let override_access = args.override_access;
+    let args = before_operation(
+        &req,
+        &collection,
+        HookOperation::Update,
+        override_access,
+        args,
+    )
+    .await?;
+    let operation_args = OperationArgs::from(args.clone());
+    reject_options(&collection, &args)?;
+    let Some(filter) = args.filter.clone() else {
+        return Err(Error::api(
+            "Missing 'where' query of documents to update.",
+            StatusCode::BAD_REQUEST,
+        ));
+    };
+
+    let sort = args
+        .sort
+        .clone()
+        .or_else(|| collection.default_sort.clone());
+    let mut allowed = filter.clone();
+    if !override_access {
+        let rule = collection.access.update.as_ref();
+        let access = access_filter(&req, &collection, rule, None, Some(&args.data)).await?;
+        allowed = allowed.and(access.unwrap_or_default());
+        allowed = with_trash_access(&req, &collection, None, &args.data, allowed).await?;
+        check_access(&collection.flattened_fields, &filter, sort.as_ref())?;
+    }
+    let found = db::Find {
+        limit: args.limit,
+        locale: locale(&req),
+        sort,
+        filter: without_trash(&collection, args.trash, allowed),
+        ..db::Find::new(collection.slug.as_str()).pagination(false)
+    };
+    let docs = req.cms.db.find(&db_context(&req), found).await?.docs;
+
+    let mut result = BulkResult::default();
+    for existing in docs {
+        let Some(id) = existing.id() else {
+            continue;
+        };
+        let config = &req.cms.config;
+        let data = with_fresh_row_ids(config, &collection, args.data.clone(), &existing);
+        let updated = if req.cms.db.bulk_operations_single_transaction() {
+            req.transaction(async |req| {
+                update_document(&req, &collection, id.clone(), existing, data, &args).await
+            })
+            .await
+        } else {
+            update_document(&req, &collection, id.clone(), existing, data, &args).await
+        };
+        match updated {
+            Ok(doc) => result.docs.push(doc),
+            Err(error) => result.errors.push(bulk_error(&req, id, &error)),
+        }
+    }
+    after_operation(
+        &req,
+        &collection,
+        HookOperation::Update,
+        override_access,
+        &operation_args,
+        result,
+    )
+    .await
+}
+
+async fn update_document(
+    req: &Req,
+    collection: &Collection,
+    id: Id,
+    existing: Document,
+    data: Document,
+    args: &Update,
+) -> Result<Document> {
+    let ids = std::slice::from_ref(&id);
+    if !locked_ids(req, collection, ids, args.override_lock)
+        .await?
+        .is_empty()
+    {
+        return Err(Error::locked(format!(
+            "Document with ID {id} is currently locked by another user and cannot be updated."
+        )));
+    }
+    delete_locks(req, collection, ids).await?;
+
+    let read = AfterReadFields {
+        draft: args.draft,
+        locale: req.locale.clone(),
+        override_access: true,
+        show_hidden_fields: true,
+        ..AfterReadFields::new(
+            EntityConfig::Collection(collection.clone()),
+            existing.clone(),
+        )
+    };
+    let fields = &req.cms.operations.fields;
+    let original_doc = fields.after_read(req.clone(), read).await?;
+    let is_trashed = is_present(original_doc.get("deletedAt"));
+    let limits_validation = is_trashing(collection, &data)
+        || collection.trash && is_trashed && data.text("_status") != Some("published");
+    let fields_to_validate = limits_validation.then(|| {
+        data.keys()
+            .map(|key| key.split('.').next().unwrap_or(key).into())
+            .collect()
+    });
+    if let Some(auth) = collection.auth.get()
+        && auth.login_with_username.is_enabled()
+    {
+        return Err(Error::not_implemented("login with a username"));
+    }
+
+    let change = Change {
+        req: req.clone(),
+        collection: collection.clone(),
+        id: Some(id.clone()),
+        original_doc: Arc::new(original_doc),
+        doc_with_locales: Arc::new(existing),
+        fields_to_validate,
+        override_access: args.override_access,
+        override_lock: args.override_lock,
+    };
+    let Changed {
+        data,
+        mut with_locales,
+    } = change.before(data).await?;
+    let has_password = data.text("password").is_some_and(|text| !text.is_empty());
+    if has_password && collection.auth.is_enabled() {
+        return Err(Error::not_implemented("changing a password"));
+    }
+
+    let now = js_date_string(now_milliseconds());
+    with_locales.insert("updatedAt".into(), now.into());
+    let update = db::UpdateOne {
+        id: Some(id),
+        locale: locale(req),
+        ..db::UpdateOne::new(collection.slug.as_str(), with_locales)
+    };
+    let Some(doc) = req.cms.db.update_one(&db_context(req), update).await? else {
+        return Err(Error::not_found(&req.i18n));
+    };
+    let options = ReadOptions {
+        depth: args.depth,
+        draft: args.draft,
+        override_access: args.override_access,
+        show_hidden_fields: args.show_hidden_fields,
+        ..ReadOptions::default()
+    };
+    let doc = change.after(data, doc, &options).await?;
+    Ok(with_collection(collection, doc))
+}
