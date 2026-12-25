@@ -13,7 +13,7 @@ use crate::{
     sql::{Sql, array_literal, value_text},
     store::{Batch, Connection, Context, Failure, Store},
     upsert::Save,
-    write::{Mode, is_main_row_only, writes},
+    write::{Mode, is_main_row_only, is_single_row_update, writes},
 };
 
 pub(crate) struct Search<'a> {
@@ -586,7 +586,7 @@ impl Store {
                 if ids.is_empty() {
                     return Ok(Vec::new());
                 }
-                if is_main_row_only(&entity.rows.fields, &args.data) {
+                if is_single_row_update(&entity.rows.fields, &args.data) {
                     return self
                         .update_rows(ctx, slug, &ids, args.data.clone(), returning, None)
                         .await;
@@ -616,7 +616,8 @@ impl Store {
         }
         let returning = args.returning.then_some(None);
         let is_simple = is_main_row_only(&entity.rows.fields, &data);
-        if is_simple && let Some(id) = args.id {
+        let is_single_row = is_single_row_update(&entity.rows.fields, &data);
+        if is_single_row && let Some(id) = args.id {
             let ids = [Value::from(id)];
             let documents = self
                 .update_rows(ctx, JOBS, &ids, data, returning, None)
@@ -664,12 +665,15 @@ impl Store {
             });
             return Ok(Some(jobs.collect()));
         }
-        let documents = if is_simple {
+        let documents = if is_single_row {
             self.update_rows(ctx, JOBS, &ids, data, returning, None)
                 .await?
         } else {
             self.in_transaction(ctx, async |ctx| {
                 let merged = |index: usize| {
+                    if is_simple {
+                        return data.clone();
+                    }
                     let mut job = jobs[index].clone();
                     job.extend(data.clone());
                     job
@@ -1081,11 +1085,15 @@ impl Shared {
     fn document(self, version: Document) -> Document {
         let mut data = Document::new();
         data.insert("autosave".into(), self.autosave.into());
-        data.insert("createdAt".into(), self.created_at.into());
+        if !self.created_at.is_empty() {
+            data.insert("createdAt".into(), self.created_at.into());
+        }
         data.insert("latest".into(), true.into());
         data.insert("publishedLocale".into(), self.published_locale.into());
         data.insert("snapshot".into(), self.snapshot.into());
-        data.insert("updatedAt".into(), self.updated_at.into());
+        if !self.updated_at.is_empty() {
+            data.insert("updatedAt".into(), self.updated_at.into());
+        }
         data.insert("version".into(), version.into());
         data
     }

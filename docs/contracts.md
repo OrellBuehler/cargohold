@@ -58,6 +58,7 @@ Used by operations, Postgres, SQLite and MongoDB.
 - The user, headers, query, route parameters, locale and fallback locale.
 - Which API was called: REST, GraphQL or local.
 - The transaction, so that a hook's own writes belong to the same change.
+- Work to do after the transaction, such as deleting files. It learns whether the change was saved, rolled back, or whether that is unknown because there was no transaction or it failed to end.
 - The operation, set to `validate` while a document is only validated. Writes through such a request are refused.
 - Shared state that all hooks of one request can read and write, including across calls that a hook makes itself.
 - The Local API and the batch loader for related documents.

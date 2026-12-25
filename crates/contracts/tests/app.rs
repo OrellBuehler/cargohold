@@ -8,8 +8,8 @@ use cargohold_contracts::{
     Access, AccessArgs, AdminConfig, BaseAccess, BeforeChangeArgs, Block, Cms, CmsParts,
     Collection, CollectionAccess, Config, Database, DatabaseAdapter, DisabledIn, Document,
     DocumentExt, Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, IdType, KvAdapter,
-    LocaleConfig, Localization, Memory, Operation, Operations, Req, RequestOptions, Response,
-    Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User,
+    LocaleConfig, Localization, Memory, Operation, Operations, Outcome, Req, RequestOptions,
+    Response, Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User,
     ValidateArgs, Validity, array, blocks, db, document, field, group, json, json_response,
     relationship, select, tabs, text, unlabeled_collapsible, unnamed_tab,
 };
@@ -347,4 +347,62 @@ fn every_transaction_comes_to_an_end() {
     assert_eq!(steps(), ["begin"]);
     drop(waiting);
     assert_eq!(steps(), ["abandon"]);
+}
+
+#[test]
+fn work_can_wait_for_the_end_of_a_transaction() {
+    let request = |db: Arc<dyn Database>| {
+        let known = cms();
+        let cms = Cms::new(CmsParts {
+            config: known.config.clone(),
+            db,
+            email: None,
+            kv: known.kv.clone(),
+            operations: Operations::default(),
+        });
+        cms.request(RequestOptions::default())
+    };
+    let outcomes = Arc::new(Mutex::new(Vec::new()));
+    let seen = || std::mem::take(&mut *outcomes.lock().unwrap());
+    let add = |req: &Req| {
+        let outcomes = outcomes.clone();
+        req.after_transaction(move |outcome| async move {
+            outcomes.lock().unwrap().push(outcome);
+        });
+    };
+    let failed = || Err::<(), _>(Error::internal("stop"));
+
+    let req = request(Arc::new(Transactions::default()));
+    let work = async |req: Req| {
+        req.transaction(async |req| {
+            add(&req);
+            Ok(())
+        })
+        .await?;
+        assert_eq!(seen(), []);
+        Ok(())
+    };
+    run(req.transaction(work)).unwrap();
+    assert_eq!(seen(), [Outcome::Saved]);
+
+    let work = async |req: Req| {
+        add(&req);
+        failed()
+    };
+    run(req.transaction(work)).unwrap_err();
+    assert_eq!(seen(), [Outcome::RolledBack]);
+    run(req.without_transaction(work)).unwrap_err();
+    assert_eq!(seen(), [Outcome::Unknown]);
+
+    let id: TransactionId = "own".into();
+    let own = req.with(|parts| parts.transaction = Some(id.clone()));
+    run(own.transaction(work)).unwrap_err();
+    run(own.without_transaction(work)).unwrap_err();
+    assert_eq!(seen(), []);
+    run(req.cms.commit_transaction(&id)).unwrap();
+    assert_eq!(seen(), [Outcome::Saved, Outcome::Saved]);
+
+    let req = request(cms().db.clone());
+    run(req.transaction(work)).unwrap_err();
+    assert_eq!(seen(), [Outcome::Unknown]);
 }

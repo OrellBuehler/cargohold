@@ -1,0 +1,109 @@
+mod common;
+
+use cargohold::{
+    Cms, Collection, Config, Document, Value, array, date,
+    db::{Create, DbContext, Find, UpdateJobs, UpdateMany},
+    document, json, text,
+};
+use common::{start_app, with_database};
+
+async fn create(cms: &Cms, collection: &str, data: Document) -> Value {
+    let args = Create::new(collection, data);
+    let created = cms.db.create(&DbContext::default(), args).await.unwrap();
+    created["id"].clone()
+}
+
+async fn all(cms: &Cms, collection: &str) -> Vec<Document> {
+    let args = Find::new(collection);
+    cms.db.find(&DbContext::default(), args).await.unwrap().docs
+}
+
+fn texts(rows: &Value, name: &str) -> Vec<String> {
+    let rows = rows.as_array().unwrap().iter();
+    rows.map(|row| row[name].as_str().unwrap().into()).collect()
+}
+
+#[test]
+fn appends_rows_to_many_documents() {
+    with_database("appends_rows", async |db| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("title"))
+            .field(array("notes").field(text("note")));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        for note in ["first", "second"] {
+            create(
+                &cms,
+                "posts",
+                document! { "title": "old", "notes": [{ "note": note }] },
+            )
+            .await;
+        }
+        let data = document! { "title": "new", "notes": { "$push": { "note": "added" } } };
+        let args = UpdateMany::new("posts", data);
+        let updated = cms
+            .db
+            .update_many(&DbContext::default(), args)
+            .await
+            .unwrap()
+            .unwrap();
+        for posts in [updated, all(&cms, "posts").await] {
+            let mut notes: Vec<_> = posts
+                .iter()
+                .map(|post| texts(&post["notes"], "note"))
+                .collect();
+            notes.sort();
+            assert_eq!(notes, [["first", "added"], ["second", "added"]]);
+            assert!(posts.iter().all(|post| post["title"] == "new"));
+        }
+    });
+}
+
+#[test]
+fn claims_jobs_once_and_appends_to_their_log() {
+    with_database("claims_jobs", async |db| {
+        let jobs = Collection::new("payload-jobs")
+            .versions(false)
+            .field(text("processingToken"))
+            .field(date("processingUntil"))
+            .field(array("log").field(text("state")));
+        let cms = start_app(Config::new("secret", db).collection(jobs))
+            .await
+            .unwrap();
+        let db = &cms.db;
+        let ctx = DbContext::default();
+        create(
+            &cms,
+            "payload-jobs",
+            document! { "log": [{ "state": "failed" }] },
+        )
+        .await;
+
+        let claim = |token: &str| {
+            let until = "2999-01-01T00:00:00.000Z";
+            let data = document! { "processingToken": token, "processingUntil": until };
+            let db = cms.db.clone();
+            tokio::spawn(async move {
+                let args = UpdateJobs::new(data);
+                let jobs = db.update_jobs(&DbContext::default(), args).await;
+                jobs.unwrap().unwrap().len()
+            })
+        };
+        let claims = [claim("a"), claim("b"), claim("c")];
+        let mut claimed = 0;
+        for claim in claims {
+            claimed += claim.await.unwrap();
+        }
+        assert_eq!(claimed, 1);
+
+        let log = json!({ "$push": { "state": "succeeded" } });
+        let args = UpdateJobs::new(document! { "log": log });
+        let jobs = db.update_jobs(&ctx, args).await.unwrap().unwrap();
+        for jobs in [jobs, all(&cms, "payload-jobs").await] {
+            assert_eq!(texts(&jobs[0]["log"], "state"), ["failed", "succeeded"]);
+            assert!(jobs[0]["processingToken"].is_string());
+        }
+    });
+}

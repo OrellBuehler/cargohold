@@ -15,15 +15,22 @@ pub fn slug_field() -> Collection {
         .field(
             slug("localizedSlug")
                 .use_as_slug("localizedTitle")
-                .localized(),
+                .localized()
+                .optional(),
         )
-        .field(slug("localizedSharedSlug").use_as_slug("title").localized())
+        .field(
+            slug("localizedSharedSlug")
+                .use_as_slug("title")
+                .localized()
+                .optional(),
+        )
         .field(
             slug("readOnlySlug")
                 .use_as_slug("title")
-                .admin(FieldAdmin::new().read_only(true)),
+                .admin(FieldAdmin::new().read_only(true))
+                .optional(),
         )
-        .field(slug("sourcelessSlug"))
+        .field(slug("sourcelessSlug").optional())
         .field(text("test").admin(FieldAdmin::new().read_only(true)))
         .versions(false)
 }
