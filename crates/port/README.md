@@ -50,9 +50,20 @@ fn noop_handler(_: TaskArgs) -> Result<TaskOutput> {
 
 Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others.
 
+## Check the functions
+
+[`@cargohold/recorder`](../../packages/recorder/README.md) saves what the functions of the original app get and answer, [`cargohold-replay`](../replay/README.md) calls the ports with the same arguments and compares. This finds mistakes in functions that were written by hand, too.
+
 ## Payload's test configs
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt` to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+
+To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
+
+```sh
+bun crates/port/record.ts [<suite>...]
+cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
+```
 
 ## How the code is put together
 

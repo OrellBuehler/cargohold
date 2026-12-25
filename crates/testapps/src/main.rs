@@ -8,6 +8,7 @@ mod wire;
 use std::{
     env,
     io::{Read, Write},
+    path::{Path, PathBuf},
     process::ExitCode,
     sync::Arc,
     thread,
@@ -17,6 +18,7 @@ use std::{
 use cargohold::{
     Config, Error, Result, db::PushSchema, json, log_to_stderr, postgres, serve, start,
 };
+use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
 
 use crate::{
@@ -32,6 +34,7 @@ struct Options {
     app: String,
     port: u16,
     is_definition: bool,
+    recordings: Option<PathBuf>,
     stop_with_stdin: bool,
 }
 
@@ -69,6 +72,7 @@ fn run() -> Result<ExitCode> {
                 return Ok(ExitCode::FAILURE);
             }
             "--definition" => options.is_definition = true,
+            "--replay" => options.recordings = Some(value()?.into()),
             "--port" => options.port = value()?.parse()?,
             "--dir" => {
                 value()?;
@@ -77,6 +81,12 @@ fn run() -> Result<ExitCode> {
             name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
             unknown => return Err(Error::internal(format!("Unknown argument {unknown}"))),
         }
+    }
+    if let Some(recordings) = &options.recordings {
+        return tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(replay_apps(recordings, &options.app));
     }
     let Some((_, app)) = apps::APPS.iter().find(|(name, _)| *name == options.app) else {
         eprintln!("The app {:?} is not ported yet", options.app);
@@ -91,6 +101,26 @@ fn run() -> Result<ExitCode> {
         .build()?
         .block_on(serve_app(&options, *app))?;
     Ok(ExitCode::SUCCESS)
+}
+
+async fn replay_apps(recordings: &Path, only: &str) -> Result<ExitCode> {
+    let mut differences = 0;
+    for (name, app) in apps::APPS {
+        let file = recordings.join(format!("{name}.jsonl"));
+        if (only.is_empty() || only == *name) && file.exists() {
+            match replay(app(Config::new("TEST_SECRET", postgres(""))), &file).await {
+                Ok(report) => {
+                    differences += report.differences();
+                    println!("{name}: {report}");
+                }
+                Err(error) => println!("{name}: {error}\n"),
+            }
+        }
+    }
+    Ok(match differences {
+        0 => ExitCode::SUCCESS,
+        _ => ExitCode::FAILURE,
+    })
 }
 
 fn sanitize() -> Result<()> {
