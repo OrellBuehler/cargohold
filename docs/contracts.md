@@ -1,6 +1,6 @@
 # Contracts
 
-These seven interfaces are written first, as Rust types with stubs in `crates/contracts`. Every other area compiles against them. The [Contracts](areas/contracts.md) area settles the exact names and signatures. This page says what each one has to cover.
+These seven interfaces are Rust types with stubs in [`crates/contracts`](../crates/contracts/README.md), and every other area compiles against them. This page says what each one covers and which decisions stand behind it. The code has the exact signatures.
 
 A later change to a contract is its own small pull request. It updates the types, the stubs and this page together, and it merges before the work that needs it.
 
@@ -9,9 +9,9 @@ A later change to a contract is its own small pull request. It updates the types
 How an app is written in Rust, and the finished config that comes out.
 
 - **Data:** collections, globals, blocks, localization, admin settings, and every field type of Payload: array, blocks, checkbox, code, collapsible, date, email, group, join, json, number, point, radio, relationship, richText, row, select, slug, tabs, text, textarea, ui, upload.
-- **Functions:** access rules, field access, validation, conditions, default values, filter options, endpoints, jobs, and the hooks below. They are async, may be shared between threads, and are called directly.
+- **Functions:** access rules, field access, validation, conditions, default values, filter options, endpoints, jobs, and the hooks below. Each takes one struct with all its arguments and owns it. It may be a plain function, an async function or a closure, and return a value or a `Result`. Hooks return the changed data, because documents are not shared mutable objects as in JavaScript.
 - **Plugins:** functions from config to config, run in Payload's order.
-- **Finished config:** the app after defaults and plugins. It can be written out as data, with a marker in place of each function, so that it can be compared with Payload's.
+- **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's.
 
 | Level | Hooks |
 | --- | --- |
@@ -27,7 +27,7 @@ Used by all areas and every ported app.
 
 The values that move through the system, and the questions asked about them.
 
-- **Document:** a tree that keeps key order and keeps missing apart from `null`. Numbers and dates print exactly as JavaScript prints them.
+- **Document:** a JSON object that keeps key order and keeps missing apart from `null`. Numbers and dates print exactly as JavaScript prints them.
 - **Query:** `where` with `and`, `or` and the operators `equals`, `not_equals`, `in`, `not_in`, `all`, `exists`, `greater_than`, `greater_than_equal`, `less_than`, `less_than_equal`, `like`, `not_like`, `contains`, `near`, `within`, `intersects`.
 - **Shape of the answer:** `select`, `populate`, `depth`, `joins`, `sort`, `limit`, `page`, `locale`, `fallbackLocale`, `draft`.
 - **Page of results:** the same fields as Payload's, such as `docs`, `totalDocs` and `hasNextPage`.
@@ -36,7 +36,7 @@ Used by read path, write path, storage, REST and GraphQL.
 
 ## 3. Storage
 
-One trait that each database implements. It mirrors `BaseDatabaseAdapter` in `packages/payload/src/database/types.ts`.
+The trait `Database`, which each database implements. An app names a `DatabaseAdapter`, which connects and returns it. The trait mirrors `BaseDatabaseAdapter` in `packages/payload/src/database/types.ts`.
 
 - **Documents:** `create`, `find`, `findOne`, `findDistinct`, `count`, `updateOne`, `updateMany`, `upsert`, `deleteOne`, `deleteMany`, `copy`, and work in batches.
 - **Globals:** create, find, update.
@@ -45,13 +45,13 @@ One trait that each database implements. It mirrors `BaseDatabaseAdapter` in `pa
 - **Transactions:** begin, commit, roll back. Every method takes an optional transaction.
 - **Migrations:** create, run, roll back, reset and status.
 
-It takes documents in the form of contract 2 and knows nothing about access rules or hooks. A stub in memory comes with the contract.
+It takes documents in the form of contract 2 and knows nothing about access rules or hooks. Each method has a default that answers "not implemented", so a database can add them one by one. `Memory` is a stub that keeps documents in memory.
 
 Used by operations, Postgres, SQLite and MongoDB.
 
 ## 4. Request context
 
-What an app function receives.
+`Req`, which every app function receives.
 
 - The user, headers, query, route parameters, locale and fallback locale.
 - Which API was called: REST, GraphQL or local.
@@ -61,6 +61,8 @@ What an app function receives.
 - Translations and the logger.
 
 The Local API respects access rules unless `override_access` is set, as in Payload 4.
+
+A nested call gets its own request that shares the transaction, the shared state and the loader. Payload changes the outer request instead, so there the locale of a nested call stays set afterwards. Cargohold does not copy that. Only the call that started a transaction ends it.
 
 Used by hooks, login, GraphQL, jobs, plugins and the port tool.
 
@@ -73,28 +75,56 @@ The one entry point for REST, GraphQL, jobs and the Local API. No API talks to t
 - **Login:** login, logout, refresh, me, forgot password, reset password, verify email, unlock, first user, access results.
 - **Errors:** the types in `packages/payload/src/errors`, each with the same status code, message and data as in Payload.
 
+One trait stands for each area that writes operations: `ReadOperations`, `WriteOperations`, `VersionOperations`, `GlobalOperations`, `AuthOperations` and `JobOperations`. `FieldPipeline` runs the hooks and validation of all fields of a document and is shared by them. Until an area has written a method, it answers "not implemented" with status 501.
+
 The order inside an operation is part of the contract: access rule, hooks, validation, storage, hooks, field access on the answer.
 
 Used by all areas that serve requests.
 
 ## 6. Panel data
 
-The JSON requests and answers between the admin panel and the server.
+The JSON requests and answers between the admin panel and the server. All paths are below the app's API route, `/api` by default.
 
-- **Start data:** what `getRootLayoutData` returns, which includes the client config, permissions, user, language and theme.
-- **Server functions:** `form-state`, `table-state`, `render-document`, `render-document-slots`, `render-field`, `render-list`, `render-tab`, `render-widget`, `get-default-layout`, `get-activity-widget-docs`, `get-upcoming-scheduled-publish`, `schedule-publish`, `copy-data-from-locale`, `slugify`, `switch-language`.
-- **Components:** where Payload sends a rendered component, Cargohold sends its name and its properties. A name consists of package and export, because `RichTextField` exists in both `@payloadcms/ui` and `@payloadcms/richtext-lexical`.
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /panel/layout` | | `Layout`: what `getRootLayoutData` returns, which includes the client config, permissions, user, language and theme, and the app's own providers |
+| `POST /panel/page` | `{"segments": ["collections", "posts"], "searchParams": {}}` | `PageAnswer`: `notFound`, `redirect` with a `url`, or `view` |
+| `POST /panel/server-function` | `{"name": "form-state", "args": {}, "locale": "en"}` | What the server function of that name returns |
+
+- **Server functions:** `form-state`, `table-state`, `render-document`, `render-document-slots`, `render-field`, `render-list`, `render-tab`, `render-widget`, `get-default-layout`, `get-activity-widget-docs`, `get-upcoming-scheduled-publish`, `schedule-publish`, `copy-data-from-locale`, `slugify`, `switch-language`. Arguments and answers have the names and shapes of Payload's.
+- **Components:** where Payload sends a rendered component, Cargohold sends an `Element`: `{"$component": "@payloadcms/ui#TextField", "key": null, "props": {}}`. The name consists of package and export, because `RichTextField` exists in both `@payloadcms/ui` and `@payloadcms/richtext-lexical`. Props can contain further elements, also under `children`. A name without `#` is an HTML tag. Text, lists and `null` stay as they are.
+- **Server-only components:** those of Payload that run only on the server keep their markup in the browser package. The server sends `@cargohold/panel#<name in Payload>` with the values that the component computes before it renders.
+- **Page view:** the template, the class name, the view type, the route parameters, the visible collections and globals, the client config of this user, and the view itself as an element.
 
 Used by both panel areas, rich text and the plugins.
 
 ## 7. Server under test
 
-How the test harness runs Cargohold in place of Payload.
+How the test harness runs Cargohold in place of Payload. Test apps are Rust ports of the configs in Payload's `test/` folder. They live in `crates/testapps`, one module for each suite, and compile to one program.
 
-- Test apps are Rust ports of the configs in Payload's `test/` folder. They live in `crates/testapps`, one folder for each suite.
-- One command that starts a named test app on a given port and database, and says when it is ready.
-- A way to call the Local API over HTTP, switched on only in this command.
-- A way to empty the database between tests.
-- The pass list, `compat/pass/<area>.txt`: one test per line, as the path of the test file and the full test name. `<area>` is the file name of the area's page, for example `postgres.txt`. A list belongs to one database, which is Postgres unless its first line says otherwise. An excluded test is listed with `#` and the reason.
+```sh
+cargo build -p cargohold-testapps
+cargohold-testapp <app> [--port N] [--dir PATH] [--stop-with-stdin]
+cargohold-testapp --list
+```
+
+- **App names** are the path of the config below `test/` without `.ts`, and without a final `/config`: `collections-rest`, `fields/config.foo`. `--list` prints them as a JSON array. An app that is not ported ends the program with exit code 3.
+- **Start:** `--port 0`, the default, takes a free port. `--dir` is the base of relative upload folders. `DATABASE_URL` and `PAYLOAD_DATABASE` (`postgres`, `sqlite` or `mongodb`) choose the database. `PAYLOAD_DROP_DATABASE=true` empties it first. Without it, the program starts on the tables it finds and does not change them.
+- **Ready:** one line on stdout within 30 seconds, `{"event":"ready","app":"collections-rest","url":"http://127.0.0.1:41233","startupMs":52}`. Logs go to stderr.
+- **Stop:** on SIGTERM, or when stdin closes with `--stop-with-stdin`.
+
+These paths exist only in this program, which listens only on 127.0.0.1.
+
+| Request | Answer |
+| --- | --- |
+| `POST /__test/call` with `{"target": "payload", "method": "find", "args": {}}` | `{"ok": true, "result": {}}`, or `{"ok": false, "error": {"name", "message", "status", "data", "isPublic"}}` |
+| `POST /__test/reset` | Empties all tables, the app's upload folders, the key-value store, jobs and sent email |
+| `GET /__test/config` | The finished config as JSON |
+
+- **Targets:** `payload` is the Local API, also with `jobs.queue`, `jobs.run`, `jobs.runByID`, `jobs.cancel`, `jobs.cancelByID`, `jobs.handleSchedules` and `kv.get`, `kv.set`, `kv.has`, `kv.delete`, `kv.keys`, `kv.clear`. `db` is the storage trait, where `commitTransaction` and `rollbackTransaction` take the bare ID.
+- **Request:** `args.req` can hold `transactionID`, `user`, `locale`, `fallbackLocale`, `context`, `query` and `headers`.
+- **Values JSON does not have:** `{"$bytes": "<base64>"}` for bytes, `{"$date": "<ISO>"}` for a date object, and `{"$undefined": true}` for a whole argument, a result or an item of a list. Keys with an undefined value are left out.
+
+The pass list is `compat/pass/<area>.txt`: one test per line, as the path of the test file and the full test name. `<area>` is the file name of the area's page, for example `postgres.txt`. A list belongs to one database, which is Postgres unless its first line says otherwise. An excluded test is listed with `#` and the reason.
 
 Used by all areas.

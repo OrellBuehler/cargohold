@@ -1,0 +1,239 @@
+use std::{
+    collections::BTreeMap,
+    fmt,
+    future::Future,
+    ops::Deref,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
+
+use async_trait::async_trait;
+use http::{HeaderMap, Method, Uri};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Page, Populate, Result,
+    Select, TransactionId, Value, macros::model, present,
+};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Api {
+    #[serde(rename = "REST")]
+    Rest,
+    GraphQL,
+    #[default]
+    #[serde(rename = "local")]
+    Local,
+}
+
+#[derive(Clone)]
+pub struct Req(Arc<ReqParts>);
+
+#[derive(Clone)]
+pub struct ReqParts {
+    pub cms: Cms,
+    pub api: Api,
+    pub method: Method,
+    pub uri: Uri,
+    pub headers: Arc<HeaderMap>,
+    pub query: Arc<Document>,
+    pub route_params: Arc<Document>,
+    pub user: Option<User>,
+    pub locale: Option<Locale>,
+    pub fallback_locale: Option<FallbackLocale>,
+    pub i18n: I18n,
+    pub transaction: Option<TransactionId>,
+    pub context: Context,
+    pub response_headers: ResponseHeaders,
+    pub data: Option<Arc<Value>>,
+    pub file: Option<Arc<File>>,
+    pub files: Arc<BTreeMap<String, Vec<File>>>,
+    pub body: RequestBody,
+    pub data_loader: Arc<dyn DataLoader>,
+}
+
+impl Req {
+    pub fn new(parts: ReqParts) -> Self {
+        Self(Arc::new(parts))
+    }
+
+    pub fn with(&self, change: impl FnOnce(&mut ReqParts)) -> Self {
+        let mut parts = ReqParts::clone(&self.0);
+        change(&mut parts);
+        Self::new(parts)
+    }
+
+    pub fn t(&self, key: &str) -> String {
+        self.i18n.t(key)
+    }
+
+    pub fn t_with(&self, key: &str, vars: &Document) -> String {
+        self.i18n.t_with(key, vars)
+    }
+
+    pub async fn transaction<T, F>(&self, work: impl FnOnce(Self) -> F) -> Result<T>
+    where
+        F: Future<Output = Result<T>>,
+    {
+        if self.transaction.is_some() {
+            return work(self.clone()).await;
+        }
+        let db = &self.cms.db;
+        let Some(id) = db.begin_transaction().await? else {
+            return work(self.clone()).await;
+        };
+        match work(self.with(|parts| parts.transaction = Some(id.clone()))).await {
+            Ok(value) => {
+                db.commit_transaction(&id).await?;
+                Ok(value)
+            }
+            Err(error) => {
+                let _ = db.rollback_transaction(&id).await;
+                Err(error)
+            }
+        }
+    }
+}
+
+impl Deref for Req {
+    type Target = ReqParts;
+
+    fn deref(&self) -> &ReqParts {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Req {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Req")
+            .field("api", &self.api)
+            .field("method", &self.method)
+            .field("path", &self.uri.path())
+            .field("transaction", &self.transaction)
+            .finish_non_exhaustive()
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Context(Arc<Mutex<Document>>);
+
+impl Context {
+    pub fn get(&self, key: &str) -> Option<Value> {
+        lock(&self.0).get(key).cloned()
+    }
+
+    pub fn set(&self, key: impl Into<String>, value: impl Into<Value>) {
+        lock(&self.0).insert(key.into(), value.into());
+    }
+
+    pub fn remove(&self, key: &str) -> Option<Value> {
+        lock(&self.0).shift_remove(key)
+    }
+
+    pub fn extend(&self, values: Document) {
+        lock(&self.0).extend(values);
+    }
+
+    pub fn to_document(&self) -> Document {
+        lock(&self.0).clone()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ResponseHeaders(Arc<Mutex<HeaderMap>>);
+
+impl ResponseHeaders {
+    pub fn update(&self, change: impl FnOnce(&mut HeaderMap)) {
+        change(&mut lock(&self.0));
+    }
+
+    pub fn to_headers(&self) -> HeaderMap {
+        lock(&self.0).clone()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct RequestBody(Arc<Mutex<Body>>);
+
+impl RequestBody {
+    pub fn new(body: Body) -> Self {
+        Self(Arc::new(Mutex::new(body)))
+    }
+
+    pub fn take(&self) -> Body {
+        std::mem::take(&mut lock(&self.0))
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct User(Arc<Document>);
+
+impl User {
+    pub fn new(collection: &str, mut document: Document) -> Self {
+        document.insert("collection".into(), collection.into());
+        document.into()
+    }
+
+    pub fn collection(&self) -> &str {
+        self.0
+            .get("collection")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+    }
+
+    pub fn to_document(&self) -> Document {
+        Document::clone(&self.0)
+    }
+}
+
+impl From<Document> for User {
+    fn from(document: Document) -> Self {
+        Self(Arc::new(document))
+    }
+}
+
+impl Deref for User {
+    type Target = Document;
+
+    fn deref(&self) -> &Document {
+        &self.0
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RequestOptions {
+    #[serde(skip)]
+    pub req: Option<Req>,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    pub user: Option<Option<User>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<Locale>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fallback_locale: Option<FallbackLocale>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<Document>,
+}
+
+#[async_trait]
+pub trait DataLoader: Send + Sync {
+    async fn load(&self, req: &Req, args: Load) -> Result<Option<Document>>;
+    async fn find(&self, req: &Req, args: Find) -> Result<Page>;
+}
+
+model! {
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    pub struct Load(collection: String, id: Id) {
+        current_depth: Option<i64>,
+        depth: Option<i64>,
+        draft: bool,
+        override_access: bool,
+        populate: Option<Populate>,
+        select: Option<Select>,
+        show_hidden_fields: bool,
+    }
+}
