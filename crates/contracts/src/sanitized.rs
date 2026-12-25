@@ -7,8 +7,8 @@ use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
 
 use crate::{
-    Authorship, Block, BlockRef, Collection, Endpoint, Field, FieldKind, FieldParts, Global,
-    IdType, Locale, Settings, Toggle,
+    Authorship, Block, BlockRef, Collection, Endpoint, Field, FieldKind, Global, IdType, Locale,
+    Settings, Toggle,
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -140,9 +140,9 @@ impl FlattenedField {
 }
 
 impl Deref for FlattenedField {
-    type Target = FieldParts;
+    type Target = Field;
 
-    fn deref(&self) -> &FieldParts {
+    fn deref(&self) -> &Field {
         &self.field
     }
 }
