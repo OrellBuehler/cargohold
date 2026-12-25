@@ -4,10 +4,10 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Access, Component, ConditionArgs, DefaultValueArgs, Document, Editor, FieldAccessArgs,
-    FieldHookArgs, FieldHookOutput, FilterOptionsArgs, Function, IntoFunction, JsonSchemaArgs,
-    Label, SelectFilterOptionsArgs, SlugifyArgs, Sort, SyncFunction, Toggle, ValidateArgs,
-    Validity, Value, Where, macros::model, toggle::toggles,
+    Access, BlockJsx, Component, ConditionArgs, DefaultValueArgs, Document, Editor,
+    FieldAccessArgs, FieldHookArgs, FieldHookOutput, FilterOptionsArgs, Function, IntoFunction,
+    JsonSchemaArgs, Label, SelectFilterOptionsArgs, SlugifyArgs, Sort, SyncFunction, Toggle,
+    ValidateArgs, Validity, Value, Where, macros::model, toggle::toggles,
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -499,6 +499,7 @@ model! {
         #[serde(skip_serializing_if = "Document::is_empty")]
         custom: Document,
         admin: Option<BlockAdmin>,
+        jsx: Option<BlockJsx>,
     }
 }
 

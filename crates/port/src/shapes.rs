@@ -126,6 +126,8 @@ pub static HIDDEN: Signature = synchronous("HiddenArgs", "bool", "false");
 pub static SELECT: Signature = synchronous("SelectArgs", "Option<Select>", "args.select");
 pub static JSON_SCHEMA: Signature = synchronous("JsonSchemaArgs", "Value", "args.json_schema");
 pub static HEADERS: Signature = synchronous("HeaderMap", "HeaderMap", "args");
+pub static EXTERNAL_HEADERS: Signature =
+    synchronous("ExternalHeadersArgs", "HeaderMap", "args.headers");
 pub static THUMBNAIL: Signature = synchronous("Document", "Option<String>", "None");
 pub static UPLOAD_HANDLER: Signature = asynchronous("UploadHandlerArgs", "Option<Response>");
 pub static IMAGE_NAME: Signature = synchronous("ImageNameArgs", "String", "args.original_name");
@@ -568,7 +570,7 @@ static UPLOAD: Shape = Shape {
         prop(
             "externalFileHeaderFilter",
             "external_file_header_filter",
-            Function(&HEADERS),
+            Function(&EXTERNAL_HEADERS),
         ),
         prop(
             "filenameCompoundIndex",

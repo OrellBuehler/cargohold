@@ -3546,7 +3546,7 @@
     "restrict_file_types": "99f15664",
     "restricted_mime_types": "b5467ba8",
     "skip_allow_list_safe_fetch_media": "f6f984a6",
-    "skip_safe_fetch_header_filter": "60a2234b",
+    "skip_safe_fetch_header_filter": "3a0659e2",
     "skip_safe_fetch_media": "ab9c9696",
     "svg_only": "c6e319c5",
     "three_dimensional": "baec75e7",

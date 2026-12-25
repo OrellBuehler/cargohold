@@ -13,7 +13,8 @@ Signs users in with their existing passwords and decides what they may do.
 ## State
 
 - **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, the current user, reading the user from a token, a cookie, an API key or an own strategy, forgot and reset password, unlock, verify by email, showing an API key, moving API keys to a new secret, base access, permissions, and encryption that reads Payload's values in both directions.
-- **Payload's suites:** 250 of 313 integration tests pass and are in `compat/pass/login-and-access.txt`. 48 cannot run through the stand-in, and that file gives the reason for each. The other 15 wait for [GraphQL](graphql.md) (13) and [rich text](rich-text.md) (2). The browser tests have not run yet.
+- **Payload's integration tests:** 265 of 313 pass and are in `compat/pass/login-and-access.txt`. The other 48 cannot run through the stand-in, and that file gives the reason for each.
+- **Payload's browser tests:** 125 of 135 pass with `bun packages/panel/e2e.ts --server cargohold auth auth-api-key auth-basic auth-session access-control`. Five wait for the [rich text](rich-text.md) editor in the panel: the three under "rich text" in `access-control` and two under "create first user" in `auth`. The other five cannot pass, see [below](#browser-tests-that-cannot-pass).
 - **Tokens and sessions** of Payload work in Cargohold and the other way round. `bun compat/run.ts mixed auth` lets both take turns on one database.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
 
@@ -61,6 +62,14 @@ They replace a hook, the clock, the email or the database in JavaScript while th
 | `access-control`, `beforeDelete` hooks within delete access | The write path, `crates/ops-write/tests/delete.rs` |
 | `access-control`, the five for `findVersionByID` | Versions and globals |
 | `base-access`, base admin access in access results | `base_access_closes_the_panel` |
+
+### Browser tests that cannot pass
+
+| Payload's test | Reason |
+| --- | --- |
+| `auth`, server functions: log in, refresh and log out | The buttons of the test app call its own JavaScript functions on the server. An app ports them to endpoints, or calls the REST API. |
+| `auth-api-key`, should regenerate and revoke an API key | At this commit it cannot pass with Payload either. It asks `/api/api-keys/me` for a user that the default access rule hides, and Payload answers 403 like Cargohold. `updates_keep_or_remove_the_key` checks the keys. |
+| `auth-api-key`, should report an API key update request failure | It clicks `#confirm-action`, and nothing in Payload has this ID at this commit. |
 
 ## Work, in this order
 

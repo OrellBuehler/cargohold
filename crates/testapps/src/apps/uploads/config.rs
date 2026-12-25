@@ -1,12 +1,11 @@
 use bytes::Bytes;
 use cargohold::{
     AdminConfig, AllowedUrl, BeforeChangeArgs, BeforeOperationArgs, Block, Collection,
-    CollectionVersions, Config, Dashboard, DashboardLayout, Document, Drafts, FieldAdmin, File,
-    Localization, OperationArgs, PasteUrl, Position, Result, TypescriptConfig, Upload,
-    UploadConfig, WidgetInstance, WidgetWidth, blocks, checkbox, date, document, field, group,
-    json, now_iso, number, relationship, select, tabs, text, textarea, unnamed_tab, upload,
+    CollectionVersions, Config, Dashboard, DashboardLayout, Document, Drafts, ExternalHeadersArgs,
+    FieldAdmin, File, Localization, OperationArgs, PasteUrl, Position, Result, TypescriptConfig,
+    Upload, UploadConfig, WidgetInstance, WidgetWidth, blocks, checkbox, date, document, field,
+    group, json, now_iso, number, relationship, select, tabs, text, textarea, unnamed_tab, upload,
 };
-use http::HeaderMap;
 
 use crate::apps::uploads::collections::{
     admin_thumbnail_function, admin_thumbnail_size, admin_thumbnail_with_search_queries,
@@ -256,7 +255,7 @@ fn skip_safe_fetch_header_filter() -> Collection {
             Upload::new()
                 .skip_safe_fetch(true)
                 .static_dir("media")
-                .external_file_header_filter(|headers: HeaderMap| headers),
+                .external_file_header_filter(|args: ExternalHeadersArgs| args.headers),
         )
         .versions(false)
 }

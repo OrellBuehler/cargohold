@@ -5,7 +5,9 @@ use std::{
     time::Duration,
 };
 
-use cargohold_contracts::{Body, Error, File, Req, Result, Toggle, Upload};
+use cargohold_contracts::{
+    Body, Error, ExternalHeadersArgs, File, Req, Result, SkipSafeFetch, Upload,
+};
 use http::{
     HeaderMap, HeaderName, HeaderValue, Request, StatusCode,
     header::{
@@ -57,11 +59,12 @@ pub async fn fetch(
     headers: impl Fn(&Url) -> HeaderMap,
 ) -> Result<Fetched> {
     let allowed = allow_list(upload);
-    let skipped = skips_checks.then_some(&upload.skip_safe_fetch);
+    let skipped = upload.skip_safe_fetch.as_ref().filter(|_| skips_checks);
     for redirects in 0.. {
         let is_trusted = match skipped {
-            Some(Toggle::Enabled(skipped)) => skipped.is_empty() || is_allowed(&url, skipped),
-            _ => false,
+            Some(SkipSafeFetch::Always(skips)) => *skips,
+            Some(SkipSafeFetch::For(skipped)) => is_allowed(&url, skipped),
+            None => false,
         };
         let is_trusted = is_trusted || allowed.is_some_and(|allowed| is_allowed(&url, allowed));
         let response = send(&url, headers(&url), is_trusted).await;
@@ -101,12 +104,18 @@ pub async fn fetch(
 
 pub async fn download(req: &Req, upload: &Upload, file: &ExternalFile) -> Result<File> {
     let found = resolve(req, &file.url)?;
-    let headers = |url: &Url| match &upload.external_file_header_filter {
-        Some(filter) => filter.call(HeaderMap::clone(&req.headers)),
-        None => {
-            let is_own = found.own_origin.as_ref() == Some(&origin(url));
-            let cookie = req.headers.get(COOKIE).filter(|_| is_own);
-            HeaderMap::from_iter(cookie.map(|cookie| (COOKIE, cookie.clone())))
+    let headers = |url: &Url| {
+        let is_same_origin = found.own_origin.as_ref() == Some(&origin(url));
+        match &upload.external_file_header_filter {
+            Some(filter) => filter.call(ExternalHeadersArgs {
+                headers: HeaderMap::clone(&req.headers),
+                is_same_origin,
+                url: url.to_string(),
+            }),
+            None => {
+                let cookie = req.headers.get(COOKIE).filter(|_| is_same_origin);
+                HeaderMap::from_iter(cookie.map(|cookie| (COOKIE, cookie.clone())))
+            }
         }
     };
     let fetched = fetch(upload, found.url, true, headers).await?;

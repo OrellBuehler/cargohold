@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::{
     Block, ByteStream, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef,
     EntityConfig, Error, FallbackLocale, Field, FieldError, FieldOperation, FlattenedField,
-    Function, Locale, PathSegment, Populate, Req, Response, Result, SanitizedConfig, SchemaPurpose,
+    Function, Locale, PathSegment, Populate, Req, Result, SanitizedConfig, SchemaPurpose,
     SchemaVariant, User, ValidateArgs, Validity, Value, macros::model,
 };
 
@@ -58,7 +58,6 @@ handles! {
     Email(EmailAdapter);
     Kv(KvAdapter);
     Storage(StorageAdapter);
-    Transformer(UploadTransformer);
 }
 
 #[async_trait]
@@ -183,46 +182,6 @@ pub struct UploadRequest {
     pub filename: String,
     pub filesize: u64,
     pub mime_type: String,
-}
-
-#[async_trait]
-pub trait UploadTransformer: Send + Sync {
-    fn name(&self) -> &str;
-    fn mime_types(&self) -> &[String];
-
-    async fn transform_file(&self, args: TransformArgs) -> Result<TransformResult> {
-        Ok(TransformResult::Continue(args.file))
-    }
-
-    async fn transform_variant(&self, _args: TransformArgs) -> Result<Option<TransformedVariant>> {
-        Ok(None)
-    }
-
-    async fn handle_request(&self, _args: TransformArgs) -> Result<Option<Response>> {
-        Ok(None)
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct TransformArgs {
-    pub req: Req,
-    pub collection_slug: String,
-    pub doc: Arc<Document>,
-    pub file: crate::File,
-    pub variant_name: Option<String>,
-}
-
-#[derive(Clone, Debug)]
-pub enum TransformResult {
-    Continue(crate::File),
-    Complete(crate::File),
-}
-
-#[derive(Clone, Debug)]
-pub struct TransformedVariant {
-    pub file: crate::File,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
 }
 
 pub trait JsonSchemas {

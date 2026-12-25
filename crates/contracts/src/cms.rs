@@ -133,6 +133,7 @@ impl Cms {
             data: None,
             file: None,
             files: Arc::default(),
+            is_file_transform: false,
             body: RequestBody::default(),
             data_loader: (self.operations.data_loader)(),
         }
