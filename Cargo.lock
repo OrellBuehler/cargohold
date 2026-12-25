@@ -163,6 +163,7 @@ dependencies = [
  "cargohold-db-postgres",
  "cargohold-hooks",
  "cargohold-http",
+ "cargohold-js",
  "cargohold-local-api",
  "cargohold-ops-read",
  "cargohold-ops-write",
@@ -315,6 +316,16 @@ name = "cargohold-images"
 version = "0.0.0"
 
 [[package]]
+name = "cargohold-js"
+version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cargohold-local-api"
 version = "0.0.0"
 dependencies = [
@@ -422,7 +433,10 @@ dependencies = [
 name = "cargohold-testapps"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "cargohold",
+ "cargohold-fields",
+ "cargohold-versions",
  "http",
  "serde",
  "serde_json",

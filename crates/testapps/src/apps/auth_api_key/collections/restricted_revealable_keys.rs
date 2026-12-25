@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, AccessArgs, ApiKeys, Auth, Collection, CollectionVersions, Error, FieldAccessArgs,
-    FieldAdmin, Result, checkbox, text,
+    Access, AccessArgs, ApiKeys, Auth, Collection, CollectionVersions, FieldAccessArgs, FieldAdmin,
+    Where, checkbox, field, text,
 };
 
 pub fn restricted_revealable_keys() -> Collection {
@@ -19,30 +19,23 @@ pub fn restricted_revealable_keys() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: auth-api-key/collections/RestrictedRevealableKeys.ts:8
-//
-// ({ req }) => (req.user ? { denyCollectionReadAccess: { not_equals: true } } : false)
-fn restricted_revealable_keys_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "auth-api-key/collections/RestrictedRevealableKeys.ts:8",
-    ))
+fn restricted_revealable_keys_read_access(args: AccessArgs) -> Access {
+    user_and(&args, field("denyCollectionReadAccess").not_equals(true))
 }
 
-// Not ported yet: auth-api-key/collections/RestrictedRevealableKeys.ts:9
-//
-// ({ req }) => (req.user ? { denyCollectionUpdateAccess: { not_equals: true } } : false)
-fn restricted_revealable_keys_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "auth-api-key/collections/RestrictedRevealableKeys.ts:9",
-    ))
+fn restricted_revealable_keys_update_access(args: AccessArgs) -> Access {
+    user_and(&args, field("denyCollectionUpdateAccess").not_equals(true))
 }
 
-// Not ported yet: auth-api-key/collections/RestrictedRevealableKeys.ts:20
-//
-// ({ doc }) =>
-// doc?.denyAPIKeyUpdateAccess !== true && typeof doc?.apiKey === 'undefined'
-fn api_key_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "auth-api-key/collections/RestrictedRevealableKeys.ts:20",
-    ))
+fn api_key_update_access(args: FieldAccessArgs) -> bool {
+    !args.doc.is_some_and(|doc| {
+        doc.contains_key("apiKey") || doc.get("denyAPIKeyUpdateAccess") == Some(&true.into())
+    })
+}
+
+fn user_and(args: &AccessArgs, filter: Where) -> Access {
+    match args.user() {
+        Some(_) => filter.into(),
+        None => Access::Deny,
+    }
 }

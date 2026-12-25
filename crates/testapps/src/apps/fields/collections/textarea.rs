@@ -1,6 +1,6 @@
 use cargohold::{
-    Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, FieldAdmin, FieldHookArgs,
-    FieldHookOutput, Label, Result, Value, textarea,
+    Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, FieldAdmin, FieldHookArgs, Label,
+    Value, textarea,
 };
 
 pub fn textarea_fields() -> Collection {
@@ -74,72 +74,32 @@ pub fn textarea_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/Textarea/index.ts:17
-//
-// ({ value }) => `${value} - duplicate`
-fn text_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Textarea/index.ts:17",
-    ))
+fn text_before_duplicate(args: FieldHookArgs) -> Value {
+    let value = args.value.as_ref().and_then(Value::as_str);
+    format!("{} - duplicate", value.unwrap_or("undefined")).into()
 }
 
-// Not ported yet: fields/collections/Textarea/index.ts:77
-//
-// () => defaultText
-fn default_function_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Textarea/index.ts:77",
-    ))
+fn default_function_default_value(_: DefaultValueArgs) -> &'static str {
+    "default-text"
 }
 
-// Not ported yet: fields/collections/Textarea/index.ts:82
-//
-// async (): Promise<string> => {
-//   return new Promise((resolve) =>
-//     setTimeout(() => {
-//       resolve(defaultText)
-//     }, 1),
-//   )
-// }
-fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Textarea/index.ts:82",
-    ))
+fn default_async_default_value(_: DefaultValueArgs) -> &'static str {
+    "default-text"
 }
 
-// Not ported yet: fields/collections/Textarea/index.ts:99
-//
-// async () => {
-//   const defaultValue = new Promise((resolve) => setTimeout(() => resolve('some-value'), 1))
-//
-//   return defaultValue
-// }
-fn field_with_default_value_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Textarea/index.ts:99",
-    ))
+fn field_with_default_value_default_value(_: DefaultValueArgs) -> &'static str {
+    "some-value"
 }
 
-// Not ported yet: fields/collections/Textarea/index.ts:110
-//
-// ({ data }) => {
-//   return data?.fieldWithDefaultValue || ''
-// }
-fn dependent_on_field_with_default_value_before_change(
-    _: FieldHookArgs,
-) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Textarea/index.ts:110",
-    ))
+fn dependent_on_field_with_default_value_before_change(args: FieldHookArgs) -> Value {
+    let data = args.data.as_deref();
+    let value = data.and_then(|data| data.get("fieldWithDefaultValue"));
+    value
+        .filter(|value| !value.is_null())
+        .cloned()
+        .unwrap_or_else(|| "".into())
 }
 
-// Not ported yet: fields/collections/Textarea/index.ts:119
-//
-// async ({ req }) => {
-//   return Promise.resolve(req.context.defaultValue)
-// }
-fn default_value_from_req_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Textarea/index.ts:119",
-    ))
+fn default_value_from_req_default_value(args: DefaultValueArgs) -> Value {
+    args.req.context.get("defaultValue").unwrap_or_default()
 }

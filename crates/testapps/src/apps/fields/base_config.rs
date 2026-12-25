@@ -1,7 +1,4 @@
-use cargohold::{
-    Collection, CollectionAdmin, ConditionArgs, Error, FieldHookArgs, FieldHookOutput, Result,
-    checkbox,
-};
+use cargohold::{Collection, CollectionAdmin, ConditionArgs, FieldHookArgs, Value, checkbox};
 
 use crate::apps::fields::collections::{
     array, blocks, checkbox, code, collapsible, conditional_logic, custom_id,
@@ -67,59 +64,33 @@ pub fn users() -> Collection {
         .field(checkbox("canViewConditionalField").default_value(true))
 }
 
-// Not ported yet: fields/baseConfig.ts:149
-//
-// ({ req, value }) => {
-//   req.context.configBlockVisited = true
-//   return value
-// }
-pub fn deduplicated_text_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("fields/baseConfig.ts:149"))
+pub fn deduplicated_text_before_validate(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("configBlockVisited", true);
+    args.value
 }
 
-// Not ported yet: fields/baseConfig.ts:165
-//
-// (data) => Boolean(data.showConditionalFields)
-pub fn test_blocks_condition(_: ConditionArgs) -> bool {
-    true
+pub fn test_blocks_condition(args: ConditionArgs) -> bool {
+    args.data
+        .get("showConditionalFields")
+        .is_some_and(|shown| shown == true)
 }
 
-// Not ported yet: fields/baseConfig.ts:217
-//
-// ({ req, value }) => {
-//   req.context.globalBlockAfterChange = true
-//   return value
-// }
-pub fn global_text_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("fields/baseConfig.ts:217"))
+pub fn global_text_after_change(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("globalBlockAfterChange", true);
+    args.value
 }
 
-// Not ported yet: fields/baseConfig.ts:223
-//
-// ({ req, value }) => {
-//   req.context.globalBlockRead = true
-//   return value
-// }
-pub fn global_text_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("fields/baseConfig.ts:223"))
+pub fn global_text_after_read(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("globalBlockRead", true);
+    args.value
 }
 
-// Not ported yet: fields/baseConfig.ts:229
-//
-// ({ req, value }) => {
-//   req.context.globalBlockBeforeChange = true
-//   return value
-// }
-pub fn global_text_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("fields/baseConfig.ts:229"))
+pub fn global_text_before_change(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("globalBlockBeforeChange", true);
+    args.value
 }
 
-// Not ported yet: fields/baseConfig.ts:235
-//
-// ({ req, value }) => {
-//   req.context.globalBlockVisited = true
-//   return value
-// }
-pub fn global_text_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("fields/baseConfig.ts:235"))
+pub fn global_text_before_validate(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("globalBlockVisited", true);
+    args.value
 }

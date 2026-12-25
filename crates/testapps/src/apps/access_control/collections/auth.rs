@@ -1,5 +1,5 @@
 use cargohold::{
-    Access, AccessArgs, Auth, Collection, Error, FieldAccessArgs, Result, json, select, text,
+    AccessArgs, Auth, Collection, DocumentExt, FieldAccessArgs, User, json, select, text,
 };
 
 pub fn auth() -> Collection {
@@ -26,70 +26,46 @@ pub fn auth() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: access-control/collections/Auth/index.ts:10
-//
-// ({ id, req: { user } }) =>
-// user?.collection === usersSlug || (user?.collection === authSlug && user?.id === id)
-fn auth_collection_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "access-control/collections/Auth/index.ts:10",
-    ))
+fn auth_collection_update_access(args: AccessArgs) -> bool {
+    args.user().is_some_and(|user| {
+        let is_self = user.collection() == "auth-collection" && user.id() == args.id;
+        user.collection() == "users" || is_self
+    })
 }
 
-// Not ported yet: access-control/collections/Auth/index.ts:26
-//
-// ({ data, req: { user } }) => {
-//   const isUserOrSelf =
-//     (user && 'roles' in user && user?.roles?.includes('admin')) ||
-//     (user?.id === data?.id && user?.collection === 'auth-collection')
-//   return isUserOrSelf
-// }
-fn email_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/Auth/index.ts:26",
-    ))
+fn email_update_access(args: FieldAccessArgs) -> bool {
+    let user = args.req.user.as_ref();
+    let id = args.data.and_then(|data| data.id());
+    is_admin(user) || user.is_some_and(|user| is_from_here(user) && user.id() == id)
 }
 
-// Not ported yet: access-control/collections/Auth/index.ts:45
-//
-// ({ id, req: { user } }) => {
-//   const isUserOrSelf =
-//     (user && 'roles' in user && user?.roles?.includes('admin')) ||
-//     (user?.collection === authSlug && user?.id === id)
-//   return isUserOrSelf
-// }
-fn password_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/Auth/index.ts:45",
-    ))
+fn password_update_access(args: FieldAccessArgs) -> bool {
+    let user = args.req.user.as_ref();
+    is_admin(user) || user.is_some_and(|user| is_from_here(user) && user.id() == args.id)
 }
 
-// Not ported yet: access-control/collections/Auth/index.ts:58
-//
-// ({ req }) =>
-// Boolean(req.user?.collection === 'users' && req.user.roles?.includes('admin'))
-fn roles_create_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/Auth/index.ts:58",
-    ))
+fn roles_create_access(args: FieldAccessArgs) -> bool {
+    is_admin_user(&args)
 }
 
-// Not ported yet: access-control/collections/Auth/index.ts:60
-//
-// ({ req }) =>
-// Boolean(req.user?.collection === 'users' && req.user.roles?.includes('admin'))
-fn roles_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/Auth/index.ts:60",
-    ))
+fn roles_read_access(args: FieldAccessArgs) -> bool {
+    is_admin_user(&args)
 }
 
-// Not ported yet: access-control/collections/Auth/index.ts:62
-//
-// ({ req }) =>
-// Boolean(req.user?.collection === 'users' && req.user.roles?.includes('admin'))
-fn roles_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/Auth/index.ts:62",
-    ))
+fn roles_update_access(args: FieldAccessArgs) -> bool {
+    is_admin_user(&args)
+}
+
+fn is_from_here(user: &User) -> bool {
+    user.collection() == "auth-collection"
+}
+
+fn is_admin(user: Option<&User>) -> bool {
+    let roles = user.and_then(|user| user.get("roles")?.as_array());
+    roles.is_some_and(|roles| roles.iter().any(|role| role == "admin"))
+}
+
+fn is_admin_user(args: &FieldAccessArgs) -> bool {
+    let user = args.req.user.as_ref();
+    is_admin(user) && user.is_some_and(|user| user.collection() == "users")
 }

@@ -1,4 +1,4 @@
-use cargohold::{Access, AccessArgs, ApiKeys, Auth, Collection, Error, Result, text};
+use cargohold::{AccessArgs, ApiKeys, Auth, Collection, DocumentExt, text};
 
 pub fn tenant_revealable_keys() -> Collection {
     Collection::new("tenantRevealableKeys")
@@ -12,11 +12,7 @@ pub fn tenant_revealable_keys() -> Collection {
         .field(text("tenant"))
 }
 
-// Not ported yet: auth-api-key/collections/TenantRevealableKeys.ts:11
-//
-// ({ req, data }) => Boolean(req.user) && data?.tenant === 'match'
-fn tenant_revealable_keys_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "auth-api-key/collections/TenantRevealableKeys.ts:11",
-    ))
+fn tenant_revealable_keys_update_access(args: AccessArgs) -> bool {
+    let tenant = args.data.as_ref().and_then(|data| data.text("tenant"));
+    args.user().is_some() && tenant == Some("match")
 }

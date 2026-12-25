@@ -1,22 +1,23 @@
-use cargohold::{
-    AdminConfig, Auth, Collection, Config, Error, RefreshHookArgs, RefreshResult, Result, json,
-    select,
-};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-// Not ported yet: auth/removed-token/config.ts:12
-//
-// ({ args, user }) => {
-//   args.req.responseHeaders ??= new Headers()
-//   args.req.responseHeaders.append('Set-Cookie', providerCookie)
-//
-//   return {
-//     exp: Math.floor(Date.now() / 1000) + 60,
-//     refreshedToken: 'provider-access-token',
-//     user,
-//   }
-// }
-fn refresh_with_provider_cookie(_: RefreshHookArgs) -> Result<Option<RefreshResult>> {
-    Err(Error::not_implemented("auth/removed-token/config.ts:12"))
+use cargohold::{
+    AdminConfig, Auth, Collection, Config, RefreshHookArgs, RefreshResult, Result, json, select,
+};
+use http::{HeaderValue, header::SET_COOKIE};
+
+fn refresh_with_provider_cookie(args: RefreshHookArgs) -> Result<Option<RefreshResult>> {
+    let cookie = HeaderValue::from_static("provider-access-token=refreshed; HttpOnly; Path=/");
+    let headers = &args.req.response_headers;
+    headers.update(|headers| {
+        headers.append(SET_COOKIE, cookie);
+    });
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    Ok(Some(RefreshResult {
+        exp: i64::try_from(now)? + 60,
+        refreshed_token: "provider-access-token".into(),
+        user: args.user.into(),
+        ..RefreshResult::default()
+    }))
 }
 
 fn users() -> Collection {

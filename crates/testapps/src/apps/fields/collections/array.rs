@@ -130,16 +130,10 @@ pub fn array_fields() -> Collection {
         )
 }
 
-// Not ported yet: fields/collections/Array/index.ts:267
-//
-// ({ t }) => t('authentication:account')
-fn array_with_labels_singular(_: I18n) -> String {
-    String::new()
+fn array_with_labels_singular(i18n: I18n) -> String {
+    i18n.t("authentication:account")
 }
 
-// Not ported yet: fields/collections/Array/index.ts:268
-//
-// ({ t }) => t('authentication:generate')
-fn array_with_labels_plural(_: I18n) -> String {
-    String::new()
+fn array_with_labels_plural(i18n: I18n) -> String {
+    i18n.t("authentication:generate")
 }

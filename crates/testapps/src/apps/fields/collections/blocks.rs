@@ -1,9 +1,8 @@
 use cargohold::{
     Block, BlockAdmin, BlocksFilter, Collection, Component, ConditionArgs, Error, Field,
-    FieldAdmin, FieldComponents, FieldHookArgs, FieldHookOutput, FilterOptionsArgs, Function,
-    GraphqlBlock, I18n, Label, Labels, Result, ValidateArgs, Validity, array, blocks, checkbox,
-    collapsible, document, group, json, number, relationship, rich_text, row, tabs, text, ui,
-    unnamed_tab,
+    FieldAdmin, FieldComponents, FieldHookArgs, FilterOptionsArgs, Function, GraphqlBlock, I18n,
+    Label, Labels, Result, ValidateArgs, Validity, Value, array, blocks, checkbox, collapsible,
+    document, group, json, number, relationship, rich_text, row, tabs, text, ui, unnamed_tab,
 };
 
 pub fn blocks_field() -> Field {
@@ -602,18 +601,12 @@ pub fn block_with_labels() -> Field {
         .into()
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:413
-//
-// ({ t }) => t('authentication:account')
-fn block_with_labels_singular(_: I18n) -> String {
-    String::new()
+fn block_with_labels_singular(i18n: I18n) -> String {
+    i18n.t("authentication:account")
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:414
-//
-// ({ t }) => t('authentication:generate')
-fn block_with_labels_plural(_: I18n) -> String {
-    String::new()
+fn block_with_labels_plural(i18n: I18n) -> String {
+    i18n.t("authentication:generate")
 }
 
 fn text_block() -> Block {
@@ -625,18 +618,12 @@ fn text_block() -> Block {
         .field(text("text"))
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:419
-//
-// ({ t }) => t('authentication:account')
-fn text_singular(_: I18n) -> String {
-    String::new()
+fn text_singular(i18n: I18n) -> String {
+    i18n.t("authentication:account")
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:420
-//
-// ({ t }) => t('authentication:generate')
-fn text_plural(_: I18n) -> String {
-    String::new()
+fn text_plural(i18n: I18n) -> String {
+    i18n.t("authentication:generate")
 }
 
 pub fn deduplicated_blocks() -> Field {
@@ -659,52 +646,24 @@ fn shared_block() -> Block {
     )
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:454
-//
-// ({ req, value }) => {
-//   req.context.inlineBlockAfterChange = true
-//   return value
-// }
-fn inline_text_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Blocks/index.ts:454",
-    ))
+fn inline_text_after_change(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("inlineBlockAfterChange", true);
+    args.value
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:460
-//
-// ({ req, value }) => {
-//   req.context.inlineBlockRead = true
-//   return value
-// }
-fn inline_text_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Blocks/index.ts:460",
-    ))
+fn inline_text_after_read(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("inlineBlockRead", true);
+    args.value
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:466
-//
-// ({ req, value }) => {
-//   req.context.inlineBlockBeforeChange = true
-//   return value
-// }
-fn inline_text_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Blocks/index.ts:466",
-    ))
+fn inline_text_before_change(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("inlineBlockBeforeChange", true);
+    args.value
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:472
-//
-// ({ req, value }) => {
-//   req.context.inlineBlockVisited = true
-//   return value
-// }
-fn inline_text_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Blocks/index.ts:472",
-    ))
+fn inline_text_before_validate(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.set("inlineBlockVisited", true);
+    args.value
 }
 
 pub fn configuration() -> Field {
@@ -729,11 +688,10 @@ pub fn conditional_group() -> Field {
         .into()
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:501
-//
-// (data) => Boolean(data.showConditionalFields)
-fn conditional_configuration_condition(_: ConditionArgs) -> bool {
-    true
+fn conditional_configuration_condition(args: ConditionArgs) -> bool {
+    args.data
+        .get("showConditionalFields")
+        .is_some_and(|shown| shown == true)
 }
 
 pub fn show_inline_blocks() -> Field {
@@ -751,11 +709,10 @@ pub fn test_blocks() -> Field {
         .into()
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:516
-//
-// (data) => Boolean(data.showInlineBlocks)
-fn test_blocks_condition(_: ConditionArgs) -> bool {
-    true
+fn test_blocks_condition(args: ConditionArgs) -> bool {
+    args.data
+        .get("showInlineBlocks")
+        .is_some_and(|shown| shown == true)
 }
 
 fn test_block() -> Block {
@@ -845,41 +802,30 @@ pub fn blocks_with_dynamic_filter_options() -> Field {
         .into()
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:644
-//
-// ({ siblingData: _siblingData, data }) => {
-//   const siblingData = _siblingData as { enabledBlocks: string }
-//
-//   if (siblingData?.enabledBlocks !== data?.enabledBlocks) {
-//     // Just an extra assurance that the field is working as intended
-//     throw new Error('enabledBlocks and siblingData.enabledBlocks must be identical')
-//   }
-//   return siblingData?.enabledBlocks?.length ? [siblingData.enabledBlocks] : true
-// }
 fn blocks_with_dynamic_filter_options_filter_options(
-    _: FilterOptionsArgs,
+    args: FilterOptionsArgs,
 ) -> Result<Option<Vec<String>>> {
-    Err(Error::not_implemented(
-        "fields/collections/Blocks/index.ts:644",
-    ))
+    let enabled = args.sibling_data.get("enabledBlocks");
+    if enabled != args.data.get("enabledBlocks") {
+        return Err(Error::internal(
+            "enabledBlocks and siblingData.enabledBlocks must be identical",
+        ));
+    }
+    let enabled = enabled
+        .and_then(Value::as_str)
+        .filter(|enabled| !enabled.is_empty());
+    Ok(enabled.map(|enabled| vec![enabled.into()]))
 }
 
 fn block_one() -> Block {
     Block::new("blockOne").field(text("block1Text").validate(block1_text_validate))
 }
 
-// Not ported yet: fields/collections/Blocks/index.ts:660
-//
-// (value: any) => {
-//   if (value === 'error') {
-//     return 'error'
-//   }
-//   return true
-// }
-fn block1_text_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "fields/collections/Blocks/index.ts:660",
-    ))
+fn block1_text_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value == "error" => "error".into(),
+        _ => Validity::Valid,
+    }
 }
 
 fn block_two() -> Block {

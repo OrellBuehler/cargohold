@@ -1,7 +1,8 @@
 use cargohold::{
     AfterDeleteArgs, BeforeChangeArgs, Block, Body, Collection, Config, Document, EmailMessage,
-    Endpoint, Error, FieldHookArgs, Req, Response, Result, array, blocks, checkbox, collapsible,
-    group, json, json_response, number, point, relationship, row, tabs, text, unnamed_tab,
+    Endpoint, Error, FieldHookArgs, Req, Response, Result, Value, array, blocks, checkbox,
+    collapsible, group, json, json_response, number, point, relationship, row, tabs, text,
+    unnamed_tab,
 };
 use http::{HeaderValue, Method, StatusCode, header::CONTENT_TYPE};
 
@@ -13,7 +14,9 @@ const METHODS: [Method; 5] = [
     Method::PUT,
 ];
 
-pub fn config(config: Config) -> Config {
+pub fn config(mut config: Config) -> Config {
+    let limits = json!({ "fieldSize": 2 * 1024 * 1024 });
+    config.settings.body_parser.insert("limits".into(), limits);
     let config = config
         .collection(update_shapes())
         .collection(posts())
@@ -102,8 +105,17 @@ fn update_shapes() -> Collection {
         .field(
             relationship("hookedPolymorphicRelations", ["relation", "posts"])
                 .has_many(true)
-                .before_change(|args: FieldHookArgs| args.value),
+                .before_change(add_operator),
         )
+}
+
+fn add_operator(args: FieldHookArgs) -> Option<Value> {
+    let mut value = args.value?;
+    let pushed = value.clone();
+    if let Some(link) = value.as_object_mut() {
+        link.insert("$push".into(), pushed);
+    }
+    Some(value)
 }
 
 fn posts() -> Collection {

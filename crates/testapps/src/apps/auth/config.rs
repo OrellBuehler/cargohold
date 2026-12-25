@@ -1,8 +1,8 @@
 use cargohold::{
     Access, AccessArgs, AdminConfig, Auth, AuthCookies, AutoLogin, Collection, CollectionAdmin,
-    Config, DisabledLocalStrategy, Error, FieldAccessArgs, FieldAdmin, FieldComponents,
-    ForgotPasswordOptions, Labels, Result, SameSite, TypescriptConfig, ValidateArgs, Validity,
-    array, document, group, json, relationship, rich_text, select, tab, tabs, text, ui,
+    Config, DisabledLocalStrategy, FieldAccessArgs, FieldAdmin, FieldComponents,
+    ForgotPasswordOptions, Labels, SameSite, TypescriptConfig, ValidateArgs, Value, array,
+    document, field, group, json, relationship, rich_text, select, tab, tabs, text, ui,
     unnamed_tab,
 };
 
@@ -122,13 +122,13 @@ fn users() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: auth/config.ts:86
-//
-// ({ req: { user } }) => {
-//   return user?.roles?.includes('admin')
-// }
-fn admin_only_field_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("auth/config.ts:86"))
+fn admin_only_field_read_access(args: FieldAccessArgs) -> bool {
+    let roles = args
+        .req
+        .user
+        .as_ref()
+        .and_then(|user| user.get("roles")?.as_array());
+    roles.is_some_and(|roles| roles.iter().any(|role| role == "admin"))
 }
 
 fn partial_disable_local_strategies() -> Collection {
@@ -155,23 +155,14 @@ fn api_keys() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: auth/config.ts:282
-//
-// ({ req: { user } }) => {
-//   if (!user) {
-//     return false
-//   }
-//   if (user?.collection === apiKeysSlug) {
-//     return {
-//       id: {
-//         equals: user.id,
-//       },
-//     }
-//   }
-//   return true
-// }
-fn api_keys_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("auth/config.ts:282"))
+fn api_keys_read_access(args: AccessArgs) -> Access {
+    match args.user() {
+        Some(user) if user.collection() == "api-keys" => {
+            field("id").equals(user["id"].clone()).into()
+        }
+        Some(_) => Access::Allow,
+        None => Access::Deny,
+    }
 }
 
 fn password_min_length() -> Collection {
@@ -188,12 +179,10 @@ fn password_custom_validate() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: auth/config.ts:328
-//
-// (value: null | string | undefined) =>
-// !value || /\d/.test(value) || 'Password must contain a number'
-fn password_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("auth/config.ts:328"))
+fn password_validate(args: ValidateArgs) -> Option<String> {
+    let password = args.value.as_ref().and_then(Value::as_str)?;
+    let is_valid = password.is_empty() || password.contains(|letter: char| letter.is_ascii_digit());
+    (!is_valid).then(|| "Password must contain a number".into())
 }
 
 fn public_users() -> Collection {
@@ -209,12 +198,13 @@ fn rotate_secret() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: auth/config.ts:349
-//
-// ({ req: { user } }) =>
-// user?.collection === rotateSecretSlug ? { id: { equals: user.id } } : false
-fn rotate_secret_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("auth/config.ts:349"))
+fn rotate_secret_read_access(args: AccessArgs) -> Access {
+    match args.user() {
+        Some(user) if user.collection() == "rotate-secret" => {
+            field("id").equals(user["id"].clone()).into()
+        }
+        _ => Access::Deny,
+    }
 }
 
 fn rotate_secret_secondary() -> Collection {
