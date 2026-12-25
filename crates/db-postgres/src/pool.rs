@@ -219,7 +219,7 @@ fn reason(error: &tokio_postgres::Error) -> String {
     }
 }
 
-fn failure(error: tokio_postgres::Error) -> Failure {
+pub(crate) fn failure(error: tokio_postgres::Error) -> Failure {
     let database_error = error.as_db_error();
     let unique = database_error
         .filter(|error| *error.code() == SqlState::UNIQUE_VIOLATION)

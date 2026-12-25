@@ -20,7 +20,11 @@ export const loadDrizzleKit = async () => {
   const source = await readFile(path.join(payloadDir, 'node_modules/drizzle-kit/api.js'), 'utf8')
   const patched = source
     .replace(/\(0, import_hanji2\.render\)\(/g, 'globalThis.answerDrizzleKit(')
-    .replace('0 && (module.exports = {', 'module.exports.fromDatabase = fromDatabase;\n0 && (module.exports = {')
+    .replace('const cur = generateDrizzleJson(imports);', 'const cur = imports;')
+    .replace('drizzleInstance.execute(sql3.raw(query))', 'drizzleInstance.query(query)')
+    .replace(/new ProgressView\(/g, '((..._) => null)(')
+    .replace('(0, import_hanji3.renderWithTask)(', '((_, task) => task)(')
+    .replace('(0, import_hanji5.render)(', '(() => ({ data: { index: 0 } }))(')
   const file = path.join(payloadDir, '.migrate-check/api.cjs')
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(file, patched)

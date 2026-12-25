@@ -144,6 +144,7 @@ database! {
 
     execute(Execute) -> Vec<Document>;
     execute_script(ExecuteScript) -> ();
+    predefined_migration(PredefinedMigration) -> ();
     reset(Reset) -> ();
     drop_database(DropDatabase) -> ();
     push_schema(PushSchema) -> PushedSchema;
@@ -378,6 +379,17 @@ pub struct Reset;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DropDatabase;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PredefinedMigration {
+    BlocksAsJson { before: String, after: String },
+    LocalizeStatus,
+    RelationshipsV2V3,
+    RowIds { plan: String },
+    SizesToVariants,
+    VariantsToSizes,
+    VersionsV1V2,
+}
 
 pub trait Prompt: Send + Sync + fmt::Debug {
     fn confirm(&self, question: &str) -> Result<bool>;

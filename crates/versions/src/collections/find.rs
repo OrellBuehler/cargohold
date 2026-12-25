@@ -27,7 +27,7 @@ pub(super) async fn find_versions(
     reject_uploads(&collection)?;
 
     let versioned = Versioned::new(&req, &collection, override_access);
-    let access = versioned.access(None, false).await?;
+    let access = versioned.access(false).await?;
     let scope = Scope::versions(Queried::Collection(&collection), &versioned.fields);
     let mut check = QueryCheck::new(&req, override_access);
     check.sort(scope, args.sort.as_ref()).await?;

@@ -57,24 +57,22 @@ pub(super) async fn find_version_by_id(
     let by_id = field("id").equals(args.id.clone());
 
     let mut found = None;
-    let mut id = Some(args.id);
+    let mut parent = None;
     let is_inherited = !override_access && collection.access.read_versions.is_none();
     if is_inherited {
         let filter = versioned.without_trash(by_id.clone(), args.trash);
         let (with_parent, omits_parent) = select_parent(select.clone());
         found = find(filter, with_parent).await?;
-        id = match &mut found {
-            Some(version) => {
-                let parent = version.get("parent").and_then(Id::from_value);
-                if omits_parent {
-                    version.shift_remove("parent");
-                }
-                parent
+        if let Some(version) = &mut found {
+            parent = version.get("parent").and_then(Id::from_value);
+            if omits_parent {
+                version.shift_remove("parent");
             }
-            None => None,
-        };
+        }
     }
-    let access = versioned.access(id, args.disable_errors).await?;
+    let access = versioned
+        .access_to(Some(args.id), parent, args.disable_errors)
+        .await?;
     if access.is_denied() {
         return Ok(None);
     }

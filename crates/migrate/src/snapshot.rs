@@ -197,7 +197,7 @@ pub struct Sequence {
     pub cycle: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
     pub name: String,
@@ -284,6 +284,12 @@ impl Snapshot {
         };
         snapshot.add(schema);
         Ok(snapshot)
+    }
+
+    pub(crate) fn renew(&mut self, previous: &Self) -> Result<()> {
+        self.id = random_id()?;
+        self.prev_id.clone_from(&previous.id);
+        Ok(())
     }
 
     pub fn from_json(text: &str) -> Result<Self> {
