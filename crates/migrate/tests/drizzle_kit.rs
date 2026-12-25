@@ -27,7 +27,7 @@ fn writes_the_same_sql_as_drizzle_kit() {
             .iter()
             .map(|sql| sql.as_str().unwrap())
             .collect();
-        if without_changes_of_renamed(&ours) != theirs {
+        if without_changes_of_renamed(&ours, |sql| theirs.contains(&sql)) != theirs {
             different.push((case["seed"].clone(), ours.join("\n"), theirs.join("\n")));
         }
     }

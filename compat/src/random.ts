@@ -1,12 +1,16 @@
+import { $ } from 'bun'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
-import { compatDir, resultsDir } from './checkout.ts'
+import { compatDir, payloadDir, resultsDir } from './checkout.ts'
 import { createDatabase } from './database.ts'
-import { environment } from './suites.ts'
+import { type Answer, Server } from './server.ts'
+
+type Block = { fields?: Field[]; slug: string }
 
 type Field = {
-  blocks?: { fields: Field[]; slug: string }[]
+  blockReferences?: Block[]
+  blocks?: Block[]
   fields?: Field[]
   hasMany?: boolean
   localized?: boolean
@@ -19,7 +23,7 @@ type Field = {
 
 type Collection = {
   auth?: unknown
-  fields: Field[]
+  fields?: Field[]
   slug: string
   trash?: boolean
   upload?: unknown
@@ -53,18 +57,44 @@ export const generator = (seed: number) => {
 
 type Random = ReturnType<typeof generator>
 
-const leavesOf = (fields: Field[], prefix = ''): Leaf[] =>
+export const readConfig = (text: string) => {
+  const named = new Map<string, Block>()
+  const config = JSON.parse(text, (key, value) => {
+    if (!['blockReferences', 'blocks'].includes(key) || !Array.isArray(value)) {
+      return value
+    }
+    return value.map((block) => {
+      if (typeof block !== 'string') {
+        return block
+      }
+      const known = named.get(block) ?? { fields: [], slug: block }
+      named.set(block, known)
+      return known
+    })
+  })
+  for (const block of config.blocks ?? []) {
+    Object.assign(named.get(block.slug) ?? {}, block)
+  }
+  return config
+}
+
+const groups = ['collapsible', 'group', 'row', 'tab']
+
+const blocksOf = (field: Field, depth: number) =>
+  depth < 4 ? [...(field.blocks ?? []), ...(field.blockReferences ?? [])] : []
+
+const leavesOf = (fields: Field[] = [], prefix = '', depth = 0): Leaf[] =>
   fields.flatMap((field) => {
     const at = field.name ? `${prefix}${field.name}` : prefix.slice(0, -1)
     const inside = at ? `${at}.` : ''
     if (field.type === 'blocks') {
-      return (field.blocks ?? []).flatMap((block) => leavesOf(block.fields, inside))
+      return blocksOf(field, depth).flatMap((block) => leavesOf(block.fields, inside, depth + 1))
     }
     if (field.type === 'tabs') {
-      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix)
+      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth)
     }
-    if (field.fields && field.type !== 'join') {
-      return leavesOf(field.fields, inside)
+    if (field.type === 'array' || groups.includes(field.type)) {
+      return leavesOf(field.fields, inside, depth)
     }
     return field.name ? [{ field, path: at }] : []
   })
@@ -110,24 +140,24 @@ const valueFor = (random: Random, field: Field, ids: Map<string, unknown[]>): un
   }
 }
 
-const documentFor = (random: Random, fields: Field[], ids: Map<string, unknown[]>): object => {
+const documentFor = (random: Random, fields: Field[] = [], ids: Map<string, unknown[]>, depth = 0): object => {
   const data: Record<string, unknown> = {}
   for (const field of fields) {
-    if (['createdAt', 'deletedAt', 'updatedAt'].includes(field.name ?? '') || random.chance(0.2)) {
+    if (/^(createdAt|deletedAt|updatedAt)$|_order$/.test(field.name ?? '') || random.chance(0.2)) {
       continue
     }
     if (field.type === 'tabs') {
-      Object.assign(data, documentFor(random, (field.tabs ?? []).map((tab) => ({ ...tab, type: 'group' })), ids))
+      Object.assign(data, documentFor(random, (field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), ids, depth))
     } else if (field.type === 'array') {
-      data[field.name!] = Array.from({ length: random.below(3) }, () => documentFor(random, field.fields!, ids))
+      data[field.name!] = Array.from({ length: random.below(3) }, () => documentFor(random, field.fields, ids, depth))
     } else if (field.type === 'blocks') {
-      const blocks = field.blocks ?? []
+      const blocks = blocksOf(field, depth)
       data[field.name!] = Array.from({ length: blocks.length && random.below(3) }, () => {
         const block = random.pick(blocks)
-        return { ...documentFor(random, block.fields, ids), blockType: block.slug }
+        return { ...documentFor(random, block.fields, ids, depth + 1), blockType: block.slug }
       })
-    } else if (field.fields && field.type !== 'join') {
-      const inner = documentFor(random, field.fields, ids)
+    } else if (groups.includes(field.type)) {
+      const inner = documentFor(random, field.fields, ids, depth)
       field.name ? (data[field.name] = inner) : Object.assign(data, inner)
     } else if (field.name === 'id') {
       data.id = field.type === 'number' ? random.below(1e6) : `id-${random.below(1e6)}`
@@ -241,9 +271,10 @@ export const ask = (random: Random, collections: Collection[], ids: Map<string, 
     }
   }
   add(0.4, 'depth', ['0', '1', '2', '-1', '11', 'x', ''])
+  const values = random.pick([['true'], ['true', '1'], ['false', '']])
   for (let left = random.below(3); left > 0; left--) {
-    const { field, path: at } = random.pick(leaves)
-    const value = random.pick(['true', 'true', 'false', '1', ''])
+    const { path: at } = random.pick(leaves)
+    const value = random.pick(values)
     pairs.push({ key: `select[${at.replaceAll('.', '][')}]`, shape: `select=${value}`, value })
   }
   add(0.05, 'draft', ['true', 'false', 'x'])
@@ -293,36 +324,20 @@ export const difference = (a: any, b: any, at: string): string | undefined => {
   return `${at}: Payload ${show(a)}, Cargohold ${show(b)}`
 }
 
-type Answer = { body: unknown; status: number }
-
 const compareAnswers = (payload: Answer, cargohold: Answer) => {
   if (payload.status === 500 && cargohold.status !== 0) {
     return
   }
   if (payload.status !== cargohold.status) {
-    return `status: Payload ${payload.status}, Cargohold ${cargohold.status} ${JSON.stringify(cargohold.body).slice(0, 200)}`
+    return `status: Payload ${payload.status}, Cargohold ${cargohold.status || 'no answer'} ${JSON.stringify(cargohold.body).slice(0, 200)}`
   }
   return difference(payload.body, cargohold.body, 'body')
 }
 
-const startServer = async (command: string[], env: Record<string, string>, log: string) => {
-  const child = Bun.spawn([...command, '--port', '0', '--stop-with-stdin'], {
-    env: { ...process.env, ...environment, ...env },
-    stderr: Bun.file(log),
-    stdin: 'pipe',
-    stdout: 'pipe',
-  })
-  const decoder = new TextDecoder()
-  let output = ''
-  for await (const chunk of child.stdout) {
-    output += decoder.decode(chunk, { stream: true })
-    const line = output.split('\n').find((text) => text.startsWith('{"') && text.includes('"ready"') && text.endsWith('}'))
-    if (line) {
-      return { child, url: JSON.parse(line).url as string }
-    }
-  }
-  throw new Error(`${command[0]} did not start, see ${log}`)
-}
+export const writeDatabaseAdapter = (database: string) =>
+  $`node --import tsx --input-type=module -e ${`import { generateDatabaseAdapter } from './test/dbAdapters.ts'; generateDatabaseAdapter('${database}')`}`
+    .cwd(payloadDir)
+    .quiet()
 
 export const compareRandomRequests = async ({
   app,
@@ -335,75 +350,99 @@ export const compareRandomRequests = async ({
   seconds: number
   seed: number
 }) => {
-  const folder = path.join(resultsDir, 'random', app.replaceAll('/', '_'))
+  const name = app.replaceAll('/', '__')
+  const folder = path.join(resultsDir, 'random', name)
   await mkdir(folder, { recursive: true })
   const env = {
-    ...(await createDatabase(database, `random_${app.replace(/\W/g, '_')}`, folder)),
+    ...(await createDatabase(database, `random_${name.replace(/\W/g, '_')}`, folder)),
     PAYLOAD_DATABASE: database,
   }
-  const servers: Awaited<ReturnType<typeof startServer>>[] = []
+  const payload = new Server(
+    [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
+    { ...env, PAYLOAD_DROP_DATABASE: 'true' },
+    path.join(folder, 'payload'),
+  )
+  const cargohold = new Server(
+    ['bash', '-c', 'ulimit -v 4194304; exec "$0" "$@"', process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
+    { ...env, DATABASE_URL: Object.values(env)[0]!, PAYLOAD_DROP_DATABASE: 'false' },
+    path.join(folder, 'cargohold'),
+  )
   try {
-    const payload = await startServer(
-      [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
-      { ...env, PAYLOAD_DROP_DATABASE: 'true' },
-      path.join(folder, 'payload.log'),
-    )
-    servers.push(payload)
-    const cargohold = await startServer(
-      [process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
-      { ...env, DATABASE_URL: Object.values(env)[0]!, PAYLOAD_DROP_DATABASE: 'false' },
-      path.join(folder, 'cargohold.log'),
-    )
-    servers.push(cargohold)
+    await payload.start()
+    await cargohold.start()
 
-    const config = await (await fetch(`${cargohold.url}/__test/config`)).json()
+    const config = readConfig(await (await fetch(`${cargohold.url}/__test/config`)).text())
     const collections = (config.collections as Collection[]).filter(
       ({ auth, slug, upload }) => !auth && !upload && !slug.startsWith('payload-'),
     )
+    if (!collections.length) {
+      return
+    }
+
+    const login = { email: 'dev@payloadcms.com', password: 'test' }
+    await fetch(`${payload.url}/__test/call`, {
+      body: JSON.stringify({
+        args: { collection: config.admin.user, data: login, overrideAccess: true },
+        method: 'create',
+        target: 'payload',
+      }),
+      method: 'POST',
+    })
+    const { api } = config.routes
+    const session = await fetch(`${payload.url}${api}/${config.admin.user}/login`, {
+      body: JSON.stringify(login),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    })
+    const { token } = (await session.json()) as { token?: string }
+    const headers = new Headers(token ? { Authorization: `JWT ${token}` } : {})
 
     const random = generator(seed)
     const ids = new Map<string, unknown[]>()
-    let refused = 0
+    const refused: string[] = []
     for (let round = 0; round < 15; round++) {
       for (const { fields, slug } of collections) {
         const answer = await fetch(`${payload.url}/__test/call`, {
           body: JSON.stringify({
-            args: { collection: slug, data: documentFor(random, fields, ids), depth: 0 },
+            args: { collection: slug, data: documentFor(random, fields, ids), depth: 0, overrideAccess: true },
             method: 'create',
             target: 'payload',
           }),
           method: 'POST',
         })
-        const { ok, result } = (await answer.json()) as any
-        ok ? ids.set(slug, [...(ids.get(slug) ?? []), result.id]) : refused++
+        const { error, ok, result } = (await answer.json()) as any
+        ok ? ids.set(slug, [...(ids.get(slug) ?? []), result.id]) : refused.push(`${slug}: ${error.message}`)
       }
     }
     const filled = collections.filter(({ slug }) => ids.has(slug))
     if (!filled.length) {
-      throw new Error(`Payload accepted none of the ${refused} random documents`)
+      throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
 
-    const get = async (url: string): Promise<Answer> => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
-      const text = await response.text()
-      try {
-        return { body: JSON.parse(text), status: response.status }
-      } catch {
-        return { body: text, status: response.status }
-      }
-    }
     let accepted = 0
+    let unanswered = 0
+    let queue: Promise<unknown> = Promise.resolve()
+    const both = (query: string) => Promise.all([payload.get(query, headers), cargohold.get(query, headers)])
+    const alone = (query: string) => {
+      const answers = queue.then(() => both(query))
+      queue = answers.catch(() => {})
+      return answers
+    }
     const check = async (asked: Asked) => {
-      const query = write(asked)
-      const [a, b] = await Promise.all([
-        get(`${payload.url}/api${query}`),
-        get(`${cargohold.url}/api${query}`).catch((error) => ({ body: String(error), status: 0 })),
-      ])
+      const query = `${api}${write(asked)}`
+      let [a, b] = await both(query)
+      if (a.status === 0 || b.status === 0) {
+        ;[a, b] = await alone(query)
+      }
+      if (a.status === 0) {
+        unanswered++
+        return
+      }
       if (a.status === 200) {
         accepted++
       }
       const found = compareAnswers(a, b)
-      if (found && (b.status === 0 || !compareAnswers(a, await get(`${payload.url}/api${query}`)))) {
+      if (found && (b.status === 0 || !compareAnswers(a, await payload.get(query, headers)))) {
         return found
       }
     }
@@ -427,9 +466,11 @@ export const compareRandomRequests = async ({
             text = still
           }
         }
-        const missing = text.match(/"[^"]* is not implemented yet"/)?.[0]
+        const whole = text.includes('Cargohold no answer')
+          ? `no answer ${smallest.path.split('/')[1]}`
+          : text.match(/"[^"]* is not implemented yet"/)?.[0]
         const shape =
-          missing ??
+          whole ??
           [
             smallest.kind,
             ...(smallest.mangled === undefined ? smallest.pairs.map((pair) => pair.shape).sort() : ['mangled']),
@@ -440,15 +481,22 @@ export const compareRandomRequests = async ({
       }
     }
     await Promise.all(Array.from({ length: 8 }, work))
+    if (!accepted) {
+      throw new Error(`Payload answered none of the ${requests} requests with 200`)
+    }
     return {
       accepted,
-      differences: [...found.values()].sort((a, b) => b.count - a.count),
+      differences: [...found]
+        .sort(([a, one], [b, other]) =>
+          Number(b.startsWith('no answer')) - Number(a.startsWith('no answer')) || other.count - one.count)
+        .map(([, difference]) => difference),
       documents: [...ids.values()].flat().length,
+      loggedIn: Boolean(token),
       requests,
+      unanswered,
     }
   } finally {
-    for (const { child } of servers) {
-      child.kill()
-    }
+    payload.stop()
+    cargohold.stop()
   }
 }

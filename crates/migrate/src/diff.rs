@@ -159,6 +159,7 @@ fn is_same_type(before: &str, after: &str) -> bool {
 }
 
 fn column_changes(
+    mode: Mode,
     before: &Snapshot,
     after: &Snapshot,
     old: &Column,
@@ -197,11 +198,15 @@ fn column_changes(
         (Some(old), Some(new)) if old != new => {
             changes.push(ColumnChange::ChangeIdentity(old.clone(), new.clone()));
         }
-        (Some(_), None) => changes.push(ColumnChange::DropIdentity),
+        (Some(_), None) => {
+            let position = changes.len() - usize::from(old.not_null && !new.not_null);
+            changes.insert(position, ColumnChange::DropIdentity);
+        }
         _ => {}
     }
     match (&old.generated, &new.generated) {
         (Some(_), None) => changes.push(ColumnChange::DropGenerated),
+        (Some(_), Some(_)) if mode == Mode::Push => {}
         (old, Some(_)) if old != &new.generated => changes.push(ColumnChange::SetGenerated),
         _ => {}
     }
@@ -440,7 +445,7 @@ pub fn changes(
                 _ => {}
             }
             others.extend(
-                column_changes(&before, after, old, new)
+                column_changes(mode, &before, after, old, new)
                     .into_iter()
                     .map(change),
             );
@@ -732,35 +737,18 @@ fn without_repeated(statements: Vec<Statement>) -> Vec<Statement> {
         let Statement::AlterColumn(table, column, change) = statement else {
             return true;
         };
-        let any = |is_hidden: &dyn Fn(&Column, &ColumnChange) -> bool| {
-            statements.iter().any(|other| match other {
-                Statement::AlterColumn(other, column, change) => {
-                    other == table && is_hidden(column, change)
-                }
-                _ => false,
-            })
+        let sets_default = |other: &Statement| match other {
+            Statement::AlterColumn(other, it, change) => {
+                other == table
+                    && it.name == column.name
+                    && matches!(**change, ColumnChange::SetType { .. })
+            }
+            Statement::ReplaceEnum { columns, .. } => columns
+                .iter()
+                .any(|(other, it)| other == table && it.name == column.name),
+            _ => false,
         };
-        match change.as_ref() {
-            ColumnChange::DropNotNull => {
-                !any(&|_, change| matches!(change, ColumnChange::DropIdentity))
-            }
-            ColumnChange::SetNotNull => {
-                !any(&|_, change| matches!(change, ColumnChange::SetIdentity(_)))
-            }
-            ColumnChange::SetDefault => {
-                let is_set = any(&|other, change| {
-                    matches!(change, ColumnChange::SetType { .. }) && other.name == column.name
-                });
-                let is_replaced = statements.iter().any(|other| match other {
-                    Statement::ReplaceEnum { columns, .. } => columns
-                        .iter()
-                        .any(|(other, it)| other == table && it.name == column.name),
-                    _ => false,
-                });
-                !is_set && !is_replaced
-            }
-            _ => true,
-        }
+        !matches!(**change, ColumnChange::SetDefault) || !statements.iter().any(sets_default)
     };
     let kept = statements.iter().filter(|statement| is_kept(statement));
     kept.cloned().collect()

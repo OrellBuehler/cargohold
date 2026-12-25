@@ -7,7 +7,7 @@ use tracing::info;
 
 use crate::{
     database,
-    snapshot::{Enum, Index, Snapshot, Table, key},
+    snapshot::{Enum, Index, Snapshot, Table, key, or_public, schema_name},
     statement::{Name, Statement, column_type, literal, sql},
 };
 
@@ -47,6 +47,7 @@ fn localized(config: &SanitizedConfig, schema: &Schema) -> Vec<Localized> {
 }
 
 struct Script<'a> {
+    schema: &'a str,
     snapshot: &'a mut Snapshot,
     wanted: &'a Snapshot,
     locales: &'a [String],
@@ -77,7 +78,7 @@ impl Script<'_> {
     }
 
     fn drop_column(&mut self, table: &str, column: &str) {
-        let Some(table) = self.snapshot.tables.get_mut(&key("", table)) else {
+        let Some(table) = self.snapshot.tables.get_mut(&key(self.schema, table)) else {
             return;
         };
         if table.columns.shift_remove(column).is_none() {
@@ -92,7 +93,7 @@ impl Script<'_> {
     }
 
     fn add_status(&mut self, main: &str, column: &str) -> Result<Added> {
-        let name = key("", &format!("{main}{}", self.suffix));
+        let name = key(self.schema, &format!("{main}{}", self.suffix));
         let missing = || Error::internal(format!("There is no column {column} in {name}."));
         let wanted = self.wanted.tables.get(&name).ok_or_else(missing)?;
         let status = wanted.columns.get(column).ok_or_else(missing)?;
@@ -153,7 +154,7 @@ impl Script<'_> {
         let table = self
             .wanted
             .tables
-            .get(&key("", &format!("{main}{}", self.suffix)))?;
+            .get(&key(self.schema, &format!("{main}{}", self.suffix)))?;
         let kind = |name: &str| Some(column_type(table.columns.get(name)?));
         Some([kind("_locale")?, kind(column)?])
     }
@@ -162,13 +163,13 @@ impl Script<'_> {
         let Some([locale, kind]) = self.types(main, column) else {
             return;
         };
-        let table = Name::new("", &format!("{main}{}", self.suffix));
+        let table = Name::new(self.schema, &format!("{main}{}", self.suffix));
         let locales: Vec<_> = self.locales.iter().map(|locale| literal(locale)).collect();
         self.sql.push(format!(
             "insert into {table} (_locale, _parent_id, {column})\n\
              select locale, doc.id, ({status})::text::{kind}\n\
              from {main} doc cross join unnest(array[{locales}]::{locale}[]) locale;",
-            main = Name::new("", main),
+            main = Name::new(self.schema, main),
             locales = locales.join(", "),
         ));
     }
@@ -180,14 +181,14 @@ impl Script<'_> {
         self.sql.push(format!(
             "update {} own set {column} = ({status})::text::{kind}\n\
              from {} doc where doc.id = own._parent_id;",
-            Name::new("", &format!("{main}{}", self.suffix)),
-            Name::new("", main),
+            Name::new(self.schema, &format!("{main}{}", self.suffix)),
+            Name::new(self.schema, main),
         ));
     }
 
     fn versions(&mut self, entity: &Localized) -> Result<()> {
         let versions = &entity.versions;
-        let table = &self.snapshot.tables[&key("", versions)];
+        let table = &self.snapshot.tables[&key(self.schema, versions)];
         let has = |name: &str| table.columns.contains_key(name);
         let same_document = match entity.is_global {
             true => "",
@@ -210,7 +211,7 @@ impl Script<'_> {
              where {same_document}(event.created_at, event.id) <= (doc.created_at, doc.id)\
              {concerns_locale}{is_event}\n\
              order by event.created_at desc, event.id desc limit 1), 'draft')",
-            Name::new("", versions)
+            Name::new(self.schema, versions)
         );
         match self.add_status(versions, VERSION_STATUS)? {
             Added::Table => self.insert(versions, VERSION_STATUS, "doc.version__status"),
@@ -227,7 +228,7 @@ impl Script<'_> {
             true => "true",
             false => "version.parent_id = doc.id",
         };
-        let table = self.snapshot.tables.get(&key("", main));
+        let table = self.snapshot.tables.get(&key(self.schema, main));
         let old = match table.is_some_and(|table| table.columns.contains_key(STATUS)) {
             true => "coalesce(doc._status::text, 'draft')",
             false => "'draft'",
@@ -244,8 +245,8 @@ impl Script<'_> {
              where {same_document} and status._locale::text = {locale}::text\n\
              order by version.created_at desc, version.id desc limit 1), 'draft')\n\
              else {old} end",
-            versions = Name::new("", versions),
-            statuses = Name::new("", &format!("{versions}{}", self.suffix)),
+            versions = Name::new(self.schema, versions),
+            statuses = Name::new(self.schema, &format!("{versions}{}", self.suffix)),
         );
         match added {
             Added::Table => self.insert(main, STATUS, &status),
@@ -256,7 +257,7 @@ impl Script<'_> {
     }
 
     fn snapshots(&mut self, entity: &Localized) {
-        let table = &self.snapshot.tables[&key("", &entity.versions)];
+        let table = &self.snapshot.tables[&key(self.schema, &entity.versions)];
         if table.columns.contains_key("snapshot") {
             let name = Name::of(table);
             self.sql
@@ -279,6 +280,7 @@ pub fn localize(
 ) -> Result<Vec<String>> {
     let wanted = Snapshot::of(schema, snapshot)?;
     let mut script = Script {
+        schema: schema_name(schema),
         snapshot,
         wanted: &wanted,
         locales: &schema.locales,
@@ -288,12 +290,12 @@ pub fn localize(
     };
     for entity in localized(config, schema) {
         let versions = &entity.versions;
-        let Some(table) = script.snapshot.tables.get(&key("", versions)) else {
+        let Some(table) = script.snapshot.tables.get(&key(script.schema, versions)) else {
             info!("Skipping {versions}, which does not exist yet");
             continue;
         };
         if !table.columns.contains_key(VERSION_STATUS) {
-            let locales = key("", &format!("{versions}{}", script.suffix));
+            let locales = key(script.schema, &format!("{versions}{}", script.suffix));
             let locales = script.snapshot.tables.get(&locales);
             if locales.is_some_and(|table| table.columns.contains_key(VERSION_STATUS)) {
                 info!("Skipping {versions}, which has a status per language already");
@@ -321,7 +323,7 @@ pub async fn migrate(
     config: &SanitizedConfig,
     schema: &Schema,
 ) -> Result<()> {
-    let mut database = database::read(db, ctx, "public").await?;
+    let mut database = database::read(db, ctx, or_public(schema_name(schema))).await?;
     let script = localize(&mut database, config, schema)?;
     if script.is_empty() {
         info!("No status to change to one per language");

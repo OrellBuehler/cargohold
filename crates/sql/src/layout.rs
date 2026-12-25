@@ -51,7 +51,7 @@ pub enum NodeKind {
     Array(Arc<Rows>),
     Blocks(Vec<BlockNode>),
     Choices(String),
-    Column(ColumnNode),
+    Column(Box<ColumnNode>),
     Group(Vec<Node>),
     Join(Box<JoinNode>),
     Numbers,
@@ -369,11 +369,11 @@ impl<'a> Builder<'a> {
                         return Err(Error::internal(message));
                     }
                 };
-                NodeKind::Column(ColumnNode {
+                NodeKind::Column(Box::new(ColumnNode {
                     column: column.clone(),
                     in_locales,
                     stored,
-                })
+                }))
             }
         };
         let is_value = matches!(

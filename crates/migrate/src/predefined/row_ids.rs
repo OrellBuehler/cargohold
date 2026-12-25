@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     diff::{Mode, changes},
-    snapshot::{ForeignKey, Index, IndexColumn, Snapshot, Table, key},
+    snapshot::{ForeignKey, Index, IndexColumn, Snapshot, Table, key, or_public},
     statement::{Name, literal, quote, sql},
 };
 
@@ -69,11 +69,7 @@ impl PlanTable {
     }
 
     fn location(&self) -> [String; 2] {
-        let schema = match self.schema.as_str() {
-            "" => "public",
-            schema => schema,
-        };
-        [literal(schema), literal(&self.name)]
+        [literal(or_public(&self.schema)), literal(&self.name)]
     }
 }
 

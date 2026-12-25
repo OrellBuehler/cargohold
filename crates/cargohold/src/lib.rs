@@ -14,7 +14,15 @@ pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
 pub use cargohold_panel::PanelFiles;
+pub use cargohold_richtext as richtext;
 pub use cargohold_translations as languages;
+
+pub mod sql {
+    pub use cargohold_db_postgres::{
+        Column, ColumnDefault, ColumnKind, Comparison, ForeignKey, Index, OnDelete, Operand,
+        OperatorHandler, Reference, Schema, Sql, Table, postgres_unaccent,
+    };
+}
 
 #[derive(Clone, Debug)]
 pub enum Start {
