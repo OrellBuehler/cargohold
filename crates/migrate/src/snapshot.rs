@@ -1,5 +1,5 @@
 use cargohold_contracts::{Document, Error, Result, Value, js_number};
-use cargohold_sql::{self as sql, ColumnDefault, ColumnKind, OnDelete, Schema};
+use cargohold_sql::{self as sql, ColumnDefault, ColumnKind, Schema};
 use indexmap::IndexMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, json};
@@ -236,8 +236,16 @@ fn plain_number(value: Value) -> Value {
 }
 
 pub(crate) fn key(schema: &str, name: &str) -> String {
-    let schema = if schema.is_empty() { "public" } else { schema };
-    format!("{schema}.{name}")
+    format!("{}.{name}", or_public(schema))
+}
+
+pub(crate) fn or_public(schema: &str) -> &str {
+    if schema.is_empty() { "public" } else { schema }
+}
+
+pub(crate) fn schema_name(schema: &Schema) -> &str {
+    let name = schema.options.schema_name.as_deref();
+    name.filter(|name| *name != "public").unwrap_or_default()
 }
 
 fn random_id() -> Result<String> {
@@ -318,13 +326,17 @@ impl Snapshot {
     }
 
     fn add(&mut self, schema: &Schema) {
+        let place = schema_name(schema);
+        if !place.is_empty() {
+            self.schemas.insert(place.into(), place.into());
+        }
         let mut add_enum = |name: &str, values: &[String]| {
             let values = Enum {
                 name: name.into(),
-                schema: "public".into(),
+                schema: or_public(place).into(),
                 values: values.into(),
             };
-            self.enums.insert(key("", name), values);
+            self.enums.insert(key(place, name), values);
         };
         if !schema.locales.is_empty() {
             add_enum("_locales", &schema.locales);
@@ -335,20 +347,24 @@ impl Snapshot {
                     add_enum(name, options);
                 }
             }
-            self.tables.insert(key("", &table.name), convert(table));
+            self.tables
+                .insert(key(place, &table.name), convert(table, place));
         }
     }
 }
 
-fn convert(table: &sql::Table) -> Table {
-    let named = |key: &String| {
+fn convert(table: &sql::Table, schema: &str) -> Table {
+    let column_name = |key: &String| {
         let column = table.columns.get(key);
         column.map_or(key, |column| &column.name).clone()
     };
+    let keys = table.columns.values().filter(|column| column.primary_key);
+    let keys: Vec<_> = keys.map(|column| column.name.clone()).collect();
+    let is_composite = keys.len() > 1;
     let columns = table.columns.values().map(|column| {
         let (kind, type_schema) = match &column.kind {
-            ColumnKind::Enum { name, .. } => (name.clone(), Some("public".into())),
-            ColumnKind::Locale => ("_locales".into(), Some("public".into())),
+            ColumnKind::Enum { name, .. } => (name.clone(), Some(or_public(schema).into())),
+            ColumnKind::Locale => ("_locales".into(), Some(or_public(schema).into())),
             ColumnKind::Serial => ("serial".into(), None),
             kind => (kind.type_name(), None),
         };
@@ -356,9 +372,12 @@ fn convert(table: &sql::Table) -> Table {
             name: column.name.clone(),
             kind,
             type_schema,
-            primary_key: column.primary_key,
+            primary_key: column.primary_key && !is_composite,
             not_null: column.not_null || column.primary_key,
-            generated: None,
+            generated: column.generated.clone().map(|expression| Generated {
+                expression,
+                kind: "stored".into(),
+            }),
             identity: None,
             default: column
                 .default
@@ -368,55 +387,87 @@ fn convert(table: &sql::Table) -> Table {
         (column.name.clone(), column)
     });
     let indexes = table.indexes.values().map(|index| {
-        let columns = index.on.iter().map(|key| IndexColumn {
-            expression: named(key),
-            is_expression: false,
-            asc: true,
-            nulls: Some("last".into()),
-            opclass: None,
+        let columns = index.on.iter().map(|key| {
+            let expression = column_name(key);
+            IndexColumn {
+                is_expression: !table
+                    .columns
+                    .values()
+                    .any(|column| column.name == expression),
+                expression,
+                asc: true,
+                nulls: Some("last".into()),
+                opclass: index.operator_class.clone(),
+            }
         });
         let index = Index {
             name: index.name.clone(),
             columns: columns.collect(),
             is_unique: index.unique,
-            filter: None,
+            filter: index.filter.clone(),
             concurrently: false,
-            method: btree(),
+            method: index.method.clone().unwrap_or_else(btree),
             with: Document::new(),
         };
         (index.name.clone(), index)
     });
     let inline = table.columns.values().filter_map(|column| {
         let reference = column.reference.as_ref()?;
-        let name = format!("{}_{}_{}_id_fk", table.name, column.name, reference.table);
+        let name = format!(
+            "{}_{}_{}_{}_fk",
+            table.name, column.name, reference.table, reference.column
+        );
         Some((name, column.name.clone(), reference))
     });
     let named = table.foreign_keys.values().map(|key| {
-        let column = named(&key.column);
+        let column = column_name(&key.column);
         (key.name.clone(), column, &key.reference)
     });
     let foreign_keys = inline.chain(named).map(|(name, column, reference)| {
-        let on_delete = match reference.on_delete {
-            OnDelete::Cascade => "cascade",
-            OnDelete::SetNull => "set null",
-        };
         let foreign_key = ForeignKey {
             name: name.clone(),
             table_from: table.name.clone(),
             table_to: reference.table.clone(),
-            schema_to: None,
+            schema_to: (!schema.is_empty()).then(|| schema.into()),
             columns_from: vec![column],
-            columns_to: vec!["id".into()],
-            on_delete: Some(on_delete.into()),
+            columns_to: vec![reference.column.clone()],
+            on_delete: Some(reference.on_delete.sql().into()),
             on_update: Some("no action".into()),
         };
         (name, foreign_key)
     });
+    let unique_constraints = table.unique_constraints.iter().map(|(name, columns)| {
+        let unique = Unique {
+            name: name.clone(),
+            nulls_not_distinct: false,
+            columns: columns.iter().map(&column_name).collect(),
+        };
+        (name.clone(), unique)
+    });
+    let check_constraints = table.checks.iter().map(|(name, value)| {
+        let check = Check {
+            name: name.clone(),
+            value: value.clone(),
+        };
+        (name.clone(), check)
+    });
+    let primary_key = is_composite.then(|| {
+        let name = format!("{}_{}_pk", table.name, keys.join("_"));
+        let key = PrimaryKey {
+            name: name.clone(),
+            columns: keys.clone(),
+        };
+        (name, key)
+    });
     Table {
         name: table.name.clone(),
+        schema: schema.into(),
         columns: columns.collect(),
         indexes: indexes.collect(),
         foreign_keys: foreign_keys.collect(),
+        composite_primary_keys: primary_key.into_iter().collect(),
+        unique_constraints: unique_constraints.collect(),
+        check_constraints: check_constraints.collect(),
         ..Table::default()
     }
 }
@@ -425,6 +476,7 @@ fn default(default: &ColumnDefault, kind: &ColumnKind) -> Value {
     let value = match default {
         ColumnDefault::Now => return "now()".into(),
         ColumnDefault::RandomUuid => return "gen_random_uuid()".into(),
+        ColumnDefault::Sql(sql) => return sql.as_str().into(),
         ColumnDefault::Value(value) => plain_number(value.clone()),
     };
     match value {

@@ -693,7 +693,7 @@ impl Store {
         let entity = self.collection(&args.collection)?;
         let plan = Plan::new(self, entity, Reading::new(args.select.as_ref()))?;
         let mut sql = Sql::from("delete from ");
-        sql.name(&entity.rows.table)
+        sql.table(&entity.rows.table)
             .push(" as doc where doc.\"id\" = ");
         sql.append(self.one_match(entity, &args.filter, None)?);
         sql.push(" returning ").append(plan.expression());
@@ -713,7 +713,7 @@ impl Store {
     ) -> Result<()> {
         let filter = self.matching(entity, filter, None, locale)?;
         let mut sql = Sql::from("delete from ");
-        sql.name(&entity.rows.table).push(" as doc");
+        sql.table(&entity.rows.table).push(" as doc");
         if filter.has_joins() {
             sql.push(" where doc.\"id\" in (select doc.\"id\"");
             sql.append(filter.source()).push(")");
@@ -759,7 +759,7 @@ impl Store {
         let mut before = Vec::new();
         if has_drafts {
             let mut sql = Sql::from("update ");
-            sql.name(&entity.rows.table);
+            sql.table(&entity.rows.table);
             sql.push(" set \"latest\" = false where \"latest\" is distinct from false");
             sql.push(" and \"parent_id\" = ").bind(value_text(&parent));
             sql.push(" and \"updated_at\" < ")
@@ -801,7 +801,7 @@ impl Store {
         let mut before = Vec::new();
         if global.is_some_and(|global| crate::versions::global_drafts(global).is_some()) {
             let mut sql = Sql::from("update ");
-            sql.name(&entity.rows.table);
+            sql.table(&entity.rows.table);
             sql.push(" set \"latest\" = false where \"latest\" is distinct from false");
             before.push(sql);
         }

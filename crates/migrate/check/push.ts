@@ -9,7 +9,7 @@ const { Client } = createRequire(path.join(payloadDir, 'packages/db-postgres/pac
 
 const server = 'postgres://payload:payload@127.0.0.1:5433'
 const database = 'cargohold_migrate_check'
-const reset = 'drop schema if exists public cascade; create schema public;'
+const reset = 'drop schema if exists public cascade; create schema public; drop schema if exists custom cascade;'
 
 const empty = (snapshot: any) => ({
   ...snapshot,
@@ -39,7 +39,7 @@ const plain = (snapshot: any) => {
       if (!index.columns.every(isKnown)) delete table.indexes[name]
     }
     for (const [name, key] of Object.entries<any>(table.foreignKeys)) {
-      if (!(`public.${key.tableTo}` in snapshot.tables) || !(key.columnsFrom[0] in table.columns)) {
+      if (!(`${key.schemaTo || 'public'}.${key.tableTo}` in snapshot.tables) || !(key.columnsFrom[0] in table.columns)) {
         delete table.foreignKeys[name]
       }
     }
@@ -80,7 +80,8 @@ export const findPushCases = async (
     const random = createRandom(seed)
     const base = bases[seed - first]
     const before = plain(base ?? randomSnapshot(random, 'before'))
-    if (Object.keys(before.schemas).length) continue
+    const [schema] = Object.keys(before.schemas)
+    if (schema && !base) continue
     const after = plain(changeSnapshot(random, before, !base && random.chance(0.3)))
     before.views = after.views
     after.views = {}
@@ -91,11 +92,11 @@ export const findPushCases = async (
       await client.query(reset)
       await client.query(setup.join('\n'))
       for (const { name } of Object.values<any>(before.tables)) {
-        const insert = `insert into "${name}" default values;`
+        const insert = `insert into "${schema ?? 'public'}"."${name}" default values;`
         if (random.chance(0.5) && (await client.query(insert).catch(() => null))) setup.push(insert)
       }
       resetAnswers()
-      const plan = await pushSchema(after, client, undefined, undefined, undefined)
+      const plan = await pushSchema(after, client, schema && [schema], undefined, undefined)
       const { statementsToExecute: statements, warnings } = plan
       cases.push(JSON.stringify({ after, seed, setup: setup.join('\n'), statements, warnings }))
     } catch (error) {

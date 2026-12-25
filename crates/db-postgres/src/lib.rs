@@ -1,10 +1,11 @@
+mod connections;
 mod database;
 mod handlers;
 mod pool;
 mod tls;
 mod url;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
@@ -12,21 +13,30 @@ use cargohold_contracts::{
     db::{CreateMigration, CreatedMigration, Migration, Migrations},
 };
 use cargohold_migrate::{TablesFilter, create};
-use cargohold_sql::{Dialect, Options, Store};
+use cargohold_sql::{Dialect, Options, SchemaHook, Store};
 
 use crate::{
+    connections::Connections,
     database::PostgresDatabase,
     handlers::{check_extensions, create_extensions},
     pool::Pool,
 };
 
-pub use cargohold_sql::{Comparison, IdColumn, Operand, OperatorHandler, Sql};
+pub use cargohold_sql::{
+    Column, ColumnDefault, ColumnKind, Comparison, ForeignKey, IdColumn, Index, OnDelete, Operand,
+    OperatorHandler, Reference, Schema, Sql, Table,
+};
 pub use handlers::postgres_unaccent;
 
 #[derive(Clone, Debug)]
 pub struct Postgres {
     url: Url,
     max_connections: usize,
+    idle_timeout: Duration,
+    transactions: bool,
+    read_replicas: Vec<Url>,
+    read_replicas_after_write_interval: Duration,
+    create_database: bool,
     migrations: Migrations,
     migration_dir: PathBuf,
     tables_filter: TablesFilter,
@@ -49,6 +59,11 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
     Postgres {
         url: Url(url.into()),
         max_connections: 10,
+        idle_timeout: Duration::from_secs(10),
+        transactions: true,
+        read_replicas: Vec::new(),
+        read_replicas_after_write_interval: Duration::from_secs(2),
+        create_database: true,
         migrations: Migrations {
             list: Vec::new(),
             run_on_start: false,
@@ -66,6 +81,16 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
 impl Postgres {
     pub fn max_connections(mut self, max_connections: usize) -> Self {
         self.max_connections = max_connections;
+        self
+    }
+
+    pub fn idle_timeout(mut self, timeout: Duration) -> Self {
+        self.idle_timeout = timeout;
+        self
+    }
+
+    pub fn transactions(mut self, transactions: bool) -> Self {
+        self.transactions = transactions;
         self
     }
 
@@ -124,6 +149,34 @@ impl Postgres {
         self
     }
 
+    pub fn schema_name(mut self, name: impl Into<String>) -> Self {
+        self.options.schema_name = Some(name.into());
+        self
+    }
+
+    pub fn after_schema_init(
+        mut self,
+        change: impl Fn(&mut Schema) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        self.options.schema_hooks.push(SchemaHook(Arc::new(change)));
+        self
+    }
+
+    pub fn read_replica(mut self, url: impl Into<String>) -> Self {
+        self.read_replicas.push(Url(url.into()));
+        self
+    }
+
+    pub fn read_replicas_after_write_interval(mut self, interval: Duration) -> Self {
+        self.read_replicas_after_write_interval = interval;
+        self
+    }
+
+    pub fn create_database(mut self, create: bool) -> Self {
+        self.create_database = create;
+        self
+    }
+
     pub fn extension(mut self, name: impl Into<String>) -> Self {
         self.extensions.push(name.into());
         self
@@ -162,14 +215,30 @@ impl DatabaseAdapter for Postgres {
         let mut store = Store::new(config, self.options.clone())?;
         store.allow_id_on_create = self.allow_id_on_create;
         store.set_operator_handlers(self.operator_handlers.clone())?;
-        let pool = Pool::connect(&self.url.0, self.max_connections).await?;
-        create_extensions(&*pool.get().await?, &self.extensions).await;
-        check_extensions(&*pool.get().await?, &self.operator_handlers).await?;
+        let schema = self.options.schema_name.as_deref();
+        let pool = |url: &Url| Pool::new(&url.0, self.max_connections, self.idle_timeout, schema);
+        let primary = pool(&self.url)?;
+        if self.create_database {
+            primary.create_missing_database().await?;
+            primary.create_missing_schema().await?;
+        }
+        let replicas = self.read_replicas.iter().map(pool);
+        let connections = Connections::new(
+            primary,
+            replicas.collect::<Result<_>>()?,
+            self.read_replicas_after_write_interval,
+        );
         let extensions = self.extensions.clone();
         let migrations = self.migrations.clone();
-        let filter = self.tables_filter.clone();
+        create_extensions(&*connections.primary().await?, &extensions).await;
+        check_extensions(&*connections.primary().await?, &self.operator_handlers).await?;
         Ok(Arc::new(PostgresDatabase::new(
-            pool, store, extensions, migrations, filter,
+            connections,
+            store,
+            extensions,
+            migrations,
+            self.tables_filter.clone(),
+            self.transactions,
         )))
     }
 }

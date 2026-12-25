@@ -1,6 +1,7 @@
 use cargohold::{
-    BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldOperation, OperationArgs, Result,
-    Value,
+    BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldOperation, Id, OperationArgs,
+    Result, Value,
+    db::IdType,
     js::{Js, random_uuid},
     rich_text,
     richtext::{blocks_feature, lexical},
@@ -40,28 +41,18 @@ pub fn throw_after_change_after_change(args: FieldHookArgs) -> Result<Option<Val
     Ok(None)
 }
 
-// Not ported yet: database/getConfig.ts:549
-//
-// ({ args, operation, req }) => {
-//   if (operation === 'update') {
-//     const defaultIDType = req.payload.db.defaultIDType
-//
-//     if (defaultIDType === 'number' && typeof args.id === 'string') {
-//       throw new Error('ID was not sanitized to a number properly')
-//     }
-//   }
-//
-//   return args
-// }
-pub fn posts_before_operation(_: BeforeOperationArgs) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("database/getConfig.ts:549"))
+pub fn posts_before_operation(args: BeforeOperationArgs) -> Result<()> {
+    let uses_numbers = args.req.cms.db.default_id_type() == IdType::Number;
+    match &args.args {
+        OperationArgs::UpdateById(update) if uses_numbers && matches!(update.id, Id::Text(_)) => {
+            Err(Error::internal("ID was not sanitized to a number properly"))
+        }
+        _ => Ok(()),
+    }
 }
 
-// Not ported yet: database/getConfig.ts:812
-//
-// ({ tableName }) => `${tableName}_customSelect`
 pub fn select_db_name(args: Option<String>) -> String {
-    args.unwrap_or_default()
+    format!("{}_customSelect", args.unwrap_or_default())
 }
 
 pub fn id_before_change(args: FieldHookArgs) -> Option<Value> {
