@@ -59,7 +59,9 @@ Used by operations, Postgres, SQLite and MongoDB.
 - The transaction, so that a hook's own writes belong to the same change.
 - Shared state that all hooks of one request can read and write, including across calls that a hook makes itself.
 - The Local API and the batch loader for related documents.
-- Translations and the logger.
+- Translations.
+
+Code logs with the macros of the `tracing` crate, such as `warn!`, and never prints.
 
 The Local API respects access rules unless `override_access` is set, as in Payload 4.
 
