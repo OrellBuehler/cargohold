@@ -14,7 +14,7 @@ The work is split into 23 areas. Each has one owner at a time and its own folder
 | 2 Core | [Write path](write-path.md) | `crates/fields`, `crates/ops-write` | First slice |
 | 2 Core | [Read path](read-path.md) | `crates/query`, `crates/ops-read` | First slice |
 | 2 Core | [Postgres](postgres.md) | `crates/sql`, `crates/db-postgres` | First slice |
-| 2 Core | [Migrations](migrations.md) | `crates/migrate`, `crates/db-postgres/src/schema.rs` | Tables from Postgres |
+| 2 Core | [Migrations](migrations.md) | `crates/migrate` | Tables from Postgres |
 | 2 Core | [Login and access](login-and-access.md) | `crates/auth` | First slice |
 | 3 Breadth | [Versions and globals](versions-and-globals.md) | `crates/versions` | Write path, Read path |
 | 3 Breadth | [GraphQL](graphql.md) | `crates/graphql` | Read path |

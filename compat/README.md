@@ -11,6 +11,7 @@ bun compat/run.ts try collections-rest             # run a suite against Cargoho
 bun compat/run.ts try --area web-and-rest --add    # add the tests that pass to compat/pass/web-and-rest.txt
 bun compat/run.ts compare collections-rest         # side by side: answers, stored rows and tables
 bun compat/run.ts mixed collections-rest           # both take turns on one database
+bun compat/run.ts config                           # compare the finished config of every test app
 bun compat/run.ts random collections-rest          # random requests to both, on one database
 bun compat/run.ts pass                             # what CI runs
 ```

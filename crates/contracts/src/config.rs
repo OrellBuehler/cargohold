@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, CollectionAccess,
-    Component, Db, Document, Editor, Email, Endpoint, Field, Function, Global, GlobalAccess, Hook,
-    I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req, SanitizedConfig,
-    SelectOption, Storage, SyncFunction, TimezoneOption, Toggle, Transformer, Value,
-    collection::set_component, function::outputs, macros::model, toggle::toggles,
+    Command, Component, Db, Document, Editor, Email, Endpoint, Field, Function, Global,
+    GlobalAccess, Hook, I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req,
+    SanitizedConfig, SelectOption, Storage, SyncFunction, TimezoneOption, Toggle, Transformer,
+    Value, collection::set_component, function::outputs, macros::model, toggle::toggles,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -73,6 +73,16 @@ impl Config {
 
     pub fn plugin(mut self, plugin: Plugin) -> Self {
         self.plugins.push(plugin);
+        self
+    }
+
+    pub fn command(mut self, name: impl Into<String>, command: Command) -> Self {
+        self.settings.commands.insert(name.into(), Some(command));
+        self
+    }
+
+    pub fn without_command(mut self, name: impl Into<String>) -> Self {
+        self.settings.commands.insert(name.into(), None);
         self
     }
 
@@ -172,6 +182,8 @@ model! {
         base_path: String,
         #[serde(skip_serializing_if = "Document::is_empty")]
         body_parser: Document,
+        #[serde(skip)]
+        commands: IndexMap<String, Option<Command>>,
         cookie_prefix: String = "payload".into(),
         cors: Cors,
         csrf: Vec<String>,

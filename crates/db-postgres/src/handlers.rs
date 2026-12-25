@@ -1,9 +1,8 @@
 use cargohold_contracts::{Error, Operator, Result};
+use cargohold_migrate::quote;
 use cargohold_sql::{ColumnKind, Comparison, Operand, OperatorHandler, Sql, missing_extension};
 use tokio_postgres::Client;
 use tracing::error;
-
-use crate::schema::quote;
 
 pub fn postgres_unaccent() -> OperatorHandler {
     let unaccent = |operand: Sql| {

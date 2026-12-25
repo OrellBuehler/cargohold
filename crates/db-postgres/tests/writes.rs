@@ -37,11 +37,12 @@ fn appends_rows_to_many_documents() {
             create(
                 &cms,
                 "posts",
-                document! { "title": "old", "notes": [{ "note": note }] },
+                document! { "title": "old", "notes": [{ "id": "1", "note": note }] },
             )
             .await;
         }
-        let data = document! { "title": "new", "notes": { "$push": { "note": "added" } } };
+        let data =
+            document! { "title": "new", "notes": { "$push": { "id": "2", "note": "added" } } };
         let args = UpdateMany::new("posts", data);
         let updated = cms
             .db
@@ -77,7 +78,7 @@ fn claims_jobs_once_and_appends_to_their_log() {
         create(
             &cms,
             "payload-jobs",
-            document! { "log": [{ "state": "failed" }] },
+            document! { "log": [{ "id": "1", "state": "failed" }] },
         )
         .await;
 
@@ -98,7 +99,7 @@ fn claims_jobs_once_and_appends_to_their_log() {
         }
         assert_eq!(claimed, 1);
 
-        let log = json!({ "$push": { "state": "succeeded" } });
+        let log = json!({ "$push": { "id": "2", "state": "succeeded" } });
         let args = UpdateJobs::new(document! { "log": log });
         let jobs = db.update_jobs(&ctx, args).await.unwrap().unwrap();
         for jobs in [jobs, all(&cms, "payload-jobs").await] {

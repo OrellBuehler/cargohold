@@ -12,10 +12,23 @@ Turns an app written in Rust into the same finished config that Payload would bu
 
 ## State
 
-From the first slice:
+- **There:** `start(config)` in `crates/cargohold` puts all crates together. `sanitize(config)` in `crates/app` builds the finished config: plugins in order, checks with Payload's error messages, defaults, base fields, Payload's own collections (locks, preferences, migrations, jobs, query presets, LLM instructions, upload sessions), joins, folders and tags, orderable lists, dashboard widgets and login rules. All languages of Payload exist, English is the default.
+- **Checked:** `bun compat/run.ts config` saves what each of Payload's 141 test apps defines, runs it through Cargohold and compares the finished configs. All are equal, apart from the exclusions listed with a reason in `compat/src/config.ts`. `config --ported` compares what the ported apps define. The wrong configs in `crates/app/tests/wrong-configs.json` get Payload's error messages, and the same command checks them against real Payload.
+- **Missing:** the command line and the generated types.
 
-- **There:** `start(config)` in `crates/cargohold` puts all crates together. `crates/app` runs plugins in order, picks or adds the user collection, and adds the author, time and login fields with their labels, in Payload's order.
-- **Missing:** all checks of a config, globals, blocks, folders, trash and version defaults. Payload turns versions on by default, here they are off until a collection asks for them. All languages of Payload exist, English is the default. `crates/cli` is empty.
+Functions that answer "is not implemented yet" when they are used, and the area that writes them:
+
+| Function | Area |
+| --- | --- |
+| Query presets: the check that nobody locks themselves out (`crates/app/src/presets.rs`) | Jobs and services |
+| The task that publishes on a schedule (`crates/app/src/system.rs`) | Jobs and services |
+
+Choices:
+
+- A function of an app cannot come out of a saved config, so functions are compared by place, not by what they do.
+- Payload refuses an own field named `salt` or `hash` only if `auth` is an object. Here it is always refused in a collection with a login.
+- Time zones: names that Node 24 knows are accepted (`crates/app/src/timezones.txt`), written in any case, and offsets.
+- `created_by()` and `updated_by()` replace `getAuthorshipFields`. `folder_field` and `tag_field` replace `createFolderField` and `createTagField`.
 
 ## Work, in this order
 
