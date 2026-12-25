@@ -200,9 +200,9 @@ async fn call_database(req: &Req, method: &str, args: Value) -> Result<Value> {
             };
             let id = id.into();
             if method == "commitTransaction" {
-                db.commit_transaction(&id).await?;
+                req.cms.commit_transaction(&id).await?;
             } else {
-                db.rollback_transaction(&id).await?;
+                req.cms.rollback_transaction(&id).await?;
             }
             return Ok(Value::Null);
         }

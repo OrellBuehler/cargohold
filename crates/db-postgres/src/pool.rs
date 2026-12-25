@@ -7,18 +7,19 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     task::Poll,
-    time::Duration,
 };
 
 use cargohold_contracts::{Error, Result, Value};
 use cargohold_sql::{Failure, Rows, Sql, Unique};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_postgres::{
-    Client, Config, NoTls,
+    Client, Config,
     error::SqlState,
     types::{Format, FromSql, IsNull, ToSql, Type, private::BytesMut, to_sql_checked},
 };
 use tracing::{trace, warn};
+
+use crate::{tls::Tls, url::parse};
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -26,6 +27,7 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub(crate) struct Pool {
     config: Config,
+    tls: Tls,
     idle: Arc<Mutex<Vec<Client>>>,
     permits: Arc<Semaphore>,
 }
@@ -83,18 +85,10 @@ impl<'a> FromSql<'a> for Json {
 
 impl Pool {
     pub async fn connect(url: &str, max_connections: usize) -> Result<Self> {
-        let mut config: Config = url.parse()?;
-        if config.get_user().is_none() {
-            let user = std::env::var("PGUSER")
-                .or_else(|_| std::env::var("USER"))
-                .map_err(|_| Error::internal("The database URL has no user."))?;
-            config.user(user);
-        }
-        if config.get_connect_timeout().is_none() {
-            config.connect_timeout(Duration::from_secs(10));
-        }
+        let (config, tls) = parse(url)?;
         let pool = Self {
             config,
+            tls,
             idle: Arc::default(),
             permits: Arc::new(Semaphore::new(max_connections)),
         };
@@ -108,10 +102,14 @@ impl Pool {
         let client = match idle {
             Some(client) => client,
             None => {
-                let (client, connection) = self.config.connect(NoTls).await?;
+                let connected = self.config.connect(self.tls.clone()).await;
+                let (client, connection) = connected.map_err(|error| {
+                    let reason = reason(&error);
+                    Error::internal(format!("Cannot connect to Postgres: {reason}"))
+                })?;
                 tokio::spawn(async move {
                     if let Err(error) = connection.await {
-                        warn!("Lost a connection to Postgres: {error}");
+                        warn!("Lost a connection to Postgres: {}", reason(&error));
                     }
                 });
                 client
@@ -212,6 +210,15 @@ impl Connection {
     }
 }
 
+fn reason(error: &tokio_postgres::Error) -> String {
+    match error.source() {
+        Some(source) if !error.to_string().contains(&source.to_string()) => {
+            format!("{error}: {source}")
+        }
+        _ => error.to_string(),
+    }
+}
+
 fn failure(error: tokio_postgres::Error) -> Failure {
     let database_error = error.as_db_error();
     let unique = database_error
@@ -222,7 +229,7 @@ fn failure(error: tokio_postgres::Error) -> Failure {
         });
     let error = match database_error {
         Some(error) => Error::internal(error.message()),
-        None => error.into(),
+        None => Error::internal(reason(&error)),
     };
     Failure { unique, error }
 }

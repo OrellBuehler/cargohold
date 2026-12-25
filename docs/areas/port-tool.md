@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** steps 1, 2, 3, 4 and 7 work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,080 of 1,377 functions. Of the 1,231 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,066 convert. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, two `saveToJWT: false`, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** steps 1, 2, 3, 4 and 7 work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,080 of 1,377 functions. Of the 1,231 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,066 convert. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 ## Work, in this order
 

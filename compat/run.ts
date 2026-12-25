@@ -220,9 +220,11 @@ const reference = async () => {
 }
 
 const chooseFiles = async () => {
+  if (suites.length || !area) {
+    return selectFiles(suites)
+  }
   const { owners } = await readAreas()
-  const chosen = area ? [...owners].filter(([, owner]) => owner === area).map(([suite]) => suite) : []
-  return selectFiles([...suites, ...chosen])
+  return (await findFiles()).filter((file) => owners.get(suiteOf(file)) === area)
 }
 
 const tryOut = async (target: Target = 'cargohold') => {

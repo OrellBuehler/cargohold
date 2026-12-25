@@ -1,8 +1,9 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     fmt,
     future::Future,
     ops::Deref,
+    pin::Pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -11,9 +12,9 @@ use http::{HeaderMap, Method, Uri};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Body, Cms, Database, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page,
-    Populate, Result, Select, TransactionId, Value,
-    db::{DbContext, ExecuteScript},
+    Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page, Populate,
+    Result, Select, TransactionId, Value,
+    db::{DbContext, ExecuteScript, PredefinedMigration},
     macros::model,
     present,
 };
@@ -46,6 +47,7 @@ pub struct ReqParts {
     pub i18n: I18n,
     pub operation: Option<Operation>,
     pub transaction: Option<TransactionId>,
+    pub follow_ups: FollowUps,
     pub context: Context,
     pub response_headers: ResponseHeaders,
     pub data: Option<Arc<Value>>,
@@ -74,13 +76,21 @@ impl Req {
         self.i18n.t_with(key, vars)
     }
 
-    pub async fn execute_script(&self, sql: impl Into<String>) -> Result<()> {
-        let ctx = DbContext {
+    fn db_context(&self) -> DbContext {
+        DbContext {
             transaction: self.transaction.clone(),
             i18n: self.i18n.clone(),
-        };
+        }
+    }
+
+    pub async fn execute_script(&self, sql: impl Into<String>) -> Result<()> {
         let script = ExecuteScript::new(sql);
-        self.cms.db.execute_script(&ctx, script).await
+        self.cms.db.execute_script(&self.db_context(), script).await
+    }
+
+    pub async fn predefined_migration(&self, migration: PredefinedMigration) -> Result<()> {
+        let ctx = self.db_context();
+        self.cms.db.predefined_migration(&ctx, migration).await
     }
 
     pub async fn transaction<T, F>(&self, work: impl FnOnce(Self) -> F) -> Result<T>
@@ -90,11 +100,13 @@ impl Req {
         if self.transaction.is_some() {
             return work(self.clone()).await;
         }
-        let db = &self.cms.db;
-        let Some(id) = db.begin_transaction().await? else {
-            return work(self.clone()).await;
+        let Some(id) = self.cms.db.begin_transaction().await? else {
+            return self.without_transaction(work).await;
         };
-        let mut open = OpenTransaction { db, id: Some(id) };
+        let mut open = OpenTransaction {
+            cms: &self.cms,
+            id: Some(id),
+        };
         let req = self.with(|parts| parts.transaction = open.id.clone());
         let result = work(req).await;
         let Some(id) = open.id.take() else {
@@ -102,26 +114,88 @@ impl Req {
         };
         match result {
             Ok(value) => {
-                db.commit_transaction(&id).await?;
+                self.cms.commit_transaction(&id).await?;
                 Ok(value)
             }
             Err(error) => {
-                let _ = db.rollback_transaction(&id).await;
+                let _ = self.cms.rollback_transaction(&id).await;
                 Err(error)
             }
         }
     }
+
+    pub async fn without_transaction<T, F>(&self, work: impl FnOnce(Self) -> F) -> Result<T>
+    where
+        F: Future<Output = Result<T>>,
+    {
+        let follow_ups = FollowUps::default();
+        let req = self.with(|parts| parts.follow_ups = follow_ups.clone());
+        let result = work(req).await;
+        let outcome = match result {
+            Ok(_) => Outcome::Saved,
+            Err(_) => Outcome::Unknown,
+        };
+        follow_ups.run(None, outcome).await;
+        result
+    }
+
+    pub fn after_transaction<F>(&self, follow_up: impl FnOnce(Outcome) -> F + Send + 'static)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let follow_ups = match &self.transaction {
+            Some(_) => self.cms.follow_ups(),
+            None => &self.follow_ups,
+        };
+        let follow_up = Box::new(|outcome| Box::pin(follow_up(outcome)) as _);
+        follow_ups.add(self.transaction.clone(), follow_up);
+    }
 }
 
 struct OpenTransaction<'a> {
-    db: &'a Arc<dyn Database>,
+    cms: &'a Cms,
     id: Option<TransactionId>,
 }
 
 impl Drop for OpenTransaction<'_> {
     fn drop(&mut self) {
         if let Some(id) = &self.id {
-            self.db.abandon_transaction(id);
+            self.cms.db.abandon_transaction(id);
+            self.cms.follow_ups().take(Some(id));
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Saved,
+    RolledBack,
+    Unknown,
+}
+
+type FollowUp = Box<dyn FnOnce(Outcome) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>;
+
+#[derive(Clone, Default)]
+pub struct FollowUps(Arc<Mutex<HashMap<Option<TransactionId>, Vec<FollowUp>>>>);
+
+impl FollowUps {
+    fn add(&self, id: Option<TransactionId>, follow_up: FollowUp) {
+        lock(&self.0).entry(id).or_default().push(follow_up);
+    }
+
+    fn take(&self, id: Option<&TransactionId>) -> Vec<FollowUp> {
+        lock(&self.0).remove(&id.cloned()).unwrap_or_default()
+    }
+
+    pub(crate) async fn run(&self, id: Option<&TransactionId>, outcome: Outcome) {
+        loop {
+            let follow_ups = self.take(id);
+            if follow_ups.is_empty() {
+                return;
+            }
+            for follow_up in follow_ups {
+                follow_up(outcome).await;
+            }
         }
     }
 }

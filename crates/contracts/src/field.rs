@@ -652,6 +652,11 @@ macro_rules! base_setters {
                 self
             }
 
+            pub fn leave_out_of_jwt(mut self) -> Self {
+                self.base.save_to_jwt = Some(SaveToJwt::Enabled(false));
+                self
+            }
+
             pub fn json_schema_override(
                 mut self,
                 change: impl Fn(JsonSchemaArgs) -> Value + Send + Sync + 'static,

@@ -242,6 +242,7 @@ name = "cargohold-db-postgres"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "cargohold",
  "cargohold-contracts",
  "cargohold-sql",
  "rustls",

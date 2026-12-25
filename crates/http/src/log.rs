@@ -20,7 +20,7 @@ pub fn log_to_stderr() {
         .try_init();
 }
 
-pub(crate) fn log_error(req: &Req, error: &Error) {
+pub fn log_error(req: &Req, error: &Error) {
     let level = req.cms.config.logging_levels.get(&*error.name);
     let level = level.copied().unwrap_or(match &*error.name {
         "Forbidden" | "Locked" | "MissingFile" | "NotFound" | "ValidationError" => LogLevel::Info,

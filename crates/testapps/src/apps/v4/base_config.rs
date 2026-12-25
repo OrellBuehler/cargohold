@@ -1500,7 +1500,6 @@ fn slug_fields() -> Collection {
         .field(
             slug("requiredSlug")
                 .label("Required Slug")
-                .required()
                 .use_as_slug("requiredTitle"),
         )
         .field(

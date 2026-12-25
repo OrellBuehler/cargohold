@@ -24,8 +24,13 @@ globalThis.clientFiles = new Set()
 const renderTable = new URL('./table.ts', import.meta.url).href
 const databaseAdapter = new URL('../databaseAdapter.js', import.meta.url).href
 
+const testRunner = 'data:text/javascript,export const expect = { getState: () => ({}) }'
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === 'vitest' && context.parentURL.includes('/__overlay-')) {
+      return { shortCircuit: true, url: testRunner }
+    }
     if (specifier.endsWith('/renderTable.js') && context.parentURL !== renderTable) {
       return nextResolve(renderTable, context)
     }

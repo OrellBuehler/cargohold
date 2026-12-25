@@ -10,6 +10,7 @@ How an app is written in Rust, and the finished config that comes out.
 
 - **Data:** collections, globals, blocks, localization, admin settings, and every field type of Payload: array, blocks, checkbox, code, collapsible, date, email, group, join, json, number, point, radio, relationship, richText, row, select, slug, tabs, text, textarea, ui, upload.
 - **Functions:** access rules, field access, validation, conditions, default values, filter options, endpoints, jobs, and the hooks below. Each takes one struct with all its arguments and owns it. It may be a plain function, an async function or a closure, and return a value or a `Result`. Hooks return the changed data, because documents are not shared mutable objects as in JavaScript. A default value may be nothing, and then the field stays unset.
+- **GraphQL:** custom queries and mutations name their types as in a GraphQL schema, and `type_definitions` holds the types that they add. `validation_rules` gets the fields of a query and returns errors, before anything runs.
 - **Base access:** access rules for all collections or all globals (`baseAccess`). They limit the rules of each collection and global further.
 - **Plugins:** functions from config to config, run in Payload's order.
 - **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's. `Config` can also be read from such data, with placeholders for the functions: the comparison feeds Payload's own test configs in this way.
@@ -44,7 +45,7 @@ The trait `Database`, which each database implements. An app names a `DatabaseAd
 - **Versions:** create, find, count, update, delete and `queryDrafts`, for collections and globals. The filter, sort and select of `queryDrafts` name the fields of the version, such as `version.title` and `parent`.
 - **Jobs and locks:** `updateJobs`, `findDocumentLocks`.
 - **Transactions:** begin, commit, roll back, abandon. Every method takes an optional transaction. Abandon is called when the work inside a transaction is dropped before it ends, for example by a time limit in app code. It cannot wait, so an adapter gives up the connection.
-- **Migrations:** `migrations()` lists the ones compiled into the app. `execute_script`, `drop_database`, `has_migrations_table` and `push_schema` are what running them needs from a database. Running, rolling back, reset and status are functions in `crates/migrate` that take a `Cms`, because a migration gets a request. Creating one is a method of the `DatabaseAdapter`, because it needs no connection.
+- **Migrations:** `migrations()` lists the ones compiled into the app. `execute_script`, `drop_database`, `has_migrations_table` and `push_schema` are what running them needs from a database. Running, rolling back, reset and status are functions in `crates/migrate` that take a `Cms`, because a migration gets a request. Creating one is a method of the `DatabaseAdapter`, because it needs no connection. `predefined_migration` runs one of Payload's own migrations, such as image sizes to variants. A migration file calls it on its request.
 - **Questions:** `Prompt` asks the person at the terminal, for example whether a column was renamed or a step that loses data is fine. Without one, such a step is an error.
 
 It takes documents in the form of contract 2 and knows nothing about access rules or hooks. Each method has a default that answers "not implemented", so a database can add them one by one. `Memory` is a stub that keeps documents in memory.
@@ -58,6 +59,7 @@ Used by operations, Postgres, SQLite and MongoDB.
 - The user, headers, query, route parameters, locale and fallback locale.
 - Which API was called: REST, GraphQL or local.
 - The transaction, so that a hook's own writes belong to the same change.
+- Work to do after the transaction, such as deleting files. It learns whether the change was saved, rolled back, or whether that is unknown because there was no transaction or it failed to end.
 - The operation, set to `validate` while a document is only validated. Writes through such a request are refused.
 - Shared state that all hooks of one request can read and write, including across calls that a hook makes itself.
 - The Local API and the batch loader for related documents.
