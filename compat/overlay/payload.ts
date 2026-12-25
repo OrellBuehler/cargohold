@@ -137,7 +137,8 @@ const connectWithoutPush = async (payload: Payload, server: Server) => {
   try {
     Object.assign(payload.db, { push: false })
     if (payload.db.name === 'sqlite') {
-      Object.assign(payload.db, { client: sqliteClient(server) })
+      const client = sqliteClient((method, args) => server.call('db', method, args))
+      Object.assign(payload.db, { client })
     }
     await payload.db.connect?.()
   } finally {

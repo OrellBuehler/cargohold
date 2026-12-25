@@ -479,6 +479,7 @@ name = "cargohold-db-sqlite"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "cargohold",
  "cargohold-contracts",
  "cargohold-migrate",
  "cargohold-sql",
@@ -843,6 +844,7 @@ version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-db-postgres",
+ "cargohold-db-sqlite",
  "cargohold-migrate",
  "cargohold-sql",
  "serde",

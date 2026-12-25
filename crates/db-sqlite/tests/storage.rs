@@ -1,0 +1,242 @@
+use std::path::PathBuf;
+
+use cargohold::{
+    Block, Cms, Collection, Config, Document, DocumentExt, Error, LocalApi, Localization, Req,
+    RequestOptions, Sqlite, Start, UpdateById, Value, array, blocks, date,
+    db::{
+        Create, DbContext, DeleteMany, Execute, Find, IdColumn, PushSchema, Reset, UpdateJobs,
+        UpdateMany,
+    },
+    document, json, relationship, sqlite, start_with, text,
+};
+
+struct File(PathBuf);
+
+impl File {
+    fn new(name: &str) -> Self {
+        let directory = format!("cargohold-storage-{name}-{}", std::process::id());
+        let directory = std::env::temp_dir().join(directory);
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        Self(directory)
+    }
+
+    fn sqlite(&self) -> Sqlite {
+        sqlite(format!("file:{}/test.db", self.0.display()))
+    }
+}
+
+impl Drop for File {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+async fn start(config: Config) -> Cms {
+    let mode = Start::Development(PushSchema::default());
+    start_with(config, mode).await.unwrap()
+}
+
+fn posts() -> Collection {
+    Collection::new("posts")
+        .versions(false)
+        .field(text("title"))
+        .field(relationship("parent", "posts"))
+}
+
+async fn app(db: Sqlite) -> Cms {
+    start(Config::new("secret", db).collection(posts())).await
+}
+
+async fn create(cms: &Cms, ctx: &DbContext, collection: &str, data: Document) -> Value {
+    let created = cms.db.create(ctx, Create::new(collection, data)).await;
+    created.unwrap()["id"].clone()
+}
+
+async fn all(cms: &Cms, collection: &str) -> Vec<Document> {
+    let found = cms.db.find(&DbContext::default(), Find::new(collection));
+    found.await.unwrap().docs
+}
+
+fn texts(rows: &Value, name: &str) -> Vec<String> {
+    let rows = rows.as_array().unwrap().iter();
+    rows.map(|row| row[name].as_str().unwrap().into()).collect()
+}
+
+#[tokio::test]
+async fn undoes_everything_when_one_step_fails() {
+    for (transactions, left) in [(true, 0), (false, 1)] {
+        let file = File::new("one-step-fails");
+        let cms = app(file.sqlite().transactions(transactions)).await;
+        let req: Req = cms.request(RequestOptions::default());
+        let work = req.transaction(|req| async move {
+            let ctx = DbContext {
+                transaction: req.transaction.clone(),
+                ..DbContext::default()
+            };
+            create(&req.cms, &ctx, "posts", document! { "title": "first" }).await;
+            Err::<(), _>(Error::internal("the second step failed"))
+        });
+        assert!(work.await.is_err());
+        assert_eq!(all(&cms, "posts").await.len(), left);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn lets_many_requests_write_at_the_same_time() {
+    for transactions in [false, true] {
+        let file = File::new("many-writes");
+        let cms = app(file.sqlite().transactions(transactions)).await;
+        let writes = (0..40).map(|number| {
+            let cms = cms.clone();
+            tokio::spawn(async move {
+                let post = document! { "title": format!("post {number}") };
+                let args = cargohold::Create::new("posts", post).override_access(true);
+                let created = cms.create(args).await.unwrap();
+                let post = document! { "parent": created["id"].clone() };
+                let args = UpdateById::new("posts", created.id().unwrap(), post);
+                cms.update_by_id(args.override_access(true)).await.unwrap();
+                all(&cms, "posts").await.len()
+            })
+        });
+        let writes: Vec<_> = writes.collect();
+        for write in writes {
+            assert!(write.await.unwrap() > 0);
+        }
+        let posts = Find::new("posts").pagination(false);
+        let posts = cms.db.find(&DbContext::default(), posts).await.unwrap();
+        assert_eq!(posts.docs.len(), 40);
+        assert!(posts.docs.iter().all(|post| post["parent"] == post["id"]));
+    }
+}
+
+#[tokio::test]
+async fn starts_ids_again_only_after_a_reset() {
+    let ctx = DbContext::default();
+    for (auto_increment, next) in [(true, 3), (false, 1)] {
+        let file = File::new("ids");
+        let cms = app(file.sqlite().auto_increment(auto_increment)).await;
+        for id in [1, 2] {
+            assert_eq!(create(&cms, &ctx, "posts", document! {}).await, id);
+        }
+        let everything = DeleteMany::new("posts");
+        cms.db.delete_many(&ctx, everything).await.unwrap();
+        assert_eq!(create(&cms, &ctx, "posts", document! {}).await, next);
+        cms.db.reset(&ctx, Reset).await.unwrap();
+        assert_eq!(create(&cms, &ctx, "posts", document! {}).await, 1);
+    }
+}
+
+#[tokio::test]
+async fn stores_documents_with_uuids() {
+    let ctx = DbContext::default();
+    for (column, version) in [(IdColumn::Uuid, "4"), (IdColumn::UuidV7, "7")] {
+        let file = File::new("uuids");
+        let cms = app(file.sqlite().id_type(column)).await;
+        let parent = create(&cms, &ctx, "posts", document! { "title": "one" }).await;
+        let id = parent.as_str().unwrap();
+        assert_eq!((id.len(), &id[14..15]), (36, version));
+        let post = document! { "parent": parent.clone() };
+        let child = create(&cms, &ctx, "posts", post).await;
+        let posts = all(&cms, "posts").await;
+        let child = posts.iter().find(|post| post["id"] == child).unwrap();
+        assert_eq!(child["parent"], parent);
+    }
+}
+
+#[tokio::test]
+async fn appends_rows_to_many_documents() {
+    let file = File::new("appends");
+    let posts = Collection::new("posts")
+        .versions(false)
+        .field(text("title"))
+        .field(array("notes").field(text("note")));
+    let cms = start(Config::new("secret", file.sqlite()).collection(posts)).await;
+    let ctx = DbContext::default();
+    for note in ["first", "second"] {
+        let notes = json!([{ "id": "1", "note": note }]);
+        create(
+            &cms,
+            &ctx,
+            "posts",
+            document! { "title": "old", "notes": notes },
+        )
+        .await;
+    }
+    let added = json!({ "$push": { "id": "2", "note": "added" } });
+    let args = UpdateMany::new("posts", document! { "title": "new", "notes": added });
+    let updated = cms.db.update_many(&ctx, args).await.unwrap().unwrap();
+    for posts in [updated, all(&cms, "posts").await] {
+        let notes = posts.iter().map(|post| texts(&post["notes"], "note"));
+        let mut notes: Vec<_> = notes.collect();
+        notes.sort();
+        assert_eq!(notes, [["first", "added"], ["second", "added"]]);
+        assert!(posts.iter().all(|post| post["title"] == "new"));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn claims_jobs_once_and_appends_to_their_log() {
+    let file = File::new("claims");
+    let jobs = Collection::new("payload-jobs")
+        .versions(false)
+        .field(text("processingToken"))
+        .field(date("processingUntil"))
+        .field(array("log").field(text("state")));
+    let cms = start(Config::new("secret", file.sqlite()).collection(jobs)).await;
+    let ctx = DbContext::default();
+    let log = json!([{ "id": "1", "state": "failed" }]);
+    create(&cms, &ctx, "payload-jobs", document! { "log": log }).await;
+    let claims = ["a", "b", "c"].map(|token| {
+        let until = "2999-01-01T00:00:00.000Z";
+        let data = document! { "processingToken": token, "processingUntil": until };
+        let db = cms.db.clone();
+        tokio::spawn(async move {
+            let jobs = db.update_jobs(&DbContext::default(), UpdateJobs::new(data));
+            jobs.await.unwrap().unwrap().len()
+        })
+    });
+    let mut claimed = 0;
+    for claim in claims {
+        claimed += claim.await.unwrap();
+    }
+    assert_eq!(claimed, 1);
+
+    let log = json!({ "$push": { "id": "2", "state": "succeeded" } });
+    let args = UpdateJobs::new(document! { "log": log });
+    let jobs = cms.db.update_jobs(&ctx, args).await.unwrap().unwrap();
+    for jobs in [jobs, all(&cms, "payload-jobs").await] {
+        assert_eq!(texts(&jobs[0]["log"], "state"), ["failed", "succeeded"]);
+        assert!(jobs[0]["processingToken"].is_string());
+    }
+}
+
+#[tokio::test]
+async fn stores_blocks_as_json() {
+    let file = File::new("json");
+    let note = || Block::new("note").field(text("text"));
+    let posts = Collection::new("posts")
+        .versions(false)
+        .field(blocks("blocks").block(note()))
+        .field(blocks("translated").block(note()).localized());
+    let config = Config::new("secret", file.sqlite().blocks_as_json(true))
+        .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+        .collection(posts);
+    let cms = start(config).await;
+    let blocks = |text: &str| json!([{ "blockType": "note", "text": text }]);
+    let post = document! { "blocks": blocks("one"), "translated": blocks("text") };
+    let args = cargohold::Create::new("posts", post).override_access(true);
+    let created = cms.create(args).await.unwrap();
+    let post = document! { "blocks": blocks("two"), "translated": blocks("texto") };
+    let args = UpdateById::new("posts", created.id().unwrap(), post)
+        .locale("es")
+        .override_access(true);
+    cms.update_by_id(args).await.unwrap();
+    let post = &all(&cms, "posts").await[0];
+    assert_eq!(post["blocks"][0]["text"], "two");
+    assert_eq!(post["translated"]["en"][0]["text"], "text");
+    assert_eq!(post["translated"]["es"][0]["text"], "texto");
+    let tables = "select name from sqlite_master where name like '%blocks%'";
+    let tables = cms.db.execute(&DbContext::default(), Execute::new(tables));
+    assert!(tables.await.unwrap().is_empty());
+}

@@ -24,4 +24,5 @@ turso_sqlite.workspace = true
 workspace = true
 
 [dev-dependencies]
+cargohold.workspace = true
 tokio = { workspace = true, features = ["macros"] }

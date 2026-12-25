@@ -1,5 +1,4 @@
-import type { Server } from './server.ts'
-
+type Call = (method: 'execute' | 'executeScript', args: unknown) => Promise<any>
 type Statement = [string, unknown[]] | string | { args?: unknown; sql: string }
 
 const resultSet = (documents: Record<string, unknown>[]) => {
@@ -18,7 +17,7 @@ const resultSet = (documents: Record<string, unknown>[]) => {
   }
 }
 
-export const sqliteClient = (server: Server) => {
+export const sqliteClient = (call: Call) => {
   const execute = async (statement: Statement, more?: unknown) => {
     const [sql, args = []] =
       typeof statement === 'string'
@@ -29,7 +28,7 @@ export const sqliteClient = (server: Server) => {
     if (!Array.isArray(args)) {
       throw new Error('Named SQL parameters are not available when testing Cargohold')
     }
-    return resultSet(await server.call('db', 'execute', { params: args, statement: sql }))
+    return resultSet(await call('execute', { params: args, statement: sql }))
   }
 
   return {
@@ -42,7 +41,7 @@ export const sqliteClient = (server: Server) => {
     },
     close: () => {},
     execute,
-    executeMultiple: (sql: string) => server.call('db', 'executeScript', { sql }),
+    executeMultiple: (sql: string) => call('executeScript', { sql }),
     transaction: () => {
       throw new Error('SQL transactions are not available when testing Cargohold on SQLite')
     },

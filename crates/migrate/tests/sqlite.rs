@@ -1,52 +1,27 @@
 use std::{
     collections::{BTreeMap, HashMap},
-    path::PathBuf,
     sync::Arc,
-    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use cargohold::{
     Config, Database, Document, Result, Value,
-    db::{DbContext, Execute, ExecuteScript, Prompt},
-    json, sanitize, sqlite,
+    db::{DbContext, Execute, ExecuteScript},
+    json, sanitize,
 };
 use cargohold_migrate::sqlite::{Change, Column, Index, Snapshot, Table, changes, read, sql};
+use common::InTurn;
+use folder::Folder;
 
-struct Folder(PathBuf);
+#[path = "common/mod.rs"]
+mod common;
+#[path = "common/sqlite.rs"]
+mod folder;
 
-impl Folder {
-    fn new(name: &str) -> Self {
-        let folder = format!("cargohold-migrate-{name}-{}", std::process::id());
-        let folder = std::env::temp_dir().join(folder);
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
-        Self(folder)
-    }
-
-    async fn open(&self) -> Arc<dyn Database> {
-        let db = sqlite(format!("file:{}/test.db", self.0.display()));
-        let (config, db) = sanitize(Config::new("secret", db)).await.unwrap();
-        db.connect(Arc::new(config)).await.unwrap()
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-#[derive(Debug, Default)]
-struct InTurn(AtomicUsize);
-
-impl Prompt for InTurn {
-    fn confirm(&self, _question: &str) -> Result<bool> {
-        Ok(true)
-    }
-
-    fn choose(&self, _question: &str, answers: &[String]) -> Result<usize> {
-        Ok(self.0.fetch_add(1, Ordering::Relaxed) % answers.len())
-    }
+async fn open(folder: &Folder) -> Arc<dyn Database> {
+    let (config, db) = sanitize(Config::new("secret", folder.sqlite()))
+        .await
+        .unwrap();
+    db.connect(Arc::new(config)).await.unwrap()
 }
 
 struct Random(u64);
@@ -312,7 +287,7 @@ async fn keeps_the_rows_through_random_changes() {
     let count = setting("CARGOHOLD_RANDOM_CASES", 60);
     let start = setting("CARGOHOLD_RANDOM_START", 1);
     let folder = Folder::new("random");
-    let db = folder.open().await;
+    let db = open(&folder).await;
     let db = db.as_ref();
     let ctx = DbContext::default();
     let (mut changed, mut refused) = (0, 0);

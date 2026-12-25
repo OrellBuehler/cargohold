@@ -9,6 +9,8 @@ use cargohold_contracts::{
     json, to_json,
 };
 use cargohold_db_postgres::postgres;
+use cargohold_db_sqlite::sqlite;
+use cargohold_sql::Dialect;
 use serde::Deserialize;
 
 use crate::{
@@ -95,6 +97,8 @@ async fn answer(db: &dyn Database, call: Call) -> Result<Value> {
         "deleteMany" => delete_many,
         "deleteOne" => delete_one,
         "deleteVersions" => delete_versions,
+        "execute" => execute,
+        "executeScript" => execute_script,
         "findDistinct" => find_distinct,
         "findDocumentLocks" => find_document_locks,
         "findGlobal" => find_global,
@@ -116,6 +120,19 @@ async fn connect(first: &str) -> Result<Arc<dyn Database>> {
     let app: Value = serde_json::from_str(first)?;
     let url = std::env::var("DATABASE_URL")?;
     let options = options(&app["adapter"])?;
+    let config = Arc::new(config(&app["config"])?);
+    if options.dialect == Dialect::Sqlite {
+        let adapter = sqlite(url)
+            .id_type(options.id)
+            .auto_increment(options.auto_increment)
+            .allow_id_on_create(app["adapter"]["allowIDOnCreate"] == true)
+            .blocks_as_json(options.blocks_as_json)
+            .locales_suffix(options.locales_suffix)
+            .relationships_suffix(options.relations_suffix)
+            .versions_suffix(options.versions_suffix)
+            .transactions(app["adapter"]["hasTransactions"] == true);
+        return adapter.connect(config).await;
+    }
     let mut adapter = postgres(url)
         .id_type(options.id)
         .allow_id_on_create(app["adapter"]["allowIDOnCreate"] == true)
@@ -129,7 +146,7 @@ async fn connect(first: &str) -> Result<Arc<dyn Database>> {
     for name in texts(&app["adapter"]["operatorHandlers"]) {
         adapter = adapter.operator_handler(handler(&name)?);
     }
-    adapter.connect(Arc::new(config(&app["config"])?)).await
+    adapter.connect(config).await
 }
 
 pub fn serve() -> Result<()> {

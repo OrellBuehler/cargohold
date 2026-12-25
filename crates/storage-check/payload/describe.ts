@@ -82,12 +82,15 @@ export const describeConfig = (config: any) => ({
 })
 
 export const describeAdapter = (adapter: any) => ({
+  name: adapter.name,
   allowIDOnCreate: adapter.allowIDOnCreate,
+  autoIncrement: adapter.autoIncrement,
   blocksAsJSON: adapter.blocksAsJSON,
-  extensions: Object.keys(adapter.extensions),
+  extensions: Object.keys(adapter.extensions ?? {}),
+  hasTransactions: Boolean(adapter.transactionOptions),
   idType: adapter.idType,
   localesSuffix: adapter.localesSuffix,
-  operatorHandlers: adapter.operatorHandlers.map(({ name }: any) => name),
+  operatorHandlers: (adapter.operatorHandlers ?? []).map(({ name }: any) => name),
   relationshipsSuffix: adapter.relationshipsSuffix,
   schemaName: adapter.schemaName,
   versionsSuffix: adapter.versionsSuffix,
