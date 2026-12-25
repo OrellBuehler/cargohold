@@ -1,14 +1,15 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    AccessArgs, Create, Document, DocumentExt, HookOperation, OperationArgs, Req, Result, db,
-    execute_access,
+    AccessArgs, Create, Document, DocumentExt, Error, HookOperation, OperationArgs, Req, Result,
+    db, execute_access,
 };
 use cargohold_hooks::{after_operation, before_operation};
+use cargohold_versions::{SaveVersion, has_drafts, save_version};
 
 use crate::{
     Collection,
-    change::{Change, Changed},
+    change::{Change, Changed, has_status_by_locale},
     db_context,
     read::{ReadOptions, with_collection},
     reject_missing,
@@ -28,14 +29,20 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
     reject_missing(
         &collection,
         &[
-            (args.autosave, "autosave"),
-            (args.draft, "writing drafts"),
             (args.duplicate_from_id.is_some(), "duplicate"),
             (args.populate.is_some(), "populate"),
-            (args.publish_all_locales, "publishing all locales"),
+            (
+                has_status_by_locale(&req, &collection),
+                "a status per language",
+            ),
             (args.select.is_some(), "select"),
         ],
     )?;
+    let is_draft = args.draft && has_drafts(&collection);
+    let mut args = args;
+    if is_draft {
+        args.data.insert("_status".into(), "draft".into());
+    }
     let operation_args = OperationArgs::from(args.clone());
     if !override_access {
         let access_args = AccessArgs {
@@ -53,6 +60,7 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         original_doc: nothing.clone(),
         doc_with_locales: nothing,
         fields_to_validate: None,
+        is_draft,
         override_access,
         override_lock: false,
     };
@@ -73,11 +81,22 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         .await?;
     let options = ReadOptions {
         depth: args.depth,
+        draft: args.draft,
         override_access,
         show_hidden_fields: args.show_hidden_fields,
         ..ReadOptions::default()
     };
     let doc = with_collection(&collection, doc);
+    if collection.versions.is_enabled() {
+        let id = doc
+            .id()
+            .ok_or_else(|| Error::internal("The database returned a document without an ID."))?;
+        let version = SaveVersion {
+            autosave: args.autosave,
+            ..SaveVersion::new(id, doc.clone())
+        };
+        save_version(&req, &collection, version).await?;
+    }
     let doc = change.after(data, doc, &options).await?;
     after_operation(
         &req,

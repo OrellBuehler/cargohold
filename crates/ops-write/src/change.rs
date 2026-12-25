@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use cargohold_contracts::{
     AfterChangeArgs, AfterChangeFields, BeforeChangeArgs, BeforeChangeFields, BeforeValidateArgs,
-    BeforeValidateFields, Document, EntityConfig, FieldOperation, Id, Operation, Req, Result,
+    BeforeValidateFields, Document, Drafts, EntityConfig, FieldOperation, Id, Operation, Req,
+    Result,
 };
 use cargohold_hooks::run_hooks;
 
@@ -18,6 +19,7 @@ pub(crate) struct Change {
     pub original_doc: Arc<Document>,
     pub doc_with_locales: Arc<Document>,
     pub fields_to_validate: Option<Vec<String>>,
+    pub is_draft: bool,
     pub override_access: bool,
     pub override_lock: bool,
 }
@@ -25,6 +27,19 @@ pub(crate) struct Change {
 pub(crate) struct Changed {
     pub data: Document,
     pub with_locales: Document,
+}
+
+fn drafts(collection: &Collection) -> Option<&Drafts> {
+    collection.versions.get()?.drafts.get()
+}
+
+pub(crate) fn validates_drafts(collection: &Collection) -> bool {
+    drafts(collection).is_some_and(|drafts| drafts.validate)
+}
+
+pub(crate) fn has_status_by_locale(req: &Req, collection: &Collection) -> bool {
+    req.cms.config.localization.is_some()
+        && drafts(collection).is_some_and(|drafts| drafts.localize_status)
 }
 
 impl Change {
@@ -54,7 +69,7 @@ impl Change {
                     data,
                     doc: Some(original.clone()),
                     doc_for_hooks: None,
-                    draft: false,
+                    draft: self.is_draft,
                     operation: field_operation,
                     override_access: self.override_access,
                 },
@@ -66,7 +81,7 @@ impl Change {
             original_doc: Some(original.clone()),
             operation,
             collection: self.collection.clone(),
-            draft: false,
+            draft: self.is_draft,
             req: self.req.clone(),
         })
         .await?;
@@ -75,7 +90,7 @@ impl Change {
             original_doc: Some(original.clone()),
             operation,
             collection: self.collection.clone(),
-            draft: false,
+            draft: self.is_draft,
             override_access: self.override_access,
             override_lock: self.override_lock,
             req: self.req.clone(),
@@ -95,13 +110,13 @@ impl Change {
                     data: with_id,
                     doc: original.clone(),
                     doc_with_locales: self.doc_with_locales.clone(),
-                    draft: false,
+                    draft: self.is_draft,
                     fields_to_validate: self.fields_to_validate.clone(),
                     is_validation: false,
                     operation: field_operation,
                     override_access: self.override_access,
                     skip_hooks: false,
-                    skip_validation: false,
+                    skip_validation: self.is_draft && !validates_drafts(&self.collection),
                 },
             )
             .await?
@@ -129,7 +144,7 @@ impl Change {
                     entity: self.entity(),
                     data: data.clone(),
                     doc,
-                    draft: false,
+                    draft: self.is_draft,
                     operation: field_operation,
                     previous_doc: self.original_doc.clone(),
                 },
@@ -142,7 +157,7 @@ impl Change {
                 previous_doc: Some(self.original_doc.clone()),
                 operation,
                 collection: self.collection.clone(),
-                draft: false,
+                draft: self.is_draft,
                 override_access: self.override_access,
                 select: options.select.clone(),
                 req: self.req.clone(),

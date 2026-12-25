@@ -6,11 +6,12 @@ use cargohold_contracts::{
 };
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::check_access;
+use cargohold_versions::{SaveVersion, find_drafts, has_drafts, latest_version, save_version};
 use http::StatusCode;
 
 use crate::{
     Collection, access_filter,
-    change::{Change, Changed},
+    change::{Change, Changed, has_status_by_locale},
     db_context,
     delete::{bulk_error, locale},
     in_transaction,
@@ -20,7 +21,7 @@ use crate::{
     rows::with_fresh_row_ids,
 };
 
-fn reject_options(collection: &Collection, args: &Update) -> Result<()> {
+fn reject_options(req: &Req, collection: &Collection, args: &Update) -> Result<()> {
     if args.publish_all_locales && args.unpublish_all_locales {
         return Err(Error::api(
             "publishAllLocales and unpublishAllLocales cannot both be true.",
@@ -30,7 +31,10 @@ fn reject_options(collection: &Collection, args: &Update) -> Result<()> {
     reject_missing(
         collection,
         &[
-            (collection.versions.is_enabled(), "saving versions"),
+            (
+                has_status_by_locale(req, collection),
+                "a status per language",
+            ),
             (args.populate.is_some(), "populate"),
             (
                 args.select.is_some() || collection.select.is_some(),
@@ -78,7 +82,7 @@ pub(crate) async fn update_by_id(
         unpublish_all_locales: args.unpublish_all_locales,
         ..Update::new(args.collection, Document::new())
     };
-    reject_options(&collection, &options)?;
+    reject_options(&req, &collection, &options)?;
     if matches!(&id, Id::Text(id) if id.is_empty()) || id == Id::Number(0) {
         return Err(Error::api(
             "Missing ID of document to update.",
@@ -102,7 +106,7 @@ pub(crate) async fn update_by_id(
         filter: without_trash(&collection, args.trash, filter),
         ..db::FindOne::new(collection.slug.as_str())
     };
-    let Some(existing) = req.cms.db.find_one(&db_context(&req), found).await? else {
+    let Some(existing) = latest_version(&req, &collection, &id, found).await? else {
         return Err(missing);
     };
 
@@ -159,7 +163,7 @@ async fn update_documents(req: Req, collection: Collection, args: Update) -> Res
     )
     .await?;
     let operation_args = OperationArgs::from(args.clone());
-    reject_options(&collection, &args)?;
+    reject_options(&req, &collection, &args)?;
     let Some(filter) = args.filter.clone() else {
         return Err(Error::api(
             "Missing 'where' query of documents to update.",
@@ -186,7 +190,12 @@ async fn update_documents(req: Req, collection: Collection, args: Update) -> Res
         filter: without_trash(&collection, args.trash, allowed),
         ..db::Find::new(collection.slug.as_str()).pagination(false)
     };
-    let docs = req.cms.db.find(&db_context(&req), found).await?.docs;
+    let is_trashing = is_trashing(&collection, &args.data);
+    let docs = if has_drafts(&collection) && (args.draft || is_trashing) {
+        find_drafts(&req, &collection, found).await?.docs
+    } else {
+        req.cms.db.find(&db_context(&req), found).await?.docs
+    };
 
     let mut result = BulkResult::default();
     for existing in docs {
@@ -224,9 +233,14 @@ async fn update_document(
     collection: &Collection,
     id: Id,
     existing: Document,
-    data: Document,
+    mut data: Document,
     args: &Update,
 ) -> Result<Document> {
+    let is_draft =
+        args.draft && has_drafts(collection) && data.text("_status") != Some("published");
+    if is_draft {
+        data.insert("_status".into(), "draft".into());
+    }
     let ids = std::slice::from_ref(&id);
     if !locked_ids(req, collection, ids, args.override_lock)
         .await?
@@ -251,7 +265,8 @@ async fn update_document(
     let fields = &req.cms.operations.fields;
     let original_doc = fields.after_read(req.clone(), read).await?;
     let is_trashed = is_present(original_doc.get("deletedAt"));
-    let limits_validation = is_trashing(collection, &data)
+    let limits_validation = args.unpublish_all_locales
+        || is_trashing(collection, &data)
         || collection.trash && is_trashed && data.text("_status") != Some("published");
     let fields_to_validate = limits_validation.then(|| {
         data.keys()
@@ -271,28 +286,37 @@ async fn update_document(
         original_doc: Arc::new(original_doc),
         doc_with_locales: Arc::new(existing),
         fields_to_validate,
+        is_draft,
         override_access: args.override_access,
         override_lock: args.override_lock,
     };
-    let Changed {
-        data,
-        mut with_locales,
-    } = change.before(data).await?;
+    let Changed { data, with_locales } = change.before(data).await?;
     let has_password = data.text("password").is_some_and(|text| !text.is_empty());
     if has_password && collection.auth.is_enabled() {
         return Err(Error::not_implemented("changing a password"));
     }
 
-    let now = js_date_string(now_milliseconds());
-    with_locales.insert("updatedAt".into(), now.into());
-    let update = db::UpdateOne {
-        id: Some(id),
-        locale: locale(req),
-        ..db::UpdateOne::new(collection.slug.as_str(), with_locales)
-    };
-    let Some(doc) = req.cms.db.update_one(&db_context(req), update).await? else {
-        return Err(Error::not_found(&req.i18n));
-    };
+    let mut doc = with_locales;
+    if !is_draft {
+        let now = js_date_string(now_milliseconds());
+        doc.insert("updatedAt".into(), now.into());
+        let update = db::UpdateOne {
+            id: Some(id.clone()),
+            locale: locale(req),
+            ..db::UpdateOne::new(collection.slug.as_str(), doc)
+        };
+        let updated = req.cms.db.update_one(&db_context(req), update).await?;
+        doc = updated.ok_or_else(|| Error::not_found(&req.i18n))?;
+    }
+    if collection.versions.is_enabled() {
+        let version = SaveVersion {
+            autosave: args.autosave,
+            draft: is_draft,
+            unpublish: args.unpublish_all_locales,
+            ..SaveVersion::new(id, doc)
+        };
+        doc = save_version(req, collection, version).await?;
+    }
     let options = ReadOptions {
         depth: args.depth,
         draft: args.draft,

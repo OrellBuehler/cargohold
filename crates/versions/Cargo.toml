@@ -10,3 +10,10 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+cargohold-contracts.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
+tokio.workspace = true
