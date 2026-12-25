@@ -289,10 +289,12 @@ dependencies = [
  "cargohold",
  "cargohold-auth",
  "cargohold-contracts",
+ "cargohold-fields",
  "cargohold-hooks",
  "cargohold-query",
  "cargohold-versions",
  "http",
+ "serde_json",
  "tokio",
 ]
 

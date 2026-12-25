@@ -1,0 +1,159 @@
+mod common;
+
+use cargohold::{
+    Auth, Cms, Collection, CollectionVersions, Config, Create, Document, Duplicate, FieldKind,
+    Labels, LocalApi, Locale, Localization, Memory, RequestOptions, UpdateById, User, Value, db,
+    document, json, slug, start, text,
+};
+use cargohold_fields::{clear_duplicated_slug, created_by, generate_slug, updated_by};
+use common::{cms, create, run};
+
+fn user(id: i64) -> User {
+    let data = document! { "id": id, "collection": "users" };
+    User::new("users", data)
+}
+
+fn author(id: i64) -> Value {
+    json!({ "relationTo": "users", "value": id })
+}
+
+fn as_user(cms: &Cms, id: i64) -> cargohold::Req {
+    let options = RequestOptions {
+        user: Some(Some(user(id))),
+        ..RequestOptions::default()
+    };
+    cms.request(options)
+}
+
+#[test]
+fn documents_know_who_wrote_them() {
+    run(async {
+        let users = Collection::new("users").auth(Auth::default());
+        let posts = Collection::new("posts")
+            .authorship(false)
+            .create_access(|_| true)
+            .update_access(|_| true)
+            .read_access(|_| true)
+            .field(text("title"))
+            .field(created_by().relation_to(["users"]))
+            .field(updated_by().relation_to(["users"]));
+        let cms = cms([users, posts]).await;
+        let data = document! { "title": "a", "createdBy": author(2) };
+        let args = Create::new("posts", data).req(&as_user(&cms, 1));
+        let doc = cms.create(args.depth(0)).await.unwrap();
+        assert_eq!(doc["createdBy"], author(1));
+        assert_eq!(doc["updatedBy"], author(1));
+
+        let data = document! { "createdBy": author(3) };
+        let args = UpdateById::new("posts", 1, data).req(&as_user(&cms, 2));
+        let doc = cms.update_by_id(args.depth(0)).await.unwrap();
+        assert_eq!(doc["createdBy"], author(1));
+        assert_eq!(doc["updatedBy"], author(2));
+
+        let args = Duplicate::new("posts", 1).req(&as_user(&cms, 3));
+        let doc = cms.duplicate(args.depth(0)).await.unwrap();
+        assert_eq!(doc["createdBy"], author(3));
+        assert_eq!(doc["updatedBy"], author(3));
+
+        let data = document! { "createdBy": author(2), "updatedBy": null };
+        let args = Create::new("posts", data)
+            .override_access(true)
+            .req(&as_user(&cms, 1));
+        let doc = cms.create(args.depth(0)).await.unwrap();
+        assert_eq!(doc["createdBy"], author(2));
+        assert_eq!(
+            doc.get("updatedBy").cloned().unwrap_or_default(),
+            Value::Null
+        );
+    });
+}
+
+fn pages(is_localized: bool) -> Collection {
+    let mut title = text("title");
+    let mut path = slug("slug");
+    if is_localized {
+        title = title.localized();
+        path = path.localized();
+    }
+    path.kind.use_as_slug = Some("title".into());
+    path.base.hooks.before_change.push(generate_slug());
+    path.base
+        .hooks
+        .before_duplicate
+        .push(clear_duplicated_slug());
+    Collection::new("pages")
+        .labels(Labels::new("Web Page", "Web Pages"))
+        .versions(CollectionVersions::new())
+        .field(title)
+        .field(path)
+}
+
+async fn slugs(cms: &Cms) -> Vec<Value> {
+    let find = db::Find::new("pages").sort("id").pagination(false);
+    let docs = cms.db.find(&Default::default(), find).await.unwrap().docs;
+    docs.iter()
+        .map(|doc: &Document| doc["slug"].clone())
+        .collect()
+}
+
+#[test]
+fn slugs_are_generated_and_unique() {
+    run(async {
+        let cms = cms([pages(false)]).await;
+        for data in [
+            document! { "title": "Hello, World" },
+            document! { "title": "Hello, World" },
+            document! {},
+            document! { "slug": "My Own" },
+        ] {
+            create(&cms, "pages", data).await;
+        }
+        let error = Create::new("pages", document! { "slug": "my-own" }).override_access(true);
+        let error = cms.create(error).await.unwrap_err();
+        assert_eq!(error.message, "The following field is invalid: slug");
+
+        let change = document! { "title": "Other" };
+        let update = UpdateById::new("pages", 1, change).override_access(true);
+        cms.update_by_id(update).await.unwrap();
+        let copy = Duplicate::new("pages", 1).override_access(true);
+        cms.duplicate(copy).await.unwrap();
+        assert_eq!(
+            slugs(&cms).await,
+            [
+                "hello-world",
+                "hello-world-1",
+                "web-page-1",
+                "my-own",
+                "web-page-2"
+            ]
+        );
+    });
+}
+
+#[test]
+fn every_locale_gets_a_slug() {
+    run(async {
+        let locales = ["en", "de"].map(Into::into).to_vec();
+        let config = Config::new("secret", Memory)
+            .localization(Localization::new(locales, "en"))
+            .collection(pages(true));
+        let cms = start(config).await.unwrap();
+        for (title, locale) in [("One", "en"), ("Two", "de")] {
+            let args = Create::new("pages", document! { "title": title })
+                .override_access(true)
+                .locale(Locale::Code(locale.into()));
+            cms.create(args).await.unwrap();
+        }
+        assert_eq!(
+            slugs(&cms).await,
+            [
+                json!({ "en": "one", "de": "web-page-1" }),
+                json!({ "de": "two", "en": "web-page-1" }),
+            ]
+        );
+        assert!(matches!(
+            cms.collection("pages").unwrap().fields[1].kind,
+            FieldKind::Slug(_)
+        ));
+    });
+}
