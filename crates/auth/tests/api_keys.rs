@@ -4,9 +4,10 @@ use cargohold::{
     AccessArgs, ApiKeys, Auth, Create, Document, DocumentExt, LocalApi, UpdateById, Value,
     document, json,
 };
+use cargohold_auth::{Keyring, RotateSecret, RotatedSecret, rotate_secret};
 use http::StatusCode;
 
-use crate::common::{Client, PASSWORD, run, stored_user, users};
+use crate::common::{Client, PASSWORD, change_user, run, stored_user, users};
 
 const KEY: &str = "0123456789abcdef0123456789abcdef";
 
@@ -97,5 +98,31 @@ fn admins_reveal_keys() {
         let path = format!("/api/users/{id}/api-key/reveal");
         let answer = with_key(&client, KEY).post(&path, json!({})).await;
         assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn keys_move_to_a_new_secret() {
+    run(users(with_keys(false)), async |client| {
+        add_user(&client, KEY).await;
+        let old = Keyring::new(["old secret"]).unwrap();
+        let data = document! {
+            "apiKey": old.encrypt(KEY).unwrap(), "apiKeyIndex": old.api_key_index(KEY).unwrap(),
+        };
+        change_user(&client, data).await;
+        assert!(!with_key(&client, KEY).sees_users().await);
+
+        let wrong = RotateSecret::new("wrong secret");
+        rotate_secret(&client.cms, wrong).await.unwrap_err();
+        let args = RotateSecret::new("old secret");
+        for (dry_run, migrated, skipped) in [(true, 1, 0), (false, 1, 0), (false, 0, 1)] {
+            let args = RotateSecret {
+                dry_run,
+                ..args.clone()
+            };
+            let result = rotate_secret(&client.cms, args).await.unwrap();
+            assert_eq!(result, RotatedSecret { migrated, skipped });
+        }
+        assert!(with_key(&client, KEY).sees_users().await);
     });
 }
