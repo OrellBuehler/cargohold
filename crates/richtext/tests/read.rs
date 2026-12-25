@@ -1,10 +1,10 @@
 use cargohold::{
     Cms, Collection, Config, Create, DocumentExt, FindById, LocalApi, Locale, Localization, Memory,
     Result, UrlArgs, Value,
-    db::{DbContext, UpdateOne},
-    document, json, rich_text, start, text,
+    db::{DbContext, FindOne, UpdateOne},
+    document, field, json, rich_text, start, text,
 };
-use cargohold_richtext::{lexical, link_feature, relationship_feature};
+use cargohold_richtext::{html_field, lexical, link_feature, relationship_feature};
 
 fn run(test: impl Future<Output = ()>) {
     tokio::runtime::Runtime::new().unwrap().block_on(test);
@@ -108,6 +108,44 @@ fn nodes_of_collections_that_are_not_enabled_keep_their_id() {
             let post = cms.find_by_id(find).await.unwrap().unwrap();
             let value = &post["body"]["root"]["children"][0]["value"];
             assert_eq!(value.is_object(), is_populated);
+        }
+    });
+}
+
+#[test]
+fn an_html_field_converts_on_each_read() {
+    run(async {
+        let posts = Collection::new("posts")
+            .field(rich_text("body"))
+            .field(html_field("html", "body"))
+            .field(html_field("kept", "body").store_in_db(true));
+        let config = Config::new("secret", Memory)
+            .editor(lexical())
+            .collection(posts);
+        let cms = start(config).await.unwrap();
+        let paragraph = body(json!({
+            "type": "paragraph", "direction": null, "format": "", "indent": 0, "version": 1,
+            "textFormat": 0, "textStyle": "",
+            "children": [{
+                "type": "text", "text": "a < b", "detail": 0, "format": 1, "mode": "normal",
+                "style": "", "version": 1,
+            }],
+        }));
+        for (data, html) in [
+            (document! {}, ""),
+            (
+                document! { "body": paragraph },
+                "<div class=\"payload-richtext\"><p><strong>a &lt; b</strong></p></div>",
+            ),
+        ] {
+            let post = Create::new("posts", data).override_access(true);
+            let post = cms.create(post).await.unwrap();
+            assert_eq!(post["html"], html);
+            assert_eq!(post["kept"], html);
+            let find = FindOne::new("posts").filter(field("id").equals(post["id"].clone()));
+            let context = DbContext::default();
+            let stored = cms.db.find_one(&context, find).await.unwrap().unwrap();
+            assert_eq!(stored["html"], Value::Null);
         }
     });
 }

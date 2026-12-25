@@ -24,9 +24,9 @@ Stores, checks, populates and edits rich text in Payload's Lexical format.
 
 | Suite | Integration tests | Browser tests |
 | --- | ---: | ---: |
-| `lexical` | 98 | 144 |
-| `lexical-mdx` | 5 | 0 |
-| `live-preview` | 20 | 39 |
+| `lexical` | 160 | 143 |
+| `lexical-mdx` | 89 | 0 |
+| `live-preview` | 20 | 38 |
 
 ## Watch out
 
@@ -43,7 +43,11 @@ Stores, checks, populates and edits rich text in Payload's Lexical format.
 - `json_schema` describes a value for `payload-types.ts`, with the types of Payload's nodes.
 - `populate_graphql` fills in documents for the `depth` argument of a GraphQL field.
 - `panel` describes the editor for the admin panel, `translations` its texts. The texts are in `crates/richtext/src/texts.json`.
-- Missing: live preview.
+- `code_converter` is the Markdown form of a code block, as Payload's `CodeBlock` has it.
+- **Integration tests:** 238 of 269 pass and are listed in `compat/pass/rich-text.txt`. The other 31 never reach Cargohold or change a function in the running JavaScript. The file names the Rust test for each of them.
+- **Browser tests:** 140 of the 143 of `lexical` pass, the other three fail with real Payload too. All 37 of `live-preview` that are not switched off pass and are listed in `compat/pass/browser/live-preview.txt`.
+- **Live preview** needs nothing in Rust apart from the panel and the REST API: `@payloadcms/live-preview`, `-react` and `-vue` run in the browser and work with Cargohold unchanged. The website that the browser tests look at is `packages/panel/reference/site.tsx`.
+- Missing: HTML to rich text (`convertHTMLToLexical`). No test app or template of Payload uses it, and it needs an HTML parser.
 
 The files in `crates/richtext/tests/payload` hold the answers of Payload's own code. `bun <name>.ts` in that folder writes them again.
 
@@ -58,6 +62,12 @@ The files in `crates/richtext/tests/payload` hold the answers of Payload's own c
 - Text on the line of a block's closing tag follows the block. Payload fails there.
 - An unknown node type is an error when Markdown is written. Payload answers with an empty text.
 - Lists in Markdown nest 20 levels deep, and so do blocks. Deeper lists stay at level 20, deeper blocks are an error.
+- Properties of a block in Markdown are read as plain JavaScript values. Payload uses the package JSOX, which also has a notation of its own for dates and byte arrays.
+- `context.internal.richText` is not set in hooks. Payload keeps its working data there.
+- A feature has no `dependenciesPriority`. In Payload it always ends in an error.
+- The number that says when a feature was loaded counts per editor. In Payload editors share features, so the last editor decides.
+- A block with an empty `admin.components` has no `_components` field.
+- The settings for the panel leave out `lexical`, the default configuration of the Lexical package, because the browser has it.
 - Apps cannot add their own rules for Markdown. No test app or template of Payload does.
 
 ## Read in Payload
