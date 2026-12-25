@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::{
     emit::ModuleId,
     rust::{Before, is_keyword, names},
+    shapes::is_richtext,
 };
 
 const BUILDERS: &[&str] = &[
@@ -216,6 +217,7 @@ impl Module {
             !self.names.contains(name)
                 && !BUILDERS.contains(&name)
                 && !JS_FUNCTIONS.contains(&name)
+                && !is_richtext(name)
                 && !is_keyword(name)
         };
         let found = candidates.iter().find(|name| is_free(name)).cloned();
@@ -307,6 +309,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut library = BTreeSet::new();
     let mut traits = BTreeSet::new();
     let mut http = BTreeSet::new();
+    let mut richtext = BTreeSet::new();
     let mut uses_env = false;
     for token in names(code) {
         let name = token.text;
@@ -333,6 +336,12 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {
                 library.insert(name);
+            }
+            Some('(') if is_richtext(name) => {
+                richtext.insert(name);
+            }
+            _ if matches!(name, "DisableAutoLinks" | "Lexical") => {
+                richtext.insert(name);
             }
             Some(':') if name == "env" => uses_env = true,
             Some(':') if name == "log" => {
@@ -373,6 +382,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     for (package, names) in [
         ("cargohold", library),
         ("cargohold::js", traits),
+        ("cargohold::richtext", richtext),
         ("http", http),
     ] {
         let names: Vec<&str> = names.into_iter().collect();

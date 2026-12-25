@@ -49,6 +49,7 @@ enum Entity {
     Blocks,
     Collection,
     Collections,
+    Editor,
     Endpoint,
     Field,
     Fields,
@@ -64,6 +65,7 @@ impl Entity {
             Self::Blocks => "Vec<BlockRef>",
             Self::Collection => "Collection",
             Self::Collections => "Vec<Collection>",
+            Self::Editor => "Lexical",
             Self::Endpoint => "Endpoint",
             Self::Field => "Field",
             Self::Fields => "Vec<Field>",
@@ -78,6 +80,7 @@ impl Entity {
             Self::Block => "block",
             Self::Blocks => "blocks",
             Self::Collection => "collection",
+            Self::Editor => "editor",
             Self::Collections => "collections",
             Self::Endpoint => "endpoint",
             Self::Field => "field",
@@ -155,6 +158,8 @@ pub struct Counts {
     pub converted_short_functions: usize,
 }
 
+mod editor;
+
 pub struct App {
     pub name: String,
     pub config: String,
@@ -213,7 +218,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 }
                 _ => Vec::new(),
             };
-            for child in children {
+            for child in children.into_iter().chain(&node.result) {
                 if let Item::Node(index, _) = graph.item(child) {
                     uses[index] += 1;
                 }
@@ -427,6 +432,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
         };
         match prop.kind {
             Kind::Skip => {}
+            Kind::Editor if item.is_null() => {}
+            Kind::Editor => {
+                if let Some(editor) = self.editor(scope, item, parent, path) {
+                    set(editor);
+                }
+            }
             Kind::Database => self.database(scope, item, parent, path, out),
             Kind::Flag => match item {
                 Value::Bool(true) => set(String::new()),
@@ -888,6 +899,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .map(|(text, _)| Expr::exact(text))
             }
             Entity::Endpoint => self.endpoint(scope, value).map(Expr::exact),
+            Entity::Editor => None,
             Entity::Field => self.field(scope, value),
             Entity::Json => Some(Expr::exact(format!("json!({})", self.json(scope, value)))),
             Entity::Blocks | Entity::Collections | Entity::Fields | Entity::Globals => None,
@@ -910,6 +922,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut out = String::from(shape.name);
         if matches!(shape.name, "CollectionAccess" | "GlobalAccess") {
             out.push_str("::default()");
+        } else if shape.name == "lexical_admin" {
+            out.push_str("()");
         } else {
             let arguments: Vec<String> = shape
                 .new
@@ -1351,6 +1365,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             | Kind::Block
             | Kind::Collection
             | Kind::Each(_)
+            | Kind::Editor
             | Kind::Endpoint
             | Kind::Endpoints
             | Kind::Field
@@ -2107,6 +2122,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 },
                 site: Some(site),
                 call: None,
+                result: None,
             };
             let key = FunctionKey::Site(site);
             return Some(self.function_of(scope, name, signature, &node, key));

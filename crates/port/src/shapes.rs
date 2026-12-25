@@ -58,6 +58,7 @@ pub enum Kind {
     DefaultValue,
     Document,
     Each(&'static Kind),
+    Editor,
     Endpoint,
     Endpoints,
     Enumeration(&'static str, &'static [(&'static str, &'static str)]),
@@ -987,6 +988,7 @@ pub static FIELD: &[Prop] = &[
     prop("defaultValue", "default_value", Kind::DefaultValue),
     prop("description", "description", Label),
     prop("disableDuplicate", "disable_duplicate", Flag),
+    prop("editor", "editor", Kind::Editor),
     prop("displayPreview", "display_preview", Bool),
     prop("enumName", "enum_name", Kind::DbName),
     prop("fields", "field", Each(&Kind::Field)),
@@ -1579,6 +1581,7 @@ pub static CONFIG: &[Prop] = &[
     prop("csrf", "csrf", List(&Text)),
     prop("custom", "custom", Document),
     prop("db", "db", Kind::Database),
+    prop("editor", "editor", Kind::Editor),
     prop("debug", "debug", Bool),
     prop("defaultDepth", "default_depth", Int),
     prop("defaultMaxTextLength", "default_max_text_length", Int),
@@ -1618,3 +1621,110 @@ pub static CONFIG: &[Prop] = &[
     prop("typescript", "typescript", Kind::Shape(&TYPESCRIPT_CONFIG)),
     prop("upload", "upload", Kind::Shape(&UPLOAD_CONFIG)),
 ];
+
+pub static LEXICAL: &[Prop] = &[
+    prop("admin", "admin", Kind::Shape(&LEXICAL_ADMIN)),
+    prop("interfaceName", "interface_name", Text),
+    prop("views", "views", Component),
+];
+
+static LEXICAL_ADMIN: Shape = Shape {
+    name: "lexical_admin",
+    new: &[],
+    props: &[
+        prop("hideAddBlockButton", "hide_add_block_button", Bool),
+        prop(
+            "hideDraggableBlockElement",
+            "hide_draggable_block_element",
+            Bool,
+        ),
+        prop("hideGutter", "hide_gutter", Bool),
+        prop(
+            "hideInsertParagraphAtEnd",
+            "hide_insert_paragraph_at_end",
+            Bool,
+        ),
+        prop("placeholder", "placeholder", Label),
+    ],
+};
+
+macro_rules! features {
+    ($($key:literal $name:literal [$($prop:expr),*];)+) => {
+        &[$((
+            $key,
+            Shape {
+                name: $name,
+                new: &[],
+                props: &[$($prop),*],
+            },
+        )),+]
+    };
+}
+
+static FEATURES: &[(&str, Shape)] = features! {
+    "align" "align_feature" [];
+    "blockquote" "blockquote_feature" [];
+    "blocks" "blocks_feature" [
+        prop("blocks", "", Skip),
+        prop("inlineBlocks", "", Skip)
+    ];
+    "bold" "bold_feature" [];
+    "checklist" "checklist_feature" [];
+    "heading" "heading_feature" [
+        prop("enabledHeadingSizes", "enabled_heading_sizes", List(&Text))
+    ];
+    "horizontalRule" "horizontal_rule_feature" [];
+    "indent" "indent_feature" [
+        prop("disabledNodes", "disabled_nodes", List(&Text)),
+        prop("disableTabNode", "disable_tab_node", Bool)
+    ];
+    "inlineCode" "inline_code_feature" [];
+    "italic" "italic_feature" [];
+    "jsxConverter" "debug_jsx_converter_feature" [];
+    "link" "link_feature" [
+        prop("disabledCollections", "disabled_collections", List(&Text)),
+        prop("enabledCollections", "enabled_collections", List(&Text)),
+        prop("maxDepth", "max_depth", Int)
+    ];
+    "orderedList" "ordered_list_feature" [];
+    "paragraph" "paragraph_feature" [];
+    "relationship" "relationship_feature" [
+        prop("disabledCollections", "disabled_collections", List(&Text)),
+        prop("enabledCollections", "enabled_collections", List(&Text)),
+        prop("maxDepth", "max_depth", Int)
+    ];
+    "strikethrough" "strikethrough_feature" [];
+    "subscript" "subscript_feature" [];
+    "superscript" "superscript_feature" [];
+    "table" "table_feature" [];
+    "testRecorder" "test_recorder_feature" [];
+    "textState" "text_state_feature" [prop("state", "state", Json)];
+    "toolbarFixed" "fixed_toolbar_feature" [
+        prop("applyToFocusedEditor", "apply_to_focused_editor", Bool),
+        prop("customGroups", "custom_groups", Json),
+        prop(
+            "disableIfParentHasFixedToolbar",
+            "disable_if_parent_has_fixed_toolbar",
+            Bool
+        )
+    ];
+    "toolbarInline" "inline_toolbar_feature" [];
+    "treeView" "tree_view_feature" [];
+    "underline" "underline_feature" [];
+    "unorderedList" "unordered_list_feature" [];
+    "upload" "upload_feature" [
+        prop("disabledCollections", "disabled_collections", List(&Text)),
+        prop("enabledCollections", "enabled_collections", List(&Text)),
+        prop("maxDepth", "max_depth", Int)
+    ];
+};
+
+pub fn lexical_feature(key: &str) -> Option<&'static Shape> {
+    let (_, shape) = FEATURES.iter().find(|(own, _)| *own == key)?;
+    Some(shape)
+}
+
+pub fn is_richtext(name: &str) -> bool {
+    matches!(name, "lexical" | "lexical_admin")
+        || FEATURES.iter().any(|(_, shape)| shape.name == name)
+}

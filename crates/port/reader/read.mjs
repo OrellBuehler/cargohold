@@ -7,7 +7,10 @@ const { entries, files } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 const origins = new WeakMap()
 const calls = new WeakMap()
 const environments = new WeakMap()
+const results = new WeakMap()
+const given = new WeakMap()
 const captured = Symbol('captured')
+const isGiven = Symbol('given')
 const isObject = (value) =>
   (typeof value === 'object' && value !== null) || typeof value === 'function'
 
@@ -19,7 +22,7 @@ globalThis.__cargohold = {
     const result = callee(...args)
     const remember = (value) => {
       if (isObject(value) && !origins.has(value) && !calls.has(value)) {
-        calls.set(value, { args, site })
+        calls.set(value, { args, name: callee.name, site })
       }
     }
     remember(result)
@@ -90,6 +93,61 @@ const findTsx = () => {
 }
 findTsx().register()
 
+const DEFAULT_FEATURES =
+  'bold italic underline strikethrough subscript superscript inlineCode paragraph heading align indent unorderedList orderedList checklist link relationship blockquote upload horizontalRule toolbarInline'
+const DEFAULT_LINK_FIELDS = 'text linkType url doc newTab'
+
+const give = (kind, properties) => {
+  const value = { ...properties, [isGiven]: true }
+  given.set(value, { kind, name: properties.key ?? properties.name ?? '' })
+  return value
+}
+
+const defaults = (kind, key, names) => names.split(' ').map((name) => give(kind, { [key]: name }))
+
+const rootFeatures = () => {
+  const feature = new Proxy(give('RootFeature', {}), {
+    get(target, key) {
+      if (typeof key === 'symbol') {
+        return target[key]
+      }
+      throw new Error(`reads ${key} of a root feature`)
+    },
+  })
+  given.set(feature, { kind: 'RootFeature', name: '' })
+  return [feature]
+}
+
+const evaluate = (choose, args) => {
+  try {
+    const value = choose(args)
+    if (Array.isArray(value)) {
+      results.set(choose, value)
+    }
+  } catch {}
+}
+
+const unreadable = new Proxy(
+  {},
+  {
+    get() {
+      throw new Error('reads the config')
+    },
+  },
+)
+
+const isEditor = (value) =>
+  typeof value === 'function' && calls.get(value)?.name === 'lexicalEditor'
+
+const isFeature = (value) =>
+  typeof value.feature === 'function' && 'serverFeatureProps' in value && 'key' in value
+
+const isLink = (value) =>
+  !value[isGiven] &&
+  value.key === 'link' &&
+  isFeature(value) &&
+  typeof value.serverFeatureProps?.fields === 'function'
+
 const nodes = []
 const indexes = new Map()
 
@@ -128,6 +186,29 @@ const entriesOf = (value) =>
   })
 
 const describe = (value, node) => {
+  if (isEditor(value)) {
+    const { args, site } = calls.get(value)
+    origins.set(value, site)
+    if (typeof args[0]?.features === 'function') {
+      evaluate(args[0].features, {
+        defaultFeatures: defaults('DefaultFeature', 'key', DEFAULT_FEATURES),
+        rootFeatures: rootFeatures(),
+      })
+    }
+  }
+  if (isLink(value)) {
+    evaluate(value.serverFeatureProps.fields, {
+      config: unreadable,
+      defaultFields: defaults('DefaultField', 'name', DEFAULT_LINK_FIELDS),
+    })
+  }
+  if (value[isGiven]) {
+    const own = given.get(value)
+    node.kind = 'other'
+    node.name = own?.kind ?? 'Changed'
+    node.text = own?.name ?? ''
+    return
+  }
   if (origins.has(value)) {
     node.site = origins.get(value)
   }
@@ -136,6 +217,9 @@ const describe = (value, node) => {
     node.call = { args: args.map(dump), site }
   }
   if (typeof value === 'function') {
+    if (results.has(value)) {
+      node.result = dump(results.get(value))
+    }
     node.kind = 'function'
     node.name = value.name
     if (node.site === undefined) {
@@ -148,6 +232,15 @@ const describe = (value, node) => {
   if (Array.isArray(value)) {
     node.kind = 'array'
     node.items = value.map(dump)
+    return
+  }
+  if (isFeature(value)) {
+    const { key, serverFeatureProps } = value
+    node.kind = 'object'
+    node.properties = [
+      ['key', dump(key)],
+      ['serverFeatureProps', dump(serverFeatureProps)],
+    ]
     return
   }
   const prototype = Object.getPrototypeOf(value)
