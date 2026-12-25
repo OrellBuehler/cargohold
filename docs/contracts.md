@@ -14,6 +14,7 @@ How an app is written in Rust, and the finished config that comes out.
 - **Base access:** access rules for all collections or all globals (`baseAccess`). They limit the rules of each collection and global further.
 - **Plugins:** functions from config to config, run in Payload's order.
 - **Rich text editor:** the trait `RichTextEditor` checks values, converts them and names the panel's components. `prepare` runs once at startup. It gets the finished config and a function that finishes the fields the editor holds. For each node of a value, the editor names its fields (their data is in `fields` of the node), a document to fill in at `value`, and hooks. The field pipeline then treats these fields like all others, in place.
+- **Blocks in Markdown:** `jsx` of a block reads it from a tag in Markdown and writes it back. `import` gets the properties and the text of the tag and returns the fields, `export` does the reverse. A pattern of its own (`JsPattern`, a JavaScript regular expression) can replace the tag, for example for code fences.
 - **Finished config:** `SanitizedConfig`, the app after defaults and plugins. It can be written out as data, with `{"$function": true}` in place of each function, so that it can be compared with Payload's. `Config` can also be read from such data, with placeholders for the functions: the comparison feeds Payload's own test configs in this way.
 
 | Level | Hooks |
