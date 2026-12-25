@@ -1,9 +1,7 @@
-use std::env;
-
 use cargohold::{
     AdminConfig, Collection, CollectionAdmin, CollectionSpecific, Config, FieldAdmin,
     FieldComponents, Hierarchy, LocaleConfig, Localization, Position, TypescriptConfig, checkbox,
-    document, field, join, postgres, relationship, text,
+    document, field, join, relationship, text,
 };
 
 use crate::apps::joins::collections::{
@@ -253,15 +251,9 @@ fn folder_poly2() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: db.extensions, joins/config.ts:98
-// Not ported yet: db.query, joins/config.ts:103
+// Not ported yet: db (postgresAdapter), joins/config.ts:94
 pub fn config(config: Config) -> Config {
     config
-        .db(postgres(
-            env::var("POSTGRES_URL")
-                .or_else(|_| env::var("DATABASE_URL"))
-                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
-        ))
         .admin(AdminConfig::new().user("users"))
         .collection(access_join_articles::access_join_articles())
         .collection(access_join_notes::access_join_notes())

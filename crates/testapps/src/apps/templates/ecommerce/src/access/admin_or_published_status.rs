@@ -1,18 +1,20 @@
-use cargohold::{
-    Access, AccessArgs, field,
-    js::{Js, Prop},
-};
+use cargohold::{Access, AccessArgs, Error, Result};
 
-pub fn admin_or_published_status(args: AccessArgs) -> Access {
-    if args.req.user.is_some()
-        && args.req.user.is_some()
-        && args.req.user.prop("roles").list().is_some_and(|items| {
-            items
-                .iter()
-                .any(|individual_role| individual_role.is("admin"))
-        })
-    {
-        return Access::Allow;
-    }
-    Access::Where(field("_status").equals("published"))
+// Not ported yet: src/access/adminOrPublishedStatus.ts:5
+//
+// ({ req: { user } }) => {
+//   if (user && checkRole(['admin'], user)) {
+//     return true
+//   }
+//
+//   return {
+//     _status: {
+//       equals: 'published',
+//     },
+//   }
+// }
+pub fn admin_or_published_status(_: AccessArgs) -> Result<Access> {
+    Err(Error::not_implemented(
+        "src/access/adminOrPublishedStatus.ts:5",
+    ))
 }

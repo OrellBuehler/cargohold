@@ -1,57 +1,58 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, Labels, Value, Where, checkbox, field, join,
-    js::{Js, Prop},
-    json, select, text,
+    Access, AccessArgs, Collection, CollectionAdmin, Error, Labels, Result, checkbox, join, json,
+    select, text,
 };
 
-fn tenant_access(args: AccessArgs) -> Access {
-    if args.req.user.prop("roles").includes("admin") {
-        return Access::Allow;
-    }
-    if args.req.user.is_some() {
-        let admin_tenants = args
-            .req
-            .user
-            .prop("tenants")
-            .truthy_or(json!([]))
-            .list()
-            .map(|items| {
-                items
-                    .iter()
-                    .filter(|t| t.prop("tenantRole").is("admin"))
-                    .cloned()
-                    .collect::<Value>()
-            })
-            .list()
-            .map(|items| {
-                items
-                    .iter()
-                    .map(|t| {
-                        if t.prop("tenant").type_of() == "string" {
-                            t.prop("tenant").cloned()
-                        } else {
-                            t.prop("tenant").prop("id").cloned()
-                        }
-                    })
-                    .collect::<Value>()
-            })
-            .list()
-            .map(|items| {
-                items
-                    .iter()
-                    .filter(|item| item.is_truthy())
-                    .cloned()
-                    .collect::<Value>()
-            });
-        if admin_tenants.length().to_number() > 0.0 {
-            return Access::Where(Where::any_of([
-                field("id").is_in(admin_tenants.clone()),
-                field("isPublic").equals(true),
-            ]));
-        }
-        return Access::Deny;
-    }
-    Access::Where(field("isPublic").equals(true))
+// Not ported yet: plugin-multi-tenant/collections/Tenants.ts:5
+//
+// ({ req }) => {
+//   // admins can access all tenants
+//   if (req?.user?.roles?.includes('admin')) {
+//     return true
+//   }
+//
+//   if (req.user) {
+//     // Filter tenants where user has 'admin' tenantRole
+//     const adminTenants = (
+//       (req.user.tenants as Array<{ tenant: { id: string } | string; tenantRole?: string }>) || []
+//     )
+//       .filter((t) => t.tenantRole === 'admin')
+//       .map((t) => (typeof t.tenant === 'string' ? t.tenant : t.tenant?.id))
+//       .filter(Boolean)
+//
+//     // User can access tenants where they have 'admin' tenantRole OR public tenants
+//     if (adminTenants.length > 0) {
+//       return {
+//         or: [
+//           {
+//             id: {
+//               in: adminTenants,
+//             },
+//           },
+//           {
+//             isPublic: {
+//               equals: true,
+//             },
+//           },
+//         ],
+//       }
+//     }
+//
+//     // authenticated user with no tenants has no access
+//     return false
+//   }
+//
+//   // unauthenticated — allow access to public tenants only
+//   return {
+//     isPublic: {
+//       equals: true,
+//     },
+//   }
+// }
+fn tenant_access(_: AccessArgs) -> Result<Access> {
+    Err(Error::not_implemented(
+        "plugin-multi-tenant/collections/Tenants.ts:5",
+    ))
 }
 
 pub fn tenants() -> Collection {

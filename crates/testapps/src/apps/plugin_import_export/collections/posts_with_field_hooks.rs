@@ -28,79 +28,90 @@ fn email_field_with_hooks() -> Field {
 // Not ported yet: sibling_echo: a function in data, plugin-import-export/collections/PostsWithFieldHooks.ts:242
 pub fn posts_with_field_hooks() -> Collection {
     Collection::new("posts-with-field-hooks")
-        .admin(CollectionAdmin::new().use_as_title("title"))
-        .field(text("title").required())
-        .field(text("secret"))
-        .field(number("count"))
-        .field(
-            text("customExport")
-                .custom(document! {
-                    "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-                })
-                .default_value("raw value"),
-        )
-        .field(text("customImport").custom(document! {
-            "plugin-import-export": { "hooks": { "beforeImport": { "$function": true } } },
-        }))
-        .field(email_field_with_hooks())
-        .field(
-            group("group").field(
-                tabs().tab(
-                    tab("namedTab").field(
-                        text("deepField")
-                            .custom(document! {
-                                "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-                            })
-                            .default_value("deep value"),
-                    ),
-                ),
-            ),
-        )
-        .field(array("items").field(text("note").custom(document! {
-            "plugin-import-export": {
-                "hooks": {
-                    "beforeExport": { "$function": true },
-                    "beforeImport": { "$function": true },
-                },
-            },
-        })))
-        .field(blocks("content").block(text_block()))
-        .field(text("mayCrash").custom(document! {
-            "plugin-import-export": {
-                "hooks": {
-                    "beforeExport": { "$function": true },
-                    "beforeImport": { "$function": true },
-                },
-            },
-        }))
-        .field(row().field(text("rowField").custom(document! {
-            "plugin-import-export": {
-                "hooks": {
-                    "beforeExport": { "$function": true },
-                    "beforeImport": { "$function": true },
-                },
-            },
-        })))
-        .field(
-            collapsible("Collapsible Section").field(text("collapsibleField").custom(document! {
-                "plugin-import-export": {
-                    "hooks": {
-                        "beforeExport": { "$function": true },
-                        "beforeImport": { "$function": true },
-                    },
-                },
-            })),
-        )
-        .field(
-            group("metadata")
-                .field(text("slugFromTitle").custom(document! {
-                    "plugin-import-export": { "hooks": { "beforeImport": { "$function": true } } },
-                }))
-                .field(text("siblingEcho").custom(document! {
-                    "plugin-import-export": { "hooks": { "beforeImport": { "$function": true } } },
-                })),
-        )
-        .versions(false)
+.admin(CollectionAdmin::new()
+.use_as_title("title"))
+.field(text("title")
+.required())
+.field(text("secret"))
+.field(number("count"))
+.field(text("customExport")
+.custom(document! {
+    "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
+})
+
+.default_value("raw value"))
+.field(text("customImport")
+.custom(document! {
+    "plugin-import-export": { "hooks": { "beforeImport": { "$function": true } } },
+}))
+
+.field(email_field_with_hooks())
+.field(group("group")
+.field(tabs()
+.tab(tab("namedTab")
+.field(text("deepField")
+.custom(document! {
+    "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
+})
+
+.default_value("deep value")))))
+.field(array("items")
+.field(text("note")
+.custom(document! {
+    "plugin-import-export": {
+        "hooks": {
+            "beforeExport": { "$function": true },
+            "beforeImport": { "$function": true },
+        },
+    },
+})))
+
+.field(blocks("content")
+.block(text_block()))
+.field(text("mayCrash")
+.custom(document! {
+    "plugin-import-export": {
+        "hooks": {
+            "beforeExport": { "$function": true },
+            "beforeImport": { "$function": true },
+        },
+    },
+}))
+
+.field(row()
+.field(text("rowField")
+.custom(document! {
+    "plugin-import-export": {
+        "hooks": {
+            "beforeExport": { "$function": true },
+            "beforeImport": { "$function": true },
+        },
+    },
+})))
+
+.field(collapsible("Collapsible Section")
+.field(text("collapsibleField")
+.custom(document! {
+    "plugin-import-export": {
+        "hooks": {
+            "beforeExport": { "$function": true },
+            "beforeImport": { "$function": true },
+        },
+    },
+})))
+
+.field(group("metadata")
+.field(text("slugFromTitle")
+.custom(document! {
+    "plugin-import-export": { "hooks": { "beforeImport": { "$function": true } } },
+}))
+
+.field(text("siblingEcho")
+.custom(document! {
+    "plugin-import-export": { "hooks": { "beforeImport": { "$function": true } } },
+})))
+
+.versions(false)
 }
 
 // Not ported yet: body: a function in data, plugin-import-export/collections/PostsWithFieldHooks.ts:133

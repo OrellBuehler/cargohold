@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { ValidationError } from 'payload'
+import { getNestedRelationshipReadConstraint } from 'payload/internal'
 
 import { errorFromWire } from '../__cargohold/errors.js'
 import { describeAdapter, describeConfig } from './describe.js'
@@ -53,6 +54,19 @@ const withoutUndefined = (value: any): any => {
     : value
 }
 
+// Payload keeps the read access of related documents under a symbol, which JSON leaves out
+const withReadable = (where: any): any => {
+  if (Array.isArray(where)) {
+    return where.map(withReadable)
+  }
+  if (!where || Object.getPrototypeOf(where) !== Object.prototype) {
+    return where
+  }
+  const entries = Object.entries(where).map(([key, value]) => [key, withReadable(value)])
+  const readable = getNestedRelationshipReadConstraint(where)
+  return Object.fromEntries(readable ? [...entries, ['$readable', readable]] : entries)
+}
+
 class Storage {
   private readonly child: ChildProcessWithoutNullStreams
   private readonly waiting = new Map<number, (answer: any) => void>()
@@ -95,7 +109,7 @@ class Storage {
       }
     }
     if (args.where) {
-      args.where = withoutUndefined(args.where)
+      args.where = withoutUndefined(method === 'find' ? withReadable(args.where) : args.where)
     }
     if (args.joins) {
       args.joins = Object.fromEntries(

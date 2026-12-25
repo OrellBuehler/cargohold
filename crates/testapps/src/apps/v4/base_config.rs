@@ -115,39 +115,21 @@ fn orderable() -> Collection {
 
 fn search_bar_test() -> Collection {
     Collection::new("search-bar-test")
-        .admin(
-            CollectionAdmin::new()
-                .use_as_title("title")
-                .group_by(true)
-                .list_searchable_fields(["title", "description"])
-                .components(document! { "afterList": ["./collections/SearchBarTest/AfterList.js#AfterList"] })
-                .group("Elements"),
-        )
-        .enable_query_presets(true)
-        .field(text("title").required())
-        .field(textarea("description"))
-        .field(select(
-            "category",
-            [
-                ("news", "News"),
-                ("blog", "Blog"),
-                ("tutorial", "Tutorial"),
-                ("docs", "Documentation"),
-            ],
-        ))
-        .field(
-            select(
-                "status",
-                [
-                    ("draft", "Draft"),
-                    ("published", "Published"),
-                    ("archived", "Archived"),
-                ],
-            )
-            .default_value("draft"),
-        )
-        .field(number("priority"))
-        .versions(false)
+.admin(CollectionAdmin::new()
+.use_as_title("title")
+.group_by(true)
+.list_searchable_fields(["title", "description"])
+.components(document! { "afterList": ["./collections/SearchBarTest/AfterList.js#AfterList"] })
+.group("Elements"))
+.enable_query_presets(true)
+.field(text("title")
+.required())
+.field(textarea("description"))
+.field(select("category", [("news", "News"), ("blog", "Blog"), ("tutorial", "Tutorial"), ("docs", "Documentation")]))
+.field(select("status", [("draft", "Draft"), ("published", "Published"), ("archived", "Archived")])
+.default_value("draft"))
+.field(number("priority"))
+.versions(false)
 }
 
 fn tabs_field() -> Field {

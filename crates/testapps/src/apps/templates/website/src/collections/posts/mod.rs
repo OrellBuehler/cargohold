@@ -1,12 +1,11 @@
 pub mod hooks;
 
-use std::env;
-
 use cargohold::{
-    Access, Autosave, Collection, CollectionAdmin, CollectionVersions, Component, Document, Drafts,
+    Access, Autosave, Collection, CollectionAdmin, CollectionVersions, Component, Drafts, Error,
     Field, FieldAdmin, FieldComponents, FieldHookArgs, FilterOptions, FilterOptionsArgs, Function,
-    LivePreview, Position, PreviewUrl, Select, UrlArgs, Value, array, date, document, field,
-    js::{Assign, Js, Prop, encode_uri_component, search_params},
+    LivePreview, Position, PreviewUrl, Result, Select, UrlArgs, Value, array, date, document,
+    field,
+    js::{Js, Prop},
     json, now_iso, relationship, rich_text, slug, tab, tabs, text, textarea, ui, unnamed_tab,
     upload,
 };
@@ -18,75 +17,35 @@ use crate::apps::templates::website::src::{
 
 fn meta() -> Field {
     tab("meta")
-        .label("SEO")
-        .field(
-            ui("overview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#OverviewComponent",
-                        document! {
-                            "descriptionPath": "meta.description",
-                            "imagePath": "meta.image",
-                            "titlePath": "meta.title",
-                        },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Overview"),
-        )
-        .field(
-            text("title")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#MetaTitleComponent",
-                        document! { "hasGenerateTitleFn": true },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .localized(),
-        )
-        .field(
-            upload("image", "media")
-                .admin(
-                    FieldAdmin::new()
-                        .components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#MetaImageComponent",
-                                document! { "hasGenerateImageFn": false },
-                            )),
-                            ..FieldComponents::default()
-                        })
-                        .description(
-                            "Maximum upload file size: 12MB. Recommended file size for images \
-        is <500KB.",
-                        ),
-                )
-                .label("Meta Image")
-                .localized(),
-        )
-        .field(
-            textarea("description")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
-                        document! { "hasGenerateDescriptionFn": false },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .localized(),
-        )
-        .field(
-            ui("preview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#PreviewComponent",
-                        document! { "descriptionPath": "meta.description", "titlePath": "meta.title" },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Preview"),
-        )
-        .into()
+.label("SEO")
+.field(ui("overview")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#OverviewComponent", document! {
+    "descriptionPath": "meta.description",
+    "imagePath": "meta.image",
+    "titlePath": "meta.title",
+})), ..FieldComponents::default() }))
+
+.label("Overview"))
+.field(text("title")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#MetaTitleComponent", document! { "hasGenerateTitleFn": true })), ..FieldComponents::default() }))
+.localized())
+.field(upload("image", "media")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#MetaImageComponent", document! { "hasGenerateImageFn": false })), ..FieldComponents::default() })
+.description("Maximum upload file size: 12MB. Recommended file size for images \
+        is <500KB."))
+.label("Meta Image")
+.localized())
+.field(textarea("description")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#MetaDescriptionComponent", document! { "hasGenerateDescriptionFn": false })), ..FieldComponents::default() }))
+.localized())
+.field(ui("preview")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#PreviewComponent", document! { "descriptionPath": "meta.description", "titlePath": "meta.title" })), ..FieldComponents::default() }))
+.label("Preview")).into()
 }
 
 // Not ported yet: content: editor (lexicalEditor), src/collections/Posts/index.ts:90
@@ -102,16 +61,7 @@ pub fn posts() -> Collection {
             "categories": true,
             "meta": { "image": true, "description": true },
         }))
-        .frontend_url(|args: UrlArgs| {
-            if args.data.prop("slug").is_truthy() {
-                Some(format!(
-                    "/posts/{}",
-                    encode_uri_component(args.data.prop("slug"))
-                ))
-            } else {
-                None
-            }
-        })
+        .frontend_url(posts_frontend_url)
         .admin(
             CollectionAdmin::new()
                 .default_columns(["title", "slug", "updatedAt"])
@@ -190,38 +140,35 @@ pub fn posts() -> Collection {
         )
 }
 
-fn posts_url(args: UrlArgs) -> Option<String> {
-    if args.data.prop("slug").is_undefined() || args.data.prop("slug").is_null() {
-        return None;
-    }
-    let encoded_slug = encode_uri_component(args.data.prop("slug"));
-    let encoded_params = search_params(
-        Document::new()
-            .with("path", format!("/posts/{}", encoded_slug))
-            .with(
-                "previewSecret",
-                env::var("PREVIEW_SECRET").ok().truthy_or(""),
-            ),
-    );
-    let url = format!("/next/preview?{}", encoded_params);
-    Some(url.to_string())
+// Not ported yet: src/collections/Posts/index.ts:52
+//
+// ({ doc }) => (doc.slug ? `/posts/${encodeURIComponent(doc.slug)}` : null)
+fn posts_frontend_url(_: UrlArgs) -> Result<Option<String>> {
+    Err(Error::not_implemented("src/collections/Posts/index.ts:52"))
 }
 
-fn posts_preview(args: UrlArgs) -> Option<String> {
-    if args.data.prop("slug").is_undefined() || args.data.prop("slug").is_null() {
-        return None;
-    }
-    let encoded_slug = encode_uri_component(args.data.prop("slug"));
-    let encoded_params = search_params(
-        Document::new()
-            .with("path", format!("/posts/{}", encoded_slug))
-            .with(
-                "previewSecret",
-                env::var("PREVIEW_SECRET").ok().truthy_or(""),
-            ),
-    );
-    let url = format!("/next/preview?{}", encoded_params);
-    Some(url.to_string())
+// Not ported yet: src/collections/Posts/index.ts:56
+//
+// ({ data, req }) =>
+// generatePreviewPath({
+//   slug: data?.slug,
+//   collection: 'posts',
+//   req,
+// })
+fn posts_url(_: UrlArgs) -> Result<Option<String>> {
+    Err(Error::not_implemented("src/collections/Posts/index.ts:56"))
+}
+
+// Not ported yet: src/collections/Posts/index.ts:63
+//
+// (data, { req }) =>
+// generatePreviewPath({
+//   slug: data?.slug as string,
+//   collection: 'posts',
+//   req,
+// })
+fn posts_preview(_: UrlArgs) -> Result<Option<String>> {
+    Err(Error::not_implemented("src/collections/Posts/index.ts:63"))
 }
 
 fn published_at_before_change(args: FieldHookArgs) -> Option<Value> {

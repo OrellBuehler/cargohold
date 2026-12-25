@@ -602,6 +602,16 @@ impl<'a> Writer<'a> {
     }
 }
 
+fn has_pushed_rows(data: &Document) -> bool {
+    data.iter().any(|(name, value)| {
+        name.starts_with("$push") || value.as_object().is_some_and(has_pushed_rows)
+    })
+}
+
+pub(crate) fn is_single_row_update(nodes: &[Node], data: &Document) -> bool {
+    is_main_row_only(nodes, data) && !has_pushed_rows(data)
+}
+
 pub(crate) fn is_main_row_only(nodes: &[Node], data: &Document) -> bool {
     let mut is_known = false;
     for (name, value) in data {

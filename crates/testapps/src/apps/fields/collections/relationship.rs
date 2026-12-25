@@ -114,32 +114,21 @@ pub fn relationship_fields() -> Collection {
         .versions(false)
 }
 
-fn relation_with_allow_create_to_false_default_value(args: DefaultValueArgs) -> Value {
-    args.req
-        .user
-        .as_ref()
-        .map_or(Value::Null, |user| user.id().into())
+fn relation_with_allow_create_to_false_default_value(args: DefaultValueArgs) -> Option<Value> {
+    Some(args.req.user.as_ref()?.id().into())
 }
 
-fn relation_with_allow_edit_to_false_default_value(args: DefaultValueArgs) -> Value {
-    args.req
-        .user
-        .as_ref()
-        .map_or(Value::Null, |user| user.id().into())
+fn relation_with_allow_edit_to_false_default_value(args: DefaultValueArgs) -> Option<Value> {
+    Some(args.req.user.as_ref()?.id().into())
 }
 
-fn relation_with_dynamic_default_default_value(args: DefaultValueArgs) -> Value {
-    args.req
-        .user
-        .as_ref()
-        .map_or(Value::Null, |user| user.id().into())
+fn relation_with_dynamic_default_default_value(args: DefaultValueArgs) -> Option<Value> {
+    Some(args.req.user.as_ref()?.id().into())
 }
 
-fn relation_has_many_with_dynamic_default_default_value(args: DefaultValueArgs) -> Value {
-    args.req.user.as_ref().map_or(
-        Value::Null,
-        |user| json!({ "relationTo": "users", "value": user.id() }),
-    )
+fn relation_has_many_with_dynamic_default_default_value(args: DefaultValueArgs) -> Option<Value> {
+    let user = args.req.user.as_ref()?;
+    Some(json!({ "relationTo": "users", "value": user.id() }))
 }
 
 fn relationship_drawer_with_filter_options_filter_options(args: FilterOptionsArgs) -> Access {

@@ -1,16 +1,12 @@
-use cargohold::{
-    AccessArgs,
-    js::{Js, Prop},
-};
+use cargohold::{Access, AccessArgs, Error, Result};
 
-pub fn admin_only(args: AccessArgs) -> bool {
-    if args.req.user.is_some() {
-        return args.req.user.is_some()
-            && args.req.user.prop("roles").list().is_some_and(|items| {
-                items
-                    .iter()
-                    .any(|individual_role| individual_role.is("admin"))
-            });
-    }
-    false
+// Not ported yet: src/access/adminOnly.ts:5
+//
+// ({ req: { user } }) => {
+//   if (user) return checkRole(['admin'], user)
+//
+//   return false
+// }
+pub fn admin_only(_: AccessArgs) -> Result<Access> {
+    Err(Error::not_implemented("src/access/adminOnly.ts:5"))
 }

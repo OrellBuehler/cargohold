@@ -1,8 +1,4 @@
-#![allow(
-    clippy::collapsible_if,
-    clippy::module_inception,
-    clippy::needless_bool
-)]
+#![allow(clippy::module_inception, clippy::needless_bool)]
 
 mod a11y;
 mod access_control;

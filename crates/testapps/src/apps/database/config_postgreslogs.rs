@@ -1,9 +1,7 @@
-use std::env;
-
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, CompoundIndex, Config, DbName,
     FieldAdmin, FieldHookArgs, Global, Labels, Localization, SyncFunction, TypescriptConfig, Value,
-    array, blocks, checkbox, collapsible, date, field, group, join, json, number, point, postgres,
+    array, blocks, checkbox, collapsible, date, field, group, join, json, number, point,
     relationship, rich_text, row, select, tab, tabs, text, unnamed_tab,
 };
 
@@ -626,7 +624,7 @@ fn virtual_relation_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db.logger, database/config.postgreslogs.ts:14
+// Not ported yet: db (postgresAdapter), database/config.postgreslogs.ts:21
 pub fn config(config: Config) -> Config {
     config
         .collection(row_id_storage())
@@ -674,9 +672,4 @@ pub fn config(config: Config) -> Config {
             "en",
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .db(postgres(
-            env::var("POSTGRES_URL")
-                .or_else(|_| env::var("DATABASE_URL"))
-                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
-        ))
 }

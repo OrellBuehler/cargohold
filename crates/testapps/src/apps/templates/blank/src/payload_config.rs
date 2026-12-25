@@ -15,7 +15,7 @@ pub fn config(config: Config) -> Config {
         .collection(media::media())
         .collection(folders::folders())
         .collection(tags::tags())
-        .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
+        .secret(env::var("PAYLOAD_SECRET").unwrap_or_else(|_| "".into()))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .localization(
             Localization::new(vec![LocaleConfig::new("en", "English")], "en").fallback(true),

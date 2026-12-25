@@ -1,9 +1,8 @@
 pub mod hooks;
 
 use cargohold::{
-    AdminAccessArgs, Auth, Collection, CollectionAdmin, FieldAdmin, join,
-    js::{Js, Prop},
-    json, select, text,
+    AdminAccessArgs, Auth, Collection, CollectionAdmin, Error, FieldAdmin, Result, join, json,
+    select, text,
 };
 
 use crate::apps::templates::ecommerce::src::{
@@ -13,14 +12,7 @@ use crate::apps::templates::ecommerce::src::{
 
 pub fn users() -> Collection {
     Collection::new("users")
-        .admin_access(|args: AdminAccessArgs| {
-            args.req.user.is_some()
-                && args.req.user.prop("roles").list().is_some_and(|items| {
-                    items
-                        .iter()
-                        .any(|individual_role| individual_role.is("admin"))
-                })
-        })
+        .admin_access(users_admin_access)
         .create_access(|_| true)
         .delete_access(admin_only::admin_only)
         .read_access(admin_or_self::admin_or_self)
@@ -69,4 +61,11 @@ pub fn users() -> Collection {
             ),
         )
         .versions(false)
+}
+
+// Not ported yet: src/collections/Users/index.ts:14
+//
+// ({ req: { user } }) => checkRole(['admin'], user)
+fn users_admin_access(_: AdminAccessArgs) -> Result<bool> {
+    Err(Error::not_implemented("src/collections/Users/index.ts:14"))
 }

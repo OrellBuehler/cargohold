@@ -134,161 +134,115 @@ fn blocks_field() -> Field {
 
 fn tabs_field() -> Field {
     tabs()
-        .tab(
-            tab("conditionalTab")
-                .label("Conditional Tab")
-                .description("This tab should only be visible when the conditional field is checked.")
-                .field(
-                    text("conditionalTabField")
-                        .label("Conditional Tab Field")
-                        .default_value("This field should only be visible when the conditional tab is visible."),
-                )
-                .field(
-                    checkbox("nestedConditionalTabVisible")
-                        .label("Toggle Nested Conditional Tab")
-                        .default_value(true)
-                        .admin(FieldAdmin::new().description(
-                            "When active, the nested conditional tab should be visible. When \
-        inactive, it should be hidden.",
-                        )),
-                )
-                .field(
-                    group("conditionalTabGroup")
-                        .field(text("conditionalTabGroupTitle"))
-                        .field(
-                            tabs().tab(
-                                tab("conditionalTab")
-                                    .label("Duplicate conditional tab")
-                                    .admin(FieldAdmin::new().condition(conditional_tab_condition)),
-                            ),
-                        ),
-                )
-                .field(
-                    tabs()
-                        .tab(
-                            unnamed_tab("Nested Unconditional Tab")
-                                .description("Description for a nested unconditional tab")
-                                .field(text("nestedUnconditionalTabInput")),
-                        )
-                        .tab(
-                            unnamed_tab("Nested Conditional Tab")
-                                .description("Here is a description for a nested conditional tab")
-                                .field(textarea("nestedConditionalTabInput").default_value(
-                                    "This field should only be visible when the nested conditional \
-        tab is visible.",
-                                ))
-                                .admin(FieldAdmin::new().condition(nested_conditional_tab_condition)),
-                        ),
-                )
-                .admin(FieldAdmin::new().condition(tabs_fields_conditional_tab_condition)),
-        )
-        .tab(
-            unnamed_tab("Tab with Array")
-                .description("This tab has an array.")
-                .field(
-                    ui("demoUIField")
-                        .label("Demo UI Field")
-                        .admin(FieldAdmin::new().components(FieldComponents {
-                            field: Some("/collections/Tabs/UIField.js#UIField".into()),
-                            ..FieldComponents::default()
-                        })),
-                )
-                .field(
-                    array("array")
-                        .labels(Labels::new("Item", "Items"))
-                        .required()
-                        .field(text("text").required()),
-                ),
-        )
-        .tab(
-            unnamed_tab("Tab with Blocks")
-                .description("Blocks are rendered here to ensure they populate and render correctly.")
-                .field(blocks_field()),
-        )
-        .tab(
-            unnamed_tab("Tab with Group")
-                .description("This tab has a group, which should not render its top border or margin.")
-                .field(
-                    group("group")
-                        .label("Group")
-                        .field(number("number").required()),
-                ),
-        )
-        .tab(
-            unnamed_tab("Tab with Row")
-                .description("This tab has a row field.")
-                .field(
-                    row()
-                        .field(
-                            text("textInRow")
-                                .required()
-                                .admin(FieldAdmin::new().width("50%")),
-                        )
-                        .field(
-                            number("numberInRow")
-                                .required()
-                                .admin(FieldAdmin::new().width("50%")),
-                        ),
-                )
-                .field(json("json")),
-        )
-        .tab(
-            tab("tab")
-                .label("Tab with Name")
-                .interface_name("TabWithName")
-                .description("This tab has a name, which should namespace the contained fields.")
-                .field(
-                    array("array")
-                        .labels(Labels::new("Item", "Items"))
-                        .required()
-                        .field(text("text").required()),
-                )
-                .field(text("text"))
-                .field(text("defaultValue").default_value("default text inside of a named tab"))
-                .field(row().field(array("arrayInRow").field(text("textInArrayInRow")))),
-        )
-        .tab(
-            tab("namedTabWithDefaultValue")
-                .description("This tab has a name, which should namespace the contained fields.")
-                .field(text("defaultValue").default_value("default text inside of a named tab")),
-        )
-        .tab(
-            tab("localizedTab")
-                .label(Label::languages([
-                    ("en", "Localized Tab en"),
-                    ("es", "Localized Tab es"),
-                ]))
-                .localized()
-                .description("This tab is localized and requires a name")
-                .field(text("text")),
-        )
-        .tab(
-            tab("accessControlTab")
-                .read_access(|_| false)
-                .description("This tab is cannot be read")
-                .field(text("text")),
-        )
-        .tab(
-            tab("hooksTab")
-                .label("Hooks Tab")
-                .before_validate(hooks_tab_before_validate)
-                .before_change(hooks_tab_before_change)
-                .after_change(hooks_tab_after_change)
-                .after_read(hooks_tab_after_read)
-                .description("This tab has hooks")
-                .field(checkbox("beforeValidate"))
-                .field(checkbox("beforeChange"))
-                .field(checkbox("afterChange"))
-                .field(checkbox("afterRead")),
-        )
-        .tab(
-            tab("camelCaseTab").field(
-                array("array")
-                    .field(text("text").localized())
-                    .field(array("array").field(text("text"))),
-            ),
-        )
-        .into()
+.tab(tab("conditionalTab")
+.label("Conditional Tab")
+.description("This tab should only be visible when the conditional field is checked.")
+.field(text("conditionalTabField")
+.label("Conditional Tab Field")
+.default_value("This field should only be visible when the conditional tab is visible."))
+.field(checkbox("nestedConditionalTabVisible")
+.label("Toggle Nested Conditional Tab")
+.default_value(true)
+.admin(FieldAdmin::new()
+.description("When active, the nested conditional tab should be visible. When \
+        inactive, it should be hidden.")))
+.field(group("conditionalTabGroup")
+.field(text("conditionalTabGroupTitle"))
+.field(tabs()
+.tab(tab("conditionalTab")
+.label("Duplicate conditional tab")
+.admin(FieldAdmin::new()
+.condition(conditional_tab_condition)))))
+.field(tabs()
+.tab(unnamed_tab("Nested Unconditional Tab")
+.description("Description for a nested unconditional tab")
+.field(text("nestedUnconditionalTabInput")))
+.tab(unnamed_tab("Nested Conditional Tab")
+.description("Here is a description for a nested conditional tab")
+.field(textarea("nestedConditionalTabInput")
+.default_value("This field should only be visible when the nested conditional \
+        tab is visible."))
+.admin(FieldAdmin::new()
+.condition(nested_conditional_tab_condition))))
+.admin(FieldAdmin::new()
+.condition(tabs_fields_conditional_tab_condition)))
+.tab(unnamed_tab("Tab with Array")
+.description("This tab has an array.")
+.field(ui("demoUIField")
+.label("Demo UI Field")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some("/collections/Tabs/UIField.js#UIField".into()), ..FieldComponents::default() })))
+.field(array("array")
+.labels(Labels::new("Item", "Items"))
+.required()
+.field(text("text")
+.required())))
+.tab(unnamed_tab("Tab with Blocks")
+.description("Blocks are rendered here to ensure they populate and render correctly.")
+.field(blocks_field()))
+.tab(unnamed_tab("Tab with Group")
+.description("This tab has a group, which should not render its top border or margin.")
+.field(group("group")
+.label("Group")
+.field(number("number")
+.required())))
+.tab(unnamed_tab("Tab with Row")
+.description("This tab has a row field.")
+.field(row()
+.field(text("textInRow")
+.required()
+.admin(FieldAdmin::new()
+.width("50%")))
+.field(number("numberInRow")
+.required()
+.admin(FieldAdmin::new()
+.width("50%"))))
+.field(json("json")))
+.tab(tab("tab")
+.label("Tab with Name")
+.interface_name("TabWithName")
+.description("This tab has a name, which should namespace the contained fields.")
+.field(array("array")
+.labels(Labels::new("Item", "Items"))
+.required()
+.field(text("text")
+.required()))
+.field(text("text"))
+.field(text("defaultValue")
+.default_value("default text inside of a named tab"))
+.field(row()
+.field(array("arrayInRow")
+.field(text("textInArrayInRow")))))
+.tab(tab("namedTabWithDefaultValue")
+.description("This tab has a name, which should namespace the contained fields.")
+.field(text("defaultValue")
+.default_value("default text inside of a named tab")))
+.tab(tab("localizedTab")
+.label(Label::languages([("en", "Localized Tab en"), ("es", "Localized Tab es")]))
+.localized()
+.description("This tab is localized and requires a name")
+.field(text("text")))
+.tab(tab("accessControlTab")
+.read_access(|_| false)
+.description("This tab is cannot be read")
+.field(text("text")))
+.tab(tab("hooksTab")
+.label("Hooks Tab")
+.before_validate(hooks_tab_before_validate)
+.before_change(hooks_tab_before_change)
+.after_change(hooks_tab_after_change)
+.after_read(hooks_tab_after_read)
+.description("This tab has hooks")
+.field(checkbox("beforeValidate"))
+.field(checkbox("beforeChange"))
+.field(checkbox("afterChange"))
+.field(checkbox("afterRead")))
+.tab(tab("camelCaseTab")
+.field(array("array")
+.field(text("text")
+.localized())
+.field(array("array")
+.field(text("text"))))).into()
 }
 
 pub fn tabs_fields() -> Collection {

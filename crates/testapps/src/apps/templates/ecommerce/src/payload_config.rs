@@ -60,6 +60,6 @@ pub fn config(config: Config) -> Config {
         .cors(["http://localhost:3000"])
         .global(header::header())
         .global(footer::footer())
-        .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
+        .secret(env::var("PAYLOAD_SECRET").unwrap_or_else(|_| "".into()))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

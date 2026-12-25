@@ -10,21 +10,22 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1084 of 1377 |
-| Others that are written by hand | 139 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1069 of 1232 |
+| Functions | 1081 of 1377 |
+| Others that are written by hand | 140 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1067 of 1232 |
 
 ## Left to do
 
 - 2 times: has an unknown form
-- 174 times: has no counterpart yet
+- 176 times: has no counterpart yet
 - 57 times: is not ported
-- 154 times: needs to be written by hand
+- 156 times: needs to be written by hand
 
 ### a11y/collections/posts
 
 - `body: editor (lexicalEditor)` has no counterpart yet, `a11y/collections/Posts/index.ts:281`
 - `content: editor (lexicalEditor)` has no counterpart yet, `a11y/collections/Posts/index.ts:200`
+- `posts_url` needs to be written by hand because it uses `process`, `a11y/collections/Posts/index.ts:21`
 
 ### a11y/config
 
@@ -54,7 +55,7 @@ Written by `cargohold-port`, do not edit.
 
 ### access_control/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `access-control/config.postgreslogs.ts:14`
+- `db (postgresAdapter)` has no counterpart yet, `access-control/config.postgreslogs.ts:21`
 
 ### admin/collections/format_doc_url
 
@@ -140,7 +141,7 @@ Written by `cargohold-port`, do not edit.
 
 ### database/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `database/config.postgreslogs.ts:14`
+- `db (postgresAdapter)` has no counterpart yet, `database/config.postgreslogs.ts:21`
 
 ### database/get_config
 
@@ -148,6 +149,14 @@ Written by `cargohold-port`, do not edit.
 - `posts_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `database/getConfig.ts:549`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `database/getConfig.ts:46`
 - `select_db_name` needs to be written by hand because it takes `Option<String>`, `database/getConfig.ts:812`
+
+### database/migrate_to_blocks_as_json/config
+
+- `db (postgresAdapter)` has no counterpart yet, `database/migrate-to-blocks-as-json/config.ts:27`
+
+### database/migrate_to_blocks_as_json/generated_after_migration_config
+
+- `db (postgresAdapter)` has no counterpart yet, `database/migrate-to-blocks-as-json/GENERATED_after_migration.config.ts:21`
 
 ### database/row_id_migration/config
 
@@ -211,6 +220,10 @@ Written by `cargohold-port`, do not edit.
 
 - `upload.transformers` has no counterpart yet, `file-versioning/config.ts:59`
 
+### form_state/collections/autosave
+
+- `blocks_before_change` needs to be written by hand because it calls `value.filter`, `form-state/collections/Autosave/index.tsx:66`
+
 ### form_state/collections/autosave_reorder_corruption
 
 - `content: editor (lexicalEditor)` has no counterpart yet, `form-state/collections/AutosaveReorderCorruption/index.ts:26`
@@ -228,10 +241,6 @@ Written by `cargohold-port`, do not edit.
 
 - `editor (lexicalEditor)` has no counterpart yet, `group-by/config.ts:34`
 - `upload.transformers` has no counterpart yet, `group-by/config.ts:39`
-
-### helpers/shared/auto_dedupe_blocks_plugin
-
-- `plugin` needs to be written by hand because it takes `Config`, `__helpers/shared/autoDedupeBlocksPlugin/index.ts:6`
 
 ### hmr/config
 
@@ -253,8 +262,7 @@ Written by `cargohold-port`, do not edit.
 
 ### joins/config
 
-- `db.extensions` has no counterpart yet, `joins/config.ts:98`
-- `db.query` has no counterpart yet, `joins/config.ts:103`
+- `db (postgresAdapter)` has no counterpart yet, `joins/config.ts:94`
 
 ### lexical/collections/array
 
@@ -550,6 +558,10 @@ Written by `cargohold-port`, do not edit.
 - `collection_tenant_update_and_delete_access` needs to be written by hand because it calls `getUserTenantIDs`, `plugin-multi-tenant/collections/MenuItems.ts:46`
 - `content: editor (lexicalEditor)` has no counterpart yet, `plugin-multi-tenant/collections/MenuItems.ts:99`
 
+### plugin_multi_tenant/collections/tenants
+
+- `tenant_access` needs to be written by hand because it calls `(`, `plugin-multi-tenant/collections/Tenants.ts:5`
+
 ### plugin_multi_tenant/config
 
 - `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
@@ -565,7 +577,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_nested_docs/collections/populate_full_title
 
-- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which calls `breadcrumbs.reduce`, `plugin-nested-docs/collections/populateFullTitle.ts:16`
+- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, `plugin-nested-docs/collections/populateFullTitle.ts:16`
 
 ### plugin_nested_docs/config
 
@@ -623,7 +635,7 @@ Written by `cargohold-port`, do not edit.
 
 ### queues/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `queues/config.postgreslogs.ts:14`
+- `db (postgresAdapter)` has no counterpart yet, `queues/config.postgreslogs.ts:21`
 - `editor (lexicalEditor)` has no counterpart yet, `queues/config.postgreslogs.ts:19`
 - `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
 - `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
@@ -803,7 +815,7 @@ Written by `cargohold-port`, do not edit.
 
 ### select/config_postgreslogs
 
-- `db.logger` has no counterpart yet, `select/config.postgreslogs.ts:14`
+- `db (postgresAdapter)` has no counterpart yet, `select/config.postgreslogs.ts:21`
 - `editor (lexicalEditor)` has no counterpart yet, `select/config.postgreslogs.ts:19`
 
 ### server_url/config
@@ -980,6 +992,10 @@ Written by `cargohold-port`, do not edit.
 - `hide_file_input_on_create_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `uploads/config.ts:918`
 - `upload.transformers` has no counterpart yet, `uploads/config.ts:1273`
 
+### uuid_v7/config
+
+- `db (postgresAdapter)` has no counterpart yet, `uuid-v7/config.ts:18`
+
 ### v4/base_config
 
 - `abstract: editor (lexicalEditor)` has no counterpart yet, `v4/collections/Talks/index.ts:108`
@@ -1009,9 +1025,9 @@ Written by `cargohold-port`, do not edit.
 
 ### versions/collections/drafts
 
-- `draft_posts_after_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:78`
-- `draft_posts_before_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:75`
-- `draft_posts_before_validate` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/collections/Drafts.ts:71`
+- `draft_posts_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:78`
+- `draft_posts_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:75`
+- `draft_posts_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:71`
 - `draft_posts_update_access` needs to be written by hand because it calls `constraints.push`, `versions/collections/Drafts.ts:40`
 - `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:103`
 - `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/collections/Drafts.ts:97`
@@ -1031,59 +1047,9 @@ Written by `cargohold-port`, do not edit.
 
 ### versions/globals/simple_draft
 
-- `simple_draft_global_after_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:20`
-- `simple_draft_global_before_change` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:17`
-- `simple_draft_global_before_validate` needs to be written by hand because it calls `recordDraftHook`, which calls `validationCallsByToken.get`, `versions/globals/SimpleDraft.ts:14`
+- `simple_draft_global_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:20`
+- `simple_draft_global_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:17`
+- `simple_draft_global_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:14`
 - `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:41`
 - `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:35`
 - `title_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:29`
-
-## Packages
-
-| Package | What to do | Used in |
-| --- | --- | --- |
-| `@aws-sdk/client-s3` | look for a crate, or write the part you need | `plugin-cloud-storage/utils.ts` |
-| `@modelcontextprotocol/server` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |
-| `@opennextjs/cloudflare` | look for a crate, or write the part you need | `storage-r2/config.ts` |
-| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `access-control/config.postgreslogs.ts`, `database/config.postgreslogs.ts`, `databaseAdapter.js`, 3 other files |
-| `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `queues/config.crashWorker.ts` |
-| `@payloadcms/email-nodemailer` | use Cargohold's own adapter | `email-nodemailer/config.ts`, `email/config.ts` |
-| `@payloadcms/email-resend` | use Cargohold's own adapter | `email-resend/config.ts` |
-| `@payloadcms/graphql` | use Cargohold's version | `custom-graphql/config.ts`, `graphql/config.ts` |
-| `@payloadcms/payload-cloud` | use Cargohold's version | `payload-cloud/config.ts` |
-| `@payloadcms/plugin-cloud-storage` | use Cargohold's version of the plugin | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `upload-dynamic/config.ts`, `versions/config.ts` |
-| `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `plugin-ecommerce/config.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `plugin-form-builder/config.ts` |
-| `@payloadcms/plugin-import-export` | use Cargohold's version of the plugin | `plugin-import-export/config.ts` |
-| `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `buildConfigWithDefaults.ts`, `plugin-mcp/config.ts` |
-| `@payloadcms/plugin-multi-tenant` | use Cargohold's version of the plugin | `plugin-multi-tenant/collections/MenuItems.ts`, `plugin-multi-tenant/config.base.ts` |
-| `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `plugin-nested-docs/collections/Categories.ts`, `plugin-nested-docs/config.ts` |
-| `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `plugin-redirects/config.ts` |
-| `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `plugin-search/config.ts`, `storage-s3/searchBeforeS3.config.ts` |
-| `@payloadcms/plugin-sentry` | use Cargohold's version of the plugin | `plugin-sentry/config.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
-| `@payloadcms/plugin-stripe` | use Cargohold's version of the plugin | `plugin-stripe/config.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
-| `@payloadcms/storage-azure` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
-| `@payloadcms/storage-gcs` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
-| `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
-| `@payloadcms/storage-s3` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
-| `@payloadcms/storage-vercel-blob` | use Cargohold's own adapter | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
-| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
-| `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
-| `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |
-| `@sentry/nextjs` | look for a crate, or write the part you need | `plugin-sentry/config.ts` |
-| `dequal` | look for a crate, or write the part you need | `__helpers/shared/autoDedupeBlocksPlugin/index.ts` |
-| `dotenv` | look for a crate, or write the part you need | `payload-cloud/config.ts`, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, 16 other files |
-| `drizzle-orm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/snapshot.ts`, `database/row-id-migration/config.ts` |
-| `http-status` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/sdk/endpoint.ts` |
-| `node:crypto` | part of Node, use Rust's standard library | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
-| `node:fs` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/removeFiles.ts`, `dbAdapters.ts`, 8 other files |
-| `node:os` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts` |
-| `node:path` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |
-| `node:url` | part of Node, use Rust's standard library | `_community/config.ts`, `a11y/config.ts`, `access-control/getConfig.ts`, 171 other files |
-| `nodemailer` | look for a crate, or write the part you need | `email-nodemailer/config.ts` |
-| `qs-esm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/clearAndSeed/reInitializeDB.ts`, `field-error-states/collections/PrevValue/index.ts` |
-| `sharp` | look for a crate, or write the part you need | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 6 other files |
-| `uuid` | look for a crate, or write the part you need | `auth/seed.ts` |
-| `zod` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |

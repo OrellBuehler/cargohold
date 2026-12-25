@@ -1,6 +1,6 @@
 use cargohold::{
-    Autosave, Block, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, Drafts, Field,
-    FieldAdmin, FieldComponents, FieldHookArgs, Value, blocks, checkbox,
+    Autosave, Block, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, Drafts, Error,
+    Field, FieldAdmin, FieldComponents, FieldHookArgs, FieldHookOutput, Result, blocks, checkbox,
     js::{Js, Prop},
     radio, select, slug, text, ui,
 };
@@ -76,24 +76,24 @@ fn content() -> Field {
 fn blocks_field() -> Field {
     blocks("blocks")
         .block(text_block())
-        .before_change(|args: FieldHookArgs| {
-            if args.value.is_array() {
-                args.value.list().map(|items| {
-                    items
-                        .iter()
-                        .filter(|block| !block.prop("text").is("Remove on server"))
-                        .cloned()
-                        .collect::<Value>()
-                })
-            } else {
-                args.value
-            }
-        })
+        .before_change(blocks_before_change)
         .into()
 }
 
 fn text_block() -> Block {
     Block::new("text").field(text("text"))
+}
+
+// Not ported yet: form-state/collections/Autosave/index.tsx:66
+//
+// ({ value }) =>
+// Array.isArray(value)
+//   ? value.filter((block) => block.text !== 'Remove on server')
+//   : value
+fn blocks_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
+    Err(Error::not_implemented(
+        "form-state/collections/Autosave/index.tsx:66",
+    ))
 }
 
 fn non_dirty_field_updater() -> Field {

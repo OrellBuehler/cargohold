@@ -1,10 +1,13 @@
+use std::sync::Arc;
+
 use cargohold_contracts::{
-    Error, Operator, Result, Value, js_date_string, js_number_to_string, json,
+    Error, Field, Operator, Result, Value, js_date_string, js_number_to_string, json,
 };
 use cargohold_fields::{js::to_number, parse_date};
 use http::StatusCode;
 
 use crate::{
+    handler::{Comparison, Operand as Handled, OperatorHandler, handle, is_handled},
     layout::Stored,
     read::{convert, output},
     schema::ColumnKind,
@@ -15,6 +18,7 @@ use crate::{
 pub(crate) enum Target {
     Column {
         column: Sql,
+        field: Option<Arc<Field>>,
         kind: ColumnKind,
         stored: Stored,
         has_many: bool,
@@ -159,6 +163,21 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
     text.map_or(Operand::Never, Operand::Text)
 }
 
+fn single(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
+    let is_number = matches!(
+        kind,
+        ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial
+    );
+    let is_word = is_number
+        && !matches!(stored, Stored::Related(_))
+        && value.is_string()
+        && to_number(value).is_nan();
+    if is_word {
+        return Operand::Null;
+    }
+    operand(kind, stored, value)
+}
+
 pub(crate) fn is_comparable(target: &Target, operator: Operator, value: &Value) -> bool {
     if operator == Operator::In {
         return list(value).is_some();
@@ -169,22 +188,30 @@ pub(crate) fn is_comparable(target: &Target, operator: Operator, value: &Value) 
             stored,
             json_path,
             ..
-        } => !json_path.is_empty() || !matches!(operand(kind, stored, value), Operand::Null),
+        } => !json_path.is_empty() || !matches!(single(kind, stored, value), Operand::Null),
         Target::Related(_) | Target::RelationTo(_) => {
             !value.is_null() && value.as_str() != Some("null")
         }
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Rules<'a> {
+    pub handlers: &'a [OperatorHandler],
+    pub locale: Option<&'a str>,
+    pub path: &'a str,
+}
+
 pub(crate) fn compare(
     target: &Target,
     operator: Operator,
     value: &Value,
-    path: &str,
+    rules: Rules<'_>,
 ) -> Result<Option<Sql>> {
     match target {
         Target::Column {
             column,
+            field,
             kind,
             stored,
             has_many,
@@ -195,9 +222,12 @@ pub(crate) fn compare(
             }
             let column = Column {
                 column,
+                field: field.as_deref(),
                 kind,
+                original_operator: operator,
                 stored,
                 has_many: *has_many,
+                rules,
             };
             column.condition(operator, value)
         }
@@ -208,7 +238,7 @@ pub(crate) fn compare(
                     let column = columns
                         .iter()
                         .find(|(name, ..)| slug.as_str() == Some(name))
-                        .ok_or_else(|| Error::query([path]))?;
+                        .ok_or_else(|| Error::query([rules.path]))?;
                     Ok(suffixed(&column.1, " is not null"))
                 });
                 let conditions = conditions.collect::<Result<Vec<_>>>()?;
@@ -301,12 +331,20 @@ fn related(
 
 struct Column<'a> {
     column: &'a Sql,
+    field: Option<&'a Field>,
     kind: &'a ColumnKind,
+    original_operator: Operator,
     stored: &'a Stored,
     has_many: bool,
+    rules: Rules<'a>,
 }
 
 impl Column<'_> {
+    fn is_handled(&self, operator: Operator) -> bool {
+        let field = self.field.filter(|_| !self.rules.handlers.is_empty());
+        field.is_some_and(|field| is_handled(self.rules.handlers, operator, field))
+    }
+
     fn text(&self) -> Sql {
         if matches!(self.kind, ColumnKind::Varchar | ColumnKind::Text) {
             self.column.clone()
@@ -315,9 +353,44 @@ impl Column<'_> {
         }
     }
 
-    fn matching(&self, value: &Value) -> Sql {
+    fn matching(&self, operator: Operator, value: &Value) -> Sql {
         let text = value_text(value).unwrap_or_else(|| "null".into());
-        sql(&[" ilike "], &self.text(), format!("%{text}%"))
+        self.compared(operator, format!("%{text}%").into())
+    }
+
+    fn compared(&self, operator: Operator, value: Value) -> Sql {
+        let (symbol, end) = match operator {
+            Operator::NotEquals => (" <> ", ""),
+            Operator::In => (" = any(", ")"),
+            Operator::NotIn => (" <> all(", ")"),
+            Operator::Contains | Operator::Like => (" ilike ", ""),
+            Operator::NotLike => (" not ilike ", ""),
+            operator => (comparison(operator).unwrap_or(" = "), ""),
+        };
+        let mut column = if symbol.contains("like") {
+            self.text()
+        } else {
+            self.column.clone()
+        };
+        let mut value = Handled::Value(value);
+        if let Some(field) = self.field {
+            let mut comparison = Comparison {
+                column,
+                value,
+                field,
+                kind: self.kind,
+                locale: self.rules.locale,
+                operator,
+                original_operator: self.original_operator,
+                path: self.rules.path,
+            };
+            if let Some(replaced) = handle(self.rules.handlers, &mut comparison) {
+                return replaced;
+            }
+            (column, value) = (comparison.column, comparison.value);
+        }
+        column.push(symbol).append(value.sql()).push(end);
+        column
     }
 
     fn condition(&self, operator: Operator, value: &Value) -> Result<Option<Sql>> {
@@ -336,12 +409,16 @@ impl Column<'_> {
         {
             return Ok(Some(condition));
         }
-        let is_shape = matches!(
-            operator,
-            Operator::Within | Operator::Intersects | Operator::Exists
-        );
-        if self.kind == &ColumnKind::Geometry && !is_shape && !value.is_null() {
-            return Ok(None);
+        let is_shape = matches!(operator, Operator::Within | Operator::Intersects);
+        if self.kind == &ColumnKind::Geometry {
+            match operator {
+                Operator::Exists | Operator::Within | Operator::Intersects => {}
+                Operator::Like => return Ok(Some("false".into())),
+                _ if value.is_null() => {}
+                _ => return Ok(None),
+            }
+        } else if is_shape {
+            return Err(Error::query([format!("{}.{operator}", self.rules.path)]));
         }
         Ok(Some(match operator {
             Operator::Exists if is_true(value) => is_not_null(),
@@ -352,17 +429,20 @@ impl Column<'_> {
             Operator::NotEquals if is_related && value.is_array() => {
                 return self.condition(Operator::NotIn, value);
             }
-            Operator::Equals => match operand(value) {
+            Operator::Equals => match single(self.kind, stored, value) {
                 Operand::Null => is_null(),
-                Operand::Text(text) => sql(&[" = "], column, text),
+                Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Never => "false".into(),
             },
-            Operator::NotEquals => match operand(value) {
+            Operator::NotEquals => match single(self.kind, stored, value) {
                 Operand::Null => is_not_null(),
+                Operand::Never if self.kind == &ColumnKind::Timestamp => is_null(),
                 Operand::Text(text) => {
                     let mut condition = Sql::from("(");
                     condition.append(is_null()).push(" or ");
-                    condition.append(sql(&[" <> ", ")"], column, text));
+                    condition
+                        .append(self.compared(operator, text.into()))
+                        .push(")");
                     condition
                 }
                 Operand::Never => "true".into(),
@@ -376,7 +456,7 @@ impl Column<'_> {
                 for value in &values {
                     match operand(value) {
                         Operand::Null => has_null = true,
-                        Operand::Text(text) => items.push(Some(text)),
+                        Operand::Text(text) => items.push(Value::from(text)),
                         Operand::Never => {}
                     }
                 }
@@ -389,14 +469,13 @@ impl Column<'_> {
                             "true".into()
                         }));
                     }
-                    let items = array_literal(items);
-                    conditions.push(sql(&[" <> all(", ")"], column, items));
+                    conditions.push(self.compared(operator, items.into()));
                     if is_related && !has_null {
                         conditions.push(is_null());
                     }
                 } else {
-                    if !items.is_empty() {
-                        conditions.push(sql(&[" = any(", ")"], column, array_literal(items)));
+                    if !items.is_empty() || self.is_handled(Operator::In) {
+                        conditions.push(self.compared(Operator::In, items.into()));
                     }
                     if has_null {
                         conditions.push(is_null());
@@ -408,22 +487,20 @@ impl Column<'_> {
             | Operator::GreaterThanEqual
             | Operator::LessThan
             | Operator::LessThanEqual => match operand(value) {
-                Operand::Text(text) => {
-                    let symbol = comparison(operator).unwrap_or(" = ");
-                    sql(&[symbol], column, text)
-                }
+                Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Null | Operand::Never => "false".into(),
             },
             Operator::Like if is_exact => return self.condition(Operator::Equals, value),
             Operator::NotLike if is_exact => return self.condition(Operator::NotEquals, value),
             Operator::Like => {
                 let text = value_text(value).unwrap_or_else(|| "null".into());
-                let words = text.split(' ').map(|word| self.matching(&word.into()));
+                let words = text.split(' ');
+                let words = words.map(|word| self.matching(operator, &word.into()));
                 joined(" and ", words.collect()).unwrap_or_else(|| "true".into())
             }
             Operator::NotLike => {
                 let text = value_text(value).unwrap_or_else(|| "null".into());
-                sql(&[" not ilike "], &self.text(), text)
+                self.compared(operator, text.into())
             }
             Operator::Contains if is_related || self.has_many && **stored == Stored::Choice => {
                 let operator = if value.is_array() {
@@ -435,10 +512,10 @@ impl Column<'_> {
             }
             Operator::Contains => match value {
                 Value::Array(values) if self.has_many => {
-                    let conditions = values.iter().map(|value| self.matching(value));
+                    let conditions = values.iter().map(|value| self.matching(operator, value));
                     joined(" or ", conditions.collect()).unwrap_or_else(|| "false".into())
                 }
-                value => self.matching(value),
+                value => self.matching(operator, value),
             },
             Operator::Within | Operator::Intersects => {
                 let mut condition = Sql::from(if operator == Operator::Within {
@@ -588,7 +665,10 @@ pub(crate) fn near(column: &Sql, value: &Value) -> Option<(Sql, Sql)> {
         _ => return None,
     };
     let number = |index: usize| values.get(index).copied().filter(|value| !value.is_nan());
-    let (longitude, latitude) = (number(0)?, number(1)?);
+    let (Some(longitude), Some(latitude)) = (number(0), number(1)) else {
+        let has_distance = number(2).or(number(3)).is_some();
+        return has_distance.then(|| ("false".into(), column.clone()));
+    };
     let point = || {
         let mut sql = Sql::from("ST_SetSRID(ST_MakePoint(");
         sql.bind(Some(js_number_to_string(longitude))).push(", ");
