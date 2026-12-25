@@ -1,6 +1,9 @@
-use cargohold_app::sanitize;
+use std::sync::Arc;
+
+use cargohold_app::{generate_types, sanitize};
 use cargohold_contracts::{
-    Collection, Config, FieldKind, IdType, Memory, Plugin, Relation, SanitizedConfig, join, number,
+    Collection, Config, Document, DocumentExt, FieldKind, IdType, Memory, Plugin, PostProcessArgs,
+    Relation, SanitizedConfig, SyncFunction, TypescriptConfig, document, join, number,
     relationship, text,
 };
 
@@ -81,4 +84,51 @@ fn a_join_takes_over_its_target() {
     assert_eq!(names(&config, "posts")[0], "_posts_posts_order");
     let target = join.target_field.as_ref().unwrap();
     assert!(target.index && target.relation_to() == Some(&Relation::One("authors".into())));
+}
+
+fn options<'a>(config: &'a mut Config, slug: &str) -> &'a mut Document {
+    let mut plugins = config.plugins.iter_mut();
+    let plugin = plugins.find(|plugin| plugin.slug.as_deref() == Some(slug));
+    &mut plugin.unwrap().options
+}
+
+#[test]
+fn a_plugin_changes_the_options_of_another() {
+    let reader = Plugin::new(|mut config: Config| {
+        let slug = options(&mut config, "reader").text("collection").unwrap();
+        let slug = slug.to_owned();
+        config.collection(Collection::new(slug))
+    });
+    let writer = Plugin::new(|mut config: Config| {
+        options(&mut config, "reader").insert("collection".into(), "written".into());
+        config
+    });
+    let config = finish(
+        Config::new("secret", Memory)
+            .plugin(
+                reader
+                    .slug("reader")
+                    .order(10)
+                    .options(document! { "collection": "given" }),
+            )
+            .plugin(writer.slug("writer").order(1)),
+    );
+    assert_eq!(config.collections[0].slug, "written");
+}
+
+#[test]
+fn types_go_through_the_functions_of_the_app() {
+    let prepend = |line: &'static str| {
+        SyncFunction::new(move |args: PostProcessArgs| format!("{line}\n{}", args.compiled_types))
+    };
+    let typescript = TypescriptConfig::new()
+        .post_process(vec![prepend("type First = 1"), prepend("type Second = 2")]);
+    let config = finish(
+        Config::new("secret", Memory)
+            .collection(Collection::new("users").auth(true))
+            .typescript(typescript),
+    );
+    let types = generate_types(&Arc::new(config), IdType::Number).unwrap();
+    assert!(types.starts_with("type Second = 2\ntype First = 1\n"));
+    assert!(types.contains("export interface Config"));
 }

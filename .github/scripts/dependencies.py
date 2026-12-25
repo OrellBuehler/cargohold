@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 LIST = Path(".github/unsafe-dependencies.txt")
+REVIEWED_BY_CARGOHOLD = Path(".github/reviewed-by-cargohold.txt")
 TARGETS = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin"]
 SKIPPED = {"tests", "benches", "examples"}
 IGNORED = re.compile(
@@ -84,7 +85,8 @@ def main():
     packages = {package["id"]: package for target in TARGETS for package in shipped(target, built)}
     found = {package["name"] for package in packages.values() if package_has_unsafe(package)}
     reviewed = read_list(LIST.read_text() if LIST.exists() else "")
-    new = sorted(found - reviewed.keys())
+    shared = read_list(REVIEWED_BY_CARGOHOLD.read_text()) if REVIEWED_BY_CARGOHOLD.exists() else {}
+    new = sorted(found - reviewed.keys() - shared.keys())
     gone = sorted(reviewed.keys() - found)
     no_reason = sorted(name for name, reason in reviewed.items() if not reason)
 

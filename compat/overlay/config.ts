@@ -105,6 +105,80 @@ try {
   snapshots.schemaError = String(error)
 }
 
+process.chdir(path.resolve(import.meta.dirname, '../..'))
+const { initI18n } = await import('../../packages/translations/src/exports/index.ts')
+const { getCollectionInputSchema, getGlobalInputSchema } =
+  await import('../../packages/payload/src/utilities/entityInputSchema/getEntityInputSchema.ts')
+const { generateTypes } = await import('../../packages/payload/src/cli/commands/generateTypes.ts')
+
+const editors: unknown[] = []
+let depth = 0
+const watched = new Set<any>()
+
+const watchEditor = (editor: any) => {
+  if (watched.has(editor) || typeof editor.jsonSchema !== 'function') {
+    return
+  }
+  watched.add(editor)
+  const { jsonSchema } = editor
+  editor.jsonSchema = (args: any) => {
+    const before = new Map([...args.interfaceNameDefinitions].map(([key, one]) => [key, JSON.stringify(one)]))
+    depth += 1
+    const schema = jsonSchema(args)
+    depth -= 1
+    if (depth) {
+      return schema
+    }
+    const definitions = [...args.interfaceNameDefinitions].filter(
+      ([key, one]) => before.get(key) !== JSON.stringify(one),
+    )
+    editors.push({
+      definitions,
+      field: args.field.name,
+      schema,
+      types: [...args.typeStringDefinitions],
+    })
+    return schema
+  }
+}
+
+const visit = (value: any, seen: Set<unknown>) => {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return
+  }
+  seen.add(value)
+  if (value.type === 'richText' && value.editor) {
+    watchEditor(value.editor)
+  }
+  Object.values(value).forEach((one) => visit(one, seen))
+}
+
+const types = async () => {
+  const seen = new Set<unknown>()
+  ;[config.blocks, config.collections, config.globals, config.jobs, config.admin.dashboard].forEach((one) =>
+    visit(one, seen),
+  )
+  const { types: text } = await generateTypes(config, { log: false, returnString: true })
+  const { collections, db, globals } = config
+  const configs = collections.map((config: any) => [config.slug, { config }])
+  const req: any = {
+    i18n: await initI18n({ config: config.i18n, context: 'api', language: 'en' }),
+    payload: { collections: Object.fromEntries(configs), config, db },
+  }
+  const purposes = ['discovery', 'validation'] as const
+  const inputs = [
+    ...collections.map(({ slug }: any) =>
+      purposes.map((schemaPurpose) => getCollectionInputSchema({ collectionSlug: slug, req, schemaPurpose })),
+    ),
+    ...globals.map(({ slug }: any) =>
+      purposes.map((schemaPurpose) => getGlobalInputSchema({ globalSlug: slug, req, schemaPurpose })),
+    ),
+  ]
+  return { editors, inputs, text }
+}
+
+const generated = await types().catch((error: Error) => ({ error: error.message }))
+
 await mkdir(path.dirname(outputFile), { recursive: true })
-await writeFile(outputFile, JSON.stringify(snapshots))
+await writeFile(outputFile, JSON.stringify({ ...snapshots, types: generated }))
 process.exit(0)
