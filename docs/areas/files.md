@@ -55,7 +55,10 @@ What it does differently from Payload:
 ## Watch out
 
 - This area owns the official `plugin-cloud-storage`, because the storage packages are built on it.
-- `image`, `image-webp`, `fast_image_resize`, `moxcms` and `resvg` from version 0.51 build without C when their assembly features are off, and pass the dependency checks. `ravif` does not, because it depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
+- Payload 4 never resizes SVG files, so `resvg` with its abandoned font crates is not needed.
+- Images are read and written by `image` (GIF, JPEG, PNG, TIFF, and reading WebP), `jpeg-encoder`, `gamut-webp` and `gamut-avif`, resized by `fast_image_resize`, and `moxcms` converts colour profiles. None of them needs C. `ravif` depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
+- `jpeg-encoder` is based in part on the work of the Independent JPEG Group. Their licence asks for this sentence in the documentation of every program that contains it.
+- `gamut-webp` 1.0.0 stops with a panic on lossless images and transparency of more than about a million pixels, so the encoder of `image` writes those.
 
 ## Read in Payload
 
