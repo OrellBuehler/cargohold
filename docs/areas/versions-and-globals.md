@@ -18,9 +18,10 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 
 What versions do differently from Payload:
 
-- If old versions cannot be deleted, the write fails. Payload logs the error and keeps the write.
 - `beforeRead` of a global works when one version is found by its ID. Payload loses the content of the version there.
 - A virtual field that is selected inside a version is filled in. Payload leaves it empty.
+
+`crates/versions/tests` covers what Payload tests inside JavaScript, by changing the running config or watching the database: `saving.rs` for the limit of versions, the `draft` flag of hooks and failing writes, `locks.rs` for old locks.
 
 As in Payload, easy to miss:
 

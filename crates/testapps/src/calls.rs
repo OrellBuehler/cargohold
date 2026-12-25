@@ -19,6 +19,7 @@ pub async fn call(cms: &Cms, call: Call) -> Result<Value> {
     let (req, args) = match call.args {
         Value::Object(mut args) => {
             let req = args.shift_remove("req");
+            args.retain(|key, value| key != "draft" || !value.is_null());
             (req, Value::Object(document_from_wire(args)))
         }
         args => (None, args),
