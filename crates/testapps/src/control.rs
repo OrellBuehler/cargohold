@@ -5,13 +5,14 @@ use std::{
 };
 
 use cargohold::{
-    Body, Cms, CmsParts, Error, Response, Result, SanitizedConfig, SerializedError, Value,
+    Body, Cms, CmsParts, Document, Error, Response, Result, SanitizedConfig, SerializedError,
+    Value,
     db::{Database, DbContext, Reset},
     handle, json, json_response,
 };
 use http::{Method, Request, StatusCode};
 
-use crate::{calls::call, database::ChangedDatabase, wire::document_from_wire};
+use crate::{calls::call, database::ChangedDatabase, wire::from_wire};
 
 pub struct Running {
     db: Arc<dyn Database>,
@@ -59,8 +60,14 @@ async fn change_config(running: &Running, body: Body) -> Result<Response> {
         bulk_operations_single_transaction: cms.db.bulk_operations_single_transaction(),
     };
     let body = body.collect(usize::MAX).await?;
-    for (name, value) in document_from_wire(serde_json::from_slice(&body)?) {
+    for (name, value) in serde_json::from_slice::<Document>(&body)? {
         let settings = &mut config.settings;
+        let Some(value) = from_wire(value) else {
+            if name == "graphQL.disable" {
+                settings.graphql.disable = false;
+            }
+            continue;
+        };
         match name.as_str() {
             "cors" => settings.cors = serde_json::from_value(value)?,
             "csrf" => settings.csrf = serde_json::from_value(value)?,
