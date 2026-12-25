@@ -1,3 +1,13 @@
+# email-nodemailer/int.spec.ts > @payloadcms/email-nodemailer > with overrideRecipientAddress > sends email with overrideRecipientAddress: tests a JavaScript function and never calls Cargohold, covered by crates/services/tests/email.rs
+# email-nodemailer/int.spec.ts > @payloadcms/email-nodemailer > without basic config > sends email with overrideRecipientAddress: tests a JavaScript function and never calls Cargohold, covered by crates/services/tests/email.rs
+# kv/int.spec.ts > KV Adapters > inMemoryKVAdapter: tests a JavaScript class and never calls Cargohold, covered by crates/services/tests/kv.rs
+# kv/int.spec.ts > KV Adapters > redisKVAdapter: tests a JavaScript class and never calls Cargohold, covered by crates/services/tests/kv.rs
+# kv/int.spec.ts > KV Adapters > should not inject authorship fields into the internal KV collection: reads Payload's own config, compared by bun compat/run.ts config
+# query-presets/int.spec.ts > Query Presets > should not inject authorship fields into the internal query-presets collection: reads Payload's own config, compared by bun compat/run.ts config
+# queues/int.spec.ts > Queues - Payload > cron recovery > should recover cron after a transient DB error in jobs.run: replaces a function of the running queue, covered by crates/services/tests/jobs.rs
+# queues/int.spec.ts > Queues - Payload > when a queued task slug is no longer registered in config > should permanently fail the job after one attempt instead of retrying forever: removes a task from the running config, covered by crates/services/tests/jobs.rs
+# queues/int.spec.ts > Queues - Payload > when a queued task slug is no longer registered in config > should permanently fail when a workflow handler calls a task that has been removed: removes a task from the running config, covered by crates/services/tests/jobs.rs
+# queues/postgres-logs.int.spec.ts > queues - postgres logs > ensure running jobs uses minimal db calls: counts the queries of Drizzle, covered by crates/services/tests/jobs.rs
 kv/int.spec.ts > KV Adapters > databaseKVAdapter
 query-presets/int.spec.ts > Query Presets > Where object formatting > should handle empty where and columns fields
 query-presets/int.spec.ts > Query Presets > Where object formatting > transforms "where" query objects into the "and" / "or" format
