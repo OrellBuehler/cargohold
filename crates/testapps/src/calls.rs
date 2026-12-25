@@ -1,5 +1,6 @@
 use cargohold::{
-    Cms, Document, Error, LocalApi, Req, RequestOptions, Result, Value, db::DbContext, json,
+    AuthResult, Authenticate, Cms, Document, Error, Find, LocalApi, Req, RequestOptions, Result,
+    Value, db::DbContext, json,
 };
 use http::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
@@ -46,11 +47,7 @@ fn request(cms: &Cms, req: Option<Value>) -> Result<Req> {
     if !req.is_empty() {
         options = serde_json::from_value(req.into())?;
     }
-    let mut sent = HeaderMap::new();
-    for (name, value) in headers.unwrap_or_default() {
-        let value = value.as_str().unwrap_or_default();
-        sent.insert(HeaderName::try_from(name)?, HeaderValue::try_from(value)?);
-    }
+    let sent = header_map(headers.unwrap_or_default())?;
     options.req = Some(cms.request(RequestOptions::default()).with(|parts| {
         parts.locale = None;
         parts.fallback_locale = None;
@@ -59,6 +56,37 @@ fn request(cms: &Cms, req: Option<Value>) -> Result<Req> {
         parts.headers = sent.into();
     }));
     Ok(cms.request(options))
+}
+
+fn header_map(headers: Document) -> Result<HeaderMap> {
+    let mut sent = HeaderMap::new();
+    for (name, value) in headers {
+        let value = value.as_str().unwrap_or_default();
+        sent.insert(HeaderName::try_from(name)?, HeaderValue::try_from(value)?);
+    }
+    Ok(sent)
+}
+
+async fn authenticate(req: &Req, args: Value) -> Result<Value> {
+    let headers = args.get("headers").and_then(Value::as_object).cloned();
+    let args = Authenticate {
+        headers: header_map(headers.unwrap_or_default())?.into(),
+        can_set_headers: args.get("canSetHeaders") == Some(&Value::Bool(true)),
+    };
+    let own = (!req.headers.is_empty()).then_some(req);
+    let AuthResult {
+        permissions, user, ..
+    } = req.cms.auth(own, args).await?;
+    Ok(json!({ "permissions": permissions, "user": user }))
+}
+
+async fn find_one(req: &Req, args: Value) -> Result<Value> {
+    let is_unique = args.get("unique") == Some(&Value::Bool(true));
+    let args: Find = serde_json::from_value(args)?;
+    answer(match is_unique {
+        true => req.cms.find_unique(args.req(req)).await?,
+        false => req.cms.find_one(args.req(req)).await?,
+    })
 }
 
 fn take<T: DeserializeOwned>(object: &mut Document, key: &str) -> Result<Option<T>> {
@@ -94,6 +122,8 @@ async fn call_payload(req: &Req, method: &str, args: Value) -> Result<Value> {
         }};
     }
     match method {
+        "auth" => return authenticate(req, args).await,
+        "findOne" => return find_one(req, args).await,
         "kv.clear" => return answer(cms.kv.clear().await?),
         "kv.keys" => return answer(cms.kv.keys().await?),
         "kv.delete" => return answer(cms.kv.delete(key(&args)).await?),
