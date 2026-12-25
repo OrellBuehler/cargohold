@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,084 of 1,377 functions. Of the 1,232 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,069 convert, and 139 of the others were written by hand. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,084 of 1,378 functions. Of the 1,233 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,069 convert, and 140 of the others were written by hand. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Three of Payload's templates are ported next to them, in `templates/blank`, `templates/ecommerce` and `templates/website`:
 
@@ -22,7 +22,7 @@ Three of Payload's templates are ported next to them, in `templates/blank`, `tem
 
 The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 729 ports give the same answers to the same calls. 106 are stubs or of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). 14 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks.
 
-Payload's templates and test suites hold 23 migrations. Every SQL statement in them comes out the same as the original sends it. What is left are five that fill in example content with the Local API, and two that call functions of Payload's own migrations.
+The migrations of Payload's templates and test suites are converted too, and every SQL statement in them comes out the same as the original sends it. What is left are the five of `examples` that fill in example content with the Local API, and two steps that call functions of Payload's own migrations.
 
 ## Work, in this order
 

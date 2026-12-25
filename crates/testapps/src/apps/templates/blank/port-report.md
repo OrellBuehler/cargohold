@@ -25,3 +25,14 @@ Written by `cargohold-port`, do not edit.
 - `editor (lexicalEditor)` has no counterpart yet, `src/payload.config.ts:25`
 - `plugins (mcpPlugin)` is not ported, `src/payload.config.ts:38`
 - `upload.transformers` has no counterpart yet, `src/payload.config.ts:40`
+
+## Packages
+
+| Package | What to do | Used in |
+| --- | --- | --- |
+| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `src/payload.config.ts` |
+| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
+| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |

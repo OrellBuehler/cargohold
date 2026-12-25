@@ -1,15 +1,15 @@
 {
   "src/access/admin_only.rs": {
-    "admin_only": "3e884c5c"
+    "admin_only": "8cd6489a"
   },
   "src/access/admin_only_field_access.rs": {
-    "admin_only_field_access": "b6c62bf5"
+    "admin_only_field_access": "8b646f5c"
   },
   "src/access/admin_or_published_status.rs": {
-    "admin_or_published_status": "c317d077"
+    "admin_or_published_status": "ce338406"
   },
   "src/access/admin_or_self.rs": {
-    "admin_or_self": "6c23d02c"
+    "admin_or_self": "bdfaa7e6"
   },
   "src/access/mod.rs": {},
   "src/blocks/archive_block/config.rs": {
@@ -59,12 +59,11 @@
     "revalidate_page": "53016f3c"
   },
   "src/collections/pages/mod.rs": {
-    ".label(\"Overview\"))": "3ce02adf",
-    "meta": "b63f9a29",
+    "meta": "1dcdd7bb",
     "pages": "538053dd",
-    "pages_frontend_url": "589fdcc3",
-    "pages_preview": "0538fc6d",
-    "pages_url": "708b895b",
+    "pages_frontend_url": "104f2e42",
+    "pages_preview": "540a3e9c",
+    "pages_url": "a3a5d076",
     "published_on_before_change": "1a6e5421"
   },
   "src/collections/users/hooks/ensure_first_user_is_admin.rs": {
@@ -72,8 +71,7 @@
   },
   "src/collections/users/hooks/mod.rs": {},
   "src/collections/users/mod.rs": {
-    "users": "c024324a",
-    "users_admin_access": "46efa64c"
+    "users": "83f773c5"
   },
   "src/fields/hero.rs": {
     "hero": "bbc7d655"
@@ -89,6 +87,6 @@
   "src/globals/mod.rs": {},
   "src/mod.rs": {},
   "src/payload_config.rs": {
-    "config": "24675311"
+    "config": "6b84fdf8"
   }
 }

@@ -146,6 +146,8 @@ pub static BEFORE_SCHEDULE: Signature = asynchronous("BeforeScheduleArgs", "Sche
 pub static DASHBOARD: Signature = asynchronous("Req", "Vec<WidgetInstance>");
 pub static FILTER_CONSTRAINTS: Signature =
     asynchronous("FilterConstraintsArgs", "Vec<SelectOption>");
+static GRAPHQL_RULES: Signature =
+    synchronous("GraphqlRuleArgs", "Vec<GraphqlRuleError>", "Vec::new()");
 static POST_PROCESS: Signature = synchronous("PostProcessArgs", "String", "args.compiled_types");
 static TYPES_SCHEMA: Signature = synchronous("TypesSchemaArgs", "Value", "args.json_schema");
 pub static STARTED: Signature = Signature {
@@ -1233,6 +1235,11 @@ static GRAPHQL: Shape = Shape {
         ),
         prop("maxComplexity", "max_complexity", Int),
         prop("schemaOutputFile", "schema_output_file", Kind::Path),
+        prop(
+            "validationRules",
+            "validation_rules",
+            Function(&GRAPHQL_RULES),
+        ),
     ],
 };
 

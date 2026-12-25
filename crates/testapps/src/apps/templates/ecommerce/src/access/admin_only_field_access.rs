@@ -1,14 +1,16 @@
-use cargohold::{Error, FieldAccessArgs, Result};
+use cargohold::{
+    FieldAccessArgs,
+    js::{Js, Prop},
+};
 
-// Not ported yet: src/access/adminOnlyFieldAccess.ts:5
-//
-// ({ req: { user } }) => {
-//   if (user) return checkRole(['admin'], user)
-//
-//   return false
-// }
-pub fn admin_only_field_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "src/access/adminOnlyFieldAccess.ts:5",
-    ))
+pub fn admin_only_field_access(args: FieldAccessArgs) -> bool {
+    if args.req.user.is_some() {
+        return args.req.user.is_some()
+            && args.req.user.prop("roles").list().is_some_and(|items| {
+                items
+                    .iter()
+                    .any(|individual_role| individual_role.is("admin"))
+            });
+    }
+    false
 }

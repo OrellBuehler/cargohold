@@ -1,22 +1,20 @@
-use cargohold::{Access, AccessArgs, Error, Result};
+use cargohold::{
+    Access, AccessArgs, field,
+    js::{Js, Prop},
+};
 
-// Not ported yet: src/access/adminOrSelf.ts:10
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     if (checkRole(['admin'], user)) {
-//       return true
-//     }
-//
-//     return {
-//       id: {
-//         equals: user.id,
-//       },
-//     }
-//   }
-//
-//   return false
-// }
-pub fn admin_or_self(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("src/access/adminOrSelf.ts:10"))
+pub fn admin_or_self(args: AccessArgs) -> Access {
+    if args.req.user.is_some() {
+        if args.req.user.is_some()
+            && args.req.user.prop("roles").list().is_some_and(|items| {
+                items
+                    .iter()
+                    .any(|individual_role| individual_role.is("admin"))
+            })
+        {
+            return Access::Allow;
+        }
+        return Access::Where(field("id").equals(args.req.user.prop("id").cloned()));
+    }
+    Access::Deny
 }

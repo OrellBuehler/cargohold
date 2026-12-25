@@ -42,12 +42,11 @@
     "revalidate_page": "8a0caa68"
   },
   "src/collections/pages/mod.rs": {
-    ".label(\"Overview\"))": "3ce02adf",
-    "meta": "b63f9a29",
+    "meta": "1dcdd7bb",
     "pages": "f2fea199",
-    "pages_frontend_url": "cd0beb0b",
-    "pages_preview": "9fdb5de6",
-    "pages_url": "06457459"
+    "pages_frontend_url": "104f2e42",
+    "pages_preview": "540a3e9c",
+    "pages_url": "a3a5d076"
   },
   "src/collections/posts/hooks/mod.rs": {},
   "src/collections/posts/hooks/populate_authors.rs": {
@@ -58,12 +57,10 @@
     "revalidate_post": "396adc5a"
   },
   "src/collections/posts/mod.rs": {
-    ".label(\"Overview\"))": "3ce02adf",
-    "meta": "b63f9a29",
-    "posts": "18823f08",
-    "posts_frontend_url": "2301088b",
-    "posts_preview": "9600e9f7",
-    "posts_url": "4e9a9b9a",
+    "meta": "1dcdd7bb",
+    "posts": "9d4df1e4",
+    "posts_preview": "ebb799a4",
+    "posts_url": "27ddacc2",
     "published_at_before_change": "59aef90c"
   },
   "src/collections/users.rs": {
@@ -97,8 +94,8 @@
   },
   "src/mod.rs": {},
   "src/payload_config.rs": {
-    "config": "4aca696d",
+    "config": "6bd8f884",
     "folders": "5201a7e7",
-    "run": "71905e50"
+    "run": "ee4f7182"
   }
 }

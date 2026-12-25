@@ -2,8 +2,10 @@ use std::env;
 
 use cargohold::{
     AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout,
-    Error, JobAccess, Jobs, LivePreview, Req, Result, TypescriptConfig, Widget, WidgetInstance,
-    WidgetWidth, document, json, text,
+    JobAccess, Jobs, LivePreview, Req, TypescriptConfig, Widget, WidgetInstance, WidgetWidth,
+    document,
+    js::{Header, Js},
+    json, text,
 };
 
 use crate::apps::templates::website::src::{
@@ -19,23 +21,16 @@ fn folders() -> Collection {
         .field(text("name").required().label("Folder Name"))
 }
 
-// Not ported yet: src/payload.config.ts:113
-//
-// ({ req }: { req: PayloadRequest }): boolean => {
-//   // Allow logged in users to execute this endpoint (default)
-//   if (req.user) return true
-//
-//   const secret = process.env.CRON_SECRET
-//   if (!secret) return false
-//
-//   // If there is no logged in user, then check
-//   // for the Vercel Cron secret to be present as an
-//   // Authorization header:
-//   const authHeader = req.headers.get('authorization')
-//   return authHeader === `Bearer ${secret}`
-// }
-fn run(_: Req) -> Result<bool> {
-    Err(Error::not_implemented("src/payload.config.ts:113"))
+fn run(req: Req) -> bool {
+    if req.user.is_some() {
+        return true;
+    }
+    let secret = env::var("CRON_SECRET").ok();
+    if !secret.is_truthy() {
+        return false;
+    }
+    let auth_header = req.headers.header("authorization");
+    auth_header.is(format!("Bearer {}", secret.to_text()))
 }
 
 // Not ported yet: editor (lexicalEditor), src/payload.config.ts:75
@@ -112,7 +107,7 @@ pub fn config(config: Config) -> Config {
         .cors(["http://localhost:3000"])
         .global(config::header())
         .global(footer_config::footer())
-        .secret(env::var("PAYLOAD_SECRET").unwrap_or_else(|_| "".into()))
+        .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .jobs(Jobs::new().access(JobAccess::new().run(run)))
 }
