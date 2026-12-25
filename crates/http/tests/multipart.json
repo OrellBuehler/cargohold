@@ -1,0 +1,1168 @@
+[
+ {
+  "name": "payload",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n{\"a\":\"Ã¤\"}\r\n--b--\r\n",
+  "result": {
+   "payload": "{\"a\":\"ä\"}",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "payload twice",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n{\"a\":1}\r\n--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n{\"a\":2}\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "payload empty then set",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n\r\n--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n{\"a\":2}\r\n--b--\r\n",
+  "result": {
+   "payload": "{\"a\":2}",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "latin1 field",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\nContent-Type: text/plain; charset=ISO-8859-1\r\n\r\n{\"a\":\"ä\"}\r\n--b--\r\n",
+  "result": {
+   "payload": "{\"a\":\"ä\"}",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "unknown charset",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\nContent-Type: text/plain; charset=nope\r\n\r\n{}\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "unquoted",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=_payload\r\n\r\n{}\r\n--b--\r\n",
+  "result": {
+   "payload": "{}",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "upper case heads",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nCONTENT-DISPOSITION:FORM-DATA;NAME=\"_payload\"\r\n\r\n{}\r\n--b--\r\n",
+  "result": {
+   "payload": "{}",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "folded head",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data;\r\n name=\"_payload\"\r\n\r\n{}\r\n--b--\r\n",
+  "result": {
+   "payload": "{}",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "file",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a.txt",
+      "mimetype": "text/plain",
+      "size": 5,
+      "data": "hello"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file with crlf",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\na\r\n\r\n--c\r\n--\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a.txt",
+      "mimetype": "text/plain",
+      "size": 12,
+      "data": "a\r\n\r\n--c\r\n--"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file utf8 name",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"grÃ¼Ãe.png\"\r\nContent-Type: image/png\r\n\r\na\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "grüße.png",
+      "mimetype": "image/png",
+      "size": 1,
+      "data": "a"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file path",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"C:\\dir\\a.txt\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file dots",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"..\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "tmp",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file preserve path",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "preservePath": true
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"d/a.txt\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "d/a.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file escaped",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\\\"b\\\\c\\d.txt\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "d.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file extended",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"; filename*=UTF-8''%e2%82%ac%20rates.txt\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "€ rates.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file extended latin1",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename*=iso-8859-1'en'%A3.txt\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "£.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file extended bad",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename*=UTF-8''%zz.txt\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "no name file",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "no name text",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: text/plain\r\n\r\nabc\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": "abc",
+   "files": {}
+  }
+ },
+ {
+  "name": "no name with data",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\nabc\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "tmp",
+      "mimetype": "application/octet-stream",
+      "size": 3,
+      "data": "abc"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "octet field",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\nContent-Type: application/octet-stream\r\n\r\n{}\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "_payload": [
+     {
+      "name": "tmp",
+      "mimetype": "application/octet-stream",
+      "size": 2,
+      "data": "{}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "glb",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.glb\"\r\nContent-Type: application/octet-stream\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.gltf\"\r\nContent-Type: application/octet-stream\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a.glb",
+      "mimetype": "model/gltf-binary",
+      "size": 1,
+      "data": "x"
+     },
+     {
+      "name": "a.gltf",
+      "mimetype": "model/gltf+json",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "two files",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"b\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     },
+     {
+      "name": "b",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "no part name",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; filename=\"a\"\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "undefined": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "bad mime",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: nonsense\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "mime params",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: Text/HTML; charset=utf-8\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/html",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "mime bad params",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/html; charset\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "no disposition",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nX: y\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "attachment",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: attachment; name=\"file\"; filename=\"a\"\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "bad disposition",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "no head",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "bad head",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\na b: c\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "preamble",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "hi\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\nepilogue --b\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "junk after boundary",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b x\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "empty form",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "empty form with crlf",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "\r\n--b--",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "boundary twice",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "no end",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "cut file",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\n\r\nx",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "wrong boundary",
+  "type": "multipart/form-data; boundary=c",
+  "options": {},
+  "body": "--b--\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "quoted boundary",
+  "type": "multipart/form-data; boundary=\"b\"",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "no boundary",
+  "type": "multipart/form-data",
+  "options": {},
+  "body": "--b--\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "mixed",
+  "type": "multipart/mixed; boundary=b",
+  "options": {},
+  "body": "--b--\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "odd type",
+  "type": "multipart/form-data;  boundary=b",
+  "options": {},
+  "body": "--b--\r\n",
+  "result": {
+   "status": 500
+  }
+ },
+ {
+  "name": "files 3",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     },
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     },
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "files 4",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "Multipart limit has been reached"
+  }
+ },
+ {
+  "name": "fields 20",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "fields 21",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "Multipart limit has been reached"
+  }
+ },
+ {
+  "name": "parts 2 of 3",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "parts": 3
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     },
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "parts 3 of 3",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "parts": 3
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "Multipart limit has been reached"
+  }
+ },
+ {
+  "name": "parts 4 of 3",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "parts": 3,
+    "files": 9
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "Multipart limit has been reached"
+  }
+ },
+ {
+  "name": "field size below",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "fieldSize": 3
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n12\r\n--b--\r\n",
+  "result": {
+   "payload": "12",
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "field size exact",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "fieldSize": 3
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n123\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "Multipart limit has been reached"
+  }
+ },
+ {
+  "name": "file size below",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "fileSize": 3
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\n12\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 2,
+      "data": "12"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file size exact",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "fileSize": 3
+   }
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\n123\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "File size limit has been reached"
+  }
+ },
+ {
+  "name": "file size over",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "fileSize": 3
+   },
+   "responseOnLimit": "big"
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\n1234\r\n--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "big"
+  }
+ },
+ {
+  "name": "file truncated",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "limits": {
+    "fileSize": 3
+   },
+   "abortOnLimit": false
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a\"\r\nContent-Type: text/plain\r\n\r\n1234\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"b\"\r\nContent-Type: text/plain\r\n\r\n1\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 3,
+      "data": "123"
+     },
+     {
+      "name": "b",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "1"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "request size exact",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "requestSizeLimit": 7
+  },
+  "body": "--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {}
+  }
+ },
+ {
+  "name": "request size over",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "requestSizeLimit": 6
+  },
+  "body": "--b--\r\n",
+  "result": {
+   "status": 413,
+   "message": "Multipart request size limit has been reached"
+  }
+ },
+ {
+  "name": "request size epilogue",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "requestSizeLimit": 8
+  },
+  "body": "--b--\r\nxxxx",
+  "result": {
+   "status": 413,
+   "message": "Multipart request size limit has been reached"
+  }
+ },
+ {
+  "name": "safe",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "safeFileNames": true
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"my file (1).final.jpeg\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "myfile1finaljpeg",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "safe extension",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "safeFileNames": true,
+   "preserveExtension": true
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"my file (1).final.jpeg\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "myfile1finalj.peg",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "safe extension 4",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "safeFileNames": true,
+   "preserveExtension": 4
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"my file (1).final.jpeg\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "myfile1final.jpeg",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "safe no extension",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "safeFileNames": true,
+   "preserveExtension": 4
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"my file\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "myfile",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "uri",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "uriDecodeFileNames": true
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a%20b%C3%A9.txt\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a bé.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "uri bad",
+  "type": "multipart/form-data; boundary=b",
+  "options": {
+   "uriDecodeFileNames": true
+  },
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a%20b%C3%A9c%zzd%41e.txt\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a bAe.txt",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "long name",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤Ã¤\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "äääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääää",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "field then file",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"_payload\"\r\n\r\n{\"alt\":\"x\"}\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\u0000\r\n\r\u0001\r\n--b--\r\n",
+  "result": {
+   "payload": "{\"alt\":\"x\"}",
+   "file": null,
+   "files": {
+    "file": [
+     {
+      "name": "a.png",
+      "mimetype": "image/png",
+      "size": 5,
+      "data": "\u0000\r\n\r\u0001"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "other field",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"images\"; filename=\"a\"\r\n\r\n1\r\n--b\r\nContent-Disposition: form-data; name=\"images\"; filename=\"b\"\r\n\r\n2\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": null,
+   "files": {
+    "images": [
+     {
+      "name": "a",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "1"
+     },
+     {
+      "name": "b",
+      "mimetype": "text/plain",
+      "size": 1,
+      "data": "2"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "file as text",
+  "type": "multipart/form-data; boundary=b",
+  "options": {},
+  "body": "--b\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\n{\"filename\":\"a\"}\r\n--b--\r\n",
+  "result": {
+   "payload": null,
+   "file": "{\"filename\":\"a\"}",
+   "files": {}
+  }
+ }
+]
