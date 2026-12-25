@@ -1,0 +1,537 @@
+use oxc::ast::ast::{
+    ArrayExpressionElement, BinaryExpression, BinaryOperator, ConditionalExpression, Expression,
+    LogicalExpression, LogicalOperator, ObjectExpression, ObjectPropertyKind, TemplateLiteral,
+    UnaryOperator,
+};
+use serde_json::Value;
+
+use super::{Kind, Part, Result, Term, Translator, part, stop};
+use crate::{
+    json,
+    rust::{json as json_code, quote},
+};
+
+pub enum Property<'e, 'a> {
+    Spread(&'e Expression<'a>),
+    Value(String, &'e Expression<'a>),
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn value(&mut self, expression: &Expression<'a>) -> Result<Term> {
+        if let Some(constant) = json::literal(expression) {
+            return Ok(Term::constant(constant));
+        }
+        match part(expression) {
+            Some(Part::Call(call)) => return self.call(call),
+            Some(Part::Static(member)) => {
+                let object = self.value(&member.object)?;
+                return self.member(&object, member.property.name.as_str());
+            }
+            Some(Part::Computed(member)) => {
+                let object = self.value(&member.object)?;
+                let key = self.value(&member.expression)?;
+                return self.computed(&object, &key);
+            }
+            None => {}
+        }
+        match expression.get_inner_expression() {
+            Expression::Identifier(identifier) => self.identifier(identifier),
+            Expression::TemplateLiteral(template) => self.template(template),
+            Expression::LogicalExpression(logical) => self.logical(logical),
+            Expression::ConditionalExpression(conditional) => self.conditional(conditional),
+            Expression::BinaryExpression(binary) => match self.comparison(binary)? {
+                Some(condition) => Ok(boolean(condition.into_code())),
+                None => self.arithmetic(binary),
+            },
+            Expression::UnaryExpression(unary) => match unary.operator {
+                UnaryOperator::LogicalNot => Ok(boolean(self.condition(expression)?.into_code())),
+                UnaryOperator::UnaryNegation => {
+                    let term = self.value(&unary.argument)?;
+                    let number = self.number(&term)?;
+                    Ok(Term::new(format!("-{number}"), Kind::Number))
+                }
+                UnaryOperator::UnaryPlus => {
+                    let term = self.value(&unary.argument)?;
+                    Ok(Term::new(self.number(&term)?, Kind::Number))
+                }
+                UnaryOperator::Typeof => {
+                    let term = self.value(&unary.argument)?;
+                    let code = self.reference(&term)?;
+                    Ok(Term::new(format!("{code}.type_of()"), Kind::Text))
+                }
+                _ => stop(format!("uses {}", self.snippet(expression))),
+            },
+            Expression::ObjectExpression(object) => self.object(object),
+            Expression::ArrayExpression(array) => {
+                let mut items = Vec::new();
+                for element in &array.elements {
+                    let element = match element {
+                        ArrayExpressionElement::SpreadElement(_)
+                        | ArrayExpressionElement::Elision(_) => {
+                            return stop("spreads a list");
+                        }
+                        element => element.as_expression(),
+                    };
+                    let Some(element) = element else {
+                        return stop("has an unknown list item");
+                    };
+                    let term = self.value(element)?;
+                    items.push(self.json(&term, false)?);
+                }
+                Ok(Term::new(
+                    format!("json!([{}])", items.join(", ")),
+                    Kind::Item,
+                ))
+            }
+            Expression::NewExpression(new) => {
+                let is_date = matches!(
+                    &new.callee,
+                    Expression::Identifier(name) if name.name == "Date"
+                );
+                match is_date && new.arguments.is_empty() {
+                    true => Ok(Term::new("now_iso()", Kind::Text)),
+                    false => stop(format!("creates {}", self.snippet(expression))),
+                }
+            }
+            Expression::AwaitExpression(awaited) => {
+                if is_promise(&awaited.argument) {
+                    return stop(format!("waits for {}", self.snippet(&awaited.argument)));
+                }
+                self.value(&awaited.argument)
+            }
+            Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => {
+                stop("contains a function")
+            }
+            _ => stop(format!("uses {}", self.snippet(expression))),
+        }
+    }
+
+    fn computed(&mut self, object: &Term, key: &Term) -> Result<Term> {
+        match (key.kind, &key.constant) {
+            (Kind::Constant, Value::String(key)) => self.member(object, key),
+            (Kind::Constant, Value::Number(index))
+                if index.is_u64()
+                    && matches!(
+                        object.kind,
+                        Kind::Json | Kind::Owned | Kind::Item | Kind::Object | Kind::Optional
+                    ) =>
+            {
+                Ok(Term {
+                    is_place: object.is_place,
+                    ..Term::new(format!("{}.prop({index})", object.code), Kind::Json)
+                })
+            }
+            _ => stop("reads a property by a computed name"),
+        }
+    }
+
+    fn template(&mut self, template: &TemplateLiteral<'a>) -> Result<Term> {
+        let mut parts = Vec::new();
+        for (at, quasi) in template.quasis.iter().enumerate() {
+            let Some(text) = quasi.value.cooked.as_ref().and_then(|text| text.as_str()) else {
+                return stop("has an unclear text");
+            };
+            parts.push(Term::constant(text.into()));
+            if let Some(expression) = template.expressions.get(at) {
+                parts.push(self.value(expression)?);
+            }
+        }
+        self.concat(&parts)
+    }
+
+    fn concat(&mut self, parts: &[Term]) -> Result<Term> {
+        let mut format = String::new();
+        let mut arguments = Vec::new();
+        for part in parts {
+            if part.kind == Kind::Constant {
+                let text = constant_text(&part.constant);
+                format.push_str(&text.replace('{', "{{").replace('}', "}}"));
+                continue;
+            }
+            format.push_str("{}");
+            arguments.push(match part.kind {
+                Kind::Text => part.code.clone(),
+                _ => format!("{}.to_text()", self.reference(part)?),
+            });
+        }
+        if format == "{}" {
+            return Ok(Term::new(arguments.concat(), Kind::Text));
+        }
+        Ok(match arguments.is_empty() {
+            true => Term::constant(format.replace("{{", "{").replace("}}", "}").into()),
+            false => Term::new(
+                format!("format!({}, {})", quote(&format), arguments.join(", ")),
+                Kind::Text,
+            ),
+        })
+    }
+
+    fn logical(&mut self, logical: &LogicalExpression<'a>) -> Result<Term> {
+        if self.is_boolean(&logical.left)
+            && self.is_boolean(&logical.right)
+            && logical.operator != LogicalOperator::Coalesce
+        {
+            let left = self.condition(&logical.left)?;
+            let right = self.condition(&logical.right)?;
+            return Ok(boolean(
+                match logical.operator {
+                    LogicalOperator::And => left.and(right),
+                    _ => left.or(right),
+                }
+                .into_code(),
+            ));
+        }
+        let left = self.value(&logical.left)?;
+        let known = match logical.operator {
+            LogicalOperator::Coalesce => match left.kind {
+                Kind::Undefined => Some(true),
+                Kind::Constant => Some(left.constant.is_null()),
+                Kind::Text | Kind::Number | Kind::Bool | Kind::Document | Kind::Object => {
+                    Some(false)
+                }
+                _ => None,
+            },
+            LogicalOperator::And => self.truthy(&left)?.as_constant(),
+            LogicalOperator::Or => self.truthy(&left)?.as_constant().map(|value| !value),
+        };
+        match known {
+            Some(true) => return self.value(&logical.right),
+            Some(false) => return Ok(left),
+            None => {}
+        }
+        let right = self.value(&logical.right)?;
+        let is_empty = matches!(right.kind, Kind::Constant)
+            && right
+                .constant
+                .as_object()
+                .is_some_and(serde_json::Map::is_empty);
+        if is_empty && matches!(left.kind, Kind::Json | Kind::Owned | Kind::Optional) {
+            return Ok(left);
+        }
+        let method = match logical.operator {
+            LogicalOperator::Or => "truthy_or",
+            LogicalOperator::And => "truthy_and",
+            LogicalOperator::Coalesce => "defined_or",
+        };
+        let left = self.reference(&left)?;
+        let right = self.by_reference(&right)?;
+        Ok(Term::new(format!("{left}.{method}({right})"), Kind::Owned))
+    }
+
+    fn conditional(&mut self, conditional: &ConditionalExpression<'a>) -> Result<Term> {
+        if self.is_boolean(&conditional.consequent) && self.is_boolean(&conditional.alternate) {
+            let test = self.condition(&conditional.test)?;
+            let yes = self.condition(&conditional.consequent)?;
+            let no = self.condition(&conditional.alternate)?;
+            let code = format!(
+                "(if {} {{ {} }} else {{ {} }})",
+                test.into_code(),
+                yes.into_code(),
+                no.into_code()
+            );
+            return Ok(boolean(code));
+        }
+        let test = self.condition(&conditional.test)?;
+        if let Some(test) = test.as_constant() {
+            return self.value(match test {
+                true => &conditional.consequent,
+                false => &conditional.alternate,
+            });
+        }
+        let test = test.into_code();
+        let yes = self.value(&conditional.consequent)?;
+        let no = self.value(&conditional.alternate)?;
+        let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
+        let (yes, no, kind) = if yes.constant.is_string() && no.constant.is_string() {
+            (
+                constant_code(&yes.constant),
+                constant_code(&no.constant),
+                Kind::Text,
+            )
+        } else if is_text(&yes) && is_text(&no) {
+            (self.text(&yes)?, self.text(&no)?, Kind::Text)
+        } else {
+            (
+                self.json_option(&yes, false)?,
+                self.json_option(&no, false)?,
+                Kind::Owned,
+            )
+        };
+        Ok(Term::new(
+            format!("(if {test} {{ {yes} }} else {{ {no} }})"),
+            kind,
+        ))
+    }
+
+    fn arithmetic(&mut self, binary: &BinaryExpression<'a>) -> Result<Term> {
+        let left = self.value(&binary.left)?;
+        let right = self.value(&binary.right)?;
+        let is_number = |term: &Term| term.kind == Kind::Number || term.constant.is_number();
+        let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
+        match binary.operator {
+            BinaryOperator::Addition if is_text(&left) || is_text(&right) => {
+                self.concat(&[left, right])
+            }
+            BinaryOperator::Addition if !is_number(&left) || !is_number(&right) => {
+                stop(format!("adds {}", self.snippet(binary)))
+            }
+            BinaryOperator::Addition
+            | BinaryOperator::Subtraction
+            | BinaryOperator::Multiplication
+            | BinaryOperator::Division
+            | BinaryOperator::Remainder => {
+                let (left, right) = (self.number(&left)?, self.number(&right)?);
+                Ok(Term::new(
+                    format!("({left} {} {right})", binary.operator.as_str()),
+                    Kind::Number,
+                ))
+            }
+            _ => stop(format!("uses {}", self.snippet(binary))),
+        }
+    }
+
+    pub fn properties<'e>(
+        &mut self,
+        object: &'e ObjectExpression<'a>,
+    ) -> Result<Vec<Property<'e, 'a>>> {
+        let mut properties = Vec::new();
+        for property in &object.properties {
+            match property {
+                ObjectPropertyKind::SpreadProperty(spread) => {
+                    properties.push(Property::Spread(&spread.argument));
+                }
+                ObjectPropertyKind::ObjectProperty(property) => {
+                    let key = match json::key(&property.key) {
+                        Some(key) => key,
+                        None => {
+                            let Some(key) = property.key.as_expression() else {
+                                return stop("has a computed key");
+                            };
+                            let term = self.value(key)?;
+                            match (term.kind, term.constant) {
+                                (Kind::Constant, Value::String(key)) => key,
+                                _ => return stop("has a computed key"),
+                            }
+                        }
+                    };
+                    properties.push(Property::Value(key, &property.value));
+                }
+                ObjectPropertyKind::MethodProperty(_) => return stop("contains a function"),
+            }
+        }
+        Ok(properties)
+    }
+
+    pub fn object(&mut self, object: &ObjectExpression<'a>) -> Result<Term> {
+        let properties = self.properties(object)?;
+        let mut terms = Vec::new();
+        for property in &properties {
+            terms.push(match property {
+                Property::Spread(value) => (None, self.value(value)?),
+                Property::Value(key, value) => (Some(key.clone()), self.value(value)?),
+            });
+        }
+        let is_constant = terms
+            .iter()
+            .all(|(key, term)| key.is_some() && term.kind == Kind::Constant);
+        if is_constant {
+            return Ok(Term::constant(
+                terms
+                    .into_iter()
+                    .filter_map(|(key, term)| Some((key?, term.constant)))
+                    .collect::<serde_json::Map<_, _>>()
+                    .into(),
+            ));
+        }
+        let mut code = String::from("Document::new()");
+        for (at, (key, term)) in terms.iter().enumerate() {
+            match key {
+                Some(key) => {
+                    let value = self.by_reference(term)?;
+                    code.push_str(&format!(".with({}, {value})", quote(key)));
+                }
+                None if at == 0 && term.kind == Kind::Document => {
+                    let is_used = terms[1..]
+                        .iter()
+                        .any(|(_, other)| other.code.contains(&term.code));
+                    code = match is_used {
+                        true => format!("{}.clone()", term.code),
+                        false => term.code.clone(),
+                    };
+                }
+                None => {
+                    let value = self.by_reference(term)?;
+                    code.push_str(&format!(".with_all({value})"));
+                }
+            }
+        }
+        Ok(Term::new(code, Kind::Document))
+    }
+
+    pub fn number(&mut self, term: &Term) -> Result<String> {
+        match (term.kind, &term.constant) {
+            (Kind::Constant, Value::Number(number)) => {
+                let number = number.as_f64().unwrap_or_default();
+                Ok(match number.fract() == 0.0 {
+                    true => format!("{number:.1}"),
+                    false => number.to_string(),
+                })
+            }
+            (Kind::Number, _) => Ok(term.code.clone()),
+            _ => Ok(format!("{}.to_number()", self.reference(term)?)),
+        }
+    }
+
+    pub fn text(&mut self, term: &Term) -> Result<String> {
+        Ok(match (term.kind, &term.constant) {
+            (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
+            (Kind::Text, _) if term.code.starts_with("format!") => term.code.clone(),
+            (Kind::Text, _) => format!("{}.to_string()", term.code),
+            _ => format!("{}.to_text()", self.reference(term)?),
+        })
+    }
+
+    pub fn reference(&self, term: &Term) -> Result<String> {
+        match term.kind {
+            Kind::Constant => Ok(match &term.constant {
+                Value::String(text) => quote(text),
+                value => format!("json!({})", json_code(value)),
+            }),
+            Kind::Undefined => Ok("None::<Value>".into()),
+            Kind::Unknown(name) => stop(format!("reads `{name}`")),
+            Kind::Data => stop(format!("uses `{}`", term.code)),
+            Kind::Context
+            | Kind::Fields(_)
+            | Kind::Flag
+            | Kind::Headers
+            | Kind::I18n
+            | Kind::Request
+            | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
+            _ => Ok(term.code.clone()),
+        }
+    }
+
+    pub fn by_reference(&mut self, term: &Term) -> Result<String> {
+        match term.kind {
+            Kind::Constant => Ok(match &term.constant {
+                Value::Null => "Value::Null".into(),
+                value => constant_code(value),
+            }),
+            Kind::Bool | Kind::Number => Ok(bare(&term.code).into()),
+            Kind::Header | Kind::Json | Kind::Undefined => self.reference(term),
+            _ if term.is_place => Ok(format!("&{}", self.reference(term)?)),
+            _ => self.reference(term),
+        }
+    }
+
+    pub fn json(&mut self, term: &Term, can_move: bool) -> Result<String> {
+        Ok(match term.kind {
+            Kind::Constant => constant_json(&term.constant),
+            Kind::Bool | Kind::Number | Kind::Text => term.code.clone(),
+            Kind::Item if !term.is_place => term.code.clone(),
+            _ => self.json_option(term, can_move)?,
+        })
+    }
+
+    pub fn json_option(&mut self, term: &Term, can_move: bool) -> Result<String> {
+        Ok(match term.kind {
+            Kind::Constant => format!("Some({})", constant_value(&term.constant)),
+            Kind::Undefined => "None".into(),
+            Kind::Owned if can_move || !term.is_place => term.code.clone(),
+            Kind::Owned => format!("{}.clone()", term.code),
+            Kind::Json => format!("{}.cloned()", term.code),
+            Kind::Document if can_move || !term.is_place => {
+                format!("Some(Value::from({}))", term.code)
+            }
+            Kind::Bool | Kind::Text => format!("Some(Value::from({}))", term.code),
+            Kind::Item if !term.is_place => format!("Some({})", term.code),
+            _ => format!("{}.to_json()", self.reference(term)?),
+        })
+    }
+}
+
+pub fn boolean(code: String) -> Term {
+    match code.as_str() {
+        "true" => Term::constant(true.into()),
+        "false" => Term::constant(false.into()),
+        _ => {
+            let is_single = !code.contains(' ') || code.starts_with('(') && code.ends_with(')');
+            Term::new(
+                match is_single {
+                    true => code,
+                    false => format!("({code})"),
+                },
+                Kind::Bool,
+            )
+        }
+    }
+}
+
+pub fn bare(code: &str) -> &str {
+    let is_balanced = |code: &str| {
+        let mut depth = 0i32;
+        code.chars().all(|letter| {
+            match letter {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+            depth >= 0
+        })
+    };
+    match code
+        .strip_prefix('(')
+        .and_then(|code| code.strip_suffix(')'))
+    {
+        Some(inner) if is_balanced(inner) => inner,
+        _ => code,
+    }
+}
+
+fn is_promise(expression: &Expression<'_>) -> bool {
+    matches!(
+        expression.get_inner_expression(),
+        Expression::NewExpression(_) | Expression::CallExpression(_)
+    )
+}
+
+pub fn constant_text(value: &Value) -> String {
+    match value {
+        Value::Null => "null".into(),
+        Value::String(text) => text.clone(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Null => String::new(),
+                item => constant_text(item),
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Value::Object(_) => "[object Object]".into(),
+        value => value.to_string(),
+    }
+}
+
+fn constant_json(value: &Value) -> String {
+    match value {
+        Value::Null => "null".into(),
+        value => json_code(value),
+    }
+}
+
+pub fn constant_code(value: &Value) -> String {
+    match value {
+        Value::String(text) => quote(text),
+        Value::Bool(_) | Value::Number(_) => value.to_string(),
+        Value::Null => "Value::Null".into(),
+        value => format!("json!({})", json_code(value)),
+    }
+}
+
+pub fn constant_value(value: &Value) -> String {
+    match value {
+        Value::Null => "Value::Null".into(),
+        Value::String(_) | Value::Bool(_) => format!("Value::from({})", constant_code(value)),
+        value => format!("json!({})", json_code(value)),
+    }
+}

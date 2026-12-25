@@ -1,5 +1,7 @@
 use cargohold::{
-    Block, ConditionArgs, FieldAdmin, Labels, number, relationship, rich_text, select,
+    Block, ConditionArgs, FieldAdmin, Labels,
+    js::{Js, Prop},
+    number, relationship, rich_text, select,
 };
 
 // Not ported yet: intro_content: editor (lexicalEditor), live-preview/blocks/ArchiveBlock/index.ts:16
@@ -21,25 +23,34 @@ pub fn archive() -> Block {
             select("relationTo", [("posts", "Posts")])
                 .label("Collections To Show")
                 .default_value("posts")
-                .admin(FieldAdmin::new().condition(relation_to_condition)),
+                .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                    args.sibling_data.prop("populateBy").is("collection")
+                })),
         )
         .field(
             relationship("categories", "categories")
                 .label("Categories To Show")
                 .has_many(true)
-                .admin(FieldAdmin::new().condition(categories_condition)),
+                .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                    args.sibling_data.prop("populateBy").is("collection")
+                })),
         )
         .field(
-            number("limit")
-                .label("Limit")
-                .default_value(10)
-                .admin(FieldAdmin::new().condition(limit_condition).step(1)),
+            number("limit").label("Limit").default_value(10).admin(
+                FieldAdmin::new()
+                    .condition(|args: ConditionArgs| {
+                        args.sibling_data.prop("populateBy").is("collection")
+                    })
+                    .step(1),
+            ),
         )
         .field(
             relationship("selectedDocs", ["posts"])
                 .label("Selection")
                 .has_many(true)
-                .admin(FieldAdmin::new().condition(selected_docs_condition)),
+                .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                    args.sibling_data.prop("populateBy").is("selection")
+                })),
         )
         .field(
             relationship("populatedDocs", ["posts"])
@@ -49,7 +60,9 @@ pub fn archive() -> Block {
                     FieldAdmin::new()
                         .disabled(true)
                         .description("This field is auto-populated after-read")
-                        .condition(populated_docs_condition),
+                        .condition(|args: ConditionArgs| {
+                            args.sibling_data.prop("populateBy").is("collection")
+                        }),
                 ),
         )
         .field(
@@ -60,49 +73,9 @@ pub fn archive() -> Block {
                         .step(1)
                         .disabled(true)
                         .description("This field is auto-populated after-read")
-                        .condition(populated_docs_total_condition),
+                        .condition(|args: ConditionArgs| {
+                            args.sibling_data.prop("populateBy").is("collection")
+                        }),
                 ),
         )
-}
-
-// Not ported yet: live-preview/blocks/ArchiveBlock/index.ts:39
-//
-// (_, siblingData) => siblingData.populateBy === 'collection'
-fn relation_to_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: live-preview/blocks/ArchiveBlock/index.ts:55
-//
-// (_, siblingData) => siblingData.populateBy === 'collection'
-fn categories_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: live-preview/blocks/ArchiveBlock/index.ts:64
-//
-// (_, siblingData) => siblingData.populateBy === 'collection'
-fn limit_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: live-preview/blocks/ArchiveBlock/index.ts:75
-//
-// (_, siblingData) => siblingData.populateBy === 'selection'
-fn selected_docs_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: live-preview/blocks/ArchiveBlock/index.ts:87
-//
-// (_, siblingData) => siblingData.populateBy === 'collection'
-fn populated_docs_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: live-preview/blocks/ArchiveBlock/index.ts:98
-//
-// (_, siblingData) => siblingData.populateBy === 'collection'
-fn populated_docs_total_condition(_: ConditionArgs) -> bool {
-    true
 }

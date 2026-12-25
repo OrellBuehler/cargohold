@@ -1,5 +1,7 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, FieldHookArgs, FieldHookOutput, Result, relationship, text,
+    Collection, CollectionAdmin, FieldHookArgs, Value,
+    js::{Js, Prop},
+    relationship, text,
 };
 
 pub fn virtuals() -> Collection {
@@ -10,17 +12,15 @@ pub fn virtuals() -> Collection {
         .field(
             text("virtualText")
                 .virtual_field()
-                .after_read(virtual_text_after_read),
+                .after_read(|args: FieldHookArgs| {
+                    Some(Value::from(
+                        args.sibling_data
+                            .prop("textField")
+                            .truthy_or("no textField value")
+                            .to_text(),
+                    ))
+                }),
         )
         .field(relationship("post", "posts"))
         .versions(false)
-}
-
-// Not ported yet: admin/collections/Virtuals.ts:26
-//
-// ({ siblingData }) => {
-//   return `${siblingData.textField || 'no textField value'}`
-// }
-fn virtual_text_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("admin/collections/Virtuals.ts:26"))
 }

@@ -1,7 +1,8 @@
 use cargohold::{
     Collection, ConditionArgs, FieldAdmin, FieldComponents, array, checkbox, code, collapsible,
-    date, email, group, json, number, radio, row, select, tab, tabs, text, textarea, ui,
-    unnamed_tab, upload,
+    date, email, group,
+    js::{Js, Prop},
+    json, number, radio, row, select, tab, tabs, text, textarea, ui, unnamed_tab, upload,
 };
 
 pub fn field_types() -> Collection {
@@ -46,7 +47,9 @@ pub fn field_types() -> Collection {
             group("groupField")
                 .admin(
                     FieldAdmin::new()
-                        .condition(group_field_condition)
+                        .condition(|args: ConditionArgs| {
+                            args.sibling_data.prop("requireGroupField").is(true)
+                        })
                         .description("A group field with nested properties"),
                 )
                 .field(text("groupText").required())
@@ -87,11 +90,4 @@ pub fn field_types() -> Collection {
         )
         .field(checkbox("requireGroupField"))
         .versions(false)
-}
-
-// Not ported yet: plugin-mcp/collections/FieldTypes.ts:114
-//
-// (_data, siblingData) => siblingData.requireGroupField === true
-fn group_field_condition(_: ConditionArgs) -> bool {
-    true
 }

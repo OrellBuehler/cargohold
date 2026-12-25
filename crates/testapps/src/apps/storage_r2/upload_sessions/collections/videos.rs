@@ -1,10 +1,10 @@
-use cargohold::{Access, AccessArgs, Collection, Error, Result, Upload, document, text};
+use cargohold::{AccessArgs, Collection, Upload, document, text};
 
 pub fn videos() -> Collection {
     Collection::new("videos")
-        .create_access(videos_create_access)
+        .create_access(|args: AccessArgs| args.req.user.is_some())
         .read_access(|_| true)
-        .update_access(videos_update_access)
+        .update_access(|args: AccessArgs| args.req.user.is_some())
         .field(text("title").required())
         .upload(
             Upload::new().disable_local_storage(true).transfer(
@@ -12,22 +12,4 @@ pub fn videos() -> Collection {
             ),
         )
         .versions(false)
-}
-
-// Not ported yet: storage-r2/upload-sessions/collections/Videos.ts:8
-//
-// ({ req }) => Boolean(req.user)
-fn videos_create_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "storage-r2/upload-sessions/collections/Videos.ts:8",
-    ))
-}
-
-// Not ported yet: storage-r2/upload-sessions/collections/Videos.ts:10
-//
-// ({ req }) => Boolean(req.user)
-fn videos_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "storage-r2/upload-sessions/collections/Videos.ts:10",
-    ))
 }

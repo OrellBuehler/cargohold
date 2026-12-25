@@ -1,7 +1,7 @@
 use cargohold::{
-    Block, Collection, Error, Field, Labels, Result, ValidateArgs, Validity, array, blocks,
-    checkbox, code, collapsible, date, email, group, json, number, point, radio, relationship,
-    rich_text, row, select, tab, tabs, text, textarea, unnamed_tab, upload,
+    Block, Collection, Field, Labels, ValidateArgs, Validity, array, blocks, checkbox, code,
+    collapsible, date, email, group, js::Js, json, number, point, radio, relationship, rich_text,
+    row, select, tab, tabs, text, textarea, unnamed_tab, upload,
 };
 
 fn error_fields() -> Vec<Field> {
@@ -45,18 +45,11 @@ fn error_fields() -> Vec<Field> {
     ]
 }
 
-// Not ported yet: field-error-states/collections/ErrorFields/index.ts:61
-//
-// (value) => {
-//   if (!value) {
-//     return 'This field is required'
-//   }
-//   return true
-// }
-fn checkbox_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "field-error-states/collections/ErrorFields/index.ts:61",
-    ))
+fn checkbox_validate(args: ValidateArgs) -> Validity {
+    if !args.value.is_truthy() {
+        return Validity::from("This field is required");
+    }
+    Validity::Valid
 }
 
 pub fn error_fields_collection() -> Collection {

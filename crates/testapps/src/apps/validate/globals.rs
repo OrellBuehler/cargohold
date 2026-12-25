@@ -4,7 +4,7 @@ use cargohold::{
     array, blocks, field, group, json, point, rich_text, text,
 };
 
-use crate::apps::validate::shared::{self, is_on};
+use crate::apps::validate::{shared, shared::is_on};
 
 fn validation_global() -> Global {
     Global::new("validation-settings")

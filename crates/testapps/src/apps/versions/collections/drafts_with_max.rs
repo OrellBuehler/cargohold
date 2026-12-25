@@ -1,12 +1,12 @@
 use cargohold::{
-    Access, AccessArgs, Block, Collection, CollectionAdmin, CollectionVersions, Error, Label,
-    Result, SelectOption, blocks, document, radio, relationship, select, text, textarea,
+    Access, AccessArgs, Block, Collection, CollectionAdmin, CollectionVersions, Label,
+    SelectOption, Where, blocks, document, field, radio, relationship, select, text, textarea,
 };
 
 pub fn draft_with_max_posts() -> Collection {
     Collection::new("draft-with-max-posts")
         .read_access(draft_with_max_posts_read_access)
-        .read_versions_access(draft_with_max_posts_read_versions_access)
+        .read_versions_access(|args: AccessArgs| args.req.user.is_some())
         .admin(
             CollectionAdmin::new()
                 .components(document! {
@@ -57,41 +57,14 @@ pub fn draft_with_max_posts() -> Collection {
         .versions(CollectionVersions::new().drafts(true).max_per_doc(1))
 }
 
-// Not ported yet: versions/collections/DraftsWithMax.ts:8
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         _status: {
-//           equals: 'published',
-//         },
-//       },
-//       {
-//         _status: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn draft_with_max_posts_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "versions/collections/DraftsWithMax.ts:8",
-    ))
-}
-
-// Not ported yet: versions/collections/DraftsWithMax.ts:28
-//
-// ({ req: { user } }) => Boolean(user)
-fn draft_with_max_posts_read_versions_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "versions/collections/DraftsWithMax.ts:28",
-    ))
+fn draft_with_max_posts_read_access(args: AccessArgs) -> Access {
+    if args.req.user.is_some() {
+        return Access::Allow;
+    }
+    Access::Where(Where::any_of([
+        field("_status").equals("published"),
+        field("_status").exists(false),
+    ]))
 }
 
 fn block() -> Block {

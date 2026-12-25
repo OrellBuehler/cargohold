@@ -5,7 +5,7 @@ use cargohold_port::{
     emit::Emitter,
     graph::Graph,
     instrument::{Captures, instrument},
-    output::{Target, summary, write_data, write_modules},
+    output::{Target, edited, summary, write_data, write_modules},
     project::Project,
 };
 use oxc::allocator::Allocator;
@@ -91,7 +91,7 @@ fn run() -> Result<()> {
             eprintln!("{} could not be read: {error}", config.entry.display());
         }
     }
-    let emitted = Emitter::new(&project, &graph).emit();
+    let emitted = Emitter::new(&project, &graph, edited(&target)?).emit();
     if let Some(folder) = data {
         write_data(&emitted, &folder)?;
     }

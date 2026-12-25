@@ -1,16 +1,11 @@
-use cargohold::{Access, AccessArgs, Error, Global, Result, text};
+use cargohold::{
+    AccessArgs, Global,
+    js::{Js, Prop},
+    text,
+};
 
 pub fn site_settings() -> Global {
     Global::new("site-settings")
-        .read_access(site_settings_read_access)
+        .read_access(|args: AccessArgs| !args.req.user.prop("email").is("editor@example.com"))
         .field(text("title"))
-}
-
-// Not ported yet: plugin-seo/globals/SiteSettings.ts:8
-//
-// ({ req }) => req.user?.email !== 'editor@example.com'
-fn site_settings_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-seo/globals/SiteSettings.ts:8",
-    ))
 }

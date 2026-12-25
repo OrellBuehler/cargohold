@@ -1,6 +1,9 @@
 use cargohold::{
-    BeforeChangeArgs, Collection, CollectionAdmin, Document, Error, Result, Upload, checkbox, text,
+    BeforeChangeArgs, Collection, CollectionAdmin, Document, Error, Result, Upload, checkbox,
+    js::{Js, Prop},
+    text,
 };
+use http::StatusCode;
 
 pub fn bulk_uploads_hook_error_collection() -> Collection {
     Collection::new("bulk-uploads-hook-error")
@@ -12,16 +15,12 @@ pub fn bulk_uploads_hook_error_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: uploads/collections/BulkUploadsHookError/index.ts:32
-//
-// ({ data }) => {
-//   if (data?.shouldFail) {
-//     throw new APIError('Simulated hook error in beforeChange', 422, undefined, true)
-//   }
-//   return data
-// }
-fn bulk_uploads_hook_error_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "uploads/collections/BulkUploadsHookError/index.ts:32",
-    ))
+fn bulk_uploads_hook_error_before_change(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    if args.data.prop("shouldFail").is_truthy() {
+        return Err(Error::api(
+            "Simulated hook error in beforeChange",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ));
+    }
+    Ok(Some(args.data))
 }

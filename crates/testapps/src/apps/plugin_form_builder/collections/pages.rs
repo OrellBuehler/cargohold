@@ -1,4 +1,8 @@
-use cargohold::{Collection, CollectionAdmin, Error, Labels, Result, UrlArgs, relationship, text};
+use cargohold::{
+    Collection, CollectionAdmin, Labels, UrlArgs,
+    js::{Js, Prop},
+    relationship, text,
+};
 
 pub fn pages() -> Collection {
     Collection::new("pages")
@@ -8,15 +12,12 @@ pub fn pages() -> Collection {
         .field(text("title").label("Title").required())
         .field(text("slug").label("Slug").required())
         .field(relationship("form", "forms").label("Form"))
-        .frontend_url(pages_frontend_url)
+        .frontend_url(|args: UrlArgs| {
+            if args.data.prop("slug").is_truthy() {
+                Some(format!("/{}", args.data.prop("slug").to_text()))
+            } else {
+                None
+            }
+        })
         .versions(false)
-}
-
-// Not ported yet: plugin-form-builder/collections/Pages.ts:36
-//
-// ({ doc }) => (doc.slug ? `/${doc.slug}` : null)
-fn pages_frontend_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "plugin-form-builder/collections/Pages.ts:36",
-    ))
 }

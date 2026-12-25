@@ -3,7 +3,6 @@ use cargohold::{
     DisabledIn, DocumentExt, FieldAdmin, Global, GlobalVersions, TypescriptConfig, field, group,
     relationship, text,
 };
-
 use cargohold_fields::{created_by, updated_by};
 
 fn users() -> Collection {

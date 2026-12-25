@@ -1,7 +1,9 @@
 use cargohold::{
     AdminConfig, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout, Global,
     GlobalAdmin, Hidden, HiddenArgs, LocaleConfig, Localization, SyncFunction, TypescriptConfig,
-    WidgetInstance, WidgetWidth, document, text,
+    WidgetInstance, WidgetWidth, document,
+    js::{Js, Prop},
+    text,
 };
 
 use crate::apps::a11y::{
@@ -25,14 +27,11 @@ fn workflow_menu() -> Global {
         .frontend_url(|_| "https://example.com/accessibility-post")
         .field(text("globalText"))
         .versions(false)
-        .admin(GlobalAdmin::new().hidden(Hidden::Function(SyncFunction::new(workflow_menu_hidden))))
-}
-
-// Not ported yet: a11y/config.ts:112
-//
-// ({ user }) => !user?.email?.startsWith('workflow-')
-fn workflow_menu_hidden(_: HiddenArgs) -> bool {
-    false
+        .admin(
+            GlobalAdmin::new().hidden(Hidden::Function(SyncFunction::new(|args: HiddenArgs| {
+                !args.user.prop("email").starts_with("workflow-")
+            }))),
+        )
 }
 
 // Not ported yet: upload.transformers, a11y/config.ts:44

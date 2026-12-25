@@ -1,6 +1,6 @@
 use cargohold::{
     BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldHookOutput, OperationArgs,
-    Result, rich_text, text,
+    Result, Value, js::Js, rich_text, text,
 };
 
 pub fn default_value_field() -> Field {
@@ -16,22 +16,11 @@ pub fn block_first() -> Block {
         .field(rich_text("richText"))
 }
 
-// Not ported yet: database/getConfig.ts:478
-//
-// ({ req }) => !!req.transactionID
-pub fn has_transaction_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("database/getConfig.ts:478"))
-}
-
-// Not ported yet: database/getConfig.ts:487
-//
-// ({ value }) => {
-//   if (value) {
-//     throw new Error('throw after change')
-//   }
-// }
-pub fn throw_after_change_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("database/getConfig.ts:487"))
+pub fn throw_after_change_after_change(args: FieldHookArgs) -> Result<Option<Value>> {
+    if args.value.is_truthy() {
+        return Err(Error::internal("throw after change").with_name("Error"));
+    }
+    Ok(None)
 }
 
 // Not ported yet: database/getConfig.ts:549

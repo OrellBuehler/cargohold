@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionVersions, Config, Drafts, Error, Hierarchy, Labels,
-    Localization, Result, TypescriptConfig, join, relationship, text,
+    Access, AccessArgs, Collection, CollectionVersions, Config, Drafts, Hierarchy, Labels,
+    Localization, TypescriptConfig, field, join, relationship, text,
 };
 
 fn versions() -> Collection {
@@ -10,15 +10,14 @@ fn versions() -> Collection {
         .field(relationship("parent", "versions").has_many(false))
         .field(join("children", ["versions"], "parent"))
         .versions(CollectionVersions::new().drafts(Drafts::new().autosave(true)))
-        .read_access(versions_read_access)
+        .read_access(|args: AccessArgs| {
+            if args.req.user.is_some() {
+                Access::Allow
+            } else {
+                Access::Where(field("_status").equals("published"))
+            }
+        })
         .hierarchy(Hierarchy::new().parent_field_name("parent"))
-}
-
-// Not ported yet: joins/hierarchy.config.ts:10
-//
-// ({ req }) => (req.user ? true : { _status: { equals: 'published' } })
-fn versions_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("joins/hierarchy.config.ts:10"))
 }
 
 pub fn config(config: Config) -> Config {

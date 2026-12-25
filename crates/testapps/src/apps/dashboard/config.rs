@@ -1,7 +1,7 @@
 use cargohold::{
     AdminConfig, Config, Dashboard, DashboardLayout, Error, Field, Function, I18n, Label,
     Localization, Req, Result, ValidateArgs, Validity, Widget, WidgetInstance, WidgetWidth,
-    document, group, relationship, select, tabs, text, textarea, unnamed_tab,
+    document, group, js::Js, relationship, select, tabs, text, textarea, unnamed_tab,
 };
 
 use crate::apps::dashboard::collections::{
@@ -161,23 +161,11 @@ fn default_layout(_: Req) -> Result<Vec<WidgetInstance>> {
     Err(Error::not_implemented("dashboard/config.ts:33"))
 }
 
-// Not ported yet: dashboard/config.ts:220
-//
-// ({ i18n }) => (i18n.language === 'es' ? 'Gráfico de Ingresos' : 'Revenue Chart')
-fn label(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: dashboard/config.ts:253
-//
-// (value) => {
-//   if (value && value.length < 10) {
-//     return 'Description must be at least 10 characters'
-//   }
-//   return true
-// }
-fn description_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("dashboard/config.ts:253"))
+fn description_validate(args: ValidateArgs) -> Validity {
+    if args.value.is_truthy() && args.value.length().to_number() < 10.0 {
+        return Validity::from("Description must be at least 10 characters");
+    }
+    Validity::Valid
 }
 
 pub fn config(config: Config) -> Config {
@@ -208,7 +196,13 @@ pub fn config(config: Config) -> Config {
                             Widget::new("private", "./components/Private.tsx#default")
                                 .label("Private Widget"),
                             Widget::new("revenue", "./components/Revenue.tsx#default")
-                                .label(Label::new(label))
+                                .label(Label::new(|i18n: I18n| {
+                                    if i18n.language.is("es") {
+                                        "Gráfico de Ingresos".into()
+                                    } else {
+                                        "Revenue Chart".into()
+                                    }
+                                }))
                                 .min_width(WidgetWidth::Medium),
                             Widget::new("page-query", "./components/PageQuery.tsx#default")
                                 .label("Page Query Widget"),
