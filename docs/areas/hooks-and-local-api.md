@@ -15,12 +15,12 @@ Runs app code at the right moments, and lets app code call every operation.
 - **There:** `crates/hooks` runs lists of hooks, the operation hooks and all five steps for fields (`beforeValidate`, `beforeChange`, `afterChange`, `afterRead`, `beforeDuplicate`) with access rules, defaults, validation, locales, `select` and `depth`. Its loader fetches related documents of one request together. It also has the shared part of the validate operation: one run per language, each with its own request. `crates/local-api` has every method of the Local API with Payload's messages for an unknown collection, including `find_one`, `find_unique` and `auth`.
 - **Missing:** methods of the Local API answer "not implemented" until their area has them.
 - **Payload's tests:** `compat/pass/hooks-and-local-api.txt` lists what passes and which tests can't reach Cargohold, with the Rust test that covers them. "should avoid infinite loops" of `dataloader` is not listed yet, because it waits for Rich text.
-- A transaction whose local call is cancelled half way stays open until the connection is dropped.
 
 Different from Payload, on purpose:
 
 - The loader never gives a document that it fetched for one user to another user of the same request.
 - Related documents are filled in after all field hooks of the document. Payload starts earlier, so there a slow hook may or may not see them.
+- `override_access` in hooks is `false` for a request over REST or GraphQL. Payload leaves it undefined there.
 - A rich text field without an editor is stored as it is. Payload refuses to start.
 - A point whose two numbers are cleared is stored as empty. Payload on Postgres answers with an error, so a point can never be removed there.
 
