@@ -41,7 +41,8 @@ fn appends_rows_to_many_documents() {
             )
             .await;
         }
-        let data = document! { "title": "new", "notes": { "$push": { "id": "2", "note": "added" } } };
+        let data =
+            document! { "title": "new", "notes": { "$push": { "id": "2", "note": "added" } } };
         let args = UpdateMany::new("posts", data);
         let updated = cms
             .db
