@@ -36,6 +36,7 @@ pub use cargohold_fields::{created_by, slugify, updated_by};
 pub use crate::{
     base_fields::object_id,
     hierarchy::{folder_field, tag_field},
+    inflect::{is_plural, plural, singular},
     labels::{format_labels, to_words},
     system::kv_collection,
     timezones::default_timezones,

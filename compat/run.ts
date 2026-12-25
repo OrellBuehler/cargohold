@@ -66,7 +66,7 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --seed N               random: repeat the requests of an earlier run
   --database NAME        postgres (default), sqlite or mongodb
 
-random, try, pass and config need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
+config, pass, random and try need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,

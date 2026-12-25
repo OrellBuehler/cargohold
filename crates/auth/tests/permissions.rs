@@ -304,7 +304,7 @@ fn one_version_is_read_with_the_id_of_its_document() {
 #[test]
 fn base_access_closes_the_panel() {
     for is_open in [true, false] {
-        let users = with_access(Collection::new("users").auth(true));
+        let users = Collection::new("users").auth(true);
         let mut config = Config::new("secret", Memory).collection(users);
         let base = &mut config.settings.base_access.collections;
         *base = std::mem::take(base).admin(move |_: AdminAccessArgs| is_open);

@@ -354,7 +354,7 @@ fn is_uncountable(token: &str) -> bool {
     token.is_empty() || UNCOUNTABLE.contains(&format!(" {token} "))
 }
 
-pub(crate) fn plural(word: &str) -> String {
+pub fn plural(word: &str) -> String {
     let token = word.to_lowercase();
     if irregular().any(|(_, plural)| *plural == token) {
         return word.into();
@@ -374,7 +374,7 @@ pub(crate) fn plural(word: &str) -> String {
     })
 }
 
-pub(crate) fn singular(word: &str) -> String {
+pub fn singular(word: &str) -> String {
     let token = word.to_lowercase();
     if irregular().any(|(singular, _)| *singular == token) {
         return word.into();
@@ -393,7 +393,7 @@ pub(crate) fn singular(word: &str) -> String {
     apply(word, &SINGULAR).unwrap_or_else(|| word.into())
 }
 
-pub(crate) fn is_plural(word: &str) -> bool {
+pub fn is_plural(word: &str) -> bool {
     let token = word.to_lowercase();
     if irregular().any(|(_, plural)| *plural == token) {
         return true;
