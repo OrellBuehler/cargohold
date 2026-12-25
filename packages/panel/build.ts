@@ -3,10 +3,13 @@ import path from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 
+import { type Component, describe, directiveOf, review, split } from './review.ts'
+
 const { values: options } = parseArgs({
   options: {
     components: { type: 'string' },
     development: { default: false, type: 'boolean' },
+    list: { default: false, type: 'boolean' },
     out: { default: path.join(import.meta.dir, 'dist'), type: 'string' },
     styles: { multiple: true, type: 'string' },
   },
@@ -15,26 +18,53 @@ const { values: options } = parseArgs({
 const source = path.join(import.meta.dir, 'src')
 const out = path.resolve(options.out)
 
-const components: Record<string, string> = options.components
+const components: Record<string, Component> = options.components
   ? await Bun.file(options.components).json()
   : {}
 
+const folder = path.dirname(path.resolve(options.components ?? '.'))
+
 const entry = path.join(import.meta.dir, 'main.ts')
+
+const reviews = await review(components, folder)
+if (options.list) {
+  console.log(JSON.stringify(reviews, null, 2))
+  process.exit(0)
+}
+const unchecked = reviews.filter(({ browserSafe }) => !browserSafe)
+if (unchecked.length) {
+  console.error(`These components run on the server in Payload. Here they would run in the browser, where
+anyone can read their code, also without a login:
+
+${unchecked.map(describe).join('\n')}
+
+Check the files. Then mark each component in ${options.components}:
+  "${unchecked[0]!.name}": { "component": "…", "browserSafe": true }`)
+  process.exit(1)
+}
+const withFindings = reviews.filter(({ findings }) => findings.length)
+if (withFindings.length) {
+  console.warn(`Marked as safe for the browser, but look again:\n${withFindings.map(describe).join('\n')}`)
+}
+
+const onServer = new Set(reviews.map(({ name }) => name))
+
+const appComponents = Object.entries(components).map(([name, target]) => {
+  const { exportName, file } = split(target, folder)
+  const load = `import(${JSON.stringify(file)})`
+  const component = `module[${JSON.stringify(exportName)}]`
+  const result = onServer.has(name) ? `serverComponent(${component})` : component
+  return `  ${JSON.stringify(name)}: () => ${load}.then((module) => ${result}),`
+})
 
 const entrySource = `
 import { setAppComponents } from ${JSON.stringify(path.join(source, 'components.ts'))}
 import { start } from ${JSON.stringify(path.join(source, 'index.tsx'))}
+import { serverComponent } from ${JSON.stringify(path.join(source, 'serverComponent.tsx'))}
 ${(options.styles ?? []).map((file) => `import ${JSON.stringify(path.resolve(file))}`).join('\n')}
 
 setAppComponents({
-${Object.entries(components)
-  .map(([name, file]) => {
-    const index = file.lastIndexOf('#')
-    const from = JSON.stringify(path.resolve(file.slice(0, index)))
-    const exportName = JSON.stringify(file.slice(index + 1))
-    return `  ${JSON.stringify(name)}: () => import(${from}).then((module) => module[${exportName}]),`
-  })
-  .join('\n')}
+${appComponents.join('\n')}
 })
 
 void start()
@@ -71,12 +101,34 @@ const lexical = path.join(import.meta.dir, 'node_modules/@payloadcms/richtext-le
 const replacements: Bun.BunPlugin = {
   name: 'browser versions of server modules',
   setup(build) {
-    build.onResolve({ filter: /^crypto$|\/payloadPopulateFn\.js$/ }, () => ({
+    build.onResolve({ filter: /^(node:)?crypto$|\/payloadPopulateFn\.js$/ }, () => ({
       path: path.join(source, 'replacements.ts'),
     }))
-    build.onResolve({ filter: /^@payloadcms\/ui\/rsc$/ }, () => ({
-      path: Bun.resolveSync('@payloadcms/ui', import.meta.dir),
+    build.onResolve({ filter: /^@payloadcms\/ui\/(rsc|views\/\w+)$/ }, ({ importer }) =>
+      importer.startsWith(source) ? undefined : { path: path.join(source, 'rsc.tsx') },
+    )
+    build.onResolve({ filter: /^next\/navigation(\.js)?$/ }, () => ({
+      path: path.join(source, 'navigation.ts'),
     }))
+  },
+}
+
+const serverFunctions: Bun.BunPlugin = {
+  name: 'server functions of the app, which only exist in Rust',
+  setup(build) {
+    const transpiler = new Bun.Transpiler({ loader: 'tsx' })
+    build.onLoad({ filter: /^(?!.*\/node_modules\/).*\.[jt]sx?$/ }, async ({ path: file }) => {
+      const text = file === entry ? '' : await Bun.file(file).text()
+      if (directiveOf(text) !== 'use server') {
+        return
+      }
+      const functions = transpiler.scan(text).exports.map((name) => {
+        const message = `${name} of ${path.basename(file)} is a server function. Port it to an endpoint.`
+        const value = `async () => { throw new Error(${JSON.stringify(message)}) }`
+        return name === 'default' ? `export default ${value}` : `export const ${name} = ${value}`
+      })
+      return { contents: functions.join('\n'), loader: 'js' }
+    })
   },
 }
 
@@ -133,7 +185,7 @@ const results = await Promise.all([
     entrypoints: [entry],
     files: { [entry]: entrySource },
     outdir: out,
-    plugins: [replacements, absoluteURLs, fontFiles, samePackages, lexicalStyles],
+    plugins: [replacements, serverFunctions, absoluteURLs, fontFiles, samePackages, lexicalStyles],
     root: import.meta.dir,
     splitting: true,
   }),
