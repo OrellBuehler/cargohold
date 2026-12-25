@@ -40,6 +40,7 @@ indexmap converts slices with the same memory layout, keeps document keys in ord
 inout pairs of input and output pointers with checked lengths, used by the RustCrypto ciphers
 itertools reads arrays that are filled item by item
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
+lazy_static one value set once behind a lock, used by sharded-slab
 libc declarations of the operating system calls that the standard library uses too
 lock_api guards of the parking_lot locks
 log a static logger that is set once
@@ -47,6 +48,7 @@ md-5 assembly for LoongArch, not compiled on our platforms
 memchr vector instructions for byte search, used by serde_json
 mio waits for sockets through the operating system, used by Tokio
 nonmax numbers that are never the maximum, node numbers in oxc
+nu-ansi-term one call to the Windows console, not compiled elsewhere, colours in the log
 num-bigint division and subtraction with processor instructions, BigInt constants in oxc
 num-traits one number conversion after a range check
 objc2-core-foundation macOS only, needed by whoami, never called
@@ -79,6 +81,7 @@ serde converts buffers it filled with ASCII to text
 serde_core converts buffers it filled with ASCII to text
 serde_json converts checked bytes to text, the JSON values of documents
 sha2 processor instructions for SHA-2, used for the Postgres password exchange
+sharded-slab slots reused between threads behind atomic counters, tested with a model checker, keeps the open spans of the log
 simdutf8 vector instructions that check UTF-8, used by oxc
 siphasher reads whole numbers from checked slices, the hash of the Postgres type table
 slab access to two different entries at once, used by futures-util
@@ -88,9 +91,13 @@ stable_deref_trait a marker trait
 static_assertions checks at build time
 syn a pointer cursor over parsed tokens, runs at build time
 synstructure only writes the keyword into generated code, runs at build time
+thread_local buckets of one value per thread, maintained by a member of the Rust library team
 tinystr short checked ASCII strings, Unicode project
 tokio the async runtime, raw task and list pointers, tested with Miri and Loom
 tokio-util reads into partly filled buffers, used by tokio-postgres
+tracing pin projection and dropping a future inside its span, maintained by the Tokio project
+tracing-core shared log receiver with its own reference counting, maintained by the Tokio project
+tracing-subscriber casts between layers of the same receiver, maintained by the Tokio project
 unicode-bidi one conversion between types of the same layout, prepares Postgres passwords
 unicode-id-start table lookup at a position computed from the character
 unicode-ident one table lookup without a bounds check, runs at build time
