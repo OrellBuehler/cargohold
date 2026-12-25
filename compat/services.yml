@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: ghcr.io/payloadcms/postgis-vector@sha256:af6300d930faa8ae13505b0d48fe567a853347ab1c0e9a9f829df0cd22bfc232
+    command: [postgres, -c, wal_level=replica, -c, fsync=off, -c, full_page_writes=off, -c, synchronous_commit=off]
+  redis:
+    image: ghcr.io/payloadcms/redis@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
+  localstack:
+    image: ghcr.io/payloadcms/localstack@sha256:3ebc37595918b8accb852f8048fef2aff047d465167edd655528065b07bc364a
+  azure-storage:
+    image: ghcr.io/payloadcms/azurite@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37
+  google-cloud-storage:
+    image: ghcr.io/payloadcms/fake-gcs-server@sha256:3730da0e31f7e5186a90ec4899dc2c336104e7599df400411392ef17e684c31f
+  vercel-blob:
+    image: ghcr.io/payloadcms/vercel-blob-emulator@sha256:d46bfcb8d9023ac02409b5e647c07e95e939a83ac22721ae606cdb135e61342a
+  mongodb:
+    image: ghcr.io/payloadcms/mongodb-community-server@sha256:f413c9c611743d9fd38207aa3b2d45bdd6d1b2e9391be8c16f5a8d06f1407ed8
+  mongot:
+    image: ghcr.io/payloadcms/mongodb-community-search@sha256:375864558f998caf846cc2b8f1a095f7ab71fa94d016e8c7764e131e046b0f60

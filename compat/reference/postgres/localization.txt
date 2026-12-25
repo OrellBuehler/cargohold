@@ -1,0 +1,191 @@
+localization/array-append.int.spec.ts > Localized array appends > keeps localized array append positions and child values independent
+localization/int.spec.ts > Localization > Localization like fields > should not localize fields that merely resemble localization fields
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > add spanish translation
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > create english
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > should fallback to english with explicit fallbackLocale
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > should not fallback to english
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > should not fallback to spanish translation and no explicit fallback is provided
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > should respect fallback none
+localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > should respect fallback: false on relationship values
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy block inside tab to locale
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy block to locale
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy localized arrays
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy localized nested to arrays
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy nested arrays through tabs within localized arrays
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy to locale
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy to locale without losing data when autosave and drafts are enabled
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should copy to locale without losing draft data when autosave is enabled
+localization/int.spec.ts > Localization > Localization with fallback true > Copying To Locale > should not overwrite published content when source has both published and draft versions
+localization/int.spec.ts > Localization > Localization with fallback true > Duplicate Collection > should duplicate localized document
+localization/int.spec.ts > Localization > Localization with fallback true > Duplicate Collection > should duplicate with localized blocks
+localization/int.spec.ts > Localization > Localization with fallback true > Duplicate Collection > should retain non-localized fields when duplicating select locales
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - Arrays > should allow optional fallback data
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - Arrays > should use default locale as fallback
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - Arrays > should use empty array as value
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - Arrays > should use fallback value if setting null
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - Field Paths > should allow querying by non-localized field names ending in a locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should allow retrieval of populated localized fields within meUser
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should allow user to login and retrieve populated localized field
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should create and update collections
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should query multiple locales
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - arrays with nested localized fields > should allow moving rows and retain existing row locale data
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should keep single locale custom validation behavior unchanged
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should preserve JSON locale-like keys while projecting validation context
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should project global validation context for each locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should project nested arrays inside named tabs for a custom validator
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should project the nearest referenced block context through nested groups
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should reject a mismatched translation and identify its locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should validate a partial update against stored translated siblings
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should validate matching translated siblings and persist every locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - global length validation > should persist each locale on a global write with locale all
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - global length validation > should reject a global write where one locale violates minLength with locale all
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - nested length validation > should reject a locale that violates minLength on a localized scalar inside a non-localized array
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - nested length validation > should reject a locale that violates minLength on a localized scalar inside a non-localized group
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - required > should update without passing all required fields
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > regular relationship > all locales
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > regular relationship > can query localized relationship
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > regular relationship > populates relationships with all locales
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > regular relationship > specific locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > relationTo multi > by id
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > relationTo multi hasMany > by id
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > relationship - hasMany > all locales
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > relationship - hasMany > default locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > relationship - hasMany > relationship population uses locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Relationship > relationship - hasMany > specific locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Sort Count > should have correct totalDocs when sorted by localized fields
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Sort Count > should have correct totalDocs when unsorted
+localization/int.spec.ts > Localization > Localization with fallback true > Localized Sort Count > should return correct order when sorted by localized fields
+localization/int.spec.ts > Localization > Localization with fallback true > Localized date > can create a localized date
+localization/int.spec.ts > Localization > Localization with fallback true > Localized date > data is typed as string
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should create/updated/read localized group with row field
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should not crash on empty localized tab
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read array field inside localized tab field
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read deep localized field inside of group
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read deep localized field inside of tab
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read localized field inside of group
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read localized field inside of tab
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read localized group field
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly create/update/read localized tab field
+localization/int.spec.ts > Localization > Localization with fallback true > Localized group and tabs > should properly isolate locales for a group inside a localized tab
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > add spanish translation
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > create english
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > fallback locales > should return localized fields using fallbackLocale specified in the requested locale config
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > all locales
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > by localized field value - alternate locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > by localized field value - default locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > by localized field value - opposite locale???
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > by localized field value with sorting
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > rest all locales with all
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > rest all locales with asterisk
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > specific locale - not default
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > specific locale - same as default
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > querying > unspecified locale returns default
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should fallback to english translation when empty
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should fallback to spanish translation when empty and locale-specific fallback is provided
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should respect fallback none
+localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should show correct fallback data for arrays
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Collections > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Collections > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Collections > should return null if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Globals > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Globals > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Globals > should return null if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Collections > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Collections > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Collections > should return undefined if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Globals > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Globals > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Globals > should return undefined if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > REST API > Collections > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > REST API > Collections > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > REST API > Collections > should return undefined if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > REST API > Globals > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > REST API > Globals > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > REST API > Globals > should return undefined if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Nested To Array And Block > should be equal to the created document
+localization/int.spec.ts > Localization > Localization with fallback true > localized with unique > localized with unique should work for each locale
+localization/int.spec.ts > Localization > Localization with fallback true > localized with unique > should return correct error path without locale suffix for localized unique field inside tabs
+localization/int.spec.ts > Localization > Localization with fallback true > localized with unique > should return correct error path without locale suffix for top-level localized unique field
+localization/int.spec.ts > Localization > Localization with fallback true > nested arrays > should clear blocks omitted from a replacement row in a localized array
+localization/int.spec.ts > Localization > Localization with fallback true > nested arrays > should not duplicate block rows for blocks within localized array fields
+localization/int.spec.ts > Localization > Localization with fallback true > nested arrays > should update localized relation within unLocalized array
+localization/int.spec.ts > Localization > Localization with fallback true > nested blocks > should allow creating nested blocks per locale
+localization/int.spec.ts > Localization > Localization with fallback true > nested fields > should allow for fields which could contain new tables within localized arrays to be stored
+localization/int.spec.ts > Localization > Localization with fallback true > nested fields > should allow for relationship in new tables within arrays inside of localized blocks to be stored
+localization/int.spec.ts > Localization > Localization with fallback true > nested fields > should allow for relationship in new tables within blocks inside of localized blocks to be stored
+localization/int.spec.ts > Localization > Localization with fallback true > nested fields > should update localized block
+localization/int.spec.ts > Localization > Localization with fallback true > nested fields > update specific locale should not erease the others in blocks and arrays
+localization/int.spec.ts > Localization > Localization with fallback true > nested fields > update specific locale should not erease the others in simple fields
+localization/int.spec.ts > Localization > Localization with fallback true > nested localized field sanitization > ensure nested localized fields keep localized property in monorepo
+localization/int.spec.ts > Localization > Localized data shape > should only nest the top level localized field values under locale keys
+localization/int.spec.ts > Localization > generateFrontendURL > should keep the fallbackLocale of the request
+localization/int.spec.ts > Localization > localize status > collections > on create > should allow publishing of all locales upon creation
+localization/int.spec.ts > Localization > localize status > collections > on create > should set other locales to draft upon creation
+localization/int.spec.ts > Localization > localize status > collections > on update > should keep published locales published when a global draft save changes only localized fields
+localization/int.spec.ts > Localization > localize status > collections > on update > should mark all locales as draft when a global draft save changes a non-localized field
+localization/int.spec.ts > Localization > localize status > collections > on update > should mark all locales as draft when saving a global draft with locale all
+localization/int.spec.ts > Localization > localize status > collections > on update > should publish and unpublish all
+localization/int.spec.ts > Localization > localize status > collections > on update > should publish and unpublish single locales
+localization/int.spec.ts > Localization > localize status > collections > querying > should allow querying metadata per locale
+localization/int.spec.ts > Localization > localize status > collections > querying > should keep published locales published when a draft save changes only localized fields
+localization/int.spec.ts > Localization > localize status > collections > querying > should mark all locales as draft when a draft save changes a non-localized field
+localization/int.spec.ts > Localization > localize status > collections > querying > should mark all locales as draft when saving a draft with locale all
+localization/int.spec.ts > Localization > localize status > collections > querying > should preserve non-localized draft changes when another locale saves a localized draft
+localization/int.spec.ts > Localization > localize status > collections > querying > should return correct data based on draft arg
+localization/int.spec.ts > Localization > localize status > fallback behavior > should fallback to english translation when empty
+localization/int.spec.ts > Localization > localize status > fallback behavior > should respect fallback none
+localization/int.spec.ts > Localization > localize status > globals > on update > should publish and unpublish all
+localization/int.spec.ts > Localization > localize status > globals > on update > should publish and unpublish single locales
+localization/int.spec.ts > Localization > localize status > globals > querying > should return correct data based on draft arg
+localization/int.spec.ts > Localization > localize status > publication authorization > should authorize publishAllLocales during collection bulk update
+localization/int.spec.ts > Localization > localize status > publication authorization > should authorize publishAllLocales during collection create
+localization/int.spec.ts > Localization > localize status > publication authorization > should authorize publishAllLocales during collection update by ID
+localization/int.spec.ts > Localization > localize status > publication authorization > should authorize publishAllLocales during global update
+localization/int.spec.ts > Localization > localize status > publication authorization > should authorize unpublishAllLocales during collection update by ID
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose differing global status to field beforeValidate hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose differing locale status to collection hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose differing locale status to field beforeValidate hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose differing locale status to global hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose publishAllLocales intent to collection bulk beforeOperation hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose publishAllLocales intent to collection create beforeOperation hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose publishAllLocales intent to collection hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose publishAllLocales intent to collection update beforeOperation hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should expose publishAllLocales intent to global beforeOperation hooks
+localization/int.spec.ts > Localization > localize status > publication authorization > should not infer create field access from duplicated publication status
+localization/int.spec.ts > Localization > localize status > publication authorization > should not infer field access from an already-draft active locale
+localization/int.spec.ts > Localization > localize status > publication authorization > should not infer field access from an already-published active locale
+localization/int.spec.ts > Localization > localize status > publication authorization > should not infer global field access from an already-published active locale
+localization/int.spec.ts > Localization > localize status > publication authorization > should pass publication data to collection bulk update access
+localization/int.spec.ts > Localization > localize status > publication authorization > should preserve async sibling field hook removal of publishAllLocales intent
+localization/int.spec.ts > Localization > localize status > publication authorization > should preserve global beforeOperation sanitization of publishAllLocales
+localization/int.spec.ts > Localization > localize status > publication authorization > should publish accessible collection locales when locale is all
+localization/int.spec.ts > Localization > localize status > publication authorization > should publish accessible global locales when locale is all
+localization/int.spec.ts > Localization > localize status > publication authorization > should reject contradictory all-locale publication flags
+localization/int.spec.ts > Localization > localize status > publication authorization > should remove synthesized status when beforeOperation changes the update to a draft
+localization/int.spec.ts > Localization > localize status > publication authorization > should respect _status field access when unpublishing all locales
+localization/int.spec.ts > Localization > localize status > publication authorization > should restore an explicit status when beforeOperation neutralizes the publish flag
+localization/int.spec.ts > Localization > localized queries > should count global versions with query on localized field respecting locale
+localization/int.spec.ts > Localization > localized queries > should count versions with query on localized field
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 1: Creating new locales table > should migrate non-localized _status to localized
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should add _status column to existing locales table
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should create localized status columns with the enum types the schema generator declares
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should migrate with the Drizzle transaction handle a migration receives
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 3: Demonstrate version history migration > should show how version rows are transformed
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 4: Test publishedLocale handling > should handle publishedLocale correctly
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 5: Skip collections without versions > should skip migration for collections without versions enabled
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should draft all locales when a shared array is cleared with null
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve collection status when field access denies draft status changes during a localized edit
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve collection status when field access denies draft status changes during a shared edit
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve global status when field access denies draft status changes during a localized edit
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve global status when field access denies draft status changes during a shared edit
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve other global locale statuses when only a localized sharedBlocks child changes
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve other global locale statuses when only a localized sharedRows child changes
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve other published collection locales when unpublishing with a pending draft
+localization/localized-draft-preservation.int.spec.ts > Localized draft preservation > should preserve other published global locales when unpublishing with a pending draft
+localization/localized-field-access.int.spec.ts > Localized field access > should not copy any locale of a field denied by read access when duplicating
+localization/localized-publication-access.int.spec.ts > Localized publication access > should preserve inaccessible collection locales during an all-locale draft save
+localization/localized-publication-access.int.spec.ts > Localized publication access > should preserve inaccessible collection locales when unpublishing with locale all
+localization/localized-publication-access.int.spec.ts > Localized publication access > should preserve inaccessible global locales during an all-locale draft save
+localization/localized-publication-access.int.spec.ts > Localized publication access > should preserve inaccessible global locales when unpublishing with locale all
+localization/relationshipAccess.int.spec.ts > Localized relationship queries > should constrain localized relationship queries for drafts
+localization/relationshipAccess.int.spec.ts > Localized relationship queries > should match any related document for a negated operator with an explicit locale

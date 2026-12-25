@@ -10,15 +10,20 @@ Runs Payload's own tests against real Payload and against Cargohold, and runs ev
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [7. Server under test](../contracts.md#7-server-under-test) |
 | Needed by | [First slice](first-slice.md) |
 
+## State
+
+How to use the harness is in [compat/README.md](../../compat/README.md). Real Payload passes 4,760 tests through it on Postgres and fails none. Payload itself skips 259 more on Postgres, because they are written for another database, and marks 14 as todo. They are listed in `compat/reference/postgres.skipped.txt`.
+
 ## Work, in this order
 
-1. CI for the Rust workspace, with the checks in [compatibility.md](../compatibility.md#checks-on-every-pull-request). Start here, because every other area needs it.
-2. Download Payload at the pinned commit, install it with Bun and run its suites against real Payload. Record that result as the reference.
-3. Write the package that stands in for `payload` in the tests. `getPayload` starts the Cargohold test server. Local API calls and `createTestRequestHandler` go to it over HTTP.
-4. Add the pass lists: a test in a list that fails stops the merge, and a list may only grow.
-5. Add the side by side runner: the same requests to both servers, then a comparison of status, headers, body and stored rows.
-6. Add the back and forth runner: Payload and Cargohold take turns on one database.
-7. Add the nightly run: random-input tests and the full suites on all databases.
+1. Done: CI with the checks in [compatibility.md](../compatibility.md#checks-on-every-pull-request).
+2. Done: download Payload at the pinned commit, install it with Bun and record what passes on real Payload.
+3. Done: the stand-in for `payload` in the tests. `getPayload` starts the Cargohold test server. Local API calls and `createTestRequestHandler` go to it over HTTP.
+4. Done: the pass lists. A test in a list that fails stops the merge, and a list may only grow.
+5. Done: side by side. A suite runs on both, then every answer, stored row and table is compared.
+6. Done: back and forth. Payload and Cargohold take turns on one database.
+7. Next: the nightly run, with random-input tests and the full suites on all databases.
+8. Next: the command line tests, which start Payload's own CLI, and a check that fails when a new Payload beta changes the reference.
 
 ## Done when
 

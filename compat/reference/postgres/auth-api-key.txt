@@ -1,0 +1,11 @@
+auth-api-key/int.spec.ts > API key reveal access > should evaluate data-based collection update access against the stored document
+auth-api-key/int.spec.ts > API key reveal access > should not backfill recognizable characters from short API keys
+auth-api-key/int.spec.ts > API key reveal access > should not inject the reveal endpoint by default
+auth-api-key/int.spec.ts > API key reveal access > should not reveal a key for a document outside collection read access
+auth-api-key/int.spec.ts > API key reveal access > should not reveal a key without collection update access
+auth-api-key/int.spec.ts > API key reveal access > should pass an access-filtered document to API key update access
+auth-api-key/int.spec.ts > API key reveal access > should preserve API key fields for explicitly undefined values
+auth-api-key/int.spec.ts > API key reveal access > should reject authenticated users without admin access
+auth-api-key/int.spec.ts > API key reveal access > should reject unauthenticated reveal requests
+auth-api-key/int.spec.ts > API key reveal access > should respect the API key update access override when revealing
+auth-api-key/int.spec.ts > API key reveal access > should revoke API keys for submitted invalid or empty values

@@ -1,0 +1,57 @@
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > allows mailto: URLs
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > allows relative URLs
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > allows safe https URLs
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > blocks data: in link href
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > blocks javascript: in link href
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > properly encodes special characters in href
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > applies submission data replacement after escaping
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > does not over-escape normal text
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > escapes HTML while preserving formatting
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > escapes script tags in text
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can create a simple form
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can use form overrides
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > can create a form submission
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > does not create a form submission for a non-existing form
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > serializes automatically detected links
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > should link internal links in sent emails when defaultDepth is 0
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > should link internal links to their frontend URL
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > specific field names
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > wildcard "{{*}}"
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > wildcard with table formatting "{{*:table}}"
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > keyValuePairToHtmlTable > escapes HTML in keys and values
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > keyValuePairToHtmlTable > produces valid table structure
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > adds form submissions collection
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > adds forms collection
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > should restrict form data reads to admin collection users
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > does not double-escape safe text
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > escapes HTML in named variable replacement
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > escapes HTML in table (*:table) output
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > escapes HTML in wildcard (*) field names and values
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > properly encodes quotes and special characters
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > returns original string when no variables provided
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > dangling doc cleanup > should delete successfully created docs when a later file fails validation
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should create submission with mixed direct upload and other fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should reject direct upload when MIME type is not allowed
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should still accept pre-uploaded file IDs for backwards compatibility
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should upload file directly with form submission
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > file reference validation > should reject non-existent file ID
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with a single upload field
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with mixed field types including upload
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with multiple upload fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > mimeType validation > should accept file with allowed mime type
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > mimeType validation > should reject file with disallowed mime type
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > multiple guard > should reject comma-separated pre-uploaded IDs when multiple is false
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > multiple guard > should reject direct upload of multiple files when multiple is false
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > optional field handling > should accept submission when optional upload field is omitted
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > optional field handling > should accept submission with only some upload fields filled
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > other form data integrity > should handle form with no upload fields same as before
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > other form data integrity > should save all non-upload fields when upload succeeds
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should accept submission when required upload field has valid file ID
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should reject submission when required upload field has empty string
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should reject submission when required upload field is missing
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should not populate submissionUploads when form has no upload fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate one submissionUploads entry per file for multiple direct uploads
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads for hasMany + polymorphic (multi-file media + single document)
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when direct file upload succeeds
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config

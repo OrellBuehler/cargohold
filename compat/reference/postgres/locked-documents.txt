@@ -1,0 +1,24 @@
+locked-documents/bulk-delete.int.spec.ts > Locked documents - bulk delete > should skip locked documents but delete the unlocked ones
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should bulk delete documents using its existing transaction
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should commit a save and its nested hook update with a full pool
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first read committed read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first repeatable read read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first serializable read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should save a document using an automatically managed transaction with a full pool
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should save a document using its existing transaction
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first read committed read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first repeatable read read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first serializable read
+locked-documents/int.spec.ts > Locked documents > should allow delete of locked document w/ overrideLock flag - collection
+locked-documents/int.spec.ts > Locked documents > should allow delete of stale locked document - collection
+locked-documents/int.spec.ts > Locked documents > should allow take over on locked doc (simulates take over modal from admin ui)
+locked-documents/int.spec.ts > Locked documents > should allow update of locked document w/ overrideLock flag - collection
+locked-documents/int.spec.ts > Locked documents > should allow update of locked document w/ overrideLock flag - global
+locked-documents/int.spec.ts > Locked documents > should allow update of stale locked document - collection
+locked-documents/int.spec.ts > Locked documents > should allow update of stale locked document - global
+locked-documents/int.spec.ts > Locked documents > should delete unlocked document - collection
+locked-documents/int.spec.ts > Locked documents > should not allow delete of locked document - collection
+locked-documents/int.spec.ts > Locked documents > should not allow update of locked document - collection
+locked-documents/int.spec.ts > Locked documents > should not allow update of locked document - global
+locked-documents/int.spec.ts > Locked documents > should update unlocked document - collection
+locked-documents/int.spec.ts > Locked documents > should update unlocked document - global
