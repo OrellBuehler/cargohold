@@ -72,5 +72,10 @@ fn me_returns_the_user_and_the_token() {
         for secret in ["salt", "hash"] {
             assert_eq!(me.body["user"].get(secret), None, "{secret}");
         }
+        let path = "/api/users/me?select[name]=true";
+        let me = client.send("GET", path, json!({})).await;
+        assert_eq!(me.status, StatusCode::OK, "{}", me.body);
+        assert_eq!(me.body["user"].get("email"), None);
+        assert_eq!(me.body["user"]["collection"], "users");
     });
 }

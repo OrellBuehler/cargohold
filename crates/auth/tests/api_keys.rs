@@ -77,6 +77,25 @@ fn updates_keep_or_remove_the_key() {
 }
 
 #[test]
+fn only_admins_change_keys() {
+    let open = users(with_keys(false)).update_access(|_: AccessArgs| true);
+    run(open, async |client| {
+        let id = add_user(&client, KEY).await["id"].clone();
+        let path = format!("/api/users/{id}");
+        let change = json!({ "apiKey": "short", "name": "Dev" });
+        let answer = client.send("PATCH", &path, change.clone()).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(answer.body["doc"]["name"], "Dev");
+        assert!(with_key(&client, KEY).sees_users().await);
+
+        let answer = with_key(&client, KEY).send("PATCH", &path, change).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert!(!with_key(&client, KEY).sees_users().await);
+        assert!(with_key(&client, "short").sees_users().await);
+    });
+}
+
+#[test]
 fn admins_reveal_keys() {
     run(users(with_keys(true)), async |client| {
         let id = add_user(&client, KEY).await["id"].clone();
