@@ -53,12 +53,7 @@ const connect = async (name: string) => {
   return client
 }
 
-export const findPushCases = async (
-  { generateMigration, pushSchema }: any,
-  total: number,
-  first: number,
-  bases: any[],
-) => {
+export const createDatabase = async () => {
   const admin = await connect('payload')
   await admin.query(`drop database if exists ${database}`)
   await admin.query(`create database ${database}`)
@@ -68,6 +63,18 @@ export const findPushCases = async (
   await client.query(
     'create schema extensions; create extension postgis schema extensions; create extension vector schema extensions',
   )
+  await client.end()
+  return `${server}/${database}`
+}
+
+export const findPushCases = async (
+  { generateMigration, pushSchema }: any,
+  total: number,
+  first: number,
+  bases: any[],
+) => {
+  const url = await createDatabase()
+  const client = await connect(database)
   const cases: string[] = []
   for (let seed = first; cases.length < total && (!bases.length || seed - first < bases.length); seed++) {
     const random = createRandom(seed)
@@ -97,5 +104,5 @@ export const findPushCases = async (
     console.log = log
   }
   await client.end()
-  return { cases: `${cases.join('\n')}\n`, url: `${server}/${database}` }
+  return { cases: `${cases.join('\n')}\n`, url }
 }

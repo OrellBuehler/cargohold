@@ -1,3 +1,4 @@
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { payloadDir } from '../../../compat/src/checkout.ts'
@@ -92,4 +93,22 @@ export const findRowIdCases = async (
     cases.push(JSON.stringify({ after, before, idType, seed, ...result }))
   }
   return `${cases.join('\n')}\n`
+}
+
+export const findVersion3Case = async (generateMigration: Json) => {
+  const { buildRowIDMigration } = await import(path.join(payloadDir, source))
+  const folder = path.join(payloadDir, 'test/database/row-id-migration/migrations/postgres')
+  const [name] = (await readdir(folder)).filter((file) => file.endsWith('.json'))
+  const before = JSON.parse(await readFile(path.join(folder, name), 'utf8'))
+  const migration = await readFile(path.join(folder, name.replace('.json', '.ts')), 'utf8')
+  const setup = migration.split('sql`')[1].split('`)')[0]
+  const saved = path.join(payloadDir, '.storage-check/schemas/database__row-id-migration__config.json')
+  const after = JSON.parse(await readFile(saved, 'utf8')).snapshot
+  const result = await buildRowIDMigration({
+    adapter: { idType: 'serial' },
+    after,
+    before,
+    generateMigration,
+  })
+  return `${JSON.stringify({ after, before, idType: 'serial', seed: 'version 3', setup, ...result })}\n`
 }
