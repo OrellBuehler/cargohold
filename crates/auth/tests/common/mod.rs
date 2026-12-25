@@ -76,20 +76,7 @@ impl Client {
 }
 
 pub fn users(auth: Auth) -> Collection {
-    let mut collection = Collection::new("users")
-        .auth(auth.clone())
-        .field(text("name"));
-    for field in cargohold_auth::fields(&auth, &[]) {
-        collection = collection.field(field);
-    }
-    for endpoint in cargohold_auth::endpoints(&auth) {
-        collection = collection.endpoint(endpoint);
-    }
-    collection
-        .hooks
-        .before_read
-        .extend(cargohold_auth::before_read(&auth));
-    collection
+    Collection::new("users").auth(auth).field(text("name"))
 }
 
 pub fn run<F: Future<Output = ()>>(collection: Collection, test: impl FnOnce(Client) -> F) {
@@ -99,10 +86,6 @@ pub fn run<F: Future<Output = ()>>(collection: Collection, test: impl FnOnce(Cli
 pub fn run_config<F: Future<Output = ()>>(mut config: Config, test: impl FnOnce(Client) -> F) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(async {
-        for collection in &mut config.collections {
-            let access = std::mem::take(&mut collection.access);
-            collection.access = cargohold_auth::collection_access(&collection.slug, access);
-        }
         config.settings.auth.password_hash_iterations = 100_000;
         let cms = start(config).await.unwrap();
         test(Client {
