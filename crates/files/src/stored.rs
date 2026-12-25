@@ -1,6 +1,6 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Error, FileRole, Function, Hook, ReadHookArgs, Result,
-    SanitizedCollection, Value, document,
+    Document, DocumentExt, Error, FileLocation, FileRole, Function, Hook, ReadHookArgs, Req,
+    Result, SanitizedCollection, Value, document,
 };
 
 use crate::names::encode;
@@ -90,6 +90,51 @@ pub fn with_original(api: &str, collection: &SanitizedCollection, mut doc: Docum
     doc
 }
 
+pub async fn stored_doc(
+    req: &Req,
+    collection: &SanitizedCollection,
+    doc: Document,
+) -> Result<Document> {
+    let mut doc = with_original(&req.cms.config.routes.api, collection, doc);
+    let upload = collection.upload.get();
+    let Some(store) = upload.and_then(|upload| upload.file_store.as_ref()) else {
+        return Ok(doc);
+    };
+    let has = |name: &str, is_type: fn(&Value) -> bool| doc.get(name).is_some_and(is_type);
+    let is_described = ["filename", "url", "mimeType"]
+        .iter()
+        .all(|name| has(name, Value::is_string))
+        && has("filesize", Value::is_number);
+    if is_managed(&doc) || !is_described || !store.has_legacy_file(req, &doc).await? {
+        return Ok(doc);
+    }
+    let copy = |names: &[&str]| -> Document {
+        let values = names.iter().filter_map(|name| {
+            let value = doc.get(*name)?.clone();
+            Some(((*name).to_owned(), value))
+        });
+        values.collect()
+    };
+    let original = copy(&[
+        "_objectKey",
+        "filename",
+        "filesize",
+        "height",
+        "mimeType",
+        "prefix",
+        "url",
+        "width",
+    ]);
+    let location = copy(&["_objectKey", "prefix"]);
+    let variants = doc.get_mut("variants").and_then(Value::as_object_mut);
+    let variants = variants.into_iter().flat_map(Document::values_mut);
+    for variant in variants.filter_map(Value::as_object_mut) {
+        variant.extend(location.clone());
+    }
+    doc.insert("original".into(), original.into());
+    Ok(doc)
+}
+
 pub fn before_read() -> Hook<ReadHookArgs> {
     Function::new(|args: ReadHookArgs| {
         let api = &args.req.cms.config.routes.api;
@@ -129,21 +174,21 @@ pub fn requested<'a>(
     entries(doc).find(|(role, entry)| !is_original(role) && has_name(entry))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Status<'a> {
-    Stored(&'a str),
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Status {
+    Stored(String),
     BuiltOnRequest,
     Unmanaged,
 }
 
-pub fn status<'a>(
+pub fn status(
     api: &str,
     collection: &SanitizedCollection,
     doc: &Document,
     role: &FileRole,
-    entry: &'a Document,
+    entry: &Document,
     is_generated: bool,
-) -> Result<Option<Status<'a>>> {
+) -> Result<Option<Status>> {
     let Some(filename) = entry.text("filename") else {
         return Ok(None);
     };
@@ -158,16 +203,27 @@ pub fn status<'a>(
         let url = file_url(api, &collection.slug, filename, is_original);
         entry.text("url") == Some(url.as_str())
     };
+    let upload = collection.upload.get();
+    let store = upload.and_then(|upload| upload.file_store.as_ref());
     let is_own = is_generated
+        || store.is_some()
         || has_url(is_original && has_separate_original(doc))
         || is_original && has_url(true);
     if !is_managed(doc) || !is_own {
         return Ok(Some(Status::Unmanaged));
     }
-    if !is_safe_key(filename) {
+    let key = match store {
+        None => filename.to_owned(),
+        Some(store) => store.key(FileLocation {
+            object_key: entry.text("_objectKey"),
+            filename,
+            prefix: entry.text("prefix"),
+        })?,
+    };
+    if !is_safe_key(&key) {
         return Err(Error::internal("Unsafe managed storage key"));
     }
-    Ok(Some(Status::Stored(filename)))
+    Ok(Some(Status::Stored(key)))
 }
 
 pub fn stored_files(
@@ -185,7 +241,7 @@ pub fn stored_files(
         match files.iter_mut().find(|file| file.key == key) {
             Some(file) => file.roles.push(role),
             None => files.push(StoredFile {
-                key: key.into(),
+                key,
                 roles: vec![role],
             }),
         }

@@ -6,8 +6,8 @@ use cargohold_contracts::{
     OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
 };
 use cargohold_files::{
-    Downloads, FileOperation, Generate, Generated, generate, merge_stored_data, replace_files,
-    take_upload_data,
+    Downloads, FileOperation, Generate, Generated, change_files, generate, merge_stored_data,
+    replace_files, stored_doc, take_upload_data,
 };
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::{
@@ -149,9 +149,10 @@ pub(crate) async fn update_by_id(
         filter: exclude_trashed(&collection, args.trash, filter),
         ..db::FindOne::new(collection.slug.as_str())
     };
-    let Some(existing) = latest_version(&req, &collection, &id, found).await? else {
+    let Some(before) = latest_version(&req, &collection, &id, found).await? else {
         return Err(missing);
     };
+    let existing = stored_doc(&req, &collection, before.clone()).await?;
 
     if collection.upload.is_enabled() && !override_access {
         merge_stored_data(&req, &collection, &mut data, &existing);
@@ -160,7 +161,7 @@ pub(crate) async fn update_by_id(
     let overwrites = overwrite_existing_files;
     let generated =
         generate_files(&req, &collection, data, &existing, &downloads, overwrites).await?;
-    let doc = update_document(id, &collection, existing, generated, &options).await?;
+    let doc = update_with_files(id, &collection, before, existing, generated, &options).await?;
     after_operation(
         &req,
         &collection,
@@ -309,6 +310,8 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
             continue;
         };
         let update = async |req: Req| {
+            let before = existing;
+            let existing = stored_doc(&req, &collection, before.clone()).await?;
             let mut data = args.data.clone();
             if collection.upload.is_enabled() {
                 merge_stored_data(&req, &collection, &mut data, &existing);
@@ -318,7 +321,7 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
                 generate_files(&req, &collection, data, &existing, &downloads, overwrites).await?;
             let config = &req.cms.config;
             generated.data = with_fresh_row_ids(config, &collection, generated.data, &existing);
-            update_document(id.clone(), &collection, existing, generated, &args).await
+            update_with_files(id.clone(), &collection, before, existing, generated, &args).await
         };
         let updated = if req.cms.db.bulk_operations_single_transaction() {
             req.transaction(update).await
@@ -346,6 +349,22 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
         result,
         failure,
     })
+}
+
+async fn update_with_files(
+    id: Id,
+    collection: &Collection,
+    before: Document,
+    existing: Document,
+    mut generated: Generated,
+    args: &Update,
+) -> Result<Document> {
+    let change = change_files(collection, &id, &before, &existing, &mut generated).await?;
+    let updated = update_document(id, collection, existing, generated, args).await;
+    match change {
+        Some(change) => change.finish(updated).await,
+        None => updated,
+    }
 }
 
 pub(crate) async fn update_document(

@@ -23,7 +23,7 @@ use crate::{
     names::{extension, is_xml_type, type_of_extension},
     paste::paste_url,
     source::read_file,
-    stored::{Status, entry_at, is_built_on_request, requested, status, with_original},
+    stored::{Status, entry_at, is_built_on_request, requested, status, stored_doc},
 };
 
 pub const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
@@ -163,7 +163,7 @@ impl Request {
         let mut row = found.docs.into_iter().next().unwrap_or_default();
         let parent = row.get("parent").and_then(Id::from_value);
         let version = match row.shift_remove("version") {
-            Some(Value::Object(version)) => self.version_with_file(version),
+            Some(Value::Object(version)) => self.version_with_file(version).await,
             _ => Ok(None),
         };
         self.check_access(parent.clone()).await?;
@@ -180,12 +180,12 @@ impl Request {
         Ok(version)
     }
 
-    fn version_with_file(&self, version: Document) -> Result<Option<Document>> {
+    async fn version_with_file(&self, version: Document) -> Result<Option<Document>> {
         let Self {
             req, collection, ..
         } = self;
         let api = &req.cms.config.routes.api;
-        let doc = with_original(api, collection, version);
+        let doc = stored_doc(req, collection, version).await?;
         let Some((role, entry)) = requested(&doc, &self.filename, self.is_original) else {
             return Ok(None);
         };

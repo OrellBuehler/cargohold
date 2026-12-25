@@ -1,8 +1,8 @@
-use std::{collections::BTreeSet, path::PathBuf, sync::Arc};
+use std::{collections::BTreeSet, sync::Arc};
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, FileRole, Id, Outcome, Req, Result, SanitizedCollection, Select,
-    Value, Where,
+    Document, DocumentExt, Error, FileLocation, FileRole, Id, Outcome, Req, Result,
+    SanitizedCollection, Select, Value, Where,
     db::{DbContext, Find},
     field, json,
 };
@@ -11,7 +11,8 @@ use tracing::error;
 use crate::{
     content::blocking,
     local::{directory, remove},
-    stored::{StoredFile, stored_files, with_original},
+    store::{NewFiles, Store},
+    stored::{StoredFile, is_managed, stored_doc, stored_files, with_original},
 };
 
 const PAGE: usize = 100;
@@ -30,67 +31,47 @@ pub(crate) fn after_request(req: &Req) -> Req {
     })
 }
 
-pub(crate) struct NewFiles {
-    pub directory: PathBuf,
-    pub keys: Vec<String>,
-    pub are_kept: bool,
-}
-
-impl NewFiles {
-    fn keep(&mut self) {
-        self.are_kept = true;
-    }
-
-    fn remove_only(&mut self, keys: Vec<String>) {
-        self.keys = keys;
-        self.are_kept = false;
-    }
-}
-
-impl Drop for NewFiles {
-    fn drop(&mut self) {
-        if self.are_kept {
-            return;
-        }
-        for key in &self.keys {
-            if let Err(cause) = remove(&self.directory, key) {
-                error!("Failed to remove the new file {key}: {cause}");
-            }
-        }
-    }
-}
-
 pub(crate) fn remove_unless_saved(
     req: &Req,
     collection: &Arc<SanitizedCollection>,
-    mut files: NewFiles,
+    files: NewFiles,
 ) {
     if req.transaction.is_none() {
         files.keep();
+        return;
     }
     let collection = collection.clone();
     let after = after_request(req);
     req.after_transaction(move |outcome| async move {
         match outcome {
-            Outcome::Saved => files.keep(),
-            Outcome::RolledBack => {}
-            Outcome::Unknown => {
-                let stored = files.keys.iter().map(|key| StoredFile {
-                    key: key.clone(),
-                    roles: Vec::new(),
-                });
-                match unreferenced(&after, &collection, stored.collect()).await {
-                    Ok(unreferenced) => {
-                        files.remove_only(unreferenced);
-                    }
-                    Err(cause) => {
-                        files.keep();
-                        error!("Failed to look for documents of new files: {cause}");
-                    }
-                }
+            Outcome::Saved => {
+                files.keep();
             }
+            Outcome::RolledBack => remove_now(files).await,
+            Outcome::Unknown => remove_unreferenced(&after, &collection, files).await,
         }
     });
+}
+
+async fn remove_now(files: NewFiles) {
+    let store = files.store.clone();
+    store.remove_all(&files.keep()).await;
+}
+
+pub(crate) async fn remove_unreferenced(
+    req: &Req,
+    collection: &SanitizedCollection,
+    files: NewFiles,
+) {
+    let store = files.store.clone();
+    let stored = files.keep().into_iter().map(|key| StoredFile {
+        key,
+        roles: Vec::new(),
+    });
+    match unreferenced(req, collection, stored.collect()).await {
+        Ok(keys) => store.remove_all(&keys).await,
+        Err(cause) => error!("Failed to look for documents of new files: {cause}"),
+    }
 }
 
 pub(crate) fn remove_when_unused(
@@ -109,16 +90,10 @@ pub(crate) fn remove_when_unused(
         }
         let removed = async {
             let keys = unreferenced(&after, &collection, files).await?;
-            let directory = collection.upload.get().map(directory).transpose()?;
-            blocking(move || {
-                for key in directory.iter().flat_map(|_| &keys) {
-                    if let Err(cause) = directory.iter().try_for_each(|path| remove(path, key)) {
-                        error!("Failed to delete the unused file {key}: {cause}");
-                    }
-                }
-                Ok(())
-            })
-            .await
+            if let Some(store) = Store::of(&after, &collection)? {
+                store.remove_all(&keys).await;
+            }
+            Ok::<_, Error>(())
         };
         if let Err(cause) = removed.await {
             error!("Failed to delete unused files: {cause}");
@@ -140,6 +115,11 @@ pub(crate) fn variant_names(collection: &SanitizedCollection) -> Vec<&str> {
         .collect()
 }
 
+fn endings(key: &str) -> impl Iterator<Item = &str> {
+    let slashes = key.match_indices('/').map(|(index, _)| index + 1);
+    std::iter::once(0).chain(slashes).map(|start| &key[start..])
+}
+
 async fn unreferenced(
     req: &Req,
     collection: &SanitizedCollection,
@@ -155,7 +135,8 @@ async fn unreferenced(
         .filter(|file| file.roles.iter().all(is_known))
         .map(|file| file.key)
         .collect();
-    let names: Vec<Value> = left.iter().cloned().map(Value::from).collect();
+    let names: BTreeSet<&str> = left.iter().flat_map(|key| endings(key)).collect();
+    let names: Vec<_> = names.into_iter().map(Value::from).collect();
     let mut paths = vec!["filename".to_owned(), "original.filename".into()];
     paths.extend(
         variants
@@ -208,7 +189,7 @@ async fn unreferenced(
                         };
                         doc = version;
                     }
-                    for file in files_of(req, collection, doc)? {
+                    for file in files_of(req, collection, doc).await? {
                         left.remove(&file.key);
                     }
                 }
@@ -222,14 +203,13 @@ async fn unreferenced(
     Ok(left.into_iter().collect())
 }
 
-pub(crate) fn files_of(
+pub(crate) async fn files_of(
     req: &Req,
     collection: &SanitizedCollection,
     doc: Document,
 ) -> Result<Vec<StoredFile>> {
-    let api = &req.cms.config.routes.api;
-    let doc = with_original(api, collection, doc);
-    stored_files(api, collection, &doc, false)
+    let doc = stored_doc(req, collection, doc).await?;
+    stored_files(&req.cms.config.routes.api, collection, &doc, false)
 }
 
 async fn files_of_versions(
@@ -248,7 +228,7 @@ async fn files_of_versions(
         let count = found.docs.len();
         for mut version in found.docs {
             if let Some(Value::Object(doc)) = version.shift_remove("version") {
-                files.extend(files_of(req, collection, doc)?);
+                files.extend(files_of(req, collection, doc).await?);
             }
         }
         if count < PAGE {
@@ -267,12 +247,46 @@ pub async fn delete_files(
     if !collection.upload.is_enabled() {
         return Ok(());
     }
-    let mut files = files_of(req, collection, doc.clone())?;
+    let mut files = files_of(req, collection, doc.clone()).await?;
+    if files.is_empty() && !collection.versions.is_enabled() {
+        files = unmanaged_files(collection, doc)?;
+    }
     if collection.versions.is_enabled() {
         files.extend(files_of_versions(req, collection, id).await?);
     }
     remove_when_unused(req, collection, files);
     delete_unmanaged(req, collection, doc).await
+}
+
+fn names_in(doc: &Document) -> impl Iterator<Item = &str> {
+    let variants = doc.get("variants").and_then(Value::as_object);
+    let variants = variants.into_iter().flat_map(Document::values);
+    let variants = variants.map(|variant| variant.get("filename")?.as_str());
+    let names = [doc.text("filename")].into_iter().chain(variants).flatten();
+    names.filter(|name| !name.is_empty())
+}
+
+pub(crate) fn unmanaged_files(
+    collection: &SanitizedCollection,
+    doc: &Document,
+) -> Result<Vec<StoredFile>> {
+    let upload = collection.upload.get();
+    let store = upload.and_then(|upload| upload.file_store.as_ref());
+    let Some(store) = store.filter(|_| !is_managed(doc)) else {
+        return Ok(Vec::new());
+    };
+    let keys = names_in(doc).map(|filename| {
+        let location = FileLocation {
+            object_key: doc.text("_objectKey"),
+            filename,
+            prefix: doc.text("prefix"),
+        };
+        Ok(StoredFile {
+            key: store.key(location)?,
+            roles: Vec::new(),
+        })
+    });
+    keys.collect()
 }
 
 pub(crate) async fn delete_unmanaged(
@@ -285,18 +299,14 @@ pub(crate) async fn delete_unmanaged(
     let Some(upload) = collection.upload.get() else {
         return Ok(());
     };
-    if collection.versions.is_enabled() || has_original || upload.static_dir.is_none() {
+    if collection.versions.is_enabled()
+        || has_original
+        || upload.static_dir.is_none()
+        || upload.file_store.is_some()
+    {
         return Ok(());
     }
-    let variants = doc.get("variants").and_then(Value::as_object);
-    let variants = variants.into_iter().flat_map(Document::values);
-    let names: Vec<String> = [doc.text("filename")]
-        .into_iter()
-        .chain(variants.map(|variant| variant.get("filename")?.as_str()))
-        .flatten()
-        .filter(|name| !name.is_empty())
-        .map(Into::into)
-        .collect();
+    let names: Vec<_> = names_in(doc).map(str::to_owned).collect();
     let directory = directory(upload)?;
     let removed = blocking(move || names.iter().try_for_each(|name| remove(&directory, name)));
     removed.await.map_err(|cause| {

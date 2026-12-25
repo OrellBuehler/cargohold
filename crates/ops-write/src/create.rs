@@ -140,7 +140,8 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         .await?;
     }
 
-    store_files(&req, &collection, generated.files).await?;
+    let files = generated.files;
+    let stored_files = store_files(&req, &collection, &mut with_locales, files).await?;
     let doc = if collection.auth.is_enabled() {
         register(&req, &collection, with_locales).await?
     } else {
@@ -150,6 +151,7 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         };
         req.cms.db.create(&db_context(&req), create).await?
     };
+    stored_files.keep();
     let options = ReadOptions {
         depth: args.depth,
         draft: args.draft,
