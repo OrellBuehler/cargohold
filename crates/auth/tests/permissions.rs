@@ -1,3 +1,5 @@
+mod common;
+
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -192,6 +194,39 @@ fn queries_are_checked_against_the_document() {
             let args = DocumentPermission::new("posts").id(doc.id().unwrap());
             let permissions = of_document(&cms, args).await;
             assert_eq!(permissions.get("update"), expected, "{status}");
+        }
+    });
+}
+
+#[test]
+fn equal_queries_run_once() {
+    let by_status = |_: AccessArgs| field("status").equals("draft");
+    let same = plain("same")
+        .read_access(by_status)
+        .update_access(by_status)
+        .delete_access(by_status)
+        .field(text("status"));
+    let different = plain("different")
+        .read_access(by_status)
+        .update_access(|_: AccessArgs| field("status").equals("published"))
+        .delete_access(|_: AccessArgs| field("status").equals("archived"))
+        .field(text("status"));
+    let config = config().collection(same).collection(different);
+    run(config, async |cms| {
+        for (slug, expected) in [("same", 1), ("different", 3)] {
+            let create = Create::new(slug, document! { "status": "draft" });
+            let doc = cms.create(create.override_access(true)).await.unwrap();
+            let (cms, watched) = common::watch(&cms);
+            let args = DocumentPermission::new(slug).id(doc.id().unwrap());
+            let permissions = of_document(&cms, args.clone()).await;
+            let is_allowed = |name: &str| permissions.get(name).is_some();
+            assert!(is_allowed("read"));
+            assert_eq!(is_allowed("update"), slug == "same");
+            assert_eq!(watched.calls.lock().unwrap().len(), expected + 1, "{slug}");
+
+            watched.calls.lock().unwrap().clear();
+            assert_eq!(of_document(&cms, args.data(doc)).await, permissions);
+            assert_eq!(watched.calls.lock().unwrap().len(), expected, "{slug}");
         }
     });
 }

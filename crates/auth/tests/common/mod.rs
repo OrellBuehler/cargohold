@@ -1,8 +1,11 @@
 #![allow(dead_code)]
 
+use std::sync::{Arc, Mutex};
+
 use cargohold::{
-    Auth, Body, Cms, Collection, Config, Create, Document, DocumentExt, LocalApi, Memory, Value,
-    db::{DbContext, FindOne, UpdateOne},
+    Auth, Body, Cms, CmsParts, Collection, Config, Create, Document, DocumentExt, IdType, LocalApi,
+    Memory, Page, Result, TotalDocs, Value,
+    db::{Count, Database, DbContext, Find, FindOne, UpdateOne},
     document, handle, json, start, text,
 };
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -128,4 +131,72 @@ pub async fn add_user(client: &Client) -> Document {
     let data = document! { "email": "dev@example.com", "password": PASSWORD };
     let create = Create::new("users", data).override_access(true);
     client.cms.create(create).await.unwrap()
+}
+
+pub struct Watched {
+    inner: Arc<dyn Database>,
+    pub calls: Mutex<Vec<&'static str>>,
+    pub new_password: Mutex<Option<Document>>,
+}
+
+pub fn watch(cms: &Cms) -> (Cms, Arc<Watched>) {
+    let watched = Arc::new(Watched {
+        inner: cms.db.clone(),
+        calls: Mutex::default(),
+        new_password: Mutex::default(),
+    });
+    let cms = Cms::new(CmsParts {
+        config: cms.config.clone(),
+        db: watched.clone(),
+        email: cms.email.clone(),
+        kv: cms.kv.clone(),
+        operations: cms.operations.clone(),
+    });
+    (cms, watched)
+}
+
+impl Watched {
+    fn note(&self, call: &'static str) {
+        self.calls.lock().unwrap().push(call);
+    }
+}
+
+#[async_trait::async_trait]
+impl Database for Watched {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn default_id_type(&self) -> IdType {
+        self.inner.default_id_type()
+    }
+
+    async fn count(&self, context: &DbContext, args: Count) -> Result<TotalDocs> {
+        self.note("count");
+        self.inner.count(context, args).await
+    }
+
+    async fn find(&self, context: &DbContext, args: Find) -> Result<Page> {
+        self.note("find");
+        self.inner.find(context, args).await
+    }
+
+    async fn find_one(&self, context: &DbContext, args: FindOne) -> Result<Option<Document>> {
+        self.note("find_one");
+        self.inner.find_one(context, args).await
+    }
+
+    async fn update_one(&self, context: &DbContext, args: UpdateOne) -> Result<Option<Document>> {
+        self.note("update_one");
+        let new_password = match args.data.contains_key("hash") {
+            true => self.new_password.lock().unwrap().take(),
+            false => None,
+        };
+        if let Some(data) = new_password {
+            let user = self.inner.find_one(context, FindOne::new("users")).await?;
+            let update = UpdateOne::new("users", data).id(user.unwrap().id().unwrap());
+            self.inner.update_one(context, update).await?;
+        }
+        self.inner.update_one(context, args).await
+    }
 }
