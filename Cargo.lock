@@ -422,6 +422,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-contracts",
  "cargohold-fields",
+ "cargohold-files",
  "cargohold-local-api",
  "getrandom 0.4.4",
  "indexmap",
