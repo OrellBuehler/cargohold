@@ -14,6 +14,7 @@ use http::{
 
 use crate::{
     handle::{authenticate, with_locale},
+    og,
     query::decode,
 };
 
@@ -21,6 +22,7 @@ const FILES: &str = "/_panel";
 
 pub(crate) static ENDPOINTS: LazyLock<Vec<Endpoint>> = LazyLock::new(|| {
     vec![
+        og::endpoint(),
         Endpoint::get("/panel/layout", layout),
         Endpoint::post("/panel/page", page),
         Endpoint::post("/panel/server-function", server_function),
