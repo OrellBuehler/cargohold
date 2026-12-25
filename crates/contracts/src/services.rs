@@ -62,6 +62,10 @@ pub trait EmailAdapter: Send + Sync {
     fn default_from_address(&self) -> &str;
     fn default_from_name(&self) -> &str;
     async fn send(&self, message: EmailMessage) -> Result<Value>;
+
+    async fn verify(&self) -> Result<()> {
+        Ok(())
+    }
 }
 
 model! {
