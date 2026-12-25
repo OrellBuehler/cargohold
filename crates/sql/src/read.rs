@@ -723,19 +723,26 @@ impl Reader<'_, '_> {
             self.fields(nodes, row, Place { path, ..place }, &mut group);
             return group.into();
         }
-        let mut locales: Vec<String> = row.locales.iter().map(|(code, _)| code.clone()).collect();
-        if locales.is_empty() {
-            locales = self.plan.locales.to_vec();
-        }
-        let groups = locales.into_iter().enumerate().map(|(index, locale)| {
+        let stored: Vec<String> = row.locales.iter().map(|(code, _)| code.clone()).collect();
+        let others = self
+            .plan
+            .locales
+            .iter()
+            .filter(|code| !stored.contains(code));
+        let others: Vec<_> = others.map(|code| (code.clone(), None)).collect();
+        let stored = stored.into_iter().enumerate();
+        let locales = stored.map(|(index, code)| (code, Some(index)));
+        let has_rows = !row.locales.is_empty();
+        let groups = locales.chain(others).filter_map(|(locale, locale_row)| {
             let place = Place {
                 path,
-                locale_row: Some(index),
+                locale_row,
                 within: Some(&locale),
             };
             let mut group = Document::new();
             self.fields(nodes, row, place, &mut group);
-            (locale, Value::Object(group))
+            let group = Value::Object(group);
+            (locale_row.is_some() || !has_rows || has_content(&group)).then_some((locale, group))
         });
         groups.collect()
     }
@@ -880,6 +887,15 @@ impl Reader<'_, '_> {
             return Some(related.into());
         }
         items.map(|(_, value)| value).next()
+    }
+}
+
+fn has_content(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(fields) => fields.values().any(has_content),
+        _ => true,
     }
 }
 

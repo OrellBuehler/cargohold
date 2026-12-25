@@ -13,7 +13,7 @@ Ships Payload's React panel as plain browser files that talk to the Rust API.
 ## State
 
 - **There:** the whole panel, the build step for an app's own components, and a stand-in for the server. The [readme of the package](../../packages/panel/README.md) says how to build and test it, and which component names and props the server can send.
-- **Missing:** a run against Cargohold itself. It needs the [server side](panel-server.md). Until then `compat/pass/panel-browser.txt` does not exist, and all results come from the stand-in.
+- **Missing:** the pages that the [server side](panel-server.md) does not send yet. `bun packages/panel/e2e.ts --server cargohold <suites>` runs the browser tests against Cargohold. `compat/pass/panel-browser.txt` does not exist yet, and all other results come from the stand-in.
 - **Left out:** `packages/panel/excluded.toml` lists the tests with a reason each. `trailing-slash`, `admin-bar` and `v4` have no passing test.
 - **For the server side:** `packages/panel/reference.sh fields --port 3000` starts real Payload with one of its test apps. `GET /_serverFn/layout`, `POST /_serverFn/page` and `POST /_serverFn/server-function` answer there with the JSON that Cargohold has to send below `/api/panel`.
 

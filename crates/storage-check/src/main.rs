@@ -1,4 +1,5 @@
 mod config;
+mod handlers;
 mod schema;
 mod serve;
 

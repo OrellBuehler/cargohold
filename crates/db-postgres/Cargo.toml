@@ -24,3 +24,7 @@ tokio-postgres.workspace = true
 tokio-rustls.workspace = true
 tracing.workspace = true
 webpki-roots.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
+tokio = { workspace = true, features = ["io-util"] }

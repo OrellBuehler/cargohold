@@ -1,5 +1,8 @@
 mod database;
+mod handlers;
 mod pool;
+mod tls;
+mod url;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -9,9 +12,16 @@ use cargohold_contracts::{
     db::{CreateMigration, CreatedMigration, Migration, Migrations},
 };
 use cargohold_migrate::{TablesFilter, create};
-use cargohold_sql::{Dialect, IdColumn, Options, Store};
+use cargohold_sql::{Dialect, Options, Store};
 
-use crate::{database::PostgresDatabase, pool::Pool};
+use crate::{
+    database::PostgresDatabase,
+    handlers::{check_extensions, create_extensions},
+    pool::Pool,
+};
+
+pub use cargohold_sql::{Comparison, IdColumn, Operand, OperatorHandler, Sql};
+pub use handlers::postgres_unaccent;
 
 #[derive(Clone, Debug)]
 pub struct Postgres {
@@ -22,6 +32,8 @@ pub struct Postgres {
     tables_filter: TablesFilter,
     allow_id_on_create: bool,
     options: Options,
+    extensions: Vec<String>,
+    operator_handlers: Vec<OperatorHandler>,
 }
 
 #[derive(Clone)]
@@ -46,6 +58,8 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
         tables_filter: TablesFilter::default(),
         allow_id_on_create: false,
         options: Options::new(Dialect::Postgres),
+        extensions: Vec::new(),
+        operator_handlers: Vec::new(),
     }
 }
 
@@ -109,6 +123,16 @@ impl Postgres {
         self.options.versions_suffix = suffix.into();
         self
     }
+
+    pub fn extension(mut self, name: impl Into<String>) -> Self {
+        self.extensions.push(name.into());
+        self
+    }
+
+    pub fn operator_handler(mut self, handler: OperatorHandler) -> Self {
+        self.operator_handlers.push(handler);
+        self
+    }
 }
 
 #[async_trait]
@@ -137,11 +161,15 @@ impl DatabaseAdapter for Postgres {
     async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>> {
         let mut store = Store::new(config, self.options.clone())?;
         store.allow_id_on_create = self.allow_id_on_create;
+        store.set_operator_handlers(self.operator_handlers.clone())?;
         let pool = Pool::connect(&self.url.0, self.max_connections).await?;
+        create_extensions(&*pool.get().await?, &self.extensions).await;
+        check_extensions(&*pool.get().await?, &self.operator_handlers).await?;
+        let extensions = self.extensions.clone();
         let migrations = self.migrations.clone();
         let filter = self.tables_filter.clone();
         Ok(Arc::new(PostgresDatabase::new(
-            pool, store, migrations, filter,
+            pool, store, extensions, migrations, filter,
         )))
     }
 }

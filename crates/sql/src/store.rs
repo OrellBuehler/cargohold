@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use cargohold_contracts::{Error, I18n, Result, SanitizedConfig, Value};
+use cargohold_contracts::{Error, Field, I18n, Result, SanitizedConfig, Value, number, text};
 
 use crate::{
+    handler::{OperatorHandler, check_handlers},
     layout::{Entity, Layout},
-    schema::{Options, Schema},
+    schema::{IdColumn, Options, Schema},
     sql::Sql,
     versions::collection_drafts,
 };
@@ -51,7 +52,9 @@ pub struct Store {
     pub schema: Schema,
     pub allow_id_on_create: bool,
     pub layout: Layout,
+    pub(crate) handlers: Vec<OperatorHandler>,
     default_locale: String,
+    id_field: Arc<Field>,
 }
 
 #[derive(Clone, Copy)]
@@ -67,13 +70,29 @@ impl Store {
             Some(localization) => localization.default_locale.clone(),
             None => String::new(),
         };
+        let id_field = match schema.options.id {
+            IdColumn::Serial => number("id").into(),
+            IdColumn::Uuid | IdColumn::UuidV7 => text("id").into(),
+        };
         Ok(Self {
+            handlers: Vec::new(),
+            id_field: Arc::new(id_field),
             layout: Layout::new(&config, &schema)?,
             schema,
             config,
             allow_id_on_create: false,
             default_locale,
         })
+    }
+
+    pub fn set_operator_handlers(&mut self, handlers: Vec<OperatorHandler>) -> Result<()> {
+        check_handlers(&handlers)?;
+        self.handlers = handlers;
+        Ok(())
+    }
+
+    pub(crate) fn id_field(&self) -> Arc<Field> {
+        self.id_field.clone()
     }
 
     pub(crate) fn default_locale(&self) -> &String {
