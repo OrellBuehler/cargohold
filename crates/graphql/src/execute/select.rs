@@ -11,7 +11,7 @@ use crate::{
 
 fn original_name<'a>(name: &'a str, field: &'a FieldDef) -> &'a str {
     match &field.resolver {
-        Resolver::Property(name) | Resolver::Group(name) => name,
+        Resolver::Property(name) | Resolver::Permission(name) | Resolver::Group(name) => name,
         Resolver::Relationship(field) => &field.name,
         Resolver::Join(field) => &field.name,
         Resolver::RichText(field) => field.field.name().unwrap_or(name),

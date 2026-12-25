@@ -94,6 +94,15 @@ if (!snapshots.input) {
 }
 ;(globalThis as any).__cargoholdSnapshot('finished', config)
 
+const graphqlPackage = path.resolve('../packages/graphql/package.json')
+const { configToSchema } = await import('../../packages/graphql/src/index.ts')
+const { printSchema } = module.createRequire(graphqlPackage)('graphql')
+try {
+  snapshots.schema = printSchema(configToSchema(config).schema)
+} catch (error) {
+  snapshots.schemaError = String(error)
+}
+
 await mkdir(path.dirname(outputFile), { recursive: true })
 await writeFile(outputFile, JSON.stringify(snapshots))
 process.exit(0)

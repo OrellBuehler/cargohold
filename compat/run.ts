@@ -46,7 +46,7 @@ const usage = `bun compat/run.ts <command>
   reference [suite...]   run Payload's suites against real Payload and compare with compat/reference
   try [suite...]         run Payload's suites against Cargohold and show what fails
   compare [suite...]     run suites on both and compare every answer, row and table
-  config [app...]        compare the finished config of every Payload test app
+  config [app...]        compare the finished config and GraphQL schema of every Payload test app
   mixed [suite...]       run suites on one database, Payload and Cargohold taking turns
   loopback [suite...]    run suites through the stand-in with real Payload behind it
   random [app...]        send the same random requests to both and compare the answers
@@ -453,7 +453,7 @@ const config = async () => {
     problems.push(`${app} does not start: ${error}`)
   }
   const same = [...differences.values()].filter((lines) => !lines.length).length
-  await report(`${same} of ${differences.size} test apps have the finished config of Payload`)
+  await report(`${same} of ${differences.size} test apps have the finished config and GraphQL schema of Payload`)
   await finish(problems)
 }
 

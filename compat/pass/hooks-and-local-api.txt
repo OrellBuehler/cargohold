@@ -40,6 +40,8 @@
 # hooks/int.spec.ts > Hooks > should expose overrideLock true to collection update and delete hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > should expose overrideLock true to global update hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 dataloader/int.spec.ts > dataloader > find > should call the same query only once in a request
+dataloader/int.spec.ts > dataloader > graphql > should allow multiple parallel queries
+dataloader/int.spec.ts > dataloader > graphql > should allow querying via graphql
 field-access-context/int.spec.ts > field access collection context > should make configured virtual input available to hooks without persisting it
 hooks/int.spec.ts > Hooks > afterRead > should return same for find and findByID
 hooks/int.spec.ts > Hooks > auth collection hooks > deny user login

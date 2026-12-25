@@ -25,6 +25,7 @@ use args::Args;
 pub enum Resolver {
     Introspection,
     Property(String),
+    Permission(String),
     Group(String),
     Relationship(Arc<Relationship>),
     Join(Arc<Join>),
@@ -143,7 +144,9 @@ impl<'d> Execution<'d> {
         let req = &scope.req;
         Ok(match &group.field.resolver {
             Resolver::Introspection => (None, Value::Null),
-            Resolver::Property(name) | Resolver::Group(name) => (None, source.get(name).clone()),
+            Resolver::Property(name) | Resolver::Permission(name) | Resolver::Group(name) => {
+                (None, source.get(name).clone())
+            }
             Resolver::Relationship(field) => {
                 let select = scope.selects.then(|| self.select_related(group)).flatten();
                 let value = source.get(&field.name);
@@ -274,10 +277,7 @@ async fn access(req: &Req) -> Result<Value> {
     let collections = by_formatted_name(&permissions.collections, slugs)?;
     let slugs = config.globals.iter().map(|global| &global.slug);
     let globals = by_formatted_name(&permissions.globals, slugs)?;
-    let mut access = document! {};
-    if permissions.can_access_admin {
-        access.insert("canAccessAdmin".into(), true.into());
-    }
+    let mut access = document! { "canAccessAdmin": permissions.can_access_admin };
     access.extend(collections);
     access.extend(globals);
     Ok(access.into())

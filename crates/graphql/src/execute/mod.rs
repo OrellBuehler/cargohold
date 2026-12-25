@@ -313,6 +313,15 @@ impl<'d> Execution<'d> {
                     let source = Source::new(source.get(name));
                     self.complete(scope, group, type_ref, source, &path)
                 }
+                Resolver::Permission(name) => {
+                    let is_granted = source.value == &Value::Bool(true) && name != "where";
+                    let value = if is_granted {
+                        source.value
+                    } else {
+                        source.get(name)
+                    };
+                    self.complete(scope, group, type_ref, Source::new(value), &path)
+                }
                 Resolver::Group(name) => {
                     let source = Source {
                         value: source.get(name),

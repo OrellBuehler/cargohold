@@ -497,13 +497,22 @@ impl<'d> Validator<'d> {
         }
         self.unique_directives(&field.directives);
         self.unique_arguments(&field.arguments);
-        if self.options.is_introspection_blocked && matches!(name, "__schema" | "__type") {
-            self.report(|_| {
-                GraphqlError::new(
+        if matches!(name, "__schema" | "__type") {
+            let mut selections = field.selections.iter();
+            let refused = if self.options.is_introspection_blocked {
+                Some(
                     "GraphQL introspection is not allowed, but the query contained __schema or __type",
                 )
-                .at([field.position])
-            });
+            } else if selections
+                .any(|selections| depth::is_introspection_too_deep(selections, &self.fragments))
+            {
+                Some("Maximum introspection depth exceeded")
+            } else {
+                None
+            };
+            if let Some(message) = refused {
+                self.report(|_| GraphqlError::new(message).at([field.position]));
+            }
         }
 
         for argument in &field.arguments {

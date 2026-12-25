@@ -279,6 +279,7 @@ version = "0.0.0"
 name = "cargohold-graphql"
 version = "0.0.0"
 dependencies = [
+ "cargohold",
  "cargohold-app",
  "cargohold-auth",
  "cargohold-contracts",
@@ -497,6 +498,7 @@ dependencies = [
  "async-trait",
  "cargohold",
  "cargohold-fields",
+ "cargohold-graphql",
  "cargohold-versions",
  "http",
  "serde",

@@ -7,6 +7,7 @@ use crate::{
 };
 
 pub const MAX_DEPTH: usize = 200;
+const MAX_INTROSPECTED_LISTS: usize = 2;
 
 #[derive(Clone, Copy)]
 enum State {
@@ -97,4 +98,50 @@ pub fn check<'d>(document: &'d Document<'d>, fragments: &Fragments<'d>) -> Resul
         }
     }
     Ok(has_cycles)
+}
+
+fn introspected_lists<'d>(
+    selections: &'d SelectionSet<'d>,
+    fragments: &Fragments<'d>,
+    known: &mut HashMap<&'d str, usize>,
+) -> usize {
+    let mut deepest = 0;
+    for selection in &selections.items {
+        let depth = match selection {
+            Selection::Field(field) => {
+                let is_list = matches!(
+                    field.name.value,
+                    "fields" | "inputFields" | "interfaces" | "possibleTypes"
+                );
+                let inner = field.selections.as_ref();
+                let inner = inner.map_or(0, |inner| introspected_lists(inner, fragments, known));
+                inner + usize::from(is_list)
+            }
+            Selection::Inline(fragment) => {
+                introspected_lists(&fragment.selections, fragments, known)
+            }
+            Selection::Spread(spread) => {
+                let name = spread.name.value;
+                match (known.get(name), fragments.get(name)) {
+                    (Some(depth), _) => *depth,
+                    (None, None) => 0,
+                    (None, Some(fragment)) => {
+                        known.insert(name, 0);
+                        let depth = introspected_lists(&fragment.selections, fragments, known);
+                        known.insert(name, depth);
+                        depth
+                    }
+                }
+            }
+        };
+        deepest = deepest.max(depth);
+    }
+    deepest
+}
+
+pub fn is_introspection_too_deep<'d>(
+    selections: &'d SelectionSet<'d>,
+    fragments: &Fragments<'d>,
+) -> bool {
+    introspected_lists(selections, fragments, &mut HashMap::new()) > MAX_INTROSPECTED_LISTS
 }

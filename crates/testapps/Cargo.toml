@@ -19,6 +19,7 @@ workspace = true
 async-trait.workspace = true
 cargohold.workspace = true
 cargohold-fields.workspace = true
+cargohold-graphql.workspace = true
 cargohold-versions.workspace = true
 http.workspace = true
 serde.workspace = true

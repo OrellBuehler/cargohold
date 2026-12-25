@@ -10,6 +10,16 @@ const FIELD_OPERATIONS: [(&str, &str); 5] = [
     ("validate", "Validate"),
 ];
 
+fn permissions<const N: usize>(fields: [(&str, TypeRef); N]) -> Fields {
+    fields
+        .into_iter()
+        .map(|(name, type_ref)| {
+            let resolver = Resolver::Permission(name.into());
+            (name.into(), FieldDef::new(type_ref, resolver))
+        })
+        .collect()
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
     Access,
@@ -19,14 +29,14 @@ pub enum Scope {
 impl Builder<'_> {
     pub fn access(&mut self) {
         let config = self.config;
-        let mut fields = plain([("canAccessAdmin", required(Scalar::Boolean))]);
+        let mut fields = permissions([("canAccessAdmin", required(Scalar::Boolean))]);
         for collection in &config.collections {
             if collection.graphql.is_disabled() {
                 continue;
             }
             let id = self.collection_policy(collection, Scope::Access);
             let name = format_name(&collection.slug);
-            fields.insert(name.clone(), FieldDef::new(id, Resolver::Property(name)));
+            fields.insert(name.clone(), FieldDef::new(id, Resolver::Permission(name)));
         }
         for global in &config.globals {
             if global.graphql.is_disabled() {
@@ -34,7 +44,7 @@ impl Builder<'_> {
             }
             let id = self.global_policy(global, Scope::Access);
             let name = format_name(&global.slug);
-            fields.insert(name.clone(), FieldDef::new(id, Resolver::Property(name)));
+            fields.insert(name.clone(), FieldDef::new(id, Resolver::Permission(name)));
         }
         let access = self.object("Access", fields);
         self.query
@@ -93,17 +103,17 @@ impl Builder<'_> {
         let field_policies = self.field_policies(&fields_name, fields);
         if !field_policies.is_empty() {
             let id = self.object(fields_name, field_policies);
-            policies.extend(plain([("fields", named(id))]));
+            policies.extend(permissions([("fields", named(id))]));
         }
         for operation in operations {
             let id = self.object(
                 joined_words(&format!("{name}-{operation}-{operation_scope}")),
-                plain([
+                permissions([
                     ("permission", required(Scalar::Boolean)),
                     ("where", scalar(Scalar::JsonObject)),
                 ]),
             );
-            policies.extend(plain([(operation, named(id))]));
+            policies.extend(permissions([(operation, named(id))]));
         }
         self.object(format_name(&format!("{slug}{suffix}")), policies)
     }
@@ -130,18 +140,18 @@ impl Builder<'_> {
             for (operation, suffix) in FIELD_OPERATIONS {
                 let id = self.object(
                     format!("{label}_{suffix}"),
-                    plain([("permission", required(Scalar::Boolean))]),
+                    permissions([("permission", required(Scalar::Boolean))]),
                 );
-                operations.extend(plain([(operation, named(id))]));
+                operations.extend(permissions([(operation, named(id))]));
             }
             let nested = if is_tabs { &[] } else { field.fields() };
             let nested = self.field_policies(&label, nested);
             if !nested.is_empty() {
                 let id = self.object(format!("{label}_Fields"), nested);
-                operations.extend(plain([("fields", named(id))]));
+                operations.extend(permissions([("fields", named(id))]));
             }
             let id = self.object(label, operations);
-            policies.extend(plain([(name.as_str(), named(id))]));
+            policies.extend(permissions([(name.as_str(), named(id))]));
         }
         policies
     }
@@ -158,7 +168,7 @@ impl Builder<'_> {
             let nested = self.field_policies(&label, tab.fields());
             if !nested.is_empty() {
                 let id = self.object(label, nested);
-                policies.extend(plain([(name.as_str(), named(id))]));
+                policies.extend(permissions([(name.as_str(), named(id))]));
             }
         }
         policies
