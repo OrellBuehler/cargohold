@@ -65,6 +65,7 @@ pub(crate) fn tabs(req: &Req, entity: &EntityConfig, permissions: &Permissions) 
         let path = view.get("path").and_then(Value::as_str);
         Some((false, path.unwrap_or_default().into(), tab.clone()))
     }));
+    tabs.retain(|(.., tab)| tab.get("condition") != Some(&Value::Bool(false)));
     let order = |tab: &Value| tab.get("order").and_then(Value::as_f64);
     tabs.sort_by(|(.., a), (.., b)| {
         let of = |tab| order(tab).unwrap_or(f64::INFINITY);
