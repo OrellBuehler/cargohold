@@ -207,7 +207,9 @@ fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> Stri
     }
     top.sort();
     let visibility = if target.is_list { "" } else { "pub " };
-    let mut text = String::from("#![allow(clippy::module_inception, clippy::needless_bool)]\n\n");
+    let mut text = String::from(
+        "#![allow(clippy::collapsible_if, clippy::module_inception, clippy::needless_bool)]\n\n",
+    );
     for name in top {
         text.push_str(&format!("{visibility}mod {name};\n"));
     }
