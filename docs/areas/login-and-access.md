@@ -12,15 +12,29 @@ Signs users in with their existing passwords and decides what they may do.
 
 ## State
 
-- **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, reading the user from a token, a cookie, an API key or an own strategy, and encryption that reads Payload's values in both directions.
-- **Missing:** the login fields and API key fields as Payload builds them, forgot and reset password, unlock, verify by email, showing an API key, base access and permissions. They answer 501.
-- `cargohold_auth::endpoints` has the login routes. [App definition](app-definition.md) adds them to each collection with login.
+- **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, the current user, reading the user from a token, a cookie, an API key or an own strategy, forgot and reset password, unlock, verify by email, showing an API key, moving API keys to a new secret, base access, permissions, and encryption that reads Payload's values in both directions.
+- **Missing:** `select`, `populate` and `joins` for the current user. They answer 501.
+- **Not checked yet:** Payload's suites, because their test apps are not ported.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
+
+What other areas call:
+
+| Function | Use |
+| --- | --- |
+| `endpoints(&auth)`, `root_endpoints()` | The routes for login, for each collection with login and for the app |
+| `fields(&auth, &own)`, `before_read(&auth)` | The login fields of a collection, without those it defines itself, and the hook that hides its API key |
+| `collection_access(slug, access)`, `global_access(slug, access)` | The access rules after base access and the defaults |
+| `read_collection_versions`, `read_global_versions` | Access to versions. `read_versions` stays `None` when the app sets no rule, and then these use the rule for reading. For one version, `args.id` has to be the ID of the document |
+| `can_access_admin(&req)` | Whether the user may open the panel |
+| `register`, `ensure_username_or_email`, `change_password`, `send_verification_email` | Creating and updating users |
+| `without_cross_site_user(&req)` | For `GET` routes that change something. Drops the user when another site opened the address |
+| `Keyring::of(&config)`, `rotate_secret(&cms, args)` | Encryption with the app's secret |
 
 What differs from Payload:
 
 - Only tokens signed with HS256 are accepted, the only kind that Payload creates.
-- A login, logout or refresh writes only the sessions of the user. Payload writes the whole user back, which can undo a change made at the same time.
+- A login, logout or refresh writes only the sessions of the user, and a password reset only the fields it changes. Payload writes the whole user back, which can undo a change made at the same time.
+- Forgot password with only a username, in a collection without usernames, answers "Missing email." Payload drops the filter and mails any one user.
 
 ## Work, in this order
 

@@ -3,9 +3,10 @@ use std::sync::Arc;
 use cargohold_contracts::{
     AfterChangeArgs, AfterChangeFields, BeforeChangeArgs, BeforeChangeFields, BeforeValidateArgs,
     BeforeValidateFields, Document, Drafts, EntityConfig, FieldOperation, Id, Operation, Req,
-    Result,
+    Result, ValidatedFields, Value,
 };
 use cargohold_hooks::run_hooks;
+use cargohold_versions::with_status_of;
 
 use crate::{
     Collection,
@@ -22,14 +23,23 @@ pub(crate) struct Change {
     pub is_draft: bool,
     pub override_access: bool,
     pub override_lock: bool,
+    pub status_for_all: Option<&'static str>,
 }
 
 pub(crate) struct Changed {
     pub data: Document,
+    pub original_doc: Arc<Document>,
     pub with_locales: Document,
+    pub status: Status,
 }
 
-fn drafts(collection: &Collection) -> Option<&Drafts> {
+pub(crate) struct Status {
+    pub applies_to_all: bool,
+    pub is_allowed: bool,
+    pub is_given: bool,
+}
+
+pub(crate) fn drafts(collection: &Collection) -> Option<&Drafts> {
     collection.versions.get()?.drafts.get()
 }
 
@@ -37,9 +47,8 @@ pub(crate) fn validates_drafts(collection: &Collection) -> bool {
     drafts(collection).is_some_and(|drafts| drafts.validate)
 }
 
-pub(crate) fn has_status_by_locale(req: &Req, collection: &Collection) -> bool {
-    req.cms.config.localization.is_some()
-        && drafts(collection).is_some_and(|drafts| drafts.localize_status)
+fn has_status(data: &Document, status: Option<&str>) -> bool {
+    status.is_some() && data.get("_status").and_then(Value::as_str) == status
 }
 
 impl Change {
@@ -58,24 +67,32 @@ impl Change {
         let (operation, field_operation) = self.operations();
         let fields = &self.req.cms.operations.fields;
         let hooks = &self.collection.hooks;
-        let original = &self.original_doc;
+        let requested = self.status_for_all;
+        let all_statuses = with_status_of(&self.original_doc, &self.doc_with_locales);
+        let all_statuses = all_statuses.filter(|_| requested.is_some()).map(Arc::new);
+        let doc_for_hooks = all_statuses
+            .clone()
+            .filter(|_| has_status(&data, requested));
 
-        let data = fields
+        let ValidatedFields { data, denied } = fields
             .before_validate(
                 self.req.clone(),
                 BeforeValidateFields {
                     entity: self.entity(),
                     id: self.id.clone(),
                     data,
-                    doc: Some(original.clone()),
-                    doc_for_hooks: None,
+                    doc: Some(self.original_doc.clone()),
+                    doc_for_hooks,
                     draft: self.is_draft,
                     operation: field_operation,
                     override_access: self.override_access,
                 },
             )
-            .await?
-            .data;
+            .await?;
+        let is_allowed = !denied.iter().any(|path| path == "_status");
+        let original = all_statuses
+            .filter(|_| is_allowed && has_status(&data, requested))
+            .unwrap_or_else(|| self.original_doc.clone());
         let data = run_hooks(&hooks.before_validate, data, |data| BeforeValidateArgs {
             data,
             original_doc: Some(original.clone()),
@@ -101,7 +118,12 @@ impl Change {
         if let Some(id) = &self.id {
             with_id.insert("id".into(), id.clone().into());
         }
-        let with_locales = fields
+        let mut doc_with_locales = self.doc_with_locales.clone();
+        if self.id.is_none() && !is_allowed {
+            let doc = Arc::make_mut(&mut doc_with_locales);
+            doc.insert("_status".into(), Document::new().into());
+        }
+        let changed = fields
             .before_change(
                 self.req.clone(),
                 BeforeChangeFields {
@@ -109,7 +131,7 @@ impl Change {
                     id: self.id.clone(),
                     data: with_id,
                     doc: original.clone(),
-                    doc_with_locales: self.doc_with_locales.clone(),
+                    doc_with_locales,
                     draft: self.is_draft,
                     fields_to_validate: self.fields_to_validate.clone(),
                     is_validation: false,
@@ -119,9 +141,22 @@ impl Change {
                     skip_validation: self.is_draft && !validates_drafts(&self.collection),
                 },
             )
-            .await?
-            .data;
-        Ok(Changed { data, with_locales })
+            .await?;
+        let with_locales = changed.data;
+        let processed = changed.data_for_locale.as_ref().unwrap_or(&with_locales);
+        let status = Status {
+            applies_to_all: is_allowed
+                && has_status(&data, requested)
+                && has_status(processed, requested),
+            is_allowed,
+            is_given: processed.contains_key("_status"),
+        };
+        Ok(Changed {
+            data,
+            original_doc: original,
+            with_locales,
+            status,
+        })
     }
 
     pub async fn after(
@@ -132,6 +167,10 @@ impl Change {
     ) -> Result<Document> {
         let (operation, field_operation) = self.operations();
         let data = Arc::new(data);
+        let previous_doc = match self.id {
+            Some(_) => self.original_doc.clone(),
+            None => Arc::default(),
+        };
         let doc = after_read(&self.req, &self.collection, doc, options).await?;
         let doc = self
             .req
@@ -146,7 +185,7 @@ impl Change {
                     doc,
                     draft: self.is_draft,
                     operation: field_operation,
-                    previous_doc: self.original_doc.clone(),
+                    previous_doc: previous_doc.clone(),
                 },
             )
             .await?;
@@ -154,7 +193,7 @@ impl Change {
             AfterChangeArgs {
                 doc,
                 data: data.clone(),
-                previous_doc: Some(self.original_doc.clone()),
+                previous_doc: Some(previous_doc.clone()),
                 operation,
                 collection: self.collection.clone(),
                 draft: self.is_draft,

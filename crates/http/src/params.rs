@@ -15,11 +15,7 @@ const FLAGS: [&str; 9] = [
 ];
 const NUMBERS: [&str; 3] = ["depth", "limit", "page"];
 
-pub(crate) fn pick<T: DeserializeOwned>(
-    query: &Document,
-    names: &[&str],
-    fixed: Document,
-) -> Result<T> {
+pub fn pick<T: DeserializeOwned>(query: &Document, names: &[&str], fixed: Document) -> Result<T> {
     let mut picked = Document::new();
     for name in names {
         let value = query.get(*name).cloned().map(|value| parse(name, value));

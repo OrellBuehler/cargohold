@@ -12,4 +12,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
+http.workspace = true
+indexmap.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
+tokio.workspace = true

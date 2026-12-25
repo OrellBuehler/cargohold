@@ -10,6 +10,8 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
+**State:** steps 1, 2, 4 and 7 work, step 3 converts functions that only return a fixed value. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 729 of 1,377 functions. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, two `saveToJWT: false`, and one name on a `tabs` field. What is left is listed for each file in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+
 ## Work, in this order
 
 1. Read: run the original config once under Payload and save the finished config as data. Node runs here, on the developer's machine only.
@@ -31,6 +33,17 @@ Translates an existing Payload 4 app into a Rust project.
 - Priority within this area: the data model first. Every other area needs ported test configs.
 - Copy JavaScript's rules where they matter, for example truthiness, `null` against missing, date parsing and string sorting. A small helper library keeps this in one place.
 - Recordings can contain personal data. They stay on the developer's machine and out of version control.
+
+## Choices
+
+- The tool reads the running config and the source together. The config says what the values are, the source says which file, variable and function they come from. So spreads, helpers and generated fields come out right without guessing.
+- One Rust file for each original file. A collection, global or block becomes a function, and so does a field that is used more than once.
+- A setting from `process.env` becomes `env::var`. No value of the machine that runs the tool ends up in the code.
+- A function that is not converted answers 501 and names its original, so a test that needs it fails with a clear reason. The original stands above it as a comment.
+- Functions changed by hand survive the next run. `port.lock.json` holds a hash of each generated item, and the tool replaces only items that still have theirs.
+- Nodemailer is replaced while a config is read, because it opens a mail account on the internet.
+- The configs under `test/evals` are left out, because they test coding assistants. So is `test/benchmark-blocks`: it generates 600 block types in a loop for one memory measurement.
+- `buildConfigWithDefaults` is ported by hand in `crates/testapps/src/defaults.rs`. For now it sets automatic login, languages and the declaration of types.
 
 ## Read in Payload
 

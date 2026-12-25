@@ -1,0 +1,303 @@
+mod common;
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
+use cargohold::{
+    Access, AccessArgs, Block, Cms, Collection, Config, Create, DocumentExt, DocumentPermission,
+    FieldAccessArgs, Global, GlobalPermission, LocalApi, Memory, Permission, User, Value, array,
+    blocks, document, field, group, json, start, text,
+};
+
+fn run<F: Future<Output = ()>>(config: Config, test: impl FnOnce(Cms) -> F) {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async { test(start(config).await.unwrap()).await });
+}
+
+fn config() -> Config {
+    Config::new("secret", Memory).collection(Collection::new("users").auth(true))
+}
+
+fn with_access(mut collection: Collection) -> Collection {
+    let access = std::mem::take(&mut collection.access);
+    collection.access = cargohold_auth::collection_access(&collection.slug, access);
+    collection
+}
+
+fn plain(slug: &str) -> Collection {
+    Collection::new(slug)
+        .authorship(false)
+        .timestamps(false)
+        .versions(false)
+}
+
+fn user() -> User {
+    document! { "id": 1, "collection": "users" }.into()
+}
+
+async fn of_document(cms: &Cms, args: DocumentPermission) -> Value {
+    let permissions = cms.document_permissions(args.user(user())).await.unwrap();
+    serde_json::to_value(permissions).unwrap()
+}
+
+async fn of_collection(cms: &Cms, slug: &str) -> Value {
+    of_document(cms, DocumentPermission::new(slug)).await
+}
+
+fn leaf(calls: &Arc<AtomicUsize>) -> Block {
+    let calls = calls.clone();
+    Block::new("leaf")
+        .field(text("title").read_access(move |_: FieldAccessArgs| {
+            calls.fetch_add(1, Ordering::Relaxed);
+            true
+        }))
+        .field(text("private").read_access(|_: FieldAccessArgs| false))
+}
+
+#[test]
+fn fields_inherit_from_their_parent() {
+    let posts = plain("posts")
+        .delete_access(|_: AccessArgs| false)
+        .field(text("title"))
+        .field(
+            group("meta")
+                .update_access(async |_: FieldAccessArgs| false)
+                .field(text("locked"))
+                .field(text("open").update_access(|_: FieldAccessArgs| true)),
+        )
+        .field(array("rows").field(text("cell")))
+        .field(
+            group("secret")
+                .create_access(|_: FieldAccessArgs| false)
+                .read_access(|_: FieldAccessArgs| false)
+                .update_access(|_: FieldAccessArgs| false)
+                .field(text("hidden")),
+        );
+    run(config().collection(posts), async |cms| {
+        assert_eq!(
+            of_collection(&cms, "posts").await,
+            json!({
+                "create": true, "read": true, "update": true, "validate": true,
+                "fields": {
+                    "title": true,
+                    "rows": true,
+                    "meta": {
+                        "create": true, "read": true,
+                        "fields": {
+                            "locked": { "create": true, "read": true },
+                            "open": true,
+                        },
+                    },
+                },
+            })
+        );
+    });
+}
+
+#[test]
+fn nothing_allowed_is_an_empty_answer() {
+    let locked = with_access(plain("locked").field(text("title")));
+    run(config().collection(locked), async |cms| {
+        let args = DocumentPermission::new("locked");
+        let permissions = cms.document_permissions(args.clone()).await.unwrap();
+        let permissions = serde_json::to_value(permissions).unwrap();
+        assert_eq!(permissions, json!({ "fields": {} }));
+
+        let all = of_document(&cms, args).await;
+        assert_eq!(all["fields"], true);
+
+        let permissions = cms.permissions(Permission::new()).await.unwrap();
+        assert!(!permissions.can_access_admin);
+        assert!(!permissions.collections.contains_key("locked"));
+    });
+}
+
+#[test]
+fn shared_blocks_are_checked_once() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let parent = |slug: &str| Block::new(slug).field(blocks("children").block("leaf"));
+    let pages = plain("pages").field(
+        blocks("layout")
+            .block(parent("first"))
+            .block(parent("second")),
+    );
+    run(
+        config().block(leaf(&calls)).collection(pages),
+        async |cms| {
+            let permissions = of_collection(&cms, "pages").await;
+            let blocks = &permissions["fields"]["layout"]["blocks"];
+            let expected = json!({
+                "create": true, "read": true, "update": true, "validate": true,
+                "fields": {
+                    "title": true,
+                    "private": { "create": true, "update": true, "validate": true },
+                },
+            });
+            for parent in ["first", "second"] {
+                let leaf = &blocks[parent]["fields"]["children"]["blocks"]["leaf"];
+                assert_eq!(*leaf, expected);
+            }
+            assert_eq!(calls.load(Ordering::Relaxed), 1);
+        },
+    );
+}
+
+#[test]
+fn recursive_blocks_end() {
+    let block = |slug: &str, child: &str| {
+        Block::new(slug)
+            .field(text("title"))
+            .field(blocks("children").block(child))
+    };
+    let pages = plain("pages")
+        .field(blocks("editable").block("self").block("first"))
+        .field(
+            blocks("restricted")
+                .block("self")
+                .read_access(async |_: FieldAccessArgs| false),
+        );
+    let config = config()
+        .block(block("self", "self"))
+        .block(block("first", "second"))
+        .block(block("second", "first"))
+        .collection(pages);
+    run(config, async |cms| {
+        let permissions = of_collection(&cms, "pages").await;
+        let editable = &permissions["fields"]["editable"]["blocks"];
+        let children = |block: &Value| block["fields"]["children"]["blocks"].clone();
+        let end = json!({ "fields": {} });
+        assert_eq!(editable["self"]["fields"]["title"], true);
+        assert_eq!(children(&editable["self"])["self"], end);
+        assert_eq!(
+            children(&children(&editable["first"])["second"])["first"],
+            end
+        );
+        let restricted = &permissions["fields"]["restricted"]["blocks"]["self"];
+        let title = json!({ "create": true, "update": true, "validate": true });
+        assert_eq!(restricted["fields"]["title"], title);
+    });
+}
+
+#[test]
+fn queries_are_checked_against_the_document() {
+    let posts = plain("posts")
+        .update_access(|_: AccessArgs| field("status").equals("draft"))
+        .field(text("status"));
+    run(config().collection(posts), async |cms| {
+        let filter = json!({ "permission": true, "where": { "status": { "equals": "draft" } } });
+        assert_eq!(of_collection(&cms, "posts").await["update"], filter);
+        for (status, expected) in [("draft", Some(&filter)), ("published", None)] {
+            let create = Create::new("posts", document! { "status": status });
+            let doc = cms.create(create.override_access(true)).await.unwrap();
+            let args = DocumentPermission::new("posts").id(doc.id().unwrap());
+            let permissions = of_document(&cms, args).await;
+            assert_eq!(permissions.get("update"), expected, "{status}");
+        }
+    });
+}
+
+#[test]
+fn equal_queries_run_once() {
+    let by_status = |_: AccessArgs| field("status").equals("draft");
+    let same = plain("same")
+        .read_access(by_status)
+        .update_access(by_status)
+        .delete_access(by_status)
+        .field(text("status"));
+    let different = plain("different")
+        .read_access(by_status)
+        .update_access(|_: AccessArgs| field("status").equals("published"))
+        .delete_access(|_: AccessArgs| field("status").equals("archived"))
+        .field(text("status"));
+    let config = config().collection(same).collection(different);
+    run(config, async |cms| {
+        for (slug, expected) in [("same", 1), ("different", 3)] {
+            let create = Create::new(slug, document! { "status": "draft" });
+            let doc = cms.create(create.override_access(true)).await.unwrap();
+            let (cms, watched) = common::watch(&cms);
+            let args = DocumentPermission::new(slug).id(doc.id().unwrap());
+            let permissions = of_document(&cms, args.clone()).await;
+            let is_allowed = |name: &str| permissions.get(name).is_some();
+            assert!(is_allowed("read"));
+            assert_eq!(is_allowed("update"), slug == "same");
+            assert_eq!(watched.calls.lock().unwrap().len(), expected + 1, "{slug}");
+
+            watched.calls.lock().unwrap().clear();
+            assert_eq!(of_document(&cms, args.data(doc)).await, permissions);
+            assert_eq!(watched.calls.lock().unwrap().len(), expected, "{slug}");
+        }
+    });
+}
+
+#[test]
+fn base_access_comes_first() {
+    let own = |_: AccessArgs| field("status").equals("published");
+    let posts = with_access(
+        plain("posts")
+            .create_access(|_: AccessArgs| true)
+            .read_access(own)
+            .field(text("status")),
+    );
+    let mut config = config().collection(posts);
+    let base = &mut config.settings.base_access.collections;
+    *base = std::mem::take(base)
+        .create(|_: AccessArgs| field("tenant").equals("a"))
+        .read(|args: AccessArgs| match &*args.slug {
+            "posts" => field("tenant").equals("a").into(),
+            _ => Access::Allow,
+        })
+        .update(|_: AccessArgs| false);
+    run(config, async |cms| {
+        let posts = cms.collection("posts").unwrap().clone();
+        let context = cms.request(Default::default());
+        let call = async |rule: &Option<cargohold::Function<AccessArgs, Access>>| {
+            let args = AccessArgs::new(&context, "other");
+            rule.as_ref().unwrap().call(args).await
+        };
+        let Access::Where(filter) = call(&posts.access.read).await.unwrap() else {
+            panic!("not a query");
+        };
+        assert_eq!(
+            serde_json::to_value(filter).unwrap(),
+            json!({ "and": [
+                { "tenant": { "equals": "a" } },
+                { "status": { "equals": "published" } },
+            ] })
+        );
+        let error = call(&posts.access.create).await.unwrap_err();
+        assert!(error.message.contains("must return a boolean"));
+        for rule in [&posts.access.update, &posts.access.validate] {
+            assert!(call(rule).await.unwrap().is_denied());
+        }
+        let versions =
+            cargohold_auth::read_collection_versions(&posts, AccessArgs::new(&context, "posts"));
+        let Access::Where(filter) = versions.await.unwrap() else {
+            panic!("not a query");
+        };
+        assert_eq!(
+            serde_json::to_value(filter).unwrap(),
+            json!({ "and": [
+                { "version.tenant": { "equals": "a" } },
+                { "version.status": { "equals": "published" } },
+            ] })
+        );
+    });
+}
+
+#[test]
+fn globals_have_permissions() {
+    let settings = Global::new("settings")
+        .update_access(|_: AccessArgs| false)
+        .field(text("title"));
+    run(config().global(settings), async |cms| {
+        let args = GlobalPermission::new("settings").data(document! { "title": "a" });
+        let permissions = cms.global_permissions(args.user(user())).await.unwrap();
+        let title = json!({ "read": true, "validate": true });
+        let permissions = serde_json::to_value(permissions).unwrap();
+        assert_eq!(permissions["read"], true);
+        assert_eq!(permissions["fields"]["title"], title);
+        assert_eq!(permissions.get("update"), None);
+    });
+}

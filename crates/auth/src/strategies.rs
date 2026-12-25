@@ -39,7 +39,7 @@ pub(crate) async fn authenticate(req: Req, args: Authenticate) -> Result<Authent
             let result = match strategy.authenticate.call(args).await {
                 Ok(result) => result,
                 Err(error) => {
-                    eprintln!("The login strategy {} failed with {error}", strategy.name);
+                    tracing::error!("The login strategy {} failed with {error}", strategy.name);
                     continue;
                 }
             };
@@ -83,7 +83,7 @@ pub(crate) async fn authenticate(req: Req, args: Authenticate) -> Result<Authent
 
 fn found(result: Result<Option<Document>>) -> Option<Document> {
     result.unwrap_or_else(|error| {
-        eprintln!("Reading the user of a request failed with {error}");
+        tracing::error!("Reading the user of a request failed with {error}");
         None
     })
 }
@@ -120,7 +120,7 @@ impl Attempt<'_> {
                 Ok(Known::Yes(user)) => return Some(user),
                 Ok(Known::SessionEnded) => return None,
                 Ok(Known::No) => {}
-                Err(error) => eprintln!("Reading the user of a token failed with {error}"),
+                Err(error) => tracing::error!("Reading the user of a token failed with {error}"),
             }
         }
         if header(headers, "disableautologin") == Some("true") {
@@ -214,7 +214,7 @@ impl Attempt<'_> {
                 Ok(_) => {
                     user.insert("apiKeyLast4".into(), shown.into());
                 }
-                Err(error) => eprintln!("Saving the end of an API key failed with {error}"),
+                Err(error) => tracing::error!("Saving the end of an API key failed with {error}"),
             }
         }
         Ok(Some(user))

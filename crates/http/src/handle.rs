@@ -13,11 +13,14 @@ use http::{
     },
     request::Parts,
 };
+use tracing::error;
 
 use crate::{
-    body::{BODY_LIMIT, content_type, parse_json, read_data},
+    body::{content_type, parse_json, read_all, read_data},
     collection, global,
     language::request_language,
+    log::log_error,
+    panel,
     query::parse_query,
     route,
 };
@@ -90,6 +93,12 @@ fn with_query(req: &Req, query: Document) -> Req {
     })
 }
 
+pub(crate) fn with_locale(req: &Req, locale: &str) -> Req {
+    let mut query = Document::clone(&req.query);
+    query.insert("locale".into(), locale.into());
+    with_query(req, query)
+}
+
 async fn override_method(req: &Req) -> Result<Req> {
     let is_get = |name: &str| req.headers.get(name).is_some_and(|method| method == "GET");
     if req.method != Method::POST
@@ -100,13 +109,13 @@ async fn override_method(req: &Req) -> Result<Req> {
     let req = req.with(|parts| parts.method = Method::GET);
     match content_type(&req.headers) {
         "application/x-www-form-urlencoded" => {
-            let form = req.body.take().collect(BODY_LIMIT).await?;
+            let form = read_all(&req, req.body.take()).await?;
             let form = String::from_utf8_lossy(&form);
             let query = [req.uri.query().unwrap_or_default(), &form].join("&");
             Ok(with_query(&req, parse_query(&query)))
         }
         "application/json" => {
-            let data = parse_json(&req.body.take().collect(BODY_LIMIT).await?)?;
+            let data = parse_json(&read_all(&req, req.body.take()).await?)?;
             let mut query = Document::clone(&req.query);
             for name in ["locale", "fallbackLocale"] {
                 if let Some(value) = data.get(name).filter(|value| !value.is_null()) {
@@ -128,8 +137,10 @@ fn absolute(uri: Uri, headers: &HeaderMap) -> Uri {
         .and_then(|host| host.to_str().ok())
         .unwrap_or("localhost");
     let path = uri.path_and_query().map_or("/", |path| path.as_str());
+    let forwarded = headers.get("x-forwarded-proto");
+    let is_secure = forwarded.is_some_and(|scheme| scheme.as_bytes().starts_with(b"https"));
     Uri::builder()
-        .scheme("http")
+        .scheme(if is_secure { "https" } else { "http" })
         .authority(host)
         .path_and_query(path)
         .build()
@@ -139,11 +150,15 @@ fn absolute(uri: Uri, headers: &HeaderMap) -> Uri {
 async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -> Result<Response> {
     let config = &req.cms.config;
     let pathname = without_trailing_slash(req.uri.path());
-    let Some(path) = pathname
-        .strip_prefix(without_trailing_slash(&config.routes.api))
-        .filter(|path| path.is_empty() || path.starts_with('/'))
-    else {
-        return not_found(req, pathname);
+    let base = without_trailing_slash(&config.base_path);
+    let api = format!("{base}{}", without_trailing_slash(&config.routes.api));
+    let Some(path) = below(&api, pathname) else {
+        let admin = format!("{base}{}", without_trailing_slash(&config.routes.admin));
+        let page = match below(&admin, pathname) {
+            Some(path) => panel::respond(req, &admin, path).await?,
+            None => None,
+        };
+        return page.map_or_else(|| not_found(req, pathname), Ok);
     };
 
     let (global_path, is_global) = match path.strip_prefix("/globals") {
@@ -155,22 +170,16 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     let current = (!is_global).then(|| config.collection(slug)).flatten();
     *collection = current.cloned();
 
-    let root = Toggle::Enabled(config.endpoints.clone());
-    let (endpoints, builtin, path): (&Toggle<Vec<Endpoint>>, &[Endpoint], &str) =
-        match (current, global) {
-            (Some(collection), _) => (
-                &collection.endpoints,
-                &collection::ENDPOINTS,
-                &global_path[slug.len() + 1..],
-            ),
-            (None, Some(global)) => (
-                &global.endpoints,
-                &global::ENDPOINTS,
-                &global_path[slug.len() + 1..],
-            ),
-            (None, None) => (&root, &[], global_path),
-        };
-    if endpoints.is_disabled() {
+    let (own, builtin): (Option<&Toggle<_>>, &[Endpoint]) = match (current, global) {
+        (Some(collection), _) => (Some(&collection.endpoints), &collection::ENDPOINTS),
+        (None, Some(global)) => (Some(&global.endpoints), &global::ENDPOINTS),
+        (None, None) => (None, &panel::ENDPOINTS),
+    };
+    let path = match own {
+        Some(_) => &global_path[slug.len() + 1..],
+        None => global_path,
+    };
+    if own.is_some_and(Toggle::is_disabled) {
         let message = format!("Cannot {} {}", req.method, req.uri);
         return with_cors(
             req,
@@ -179,8 +188,9 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     }
 
     let path = if path.is_empty() { "/" } else { path };
-    let has_duplicate = current.is_none_or(|collection| !collection.disable_duplicate);
-    let custom = endpoints.get().into_iter().flatten();
+    let has_duplicate = current.is_none_or(|collection| collection.disable_duplicate != Some(true));
+    let custom = own.map_or(Some(&config.endpoints), Toggle::get);
+    let custom = custom.into_iter().flatten();
     let builtin = builtin
         .iter()
         .filter(|endpoint| has_duplicate || endpoint.path != collection::DUPLICATE);
@@ -209,6 +219,11 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     with_cors(&req, response)
 }
 
+fn below<'a>(prefix: &str, path: &'a str) -> Option<&'a str> {
+    let path = path.strip_prefix(prefix)?;
+    (path.is_empty() || path.starts_with('/')).then_some(path)
+}
+
 fn without_trailing_slash(path: &str) -> &str {
     path.strip_suffix('/').unwrap_or(path)
 }
@@ -221,7 +236,7 @@ fn not_found(req: &Req, pathname: &str) -> Result<Response> {
     )
 }
 
-async fn authenticate(req: Req) -> Result<Req> {
+pub(crate) async fn authenticate(req: Req) -> Result<Req> {
     let args = Authenticate {
         headers: req.headers.clone(),
         can_set_headers: true,
@@ -285,9 +300,7 @@ async fn error_response(
     error: Error,
 ) -> Response {
     let config = &req.cms.config;
-    if error.status == StatusCode::INTERNAL_SERVER_ERROR {
-        eprintln!("{} {} failed with {error}", req.method, req.uri.path());
-    }
+    log_error(req, &error);
     let mut status = error.status;
     let mut body = if config.debug || error.is_public {
         format_error(&error)
@@ -314,7 +327,7 @@ async fn error_response(
             }
             Ok(None) => {}
             Err(error) => {
-                eprintln!("An afterError hook failed with {error}");
+                error!("an afterError hook failed: {error}");
                 break;
             }
         }

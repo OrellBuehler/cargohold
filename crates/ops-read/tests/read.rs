@@ -2,8 +2,8 @@ use std::sync::{Arc, Mutex};
 
 use cargohold::{
     AccessArgs, BeforeOperationArgs, Cms, Collection, Config, Count, Document, Find, FindById,
-    FindDistinct, HookOperation, LocalApi, Memory, OperationArgs, ReadHookArgs, RequestOptions,
-    Result, Select, SelectArgs, User, Value,
+    FindDistinct, HookOperation, LocalApi, Memory, OperationArgs, Populate, ReadHookArgs,
+    RequestOptions, Result, Select, SelectArgs, User, Value,
     db::{self, DbContext},
     document, field, js_date_string, json, now_iso, relationship, start, text,
 };
@@ -275,7 +275,7 @@ fn locks_of_other_users_are_shown() {
             .versions(false)
             .timestamps(false)
             .read_access(|_| true)
-            .field(relationship("document", ["posts"]))
+            .field(relationship("document", ["posts"]).max_depth(0))
             .field(relationship("user", ["users"]))
             .field(cargohold::date("updatedAt"));
         let cms = cms([posts(), people(), locks]).await;
@@ -339,5 +339,86 @@ fn a_select_function_gets_the_operation_and_the_user() {
                 Some("a@example.com".into())
             )]
         );
+    });
+}
+
+#[test]
+fn a_page_loads_its_related_documents_with_one_query() {
+    run(async {
+        let finds = Arc::new(Mutex::new(0));
+        let seen = finds.clone();
+        let people = people().before_operation(move |args: BeforeOperationArgs| {
+            *seen.lock().unwrap() += 1;
+            args.args
+        });
+        let posts = Collection::new("posts")
+            .versions(false)
+            .read_access(|_| true)
+            .field(relationship("author", "people"));
+        let cms = cms([posts, people]).await;
+        for (name, role) in [("a", "public"), ("b", "private")] {
+            let person = document! { "name": name, "role": role };
+            add(&cms, "people", person).await;
+        }
+        for author in [1, 2, 1] {
+            add(&cms, "posts", document! { "author": author }).await;
+        }
+        let args = Find::new("posts").sort("id").depth(1);
+        let docs = cms.find(args.clone()).await.unwrap().docs;
+        let names: Vec<_> = docs.iter().map(|doc| doc["author"].get("name")).collect();
+        assert_eq!(names, [Some(&json!("a")), None, Some(&json!("a"))]);
+        assert_eq!(docs[1]["author"], 2);
+        assert_eq!(*finds.lock().unwrap(), 1);
+
+        let populate = [("people".into(), Select::include(["role"]))];
+        let args = args.populate(Populate::from(populate));
+        let docs = cms.find(args).await.unwrap().docs;
+        assert_eq!(docs[0]["author"], json!({ "id": 1, "role": "public" }));
+
+        let args = FindDistinct::new("posts", "author").depth(1);
+        let values = cms.find_distinct(args).await.unwrap().values;
+        assert_eq!(values.len(), 2);
+        assert_eq!(values[0]["author"]["name"], "a");
+        assert_eq!(values[1]["author"], 2);
+        assert_eq!(*finds.lock().unwrap(), 3);
+    });
+}
+
+#[test]
+fn selected_fields_are_returned_with_the_id() {
+    run(async {
+        let cms = cms([people()]).await;
+        add(&cms, "people", document! { "name": "a", "role": "public" }).await;
+        let args = Find::new("people").limit(1);
+        let find = async |select: Select| {
+            let page = cms.find(args.clone().select(select)).await.unwrap();
+            page.docs.into_iter().next().unwrap()
+        };
+        assert_eq!(
+            find(Select::include(["name"])).await,
+            document! { "id": 1, "name": "a" }
+        );
+        let doc = find(Select::exclude(["name"])).await;
+        assert!(doc.contains_key("role") && !doc.contains_key("name"));
+    });
+}
+
+#[test]
+fn the_later_of_two_versions_with_the_same_time_wins() {
+    run(async {
+        let cms = drafts().await;
+        for title in ["x", "y"] {
+            let data = document! { "title": title, "_status": "draft" };
+            let version = db::CreateVersion::new("posts", 2, data)
+                .created_at("2030-01-01T00:00:00.000Z")
+                .updated_at("2030-01-01T00:00:00.000Z");
+            let context = DbContext::default();
+            cms.db.create_version(&context, version).await.unwrap();
+        }
+        let doc = document! { "id": 2, "title": "b" };
+        let args = FindById::new("posts", 2).data(doc).draft(true);
+        let args = args.override_access(true);
+        let doc = cms.find_by_id(args).await.unwrap().unwrap();
+        assert_eq!(doc["title"], "y");
     });
 }

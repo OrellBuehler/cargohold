@@ -3,7 +3,7 @@ use std::sync::Arc;
 pub use cargohold_app::sanitize;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{Postgres, postgres};
-pub use cargohold_http::{handle, read_data, serve};
+pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_local_api::LocalApi;
 pub use cargohold_translations as languages;
 
@@ -30,7 +30,8 @@ pub async fn start(config: Config) -> Result<Cms> {
             read: Arc::new(cargohold_ops_read::Reads),
             write: Arc::new(cargohold_ops_write::Writes),
             auth: Arc::new(cargohold_auth::Logins),
-            fields: Arc::new(cargohold_fields::Fields),
+            fields: Arc::new(cargohold_hooks::Fields),
+            data_loader: || Arc::new(cargohold_hooks::Loader::default()),
             ..Operations::default()
         },
     });

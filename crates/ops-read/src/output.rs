@@ -1,10 +1,17 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    AfterReadFields, Document, EntityConfig, Populate, ReadHookArgs, Req, Result,
+    AfterReadFields, BoxFuture, Document, EntityConfig, Populate, ReadHookArgs, Req, Result,
     SanitizedCollection, Select, Where,
 };
-use cargohold_hooks::run_hooks;
+use cargohold_hooks::{join_all, run_hooks};
+
+async fn for_all<'a>(
+    docs: Vec<Document>,
+    work: impl Fn(Document) -> BoxFuture<'a, Result<Document>>,
+) -> Result<Vec<Document>> {
+    join_all(docs.into_iter().map(work)).await
+}
 
 pub(crate) struct Output<'a> {
     pub req: &'a Req,
@@ -22,20 +29,21 @@ pub(crate) struct Output<'a> {
 }
 
 impl Output<'_> {
-    pub async fn finish(&self, mut docs: Vec<Document>) -> Result<Vec<Document>> {
+    pub async fn finish(&self, docs: Vec<Document>) -> Result<Vec<Document>> {
         let hooks = &self.collection.hooks;
-        for doc in &mut docs {
-            let hook_args = |doc| self.hook_args(doc, false);
-            *doc = run_hooks(&hooks.before_read, std::mem::take(doc), hook_args).await?;
-        }
-        for doc in &mut docs {
-            *doc = self.read_fields(std::mem::take(doc)).await?;
-        }
-        for doc in &mut docs {
-            let hook_args = |doc| self.hook_args(doc, self.find_many);
-            *doc = run_hooks(&hooks.after_read, std::mem::take(doc), hook_args).await?;
-        }
-        Ok(docs)
+        let docs = for_all(docs, |doc| {
+            Box::pin(run_hooks(&hooks.before_read, doc, |doc| {
+                self.hook_args(doc, false)
+            }))
+        })
+        .await?;
+        let docs = for_all(docs, |doc| Box::pin(self.read_fields(doc))).await?;
+        for_all(docs, |doc| {
+            Box::pin(run_hooks(&hooks.after_read, doc, |doc| {
+                self.hook_args(doc, self.find_many)
+            }))
+        })
+        .await
     }
 
     async fn read_fields(&self, doc: Document) -> Result<Document> {

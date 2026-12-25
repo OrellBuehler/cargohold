@@ -243,7 +243,7 @@ model! {
         disabled: Toggle<DisabledIn>,
         hidden: bool,
         position: Option<Position>,
-        read_only: bool,
+        read_only: Option<bool>,
         class_name: Option<String>,
         style: Option<Document>,
         width: Option<String>,
@@ -862,7 +862,6 @@ constructors! {
     number -> NumberField;
     point -> PointField;
     rich_text -> RichTextField;
-    slug -> SlugField;
     tab -> TabField;
     text -> TextField;
     textarea -> TextareaField;
@@ -902,6 +901,10 @@ pub fn join(
     FieldBuilder::named(name).collection(collection).on(on)
 }
 
+pub fn slug(name: impl Into<String>) -> FieldBuilder<SlugField> {
+    FieldBuilder::named(name).index().required().unique()
+}
+
 pub fn row() -> FieldBuilder<RowField> {
     FieldBuilder::unnamed()
 }
@@ -938,6 +941,18 @@ macro_rules! push_field {
 }
 
 push_field! { ArrayField CollapsibleField GroupField RowField TabField }
+
+impl FieldBuilder<SlugField> {
+    pub fn not_unique(mut self) -> Self {
+        self.base.unique = false;
+        self
+    }
+
+    pub fn optional(mut self) -> Self {
+        self.base.required = false;
+        self
+    }
+}
 
 impl FieldBuilder<TabsField> {
     pub fn tab(mut self, tab: impl Into<Field>) -> Self {

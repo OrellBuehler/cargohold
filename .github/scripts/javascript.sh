@@ -31,7 +31,10 @@ for lock in $(git ls-files 'bun.lock' '*/bun.lock'); do
       }
     ' &&
     bun install --frozen-lockfile --ignore-scripts &&
-    bun audit
+    bun audit &&
+    bun run --if-present check &&
+    bun run --if-present test &&
+    bun run --if-present build
   ); then
     failed=1
   fi

@@ -131,9 +131,11 @@ async fn update(req: Req) -> Result<Response> {
         "select",
         "unpublishAllLocales",
     ];
+    let args: UpdateGlobal = pick(&req.query, &names, target(&req)?)?;
     let args = UpdateGlobal {
         data: body(&req),
-        ..pick(&req.query, &names, target(&req)?)?
+        publish_all_locales: Some(args.publish_all_locales == Some(true)),
+        ..args
     };
     let globals = &req.cms.operations.globals;
     let result = globals.update_global(req.clone(), args).await?;

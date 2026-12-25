@@ -134,6 +134,10 @@ pub trait StorageAdapter: Send + Sync {
     async fn upload_instructions(&self, _req: &Req, _upload: UploadRequest) -> Result<Value> {
         Err(Error::not_implemented("client uploads for this storage"))
     }
+
+    fn accepts_segments(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -223,6 +227,10 @@ pub trait RichTextEditor: Send + Sync {
 
     fn sub_fields(&self) -> Vec<(String, Vec<Field>)> {
         Vec::new()
+    }
+
+    fn llm_instructions(&self) -> Option<Editor> {
+        None
     }
 
     fn json_schema(&self, _field: &Field, is_required: bool) -> Value {

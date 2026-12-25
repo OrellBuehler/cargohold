@@ -1,0 +1,617 @@
+use cargohold_contracts::{
+    Error, Operator, Result, Value, js_date_string, js_number_to_string, json,
+};
+use cargohold_fields::{js::to_number, parse_date};
+use http::StatusCode;
+
+use crate::{
+    layout::Stored,
+    read::{convert, output},
+    schema::ColumnKind,
+    sql::{Sql, array_literal, value_text},
+};
+
+#[derive(Clone, Debug)]
+pub(crate) enum Target {
+    Column {
+        column: Sql,
+        kind: ColumnKind,
+        stored: Stored,
+        has_many: bool,
+        json_path: Vec<String>,
+    },
+    Related(Vec<(String, Sql, ColumnKind)>),
+    RelationTo(Vec<(String, Sql, ColumnKind)>),
+}
+
+impl Target {
+    pub fn value(&self) -> Sql {
+        match self {
+            Self::Column { column, .. } => column.clone(),
+            Self::Related(targets) | Self::RelationTo(targets) => {
+                let mut sql = Sql::from("case");
+                for (index, (_, column, _)) in targets.iter().enumerate() {
+                    sql.push(" when ").append(column.clone());
+                    sql.push(&format!(" is not null then jsonb_build_array({index}, "));
+                    sql.append(column.clone()).push(")");
+                }
+                sql.push(" end");
+                sql
+            }
+        }
+    }
+
+    pub fn output(&self) -> Sql {
+        match self {
+            Self::Column { column, kind, .. } => output(kind, column.clone()),
+            _ => self.value(),
+        }
+    }
+
+    pub fn read(&self, value: Value) -> Value {
+        match self {
+            Self::Column { kind, .. } => convert(kind, value),
+            Self::Related(targets) | Self::RelationTo(targets) => {
+                let target = value[0].as_u64().map(|index| index as usize);
+                match target.and_then(|index| targets.get(index)) {
+                    Some((slug, _, kind)) => {
+                        json!({ "relationTo": slug, "value": convert(kind, value[1].clone()) })
+                    }
+                    None => Value::Null,
+                }
+            }
+        }
+    }
+}
+
+enum Operand {
+    Null,
+    Text(String),
+    Never,
+}
+
+fn sql(parts: &[&str], column: &Sql, value: String) -> Sql {
+    let mut sql = Sql::default();
+    sql.append(column.clone()).push(parts[0]).bind(Some(value));
+    sql.push(parts.get(1).copied().unwrap_or_default());
+    sql
+}
+
+fn suffixed(column: &Sql, suffix: &str) -> Sql {
+    let mut sql = column.clone();
+    sql.push(suffix);
+    sql
+}
+
+pub(crate) fn joined(separator: &str, mut conditions: Vec<Sql>) -> Option<Sql> {
+    if conditions.len() < 2 {
+        return conditions.pop();
+    }
+    let mut sql = Sql::from("(");
+    sql.append(Sql::joined(separator, conditions)).push(")");
+    Some(sql)
+}
+
+pub(crate) fn list(value: &Value) -> Option<Vec<Value>> {
+    Some(match value {
+        Value::Array(values) => values.clone(),
+        Value::String(text) => text.split(',').map(Value::from).collect(),
+        Value::Number(_) => vec![value.clone()],
+        _ => return None,
+    })
+}
+
+fn is_uuid(text: &str) -> bool {
+    text.len() == 36
+        && text.bytes().enumerate().all(|(index, byte)| match index {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
+fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
+    let is_null = match value {
+        Value::Null => true,
+        Value::String(text) => match stored {
+            Stored::Related(_) => text == "null",
+            _ => kind == &ColumnKind::Timestamp && (text.is_empty() || text == "null"),
+        },
+        _ => false,
+    };
+    if is_null {
+        return Operand::Null;
+    }
+    let is_related = matches!(stored, Stored::Related(_));
+    let text = match kind {
+        ColumnKind::Boolean => match value {
+            Value::Bool(value) => Some(value.to_string()),
+            _ => value_text(value)
+                .map(|text| text.to_lowercase())
+                .filter(|text| ["true", "false", "1", "0"].contains(&text.as_str())),
+        },
+        ColumnKind::Integer | ColumnKind::Serial => {
+            let number = to_number(value);
+            let is_valid = number.fract() == 0.0
+                && number.abs() <= f64::from(i32::MAX)
+                && !matches!(value, Value::Bool(_));
+            is_valid.then(|| js_number_to_string(number))
+        }
+        ColumnKind::Numeric => {
+            let number = to_number(value);
+            (number.is_finite() && !matches!(value, Value::Bool(_)))
+                .then(|| js_number_to_string(number))
+        }
+        ColumnKind::Timestamp => match value {
+            Value::String(text) => parse_date(text).map(js_date_string),
+            Value::Number(number) => number.as_f64().map(|number| js_date_string(number as i64)),
+            _ => None,
+        },
+        ColumnKind::Uuid => value.as_str().filter(|text| is_uuid(text)).map(Into::into),
+        ColumnKind::Enum { options, .. } => {
+            value_text(value).filter(|text| options.iter().any(|option| option == text))
+        }
+        ColumnKind::Json => Some(value.to_string()),
+        ColumnKind::Geometry => None,
+        ColumnKind::Locale | ColumnKind::Text | ColumnKind::Varchar => {
+            value_text(value).filter(|_| !is_related || !value.is_object())
+        }
+    };
+    text.map_or(Operand::Never, Operand::Text)
+}
+
+pub(crate) fn is_comparable(target: &Target, operator: Operator, value: &Value) -> bool {
+    if operator == Operator::In {
+        return list(value).is_some();
+    }
+    match target {
+        Target::Column {
+            kind,
+            stored,
+            json_path,
+            ..
+        } => !json_path.is_empty() || !matches!(operand(kind, stored, value), Operand::Null),
+        Target::Related(_) | Target::RelationTo(_) => {
+            !value.is_null() && value.as_str() != Some("null")
+        }
+    }
+}
+
+pub(crate) fn compare(
+    target: &Target,
+    operator: Operator,
+    value: &Value,
+    path: &str,
+) -> Result<Option<Sql>> {
+    match target {
+        Target::Column {
+            column,
+            kind,
+            stored,
+            has_many,
+            json_path,
+        } => {
+            if !json_path.is_empty() {
+                return json_condition(column, json_path, operator, value);
+            }
+            let column = Column {
+                column,
+                kind,
+                stored,
+                has_many: *has_many,
+            };
+            column.condition(operator, value)
+        }
+        Target::Related(columns) => Ok(related(columns, operator, value)),
+        Target::RelationTo(columns) => {
+            let condition = |slugs: &[&Value]| {
+                let conditions = slugs.iter().map(|slug| {
+                    let column = columns
+                        .iter()
+                        .find(|(name, ..)| slug.as_str() == Some(name))
+                        .ok_or_else(|| Error::query([path]))?;
+                    Ok(suffixed(&column.1, " is not null"))
+                });
+                let conditions = conditions.collect::<Result<Vec<_>>>()?;
+                Ok(Some(
+                    joined(" or ", conditions).unwrap_or_else(|| "false".into()),
+                ))
+            };
+            match (operator, value) {
+                (Operator::Exists, value) => {
+                    let exists = is_true(value);
+                    let suffix = if exists { " is not null" } else { " is null" };
+                    let separator = if exists { " or " } else { " and " };
+                    let columns = columns
+                        .iter()
+                        .map(|(_, column, _)| suffixed(column, suffix));
+                    Ok(joined(separator, columns.collect()))
+                }
+                (_, Value::Array(values)) => condition(&values.iter().collect::<Vec<_>>()),
+                _ => condition(&[value]),
+            }
+        }
+    }
+}
+
+fn is_true(value: &Value) -> bool {
+    value.as_bool() == Some(true) || value.as_str() == Some("true")
+}
+
+fn related(
+    columns: &[(String, Sql, ColumnKind)],
+    operator: Operator,
+    value: &Value,
+) -> Option<Sql> {
+    let negated = |condition: Option<Sql>| {
+        let mut sql = Sql::from("not coalesce(");
+        sql.append(condition?).push(", false)");
+        Some(sql)
+    };
+    let nothing = |suffix: &str, separator: &str| {
+        let columns = columns
+            .iter()
+            .map(|(_, column, _)| suffixed(column, suffix));
+        joined(separator, columns.collect())
+    };
+    let is_null = value.is_null() || value.as_str() == Some("null");
+    match operator {
+        Operator::Exists if is_true(value) => nothing(" is not null", " or "),
+        Operator::Exists => nothing(" is null", " and "),
+        Operator::NotEquals if is_null => nothing(" is not null", " or "),
+        Operator::NotEquals | Operator::NotLike => {
+            negated(related(columns, Operator::Equals, value))
+        }
+        Operator::NotIn => negated(related(columns, Operator::In, value)),
+        Operator::Equals | Operator::Like if is_null => nothing(" is null", " and "),
+        Operator::In | Operator::All | Operator::Equals | Operator::Contains | Operator::Like => {
+            let values = match value {
+                Value::Array(values) => values.clone(),
+                value if operator == Operator::In => list(value)?,
+                value => vec![value.clone()],
+            };
+            let mut conditions = Vec::new();
+            for (slug, column, kind) in columns {
+                let stored = Stored::Related(slug.clone());
+                let ids = values.iter().filter_map(|value| {
+                    let value = match value {
+                        Value::Object(value) if value.contains_key("relationTo") => {
+                            let is_same = value["relationTo"].as_str() == Some(slug);
+                            value.get("value").filter(|_| is_same)?
+                        }
+                        value => value,
+                    };
+                    match operand(kind, &stored, value) {
+                        Operand::Text(id) => Some(Some(id)),
+                        _ => None,
+                    }
+                });
+                let ids: Vec<_> = ids.collect();
+                if !ids.is_empty() {
+                    conditions.push(sql(&[" = any(", ")"], column, array_literal(ids)));
+                }
+            }
+            if operator == Operator::In && values.iter().any(Value::is_null) {
+                conditions.extend(nothing(" is null", " and "));
+            }
+            Some(joined(" or ", conditions).unwrap_or_else(|| "false".into()))
+        }
+        _ => None,
+    }
+}
+
+struct Column<'a> {
+    column: &'a Sql,
+    kind: &'a ColumnKind,
+    stored: &'a Stored,
+    has_many: bool,
+}
+
+impl Column<'_> {
+    fn text(&self) -> Sql {
+        if matches!(self.kind, ColumnKind::Varchar | ColumnKind::Text) {
+            self.column.clone()
+        } else {
+            suffixed(self.column, "::text")
+        }
+    }
+
+    fn matching(&self, value: &Value) -> Sql {
+        let text = value_text(value).unwrap_or_else(|| "null".into());
+        sql(&[" ilike "], &self.text(), format!("%{text}%"))
+    }
+
+    fn condition(&self, operator: Operator, value: &Value) -> Result<Option<Sql>> {
+        let Self { column, stored, .. } = self;
+        let is_related = matches!(stored, Stored::Related(_));
+        let is_exact = is_related
+            || matches!(
+                self.kind,
+                ColumnKind::Numeric | ColumnKind::Integer | ColumnKind::Serial | ColumnKind::Uuid
+            );
+        let is_null = || suffixed(column, " is null");
+        let is_not_null = || suffixed(column, " is not null");
+        let operand = |value: &Value| operand(self.kind, stored, value);
+        if let Stored::DateOnly(timezone) = stored
+            && let Some(condition) = on_day(column, timezone, operator, value)
+        {
+            return Ok(Some(condition));
+        }
+        let is_shape = matches!(
+            operator,
+            Operator::Within | Operator::Intersects | Operator::Exists
+        );
+        if self.kind == &ColumnKind::Geometry && !is_shape && !value.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(match operator {
+            Operator::Exists if is_true(value) => is_not_null(),
+            Operator::Exists => is_null(),
+            Operator::Equals if is_related && value.is_array() => {
+                return self.condition(Operator::In, value);
+            }
+            Operator::NotEquals if is_related && value.is_array() => {
+                return self.condition(Operator::NotIn, value);
+            }
+            Operator::Equals => match operand(value) {
+                Operand::Null => is_null(),
+                Operand::Text(text) => sql(&[" = "], column, text),
+                Operand::Never => "false".into(),
+            },
+            Operator::NotEquals => match operand(value) {
+                Operand::Null => is_not_null(),
+                Operand::Text(text) => {
+                    let mut condition = Sql::from("(");
+                    condition.append(is_null()).push(" or ");
+                    condition.append(sql(&[" <> ", ")"], column, text));
+                    condition
+                }
+                Operand::Never => "true".into(),
+            },
+            Operator::In | Operator::NotIn | Operator::All => {
+                let Some(values) = list(value) else {
+                    return Ok(None);
+                };
+                let mut has_null = false;
+                let mut items = Vec::with_capacity(values.len());
+                for value in &values {
+                    match operand(value) {
+                        Operand::Null => has_null = true,
+                        Operand::Text(text) => items.push(Some(text)),
+                        Operand::Never => {}
+                    }
+                }
+                let mut conditions = Vec::new();
+                if operator == Operator::NotIn {
+                    if items.is_empty() {
+                        return Ok(Some(if has_null {
+                            is_not_null()
+                        } else {
+                            "true".into()
+                        }));
+                    }
+                    let items = array_literal(items);
+                    conditions.push(sql(&[" <> all(", ")"], column, items));
+                    if is_related && !has_null {
+                        conditions.push(is_null());
+                    }
+                } else {
+                    if !items.is_empty() {
+                        conditions.push(sql(&[" = any(", ")"], column, array_literal(items)));
+                    }
+                    if has_null {
+                        conditions.push(is_null());
+                    }
+                }
+                joined(" or ", conditions).unwrap_or_else(|| "false".into())
+            }
+            Operator::GreaterThan
+            | Operator::GreaterThanEqual
+            | Operator::LessThan
+            | Operator::LessThanEqual => match operand(value) {
+                Operand::Text(text) => {
+                    let symbol = comparison(operator).unwrap_or(" = ");
+                    sql(&[symbol], column, text)
+                }
+                Operand::Null | Operand::Never => "false".into(),
+            },
+            Operator::Like if is_exact => return self.condition(Operator::Equals, value),
+            Operator::NotLike if is_exact => return self.condition(Operator::NotEquals, value),
+            Operator::Like => {
+                let text = value_text(value).unwrap_or_else(|| "null".into());
+                let words = text.split(' ').map(|word| self.matching(&word.into()));
+                joined(" and ", words.collect()).unwrap_or_else(|| "true".into())
+            }
+            Operator::NotLike => {
+                let text = value_text(value).unwrap_or_else(|| "null".into());
+                sql(&[" not ilike "], &self.text(), text)
+            }
+            Operator::Contains if is_related || self.has_many && **stored == Stored::Choice => {
+                let operator = if value.is_array() {
+                    Operator::In
+                } else {
+                    Operator::Equals
+                };
+                return self.condition(operator, value);
+            }
+            Operator::Contains => match value {
+                Value::Array(values) if self.has_many => {
+                    let conditions = values.iter().map(|value| self.matching(value));
+                    joined(" or ", conditions.collect()).unwrap_or_else(|| "false".into())
+                }
+                value => self.matching(value),
+            },
+            Operator::Within | Operator::Intersects => {
+                let mut condition = Sql::from(if operator == Operator::Within {
+                    "ST_Within("
+                } else {
+                    "ST_Intersects("
+                });
+                condition.append((*column).clone());
+                condition.push(", ST_GeomFromGeoJSON(");
+                condition.bind(Some(value.to_string())).push("))");
+                condition
+            }
+            Operator::Near => return Ok(None),
+        }))
+    }
+}
+
+fn comparison(operator: Operator) -> Option<&'static str> {
+    Some(match operator {
+        Operator::GreaterThan => " > ",
+        Operator::GreaterThanEqual => " >= ",
+        Operator::LessThan => " < ",
+        Operator::LessThanEqual => " <= ",
+        _ => return None,
+    })
+}
+
+fn on_day(column: &Sql, timezone: &str, operator: Operator, value: &Value) -> Option<Sql> {
+    let day = value.as_str().filter(|day| day.len() == 10)?;
+    if !js_date_string(parse_date(day)?).starts_with(day) {
+        return None;
+    }
+    let is_offset = timezone.starts_with(['+', '-']);
+    let bound = |symbol: &str, days: &str| {
+        let mut sql = column.clone();
+        sql.push(symbol).push("(").bind(Some(day.into()));
+        sql.push("::date").push(days);
+        sql.push(")::timestamp at time zone ")
+            .bind(Some(timezone.into()));
+        sql.push(if is_offset { "::interval" } else { "::text" });
+        sql
+    };
+    let within = || {
+        let mut sql = Sql::from("(");
+        sql.append(bound(" >= ", "")).push(" and ");
+        sql.append(bound(" < ", " + 1")).push(")");
+        sql
+    };
+    Some(match operator {
+        Operator::Equals => within(),
+        Operator::NotEquals => {
+            let mut sql = Sql::from("not coalesce(");
+            sql.append(within()).push(", false)");
+            sql
+        }
+        Operator::GreaterThan => bound(" >= ", " + 1"),
+        Operator::GreaterThanEqual => bound(" >= ", ""),
+        Operator::LessThan => bound(" < ", ""),
+        Operator::LessThanEqual => bound(" < ", " + 1"),
+        _ => return None,
+    })
+}
+
+fn json_path(segments: &[String]) -> Result<String> {
+    let mut path = String::from("$");
+    for segment in segments {
+        let is_word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+        if segment.is_empty() || !segment.bytes().all(is_word) {
+            return Err(Error::api(
+                "Invalid path segment. Only alphanumeric characters and underscores are permitted.",
+                StatusCode::BAD_REQUEST,
+            ));
+        }
+        if segment.bytes().all(|byte| byte.is_ascii_digit()) {
+            let length = path.strip_suffix("[*]").map_or(path.len(), str::len);
+            path.truncate(length);
+            path.push_str(&format!("[{segment}][*]"));
+        } else {
+            path.push_str(&format!(".\"{segment}\"[*]"));
+        }
+    }
+    Ok(path)
+}
+
+fn json_condition(
+    column: &Sql,
+    segments: &[String],
+    operator: Operator,
+    value: &Value,
+) -> Result<Option<Sql>> {
+    let path = json_path(segments)?;
+    let exists = |filter: &str, value: Option<&Value>| {
+        let mut sql = Sql::from("jsonb_path_exists(");
+        sql.append(column.clone());
+        sql.push(", ").bind(Some(format!("{path}{filter}")));
+        sql.push("::jsonpath");
+        if let Some(value) = value {
+            let value = json!({ "value": value }).to_string();
+            sql.push(", ").bind(Some(value)).push("::jsonb");
+        }
+        sql.push(")");
+        sql
+    };
+    let like = |flag: &str| {
+        let text = value_text(value).unwrap_or_else(|| "null".into());
+        let text = Value::from(text);
+        exists(&format!(" ? (@ like_regex {text} flag \"{flag}\")"), None)
+    };
+    let not = |condition: Sql| {
+        let mut sql = Sql::from("not ");
+        sql.append(condition);
+        sql
+    };
+    let each = |filter: &str, separator: &str, empty: &str| {
+        let conditions = list(value)?
+            .iter()
+            .map(|value| exists(filter, Some(value)))
+            .collect();
+        Some(joined(separator, conditions).unwrap_or_else(|| empty.into()))
+    };
+    Ok(match operator {
+        Operator::Exists if is_true(value) => Some(exists("", None)),
+        Operator::Exists => Some(not(exists("", None))),
+        Operator::Equals => Some(exists(" ? (@ == $value)", Some(value))),
+        Operator::NotEquals => Some(exists(" ? (@ != $value)", Some(value))),
+        Operator::In | Operator::All => each(" ? (@ == $value)", " or ", "false"),
+        Operator::NotIn => each(" ? (@ != $value)", " and ", "true"),
+        Operator::Like => Some(like("i")),
+        Operator::NotLike => Some(not(like("i"))),
+        Operator::Contains => Some(like("iq")),
+        operator => {
+            comparison(operator).map(|symbol| exists(&format!(" ? (@{symbol}$value)"), Some(value)))
+        }
+    })
+}
+
+pub(crate) fn near(column: &Sql, value: &Value) -> Option<(Sql, Sql)> {
+    let values: Vec<f64> = match value {
+        Value::Array(values) => values
+            .iter()
+            .map(|value| value.as_f64().unwrap_or(f64::NAN))
+            .collect(),
+        Value::String(text) => text
+            .split(',')
+            .map(|part| to_number(&part.into()))
+            .collect(),
+        _ => return None,
+    };
+    let number = |index: usize| values.get(index).copied().filter(|value| !value.is_nan());
+    let (longitude, latitude) = (number(0)?, number(1)?);
+    let point = || {
+        let mut sql = Sql::from("ST_SetSRID(ST_MakePoint(");
+        sql.bind(Some(js_number_to_string(longitude))).push(", ");
+        sql.bind(Some(js_number_to_string(latitude)))
+            .push("), 4326)");
+        sql
+    };
+    let mut conditions = Vec::new();
+    if let Some(distance) = number(2) {
+        let mut sql = Sql::from("ST_DWithin(");
+        sql.append(column.clone()).push("::geography, ");
+        sql.append(point()).push("::geography, ");
+        sql.bind(Some(js_number_to_string(distance))).push(")");
+        conditions.push(sql);
+    }
+    if let Some(distance) = number(3) {
+        let mut sql = Sql::from("ST_Distance(");
+        sql.append(column.clone()).push("::geography, ");
+        sql.append(point()).push("::geography) >= ");
+        sql.bind(Some(js_number_to_string(distance)));
+        conditions.push(sql);
+    }
+    let mut distance = column.clone();
+    distance.push(" <-> ").append(point());
+    Some((joined(" and ", conditions)?, distance))
+}
