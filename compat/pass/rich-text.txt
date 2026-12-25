@@ -1,3 +1,123 @@
+# lexical/lexical.int.spec.ts > Lexical > Autosave > should populate previousValue in afterChange hooks for fields inside lexical: reads a variable that hooks fill in the running JavaScript, covered by crates/hooks/tests/rich_text.rs
+# lexical/lexical.int.spec.ts > Lexical > Localization > should generate the frontend URL of internal links in each locale: swaps a function in the running JavaScript, covered by crates/richtext/tests/read.rs
+# lexical/lexical.int.spec.ts > Lexical > basic > should not populate relationships to collections outside enabledCollections: swaps an access rule in the running JavaScript, covered by crates/richtext/tests/read.rs
+# lexical/lexical.int.spec.ts > Lexical block interface generation > content-hashes a colliding lexical block instead of silently overwriting it: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > aliases the shared input name when input and output are the same: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > generates schemas quickly across many fields using multiple named editors: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > generates the alias as a TypeScript type alias: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > includes the content of an aliased editor once in the CLI and MCP input schema: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > keeps $ characters in the name: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > keeps separate types for named editors that generate different types: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > keeps separate types for named editors with different custom link fields: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > makes a second name for the same editor an alias of the first: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > names the node union after the editor: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > shares the name between editors that generate the same type: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > shares the name between editors whose features are in a different order: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when editors with the same name generate different types: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the input name is also the interface of a collection: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also a collection definition: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also a type written as raw TypeScript: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also the generated name of an unnamed editor: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also the interface of a collection: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also the select interface of a group: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical inline block node type generation > generates a named block used in both a blocks field and the editor: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical inline block node type generation > omits the inline-block node type when no inline blocks are configured: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical link fields interface generation > gives editors with identical nodes but different custom link fields distinct interfaces: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical node union naming > gives editors that reference different collections distinct node unions: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical node union naming > keeps the node union name when collections are added: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical node union naming > keeps the output node union name when the first collections are added: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical root editor sanitization > should resolve referenced blocks after their fields are sanitized: only looks at the finished config, covered by crates/richtext/tests/types.rs
+# lexical/lexical.int.spec.ts > Lexical upload node type generation > reflects UploadFeature extra fields in the generated upload node type: only looks at the types made from a config, covered by crates/richtext/tests/types.rs
+# live-preview/int.spec.ts > Collections - Live Preview > should reuse the frontendURL passed to the preview functions: calls two functions of Payload, which take the URL as an argument in crates/panel/src/preview.rs
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Escaped \* </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Some line [Start of link line2](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Some line [Text **bold** \*normal\*](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Text text [ Link ](/some/link) . </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> `https://<some link>.payloadcms.com/page` </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> children text </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions packageId="444" uniqueId="xxx" update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions packageId='444' uniqueId='xxx' update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> <TagThatImmediatelyClosesShouldBeCorrectlyHandledByContentSubTagStartAmount /> <Tag2 test="hello" /> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="Line" someObject={{test: `Line 1 Line 2`}} ignored> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Banner with inline codes, each line a paragraph"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Banner with inline codes, three paragraphs"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Code block with nested within 2 Banners"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Code block with nested within Banner 2"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Code block with nested within Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Hello <InlineCode>inline code</InlineCode> test."
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: InlineCode after text, split by linebreak"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: One-line Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Text before banner <Banner> test </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainer with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainer with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainerNoTrim with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainerNoTrim with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts Hello ```ts nested ```! there4```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts Hello there3```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello there1 ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello there2 !!```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello```" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello```" #3
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts import { buildConfig } from 'payload' import { lexicalEditor } from '@payloadcms/richtext-lexical' export default buildConfig({ collections: [ // your collections here ], // Pass the Lexical editor to the root config editor: lexicalEditor({}), }) ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts x hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: `inline code`"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: | Option | Default route | Description | | ----------------- | ----------------------- | ----------------------------------------------- | | `account` \* | | The user's account page. | | `createFirstUser` | `/create-first-user` | The page to create the first user. |"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: #### Heading One `two` three - [sort](/docs/queries/overview#sort) - sort by field - [where](/docs/queries/overview) - pass a where query to constrain returned documents ```ts const a = 1 const b = 2 const c = 3 const d = 4 ``` <RestExamples data={[ { operation: "Find", method: "GET", path: "/api/{collection-slug}", description: "Find paginated documents", example: { slug: "getCollection", req: true, res: { paginated: true, data: { id: "644a5c24cc1383022535fc7c", title: "Home", content: "REST API examples", slug: "home", createdAt: "2023-04-27T11:27:32.419Z", updatedAt: "2023-04-27T11:27:32.419Z", }, }, drawerContent: ` #### Heading One \`two\` three - [sort](/docs/queries/overview#sort) - sort by field - [where](/docs/queries/overview) - pass a where query to constrain returned documents \`\`\`ts const a = 1 const b = 2 const c = 3 const d = 4 \`\`\` ` }, } ]} />"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Escaped \* </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Some line [Start of link line2](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Some line [Text **bold** \*normal\*](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Text text [ Link ](/some/link) . </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> `https://<some link>.payloadcms.com/page` </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> children text </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions packageId="444" uniqueId="xxx" update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions packageId='444' uniqueId='xxx' update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> <TagThatImmediatelyClosesShouldBeCorrectlyHandledByContentSubTagStartAmount /> <Tag2 test="hello" /> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="Line" someObject={{test: `Line 1 Line 2`}} ignored> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <RestExamples data={[ { operation: "Find", method: "GET", path: "/api/{collection-slug}", description: "Find paginated documents", example: { slug: "getCollection", req: true, res: { paginated: true, data: { id: "644a5c24cc1383022535fc7c", title: "Home", content: "REST API examples", slug: "home", createdAt: "2023-04-27T11:27:32.419Z", updatedAt: "2023-04-27T11:27:32.419Z", }, }, drawerContent: ` #### Heading One \`two\` three - [sort](/docs/queries/overview#sort) - sort by field - [where](/docs/queries/overview) - pass a where query to constrain returned documents \`\`\`ts const a = 1 const b = 2 const c = 3 const d = 4 \`\`\` ` }, } ]} />"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Banner with inline codes, each line a paragraph"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Banner with inline codes, three paragraphs"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Code block with nested within 2 Banners"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Code block with nested within Banner 2"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Code block with nested within Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Hello <InlineCode>inline code</InlineCode> test."
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: InlineCode after text, split by linebreak"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: One-line Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Text before banner <Banner> test </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainer with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainer with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainerNoTrim with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainerNoTrim with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts Hello ```ts nested ```! there4```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts Hello there3```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello there1 ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello there2 !!```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello```" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello```" #3
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts import { buildConfig } from 'payload' import { lexicalEditor } from '@payloadcms/richtext-lexical' export default buildConfig({ collections: [ // your collections here ], // Pass the Lexical editor to the root config editor: lexicalEditor({}), }) ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts x hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: `inline code`"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: | Option | Default route | Description | | ----------------- | ----------------------- | ----------------------------------------------- | | `account` \* | | The user's account page. | | `createFirstUser` | `/create-first-user` | The page to create the first user. |"
+lexical-mdx/int.spec.ts > Lexical MDX > link markdown: should not match image markdown > should not parse image markdown as a link node
+lexical-mdx/int.spec.ts > Lexical MDX > upload markdown: Markdown → Lexical (import) > imports image markdown without creating upload node and preserves content
+lexical-mdx/int.spec.ts > Lexical MDX > upload markdown: Markdown → Lexical (import) > imports upload placeholder as upload node and verifies it is there
 lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > allows safe URLs and includes fields hash
 lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > blocks disallowed protocols in autolink
 lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > blocks disallowed protocols in link

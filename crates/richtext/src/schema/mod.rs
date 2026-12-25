@@ -3,7 +3,7 @@ mod types;
 
 use std::fmt::Write;
 
-use cargohold_contracts::{Document, Error, Field, JsonSchemas, Result, SchemaVariant, Value};
+use cargohold_contracts::{Error, Field, JsonSchemas, Result, SchemaVariant, Value};
 use cargohold_fields::js::to_json_text;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -83,48 +83,72 @@ fn hash(text: &str) -> String {
     hash
 }
 
-fn resolved(schema: &str, union: &str, suffix: &str) -> Result<Value> {
-    let schema = schema.replace(UNION, union).replace(HASH, suffix);
-    serde_json::from_str(&schema).map_err(|error| Error::internal(error.to_string()))
+fn has_hash(schema: &Value) -> bool {
+    match schema {
+        Value::String(text) => text.contains(HASH),
+        Value::Array(items) => items.iter().any(has_hash),
+        Value::Object(object) => object
+            .iter()
+            .any(|(key, value)| key.contains(HASH) || has_hash(value)),
+        _ => false,
+    }
+}
+
+fn resolved(schema: &Value, union: &str, suffix: &str) -> Value {
+    let text = |text: &String| match text.contains(HASH) {
+        true => text.replace(UNION, union).replace(HASH, suffix),
+        false => text.clone(),
+    };
+    match schema {
+        Value::String(own) => text(own).into(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| resolved(item, union, suffix))
+            .collect(),
+        Value::Object(object) => object
+            .iter()
+            .map(|(key, value)| (text(key), resolved(value, union, suffix)))
+            .collect(),
+        other => other.clone(),
+    }
 }
 
 struct Union {
-    schema: String,
-    pending: Vec<(String, String)>,
+    schema: Value,
+    pending: Vec<(String, Value)>,
 }
 
 impl Union {
-    fn is_at(&self, schemas: &mut dyn JsonSchemas, name: &str) -> Result<bool> {
-        let mut parts = vec![(name.to_string(), resolved(&self.schema, name, name)?)];
-        for (key, schema) in &self.pending {
-            parts.push((key.replace(HASH, name), resolved(schema, name, name)?));
-        }
-        Ok(parts.iter().all(|(key, own)| {
-            let there = schemas.definitions().get(key).cloned();
-            there.is_some_and(|there| schemas.is_same_shape(&there, own))
-        }))
+    fn is_at(&self, schemas: &mut dyn JsonSchemas, name: &str) -> bool {
+        let pending = self.pending.iter();
+        let pending = pending.map(|(key, schema)| (key.replace(HASH, name), schema));
+        let mut parts = [(name.to_string(), &self.schema)]
+            .into_iter()
+            .chain(pending);
+        parts.all(|(key, own)| {
+            let there = schemas.definitions().get(&key).cloned();
+            there.is_some_and(|there| schemas.is_same_shape(&there, &resolved(own, name, name)))
+        })
     }
 
-    fn alias(&self, schemas: &mut dyn JsonSchemas, name: &str) -> Result<Option<String>> {
+    fn alias(&self, schemas: &mut dyn JsonSchemas, name: &str) -> Option<String> {
         let own = [name.to_string(), format!("{name}Input")];
         let is_union = |(key, schema): (&String, &Value)| {
-            let first = schema.get("oneOf").and_then(|nodes| nodes.get(0));
-            let is_text =
-                first.and_then(|node| node.get("tsType")) == Some(&"SerializedTextNode".into());
-            (is_text && !key.starts_with("LexicalNodes_") && !own.contains(key))
-                .then(|| key.clone())
+            let nodes = schema.get("oneOf")?.as_array()?;
+            let is_text = nodes.first()?.get("tsType")? == "SerializedTextNode";
+            let count = self.schema["oneOf"].as_array().map(Vec::len);
+            (is_text
+                && count == Some(nodes.len())
+                && !key.starts_with("LexicalNodes_")
+                && !own.contains(key))
+            .then(|| key.clone())
         };
         let named: Vec<_> = schemas.definitions().iter().filter_map(is_union).collect();
-        for name in named {
-            if self.is_at(schemas, &name)? {
-                return Ok(Some(name));
-            }
-        }
-        Ok(None)
+        named.into_iter().find(|name| self.is_at(schemas, name))
     }
 
     fn add_named(&self, schemas: &mut dyn JsonSchemas, name: &str) -> Result<(String, String)> {
-        if let Some(target) = self.alias(schemas, name)? {
+        if let Some(target) = self.alias(schemas, name) {
             let alias = json!({ "$ref": reference(&target), "tsType": target });
             let union = schemas.name_interface(name, &|_| alias.clone())?;
             for (key, _) in &self.pending {
@@ -132,23 +156,21 @@ impl Union {
             }
             return Ok((union, target));
         }
-        let schema = |name: &str| resolved(&self.schema, name, name).unwrap_or_default();
-        let union = schemas.name_interface(name, &schema)?;
+        let union = schemas.name_interface(name, &|name| resolved(&self.schema, name, name))?;
         Ok((union.clone(), union))
     }
 
-    fn add_hashed(&self, schemas: &mut dyn JsonSchemas, nodes: &str) -> Result<(String, String)> {
-        let mut suffix = if self.pending.is_empty() {
-            hash(&format!("{{\"oneOf\":[{nodes}]}}"))
+    fn add_hashed(
+        &self,
+        schemas: &mut dyn JsonSchemas,
+        nodes: &[Value],
+    ) -> Result<(String, String)> {
+        let hashed = if self.pending.is_empty() {
+            json!({ "oneOf": nodes })
         } else {
-            let pending = self.pending.iter();
-            let pending =
-                pending.map(|(key, own)| format!("[{},{own}]", to_json_text(&json!(key))));
-            let pending = pending.collect::<Vec<_>>().join(",");
-            hash(&format!(
-                "{{\"definitions\":[{pending}],\"oneOf\":[{nodes}]}}"
-            ))
+            json!({ "definitions": self.pending, "oneOf": nodes })
         };
+        let mut suffix = hash(&to_json_text(&hashed));
         let is_shared = schemas
             .definitions()
             .contains_key(&format!("LexicalNodes_{suffix}"));
@@ -156,7 +178,7 @@ impl Union {
             suffix += "_Input";
         }
         let union = format!("LexicalNodes_{suffix}");
-        let schema = resolved(&self.schema, &union, &suffix)?;
+        let schema = resolved(&self.schema, &union, &suffix);
         let there = schemas.definitions().get(&union);
         if there.is_some_and(|there| to_json_text(there) != to_json_text(&schema)) {
             return Err(Error::configuration(
@@ -185,14 +207,14 @@ pub(crate) fn json_schema(
         node_union_name: UNION,
     };
     let mut nodes = nodes::built_in(&mut args);
-    let mut hashed: Vec<_> = nodes.iter().map(to_json_text).collect();
+    let mut hashed = nodes.clone();
     let own: Vec<&Node> = loaded.features.iter().flat_map(|one| &one.nodes).collect();
     for node in own {
         let Some(schema) = nodes::schema(node, &mut args)? else {
             continue;
         };
         let key = nodes::hash_key(node, &schema, args.schemas.variant());
-        hashed.push(to_json_text(key.as_ref().unwrap_or(&schema)));
+        hashed.push(key.unwrap_or_else(|| schema.clone()));
         nodes.push(schema);
     }
     let root = nodes::root(&mut args, is_required);
@@ -200,35 +222,29 @@ pub(crate) fn json_schema(
     let definitions = schemas.definitions().iter();
     let pending = definitions.filter(|(key, _)| key.contains(HASH));
     let mut pending: Vec<_> = pending
-        .map(|(key, schema)| (key.clone(), to_json_text(schema)))
+        .map(|(key, schema)| (key.clone(), schema.clone()))
         .collect();
-    pending.sort();
+    pending.sort_by(|(one, _), (other, _)| one.cmp(other));
     let union = Union {
-        schema: to_json_text(&json!({ "oneOf": nodes })),
+        schema: json!({ "oneOf": nodes }),
         pending,
     };
     let (name, suffix) = match interface_name {
         Some(name) => union.add_named(schemas, name)?,
-        None => union.add_hashed(schemas, &hashed.join(","))?,
+        None => union.add_hashed(schemas, &hashed)?,
     };
 
-    let definitions = std::mem::take(schemas.definitions());
-    let mut finished = Document::new();
-    let mut moved = Vec::new();
-    for (key, schema) in definitions {
-        let text = to_json_text(&schema);
-        let schema = if text.contains(HASH) {
-            resolved(&text, &name, &suffix)?
-        } else {
-            schema
-        };
+    let definitions = schemas.definitions();
+    let open = definitions
+        .iter()
+        .filter(|(key, schema)| key.contains(HASH) || has_hash(schema));
+    let open: Vec<_> = open.map(|(key, _)| key.clone()).collect();
+    for key in open {
+        let schema = resolved(&definitions[&key], &name, &suffix);
         if key.contains(HASH) {
-            moved.push((key.replace(HASH, &suffix), schema));
-        } else {
-            finished.insert(key, schema);
+            definitions.shift_remove(&key);
         }
+        definitions.insert(key.replace(HASH, &suffix), schema);
     }
-    finished.extend(moved);
-    *schemas.definitions() = finished;
-    resolved(&to_json_text(&root), &name, &suffix)
+    Ok(resolved(&root, &name, &suffix))
 }
