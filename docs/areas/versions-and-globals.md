@@ -5,7 +5,7 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 | | |
 | --- | --- |
 | Stage | 3 |
-| Owns | `crates/versions`<br>`crates/hierarchy` |
+| Owns | `crates/versions` |
 | Starts after | [Write path](write-path.md), [Read path](read-path.md) |
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage), [5. Operations](../contracts.md#5-operations) |
 | Needed by | [Official plugins](official-plugins.md) |

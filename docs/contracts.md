@@ -91,9 +91,10 @@ Used by both panel areas, rich text and the plugins.
 
 How the test harness runs Cargohold in place of Payload.
 
-- One command that starts a named test app from `compat/apps/` on a given port and database, and says when it is ready.
+- Test apps are Rust ports of the configs in Payload's `test/` folder. They live in `crates/testapps`, one folder for each suite.
+- One command that starts a named test app on a given port and database, and says when it is ready.
 - A way to call the Local API over HTTP, switched on only in this command.
 - A way to empty the database between tests.
-- The pass list, `compat/pass/<area>.txt`: one test per line, as the path of the test file and the full test name. An excluded test is listed with `#` and the reason.
+- The pass list, `compat/pass/<area>.txt`: one test per line, as the path of the test file and the full test name. `<area>` is the file name of the area's page, for example `postgres.txt`. A list belongs to one database, which is Postgres unless its first line says otherwise. An excluded test is listed with `#` and the reason.
 
 Used by all areas.
