@@ -1,7 +1,9 @@
 use cargohold::{
-    Document, Error, FieldHookArgs, FieldHookOutput, Global, GlobalAfterChangeArgs,
-    GlobalBeforeValidateArgs, GlobalReadHookArgs, Result, text,
+    Document, FieldHookArgs, Global, GlobalAfterChangeArgs, GlobalBeforeValidateArgs,
+    GlobalReadHookArgs, Req, Value, json, text,
 };
+
+use super::super::collections::data::stringify;
 
 pub fn data_hooks_global() -> Global {
     Global::new("data-hooks-global")
@@ -23,86 +25,57 @@ pub fn data_hooks_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: hooks/globals/Data/index.ts:13
-//
-// ({ data, global, context }) => {
-//   context['global_beforeChange_global'] = JSON.stringify(global)
-//
-//   return data
-// }
-fn data_hooks_global_before_change(_: GlobalBeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/globals/Data/index.ts:13"))
+fn data_hooks_global_before_change(args: GlobalBeforeValidateArgs) {
+    let global = stringify(json!(args.global));
+    args.req.context.set("global_beforeChange_global", global);
 }
 
-// Not ported yet: hooks/globals/Data/index.ts:20
-//
-// ({ context, global }) => {
-//   context['global_beforeRead_global'] = JSON.stringify(global)
-// }
-fn data_hooks_global_before_read(_: GlobalReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/globals/Data/index.ts:20"))
+fn data_hooks_global_before_read(args: GlobalReadHookArgs) {
+    let global = stringify(json!(args.global));
+    args.req.context.set("global_beforeRead_global", global);
 }
 
-// Not ported yet: hooks/globals/Data/index.ts:25
-//
-// ({ context, global, doc }) => {
-//   context['global_afterRead_global'] = JSON.stringify(global)
-//
-//   // Needs to be done for both afterRead (for findOne test) and afterChange (for update test)
-//   for (const contextKey in context) {
-//     if (contextKey.startsWith('global_')) {
-//       doc[contextKey] = context[contextKey]
-//     }
-//   }
-//   return doc
-// }
-fn data_hooks_global_after_read(_: GlobalReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/globals/Data/index.ts:25"))
+fn data_hooks_global_after_read(args: GlobalReadHookArgs) -> Document {
+    let global = stringify(json!(args.global));
+    args.req.context.set("global_afterRead_global", global);
+    with_global_context(args.doc, &args.req)
 }
 
-// Not ported yet: hooks/globals/Data/index.ts:38
-//
-// ({ context, global, doc }) => {
-//   context['global_afterChange_global'] = JSON.stringify(global)
-//
-//   // Needs to be done for both afterRead (for findOne test) and afterChange (for update test), as afterChange is called after afterRead
-//   for (const contextKey in context) {
-//     if (contextKey.startsWith('global_')) {
-//       doc[contextKey] = context[contextKey]
-//     }
-//   }
-//
-//   return doc
-// }
-fn data_hooks_global_after_change(_: GlobalAfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/globals/Data/index.ts:38"))
+fn data_hooks_global_after_change(args: GlobalAfterChangeArgs) -> Document {
+    let global = stringify(json!(args.global));
+    args.req.context.set("global_afterChange_global", global);
+    with_global_context(args.doc, &args.req)
 }
 
-// Not ported yet: hooks/globals/Data/index.ts:58
-//
-// ({ global, field, context, value }) => {
-//   context['field_beforeChange_GlobalAndField'] =
-//     JSON.stringify(global) + JSON.stringify(field)
-//
-//   return value
-// }
-fn field_global_and_field_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/globals/Data/index.ts:58"))
+fn with_global_context(mut doc: Document, req: &Req) -> Document {
+    let values = req.context.to_document().into_iter();
+    doc.extend(values.filter(|(key, _)| key.starts_with("global_")));
+    doc
 }
 
-// Not ported yet: hooks/globals/Data/index.ts:67
-//
-// ({ global, field, context }) => {
-//   if (context['field_beforeChange_GlobalAndField_override']) {
-//     return context['field_beforeChange_GlobalAndField_override']
-//   }
-//
-//   return (
-//     (context['field_beforeChange_GlobalAndField'] as string) +
-//     JSON.stringify(global) +
-//     JSON.stringify(field)
-//   )
-// }
-fn field_global_and_field_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/globals/Data/index.ts:67"))
+fn field_global_and_field_before_change(args: FieldHookArgs) -> Option<Value> {
+    let text = format!(
+        "{}{}",
+        stringify(json!(args.entity)),
+        stringify(json!(args.field))
+    );
+    let context = &args.req.context;
+    context.set("field_beforeChange_GlobalAndField", text);
+    args.value
+}
+
+fn field_global_and_field_after_read(args: FieldHookArgs) -> Value {
+    let context = &args.req.context;
+    if let Some(value) = context.get("field_beforeChange_GlobalAndField_override") {
+        return value;
+    }
+    let before = context.get("field_beforeChange_GlobalAndField");
+    let before = before.as_ref().and_then(Value::as_str);
+    let before = before.unwrap_or("undefined");
+    format!(
+        "{before}{}{}",
+        stringify(json!(args.entity)),
+        stringify(json!(args.field))
+    )
+    .into()
 }

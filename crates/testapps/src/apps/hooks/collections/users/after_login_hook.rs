@@ -1,20 +1,10 @@
-use cargohold::{Document, Error, LoginHookArgs, Result};
+use cargohold::{Document, DocumentExt, LocalApi, LoginHookArgs, Result, UpdateById, document};
 
-// Not ported yet: hooks/collections/Users/afterLoginHook.ts:3
-//
-// async ({ req, user }) => {
-//   return req.payload.update({
-//     id: user.id,
-//     collection: 'hooks-users',
-//     data: {
-//       afterLoginHook: true,
-//     },
-//     req,
-//     overrideAccess: true,
-//   })
-// }
-pub fn after_login_hook(_: LoginHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Users/afterLoginHook.ts:3",
-    ))
+pub async fn after_login_hook(args: LoginHookArgs) -> Result<Document> {
+    let data = document! { "afterLoginHook": true };
+    let id = args.user.id().unwrap_or_default();
+    let update = UpdateById::new("hooks-users", id, data)
+        .req(&args.req)
+        .override_access(true);
+    args.req.cms.update_by_id(update).await
 }

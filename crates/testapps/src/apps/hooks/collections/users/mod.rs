@@ -3,22 +3,16 @@ pub mod me_hook;
 pub mod refresh_hook;
 
 use cargohold::{
-    BeforeValidateArgs, Collection, Document, Error, LoginHookArgs, Result, checkbox, json, select,
+    BeforeValidateArgs, Collection, Document, Error, LoginHookArgs, Result, Value, checkbox, json,
+    select,
 };
 
-// Not ported yet: hooks/collections/Users/index.ts:10
-//
-// ({ req, user }) => {
-//   const isAdmin = user.roles.includes('admin') ? user : undefined
-//   if (!isAdmin) {
-//     throw new AuthenticationError(req.t)
-//   }
-//   return user
-// }
-fn before_login_hook(_: LoginHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Users/index.ts:10",
-    ))
+fn before_login_hook(args: LoginHookArgs) -> Result<Document> {
+    let roles = args.user.get("roles").and_then(Value::as_array);
+    if !roles.is_some_and(|roles| roles.contains(&"admin".into())) {
+        return Err(Error::authentication(&args.req.i18n, false));
+    }
+    Ok(args.user)
 }
 
 pub fn users() -> Collection {
@@ -41,15 +35,10 @@ pub fn users() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/Users/index.ts:53
-//
-// ({ context, draft }) => {
-//   if (Array.isArray(context.resetPasswordDraftCalls)) {
-//     context.resetPasswordDraftCalls.push(draft)
-//   }
-// }
-fn hooks_users_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Users/index.ts:53",
-    ))
+fn hooks_users_before_validate(args: BeforeValidateArgs) {
+    let context = &args.req.context;
+    if let Some(Value::Array(mut calls)) = context.get("resetPasswordDraftCalls") {
+        calls.push(args.draft.into());
+        context.set("resetPasswordDraftCalls", calls);
+    }
 }

@@ -1,4 +1,4 @@
-use cargohold::{Collection, Error, FieldHookArgs, FieldHookOutput, Result, json, select, text};
+use cargohold::{Collection, FieldHookArgs, Value, json, select, text};
 
 pub fn before_validate_collection() -> Collection {
     Collection::new("before-validate")
@@ -10,23 +10,13 @@ pub fn before_validate_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/BeforeValidate/index.ts:34
-//
-// ({ value, previousValue, context }) => {
-//   if (context.beforeValidateTest) {
-//     if (value !== 'a') {
-//       return 'beforeValidate value is incorrect'
-//     }
-//
-//     if (previousValue !== 'b') {
-//       return 'beforeValidate previousValue is incorrect'
-//     }
-//
-//     return value
-//   }
-// }
-fn selection_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/BeforeValidate/index.ts:34",
-    ))
+fn selection_before_validate(args: FieldHookArgs) -> Option<Value> {
+    args.req.context.get("beforeValidateTest")?;
+    if args.value != Some("a".into()) {
+        return Some("beforeValidate value is incorrect".into());
+    }
+    if args.previous_value != Some("b".into()) {
+        return Some("beforeValidate previousValue is incorrect".into());
+    }
+    args.value
 }
