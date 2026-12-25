@@ -41,6 +41,7 @@ Where a question is needed and there is no terminal, nothing is changed and the 
 | Payload | Cargohold |
 | --- | --- |
 | Changes a renamed column with a new type only in name. In a migration the snapshot then no longer fits the database | Changes the type, default and `NOT NULL` as well |
+| When a column gets or loses an identity, leaves out all changes of `NOT NULL` in that table | Writes them |
 | Names over 63 bytes, which Postgres cuts off, look changed at every start in development. Columns with such a name are dropped and added again | Compares the names as Postgres stores them |
 | In development, drops views, sequences, policies and row level security without a question | Asks first |
 | In development, tries to drop tables of extensions such as PostGIS, unless the extension is listed | Leaves everything of an extension alone |

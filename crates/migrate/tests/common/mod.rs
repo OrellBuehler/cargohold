@@ -25,11 +25,30 @@ pub fn without_changes_of_renamed(
         Some([
             format!("{table} ALTER COLUMN {name} "),
             format!("{table} drop column {name};"),
+            format!("{table} ADD COLUMN {name} "),
             format!("{table} ADD PRIMARY KEY ({name});"),
         ])
     });
     let renamed: Vec<_> = renamed.flatten().collect();
+    let is_of_dropped = |line: &str| {
+        let table = line.strip_suffix(" DISABLE ROW LEVEL SECURITY;");
+        let drop = table.map(|table| table.replacen("ALTER", "DROP", 1) + " CASCADE;");
+        !renamed.is_empty() && drop.is_some_and(|drop| sql.contains(&drop))
+    };
+    let is_beside_identity = |line: &str| {
+        let table = line.split_once(" ALTER COLUMN ").map(|(table, _)| table);
+        line.ends_with(" NOT NULL;")
+            && table.is_some_and(|table| {
+                let mut lines = sql.iter();
+                lines.any(|line| line.starts_with(table) && line.contains(" IDENTITY"))
+            })
+    };
+    let is_ours_only = |line: &str| {
+        is_of_dropped(line)
+            || is_beside_identity(line)
+            || renamed.iter().any(|start| line.starts_with(start))
+    };
     let kept = sql.iter();
-    kept.filter(|sql| is_theirs(sql) || !renamed.iter().any(|start| sql.starts_with(start)))
+    kept.filter(|sql| is_theirs(sql) || !is_ours_only(sql))
         .collect()
 }
