@@ -25,7 +25,7 @@ fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().into()
 }
 
-fn texts(value: &Value) -> Vec<String> {
+pub fn texts(value: &Value) -> Vec<String> {
     list(value).iter().map(text).collect()
 }
 
@@ -83,6 +83,7 @@ fn field(value: &Value) -> Result<Field> {
     base.localized = flag(&value["localized"]);
     base.unique = flag(&value["unique"]);
     base.index = flag(&value["index"]);
+    base.custom = optional(&value["custom"])?.unwrap_or_default();
     if value["pickerAppearance"].is_string() {
         base.admin.date = optional(&json!({ "pickerAppearance": value["pickerAppearance"] }))?;
     }

@@ -10,7 +10,10 @@ use cargohold_contracts::{
 use cargohold_db_postgres::postgres;
 use serde::Deserialize;
 
-use crate::config::{config, options};
+use crate::{
+    config::{config, options, texts},
+    handlers::handler,
+};
 
 #[derive(Deserialize)]
 struct Call {
@@ -89,17 +92,28 @@ async fn connect(first: &str) -> Result<Arc<dyn Database>> {
     let app: Value = serde_json::from_str(first)?;
     let url = std::env::var("DATABASE_URL")?;
     let options = options(&app["adapter"])?;
-    let adapter = postgres(url)
+    let mut adapter = postgres(url)
         .id_type(options.id)
         .allow_id_on_create(app["adapter"]["allowIDOnCreate"] == true)
         .blocks_as_json(options.blocks_as_json)
         .locales_suffix(options.locales_suffix)
         .relationships_suffix(options.relations_suffix)
         .versions_suffix(options.versions_suffix);
+    for extension in texts(&app["adapter"]["extensions"]) {
+        adapter = adapter.extension(extension);
+    }
+    for name in texts(&app["adapter"]["operatorHandlers"]) {
+        adapter = adapter.operator_handler(handler(&name)?);
+    }
     adapter.connect(Arc::new(config(&app["config"])?)).await
 }
 
 pub fn serve() -> Result<()> {
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        report(panic);
+        std::process::exit(101);
+    }));
     if std::env::var_os("STORAGE_CHECK_SQL").is_some() {
         tracing_subscriber::fmt()
             .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)

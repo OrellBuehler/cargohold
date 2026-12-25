@@ -15,6 +15,9 @@ const describeField = (field: any): any => ({
   type: field.type,
   blocks: field.type === 'blocks' ? field.blocks.map(describeBlock) : undefined,
   collection: field.type === 'join' ? field.collection : undefined,
+  custom: field.custom && {
+    useCaseInsensitiveComparison: field.custom.useCaseInsensitiveComparison?.(),
+  },
   dbName: dbName(field.dbName),
   defaultLimit: field.defaultLimit,
   defaultSort: field.defaultSort,
@@ -81,8 +84,10 @@ export const describeConfig = (config: any) => ({
 export const describeAdapter = (adapter: any) => ({
   allowIDOnCreate: adapter.allowIDOnCreate,
   blocksAsJSON: adapter.blocksAsJSON,
+  extensions: Object.keys(adapter.extensions),
   idType: adapter.idType,
   localesSuffix: adapter.localesSuffix,
+  operatorHandlers: adapter.operatorHandlers.map(({ name }: any) => name),
   relationshipsSuffix: adapter.relationshipsSuffix,
   schemaName: adapter.schemaName,
   versionsSuffix: adapter.versionsSuffix,

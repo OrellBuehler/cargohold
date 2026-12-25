@@ -6,7 +6,7 @@ use cargohold_contracts::{
 use http::StatusCode;
 
 use crate::{
-    compare::{Target, compare, is_comparable, joined, list, near},
+    compare::{Rules, Target, compare, is_comparable, joined, list, near},
     layout::{BlockNode, Entity, JoinNode, Node, NodeKind, Rows, Stored},
     schema::ColumnKind,
     sql::Sql,
@@ -475,6 +475,7 @@ impl<'a> Builder<'a> {
                     column.push(&at.row).push(".\"id\"");
                     let kind = at.rows.id_kind(&self.store.schema).cloned();
                     let target = Target::Column {
+                        field: Some(self.store.id_field()),
                         stored: match &kind {
                             Some(ColumnKind::Serial | ColumnKind::Numeric) => Stored::Number,
                             _ => Stored::Text,
@@ -541,6 +542,7 @@ impl<'a> Builder<'a> {
                     let mut sql = Sql::default();
                     sql.push(&alias).push(".").name(column);
                     let target = Target::Column {
+                        field: node.field.clone(),
                         column: sql,
                         kind: if is_text {
                             ColumnKind::Varchar
@@ -566,6 +568,7 @@ impl<'a> Builder<'a> {
                     let mut column = Sql::default();
                     column.push(&alias).push(".\"value\"");
                     let target = Target::Column {
+                        field: node.field.clone(),
                         column,
                         kind: kind.map_or(ColumnKind::Varchar, |column| column.kind.clone()),
                         stored: Stored::Choice,
@@ -603,6 +606,7 @@ impl<'a> Builder<'a> {
                     })?;
                     if rest.is_empty() || rest == ["id"] {
                         let target = Target::Column {
+                            field: node.field.clone(),
                             column: id(&column.name),
                             kind: column.kind.clone(),
                             stored: Stored::Related(to.clone()),
@@ -633,6 +637,7 @@ impl<'a> Builder<'a> {
                     }
                     let is_json = matches!(column.stored, Stored::Json | Stored::RichText);
                     let target = Target::Column {
+                        field: node.field.clone(),
                         column: sql,
                         kind: column.column.kind.clone(),
                         stored: column.stored.clone(),
@@ -792,7 +797,17 @@ impl<'a> Builder<'a> {
         loop {
             let (step, used) = self.step(at, path, value)?;
             match step {
-                Step::Found(target) => return Ok((target, has_crossed)),
+                Step::Found(target) => {
+                    let is_related = matches!(
+                        target,
+                        Target::Column {
+                            stored: Stored::Related(_),
+                            ..
+                        }
+                    );
+                    has_crossed |= is_related && path.last().is_some_and(|name| name == "id");
+                    return Ok((target, has_crossed));
+                }
                 Step::Entered(related, _) => {
                     has_crossed = true;
                     at = related;
@@ -837,8 +852,15 @@ impl<'a> Builder<'a> {
         value: &Value,
     ) -> Result<Option<Sql>> {
         let path = segments(&condition.path);
+        let locale = at.locale.clone();
+        let rules = Rules {
+            handlers: &self.store.handlers,
+            locale: locale.as_deref(),
+            path: &condition.path,
+        };
         if let Some(slug) = self.shared_by.clone() {
             let text = |column: Sql| Target::Column {
+                field: None,
                 column,
                 kind: ColumnKind::Text,
                 stored: Stored::Text,
@@ -857,7 +879,7 @@ impl<'a> Builder<'a> {
                 _ => None,
             };
             if let Some(target) = target {
-                return compare(&target, operator, value, &condition.path);
+                return compare(&target, operator, value, rules);
             }
             let mut rows = self.nested();
             let (target, _) = rows.resolve(at, &path, value)?;
@@ -868,7 +890,7 @@ impl<'a> Builder<'a> {
                 } else {
                     value
                 };
-                let matching = compare(&target, operator, value, &condition.path)?;
+                let matching = compare(&target, operator, value, rules)?;
                 let matching = matching.and_then(|sql| rows_exist(&rows.joins, Some(sql)));
                 return Ok(if is_missing {
                     matching.map(negated)
@@ -913,7 +935,7 @@ impl<'a> Builder<'a> {
                 && rows.joins.iter().any(|join| join.is_rows)
                 && is_comparable(&target, positive, value)
             {
-                let condition = compare(&target, positive, value, &condition.path)?;
+                let condition = compare(&target, positive, value, rules)?;
                 return Ok(match condition {
                     Some(condition) => rows_exist(&rows.joins, Some(condition)).map(negated),
                     None => None,
@@ -931,7 +953,7 @@ impl<'a> Builder<'a> {
             self.near = Some(distance);
             return Ok(Some(condition));
         }
-        compare(&target, operator, value, &condition.path)
+        compare(&target, operator, value, rules)
     }
 
     fn all(&mut self, at: &At<'a>, name: &str, path: &[String], value: &Value) -> Result<Sql> {
@@ -957,13 +979,19 @@ impl<'a> Builder<'a> {
             let condition = related.all(&document, name, rest, value)?;
             return rows_exist(&related.joins, Some(condition)).ok_or_else(error);
         }
+        let locale = at.locale.clone();
+        let rules = Rules {
+            handlers: &self.store.handlers,
+            locale: locale.as_deref(),
+            path: name,
+        };
         let conditions = values.iter().map(|value| {
             let mut rows = self.nested();
             let (target, _) = rows.resolve(at, path, value)?;
             if !is_comparable(&target, Operator::Equals, value) {
                 return Ok("false".into());
             }
-            let condition = compare(&target, Operator::Equals, value, name)?;
+            let condition = compare(&target, Operator::Equals, value, rules)?;
             let Some(condition) = condition else {
                 return Ok("false".into());
             };
