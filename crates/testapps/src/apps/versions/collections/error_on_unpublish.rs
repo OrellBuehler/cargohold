@@ -1,7 +1,10 @@
 use cargohold::{
-    BeforeValidateArgs, Collection, CollectionAdmin, CollectionVersions, Document, Error, Result,
-    ValidateArgs, Validity, group, js::Js, text,
+    BeforeValidateArgs, Collection, CollectionAdmin, CollectionVersions, Error, Result,
+    ValidateArgs, Validity, group,
+    js::{Js, Prop},
+    text,
 };
+use http::StatusCode;
 
 fn validate_submitted_nested_value(args: ValidateArgs) -> Validity {
     if args.value.is_undefined()
@@ -22,21 +25,16 @@ pub fn error_on_unpublish() -> Collection {
         .before_validate(error_on_unpublish_before_validate)
 }
 
-// Not ported yet: versions/collections/ErrorOnUnpublish.ts:38
-//
-// ({ data, originalDoc, req }) => {
-//   const unpublishAllLocales = req.url?.includes('unpublishAllLocales=true')
-//
-//   if (
-//     data?._status === 'draft' &&
-//     originalDoc?._status === 'published' &&
-//     unpublishAllLocales
-//   ) {
-//     throw new APIError('Custom error on unpublish', 400, {}, true)
-//   }
-// }
-fn error_on_unpublish_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "versions/collections/ErrorOnUnpublish.ts:38",
-    ))
+fn error_on_unpublish_before_validate(args: BeforeValidateArgs) -> Result<()> {
+    let query = args.req.uri.query().unwrap_or_default();
+    if args.data.prop("_status").is("draft")
+        && args.original_doc.prop("_status").is("published")
+        && query.contains("unpublishAllLocales=true")
+    {
+        return Err(Error::api(
+            "Custom error on unpublish",
+            StatusCode::BAD_REQUEST,
+        ));
+    }
+    Ok(())
 }
