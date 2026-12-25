@@ -6,13 +6,9 @@ pub(crate) type Props = IndexMap<String, Node>;
 
 pub(crate) const PANEL: &str = "@cargohold/panel";
 
-const CLIENT_NAMES: [(&str, &str); 6] = [
+const CLIENT_NAMES: [(&str, &str); 5] = [
     ("HierarchyButton", "@payloadcms/ui#HierarchyButtonClient"),
     ("HierarchyField", "@payloadcms/ui#HierarchyFieldClient"),
-    (
-        "HierarchySidebarTabServer",
-        "@payloadcms/ui#HierarchySidebarTab",
-    ),
     (
         "HierarchyTypeFieldServer",
         "@payloadcms/ui#HierarchyTypeField",
@@ -24,6 +20,17 @@ const CLIENT_NAMES: [(&str, &str); 6] = [
     (
         "RscEntryLexicalCell",
         "@cargohold/panel#RscEntryLexicalCell",
+    ),
+];
+
+const FORWARDED: [(&str, &[&str]); 2] = [
+    (
+        "@payloadcms/ui/rsc#HierarchyButton",
+        &["fieldName", "hasMany", "hierarchyCollectionSlug"],
+    ),
+    (
+        "@payloadcms/ui/rsc#HierarchyTypeFieldServer",
+        &["parentFieldName"],
     ),
 ];
 
@@ -96,6 +103,14 @@ pub(crate) fn element(component: &Component, props: &Props) -> Option<Element> {
     if let Component::WithProps(config) = component {
         for (key, value) in config.client_props.iter().flatten() {
             element = element.prop(key, value.clone());
+        }
+        let forwarded = FORWARDED.iter().find(|(path, _)| *path == config.path);
+        let names = forwarded.map(|(_, names)| *names).unwrap_or_default();
+        for name in names {
+            let value = config.server_props.as_ref().and_then(|own| own.get(*name));
+            if let Some(value) = value {
+                element = element.prop(name, value.clone());
+            }
         }
     }
     Some(element)

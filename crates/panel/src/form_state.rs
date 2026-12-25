@@ -19,6 +19,8 @@ use crate::{
     schema::Paths,
 };
 
+const HIERARCHY_TYPES: &str = "@payloadcms/ui#HierarchyTypeField";
+
 pub(crate) struct Build<'a> {
     pub(crate) req: &'a Req,
     pub(crate) entity: Option<EntityConfig>,
@@ -838,6 +840,12 @@ impl<'a> Walk<'a> {
             let mut element = component::element(component, props);
             if let Some(element) = &mut element {
                 element.key = Some(key);
+                if element.component == HIERARCHY_TYPES
+                    && let FieldKind::Select(kind) = &field.kind
+                {
+                    let options = self.client.options(&kind.options);
+                    element.props.insert("options".into(), options.into());
+                }
             }
             element
         };

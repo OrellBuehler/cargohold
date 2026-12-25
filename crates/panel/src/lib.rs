@@ -12,6 +12,7 @@ mod entity;
 mod files;
 mod form_data;
 mod form_state;
+mod hierarchy_tab;
 mod join;
 mod layout;
 mod list;
@@ -116,7 +117,7 @@ impl Panel for AdminPanel {
             }
             ServerFunction::SchedulePublish(args) => schedule::change(&req, args).await,
             ServerFunction::RenderField(args) => render_field::render(&req, *args).await,
-            ServerFunction::RenderTab(args) => Ok(json!(nav::render_tab(&context, &args))),
+            ServerFunction::RenderTab(args) => Ok(json!(nav::render_tab(&context, &args).await)),
             ServerFunction::Slugify(args) => slug::slugify(&req, *args).await,
             ServerFunction::FormState(_) | ServerFunction::SwitchLanguage { .. } => {
                 unreachable!("answered above")

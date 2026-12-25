@@ -9,6 +9,7 @@ use cargohold_contracts::{
 const SLUG: &str = "payload-preferences";
 
 pub(crate) const DASHBOARD_LAYOUT: &str = "dashboard-layout";
+pub(crate) const HIERARCHY_TREE: &str = "hierarchy-tree";
 pub(crate) const HELP_TOOLTIPS: &str = "showHelpTooltips";
 pub(crate) const LOCALE: &str = "locale";
 pub(crate) const NAV: &str = "nav";

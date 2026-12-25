@@ -21,6 +21,7 @@ cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-http.workspace = true
 cargohold-query.workspace = true
+cargohold-versions.workspace = true
 http.workspace = true
 indexmap.workspace = true
 serde.workspace = true

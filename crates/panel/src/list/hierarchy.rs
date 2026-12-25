@@ -2,9 +2,10 @@ use std::sync::Arc;
 
 use cargohold_contracts::{
     Document, DocumentPermission, Error, Find, FindById, Hierarchy, Id, Joins, Node, Page, Req,
-    Result, SanitizedCollection, Select, Value, Where, field, json,
+    Result, SanitizedCollection, Value, Where, field, json,
 };
 use cargohold_fields::js::{is_truthy, to_text};
+use cargohold_versions::hierarchy::ancestors;
 use tracing::warn;
 
 use super::combine;
@@ -83,41 +84,7 @@ pub(super) async fn current(
     })
 }
 
-async fn ancestors(
-    req: &Req,
-    collection: &SanitizedCollection,
-    parent_name: &str,
-    id: &Id,
-) -> Vec<Value> {
-    let title_name = collection.admin.use_as_title.as_deref().unwrap_or("id");
-    let mut ancestors: Vec<Value> = Vec::new();
-    let mut next = Some(id.clone());
-    while let Some(id) = next.take() {
-        let find = FindById::new(collection.slug.as_str(), id.clone())
-            .depth(0)
-            .joins(no_contents())
-            .select(Select::include([parent_name, title_name]));
-        let found = req.cms.operations.read.find_by_id(req.clone(), find).await;
-        let Ok(Some(doc)) = found else {
-            break;
-        };
-        ancestors.push(json!({ "id": id, "title": title(&doc, title_name, &id) }));
-        let parent = doc.get(parent_name);
-        next = parent
-            .map(|parent| parent.get("id").unwrap_or(parent))
-            .and_then(Id::from_value);
-        let is_known = next
-            .as_ref()
-            .is_some_and(|next| ancestors.iter().any(|known| known["id"] == json!(next)));
-        if is_known {
-            break;
-        }
-    }
-    ancestors.reverse();
-    ancestors
-}
-
-fn plural(req: &Req, collection: &SanitizedCollection) -> Value {
+pub(crate) fn plural(req: &Req, collection: &SanitizedCollection) -> Value {
     let label = collection.labels.as_ref().map(|labels| &labels.plural);
     label.map_or(Value::Null, |label| static_label(label, &req.i18n))
 }
@@ -157,10 +124,9 @@ pub(super) async fn find(args: Args<'_>) -> Result<Found> {
                 .depth(0)
                 .joins(no_contents());
             let parent = req.cms.operations.read.find_by_id(req.clone(), find);
-            let (parent, ancestors) =
-                both(parent, ancestors(req, collection, parent_name, id)).await;
+            let (parent, ancestors) = both(parent, ancestors(req, slug, id.clone())).await;
             match parent {
-                Ok(parent) => (parent, ancestors),
+                Ok(parent) => (parent, ancestors?),
                 Err(_) => {
                     warn!("Hierarchy item not found: {id}");
                     (None, Vec::new())
@@ -271,7 +237,7 @@ pub(super) async fn find(args: Args<'_>) -> Result<Found> {
     let above: Value = breadcrumbs
         .iter()
         .take(above)
-        .map(|breadcrumb| breadcrumb["id"].clone())
+        .map(|breadcrumb| json!(breadcrumb.id))
         .collect();
     let provider = component::props([
         ("allowedCollections", json!(allowed).into()),

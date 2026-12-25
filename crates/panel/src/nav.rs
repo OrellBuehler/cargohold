@@ -8,11 +8,12 @@ use serde::Deserialize;
 use crate::{
     component::{self, Props},
     context::Context,
-    preferences,
+    hierarchy_tab, preferences,
     route::Route,
 };
 
 pub(crate) const COLLECTIONS_TAB: &str = "nav";
+const HIERARCHY_TAB: &str = "@payloadcms/ui/rsc#HierarchySidebarTabServer";
 
 pub(crate) struct Tab<'a> {
     pub(crate) slug: &'a str,
@@ -33,12 +34,16 @@ pub(crate) fn tabs(req: &Req) -> Vec<Tab<'_>> {
 }
 
 impl Tab<'_> {
-    pub(crate) fn content(&self, props: &Props) -> Node {
-        let components = self.config.get("components");
-        component::render(
-            components.and_then(|components| components.get("Content")),
-            props,
-        )
+    async fn content(&self, req: &Req, params: &Document, props: &Props) -> Node {
+        let content = self.config.get("components");
+        let content = content.and_then(|components| components.get("Content"));
+        let value = |path: &str| content?.pointer(path)?.as_str();
+        if value("/path") == Some(HIERARCHY_TAB)
+            && let Some(slug) = value("/clientProps/hierarchyCollectionSlug")
+        {
+            return hierarchy_tab::render(req, slug, params).await;
+        }
+        component::render(content, props)
     }
 
     fn icon(&self, props: &Props) -> Node {
@@ -124,15 +129,17 @@ pub(crate) async fn template(
     })
 }
 
-pub(crate) fn render_tab(context: &Context, args: &RenderTab) -> RenderedComponent {
+pub(crate) async fn render_tab(context: &Context, args: &RenderTab) -> RenderedComponent {
     let req = &context.req;
     let tab = tabs(req).into_iter().find(|tab| tab.slug == args.tab_slug);
     let params = args.search_params.clone();
     let params = params.unwrap_or_else(|| Document::clone(&req.query));
-    let props = component::props([("searchParams", params.into())]);
-    RenderedComponent {
-        component: tab.map(|tab| tab.content(&props)).unwrap_or_default(),
-    }
+    let props = component::props([("searchParams", params.clone().into())]);
+    let component = match tab {
+        Some(tab) => tab.content(req, &params, &props).await,
+        None => Node::default(),
+    };
+    RenderedComponent { component }
 }
 
 fn view_type(route: &Route) -> Node {
@@ -190,6 +197,10 @@ async fn default_nav(req: &Req, props: &Props, short_props: &Props) -> Result<El
             .or(all.first())
             .map(slug_of)
             .unwrap_or_default();
+        let mut content = match own_tabs.iter().find(|tab| tab.slug == active) {
+            Some(tab) => Some(tab.content(req, &req.query, short_props).await),
+            None => None,
+        };
         let entries = all.iter().map(|tab| {
             let Some(tab) = tab else {
                 return Node::object([("slug", COLLECTIONS_TAB)]);
@@ -204,7 +215,7 @@ async fn default_nav(req: &Req, props: &Props, short_props: &Props) -> Result<El
                 ("icon".into(), tab.icon(short_props)),
             ]);
             if tab.slug == active {
-                entry.insert("content".into(), tab.content(short_props));
+                entry.insert("content".into(), content.take().unwrap_or_default());
             }
             Node::object(entry)
         });

@@ -1,10 +1,10 @@
 use std::{env, fs};
 
 use cargohold::{
-    AccessArgs, Auth, Body, Cms, Collection, ConditionArgs, Config, Create, DocumentExt,
-    FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, LocalApi, Localization, Memory, Panel,
-    PanelFiles, UpdateById, ValidateArgs, Validity, Value, array, document, handle, json, slug,
-    start, text,
+    AccessArgs, Auth, Body, Cms, Collection, CollectionAdmin, ConditionArgs, Config, Create,
+    DocumentExt, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id, LocalApi,
+    Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value, array,
+    document, handle, json, slug, start, text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -295,5 +295,34 @@ fn pinned_documents_ignore_a_sort_the_user_may_not_use() {
         let shown: Vec<_> = shown.map(|item| &item["id"]).collect();
         let pinned: Vec<_> = items.iter().map(|item| &item["id"]).collect();
         assert_eq!(shown, pinned);
+    });
+}
+
+#[test]
+fn the_sidebar_opens_the_tree_at_the_selected_document() {
+    let pages = Collection::new("pages")
+        .admin(CollectionAdmin::new().use_as_title("title"))
+        .field(text("title"))
+        .hierarchy(Hierarchy::new().parent_field_name("parent"));
+    run(vec![pages], async |client| {
+        let client = client.login().await;
+        let mut ids: Vec<Id> = Vec::new();
+        for title in ["Shoes", "Boots", "Rubber boots"] {
+            let data = document! { "title": title, "parent": ids.last() };
+            let create = Create::new("pages", data).override_access(true);
+            ids.push(client.cms.create(create).await.unwrap().id().unwrap());
+        }
+        let args = json!({
+            "tabSlug": "hierarchy-pages",
+            "searchParams": { "parent": ids[1].to_string() },
+        });
+        let tab = client.call("render-tab", args).await.body;
+        let props = &tab["component"]["props"];
+        assert_eq!(props["hierarchyCollectionSlug"], "pages");
+        assert_eq!(props["parentFieldName"], "parent");
+        assert_eq!(props["initialExpandedNodes"], json!([ids[0], ids[1]]));
+        let docs = props["initialData"]["docs"].as_array().unwrap().iter();
+        let titles: Vec<_> = docs.map(|doc| &doc["title"]).collect();
+        assert_eq!(titles, ["Shoes", "Boots", "Rubber boots"]);
     });
 }

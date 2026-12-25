@@ -12,8 +12,8 @@ Answers the admin panel's requests with data, where Payload renders components o
 
 ## State
 
-- **There:** the start data, form state with conditions, validation and filter options, the pages for documents, versions, lists, trash, folders, dashboard, account, login and the first user, and all 15 server functions. The preferences of Payload's own endpoints are in `crates/app`.
-- **Not finished:** the props of the folder tree in the sidebar, uploads in the panel (they wait for [Files](files.md)) and the rich text editor ([Rich text](rich-text.md)).
+- **There:** the start data, form state with conditions, validation and filter options, the pages for documents, versions, lists, trash, folders with their tree in the sidebar, dashboard, account, login and the first user, and all 15 server functions. The preferences of Payload's own endpoints are in `crates/app`.
+- **Not finished:** uploads in the panel (they wait for [Files](files.md)) and the rich text editor ([Rich text](rich-text.md)).
 
 What other areas and apps use:
 
@@ -41,7 +41,7 @@ During development the same variable at run time serves the folder directly, wit
 ### What differs from Payload
 
 - The client config leaves out `importMap`, the root `auth` settings and `loggingLevels`, which the panel does not read. It never contains a function, only a mark where one is set.
-- `serverProps` of a component stay on the server. The browser gets `clientProps`.
+- `serverProps` of a component stay on the server. The browser gets `clientProps`. Payload's own folder button and field for allowed types are the exception, their props are known.
 - A server component of the app becomes a browser component. It gets the props that Payload's client components get. A row label also gets `rowLabel`, `rowNumber` and `blockType`.
 - Form state shows a private error as "Something went wrong.", as the REST API does. Payload shows its text.
 - `switch-language` accepts only letters, digits, `-` and `_`, because the value ends up in a cookie.
@@ -57,6 +57,9 @@ During development the same variable at run time serves the folder directly, wit
 | `dashboard`, should ignore a default sort on a field the reader cannot access | It changes a rule in the running JavaScript. `pinned_documents_ignore_a_sort_the_user_may_not_use` in `crates/panel` |
 | `dashboard`, should reject unauthenticated preference writes | `preferences_belong_to_a_user` in `crates/panel` |
 | `dashboard`, the three about widget types | None. They check generated TypeScript types and never call the server |
+| `admin/e2e/general`, should fall back to the static og:image without an og endpoint | None. Cargohold draws preview images, as Payload does with Next.js |
+| `admin/e2e/document-view`, should render `id` as `useAsTitle` fallback | None. Payload fails it on Postgres too, where IDs are numbers |
+| `group-by`, one that counts a group without a value, and `bulk-edit`, five that type a number into an ID field | None. Payload fails them on Postgres too |
 
 ## Work, in this order
 

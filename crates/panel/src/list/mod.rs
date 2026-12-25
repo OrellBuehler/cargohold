@@ -2,6 +2,8 @@ mod filter_options;
 mod groups;
 mod hierarchy;
 
+pub(crate) use hierarchy::plural;
+
 use std::sync::Arc;
 
 use cargohold_contracts::{
