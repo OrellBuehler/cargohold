@@ -95,6 +95,11 @@ request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
 difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
 
 [[on_purpose]]
+area = "hooks-and-local-api"
+reason = "Hooks get `override_access` as false over REST and GraphQL, Payload leaves it undefined there"
+difference = 'OverrideAccess: Payload nothing, Cargohold false$'
+
+[[on_purpose]]
 area = "test-harness"
 reason = "Cargohold has no JavaScript stack to show"
 difference = '^body\.stack: Payload .*, Cargohold nothing$'
