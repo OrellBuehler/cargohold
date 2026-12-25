@@ -88,6 +88,13 @@ export const readExclusions = async (database: string) => {
   return exclusions
 }
 
+export const readRandomExclusions = async () => {
+  const file = TOML.parse(await readFile(path.join(compatDir, 'random.toml'), 'utf8')) as {
+    excluded: { apps: string[]; reason: string }[]
+  }
+  return new Map(file.excluded.flatMap(({ apps, reason }) => apps.map((app) => [app, reason])))
+}
+
 export const matches = (pattern: string, test: string) =>
   pattern === test || (pattern.endsWith('*') && test.startsWith(pattern.slice(0, -1)))
 

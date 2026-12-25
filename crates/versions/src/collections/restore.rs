@@ -4,7 +4,7 @@ use cargohold_contracts::{
     Access, AccessArgs, AfterChangeArgs, AfterChangeFields, AfterReadFields, BeforeChangeArgs,
     BeforeChangeFields, BeforeValidateArgs, BeforeValidateFields, Document, EntityConfig, Error,
     FieldOperation, FindVersionById, HookOperation, Id, Operation, OperationArgs, ReadHookArgs,
-    Req, RestoreVersion, Result, Value, db, execute_access, field, now_iso,
+    Req, RestoreFiles, RestoreVersion, Result, Value, db, execute_access, field, now_iso,
 };
 use cargohold_hooks::{after_operation, before_operation, run_hooks};
 use cargohold_query::{resolve_virtual_fields, select_for};
@@ -13,7 +13,6 @@ use http::StatusCode;
 use super::{
     Collection,
     find_by_id::{find_version_by_id, is_missing},
-    reject_uploads,
 };
 use crate::{
     SaveVersion, db_context, latest_version,
@@ -27,7 +26,11 @@ pub(super) async fn restore_version(
     args: RestoreVersion,
 ) -> Result<Document> {
     const OPERATION: HookOperation = HookOperation::RestoreVersion;
-    reject_uploads(&collection)?;
+    let has_files = collection.upload.is_enabled();
+    let req = match has_files {
+        true => without_upload(&req),
+        false => req,
+    };
     let override_access = args.override_access;
     let is_draft = args.draft;
     let changed = before_operation(&req, &collection, OPERATION, override_access, args.clone());
@@ -148,6 +151,7 @@ pub(super) async fn restore_version(
     })
     .await?;
     data.insert("id".into(), id.clone().into());
+    let selected = Arc::new(content);
     let versions = collection.versions.get();
     let drafts = versions.and_then(|versions| versions.drafts.get());
     let change = BeforeChangeFields {
@@ -155,7 +159,7 @@ pub(super) async fn restore_version(
         id: Some(id.clone()),
         data,
         doc: original_doc,
-        doc_with_locales: Arc::new(content),
+        doc_with_locales: selected.clone(),
         draft: is_draft,
         fields_to_validate: None,
         is_validation: false,
@@ -173,6 +177,16 @@ pub(super) async fn restore_version(
     }
     if collection.trash {
         doc.shift_remove("deletedAt");
+    }
+    if has_files {
+        let restore = RestoreFiles {
+            collection: collection.clone(),
+            id: id.clone(),
+            current: Document::clone(&previous),
+            selected: Document::clone(&selected),
+        };
+        let files = &req.cms.operations.files;
+        doc.extend(files.restore_files(validation_req.clone(), restore).await?);
     }
     if !is_draft {
         let update = db::UpdateOne {
@@ -245,6 +259,15 @@ pub(super) async fn restore_version(
         doc,
     )
     .await
+}
+
+fn without_upload(req: &Req) -> Req {
+    let mut query = Document::clone(&req.query);
+    query.shift_remove("uploadEdits");
+    req.with(|parts| {
+        parts.file = None;
+        parts.query = Arc::new(query);
+    })
 }
 
 fn content_of(mut version: Document) -> Option<(Id, Document)> {
