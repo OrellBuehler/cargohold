@@ -89,6 +89,12 @@ reason = "A document that points to another one twice appears once in the join f
 difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
 
 [[on_purpose]]
+area = "versions-and-globals"
+reason = "The title of this collection is the ID. Payload cannot build a path from a number and leaves out the paths and the ID"
+request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
+difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
+
+[[on_purpose]]
 area = "test-harness"
 reason = "Cargohold has no JavaScript stack to show"
 difference = '^body\.stack: Payload .*, Cargohold nothing$'
