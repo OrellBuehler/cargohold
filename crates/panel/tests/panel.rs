@@ -253,3 +253,47 @@ fn files_keep_their_folder_and_type() {
     assert_eq!(&font.data[..], b"font");
     assert!(panel.file("../a.js").is_none());
 }
+
+#[test]
+fn preferences_belong_to_a_user() {
+    run(Vec::new(), async |client| {
+        let path = "/api/payload-preferences/pinned-documents";
+        let value = json!({ "value": { "items": [] } });
+        let answer = client.post(path, value.clone()).await;
+        assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+
+        let client = client.login().await;
+        let answer = client.post(path, value).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        assert_eq!(answer.body["doc"]["value"], json!({ "items": [] }));
+    });
+}
+
+#[test]
+fn pinned_documents_ignore_a_sort_the_user_may_not_use() {
+    let secret = text("secret").read_access(|_: FieldAccessArgs| false);
+    let posts = Collection::new("posts")
+        .default_sort("secret")
+        .field(text("title"))
+        .field(secret);
+    run(vec![posts], async |client| {
+        let client = client.login().await;
+        let mut items = Vec::new();
+        for title in ["One", "Two"] {
+            let create = Create::new("posts", document! { "title": title }).override_access(true);
+            let id = client.cms.create(create).await.unwrap().id().unwrap();
+            items.insert(0, json!({ "collectionSlug": "posts", "id": id }));
+        }
+        let path = "/api/payload-preferences/pinned-documents";
+        let value = json!({ "value": { "items": items } });
+        client.post(path, value).await;
+
+        let args = json!({ "limit": 4, "page": 1, "type": "pinned" });
+        let answer = client.call("get-activity-widget-docs", args).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        let shown = answer.body["items"].as_array().unwrap().iter();
+        let shown: Vec<_> = shown.map(|item| &item["id"]).collect();
+        let pinned: Vec<_> = items.iter().map(|item| &item["id"]).collect();
+        assert_eq!(shown, pinned);
+    });
+}
