@@ -177,10 +177,10 @@ impl<'a> Translator<'_, 'a> {
             Expression::BinaryExpression(binary) => {
                 binary.operator.is_equality() || binary.operator.is_compare() || is_in(binary)
             }
-            inner => match self.known_condition(inner) {
+            inner => self.try_out(|own| match own.known_condition(inner) {
                 Ok(Some(_)) => true,
                 _ => matches!(
-                    self.value(expression),
+                    own.value(expression),
                     Ok(Term {
                         kind: Kind::Bool,
                         ..
@@ -190,7 +190,7 @@ impl<'a> Translator<'_, 'a> {
                         ..
                     })
                 ),
-            },
+            }),
         }
     }
 
@@ -211,16 +211,24 @@ impl<'a> Translator<'_, 'a> {
                 format!("{code}.is_none()"),
                 Level::Unary,
             ),
-            Kind::Context
+            Kind::Cms
+            | Kind::Context
             | Kind::Data
             | Kind::Document
+            | Kind::Documents
             | Kind::Enumeration(_, false)
+            | Kind::Error
             | Kind::Fields(_)
             | Kind::Headers
             | Kind::I18n
+            | Kind::InlineTask
+            | Kind::Jobs
+            | Kind::Logger
             | Kind::Object
             | Kind::Request
+            | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
+            Kind::Integer => compared(code, BinaryOperator::GreaterThan, 0),
             Kind::Header
             | Kind::Item
             | Kind::Json
@@ -246,8 +254,12 @@ impl<'a> Translator<'_, 'a> {
             LessThan | LessEqualThan | GreaterThan | GreaterEqualThan => {
                 let left = self.value(&binary.left)?;
                 let right = self.value(&binary.right)?;
-                let is_number =
-                    |term: &Term| term.kind == Kind::Number || term.constant.is_number();
+                if let Some(condition) = integers(&left, binary.operator, &right) {
+                    return Ok(Some(condition));
+                }
+                let is_number = |term: &Term| {
+                    matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
+                };
                 if !is_number(&left) && !is_number(&right) {
                     return stop(format!("compares {}", self.snippet(binary)));
                 }
@@ -293,6 +305,12 @@ impl<'a> Translator<'_, 'a> {
                 && unary.operator == UnaryOperator::Typeof
                 && let Expression::StringLiteral(name) = two.get_inner_expression()
             {
+                if let Some(Part::Static(member)) = part(&unary.argument)
+                    && member.property.name == "json"
+                    && self.value(&member.object)?.kind == Kind::Request
+                {
+                    return Ok(Condition::constant(name.value == "function"));
+                }
                 let term = self.value(&unary.argument)?;
                 return self.type_check(&term, name.value.as_str().unwrap_or_default());
             }
@@ -343,7 +361,10 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn same(&mut self, left: &Term, right: &Term, is_loose: bool) -> Result<Condition> {
+    pub fn same(&mut self, left: &Term, right: &Term, is_loose: bool) -> Result<Condition> {
+        if let Some(condition) = integers(left, BinaryOperator::StrictEquality, right) {
+            return Ok(condition);
+        }
         let code = &left.code;
         let missing = || {
             Condition::pair(
@@ -409,6 +430,51 @@ impl<'a> Translator<'_, 'a> {
                 Ok(Condition::new(format!("{left}.is({right})")))
             }
         }
+    }
+}
+
+fn integers(left: &Term, operator: BinaryOperator, right: &Term) -> Option<Condition> {
+    if left.kind != Kind::Integer {
+        return None;
+    }
+    match (right.kind, right.constant.as_i64()) {
+        (Kind::Constant, Some(number)) => Some(compared(&left.code, operator, number)),
+        (Kind::Integer, _) if left.code.ends_with(".len()") == right.code.ends_with(".len()") => {
+            Some(relation(&left.code, operator, &right.code))
+        }
+        _ => None,
+    }
+}
+
+fn relation(left: &str, operator: BinaryOperator, right: &str) -> Condition {
+    let pair = |own: &str, opposite: &str| {
+        Condition::pair(
+            format!("{left} {own} {right}"),
+            format!("{left} {opposite} {right}"),
+            Level::Compare,
+        )
+    };
+    match operator {
+        BinaryOperator::StrictEquality => pair("==", "!="),
+        BinaryOperator::LessThan => pair("<", ">="),
+        BinaryOperator::LessEqualThan => pair("<=", ">"),
+        BinaryOperator::GreaterThan => pair(">", "<="),
+        _ => pair(">=", "<"),
+    }
+}
+
+fn compared(code: &str, operator: BinaryOperator, number: i64) -> Condition {
+    let Some(list) = code.strip_suffix(".len()") else {
+        return relation(code, operator, &number.to_string());
+    };
+    let is_empty = Condition::new(format!("{list}.is_empty()"));
+    match (operator, number) {
+        (BinaryOperator::StrictEquality | BinaryOperator::LessEqualThan, 0)
+        | (BinaryOperator::LessThan, 1) => is_empty,
+        (BinaryOperator::GreaterThan, 0) | (BinaryOperator::GreaterEqualThan, 1) => {
+            is_empty.negate()
+        }
+        _ => relation(code, operator, &number.to_string()),
     }
 }
 

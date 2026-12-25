@@ -10,7 +10,7 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 5 |
 | Fields | 106 |
 | Endpoints | 0 |
-| Functions | 27 of 34 |
+| Functions | 28 of 34 |
 | Others that are written by hand | 0 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 27 of 29 |
 
@@ -18,7 +18,7 @@ Written by `cargohold-port`, do not edit.
 
 - 10 times: has no counterpart yet
 - 5 times: is not ported
-- 7 times: needs to be written by hand
+- 6 times: needs to be written by hand
 
 ### src/blocks/archive_block/config
 
@@ -43,28 +43,24 @@ Written by `cargohold-port`, do not edit.
 ### src/collections/pages/hooks/revalidate_page
 
 - `revalidate_delete` needs to be written by hand because it calls `revalidatePath`, `src/collections/Pages/hooks/revalidatePage.ts:35`
-- `revalidate_page` needs to be written by hand because it calls `payload.logger.info`, `src/collections/Pages/hooks/revalidatePage.ts:7`
+- `revalidate_page` needs to be written by hand because it calls `revalidatePath`, `src/collections/Pages/hooks/revalidatePage.ts:7`
 
 ### src/collections/posts
 
 - `content: editor (lexicalEditor)` has no counterpart yet, `src/collections/Posts/index.ts:90`
 
-### src/collections/posts/hooks/populate_authors
-
-- `populate_authors` needs to be written by hand because it uses `for (const author of doc.authors) {`, `src/collections/Posts/hooks/populateAuthors.ts:8`
-
 ### src/collections/posts/hooks/revalidate_post
 
 - `revalidate_delete` needs to be written by hand because it calls `revalidatePath`, `src/collections/Posts/hooks/revalidatePost.ts:35`
-- `revalidate_post` needs to be written by hand because it calls `payload.logger.info`, `src/collections/Posts/hooks/revalidatePost.ts:7`
+- `revalidate_post` needs to be written by hand because it calls `revalidatePath`, `src/collections/Posts/hooks/revalidatePost.ts:7`
 
 ### src/footer/hooks/revalidate_footer
 
-- `revalidate_footer` needs to be written by hand because it calls `payload.logger.info`, `src/Footer/hooks/revalidateFooter.ts:5`
+- `revalidate_footer` needs to be written by hand because it calls `revalidateTag`, `src/Footer/hooks/revalidateFooter.ts:5`
 
 ### src/header/hooks/revalidate_header
 
-- `revalidate_header` needs to be written by hand because it calls `payload.logger.info`, `src/Header/hooks/revalidateHeader.ts:5`
+- `revalidate_header` needs to be written by hand because it calls `revalidateTag`, `src/Header/hooks/revalidateHeader.ts:5`
 
 ### src/heros/config
 

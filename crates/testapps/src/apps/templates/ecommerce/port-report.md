@@ -47,11 +47,11 @@ Written by `cargohold-port`, do not edit.
 ### src/collections/pages/hooks/revalidate_page
 
 - `revalidate_delete` needs to be written by hand because it calls `revalidatePath`, `src/collections/Pages/hooks/revalidatePage.ts:35`
-- `revalidate_page` needs to be written by hand because it calls `payload.logger.info`, `src/collections/Pages/hooks/revalidatePage.ts:7`
+- `revalidate_page` needs to be written by hand because it calls `revalidatePath`, `src/collections/Pages/hooks/revalidatePage.ts:7`
 
 ### src/collections/users/hooks/ensure_first_user_is_admin
 
-- `ensure_first_user_is_admin` needs to be written by hand because it waits for `req.payload.find({`, `src/collections/Users/hooks/ensureFirstUserIsAdmin.ts:10`
+- `ensure_first_user_is_admin` needs to be written by hand because it spreads a list, `src/collections/Users/hooks/ensureFirstUserIsAdmin.ts:10`
 
 ### src/fields/hero
 

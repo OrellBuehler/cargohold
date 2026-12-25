@@ -36,12 +36,54 @@ const BUILDERS: &[&str] = &[
     "upload",
 ];
 
-const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres"];
+const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres", "read_data"];
 
-const JS_FUNCTIONS: &[&str] = &["encode_uri_component", "search_params"];
+const JS_FUNCTIONS: &[&str] = &[
+    "add",
+    "encode_uri_component",
+    "entries",
+    "field_error",
+    "join_lists",
+    "keys",
+    "now_ms",
+    "read_json",
+    "revalidate_path",
+    "revalidate_tag",
+    "run",
+    "run_async",
+    "search_params",
+    "sleep",
+    "stringify",
+    "values",
+];
+
+const LOCAL_API: &[&str] = &[
+    "count",
+    "count_global_versions",
+    "count_versions",
+    "create",
+    "delete",
+    "delete_by_id",
+    "duplicate",
+    "find",
+    "find_by_id",
+    "find_global",
+    "find_global_version_by_id",
+    "find_global_versions",
+    "find_version_by_id",
+    "find_versions",
+    "login",
+    "queue",
+    "restore_global_version",
+    "restore_version",
+    "update",
+    "update_by_id",
+    "update_global",
+];
 
 const TRAITS: &[(&str, &[&str])] = &[
-    ("Assign", &["assign", "with", "with_all"]),
+    ("Append", &["append", "append_at"]),
+    ("Assign", &["assign", "assign_at", "with", "with_all"]),
     ("Header", &["header"]),
     (
         "Js",
@@ -55,13 +97,17 @@ const TRAITS: &[(&str, &[&str])] = &[
             "is_nullish",
             "is_truthy",
             "is_undefined",
+            "join",
             "length",
             "list",
             "lower_case",
+            "split",
             "starts_with",
             "string",
+            "to_id",
             "to_json",
             "to_number",
+            "to_object",
             "to_text",
             "trimmed",
             "truthy_and",
@@ -73,7 +119,17 @@ const TRAITS: &[(&str, &[&str])] = &[
     ("Prop", &["has", "prop"]),
 ];
 
+fn calls_local_api(code: &str) -> bool {
+    code.split("cms.").skip(1).any(|rest| {
+        rest.split_once('(')
+            .is_some_and(|(method, _)| LOCAL_API.contains(&method))
+    })
+}
+
 pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
+    if name == "LocalApi" {
+        return Some(calls_local_api(code));
+    }
     let methods = match name {
         "AssignShared" => &["assign"],
         name => TRAITS.iter().find(|(own, _)| *own == name)?.1,
@@ -122,7 +178,10 @@ impl Module {
 
     pub fn name(&mut self, candidates: &[String]) -> String {
         let is_free = |name: &str| {
-            !self.names.contains(name) && !BUILDERS.contains(&name) && !is_keyword(name)
+            !self.names.contains(name)
+                && !BUILDERS.contains(&name)
+                && !JS_FUNCTIONS.contains(&name)
+                && !is_keyword(name)
         };
         let found = candidates.iter().find(|name| is_free(name)).cloned();
         let name = found.unwrap_or_else(|| {
@@ -238,6 +297,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 library.insert(name);
             }
             Some(':') if name == "env" => uses_env = true,
+            Some(':') if name == "log" => {
+                traits.insert(name);
+            }
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
@@ -251,6 +313,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             _ => {}
         }
+    }
+    if calls_local_api(code) {
+        library.insert("LocalApi");
     }
     let mut text = String::new();
     if uses_env {
