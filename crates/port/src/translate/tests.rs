@@ -719,6 +719,124 @@ fn search_params_grow_one_by_one() {
         "let mut params = SearchParams::default();\n\
          for item in entries(Document::new().with(\"slug\", args.data.prop(\"slug\"))).list().into_iter().flatten() {\n\
          params.append(item.prop(0), item.prop(1));\n}\n\
-         Some(format!(\"/preview?{}\", params.to_string()))"
+         Some(format!(\"/preview?{}\", params))"
+    );
+}
+
+#[test]
+fn requests_and_responses_are_read_and_written() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = (req) => {
+                const { searchParams } = new URL(req.url || '')
+                if (!searchParams.get('id')) {
+                    return new Response(null, { status: 204 })
+                }
+                return Response.json(searchParams.get('id'), {
+                    headers: { 'Cache-Control': 'no-store' },
+                })
+            }"
+        ),
+        "if !req.uri.query_param(\"id\").is_truthy() {\n\
+         return empty_response(StatusCode::NO_CONTENT);\n}\n\
+         json_response(StatusCode::OK, &req.uri.query_param(\"id\"))\
+         .with_header(\"Cache-Control\", \"no-store\")"
+    );
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            "const rule = ({ doc, req }) => {
+                req.responseHeaders = req.responseHeaders || new Headers()
+                req.responseHeaders.append('x-id', doc.id)
+                return doc
+            }"
+        ),
+        "add_response_header(&args.req, \"x-id\", args.doc.prop(\"id\"))?;\nOk(Some(args.doc))"
+    );
+    assert_eq!(
+        reason(
+            &ENDPOINT,
+            "const rule = (req) => new Response(req.user, { status: 200 })"
+        ),
+        "returns a response with an unusual body"
+    );
+}
+
+#[test]
+fn a_transaction_changes_the_request() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { addDataAndFileToRequest, commitTransaction, initTransaction } from 'payload'
+            const rule = async (req) => {
+                await addDataAndFileToRequest(req)
+                const isNew = await initTransaction(req)
+                await req.payload.create({ collection: 'posts', data: req.data, req })
+                if (isNew) await commitTransaction(req)
+                return Response.json({ done: true })
+            }"
+        ),
+        "req = read_data(&req).await?;\n\
+         let is_new = init_transaction(&mut req).await?;\n\
+         req.cms.create(Create::new(\"posts\", req.data.to_object()).req(&req)).await?;\n\
+         if is_new {\ncommit_transaction(&mut req).await?;\n}\n\
+         json_response(StatusCode::OK, &json!({ \"done\": true }))"
+    );
+}
+
+#[test]
+fn other_servers_are_called_and_emails_sent() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            "const rule = async ({ doc, req }) => {
+                const answer = await fetch('https://a.ch', {
+                    body: JSON.stringify(doc),
+                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST',
+                })
+                if (!answer.ok) throw new Error(await answer.text())
+                const { url } = await answer.json()
+                await req.payload.sendEmail({ to: doc.email, subject: 'Done', text: url })
+            }"
+        ),
+        "let answer = fetch(Fetch::new(\"https://a.ch\").body(stringify(&args.doc))\
+         .set(\"Content-Type\", \"application/json\").method(\"POST\")).await?;\n\
+         if !answer.is_ok() {\n\
+         return Err(Error::internal(answer.text()).with_name(\"Error\"));\n}\n\
+         let source = answer.json()?;\n\
+         args.req.cms.send_email(EmailMessage::default()\
+         .to(addresses(args.doc.prop(\"email\"))).subject(\"Done\")\
+         .text(source.prop(\"url\").to_text())).await?;\n\
+         Ok(None)"
+    );
+}
+
+#[test]
+fn hashes_are_written_as_hex() {
+    assert_eq!(
+        body(
+            &DEFAULT_VALUE,
+            "import crypto, { createHmac } from 'crypto'
+            const rule = () => crypto.randomBytes(20).toString('hex')"
+        ),
+        "Value::from(random_hex(20))"
+    );
+    assert_eq!(
+        body(
+            &DEFAULT_VALUE,
+            "import { createHmac } from 'node:crypto'
+            const rule = ({ user }) => createHmac('sha256', 'key').update(user.id).digest('hex')"
+        ),
+        "Value::from(hmac_sha256_hex(\"key\", args.req.user.prop(\"id\")))"
+    );
+    assert_eq!(
+        reason(
+            &DEFAULT_VALUE,
+            "import { createHash } from 'crypto'
+            const rule = () => createHash('md5').update('a').digest('hex')"
+        ),
+        "calls `createHash` in an unusual way"
     );
 }

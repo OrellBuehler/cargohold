@@ -575,7 +575,7 @@
   },
   "base_path/config.rs": {
     "config": "e217c597",
-    "get_custom_endpoint_handler": "5fd302a1",
+    "get_custom_endpoint_handler": "73c56155",
     "media": "5e5fb17b"
   },
   "base_path/mod.rs": {},
@@ -659,7 +659,7 @@
     "block_one": "f4651116",
     "config": "7efc3493",
     "get_config_handler": "9f2ca8de",
-    "get_greet_handler": "1afcbb3f",
+    "get_greet_handler": "e082a1cb",
     "my_global": "d62a1566",
     "pages": "48d2c2a9"
   },
@@ -965,7 +965,7 @@
     "get_path_i18n_handler": "1f831edb",
     "get_user_handler": "cba43b9e",
     "get_user_without_auth_handler": "7c364570",
-    "options_custom_cors_handler": "73a74b25",
+    "options_custom_cors_handler": "198df664",
     "post_path_handler": "5e628f12",
     "post_root_handler": "1eb1cce2"
   },
@@ -2863,7 +2863,7 @@
     "inline_task_test_delayed_handler": "610cc95b"
   },
   "queues/workflows/long_running.rs": {
-    "long_running_handler": "b75c3489"
+    "long_running_handler": "16b662f8"
   },
   "queues/workflows/mod.rs": {},
   "queues/workflows/no_concurrency.rs": {
@@ -3513,7 +3513,7 @@
     "enlarge": "fd5a470b",
     "externally_served_media": "ca5fe26a",
     "file_access_media": "05fc5ff3",
-    "file_access_media_before_change": "99ddee81",
+    "file_access_media_before_change": "3c240994",
     "filename_compound_index": "bdaa14a7",
     "focal_no_sizes": "4c697e8a",
     "focal_only": "698a99f6",

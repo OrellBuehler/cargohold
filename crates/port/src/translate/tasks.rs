@@ -182,6 +182,7 @@ impl<'a> Translator<'_, 'a> {
                 file: self.file,
                 environment: self.environment,
                 locals,
+                root: self.root,
                 names: HashSet::from(["args".to_string()]),
                 variables: self.variables.clone(),
                 changed: HashSet::new(),

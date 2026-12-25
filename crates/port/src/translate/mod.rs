@@ -12,6 +12,7 @@ mod tests;
 mod texts;
 mod values;
 mod waits;
+mod web;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -37,7 +38,7 @@ use crate::{
     rust::{is_keyword, quote, snake},
     shapes::Signature,
 };
-use members::{CMS, Kind, Member, Parameters, REQUEST, parameters};
+use members::{ADDRESS, CMS, FETCHED, Kind, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
@@ -142,6 +143,7 @@ struct Translator<'t, 'a> {
     file: FileId,
     environment: &'t [(String, Value)],
     locals: HashMap<SymbolId, Local>,
+    root: &'static str,
     names: HashSet<String>,
     variables: HashSet<String>,
     changed: HashSet<String>,
@@ -263,6 +265,7 @@ pub fn translate(
                 file: project.sites[site].file,
                 environment,
                 locals: HashMap::new(),
+                root: parameters.name,
                 names: HashSet::from([parameters.name.to_string()]),
                 variables: HashSet::new(),
                 changed: HashSet::new(),
@@ -347,6 +350,19 @@ fn waits(code: &str) -> bool {
 
 fn inside(code: &str) -> Option<&str> {
     code.strip_prefix("{\n")?.strip_suffix("\n}")
+}
+
+fn passed(code: &str, name: &str) -> String {
+    let mut code = code.to_string();
+    for before in ["(", ", "] {
+        for after in [")", ","] {
+            code = code.replace(
+                &format!("{before}&{name}{after}"),
+                &format!("{before}{name}{after}"),
+            );
+        }
+    }
+    code
 }
 
 fn mentions(code: &str, name: &str) -> bool {
@@ -630,7 +646,9 @@ impl<'a> Translator<'_, 'a> {
         };
         match term.kind {
             Kind::Fields(table) => find(table),
-            Kind::Request if key == "json" => Ok(Term::constant(true.into())),
+            Kind::Address => find(ADDRESS),
+            Kind::Fetched => find(FETCHED),
+            Kind::Request if matches!(key, "json" | "text") => Ok(Term::constant(true.into())),
             Kind::Request => find(REQUEST),
             Kind::Cms => find(CMS),
             Kind::Error if key == "message" => {

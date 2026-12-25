@@ -58,6 +58,20 @@ pub async fn posts_before_change(mut args: BeforeChangeArgs) -> Result<Option<Do
 }
 ```
 
+Around that, most of what hooks and endpoints of real apps do has a counterpart:
+
+| Original | Rust |
+| --- | --- |
+| `req.payload.sendEmail({ to, subject, html })` | `cms.send_email(EmailMessage::default()…)` |
+| `fetch(url, { method: 'POST', headers, body })` | `fetch(Fetch::new(url)…)`, an HTTPS client without C |
+| `initTransaction(req)`, `commitTransaction`, `killTransaction` | the same names in `cargohold::js` |
+| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")` |
+| `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
+| `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
+| `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
+
+[`example`](example/src) is a small shop with such functions, and [its port](../testapps/src/apps/port_example/src) is part of the test apps.
+
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context or the job inside of an inline task, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
@@ -160,7 +174,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt` and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the example and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
 To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

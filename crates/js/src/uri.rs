@@ -1,5 +1,8 @@
 use std::fmt;
 
+use http::Uri;
+use url::form_urlencoded;
+
 use crate::Js;
 
 #[derive(Clone, Debug, Default)]
@@ -45,11 +48,23 @@ fn encode(text: &str, is_kept: impl Fn(u8) -> bool, space: &str) -> String {
     encoded
 }
 
+pub trait Query {
+    fn query_param(&self, name: &str) -> Option<String>;
+}
+
+impl Query for Uri {
+    fn query_param(&self, name: &str) -> Option<String> {
+        let mut pairs = form_urlencoded::parse(self.query()?.as_bytes());
+        let (_, value) = pairs.find(|(own, _)| own == name)?;
+        Some(value.into_owned())
+    }
+}
+
 pub fn encode_uri_component(value: impl Js) -> String {
     encode(&value.to_text(), |byte| b"-_.!~*'()".contains(&byte), "%20")
 }
 
-pub fn search_params(values: impl Js) -> String {
+pub fn search_params(values: impl Js) -> SearchParams {
     let mut params = SearchParams::default();
     for (name, value) in values
         .to_json()
@@ -60,7 +75,7 @@ pub fn search_params(values: impl Js) -> String {
     {
         params.append(name, value);
     }
-    params.to_string()
+    params
 }
 
 #[cfg(test)]
@@ -77,7 +92,7 @@ mod tests {
         );
         assert_eq!(encode_uri_component(None::<String>), "undefined");
         assert_eq!(
-            search_params(json!({ "path": "/a b~", "id": 1, "none": null })),
+            search_params(json!({ "path": "/a b~", "id": 1, "none": null })).to_string(),
             "path=%2Fa+b%7E&id=1&none=null"
         );
         let mut params = SearchParams::default();
@@ -88,5 +103,14 @@ mod tests {
         params.set("a", 3);
         params.set("c", true);
         assert_eq!(params.to_string(), "a=3&b=x+y&c=true");
+    }
+
+    #[test]
+    fn parameters_of_an_address_are_read() {
+        let uri = Uri::from_static("/api/posts?slug=a+b%C3%A4&page=1&page=2&empty");
+        assert_eq!(uri.query_param("slug").as_deref(), Some("a bä"));
+        assert_eq!(uri.query_param("page").as_deref(), Some("1"));
+        assert_eq!(uri.query_param("empty").as_deref(), Some(""));
+        assert_eq!(uri.query_param("none"), None);
     }
 }

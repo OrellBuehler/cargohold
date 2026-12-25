@@ -1,7 +1,7 @@
 use oxc::{
     ast::ast::{
-        ArrayExpression, BindingPattern, CallExpression, Expression, NewExpression, Statement,
-        UnaryOperator, VariableDeclarationKind,
+        Argument, ArrayExpression, BindingPattern, CallExpression, Expression, NewExpression,
+        Statement, UnaryOperator, VariableDeclarationKind,
     },
     syntax::operator::UpdateOperator,
 };
@@ -137,7 +137,10 @@ impl<'a> Translator<'_, 'a> {
                             continue;
                         }
                         let term = match &declarator.init {
-                            Some(value) => self.value(value),
+                            Some(value) => match self.value(value) {
+                                Err(stop) if !matches!(stop, Stop::Reason(_)) => return Err(stop),
+                                term => term,
+                            },
                             None => stop("declares a variable without a value"),
                         };
                         let term = self.declare(&declarator.id, term, &mut lines);
@@ -145,9 +148,8 @@ impl<'a> Translator<'_, 'a> {
                     }
                 }
                 Statement::ExpressionStatement(statement) => {
-                    if let Some(line) = self.effect(&statement.expression)? {
-                        lines.push(line);
-                    }
+                    let line = self.effect(&statement.expression)?;
+                    lines.extend(line.filter(|line| !line.is_empty()));
                 }
                 Statement::EmptyStatement(_) => {}
                 Statement::ContinueStatement(_) | Statement::BreakStatement(_)
@@ -291,7 +293,10 @@ impl<'a> Translator<'_, 'a> {
         {
             let req = self.value(first)?;
             return match req.kind == Kind::Request && !req.code.contains('.') {
-                true => Ok(Some(format!("let {0} = read_data(&{0}).await?;", req.code))),
+                true => {
+                    self.changes = true;
+                    Ok(Some(format!("{0} = read_data(&{0}).await?;", req.code)))
+                }
                 false => stop("reads the body of a request"),
             };
         }
@@ -400,6 +405,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.params_change(call)? {
             return Ok(Some(code));
         }
+        if let Some(code) = self.response_header_change(call)? {
+            return Ok(Some(code));
+        }
         self.header_change(call)
     }
 
@@ -442,7 +450,7 @@ impl<'a> Translator<'_, 'a> {
             return unknown();
         };
         let object = self.value(&callee.object)?;
-        if object.kind != Kind::Headers || object.code != "headers" {
+        if object.kind != Kind::Headers || object.code != self.root {
             return stop(format!("calls {}", self.snippet(&call.callee)));
         }
         let Value::String(name) = self.value(name)?.constant else {
@@ -484,6 +492,14 @@ impl<'a> Translator<'_, 'a> {
         if name.name == "ValidationError" {
             return self.validation_error(new);
         }
+        if matches!(
+            name.name.as_str(),
+            "Forbidden" | "NotFound" | "UnauthorizedError"
+        ) {
+            let method = snake(name.name.trim_end_matches("Error"));
+            let i18n = self.language(new.arguments.first())?;
+            return Ok(format!("Error::{method}({i18n})"));
+        }
         let message = match new
             .arguments
             .first()
@@ -506,23 +522,26 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn language(&mut self, translate: Option<&Argument<'a>>) -> Result<String> {
+        match translate.and_then(Argument::as_expression) {
+            Some(translate) => match self.value(translate)? {
+                term if term.kind == Kind::Translate => Ok(format!("&{}", term.code)),
+                _ => stop("throws an error in a computed language"),
+            },
+            None => Ok("&I18n::default()".into()),
+        }
+    }
+
     fn validation_error(&mut self, new: &NewExpression<'a>) -> Result<String> {
-        let (Some(Expression::ObjectExpression(options)), translate) = (
-            new.arguments
-                .first()
-                .and_then(|options| options.as_expression())
-                .map(Expression::get_inner_expression),
-            new.arguments.get(1).and_then(|own| own.as_expression()),
-        ) else {
+        let Some(Expression::ObjectExpression(options)) = new
+            .arguments
+            .first()
+            .and_then(|options| options.as_expression())
+            .map(Expression::get_inner_expression)
+        else {
             return stop("throws an error with computed options");
         };
-        let i18n = match translate {
-            Some(translate) => match self.value(translate)? {
-                term if term.kind == Kind::Translate => format!("&{}", term.code),
-                _ => return stop("throws an error in a computed language"),
-            },
-            None => "&I18n::default()".into(),
-        };
+        let i18n = self.language(new.arguments.get(1))?;
         let (mut entity, mut id, mut errors) = ("None".into(), "None".into(), None);
         for property in self.properties(options)? {
             let Property::Value(key, value) = property else {
@@ -625,18 +644,37 @@ impl<'a> Translator<'_, 'a> {
     }
 }
 
-fn status_name(status: u64) -> Result<&'static str> {
+pub fn status_name(status: u64) -> Result<&'static str> {
     Ok(match status {
+        200 => "OK",
+        201 => "CREATED",
+        202 => "ACCEPTED",
+        204 => "NO_CONTENT",
+        301 => "MOVED_PERMANENTLY",
+        302 => "FOUND",
+        303 => "SEE_OTHER",
+        304 => "NOT_MODIFIED",
+        307 => "TEMPORARY_REDIRECT",
+        308 => "PERMANENT_REDIRECT",
         400 => "BAD_REQUEST",
         401 => "UNAUTHORIZED",
         403 => "FORBIDDEN",
+        402 => "PAYMENT_REQUIRED",
         404 => "NOT_FOUND",
+        405 => "METHOD_NOT_ALLOWED",
         409 => "CONFLICT",
+        410 => "GONE",
+        413 => "PAYLOAD_TOO_LARGE",
+        415 => "UNSUPPORTED_MEDIA_TYPE",
         418 => "IM_A_TEAPOT",
         422 => "UNPROCESSABLE_ENTITY",
         429 => "TOO_MANY_REQUESTS",
+        500 => "INTERNAL_SERVER_ERROR",
+        501 => "NOT_IMPLEMENTED",
+        502 => "BAD_GATEWAY",
         503 => "SERVICE_UNAVAILABLE",
-        _ => return stop(format!("throws an error with status {status}")),
+        504 => "GATEWAY_TIMEOUT",
+        _ => return stop(format!("uses the unusual status {status}")),
     })
 }
 

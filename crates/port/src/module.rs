@@ -41,27 +41,44 @@ const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres", "read_data"
 
 pub const JS_FUNCTIONS: &[&str] = &[
     "add",
+    "add_response_header",
+    "add_response_headers",
+    "addresses",
+    "commit_transaction",
+    "empty_response",
     "encode_uri_component",
     "entries",
+    "fetch",
     "field_error",
+    "generate_cookie",
+    "headers",
+    "hmac_sha256_hex",
+    "init_transaction",
     "iso_date",
     "join_lists",
     "keys",
+    "kill_transaction",
     "largest",
     "now_ms",
     "parse_float",
     "parse_int",
+    "parse_json",
     "random",
+    "random_hex",
     "random_uuid",
     "read_json",
+    "read_text",
     "revalidate_path",
     "revalidate_tag",
     "run",
     "run_async",
     "search_params",
+    "set_response_header",
+    "sha256_hex",
     "sleep",
     "smallest",
     "stringify",
+    "text_response",
     "time_of",
     "to_fixed",
     "values",
@@ -94,7 +111,7 @@ const LOCAL_API: &[&str] = &[
 const TRAITS: &[(&str, &[&str])] = &[
     ("Append", &["append", "append_at"]),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
-    ("Header", &["header"]),
+    ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
         "Js",
         &[
@@ -147,6 +164,8 @@ const TRAITS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Prop", &["has", "prop"]),
+    ("Query", &["query_param"]),
+    ("WithHeader", &["with_header", "with_headers"]),
 ];
 
 fn calls_local_api(code: &str) -> bool {
@@ -350,7 +369,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
-            Some(':') if name == "SearchParams" => {
+            Some(':') if matches!(name, "Fetch" | "Js" | "SearchParams") => {
                 traits.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {

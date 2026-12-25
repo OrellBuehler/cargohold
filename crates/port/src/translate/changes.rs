@@ -326,6 +326,13 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn assignment(&mut self, assignment: &AssignmentExpression<'a>) -> Result<String> {
+        if let AssignmentTarget::StaticMemberExpression(member) = &assignment.left
+            && member.property.name == "responseHeaders"
+            && let Ok(req) = self.value(&member.object)
+            && req.kind == Kind::Request
+        {
+            return self.response_headers(&req, &assignment.right);
+        }
         let target = match &assignment.left {
             AssignmentTarget::AssignmentTargetIdentifier(name) => {
                 Target::Variable(self.identifier(name)?.code)

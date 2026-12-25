@@ -8,7 +8,7 @@ use super::{
     Body, HashMap, HashSet, Kind, Mode, NodeKind, Output, Part, Result, Source, Stop, Term,
     Translator,
     conditions::{Condition, variant},
-    part, source,
+    part, passed, source,
     statements::branch,
     stop,
     values::{Property, bare, constant_code},
@@ -102,6 +102,10 @@ impl<'a> Translator<'_, 'a> {
                     object.code,
                     quote(&name.to_ascii_lowercase())
                 ))));
+            }
+            ("has", Kind::Cookies | Kind::Query) => {
+                let term = self.web_value(&object, "get", first)?;
+                return Ok(term.map(|term| Condition::new(format!("{}.is_some()", term.code))));
             }
             ("has", _) => return Ok(None),
             ("includes", Kind::Constant) if object.constant.is_array() => {
@@ -254,7 +258,7 @@ impl<'a> Translator<'_, 'a> {
                 format!(
                     "{}.iter().map(|{name}| {}).collect::<Value>()",
                     object.code,
-                    bare(&value)
+                    passed(bare(&value), &name)
                 ),
                 Kind::Item,
             ));
@@ -262,6 +266,7 @@ impl<'a> Translator<'_, 'a> {
         let test = self
             .inside_callback(|own| own.test(callback, item))?
             .into_code();
+        let test = passed(&test, &name);
         let iter = if object.is_place { "iter" } else { "into_iter" };
         Ok(match (method, object.is_place) {
             ("find", _) => Term::new(
@@ -300,7 +305,7 @@ impl<'a> Translator<'_, 'a> {
                 self.bind_callback(parameters, item);
                 let term = self.inside_callback(|own| own.value(body))?;
                 let value = self.json_option(&term, true)?;
-                let value = bare(&value);
+                let value = passed(bare(&value), &name);
                 (
                     format!("map(|items| items.iter().map(|{name}| {value}).collect::<Value>())"),
                     Kind::Owned,
@@ -310,6 +315,7 @@ impl<'a> Translator<'_, 'a> {
                 let test = self
                     .inside_callback(|own| own.test(callback, item))?
                     .into_code();
+                let test = passed(&test, &name);
                 match method {
                     "find" => (
                         format!("and_then(|items| items.iter().find(|{name}| {test}))"),
@@ -365,6 +371,9 @@ impl<'a> Translator<'_, 'a> {
     pub fn call(&mut self, call: &CallExpression<'a>) -> Result<Term> {
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
+        }
+        if let Some(term) = self.web_call(call)? {
+            return Ok(term);
         }
         let first = call.arguments.first().and_then(Argument::as_expression);
         let unknown = |own: &Self| stop(format!("calls {}", own.snippet(&call.callee)));
@@ -445,6 +454,12 @@ impl<'a> Translator<'_, 'a> {
                     let code = self.by_reference(&term)?;
                     Ok(Term::new(format!("stringify({code})"), Kind::Text))
                 }
+                ("`JSON`", "parse", Some(first)) if call.arguments.len() == 1 => {
+                    self.must_throw()?;
+                    let term = self.value(first)?;
+                    let code = self.by_reference(&term)?;
+                    Ok(Term::new(format!("parse_json({code})?"), Kind::Item))
+                }
                 ("`Object`", "entries" | "keys" | "values", Some(first)) => {
                     let term = self.value(first)?;
                     let code = self.by_reference(&term)?;
@@ -464,10 +479,20 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.text_method(&object, method, call)? {
             return Ok(term);
         }
+        if let Some(first) = first
+            && let Some(term) = self.web_value(&object, method, first)?
+        {
+            return Ok(term);
+        }
         match (object.kind, method, first) {
+            (Kind::Fetched, "json" | "text", None) => self.fetched(&object, method),
             (Kind::Request, "json", None) => {
                 self.wait(&format!("read_json(&{})", object.code), Kind::Item)
             }
+            (Kind::Request, "text", None) => {
+                self.wait(&format!("read_text(&{})", object.code), Kind::Text)
+            }
+            (Kind::Cms, "sendEmail", Some(message)) => self.send_email(&object, message),
             (Kind::Cms | Kind::Jobs, _, _) => self.local_api(&object, method, call),
             (Kind::Tasks, slug, _) => self.run_task(&object, slug, call),
             (Kind::Documents, "filter" | "find" | "map", Some(callback)) => {
@@ -488,20 +513,6 @@ impl<'a> Translator<'_, 'a> {
                 Ok(Term::new(
                     format!("{}.join({})", self.reference(&object)?, quote(separator)),
                     Kind::Scalar,
-                ))
-            }
-            (Kind::Headers, "get", Some(first)) => {
-                let name = self.value(first)?;
-                let Value::String(name) = &name.constant else {
-                    return stop("reads a header by a computed name");
-                };
-                Ok(Term::new(
-                    format!(
-                        "{}.header({})",
-                        object.code,
-                        quote(&name.to_ascii_lowercase())
-                    ),
-                    Kind::Header,
                 ))
             }
             (Kind::Request | Kind::I18n, "t", Some(first)) => {
@@ -702,6 +713,7 @@ impl<'a> Translator<'_, 'a> {
             file: self.project.sites[site].file,
             environment,
             locals: HashMap::new(),
+            root: self.root,
             names: self.names.clone(),
             variables: HashSet::new(),
             changed: HashSet::new(),

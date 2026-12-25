@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,161 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,106 convert. Of all that the tool leaves, 140 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,165 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,110 convert. Of all that the tool leaves, 137 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
@@ -21,7 +21,9 @@ Four of Payload's templates are ported next to them, in `templates`:
 | Ecommerce | 34 of 34 | MongoDB, three official plugins |
 | With Postgres | 1 of 1 | image sizes |
 
-Their own components for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
+The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 26 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies), and all of them convert.
+
+The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
 The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 745 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 16 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks. One hook writes a random id, and one writes the HTTP method, which Rust also has when no HTTP request came in.
 
@@ -62,6 +64,7 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
 - A function that writes a date as text in the server's time zone is not converted, and neither is `localeCompare`. Both depend on the machine and its language, so a person should choose what the app needs.
 - Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.
+- `fetch` in `cargohold::js` is a small client on `hyper` and `rustls`, which the server uses anyway. It reads the whole answer at once, up to 64 MB, and does not ask for compressed answers.
 - `cargohold::js` works on Rust's own types and does not wrap them. `args.req.user.prop("role").is("admin")` reads a missing user like `req.user?.role === 'admin'`. Where the original would throw because it reads a property of `undefined`, the port sees a missing value.
 - The recorder does not write Rust tests. `cargohold-replay` reads the recordings in one test, so new recordings need no new code.
 - A recording names a function by its place in the config, such as `collections.posts.access.read`. The port has the same places, so nothing has to be mapped by hand.

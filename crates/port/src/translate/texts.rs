@@ -40,7 +40,7 @@ pub fn pattern_of(text: &str) -> Result<Term> {
 pub fn date_value(term: &Term) -> Term {
     match term.code.as_str() {
         NOW => Term::new("now_iso()", Kind::Text),
-        code => Term::new(format!("iso_date({code})"), Kind::Scalar),
+        code => Term::new(format!("iso_date({})", bare(code)), Kind::Scalar),
     }
 }
 

@@ -5,7 +5,10 @@ use oxc::ast::ast::{
 };
 use serde_json::Value;
 
-use super::{Kind, Part, Result, Term, Translator, changes::is_field_data, part, stop, texts};
+use super::{
+    Kind, Part, Result, Term, Translator, changes::is_field_data, members::is_answer, part, stop,
+    texts,
+};
 use crate::{
     json,
     rust::{json as json_code, quote},
@@ -90,9 +93,12 @@ impl<'a> Translator<'_, 'a> {
                     {
                         let term = self.value(first)?;
                         let code = self.by_reference(&term)?;
-                        Ok(Term::new(format!("search_params({code})"), Kind::Text))
+                        Ok(Term::new(format!("search_params({code})"), Kind::Params))
                     }
-                    _ => stop(format!("creates {}", self.snippet(expression))),
+                    _ => match self.new_web_value(new)? {
+                        Some(term) => Ok(term),
+                        None => stop(format!("creates {}", self.snippet(expression))),
+                    },
                 }
             }
             Expression::RegExpLiteral(literal) => {
@@ -247,7 +253,8 @@ impl<'a> Translator<'_, 'a> {
             }
             format.push_str("{}");
             arguments.push(match part.kind {
-                Kind::Error | Kind::Integer | Kind::Params | Kind::Text => part.code.clone(),
+                Kind::Text => part.code.trim_end_matches(".to_string()").into(),
+                Kind::Error | Kind::Integer | Kind::Params => part.code.clone(),
                 _ => format!("{}.to_text()", self.reference(part)?),
             });
         }
@@ -490,7 +497,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(match (term.kind, &term.constant) {
             (Kind::Date, _) => return stop("writes a date in the server's time zone"),
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
-            (Kind::Text, _) if term.code.starts_with("format!") => term.code.clone(),
+            (Kind::Text, _) if is_owned_text(&term.code) => term.code.clone(),
             (Kind::Integer | Kind::Params, _) => format!("{}.to_string()", term.code),
             (Kind::Text, _) => format!("{}.to_string()", term.code),
             _ => format!("{}.to_text()", self.reference(term)?),
@@ -516,9 +523,13 @@ impl<'a> Translator<'_, 'a> {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
                 false => format!("{}.into_iter().collect::<Value>()", term.code),
             }),
-            Kind::Cms
+            Kind::Fields(members) if is_answer(members) => Ok(format!("json!({})", term.code)),
+            Kind::Address
+            | Kind::Cms
             | Kind::Context
+            | Kind::Cookies
             | Kind::Error
+            | Kind::Fetched
             | Kind::Fields(_)
             | Kind::Flag
             | Kind::Headers
@@ -527,7 +538,9 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Jobs
             | Kind::Localization
             | Kind::Logger
+            | Kind::Query
             | Kind::Request
+            | Kind::ResponseHeaders
             | Kind::Tasks
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
             _ => Ok(term.code.clone()),
@@ -543,6 +556,7 @@ impl<'a> Translator<'_, 'a> {
             }),
             Kind::Bool | Kind::Integer | Kind::Number => Ok(bare(&term.code).into()),
             Kind::Documents => self.reference(term),
+            Kind::Fields(_) => Ok(format!("&{}", self.reference(term)?)),
             Kind::Header | Kind::Json | Kind::Undefined => self.reference(term),
             _ if term.is_place => Ok(format!("&{}", self.reference(term)?)),
             _ => Ok(bare(&self.reference(term)?).into()),
@@ -554,7 +568,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Date => texts::date_value(term).code,
             Kind::Constant => constant_json(&term.constant),
             Kind::Bool | Kind::Integer | Kind::Number | Kind::Text => term.code.clone(),
-            Kind::Documents => self.reference(term)?,
+            Kind::Documents | Kind::Fields(_) => self.reference(term)?,
             Kind::Item if !term.is_place => term.code.clone(),
             _ => self.json_option(term, can_move)?,
         })
@@ -574,11 +588,15 @@ impl<'a> Translator<'_, 'a> {
             Kind::Bool | Kind::Integer | Kind::Text => {
                 format!("Some(Value::from({}))", term.code)
             }
-            Kind::Documents => format!("Some({})", self.reference(term)?),
+            Kind::Documents | Kind::Fields(_) => format!("Some({})", self.reference(term)?),
             Kind::Item if !term.is_place => format!("Some({})", term.code),
             _ => format!("{}.to_json()", self.reference(term)?),
         })
     }
+}
+
+fn is_owned_text(code: &str) -> bool {
+    code.starts_with("format!") || code.ends_with(".to_text()") || code.ends_with(".to_string()")
 }
 
 pub fn boolean(code: String) -> Term {

@@ -213,14 +213,17 @@ impl<'a> Translator<'_, 'a> {
                     Level::Unary,
                 )
             }
-            Kind::Cms
+            Kind::Address
+            | Kind::Cms
             | Kind::Context
+            | Kind::Cookies
             | Kind::Data
             | Kind::Date
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
             | Kind::Error
+            | Kind::Fetched
             | Kind::Fields(_)
             | Kind::Headers
             | Kind::I18n
@@ -230,7 +233,9 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Object
             | Kind::Params
             | Kind::Pattern
+            | Kind::Query
             | Kind::Request
+            | Kind::ResponseHeaders
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
             Kind::Integer => compared(code, BinaryOperator::GreaterThan, 0),

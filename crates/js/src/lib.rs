@@ -1,6 +1,9 @@
 mod assign;
+mod crypto;
 mod date;
+mod email;
 mod error;
+mod fetch;
 mod header;
 pub mod log;
 mod next;
@@ -9,20 +12,30 @@ mod object;
 mod pattern;
 mod prop;
 mod request;
+mod response;
 mod run;
+mod transaction;
 mod uri;
 mod view;
 
 pub use assign::{Append, Assign, AssignShared};
+pub use crypto::{hmac_sha256_hex, random_hex, sha256_hex};
 pub use date::{iso_date, time_of};
+pub use email::addresses;
 pub use error::field_error;
-pub use header::Header;
+pub use fetch::{Fetch, Fetched, fetch};
+pub use header::{
+    Header, add_response_header, add_response_headers, generate_cookie, headers,
+    set_response_header,
+};
 pub use next::{revalidate_path, revalidate_tag};
 pub use number::{largest, parse_float, parse_int, random, random_uuid, smallest, to_fixed};
-pub use object::{add, entries, join_lists, keys, stringify, values};
+pub use object::{add, entries, join_lists, keys, parse_json, stringify, values};
 pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};
-pub use request::read_json;
+pub use request::{read_json, read_text};
+pub use response::{WithHeader, empty_response, text_response};
 pub use run::{now_ms, run, run_async, sleep};
-pub use uri::{SearchParams, encode_uri_component, search_params};
+pub use transaction::{commit_transaction, init_transaction, kill_transaction};
+pub use uri::{Query, SearchParams, encode_uri_component, search_params};
 pub use view::{Js, View};

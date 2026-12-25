@@ -380,16 +380,29 @@ version = "0.0.0"
 name = "cargohold-js"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "cargohold-contracts",
  "cargohold-fields",
  "getrandom 0.4.4",
+ "hmac",
  "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jiff",
+ "percent-encoding",
  "regress",
+ "rustls",
+ "rustls-graviola",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "unicode-normalization",
+ "url",
+ "webpki-roots",
 ]
 
 [[package]]

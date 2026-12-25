@@ -62,13 +62,19 @@ export { createTestAccount, createTransport, getTestMessageUrl }
 export default { createTestAccount, createTransport, getTestMessageUrl }
 `
 
+const isModule = (url) => {
+  const source = url?.startsWith('file:') && files[fileURLToPath(url)]
+  return Boolean(source) && !/\b(__dirname|__filename|require\(|module\.exports)/.test(source)
+}
+
 module.registerHooks({
   resolve(specifier, context, next) {
     if (specifier === 'nodemailer') {
       const url = `data:text/javascript,${encodeURIComponent(OFFLINE_MAIL)}`
       return { format: 'module', shortCircuit: true, url }
     }
-    return next(specifier, context)
+    const found = next(specifier, context)
+    return isModule(found.url) ? { ...found, format: 'module' } : found
   },
   load(url, context, next) {
     if (!url.startsWith('file:')) {

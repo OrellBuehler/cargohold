@@ -39,6 +39,14 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
 | `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
 | `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
+| `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
+| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")` |
+| `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
+| `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")` |
+| `new Headers({ a: 'b' })`, `req.responseHeaders.set('a', 'b')` | `headers(json!({ "a": "b" }))?`, `set_response_header(&req, "a", "b")?` |
+| `generateCookie({ name, value })`, `parseCookies(req.headers).get('a')` | `generate_cookie(json!({ "name": name, "value": value }))`, `req.headers.cookie("a")` |
+| `await initTransaction(req)`, `await commitTransaction(req)` | `init_transaction(&mut req).await?`, `commit_transaction(&mut req).await?` |
+| `randomBytes(20).toString('hex')`, `createHash('sha256').update(a).digest('hex')` | `random_hex(20)`, `sha256_hex(a)`, also `hmac_sha256_hex(key, a)` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
 
@@ -49,4 +57,5 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
+- A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
 - `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.
