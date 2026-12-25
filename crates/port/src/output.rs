@@ -170,7 +170,7 @@ fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> Stri
     }
     top.sort();
     let visibility = if target.is_list { "" } else { "pub " };
-    let mut text = String::from("#![allow(clippy::module_inception)]\n\n");
+    let mut text = String::from("#![allow(clippy::module_inception, clippy::needless_bool)]\n\n");
     for name in top {
         text.push_str(&format!("{visibility}mod {name};\n"));
     }
@@ -200,7 +200,8 @@ fn report(emitted: &Emitted) -> String {
         "# What was ported\n\nWritten by `cargohold-port`, do not edit.\n\n\
          | | Converted |\n| --- | --- |\n\
          | Apps | {} |\n| Collections | {} |\n| Globals | {} |\n| Blocks | {} |\n| Fields | {} |\n\
-         | Endpoints | {} |\n| Functions | {} of {} |\n",
+         | Endpoints | {} |\n| Functions | {} of {} |\n\
+         | Functions of up to 15 lines without a package, a promise or a call of Payload | {} of {} |\n",
         counts.apps,
         counts.collections,
         counts.globals,
@@ -209,6 +210,8 @@ fn report(emitted: &Emitted) -> String {
         counts.endpoints,
         counts.converted_functions,
         counts.functions,
+        counts.converted_short_functions,
+        counts.short_functions,
     );
     text.push_str("\n## Left to do\n\n");
     for (reason, count) in group_left(&emitted.left) {
@@ -222,7 +225,16 @@ fn report(emitted: &Emitted) -> String {
         text.push_str(&format!("\n### {file}\n\n"));
         let lines: BTreeSet<String> = entries
             .iter()
-            .map(|left| format!("- `{}` {}, `{}`\n", left.what, left.reason, left.location))
+            .map(|left| {
+                let detail = left
+                    .detail
+                    .as_ref()
+                    .map_or(String::new(), |detail| format!(" because it {detail}"));
+                format!(
+                    "- `{}` {}{detail}, `{}`\n",
+                    left.what, left.reason, left.location
+                )
+            })
             .collect();
         text.extend(lines);
     }

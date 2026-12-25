@@ -1,5 +1,5 @@
 use cargohold::{
-    Access, AccessArgs, Collection, Error, Result, array, group, json, number, point, relationship,
+    Access, AccessArgs, Collection, array, field, group, js::Js, json, number, point, relationship,
     select, tab, tabs, text,
 };
 
@@ -43,136 +43,232 @@ pub fn access_join_notes() -> Collection {
         .field(tabs().tab(tab("articleMeta").field(text("status"))))
 }
 
-// Not ported yet: joins/collections/AccessJoinNotes.ts:8
-//
-// ({ req }) => {
-//   if (req.context.useNearAccessConstraint) {
-//     return { coordinates: { near: [0, 0, 1000] } }
-//   }
-//
-//   if (req.context.useMixedFieldShapeAccessConstraint) {
-//     return { mixedTags: { equals: 'available' } }
-//   }
-//
-//   if (req.context.useNestedHasManyAccessConstraint) {
-//     return { 'details.tags': { exists: false } }
-//   }
-//
-//   if (req.context.useNestedMixedFieldShapeAccessConstraint) {
-//     return { 'details.mixedTags': { equals: 'available' } }
-//   }
-//
-//   if (req.context.useContainsAccessConstraint) {
-//     return { tags: { contains: 'available' } }
-//   }
-//
-//   if (req.context.useMixedScalarFieldShapeAccessConstraint) {
-//     return { variantValue: { equals: 5 } }
-//   }
-//
-//   if (req.context.useScalarSelectAccessConstraint) {
-//     return { variantSelect: { equals: 'available' } }
-//   }
-//
-//   if (req.context.useLocalizedHasManyAccessConstraint) {
-//     return { localizedTags: { equals: 'available' } }
-//   }
-//
-//   if (req.context.useArrayHasManyAccessConstraint) {
-//     return { 'items.tags': { exists: false } }
-//   }
-//
-//   if (req.context.useNotEqualsAccessConstraint) {
-//     return { tags: { not_equals: 'unavailable' } }
-//   }
-//
-//   if (req.context.useNotInAccessConstraint) {
-//     return { tags: { not_in: ['unavailable'] } }
-//   }
-//
-//   if (req.context.useEmptyInAccessConstraint) {
-//     return { tags: { in: [] } }
-//   }
-//
-//   if (req.context.useMultipleInAccessConstraint) {
-//     return {
-//       availability: { equals: 'available' },
-//       tags: { in: ['not-permitted', 'allowed-marker'] },
-//     }
-//   }
-//
-//   if (req.context.useMissingHasManyAccessConstraint) {
-//     return true
-//   }
-//
-//   if (req.context.useMissingGroupHasManyAccessConstraint) {
-//     return true
-//   }
-//
-//   if (req.context.useMissingTabHasManyAccessConstraint) {
-//     return true
-//   }
-//
-//   if (req.context.useMissingEverywhereAccessConstraint) {
-//     return { missingTags: { exists: false } }
-//   }
-//
-//   if (req.context.useMissingGroupEverywhereAccessConstraint) {
-//     return { 'details.missingTags': { exists: false } }
-//   }
-//
-//   if (req.context.useMissingTabEverywhereAccessConstraint) {
-//     return { 'articleMeta.missingTags': { exists: false } }
-//   }
-//
-//   if (req.context.useFlattenedFieldCollisionAccessConstraint) {
-//     return true
-//   }
-//
-//   if (req.context.useReverseFlattenedFieldCollisionAccessConstraint) {
-//     return { details_status: { equals: 'available' } }
-//   }
-//
-//   if (req.context.useCombinedFlattenedFieldCollisionAccessConstraint) {
-//     return { details_status: { equals: 'available' } }
-//   }
-//
-//   if (req.context.useIDAccessConstraint) {
-//     return { id: { equals: req.context.allowedChildID } }
-//   }
-//
-//   if (req.context.useUndefinedInAccessConstraint) {
-//     return { id: { in: req.context.allowedChildIDs } }
-//   }
-//
-//   if (req.context.useOperatorHandlerAccessConstraint) {
-//     return { title: { not_like: 'nino' } }
-//   }
-//
-//   if (req.context.useSystemIDOperatorHandlerAccessConstraint) {
-//     return { id: { not_equals: req.context.excludedChildID } }
-//   }
-//
-//   if (req.context.useNumberLikeAccessConstraint) {
-//     return { score: { like: '5' } }
-//   }
-//
-//   if (req.context.useNestedRelationshipAccessConstraint) {
-//     return { 'owner.email': { exists: false } }
-//   }
-//
-//   if (req.context.useNestedJSONAccessConstraint) {
-//     return { 'settings.approved': { exists: false } }
-//   }
-//
-//   return {
-//     availability: { not_equals: 'missing' },
-//     tags: { equals: 'available' },
-//     title: { not_equals: 'restricted child' },
-//   }
-// }
-fn access_join_notes_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "joins/collections/AccessJoinNotes.ts:8",
-    ))
+fn access_join_notes_read_access(args: AccessArgs) -> Access {
+    if args.req.context.get("useNearAccessConstraint").is_truthy() {
+        return Access::Where(field("coordinates").near(json!([0, 0, 1000])));
+    }
+    if args
+        .req
+        .context
+        .get("useMixedFieldShapeAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("mixedTags").equals("available"));
+    }
+    if args
+        .req
+        .context
+        .get("useNestedHasManyAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("details.tags").exists(false));
+    }
+    if args
+        .req
+        .context
+        .get("useNestedMixedFieldShapeAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("details.mixedTags").equals("available"));
+    }
+    if args
+        .req
+        .context
+        .get("useContainsAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("tags").contains("available"));
+    }
+    if args
+        .req
+        .context
+        .get("useMixedScalarFieldShapeAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("variantValue").equals(5));
+    }
+    if args
+        .req
+        .context
+        .get("useScalarSelectAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("variantSelect").equals("available"));
+    }
+    if args
+        .req
+        .context
+        .get("useLocalizedHasManyAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("localizedTags").equals("available"));
+    }
+    if args
+        .req
+        .context
+        .get("useArrayHasManyAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("items.tags").exists(false));
+    }
+    if args
+        .req
+        .context
+        .get("useNotEqualsAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("tags").not_equals("unavailable"));
+    }
+    if args.req.context.get("useNotInAccessConstraint").is_truthy() {
+        return Access::Where(field("tags").not_in(json!(["unavailable"])));
+    }
+    if args
+        .req
+        .context
+        .get("useEmptyInAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("tags").is_in(json!([])));
+    }
+    if args
+        .req
+        .context
+        .get("useMultipleInAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(
+            field("availability")
+                .equals("available")
+                .and(field("tags").is_in(json!(["not-permitted", "allowed-marker"]))),
+        );
+    }
+    if args
+        .req
+        .context
+        .get("useMissingHasManyAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Allow;
+    }
+    if args
+        .req
+        .context
+        .get("useMissingGroupHasManyAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Allow;
+    }
+    if args
+        .req
+        .context
+        .get("useMissingTabHasManyAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Allow;
+    }
+    if args
+        .req
+        .context
+        .get("useMissingEverywhereAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("missingTags").exists(false));
+    }
+    if args
+        .req
+        .context
+        .get("useMissingGroupEverywhereAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("details.missingTags").exists(false));
+    }
+    if args
+        .req
+        .context
+        .get("useMissingTabEverywhereAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("articleMeta.missingTags").exists(false));
+    }
+    if args
+        .req
+        .context
+        .get("useFlattenedFieldCollisionAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Allow;
+    }
+    if args
+        .req
+        .context
+        .get("useReverseFlattenedFieldCollisionAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("details_status").equals("available"));
+    }
+    if args
+        .req
+        .context
+        .get("useCombinedFlattenedFieldCollisionAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("details_status").equals("available"));
+    }
+    if args.req.context.get("useIDAccessConstraint").is_truthy() {
+        return Access::Where(field("id").equals(args.req.context.get("allowedChildID")));
+    }
+    if args
+        .req
+        .context
+        .get("useUndefinedInAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("id").is_in(args.req.context.get("allowedChildIDs")));
+    }
+    if args
+        .req
+        .context
+        .get("useOperatorHandlerAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("title").not_like("nino"));
+    }
+    if args
+        .req
+        .context
+        .get("useSystemIDOperatorHandlerAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("id").not_equals(args.req.context.get("excludedChildID")));
+    }
+    if args
+        .req
+        .context
+        .get("useNumberLikeAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("score").like("5"));
+    }
+    if args
+        .req
+        .context
+        .get("useNestedRelationshipAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("owner.email").exists(false));
+    }
+    if args
+        .req
+        .context
+        .get("useNestedJSONAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("settings.approved").exists(false));
+    }
+    Access::Where(
+        field("availability")
+            .not_equals("missing")
+            .and(field("tags").equals("available"))
+            .and(field("title").not_equals("restricted child")),
+    )
 }

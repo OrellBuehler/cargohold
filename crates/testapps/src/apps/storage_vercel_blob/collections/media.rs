@@ -1,5 +1,5 @@
 use cargohold::{Collection, Upload, text};
-use http::HeaderMap;
+use http::{HeaderMap, HeaderValue};
 
 pub fn media() -> Collection {
     Collection::new("media")
@@ -8,11 +8,7 @@ pub fn media() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: storage-vercel-blob/collections/Media.ts:6
-//
-// ({ headers }) {
-//   headers.set('X-Universal-Truth', 'Set')
-// }
-fn media_modify_response_headers(args: HeaderMap) -> HeaderMap {
-    args
+fn media_modify_response_headers(mut headers: HeaderMap) -> HeaderMap {
+    headers.insert("x-universal-truth", HeaderValue::from_static("Set"));
+    headers
 }

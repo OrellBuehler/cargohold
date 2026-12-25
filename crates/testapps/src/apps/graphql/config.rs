@@ -1,6 +1,7 @@
 use cargohold::{
-    Collection, Config, Error, FieldHookArgs, FieldHookOutput, Global, GlobalVersions,
-    GraphqlConfig, GraphqlField, GraphqlGlobal, Result, TypescriptConfig, array, blocks,
+    Collection, Config, FieldHookArgs, Global, GlobalVersions, GraphqlConfig, GraphqlField,
+    GraphqlGlobal, TypescriptConfig, Value, array, blocks,
+    js::{Js, Prop},
     relationship, text,
 };
 
@@ -25,7 +26,12 @@ fn virtual_fields() -> Collection {
         .field(text("requiredTitle").required())
         .field(
             text("virtualComputed")
-                .after_read(virtual_computed_after_read)
+                .after_read(|args: FieldHookArgs| {
+                    Some(Value::from(format!(
+                        "computed-{}",
+                        args.data.prop("requiredTitle").defined_or("").to_text()
+                    )))
+                })
                 .required()
                 .virtual_field(),
         )
@@ -35,13 +41,6 @@ fn virtual_fields() -> Collection {
                 .virtual_path("post.title"),
         )
         .versions(false)
-}
-
-// Not ported yet: graphql/config.ts:74
-//
-// ({ data }) => `computed-${data?.requiredTitle ?? ''}`
-fn virtual_computed_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("graphql/config.ts:74"))
 }
 
 fn hidden_global() -> Global {

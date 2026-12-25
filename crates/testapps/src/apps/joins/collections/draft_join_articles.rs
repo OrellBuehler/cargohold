@@ -1,5 +1,5 @@
 use cargohold::{
-    Collection, CollectionVersions, Error, FieldAccessArgs, Result, relationship, select, text,
+    Collection, CollectionVersions, FieldAccessArgs, js::Js, relationship, select, text,
 };
 
 pub fn draft_join_articles() -> Collection {
@@ -10,16 +10,11 @@ pub fn draft_join_articles() -> Collection {
         .field(text("title").localized())
         .field(select("tags", ["included", "excluded"]).has_many(true))
         .field(
-            relationship("workspace", "draft-join-workspaces").read_access(workspace_read_access),
+            relationship("workspace", "draft-join-workspaces").read_access(
+                |args: FieldAccessArgs| {
+                    !args.req.context.get("hideWorkspaceMembership").is_truthy()
+                },
+            ),
         )
         .field(relationship("project", "draft-join-projects"))
-}
-
-// Not ported yet: joins/collections/DraftJoinArticles.ts:22
-//
-// ({ req }) => !req.context.hideWorkspaceMembership
-fn workspace_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "joins/collections/DraftJoinArticles.ts:22",
-    ))
 }

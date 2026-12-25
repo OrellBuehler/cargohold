@@ -1,0 +1,426 @@
+use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperator, UnaryOperator};
+use serde_json::Value;
+
+use super::{Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop};
+use crate::rust::quote;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Level {
+    Or,
+    And,
+    Compare,
+    Unary,
+}
+
+#[derive(Clone, Debug)]
+pub struct Condition {
+    code: String,
+    opposite: Option<String>,
+    level: Level,
+}
+
+impl Condition {
+    pub fn constant(value: bool) -> Self {
+        Self {
+            code: value.to_string(),
+            opposite: Some((!value).to_string()),
+            level: Level::Unary,
+        }
+    }
+
+    pub fn new(code: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            opposite: None,
+            level: Level::Unary,
+        }
+    }
+
+    fn pair(code: String, opposite: String, level: Level) -> Self {
+        Self {
+            code,
+            opposite: Some(opposite),
+            level,
+        }
+    }
+
+    pub fn into_code(self) -> String {
+        self.code
+    }
+
+    pub fn as_constant(&self) -> Option<bool> {
+        self.code.parse().ok()
+    }
+
+    fn at(&self, level: Level) -> String {
+        match self.level < level {
+            true => format!("({})", self.code),
+            false => self.code.clone(),
+        }
+    }
+
+    pub fn negate(self) -> Self {
+        match self.opposite {
+            Some(opposite) => Self {
+                code: opposite,
+                opposite: Some(self.code),
+                level: self.level,
+            },
+            None => {
+                let code = format!("!{}", self.at(Level::Unary));
+                Self {
+                    code,
+                    opposite: Some(self.at(Level::Unary)),
+                    level: Level::Unary,
+                }
+            }
+        }
+    }
+
+    pub fn and(self, other: Self) -> Self {
+        match (self.as_constant(), other.as_constant()) {
+            (Some(true), _) => other,
+            (Some(false), _) | (_, Some(true)) => self,
+            _ => Self {
+                code: format!("{} && {}", self.at(Level::And), other.at(Level::And)),
+                opposite: None,
+                level: Level::And,
+            },
+        }
+    }
+
+    pub fn or(self, other: Self) -> Self {
+        match (self.as_constant(), other.as_constant()) {
+            (Some(false), _) => other,
+            (Some(true), _) | (_, Some(false)) => self,
+            _ => Self {
+                code: format!("{} || {}", self.at(Level::Or), other.at(Level::And)),
+                opposite: None,
+                level: Level::Or,
+            },
+        }
+    }
+
+    pub fn choose(self, yes: Self, no: Self) -> Self {
+        match (yes.as_constant(), no.as_constant()) {
+            (Some(true), Some(false)) => self,
+            (Some(false), Some(true)) => self.negate(),
+            (Some(true), _) => self.or(no),
+            (_, Some(false)) => self.and(yes),
+            (Some(false), _) => self.negate().and(no),
+            (_, Some(true)) => self.negate().or(yes),
+            _ => Self {
+                code: format!("if {} {{ {} }} else {{ {} }}", self.code, yes.code, no.code),
+                opposite: None,
+                level: Level::Or,
+            },
+        }
+    }
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn condition(&mut self, expression: &Expression<'a>) -> Result<Condition> {
+        match expression.get_inner_expression() {
+            Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::LogicalNot => {
+                Ok(self.condition(&unary.argument)?.negate())
+            }
+            Expression::LogicalExpression(logical)
+                if logical.operator != LogicalOperator::Coalesce =>
+            {
+                let left = self.condition(&logical.left)?;
+                let right = self.condition(&logical.right)?;
+                Ok(match logical.operator {
+                    LogicalOperator::And => left.and(right),
+                    _ => left.or(right),
+                })
+            }
+            Expression::ConditionalExpression(conditional) => {
+                let test = self.condition(&conditional.test)?;
+                let yes = self.condition(&conditional.consequent)?;
+                let no = self.condition(&conditional.alternate)?;
+                Ok(test.choose(yes, no))
+            }
+            Expression::BinaryExpression(binary) => match self.comparison(binary)? {
+                Some(condition) => Ok(condition),
+                None => {
+                    let term = self.value(expression)?;
+                    self.truthy(&term)
+                }
+            },
+            inner => {
+                if let Some(condition) = self.known_condition(inner)? {
+                    return Ok(condition);
+                }
+                let term = self.value(expression)?;
+                self.truthy(&term)
+            }
+        }
+    }
+
+    pub fn known_condition(&mut self, expression: &Expression<'a>) -> Result<Option<Condition>> {
+        match part(expression) {
+            Some(Part::Call(call)) => self.call_condition(call),
+            _ => Ok(None),
+        }
+    }
+
+    pub fn is_boolean(&mut self, expression: &Expression<'a>) -> bool {
+        match expression.get_inner_expression() {
+            Expression::UnaryExpression(unary) => unary.operator == UnaryOperator::LogicalNot,
+            Expression::BooleanLiteral(_) => true,
+            Expression::LogicalExpression(logical) => {
+                self.is_boolean(&logical.left) && self.is_boolean(&logical.right)
+            }
+            Expression::ConditionalExpression(conditional) => {
+                self.is_boolean(&conditional.consequent) && self.is_boolean(&conditional.alternate)
+            }
+            Expression::BinaryExpression(binary) => {
+                binary.operator.is_equality() || binary.operator.is_compare() || is_in(binary)
+            }
+            inner => match self.known_condition(inner) {
+                Ok(Some(_)) => true,
+                _ => matches!(
+                    self.value(expression),
+                    Ok(Term {
+                        kind: Kind::Bool,
+                        ..
+                    }) | Ok(Term {
+                        kind: Kind::Constant,
+                        constant: Value::Bool(_),
+                        ..
+                    })
+                ),
+            },
+        }
+    }
+
+    pub fn truthy(&mut self, term: &Term) -> Result<Condition> {
+        let code = &term.code;
+        Ok(match term.kind {
+            Kind::Bool => Condition::new(code),
+            Kind::Constant => Condition::constant(match &term.constant {
+                Value::Null => false,
+                Value::Bool(value) => *value,
+                Value::Number(number) => number.as_f64() != Some(0.0),
+                Value::String(text) => !text.is_empty(),
+                Value::Array(_) | Value::Object(_) => true,
+            }),
+            Kind::Undefined => Condition::constant(false),
+            Kind::Optional | Kind::Flag | Kind::Enumeration(_, true) => Condition::pair(
+                format!("{code}.is_some()"),
+                format!("{code}.is_none()"),
+                Level::Unary,
+            ),
+            Kind::Context
+            | Kind::Data
+            | Kind::Document
+            | Kind::Enumeration(_, false)
+            | Kind::Fields(_)
+            | Kind::Headers
+            | Kind::I18n
+            | Kind::Object
+            | Kind::Request
+            | Kind::Translate => Condition::constant(true),
+            Kind::Header
+            | Kind::Item
+            | Kind::Json
+            | Kind::Number
+            | Kind::Owned
+            | Kind::Scalar
+            | Kind::Text => Condition::new(format!("{code}.is_truthy()")),
+            Kind::Unknown(name) => return stop(format!("reads `{name}`")),
+        })
+    }
+
+    pub fn comparison(&mut self, binary: &BinaryExpression<'a>) -> Result<Option<Condition>> {
+        use BinaryOperator::{
+            Equality, GreaterEqualThan, GreaterThan, In, Inequality, LessEqualThan, LessThan,
+            StrictEquality, StrictInequality,
+        };
+        let is_negated = matches!(binary.operator, Inequality | StrictInequality);
+        let condition = match binary.operator {
+            StrictEquality | StrictInequality | Equality | Inequality => {
+                let is_loose = matches!(binary.operator, Equality | Inequality);
+                self.equality(&binary.left, &binary.right, is_loose)?
+            }
+            LessThan | LessEqualThan | GreaterThan | GreaterEqualThan => {
+                let left = self.value(&binary.left)?;
+                let right = self.value(&binary.right)?;
+                let is_number =
+                    |term: &Term| term.kind == Kind::Number || term.constant.is_number();
+                if !is_number(&left) && !is_number(&right) {
+                    return stop(format!("compares {}", self.snippet(binary)));
+                }
+                let (left, right) = (self.number(&left)?, self.number(&right)?);
+                Condition {
+                    code: format!("{left} {} {right}", binary.operator.as_str()),
+                    opposite: None,
+                    level: Level::Compare,
+                }
+            }
+            In => {
+                let key = self.value(&binary.left)?;
+                let object = self.value(&binary.right)?;
+                match (key.constant.as_str(), object.kind) {
+                    (
+                        Some(key),
+                        Kind::Json
+                        | Kind::Owned
+                        | Kind::Object
+                        | Kind::Optional
+                        | Kind::Document
+                        | Kind::Item,
+                    ) => Condition::new(format!("{}.has({})", object.code, quote(key))),
+                    _ => return stop(format!("uses {}", self.snippet(binary))),
+                }
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(match is_negated {
+            true => condition.negate(),
+            false => condition,
+        }))
+    }
+
+    fn equality(
+        &mut self,
+        left: &Expression<'a>,
+        right: &Expression<'a>,
+        is_loose: bool,
+    ) -> Result<Condition> {
+        for (one, two) in [(left, right), (right, left)] {
+            if let Expression::UnaryExpression(unary) = one.get_inner_expression()
+                && unary.operator == UnaryOperator::Typeof
+                && let Expression::StringLiteral(name) = two.get_inner_expression()
+            {
+                let term = self.value(&unary.argument)?;
+                return self.type_check(&term, name.value.as_str().unwrap_or_default());
+            }
+        }
+        let left = self.value(left)?;
+        let right = self.value(right)?;
+        let is_empty = |term: &Term| {
+            term.kind == Kind::Undefined || (term.kind == Kind::Constant && term.constant.is_null())
+        };
+        if is_loose && !is_empty(&left) && !is_empty(&right) {
+            return stop("uses `==`");
+        }
+        let (left, right) = match left.kind {
+            Kind::Constant | Kind::Undefined => (right, left),
+            _ => (left, right),
+        };
+        self.same(&left, &right, is_loose)
+    }
+
+    fn type_check(&mut self, term: &Term, name: &str) -> Result<Condition> {
+        let code = &term.code;
+        Ok(match (term.kind, name) {
+            (Kind::Bool, _) => Condition::constant(name == "boolean"),
+            (Kind::Text, _) => Condition::constant(name == "string"),
+            (Kind::Object | Kind::Document, _) => Condition::constant(name == "object"),
+            (Kind::Optional, "undefined") => Condition::pair(
+                format!("{code}.is_none()"),
+                format!("{code}.is_some()"),
+                Level::Unary,
+            ),
+            (Kind::Optional, "object") => Condition::pair(
+                format!("{code}.is_some()"),
+                format!("{code}.is_none()"),
+                Level::Unary,
+            ),
+            (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar, "undefined") => {
+                Condition::new(format!("{code}.is_undefined()"))
+            }
+            (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Header, _) => {
+                let name = quote(name);
+                Condition::pair(
+                    format!("{code}.type_of() == {name}"),
+                    format!("{code}.type_of() != {name}"),
+                    Level::Compare,
+                )
+            }
+            _ => return stop("uses `typeof`"),
+        })
+    }
+
+    fn same(&mut self, left: &Term, right: &Term, is_loose: bool) -> Result<Condition> {
+        let code = &left.code;
+        let missing = || {
+            Condition::pair(
+                format!("{code}.is_none()"),
+                format!("{code}.is_some()"),
+                Level::Unary,
+            )
+        };
+        let is_null = right.kind == Kind::Constant && right.constant.is_null();
+        let is_undefined = right.kind == Kind::Undefined;
+        if is_null || is_undefined {
+            return Ok(match left.kind {
+                Kind::Constant if left.constant.is_null() => {
+                    Condition::constant(is_null || is_loose)
+                }
+                Kind::Undefined => Condition::constant(is_undefined || is_loose),
+                Kind::Optional | Kind::Flag | Kind::Enumeration(_, true) => missing(),
+                Kind::Header => match is_null || is_loose {
+                    true => missing(),
+                    false => Condition::constant(false),
+                },
+                Kind::Json | Kind::Owned | Kind::Scalar | Kind::Item => {
+                    Condition::new(match (is_loose, is_null) {
+                        (true, _) => format!("{code}.is_nullish()"),
+                        (false, true) => format!("{code}.is_null()"),
+                        (false, false) => format!("{code}.is_undefined()"),
+                    })
+                }
+                Kind::Unknown(name) => return stop(format!("reads `{name}`")),
+                _ => Condition::constant(false),
+            });
+        }
+        if let (Kind::Enumeration(name, is_optional), Kind::Constant) = (left.kind, right.kind) {
+            let Some(variant) = variant(name, &right.constant) else {
+                return Ok(Condition::constant(false));
+            };
+            let variant = match is_optional {
+                true => format!("Some({name}::{variant})"),
+                false => format!("{name}::{variant}"),
+            };
+            return Ok(Condition::pair(
+                format!("{code} == {variant}"),
+                format!("{code} != {variant}"),
+                Level::Compare,
+            ));
+        }
+        match (left.kind, right.kind, &right.constant) {
+            (Kind::Constant, Kind::Constant, _) => {
+                Ok(Condition::constant(left.constant == right.constant))
+            }
+            (Kind::Text, Kind::Constant, Value::String(text)) => Ok(Condition::pair(
+                format!("{code} == {}", quote(text)),
+                format!("{code} != {}", quote(text)),
+                Level::Compare,
+            )),
+            (Kind::Bool, Kind::Constant, Value::Bool(value)) => Ok(match value {
+                true => Condition::new(code),
+                false => Condition::new(code).negate(),
+            }),
+            _ => {
+                let right = self.by_reference(right)?;
+                let left = self.reference(left)?;
+                Ok(Condition::new(format!("{left}.is({right})")))
+            }
+        }
+    }
+}
+
+fn is_in(binary: &BinaryExpression<'_>) -> bool {
+    binary.operator == BinaryOperator::In
+}
+
+pub fn variant(name: &str, value: &Value) -> Option<&'static str> {
+    let text = value.as_str()?;
+    let (_, variants) = VARIANTS.iter().find(|(own, _)| *own == name)?;
+    variants
+        .iter()
+        .find(|(own, _)| *own == text)
+        .map(|(_, variant)| *variant)
+}

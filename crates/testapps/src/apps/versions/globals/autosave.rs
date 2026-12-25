@@ -1,4 +1,4 @@
-use cargohold::{Access, AccessArgs, Drafts, Error, Global, GlobalVersions, Result, text};
+use cargohold::{Access, AccessArgs, Drafts, Global, GlobalVersions, Where, field, text};
 
 pub fn autosave_global() -> Global {
     Global::new("autosave-global")
@@ -12,28 +12,12 @@ pub fn autosave_global() -> Global {
         )
 }
 
-// Not ported yet: versions/globals/Autosave.ts:8
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         _status: {
-//           equals: 'published',
-//         },
-//       },
-//       {
-//         _status: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn autosave_global_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/globals/Autosave.ts:8"))
+fn autosave_global_read_access(args: AccessArgs) -> Access {
+    if args.req.user.is_some() {
+        return Access::Allow;
+    }
+    Access::Where(Where::any_of([
+        field("_status").equals("published"),
+        field("_status").exists(false),
+    ]))
 }

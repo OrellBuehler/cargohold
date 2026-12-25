@@ -25,6 +25,7 @@ use crate::{
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
         PLUGIN, Prop, Shape, Signature, TIMEZONE,
     },
+    translate::translate,
 };
 
 const LONG_FIELD: usize = 1500;
@@ -132,6 +133,7 @@ pub struct Left {
     pub what: String,
     pub location: String,
     pub reason: &'static str,
+    pub detail: Option<String>,
     pub file: String,
 }
 
@@ -145,6 +147,8 @@ pub struct Counts {
     pub endpoints: usize,
     pub functions: usize,
     pub converted_functions: usize,
+    pub short_functions: usize,
+    pub converted_short_functions: usize,
 }
 
 pub struct App {
@@ -167,7 +171,7 @@ pub struct Emitter<'e, 'a> {
     by_path: HashMap<Vec<String>, ModuleId>,
     bound: HashMap<(FileId, String), NodeIndex>,
     entities: HashMap<(NodeIndex, Entity), (ModuleId, String)>,
-    functions: HashMap<(FunctionKey, &'static str, &'static str), (ModuleId, String)>,
+    functions: HashMap<(FunctionKey, &'static str, &'static str, String), (ModuleId, String)>,
     bodies: HashMap<(ModuleId, String), String>,
     uses: Vec<usize>,
     open: HashSet<(NodeIndex, Entity)>,
@@ -176,6 +180,8 @@ pub struct Emitter<'e, 'a> {
     counts: Counts,
     folder: PathBuf,
 }
+
+const SHORT_LINES: usize = 15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum FunctionKey {
@@ -1813,18 +1819,38 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if let Some(site) = node.site
             && let Some(closure) = closure::convert(self.project, site, signature)
         {
-            self.counts.functions += 1;
-            self.counts.converted_functions += 1;
+            self.count(node, true);
             return Some(closure);
         }
         let id = node
             .site
             .map_or(FunctionKey::Node(index), FunctionKey::Site);
-        let id = (id, signature.args, signature.output);
+        let binding = node
+            .site
+            .and_then(|site| self.project.binding(site))
+            .filter(|binding| binding.name != "default")
+            .map(|binding| snake(&binding.name));
+        let is_positional = matches!(name, "external_file_header_filter" | "preview");
+        let translated = translate(self.project, self.graph, node, signature, is_positional);
+        if let Ok(function) = &translated
+            && function.is_expression
+            && binding.is_none()
+            && function.body.len() < 200
+        {
+            self.count(node, true);
+            return Some(match function.parameter.as_str() {
+                "_" => format!("|_| {}", function.body),
+                parameter => format!("|{parameter}: {}| {}", signature.args, function.body),
+            });
+        }
+        let body = translated
+            .as_ref()
+            .map_or(String::new(), |function| function.body.clone());
+        let id = (id, signature.args, signature.output, body);
         if let Some((module, name)) = self.functions.get(&id) {
             return Some(reference(*module, name));
         }
-        self.counts.functions += 1;
+        self.count(node, translated.is_ok());
         let (module, at, location, original) = match node.site {
             Some(site) => {
                 let place = self.project.sites[site];
@@ -1845,11 +1871,6 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 )
             }
         };
-        let binding = node
-            .site
-            .and_then(|site| self.project.binding(site))
-            .filter(|binding| binding.name != "default")
-            .map(|binding| snake(&binding.name));
         let mut candidates: Vec<String> = Vec::new();
         candidates.extend(binding);
         match (&scope.entity, &scope.field) {
@@ -1864,10 +1885,56 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
         }
         let name = self.modules[module].name(&candidates);
-        self.stub(module, at, name.clone(), location, original, signature);
+        match translated {
+            Ok(function) => {
+                self.modules[module].add(Definition {
+                    name: name.clone(),
+                    at,
+                    notes: Vec::new(),
+                    original: None,
+                    signature: format!(
+                        "({}: {}) -> {}",
+                        function.parameter, signature.args, function.output
+                    ),
+                    body: function.body,
+                    is_async: false,
+                    is_public: false,
+                });
+            }
+            Err(reason) => {
+                self.stub(module, at, name.clone(), location, original, signature);
+                if let Some(left) = self.left.last_mut() {
+                    left.detail = Some(reason);
+                }
+            }
+        }
         let call = reference(module, &name);
         self.functions.insert(id, (module, name));
         Some(call)
+    }
+
+    fn count(&mut self, node: &Node, is_converted: bool) {
+        let is_short = self.is_short(node);
+        self.counts.functions += 1;
+        self.counts.converted_functions += usize::from(is_converted);
+        self.counts.short_functions += usize::from(is_short);
+        self.counts.converted_short_functions += usize::from(is_short && is_converted);
+    }
+
+    fn is_short(&self, node: &Node) -> bool {
+        let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
+            return false;
+        };
+        let text = self.project.text(site);
+        let uses_package = environment.iter().any(|(_, value)| {
+            matches!(self.graph.item(value), Item::Node(_, node) if node.site.is_none()
+                && matches!(node.kind, NodeKind::Function { .. }))
+        });
+        text.lines().count() <= SHORT_LINES
+            && !uses_package
+            && !["await ", "payload.", ".then("]
+                .iter()
+                .any(|word| text.contains(word))
     }
 
     fn handler(
@@ -2088,6 +2155,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             what: what.into(),
             location: location.into(),
             reason,
+            detail: None,
             file: self.modules[module].path.join("/"),
         });
     }

@@ -1,6 +1,7 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, CollectionVersions, Error, Label, Labels,
-    Result, document, rich_text, text,
+    AccessArgs, Collection, CollectionAdmin, CollectionVersions, Label, Labels, document,
+    js::{Js, Prop},
+    rich_text, text,
 };
 
 pub fn posts_exports_only() -> Collection {
@@ -37,16 +38,9 @@ pub fn posts_exports_only() -> Collection {
         )
 }
 
-// Not ported yet: plugin-import-export/collections/PostsExportsOnly.ts:27
-//
-// ({ req }) => {
-//   if (!req.user) {
-//     return false
-//   }
-//   return req.user.email === devUser.email
-// }
-fn posts_exports_only_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-import-export/collections/PostsExportsOnly.ts:27",
-    ))
+fn posts_exports_only_read_access(args: AccessArgs) -> bool {
+    if args.req.user.is_none() {
+        return false;
+    }
+    args.req.user.prop("email").is("dev@payloadcms.com")
 }

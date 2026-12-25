@@ -218,6 +218,7 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         .iter()
         .map(|item| (item.name.clone(), hash(&item.text)))
         .collect();
+    let generated = joined(&new.items);
     let mut kept = Vec::new();
     let mut previous: Option<&str> = None;
     for item in &old.items {
@@ -240,15 +241,15 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         }
         previous = Some(&item.name);
     }
-    let code: Vec<&str> = new.items.iter().map(|item| item.text.as_str()).collect();
-    let code = code.join("\n\n");
-    let used: HashSet<&str> = names(&code)
-        .into_iter()
-        .filter(|token| matches!(token.before, Before::Other))
-        .map(|token| token.text)
-        .collect();
+    let code = joined(&new.items);
     if !kept.is_empty() {
-        let keep = |name: &str| used.contains(name) || name.ends_with("Ext") || name == "_";
+        let old_code = joined(&old.items);
+        let used = used_names(&code);
+        let used_before: HashSet<&str> = [old_code.as_str(), generated.as_str()]
+            .into_iter()
+            .flat_map(used_names)
+            .collect();
+        let keep = |name: &str| used.contains(name) || !used_before.contains(name);
         new.uses.merge(old.uses, &keep);
         new.uses.retain(&keep);
     }
@@ -272,6 +273,19 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         hashes,
         kept,
     }
+}
+
+fn joined(items: &[CodeItem]) -> String {
+    let texts: Vec<&str> = items.iter().map(|item| item.text.as_str()).collect();
+    texts.join("\n\n")
+}
+
+fn used_names(code: &str) -> HashSet<&str> {
+    names(code)
+        .into_iter()
+        .filter(|token| matches!(token.before, Before::Other))
+        .map(|token| token.text)
+        .collect()
 }
 
 #[cfg(test)]

@@ -2,7 +2,9 @@ use cargohold::{
     Access, AccessArgs, AdminConfig, AllowedUrl, BeforeValidateArgs, Collection,
     CollectionVersions, ConditionArgs, Config, Document, Error, FieldAdmin, Global,
     GlobalBeforeValidateArgs, Jobs, Result, Schedule, Task, TaskArgs, TaskOutput, TypescriptConfig,
-    Upload, checkbox, field, group, point, text,
+    Upload, checkbox, field, group,
+    js::{Js, Prop},
+    point, text,
 };
 
 fn pages() -> Collection {
@@ -14,7 +16,9 @@ fn pages() -> Collection {
         .field(checkbox("requireMetadata"))
         .field(
             group("metadata")
-                .admin(FieldAdmin::new().condition(metadata_condition))
+                .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                    args.sibling_data.prop("requireMetadata").is(true)
+                }))
                 .field(text("description").required())
                 .field(text("title").required()),
         )
@@ -34,24 +38,13 @@ fn pages_update_access(_: AccessArgs) -> Result<Access> {
     Err(Error::not_implemented("cli/config.ts:34"))
 }
 
-// Not ported yet: cli/config.ts:59
-//
-// (_data, siblingData) => siblingData.requireMetadata === true
-fn metadata_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: cli/config.ts:77
-//
-// ({ data }) => {
-//   if (data?.title === null) {
-//     throw new Error('Invalid data reached the collection operation.')
-//   }
-//
-//   return data
-// }
-fn pages_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("cli/config.ts:77"))
+fn pages_before_validate(args: BeforeValidateArgs) -> Result<Option<Document>> {
+    if args.data.prop("title").is_null() {
+        return Err(
+            Error::internal("Invalid data reached the collection operation.").with_name("Error"),
+        );
+    }
+    Ok(Some(args.data))
 }
 
 fn media() -> Collection {
@@ -94,17 +87,13 @@ fn settings() -> Global {
         .before_validate(settings_before_validate)
 }
 
-// Not ported yet: cli/config.ts:150
-//
-// ({ data }) => {
-//   if (data?.title === null) {
-//     throw new Error('Invalid data reached the global operation.')
-//   }
-//
-//   return data
-// }
-fn settings_before_validate(_: GlobalBeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("cli/config.ts:150"))
+fn settings_before_validate(args: GlobalBeforeValidateArgs) -> Result<Option<Document>> {
+    if args.data.prop("title").is_null() {
+        return Err(
+            Error::internal("Invalid data reached the global operation.").with_name("Error"),
+        );
+    }
+    Ok(Some(args.data))
 }
 
 // Not ported yet: cli/config.ts:166

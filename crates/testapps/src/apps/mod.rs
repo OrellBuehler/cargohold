@@ -1,4 +1,4 @@
-#![allow(clippy::module_inception)]
+#![allow(clippy::module_inception, clippy::needless_bool)]
 
 mod a11y;
 mod access_control;

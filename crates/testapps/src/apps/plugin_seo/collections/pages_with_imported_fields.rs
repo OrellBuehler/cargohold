@@ -1,7 +1,8 @@
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, Component, Error, Field, FieldAdmin,
-    FieldComponents, Labels, Position, Result, UrlArgs, document, group, tab, tabs, text, textarea,
-    ui, unnamed_tab, upload,
+    Collection, CollectionAdmin, CollectionVersions, Component, Field, FieldAdmin, FieldComponents,
+    Labels, Position, UrlArgs, document, group,
+    js::{Js, Prop},
+    tab, tabs, text, textarea, ui, unnamed_tab, upload,
 };
 
 fn tabs_field() -> Field {
@@ -49,7 +50,13 @@ pub fn pages_with_imported_fields() -> Collection {
             "Page with imported fields",
             "Pages with imported fields",
         ))
-        .frontend_url(pages_with_imported_fields_frontend_url)
+        .frontend_url(|args: UrlArgs| {
+            Some(format!(
+                "/{}/{}",
+                args.req.locale.to_text(),
+                args.data.prop("slug").defined_or("").to_text()
+            ))
+        })
         .admin(CollectionAdmin::new().use_as_title("title"))
         .versions(CollectionVersions::new().drafts(true))
         .field(text("title").label("Title").required())
@@ -69,13 +76,4 @@ pub fn pages_with_imported_fields() -> Collection {
                 .label("Overview"),
         )
         .field(tabs_field())
-}
-
-// Not ported yet: plugin-seo/collections/PagesWithImportedFields.ts:19
-//
-// ({ doc, req }) => `/${req.locale}/${doc.slug ?? ''}`
-fn pages_with_imported_fields_frontend_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "plugin-seo/collections/PagesWithImportedFields.ts:19",
-    ))
 }

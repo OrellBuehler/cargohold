@@ -36,6 +36,40 @@ const BUILDERS: &[&str] = &[
     "upload",
 ];
 
+const FUNCTIONS: &[&str] = &["json_response", "now_iso"];
+
+const TRAITS: &[(&str, &[&str])] = &[
+    ("Assign", &["assign", "with", "with_all"]),
+    ("Header", &["header"]),
+    (
+        "Js",
+        &[
+            "defined_or",
+            "ends_with",
+            "includes",
+            "is",
+            "is_array",
+            "is_null",
+            "is_nullish",
+            "is_truthy",
+            "is_undefined",
+            "length",
+            "lower_case",
+            "starts_with",
+            "string",
+            "to_json",
+            "to_number",
+            "to_text",
+            "trimmed",
+            "truthy_and",
+            "truthy_or",
+            "type_of",
+            "upper_case",
+        ],
+    ),
+    ("Prop", &["has", "prop"]),
+];
+
 const PRELUDE: &[&str] = &[
     "Box", "Default", "Err", "From", "Into", "None", "Ok", "Option", "Self", "Some", "String",
     "Vec",
@@ -164,15 +198,24 @@ impl Module {
 
 pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut library = BTreeSet::new();
+    let mut traits = BTreeSet::new();
     let mut http = BTreeSet::new();
     let mut uses_env = false;
     for token in names(code) {
+        let name = token.text;
         if token.before != Before::Other {
+            let method = TRAITS
+                .iter()
+                .filter(|_| token.before == Before::Dot && token.after == Some('('))
+                .find(|(_, methods)| methods.contains(&name));
+            traits.extend(method.map(|(own, _)| *own));
             continue;
         }
-        let name = token.text;
         match token.after {
             Some('!') if matches!(name, "json" | "document") => {
+                library.insert(name);
+            }
+            Some('(') if FUNCTIONS.contains(&name) => {
                 library.insert(name);
             }
             Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {
@@ -182,7 +225,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
-            _ if name == "HeaderMap" => {
+            _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
                 http.insert(name);
             }
             _ if name.starts_with(|first: char| first.is_ascii_uppercase())
@@ -197,7 +240,17 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     if uses_env {
         text.push_str("use std::env;\n\n");
     }
-    for (package, names) in [("cargohold", library), ("http", http)] {
+    if traits.contains("Assign") && code.contains(".context.assign(") {
+        traits.insert("AssignShared");
+        if !code.replace(".context.assign(", "").contains(".assign(") && !code.contains(".with") {
+            traits.remove("Assign");
+        }
+    }
+    for (package, names) in [
+        ("cargohold", library),
+        ("cargohold::js", traits),
+        ("http", http),
+    ] {
         let names: Vec<&str> = names.into_iter().collect();
         match names.as_slice() {
             [] => {}

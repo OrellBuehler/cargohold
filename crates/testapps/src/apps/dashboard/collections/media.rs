@@ -1,5 +1,6 @@
 use cargohold::{
     AdminThumbnail, Collection, CollectionAdmin, Document, Select, SyncFunction, Upload, document,
+    js::{Js, Prop},
     text,
 };
 
@@ -11,15 +12,8 @@ pub fn media() -> Collection {
         .upload(
             Upload::new()
                 .admin_thumbnail(AdminThumbnail::Function(SyncFunction::new(
-                    media_admin_thumbnail,
+                    |doc: Document| doc.prop("previewURL").string(),
                 )))
                 .mime_types(["image/*"]),
         )
-}
-
-// Not ported yet: dashboard/collections/Media.ts:16
-//
-// ({ doc }) => doc.previewURL
-fn media_admin_thumbnail(_: Document) -> Option<String> {
-    None
 }

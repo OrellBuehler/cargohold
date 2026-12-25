@@ -1,5 +1,7 @@
 use cargohold::{
-    Collection, ConditionArgs, FieldAdmin, FieldComponents, checkbox, collapsible, row, text,
+    Collection, ConditionArgs, FieldAdmin, FieldComponents, checkbox, collapsible,
+    js::{Js, Prop},
+    row, text,
 };
 
 pub fn conditions_collection() -> Collection {
@@ -8,7 +10,7 @@ pub fn conditions_collection() -> Collection {
         .field(
             text("conditionalCustomField").admin(
                 FieldAdmin::new()
-                    .condition(conditional_custom_field_condition)
+                    .condition(|args: ConditionArgs| args.data.prop("showField").is(true))
                     .components(FieldComponents {
                         field: Some(
                             "./collections/Conditions/CustomField.js#CustomTextField".into(),
@@ -19,35 +21,20 @@ pub fn conditions_collection() -> Collection {
         )
         .field(
             row()
-                .admin(FieldAdmin::new().condition(row_condition))
+                .admin(
+                    FieldAdmin::new()
+                        .condition(|args: ConditionArgs| args.data.prop("showField").is(true)),
+                )
                 .field(text("conditionalRowField")),
         )
         .field(
             collapsible("Conditional Collapsible")
-                .admin(FieldAdmin::new().condition(conditional_collapsible_condition))
+                .admin(
+                    FieldAdmin::new()
+                        .condition(|args: ConditionArgs| args.data.prop("showField").is(true)),
+                )
                 .field(text("conditionalCollapsibleField")),
         )
         .field(text("clientValidatedValue"))
         .versions(false)
-}
-
-// Not ported yet: form-state/collections/Conditions/index.ts:16
-//
-// (data) => data?.showField === true
-fn conditional_custom_field_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: form-state/collections/Conditions/index.ts:25
-//
-// (data) => data?.showField === true
-fn row_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: form-state/collections/Conditions/index.ts:38
-//
-// (data) => data?.showField === true
-fn conditional_collapsible_condition(_: ConditionArgs) -> bool {
-    true
 }

@@ -1,7 +1,8 @@
 use cargohold::{
-    Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, Error, FieldAdmin, Labels,
-    Position, Result, UrlArgs, blocks, group, relationship, tabs, text, textarea, unnamed_tab,
-    upload,
+    Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, FieldAdmin, Labels,
+    Position, UrlArgs, blocks, group,
+    js::{Js, Prop},
+    relationship, tabs, text, textarea, unnamed_tab, upload,
 };
 
 use crate::apps::live_preview::{
@@ -31,7 +32,12 @@ pub fn ssr_autosave() -> Collection {
                 )
                 .use_as_title("title")
                 .default_columns(["id", "title", "slug", "createdAt"])
-                .preview(ssr_autosave_preview),
+                .preview(|args: UrlArgs| {
+                    Some(format!(
+                        "/live-preview/ssr-autosave/{}",
+                        args.data.prop("slug").to_text()
+                    ))
+                }),
         )
         .field(
             text("slug")
@@ -60,13 +66,4 @@ pub fn ssr_autosave() -> Collection {
                 .field(textarea("description"))
                 .field(upload("image", "media")),
         )
-}
-
-// Not ported yet: live-preview/collections/SSRAutosave.ts:34
-//
-// (doc) => `/live-preview/ssr-autosave/${doc?.slug}`
-fn ssr_autosave_preview(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "live-preview/collections/SSRAutosave.ts:34",
-    ))
 }

@@ -1,6 +1,7 @@
 use cargohold::{
-    Collection, CollectionVersions, Drafts, Error, Field, FieldAdmin, Result, ValidateArgs,
-    Validity, checkbox, text,
+    Collection, CollectionVersions, Drafts, Field, FieldAdmin, ValidateArgs, Validity, checkbox,
+    js::{Js, Prop},
+    text,
 };
 
 pub fn validate_drafts_on() -> Collection {
@@ -30,16 +31,12 @@ pub fn validate_drafts_on_fields() -> Vec<Field> {
     ]
 }
 
-// Not ported yet: field-error-states/collections/ValidateDraftsOn/index.ts:29
-//
-// (value, { data }) => {
-//   if ((data as any)?.failValidation) {
-//     return 'Validation failed: simulated validation error to test save button behavior.'
-//   }
-//   return true
-// }
-fn validated_field_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "field-error-states/collections/ValidateDraftsOn/index.ts:29",
-    ))
+fn validated_field_validate(args: ValidateArgs) -> Validity {
+    if args.data.prop("failValidation").is_truthy() {
+        return Validity::from(
+            "Validation failed: simulated validation error to test save button \
+        behavior.",
+        );
+    }
+    Validity::Valid
 }

@@ -1,21 +1,18 @@
 use cargohold::{
-    Block, Collection, Error, Result, ValidateArgs, Validity, array, blocks, group, json, tab,
-    tabs, text,
+    Block, Collection, ValidateArgs, Validity, array, blocks, group,
+    js::{Js, Prop},
+    json, tab, tabs, text,
 };
 
-// Not ported yet: localization/collections/LocaleValidation/index.ts:12
-//
-// (
-//   value,
-//   { data, siblingData },
-// ) =>
-//   !value ||
-//   (value === data.confirmation && value === siblingData.confirmation) ||
-//   'Translations do not match'
-pub fn validate_matching_text(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "localization/collections/LocaleValidation/index.ts:12",
-    ))
+pub fn validate_matching_text(args: ValidateArgs) -> Validity {
+    if !args.value.is_truthy()
+        || args.value.is(args.data.prop("confirmation"))
+            && args.value.is(args.sibling_data.prop("confirmation"))
+    {
+        Validity::Valid
+    } else {
+        Validity::from("Translations do not match")
+    }
 }
 
 pub fn locale_validation_block() -> Block {
@@ -32,42 +29,27 @@ pub fn locale_validation_block() -> Block {
         )
 }
 
-// Not ported yet: localization/collections/LocaleValidation/index.ts:33
-//
-// (value, { blockData, data, siblingData }) =>
-// !value ||
-// (value === data.confirmation &&
-//   value === blockData.confirmation &&
-//   value === siblingData.confirmation) ||
-// 'Block translations do not match'
-fn matching_text_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "localization/collections/LocaleValidation/index.ts:33",
-    ))
+fn matching_text_validate(args: ValidateArgs) -> Validity {
+    if !args.value.is_truthy()
+        || args.value.is(args.data.prop("confirmation"))
+            && args.value.is(args.block_data.prop("confirmation"))
+            && args.value.is(args.sibling_data.prop("confirmation"))
+    {
+        Validity::Valid
+    } else {
+        Validity::from("Block translations do not match")
+    }
 }
 
-// Not ported yet: localization/collections/LocaleValidation/index.ts:58
-//
-// (value, { data }) =>
-// !value ||
-// (value === data.localizedJSON?.en && data.sharedJSON?.en === 'shared JSON') ||
-// 'JSON context does not match'
-pub fn json_text_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "localization/collections/LocaleValidation/index.ts:58",
-    ))
-}
-
-// Not ported yet: localization/collections/LocaleValidation/index.ts:67
-//
-// (value, { data }) =>
-// !value ||
-// value === data.settings?.rows?.[0]?.confirmation ||
-// 'Array context does not match'
-pub fn array_text_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "localization/collections/LocaleValidation/index.ts:67",
-    ))
+pub fn json_text_validate(args: ValidateArgs) -> Validity {
+    if !args.value.is_truthy()
+        || args.value.is(args.data.prop("localizedJSON").prop("en"))
+            && args.data.prop("sharedJSON").prop("en").is("shared JSON")
+    {
+        Validity::Valid
+    } else {
+        Validity::from("JSON context does not match")
+    }
 }
 
 pub fn locale_validation() -> Collection {
@@ -81,7 +63,24 @@ pub fn locale_validation() -> Collection {
         .field(json("sharedJSON"))
         .field(json("localizedJSON").localized())
         .field(text("jsonText").localized().validate(json_text_validate))
-        .field(text("arrayText").localized().validate(array_text_validate))
+        .field(
+            text("arrayText")
+                .localized()
+                .validate(|args: ValidateArgs| {
+                    if !args.value.is_truthy()
+                        || args.value.is(args
+                            .data
+                            .prop("settings")
+                            .prop("rows")
+                            .prop(0)
+                            .prop("confirmation"))
+                    {
+                        Validity::Valid
+                    } else {
+                        Validity::from("Array context does not match")
+                    }
+                }),
+        )
         .field(
             tabs()
                 .tab(tab("settings").field(array("rows").field(text("confirmation").localized()))),
