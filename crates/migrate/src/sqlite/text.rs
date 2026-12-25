@@ -115,7 +115,24 @@ pub fn normal(sql: &str) -> String {
     {
         tokens = self::tokens(inside(group));
     }
-    joined(&tokens)
+    same_signs(&joined(&tokens))
+}
+
+fn same_signs(sql: &str) -> String {
+    let mut text = String::new();
+    let mut at = 0;
+    while let Some(letter) = sql[at..].chars().next() {
+        let rest = &sql[at..];
+        let (sign, length) = match letter {
+            '\'' => (&rest[..quoted_end(rest, 0)], quoted_end(rest, 0)),
+            _ if rest.starts_with("<>") => ("!=", 2),
+            _ if rest.starts_with("==") => ("=", 2),
+            _ => (&rest[..letter.len_utf8()], letter.len_utf8()),
+        };
+        text += sign;
+        at += length;
+    }
+    text
 }
 
 #[cfg(test)]
@@ -133,11 +150,17 @@ mod tests {
             ("FALSE", "false"),
             ("((`a`.`b` + 1.5))", "a . \"b\"+1.5"),
             ("not  null", "NOT NULL"),
+            ("a <> '<>' and (b == 1)", "a != '<>' AND (b = 1)"),
         ];
         for (one, other) in same {
             assert_eq!(normal(one), normal(other));
         }
-        for (one, other) in [("'A'", "'a'"), ("'a  b'", "'a b'"), ("(a)+(b)", "a+b")] {
+        for (one, other) in [
+            ("'A'", "'a'"),
+            ("'a  b'", "'a b'"),
+            ("'<>'", "'!='"),
+            ("(a)+(b)", "a+b"),
+        ] {
             assert_ne!(normal(one), normal(other));
         }
     }

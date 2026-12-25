@@ -9,4 +9,4 @@ pub use change::{Change, Rebuild, sql};
 pub use diff::changes;
 pub use push::{Plan, push};
 pub use read::read;
-pub use snapshot::Snapshot;
+pub use snapshot::{Column, Index, Snapshot, Table};
