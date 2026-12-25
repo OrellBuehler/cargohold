@@ -33,6 +33,7 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["http1", "server-graceful", "tokio"] }
 indexmap = { version = "2", features = ["serde"] }
+oxc = { version = "0.164", default-features = false, features = ["ast_visit", "semantic"] }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }
