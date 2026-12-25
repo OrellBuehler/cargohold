@@ -10,16 +10,16 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1140 of 1366 |
-| Others that are written by hand | 141 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1087 of 1233 |
+| Functions | 1147 of 1366 |
+| Others that are written by hand | 136 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1093 of 1233 |
 
 ## Left to do
 
 - 2 times: has an unknown form
 - 173 times: has no counterpart yet
 - 57 times: is not ported
-- 85 times: needs to be written by hand
+- 83 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -188,11 +188,11 @@ Written by `cargohold-port`, do not edit.
 
 ### fields/collections/radio/custom_jsx_label
 
-- `custom_jsx_label` needs to be written by hand because it uses `(`, `fields/collections/Radio/CustomJSXLabel.tsx:1`
+- `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Radio/CustomJSXLabel.tsx:1`
 
 ### fields/collections/select/custom_jsx_label
 
-- `custom_jsx_label` needs to be written by hand because it uses `(`, `fields/collections/Select/CustomJSXLabel.tsx:1`
+- `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Select/CustomJSXLabel.tsx:1`
 
 ### fields/collections/tabs
 
@@ -232,10 +232,6 @@ Written by `cargohold-port`, do not edit.
 ### hooks/collections/nested_after_change_hook
 
 - `lexical: editor (lexicalEditor)` has no counterpart yet, `hooks/collections/NestedAfterChangeHook/index.ts:41`
-
-### joins/collections/categories
-
-- `join_with_error_before_validate` needs to be written by hand because it throws `ValidationError`, `joins/collections/Categories.ts:207`
 
 ### joins/collections/operator_handler_joins
 
@@ -376,7 +372,6 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical/collections/text
 
-- `default_async_default_value` needs to be written by hand because it creates `new Promise((resolve) =>`, `lexical/collections/Text/index.ts:92`
 - `field_with_default_value_default_value` needs to be written by hand because it creates `new Promise((resolve) => setTimeout(() =…`, `lexical/collections/Text/index.ts:109`
 
 ### lexical/config
@@ -556,7 +551,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_nested_docs/collections/populate_full_title
 
-- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which calls `breadcrumbs.reduce`, `plugin-nested-docs/collections/populateFullTitle.ts:16`
+- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which counts the items of a list, `plugin-nested-docs/collections/populateFullTitle.ts:16`
 
 ### plugin_nested_docs/config
 

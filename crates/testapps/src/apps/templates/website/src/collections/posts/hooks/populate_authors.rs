@@ -8,7 +8,7 @@ pub async fn populate_authors(mut args: ReadHookArgs) -> Result<Option<Document>
     if args.doc.prop("authors").is_truthy() && args.doc.prop("authors").length().to_number() > 0.0 {
         let mut author_docs: Option<Value> = Some(json!([]));
         for author in args.doc.prop("authors").list().cloned().unwrap_or_default() {
-            if run_async(async {
+            let _ = run_async(async {
                 let author_doc = args
                     .req
                     .cms
@@ -48,9 +48,7 @@ pub async fn populate_authors(mut args: ReadHookArgs) -> Result<Option<Document>
                 }
                 Ok(())
             })
-            .await
-            .is_err()
-            {}
+            .await;
         }
     }
     Ok(Some(args.doc))
