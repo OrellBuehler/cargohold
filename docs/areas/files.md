@@ -12,8 +12,8 @@ Accepts, checks, resizes, stores and serves uploads.
 
 ## State
 
-- **There:** uploads by form, by the Local API and from a URL, for create, update, duplicate and delete, with one or many documents. File checks (real type against claimed type, SVG content, PDF, names, sizes and dimensions), free file names, storage on the local disk, and the removal of replaced files after the transaction ends. Files are served with access rules, range requests, versions and handlers. A URL must not reach internal addresses, also after a redirect or a name lookup. The panel can paste a URL.
-- **Missing:** image sizes, crop, focal point, formats and files built on request. There is no transformer yet, and without one Cargohold stores the original only, as Payload does. A crop is refused with 501. Files sent from the browser straight to the storage are refused with 501. Cloud storage is not there yet. Versions of upload collections are refused by [Versions and globals](versions-and-globals.md) until both sides are connected.
+- **There:** uploads by form, by the Local API and from a URL, for create, update, duplicate and delete, with one or many documents. File checks (real type against claimed type, SVG content, PDF, names, sizes and dimensions), free file names, storage on the local disk, and the removal of replaced files after the transaction ends. Files are served with access rules, range requests, versions and handlers. Restoring a version brings its files back. A URL must not reach internal addresses, also after a redirect or a name lookup. The panel can paste a URL.
+- **Missing:** image sizes, crop, focal point, formats and files built on request. There is no transformer yet, and without one Cargohold stores the original only, as Payload does. A crop is refused with 501. Files sent from the browser straight to the storage are refused with 501. Cloud storage is not there yet.
 - `crates/files/src/address.rs` decides which URLs may be fetched, `fetch.rs` fetches them. HTTPS checks certificates against Mozilla's list, which is built in.
 
 What it does differently from Payload:
