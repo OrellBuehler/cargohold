@@ -23,3 +23,7 @@ apps = ["a11y"]
 [[excluded]]
 reason = "Sends every document to Stripe"
 apps = ["plugin-stripe"]
+
+[[excluded]]
+reason = "A template of Payload and not a test app, so `loopback.sh` cannot start it"
+apps = ["templates/blank", "templates/ecommerce", "templates/website"]

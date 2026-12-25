@@ -78,6 +78,7 @@ export class Server {
         return
       }
     }
-    throw new Error(`${this.command[0]} did not start, see ${log}`)
+    const reason = (await Bun.file(log).text()).split('\n').find((line) => /error|invalid|not implemented/i.test(line))
+    throw new Error(`did not start, ${reason?.trim() ?? 'without an error'}, see ${log}`)
   }
 }

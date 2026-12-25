@@ -3,8 +3,6 @@ name: random
 on:
   schedule:
     - cron: '53 1 * * *'
-  pull_request:
-    paths: [.github/workflows/random.yml]
   workflow_dispatch:
     inputs:
       seed:
@@ -15,8 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: random-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: random
+  cancel-in-progress: false
 
 jobs:
   random:
