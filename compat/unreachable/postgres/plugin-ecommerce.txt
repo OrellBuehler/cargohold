@@ -1,0 +1,7 @@
+# expected 500 to be 200 // Object.is equality
+plugin-ecommerce/int.spec.ts > ecommerce > Stripe payment settlement > should settle sequential replay confirmation requests only once
+plugin-ecommerce/int.spec.ts > ecommerce > Stripe payment settlement > should settle simultaneous confirmation requests only once
+
+# it never calls Cargohold, so it says nothing about it
+plugin-ecommerce/int.spec.ts > ecommerce > should not inject authorship fields into ecommerce collections
+plugin-ecommerce/int.spec.ts > ecommerce > should only merge plugin translations for supportedLanguages

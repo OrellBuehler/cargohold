@@ -1,0 +1,40 @@
+# Cannot read properties of undefined (reading 'slug')
+collections-rest/int.spec.ts > collections-rest > Error Handler > should execute afterError hook on collection level and modify result
+
+# expected 201 to be 400 // Object.is equality
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should retain serialized validation details alongside their summary
+
+# expected 500 to be 400 // Object.is equality
+collections-rest/int.spec.ts > collections-rest > Error Handler > should execute afterError hook on root level and modify result/status
+
+# expected [ { id: 6, …(11) }, { id: 5, …(11) } ] to have a length of +0 but got 2
+collections-rest/bulk-delete-rollback.int.spec.ts > Collections REST - bulk delete rollback > should roll back when the batched deleteMany fails
+
+# expected undefined to be { headers: Headers {}, …(15) } // Object.is equality
+collections-rest/find-by-id-req.int.spec.ts > Collections REST - findByID request > should pass the incoming request to the database adapter
+
+# expected undefined to match object { limit: 1, pagination: false }
+collections-rest/find-one.int.spec.ts > Local API - findOne > should query the database with limit 1 and pagination disabled
+
+# expected { fieldErrors: [], …(1) } to deeply equal { fieldErrors: [ { …(2) } ], …(1) }
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should retain incomplete nested records without accepting malformed field metadata
+
+# expected { fieldErrors: [], …(1) } to deeply equal { fieldErrors: [], nonFieldErrors: [] }
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":[]}
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":null,"message":42}
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {}
+
+# expected { fieldErrors: [], …(1) } to deeply equal { fieldErrors: [], …(1) }
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should preserve document error metadata without treating an invalid field alias as a path
+
+# expected { fieldErrors: [], …(1) } to deeply equal { fieldErrors: [], …(2) }
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":{},"message":"Body message"}
+
+# expected { fieldErrors: [], …(1) } to deeply equal { …(2) }
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should normalize legacy field errors while preferring canonical paths
+
+# expected { fieldErrors: [], …(1) } to deeply equal { …(3) }
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should preserve mixed error metadata and repeated localized paths
+
+# it never calls Cargohold, so it says nothing about it
+collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response

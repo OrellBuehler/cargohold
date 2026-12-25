@@ -22,8 +22,9 @@ How to use the harness is in [compat/README.md](../../compat/README.md). Real Pa
 4. Done: the pass lists. A test in a list that fails stops the merge, and a list may only grow.
 5. Done: side by side. A suite runs on both, then every answer, stored row and table is compared.
 6. Done: back and forth. Payload and Cargohold take turns on one database.
-7. Next: the nightly run, with random-input tests and the full suites on all databases.
-8. Next: the command line tests, which start Payload's own CLI, and a check that fails when a new Payload beta changes the reference.
+7. Done: the full suites on the newest Payload beta every Monday, in `newest-payload.yml`. The run fails when a test of the reference is gone, new or fails. `bun compat/run.ts update` and `lock` then move the pin.
+8. Next: the full suites on Postgres, SQLite and MongoDB every night.
+9. Next: random-input tests every night, as soon as the crates have something to test.
 
 ## Done when
 

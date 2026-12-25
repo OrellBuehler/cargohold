@@ -1,8 +1,7 @@
 import type { Payload, SanitizedConfig } from 'payload'
 
-import { getPayload as getRealPayload } from 'payload'
+import { BasePayload, getPayload as getRealPayload } from 'payload'
 
-import { getLogger } from '../../packages/payload/src/utilities/logger.js'
 import { isRealTurn } from './mixed.ts'
 import { recordSchema } from './rows.ts'
 import { Server, setServer } from './server.ts'
@@ -79,72 +78,133 @@ const databaseMethods = [
   'upsert',
 ]
 
-const databases: Record<string, object> = {
-  postgres: { name: 'postgres', defaultIDType: 'number', packageName: '@payloadcms/db-postgres' },
-  sqlite: { name: 'sqlite', defaultIDType: 'number', packageName: '@payloadcms/db-sqlite' },
-  mongodb: { name: 'mongoose', defaultIDType: 'text', packageName: '@payloadcms/db-mongodb' },
-}
+const localParts = [
+  'blocks',
+  'collections',
+  'config',
+  'db',
+  'decrypt',
+  'destroy',
+  'email',
+  'encrypt',
+  'encryptionKeyring',
+  'getAPIURL',
+  'getAdminURL',
+  'globals',
+  'importMap',
+  'jobs',
+  'kv',
+  'logger',
+  'secret',
+  'types',
+  'versions',
+]
 
-const strict = <T extends object>(name: string, known: T): T =>
+const unavailableDatabaseParts = [
+  'connect',
+  'createDatabase',
+  'createExtensions',
+  'createMigration',
+  'dropDatabase',
+  'generateSchema',
+  'init',
+  'migrate',
+  'migrateDown',
+  'migrateFresh',
+  'migrateRefresh',
+  'migrateReset',
+  'migrateStatus',
+]
+
+const strict = <T extends object>(
+  name: string,
+  known: T,
+  isAvailable: (key: string) => boolean,
+): T =>
   new Proxy(known, {
     get(target, key, receiver) {
-      if (key in target || typeof key === 'symbol' || key === 'then' || key === 'toJSON') {
+      if (typeof key === 'symbol' || !(key in target) || isAvailable(key)) {
         return Reflect.get(target, key, receiver)
       }
       throw new Error(`${name}.${key} is not available when testing Cargohold`)
     },
   })
 
+const connectWithoutPush = async (payload: Payload) => {
+  const drop = process.env.PAYLOAD_DROP_DATABASE
+  process.env.PAYLOAD_DROP_DATABASE = 'false'
+  try {
+    Object.assign(payload.db, { push: false })
+    await payload.db.connect?.()
+  } finally {
+    process.env.PAYLOAD_DROP_DATABASE = drop
+  }
+}
+
+const instances = new Map<SanitizedConfig, Payload>()
+
 const getCargohold = async (
   { config: configOrPromise, configPath }: Options,
   environment: Record<string, string> = {},
 ): Promise<Payload> => {
+  const config = await configOrPromise
+  const running = instances.get(config)
+  if (running) {
+    return running
+  }
   if (!configPath) {
     throw new Error('getPayload without a config file is not available when testing Cargohold')
   }
 
-  const config = await configOrPromise
   const server = await Server.start(configPath, environment)
   setServer(config, server)
 
-  const remote = (target: 'db' | 'payload', methods: string[], prefix = '') =>
-    Object.fromEntries(
-      methods.map((method) => [
-        method,
-        (args?: unknown) => server.call(target, prefix + method, args),
-      ]),
-    )
+  const local = new BasePayload()
+  await local.init({ config, disableDBConnect: true, disableOnInit: true })
+  await connectWithoutPush(local as unknown as Payload)
+  if (process.env.CARGOHOLD_TARGET === 'cargohold') {
+    const init = () => {
+      throw new Error('Payload itself is not available when testing Cargohold')
+    }
+    Object.assign(config, { db: { ...config.db, init } })
+  }
 
-  return strict('payload', {
-    ...remote('payload', payloadMethods),
-    blocks: Object.fromEntries(config.blocks.map((block) => [block.slug, block])),
-    collections: Object.fromEntries(
-      config.collections.map((collection) => [
-        collection.slug,
-        {
-          config: collection,
-          customIDType: collection.flattenedFields.find((field) => field.name === 'id')?.type,
-        },
-      ]),
+  const remote =
+    (target: 'db' | 'payload', prefix = '') =>
+    (method: string) =>
+    (args?: unknown) =>
+      server.call(target, prefix + method, args)
+
+  const payload = Object.assign(withMethods(local, payloadMethods, remote('payload')), {
+    db: strict(
+      'payload.db',
+      withMethods(local.db, databaseMethods, remote('db')),
+      (key) => !unavailableDatabaseParts.includes(key),
     ),
-    config,
-    db: strict('payload.db', {
-      ...databases[process.env.PAYLOAD_DATABASE!],
-      ...remote('db', databaseMethods),
-    }),
-    destroy: () => server.stop(),
-    globals: { config: config.globals },
-    jobs: strict('payload.jobs', remote('payload', jobMethods, 'jobs.')),
-    kv: strict('payload.kv', {
+    destroy: async () => {
+      instances.delete(config)
+      await server.stop()
+      await local.destroy()
+    },
+    jobs: Object.fromEntries(jobMethods.map((name) => [name, remote('payload', 'jobs.')(name)])),
+    kv: {
       clear: () => server.call('payload', 'kv.clear', undefined),
       delete: (key: string) => server.call('payload', 'kv.delete', { key }),
       get: (key: string) => server.call('payload', 'kv.get', { key }),
       has: (key: string) => server.call('payload', 'kv.has', { key }),
       keys: () => server.call('payload', 'kv.keys', undefined),
       set: (key: string, value: unknown) => server.call('payload', 'kv.set', { key, value }),
-    }),
-    logger: getLogger('payload', config.logger),
-  }) as unknown as Payload
+    },
+  })
+
+  const standIn = strict(
+    'payload',
+    payload,
+    (key) => payloadMethods.includes(key) || localParts.includes(key),
+  ) as unknown as Payload
+  server.watch(standIn)
+  instances.set(config, standIn)
+  return standIn
 }
 
 const alternate = (real: any, cargohold: any) => {

@@ -1,0 +1,2 @@
+# it never calls Cargohold, so it says nothing about it
+query-presets/int.spec.ts > Query Presets > should not inject authorship fields into the internal query-presets collection

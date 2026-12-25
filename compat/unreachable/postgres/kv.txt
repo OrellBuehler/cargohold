@@ -1,0 +1,4 @@
+# it never calls Cargohold, so it says nothing about it
+kv/int.spec.ts > KV Adapters > inMemoryKVAdapter
+kv/int.spec.ts > KV Adapters > redisKVAdapter
+kv/int.spec.ts > KV Adapters > should not inject authorship fields into the internal KV collection

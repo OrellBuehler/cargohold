@@ -1,0 +1,10 @@
+# it never calls Cargohold, so it says nothing about it
+tags/int.spec.ts > Tags Helpers > createTagField > should add tag relationship field to collection
+tags/int.spec.ts > Tags Helpers > createTagField > should configure hasMany based on helper options
+tags/int.spec.ts > Tags Helpers > createTagsCollection > should add parent field to tags collection
+tags/int.spec.ts > Tags Helpers > createTagsCollection > should add virtual path fields
+tags/int.spec.ts > Tags Helpers > createTagsCollection > should create a collection with hierarchy enabled
+tags/int.spec.ts > Tags Helpers > createTagsCollection > should have parentFieldName in hierarchy config
+tags/int.spec.ts > Tags Helpers > render-tab searchParams precedence > should fall back to req.query when searchParams is undefined
+tags/int.spec.ts > Tags Helpers > render-tab searchParams precedence > should forward the provided searchParams to the rendered tab
+tags/int.spec.ts > Tags Helpers > render-tab searchParams precedence > should use an explicitly empty searchParams object instead of falling back to req.query

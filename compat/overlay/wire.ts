@@ -1,6 +1,4 @@
-import * as errors from 'payload'
-
-export const toWire = (value: unknown, path = 'args'): unknown => {
+export const toWire = (value: unknown, path = 'args', leaveOutFunctions = false): unknown => {
   if (value === undefined) {
     return { $undefined: true }
   }
@@ -8,10 +6,7 @@ export const toWire = (value: unknown, path = 'args'): unknown => {
     return value
   }
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) {
-      throw new Error(`${path} is ${value}, which cannot be sent to Cargohold`)
-    }
-    return value
+    return Number.isFinite(value) ? value : { $number: String(value) }
   }
   if (value instanceof Date) {
     return { $date: value.toISOString() }
@@ -23,13 +18,15 @@ export const toWire = (value: unknown, path = 'args'): unknown => {
     return Object.fromEntries(value)
   }
   if (Array.isArray(value)) {
-    return value.map((item, index) => toWire(item, `${path}[${index}]`))
+    return value.map((item, index) => toWire(item, `${path}[${index}]`, leaveOutFunctions))
   }
   if (typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([, item]) => item !== undefined)
-        .map(([key, item]) => [key, toWire(item, `${path}.${key}`)]),
+        .filter(
+          ([, item]) => item !== undefined && !(leaveOutFunctions && typeof item === 'function'),
+        )
+        .map(([key, item]) => [key, toWire(item, `${path}.${key}`, leaveOutFunctions)]),
     )
   }
   throw new Error(`${path} is a ${typeof value}, which cannot be sent to Cargohold`)
@@ -44,6 +41,9 @@ export const fromWire = (value: any): any => {
   }
   if ('$undefined' in value) {
     return undefined
+  }
+  if ('$number' in value) {
+    return Number(value.$number)
   }
   if ('$date' in value) {
     return new Date(value.$date)
@@ -74,24 +74,4 @@ export const argsToWire = async (args: any) => {
     requestKeys.filter((key) => req[key] !== undefined).map((key) => [key, req[key]]),
   )
   return toWire({ ...rest, req: { ...wireReq, ...(transactionID ? { transactionID } : {}) } })
-}
-
-export const errorFromWire = (wire: any): Error => {
-  const known = (errors as any)[wire.name]
-  const prototype =
-    typeof known === 'function' && known.prototype instanceof Error
-      ? known.prototype
-      : wire.status
-        ? errors.APIError.prototype
-        : Error.prototype
-  const error = Object.create(prototype)
-  const { name, message, data, isPublic, status } = wire
-  Object.defineProperty(error, 'message', { configurable: true, value: message, writable: true })
-  Object.defineProperty(error, 'stack', {
-    configurable: true,
-    value: `${name}: ${message}\n    in Cargohold`,
-    writable: true,
-  })
-  Object.assign(error, { name, ...(status ? { data: fromWire(data), isPublic, status } : {}) })
-  return error
 }

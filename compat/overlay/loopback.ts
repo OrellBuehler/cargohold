@@ -46,9 +46,9 @@ process.env.PAYLOAD_DISABLE_ADMIN = 'true'
 process.env.PAYLOAD_DROP_DATABASE ??= 'true'
 process.chdir(testDir)
 
-const { getPayload } = await import('payload')
+const { createPayloadRequest, getPayload } = await import('payload')
 const { createTestRequestHandler } = await import('../__helpers/shared/createTestRequestHandler.ts')
-const { resetAndSeed } = await import('../__helpers/shared/clearAndSeed/resetAndSeed.ts')
+const { empty } = await import('./empty.ts')
 const config: SanitizedConfig = await (await import(pathToFileURL(configPath).href)).default
 const payload: any = await getPayload({ config, cron: true })
 const handle = createTestRequestHandler({ config })
@@ -68,24 +68,46 @@ const call = async ({ args, method, target }: any) => {
   if (real?.req?.headers) {
     real.req.headers = new Headers(real.req.headers)
   }
+  if (owner === 'jobs' && real?.req) {
+    real.req = await createPayloadRequest({ ...real.req, payload, req: real.req })
+  }
   if (owner === 'kv') {
     return base[name](...(real ? [real.key, real.value] : []))
   }
   return base[name](real)
 }
 
+const change = (values: Record<string, unknown>) => {
+  for (const [name, value] of Object.entries(values)) {
+    const keys = name.split('.')
+    const last = keys.pop()!
+    for (const owner of keys[0] === 'db' ? [payload, config] : [config]) {
+      const part = keys.reduce((parent: any, key) => parent[key], owner)
+      if (value === undefined) {
+        delete part[last]
+      } else {
+        part[last] = value
+      }
+    }
+  }
+}
+
 const answer = async (request: Request): Promise<Response> => {
   const { pathname } = new URL(request.url)
   if (pathname === '/__test/call') {
     try {
-      const result = toWire(await call(await request.json()))
+      const result = toWire(await call(await request.json()), 'result', true)
       return Response.json({ ok: true, result })
     } catch (error) {
       return Response.json({ error: errorToWire(error), ok: false })
     }
   }
+  if (pathname === '/__test/config' && request.method === 'POST') {
+    change(fromWire(await request.json()))
+    return new Response(null, { status: 204 })
+  }
   if (pathname === '/__test/reset') {
-    await resetAndSeed({ alwaysSeed: true, payload, suite: app })
+    await empty(payload, app)
     return new Response(null, { status: 204 })
   }
   const slug = pathname.slice(config.routes.api.length + 1).split('/')
@@ -114,12 +136,16 @@ const server = http.createServer(async (incoming, outgoing) => {
     const response = await answer(request)
     const plain = Object.fromEntries(response.headers)
     delete plain['set-cookie']
+    const body = Buffer.from(await response.arrayBuffer())
+    if (request.method !== 'HEAD' && body.length) {
+      plain['content-length'] = String(body.length)
+    }
     const cookies = response.headers.getSetCookie()
     outgoing.writeHead(response.status, response.statusText, {
       ...plain,
       ...(cookies.length ? { 'set-cookie': cookies } : {}),
     })
-    outgoing.end(Buffer.from(await response.arrayBuffer()))
+    outgoing.end(body)
   } catch (error) {
     console.error(error)
     outgoing.writeHead(500).end(String(error))

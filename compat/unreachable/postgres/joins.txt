@@ -1,0 +1,19 @@
+# .toHaveProperty() expects to receive a valid object, but got undefined
+joins/int.spec.ts > Joins Field > should only pass configured join paths to the database adapter
+
+# expected [ 6, 5 ] to deeply equal [ 5 ]
+joins/whereMutation.int.spec.ts > Join field where immutability > should preserve nested configured where across reads with different relationship access
+
+# expected [] to deeply equal [ { …(2) } ]
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve readable targets when access-join-articles denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve readable targets when access-join-notes denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should scope each target access constraint before counting and pagination
+
+# expected { docs: [], hasNextPage: false, …(1) } to match object { docs: [ { …(2) } ], totalDocs: 1 }
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should intersect read access on the join field with the parent restriction
+
+# expected { docs: [], hasNextPage: false, …(1) } to match object { docs: [ { …(2) } ], …(2) }
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should keep pagination metadata unchanged when unreadable documents are added
+
+# it never calls Cargohold, so it says nothing about it
+joins/int.spec.ts > Joins Field > `where` filters > should filter joins using where from field config

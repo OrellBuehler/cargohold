@@ -6,13 +6,16 @@ on:
       database:
         required: true
         type: string
+      newest:
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   harness:
-    if: inputs.database == 'postgres'
+    if: inputs.database == 'postgres' && !inputs.newest
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -46,6 +49,7 @@ jobs:
       - uses: ./.github/actions/payload
         with:
           database: ${{ inputs.database }}
+          newest: ${{ inputs.newest }}
       - name: run Payload's suites against real Payload
         run: bun compat/run.ts reference --database "$DATABASE" --part "$PART/4" --jobs 2 --retry 2
         env:

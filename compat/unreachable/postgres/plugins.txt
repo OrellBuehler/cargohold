@@ -1,0 +1,6 @@
+# it never calls Cargohold, so it says nothing about it
+plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should allow a plugin to mutate another plugin options via slug
+plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should allow plugins to find each other by slug
+plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should execute plugins sorted by order regardless of array position
+plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should expose typed options on plugins found by slug
+plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should let a plugin replace the options of a plugin registered without options
