@@ -3,7 +3,9 @@ use cargohold::{
     ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, Result, Step, SyncFunction,
     Task, TaskArgs, TypescriptConfig, Workflow, WorkflowArgs, checkbox, document,
     js::{Assign, Js, Prop},
-    number, relationship, rich_text, steps, text,
+    number, relationship, rich_text,
+    richtext::lexical,
+    steps, text,
 };
 
 use crate::apps::queues::{
@@ -64,7 +66,6 @@ pub async fn update_post_json_workflow_handler(args: WorkflowArgs) -> Result<()>
     steps([first, second]).call(args).await
 }
 
-// Not ported yet: editor (lexicalEditor), queues/config.crashWorker.ts:15
 // Not ported yet: db (sqliteAdapter), queues/config.crashWorker.ts:17
 pub fn config(config: Config) -> Config {
     config
@@ -76,6 +77,7 @@ pub fn config(config: Config) -> Config {
         }))
         .collection(posts())
         .collection(simple())
+        .editor(lexical())
         .jobs(
             Jobs::new()
                 .auto_run(AutoRun::Crons(vec![

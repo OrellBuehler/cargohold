@@ -14,7 +14,7 @@ Signs users in with their existing passwords and decides what they may do.
 
 - **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, the current user, reading the user from a token, a cookie, an API key or an own strategy, forgot and reset password, unlock, verify by email, showing an API key, moving API keys to a new secret, base access, permissions, and encryption that reads Payload's values in both directions.
 - **Payload's integration tests:** 265 of 313 pass and are in `compat/pass/login-and-access.txt`. The other 48 cannot run through the stand-in, and that file gives the reason for each.
-- **Payload's browser tests:** 125 of 135 pass with `bun packages/panel/e2e.ts --server cargohold auth auth-api-key auth-basic auth-session access-control`. Five wait for the [rich text](rich-text.md) editor in the panel: the three under "rich text" in `access-control` and two under "create first user" in `auth`. The other five cannot pass, see [below](#browser-tests-that-cannot-pass).
+- **Payload's browser tests:** 130 of 135 pass with `bun packages/panel/e2e.ts --server cargohold auth auth-api-key auth-basic auth-session access-control`. The other five cannot pass, see [below](#browser-tests-that-cannot-pass).
 - **Tokens and sessions** of Payload work in Cargohold and the other way round. `bun compat/run.ts mixed auth` lets both take turns on one database.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
 
@@ -37,6 +37,8 @@ What differs from Payload:
 - Only tokens signed with HS256 are accepted, the only kind that Payload creates.
 - A login, logout or refresh writes only the sessions of the user, and a password reset only the fields it changes. Payload writes the whole user back, which can undo a change made at the same time.
 - Forgot password with only a username, in a collection without usernames, answers "Missing email." Payload drops the filter and mails any one user.
+- The first user's login cookie holds the token when `removeTokenFromResponses` is set. Payload sends an empty cookie.
+- The user in a login answer has each value once. Payload adds the claim names of `saveToJWT` to the groups that hold such fields.
 
 ### Tests that cannot pass as they are
 

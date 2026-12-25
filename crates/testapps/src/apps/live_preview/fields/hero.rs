@@ -1,10 +1,11 @@
 use cargohold::{
     ConditionArgs, Field, FieldAdmin, group,
     js::{Js, Prop},
-    rich_text, select, upload,
+    rich_text,
+    richtext::lexical,
+    select, upload,
 };
 
-// Not ported yet: rich_text: editor (lexicalEditor), live-preview/fields/hero.ts:35
 pub fn hero() -> Field {
     group("hero")
         .without_label()
@@ -21,7 +22,7 @@ pub fn hero() -> Field {
             .required()
             .default_value("lowImpact"),
         )
-        .field(rich_text("richText").label("Rich Text"))
+        .field(rich_text("richText").label("Rich Text").editor(lexical()))
         .field(
             upload("media", "media").required().admin(
                 FieldAdmin::new().condition(|args: ConditionArgs| {

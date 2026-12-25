@@ -1,0 +1,13 @@
+{
+  "@/Footer/RowLabel#RowLabel": "../../../../../../compat/.payload/templates/website/src/Footer/RowLabel.tsx#RowLabel",
+  "@/Header/RowLabel#RowLabel": "../../../../../../compat/.payload/templates/website/src/Header/RowLabel.tsx#RowLabel",
+  "@/components/BeforeLogin#default": "../../../../../../compat/.payload/templates/website/src/components/BeforeLogin/index.tsx#default",
+  "@/components/GettingStarted#default": "../../../../../../compat/.payload/templates/website/src/components/GettingStarted/index.tsx#default",
+  "@payloadcms/plugin-search/client#LinkToDoc": "@payloadcms/plugin-search/client#LinkToDoc",
+  "@payloadcms/plugin-search/client#ReindexButton": "@payloadcms/plugin-search/client#ReindexButton",
+  "@payloadcms/plugin-seo/client#MetaDescriptionComponent": "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
+  "@payloadcms/plugin-seo/client#MetaImageComponent": "@payloadcms/plugin-seo/client#MetaImageComponent",
+  "@payloadcms/plugin-seo/client#MetaTitleComponent": "@payloadcms/plugin-seo/client#MetaTitleComponent",
+  "@payloadcms/plugin-seo/client#OverviewComponent": "@payloadcms/plugin-seo/client#OverviewComponent",
+  "@payloadcms/plugin-seo/client#PreviewComponent": "@payloadcms/plugin-seo/client#PreviewComponent"
+}

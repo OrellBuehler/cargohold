@@ -8,13 +8,20 @@ from pathlib import Path
 
 DATA, BINARY = Path(sys.argv[1]), sys.argv[2]
 KNOWN = {
-    "editor": "rich text comes with its own area",
     "email": "email adapters come with Jobs and services",
     "plugins": "official plugins come with their own area",
     "storage": "storage adapters come with Files",
     "transformers": "upload transformers come with Files",
+    "mutations": "a function in the source, ported by hand",
+    "queries": "a function in the source, ported by hand",
     "supportedTimezones": "a function in the source, ported by hand",
+    "useCaseInsensitiveComparison": "a function in the source, ported by hand",
+    "typeDefinitions": "a function in the source, ported by hand",
     "autoLogin": "the defaults of the test suites are applied when the app starts",
+    "admin.collections[6].admin.components.views.edit.api.tab.condition": "a condition with one answer is that answer",
+    "admin.globals[2].admin.components.views.edit.api.tab.condition": "a condition with one answer is that answer",
+    "hierarchy.collections[7].admin.components.Icon.clientProps": "server props are not sent, written as client props",
+    "hierarchy.collections[7].admin.components.Icon.serverProps": "server props are not sent, written as client props",
     "v4.collections[39].fields[18].name": "a `tabs` field has no name, Payload ignores it",
 }
 

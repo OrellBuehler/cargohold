@@ -20,6 +20,7 @@ async-trait.workspace = true
 cargohold-app.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
+cargohold-files.workspace = true
 cargohold-local-api.workspace = true
 getrandom.workspace = true
 indexmap.workspace = true

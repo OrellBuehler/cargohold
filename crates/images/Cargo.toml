@@ -1,6 +1,6 @@
 [package]
 name = "cargohold-images"
-description = "Image resizing and conversion"
+description = "Image sizes, crop and formats"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,3 +10,24 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+bytes.workspace = true
+cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
+cargohold-files.workspace = true
+color_quant.workspace = true
+fast_image_resize.workspace = true
+gamut-avif.workspace = true
+gamut-core.workspace = true
+gamut-webp.workspace = true
+http.workspace = true
+image.workspace = true
+indexmap.workspace = true
+jpeg-encoder.workspace = true
+moxcms.workspace = true
+png.workspace = true
+serde_json.workspace = true
+tiff.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+url.workspace = true

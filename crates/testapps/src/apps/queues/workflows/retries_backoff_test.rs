@@ -38,54 +38,57 @@ pub async fn retries_backoff_test_handler(args: WorkflowArgs) -> Result<()> {
                 delay: Some(300),
                 kind: BackoffKind::Exponential,
             })),
-            task: TaskReference::Inline(Function::new(move |args: TaskArgs| {
-                let mut job = job.clone();
-                run_async(async move {
-                    let total_tried = job
-                        .prop("taskStatus")
-                        .prop("inline")
-                        .prop("1")
-                        .prop("totalTried")
-                        .truthy_or(0);
-                    let source = args
-                        .req
-                        .cms
-                        .create(
-                            Create::new("simple", document! { "title": "should not exist" })
-                                .req(&args.req)
-                                .override_access(true),
-                        )
-                        .await?;
-                    if !job.prop("input").prop("timeTried").is_truthy() {
-                        job.assign_at(&["input", "timeTried"], json!({}));
-                    }
-                    job.assign_at(&["input", "timeTried", &total_tried.to_text()], now_iso());
-                    let updated = args
-                        .req
-                        .cms
-                        .update_by_id(
-                            UpdateById::new(
-                                "payload-jobs",
-                                job.prop("id").to_id(),
-                                Document::new().with("input", job.prop("input")),
-                            )
-                            .override_access(true),
-                        )
-                        .await?;
-                    job.assign("input", updated.prop("input"));
-                    if total_tried.to_number() < 4.0 {
-                        args.req
+            task: TaskReference::Inline(Function::new({
+                let job = job.clone();
+                move |args: TaskArgs| {
+                    let mut job = job.clone();
+                    run_async(async move {
+                        let total_tried = job
+                            .prop("taskStatus")
+                            .prop("inline")
+                            .prop("1")
+                            .prop("totalTried")
+                            .truthy_or(0);
+                        let source = args
+                            .req
                             .cms
-                            .delete_by_id(
-                                DeleteById::new("simple", source.prop("id").to_id())
+                            .create(
+                                Create::new("simple", document! { "title": "should not exist" })
                                     .req(&args.req)
                                     .override_access(true),
                             )
                             .await?;
-                        return Err(Error::internal("Failed on purpose").with_name("Error"));
-                    }
-                    Ok(Document::new())
-                })
+                        if !job.prop("input").prop("timeTried").is_truthy() {
+                            job.assign_at(&["input", "timeTried"], json!({}));
+                        }
+                        job.assign_at(&["input", "timeTried", &total_tried.to_text()], now_iso());
+                        let updated = args
+                            .req
+                            .cms
+                            .update_by_id(
+                                UpdateById::new(
+                                    "payload-jobs",
+                                    job.prop("id").to_id(),
+                                    Document::new().with("input", job.prop("input")),
+                                )
+                                .override_access(true),
+                            )
+                            .await?;
+                        job.assign("input", updated.prop("input"));
+                        if total_tried.to_number() < 4.0 {
+                            args.req
+                                .cms
+                                .delete_by_id(
+                                    DeleteById::new("simple", source.prop("id").to_id())
+                                        .req(&args.req)
+                                        .override_access(true),
+                                )
+                                .await?;
+                            return Err(Error::internal("Failed on purpose").with_name("Error"));
+                        }
+                        Ok(Document::new())
+                    })
+                }
             })),
         })
         .await?;

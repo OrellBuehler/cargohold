@@ -1,5 +1,7 @@
 use cargohold::{
-    Block, Collection, Select, array, blocks, document, group, relationship, rich_text, text,
+    Block, Collection, Select, array, blocks, document, group, relationship, rich_text,
+    richtext::{lexical, link_feature},
+    text,
 };
 
 pub fn pages() -> Collection {
@@ -19,7 +21,6 @@ pub fn pages() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: rich_text_lexical: editor (lexicalEditor), select/collections/Pages/index.ts:76
 fn introduction() -> Block {
     Block::new("introduction")
         .field(text("title").required())
@@ -31,7 +32,13 @@ fn introduction() -> Block {
                 .field(relationship("docHasManyPoly", ["pages"]).has_many(true))
                 .field(text("label").required()),
         )
-        .field(rich_text("richTextLexical"))
+        .field(
+            rich_text("richTextLexical").editor(lexical().features_with(|args| {
+                let mut features = args.default_features;
+                features.push(link_feature().enabled_collections(["pages"]).into());
+                features
+            })),
+        )
 }
 
 fn some() -> Block {

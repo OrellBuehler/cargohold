@@ -1,14 +1,13 @@
-use std::path::Path;
-
 use cargohold_app::{check_input, input_schema};
 use cargohold_contracts::{
     Cms, CommandArgs, CommandOutput, Count, CountGlobalVersions, CountVersions, Create, Delete,
-    DeleteById, Document, DocumentExt, Duplicate, EntityConfig, Error, File, Find, FindById,
-    FindDistinct, FindGlobal, FindGlobalVersionById, FindGlobalVersions, FindVersionById,
+    DeleteById, Document, DocumentExt, Duplicate, EntityConfig, Error, FieldKind, File, Find,
+    FindById, FindDistinct, FindGlobal, FindGlobalVersionById, FindGlobalVersions, FindVersionById,
     FindVersions, FlattenedField, Hidden, IdType, Req, RequestOptions, RestoreGlobalVersion,
     RestoreVersion, Result, SchemaPurpose, Update, UpdateById, UpdateGlobal, Value, Virtual,
     js_number, json,
 };
+use cargohold_files::{file_at, file_from_url};
 use cargohold_local_api::LocalApi;
 
 use cargohold_fields::js::{is_number, to_number};
@@ -155,21 +154,19 @@ fn points(value: Value) -> Value {
     }
 }
 
-fn read_file(input: Option<&Value>) -> Result<Option<File>> {
-    let path = match input {
+async fn read_file(input: &Input, file: Option<&Value>) -> Result<Option<File>> {
+    let file = match file {
         None | Some(Value::Null) => return Ok(None),
-        Some(Value::String(path)) => path,
-        Some(_) => return Err(Error::not_implemented("downloading a file from a URL")),
+        Some(Value::String(path)) => file_at(path)
+            .await
+            .map_err(|error| Error::internal(format!("{}, open '{path}'", error.message)))?,
+        Some(file) => {
+            let url = file["url"].as_str().unwrap_or_default();
+            let name = file["name"].as_str();
+            file_from_url(&input.req, &input.slug, url, name, false).await?
+        }
     };
-    let data =
-        std::fs::read(path).map_err(|error| Error::internal(format!("{error}, open '{path}'")))?;
-    let name = Path::new(path).file_name().unwrap_or_default();
-    Ok(Some(File {
-        size: data.len() as u64,
-        data: data.into(),
-        name: name.to_string_lossy().into_owned(),
-        ..File::default()
-    }))
+    Ok(Some(file))
 }
 
 fn only_id(document: &Document) -> Value {
@@ -199,7 +196,7 @@ async fn create(input: &Input) -> Result<CommandOutput> {
     for (index, document) in documents.into_iter().flatten().enumerate() {
         let create = async {
             let data = input.data(&document["data"], is_partial)?;
-            let file = read_file(document.get("file"))?;
+            let file = read_file(input, document.get("file")).await?;
             let args = [("data", data.into()), ("select", input.returned())];
             let mut args: Create = serde_json::from_value(input.operation(args))?;
             args.file = file;
@@ -234,7 +231,7 @@ async fn create(input: &Input) -> Result<CommandOutput> {
 async fn update(input: &Input) -> Result<CommandOutput> {
     let is_returning = input.flag("returning");
     let data = input.data(input.args.get("data").unwrap_or(&Value::Null), true)?;
-    let file = read_file(input.args.get("file"))?;
+    let file = read_file(input, input.args.get("file")).await?;
     let args = input.operation([("data", data.into()), ("select", input.returned())]);
     if input.id().is_some() {
         let mut args: UpdateById = serde_json::from_value(args)?;
@@ -280,6 +277,7 @@ async fn update_global(input: &Input) -> Result<Value> {
 }
 
 const INSTRUCTIONS: &str = "payload-llm-instructions";
+const ADDED: &str = "additionalInstructions";
 
 async fn instructions(input: &Input, entity: &EntityConfig) -> Result<String> {
     let (kind, configured, is_hidden) = match entity {
@@ -296,24 +294,28 @@ async fn instructions(input: &Input, entity: &EntityConfig) -> Result<String> {
     };
     let configured = configured.clone().unwrap_or_default();
     let is_own = kind == "collection" && input.slug == INSTRUCTIONS;
-    if is_hidden || is_own || input.cms.config.collection(INSTRUCTIONS).is_none() {
+    let collection = input.cms.config.collection(INSTRUCTIONS);
+    let Some(collection) = collection.filter(|_| !is_hidden && !is_own) else {
         return Ok(configured);
-    }
+    };
     let args = FindById::new(INSTRUCTIONS, format!("{kind}-{}", input.slug))
         .depth(0)
         .disable_errors(true)
         .override_access(true);
     let saved = input.cms.find_by_id(args).await?;
-    let added = match saved
-        .as_ref()
-        .and_then(|saved| saved.get("additionalInstructions"))
-    {
-        None | Some(Value::Null) => "",
-        Some(Value::String(text)) => text,
-        Some(_) => return Err(Error::not_implemented("rich text as instructions")),
+    let is_added = |field: &&FlattenedField| field.name.as_deref() == Some(ADDED);
+    let field = collection.flattened_fields.iter().find(is_added);
+    let editor = field.and_then(|field| match &field.kind {
+        FieldKind::RichText(kind) => kind.editor.as_ref(),
+        _ => None,
+    });
+    let added = match (saved.as_ref().and_then(|saved| saved.get(ADDED)), editor) {
+        (Some(Value::String(text)), _) => text.clone(),
+        (Some(value), Some(editor)) if !value.is_null() => editor.write_markdown(value)?,
+        _ => String::new(),
     };
-    let parts = [configured.as_str(), added];
-    let parts: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    let mut parts = vec![configured, added];
+    parts.retain(|part| !part.is_empty());
     Ok(parts.join("\n\n"))
 }
 

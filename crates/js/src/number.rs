@@ -1,0 +1,129 @@
+use cargohold_contracts::js_number_to_string;
+
+use crate::{Js, view::is_space};
+
+pub fn parse_float(text: impl Js) -> f64 {
+    let text = text.to_text();
+    let text = text.trim_start_matches(is_space);
+    let sign = usize::from(text.starts_with(['+', '-']));
+    if text[sign..].starts_with("Infinity") {
+        return text[..sign + "Infinity".len()].parse().unwrap_or(f64::NAN);
+    }
+    let digits = |from: usize| {
+        let rest = text[from..].trim_start_matches(|digit: char| digit.is_ascii_digit());
+        text.len() - rest.len()
+    };
+    let mut end = digits(sign);
+    if text[end..].starts_with('.') {
+        end = digits(end + 1);
+    }
+    if text[end..].starts_with(['e', 'E']) {
+        let sign = usize::from(text[end + 1..].starts_with(['+', '-']));
+        let exponent = digits(end + 1 + sign);
+        if exponent > end + 1 + sign {
+            end = exponent;
+        }
+    }
+    text[..end].parse().unwrap_or(f64::NAN)
+}
+
+pub fn parse_int(text: impl Js, radix: u32) -> f64 {
+    let text = text.to_text();
+    let text = text.trim_start_matches(is_space);
+    let (sign, text) = match text.strip_prefix('-') {
+        Some(rest) => (-1.0, rest),
+        None => (1.0, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let is_hexadecimal = text.starts_with("0x") || text.starts_with("0X");
+    let (radix, text) = match radix {
+        0 | 16 if is_hexadecimal => (16, &text[2..]),
+        0 => (10, text),
+        2..=36 => (radix, text),
+        _ => return f64::NAN,
+    };
+    let end = text
+        .find(|digit: char| !digit.is_digit(radix))
+        .unwrap_or(text.len());
+    match (end, radix) {
+        (0, _) => f64::NAN,
+        (_, 10) => sign * text[..end].parse().unwrap_or(f64::NAN),
+        _ => {
+            let digits = text[..end]
+                .chars()
+                .filter_map(|digit| digit.to_digit(radix));
+            sign * digits.fold(0.0, |total, digit| {
+                total * f64::from(radix) + f64::from(digit)
+            })
+        }
+    }
+}
+
+pub fn random() -> f64 {
+    let bits = u64::from_le_bytes(random_bytes());
+    (bits >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+pub fn random_uuid() -> String {
+    let mut bits = u128::from_be_bytes(random_bytes());
+    bits = bits & !(0xf << 76) | (0x4 << 76);
+    bits = bits & !(0b11 << 62) | (0b10 << 62);
+    let text = format!("{bits:032x}");
+    let parts = [
+        &text[..8],
+        &text[8..12],
+        &text[12..16],
+        &text[16..20],
+        &text[20..],
+    ];
+    parts.join("-")
+}
+
+fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut bytes = [0; N];
+    getrandom::fill(&mut bytes).expect("the system has random numbers");
+    bytes
+}
+
+pub fn largest<const N: usize>(numbers: [f64; N]) -> f64 {
+    let is_unclear = numbers.iter().any(|number| number.is_nan());
+    match is_unclear {
+        true => f64::NAN,
+        false => numbers.into_iter().fold(f64::NEG_INFINITY, f64::max),
+    }
+}
+
+pub fn smallest<const N: usize>(numbers: [f64; N]) -> f64 {
+    let is_unclear = numbers.iter().any(|number| number.is_nan());
+    match is_unclear {
+        true => f64::NAN,
+        false => numbers.into_iter().fold(f64::INFINITY, f64::min),
+    }
+}
+
+pub fn to_fixed(number: f64, digits: usize) -> String {
+    if !number.is_finite() || number.abs() >= 1e21 {
+        return js_number_to_string(number);
+    }
+    let exact = format!("{:.1074}", number.abs());
+    let point = exact.find('.').unwrap_or(exact.len());
+    let end = match digits {
+        0 => point,
+        digits => point + 1 + digits,
+    };
+    let mut text = exact.as_bytes()[..end].to_vec();
+    if exact[end..].trim_start_matches('.').as_bytes().first() >= Some(&b'5') {
+        let mut has_carry = true;
+        for digit in text.iter_mut().rev().filter(|digit| **digit != b'.') {
+            has_carry = *digit == b'9';
+            *digit = if has_carry { b'0' } else { *digit + 1 };
+            if !has_carry {
+                break;
+            }
+        }
+        if has_carry {
+            text.insert(0, b'1');
+        }
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    format!("{sign}{}", String::from_utf8_lossy(&text))
+}

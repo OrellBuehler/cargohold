@@ -1,7 +1,7 @@
 use cargohold::{
-    Block, Collection, Config, Cors, Endpoint, Error, Global, Labels, Origins, Req, Response,
-    Result, TypescriptConfig, UrlArgs, blocks, document,
-    js::{Js, Prop},
+    Block, Collection, Config, Cors, Document, Endpoint, Error, Global, Labels, Origins, Req,
+    Response, Result, TypescriptConfig, UrlArgs, blocks, document,
+    js::{Assign, Js, Prop, Query},
     json, json_response, text,
 };
 use http::StatusCode;
@@ -67,14 +67,14 @@ fn my_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: config/config.ts:107
-//
-// (req) => {
-//   const sp = new URL(req.url).searchParams
-//   return Response.json({ message: `Hi ${sp.get('name')}!` })
-// }
-fn get_greet_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("config/config.ts:107"))
+fn get_greet_handler(req: Req) -> Result<Response> {
+    json_response(
+        StatusCode::OK,
+        &Document::new().with(
+            "message",
+            format!("Hi {}!", req.uri.query_param("name").to_text()),
+        ),
+    )
 }
 
 // Not ported yet: cli, config/config.ts:16

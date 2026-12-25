@@ -7,12 +7,19 @@ use cargohold::{
     Field, FieldAdmin, FieldComponents, FieldHookArgs, FilterOptions, FilterOptionsArgs, Function,
     LivePreview, Position, PreviewUrl, Select, UrlArgs, Value, array, date, document, field,
     js::{Assign, Js, Prop, encode_uri_component, search_params},
-    json, now_iso, relationship, rich_text, slug, tab, tabs, text, textarea, ui, unnamed_tab,
-    upload,
+    json, now_iso, relationship, rich_text,
+    richtext::{
+        blocks_feature, fixed_toolbar_feature, heading_feature, horizontal_rule_feature,
+        inline_toolbar_feature, lexical,
+    },
+    slug, tab, tabs, text, textarea, ui, unnamed_tab, upload,
 };
 
 use crate::apps::templates::website::src::{
     access::{authenticated, authenticated_or_published},
+    blocks::{
+        banner::config, code::config as code_config, media_block::config as media_block_config,
+    },
     collections::posts::hooks::{populate_authors, revalidate_post},
 };
 
@@ -89,7 +96,6 @@ fn meta() -> Field {
         .into()
 }
 
-// Not ported yet: content: editor (lexicalEditor), src/collections/Posts/index.ts:90
 pub fn posts() -> Collection {
     Collection::new("posts")
         .create_access(authenticated::authenticated)
@@ -127,7 +133,28 @@ pub fn posts() -> Collection {
                 .tab(
                     unnamed_tab("Content")
                         .field(upload("heroImage", "media"))
-                        .field(rich_text("content").without_label().required()),
+                        .field(
+                            rich_text("content")
+                                .editor(lexical().features_with(|args| {
+                                    let mut features = args.root_features;
+                                    features.extend([
+                                        heading_feature()
+                                            .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
+                                            .into(),
+                                        blocks_feature()
+                                            .block(config::banner())
+                                            .block(code_config::code_block())
+                                            .block(media_block_config::media_block())
+                                            .into(),
+                                        fixed_toolbar_feature().into(),
+                                        inline_toolbar_feature(),
+                                        horizontal_rule_feature(),
+                                    ]);
+                                    features
+                                }))
+                                .without_label()
+                                .required(),
+                        ),
                 )
                 .tab(
                     unnamed_tab("Meta")

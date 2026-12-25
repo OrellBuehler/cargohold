@@ -53,7 +53,7 @@ They look at lists that hooks fill inside Payload's own process, replace a funct
 | `validate`, order of the hooks | `hooks_run_as_validation` in `validate.rs` |
 | `validate`, defaults before required fields | `invalid_data_gives_errors_and_saves_nothing` in `validate.rs` |
 | `validate`, no second run of `beforeChange` and `afterRead` on publish | `publishing_all_languages_checks_each_one` in `validate.rs` |
-| `validate`, input schema of a collection and a global | None yet. They come with the JSON schemas of the config in [App definition](app-definition.md). |
+| `validate`, input schema of a collection and a global | Both tests in `input_schema.rs`. `bun compat/run.ts config validate` compares the schemas themselves with Payload's. |
 | `sort`, a batch with a refused document stays unchanged | `a_refused_move_changes_no_document` in `reorder.rs` |
 | `collections-rest`, bulk delete rollback | `a_refused_bulk_delete_is_rolled_back` in `delete.rs` |
 | `fields`, date titles | None. They check a function of the admin panel, which is Payload's own code. |

@@ -1,6 +1,8 @@
-use cargohold::{Collection, FieldAdmin, FieldComponents, json, rich_text};
+use cargohold::{
+    Collection, FieldAdmin, FieldComponents, json, rich_text,
+    richtext::{lexical, table_feature},
+};
 
-// Not ported yet: hidden_anchor: editor (lexicalEditor), lexical/collections/OnDemandOutsideForm/index.ts:20
 pub fn on_demand_outside_form() -> Collection {
     Collection::new("OnDemandOutsideForm")
         .field(
@@ -9,6 +11,14 @@ pub fn on_demand_outside_form() -> Collection {
                 ..FieldComponents::default()
             })),
         )
-        .field(rich_text("hiddenAnchor").admin(FieldAdmin::new().hidden(true)))
+        .field(
+            rich_text("hiddenAnchor")
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.root_features;
+                    features.push(table_feature());
+                    features
+                }))
+                .admin(FieldAdmin::new().hidden(true)),
+        )
         .versions(false)
 }

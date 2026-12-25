@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Stop, Term, Translator, part, stop,
+    Kind, Part, Result, Term, Translator, part, stop,
     values::{Property, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -13,6 +13,8 @@ pub enum Output {
     AccessCondition,
     Condition,
     Document,
+    DefaultOperation,
+    DefaultResult,
     FieldValue,
     Headers,
     OptionalString,
@@ -34,6 +36,8 @@ impl Output {
             "FieldHookOutput" => &[Self::FieldValue],
             "HeaderMap" => &[Self::Headers],
             "Option<Document>" => &[Self::Document],
+            "Option<OperationArgs>" => &[Self::DefaultOperation],
+            "Option<OperationResult>" => &[Self::DefaultResult],
             "Option<String>" => &[Self::OptionalString],
             "Option<Where>" => &[Self::OptionalWhere],
             "Response" => &[Self::Response],
@@ -50,6 +54,8 @@ impl Output {
             Self::Access => "Access",
             Self::AccessCondition | Self::Condition => "bool",
             Self::Document => "Option<Document>",
+            Self::DefaultOperation => "Option<OperationArgs>",
+            Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
             Self::OptionalString => "Option<String>",
@@ -72,7 +78,17 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn field_value(&self, value: String) -> String {
+        match self.mode.fills_output {
+            true => format!("FieldHookOutput {{ value: {value}, ..output }}"),
+            false => value,
+        }
+    }
+
     pub fn nothing(&self, output: Output) -> Result<String> {
+        if output == Output::FieldValue && self.mode.fills_output {
+            return Ok(self.leaf("output"));
+        }
         if let (Output::Document, Some(place)) = (output, &self.mode.kept) {
             return Ok(self.leaf(format!("Some({place})")));
         }
@@ -80,6 +96,8 @@ impl<'a> Translator<'_, 'a> {
             Output::Access => "Access::Deny",
             Output::AccessCondition | Output::Condition => "false",
             Output::Document
+            | Output::DefaultOperation
+            | Output::DefaultResult
             | Output::FieldValue
             | Output::OptionalString
             | Output::OptionalWhere => "None",
@@ -221,7 +239,9 @@ impl<'a> Translator<'_, 'a> {
             (Output::AccessCondition, Value::Bool(value)) => value.to_string(),
             (Output::Validity, Value::Bool(true)) => "Validity::Valid".into(),
             (Output::Validity, Value::String(text)) => format!("Validity::from({})", quote(text)),
-            (Output::FieldValue, value) => format!("Some({})", constant_value(value)),
+            (Output::FieldValue, value) => {
+                self.field_value(format!("Some({})", constant_value(value)))
+            }
             (Output::Value, value) => constant_value(value),
             (Output::Document | Output::OptionalString | Output::OptionalWhere, Value::Null) => {
                 "None".into()
@@ -260,10 +280,15 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = &term.code;
         let code = match (output, term.kind) {
+            (Output::DefaultOperation, _) if code == "args.args" => "None".into(),
+            (Output::DefaultResult, _) if code == "args.result" => "None".into(),
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),
-            (Output::FieldValue, _) => self.json_option(term, true)?,
+            (Output::FieldValue, _) => {
+                let value = self.json_option(term, true)?;
+                self.field_value(value)
+            }
             (Output::Value, Kind::Bool | Kind::Text | Kind::Document) => {
                 format!("Value::from({code})")
             }
@@ -337,6 +362,7 @@ impl<'a> Translator<'_, 'a> {
                             _ => return stop(format!("filters with `{operator}`")),
                         };
                         let operand = match term.kind {
+                            Kind::Text if term.is_place => format!("{}.clone()", term.code),
                             Kind::Text | Kind::Bool => term.code.clone(),
                             Kind::Item if !term.is_place => term.code.clone(),
                             _ => self.json_option(&term, false)?,
@@ -353,61 +379,9 @@ impl<'a> Translator<'_, 'a> {
         };
         Ok(filters.fold(first, |all, filter| format!("{all}.and({filter})")))
     }
-
-    fn response(&mut self, expression: &Expression<'a>) -> Result<String> {
-        if let Expression::AwaitExpression(awaited) = expression.get_inner_expression() {
-            return self.response(&awaited.argument);
-        }
-        if !self.mode.throws {
-            return Err(Stop::Throws);
-        }
-        let Some(Part::Call(call)) = part(expression) else {
-            return stop(format!("returns {}", self.snippet(expression)));
-        };
-        let is_json = self.snippet(&call.callee) == "`Response.json`";
-        let (true, Some(body)) = (
-            is_json,
-            call.arguments.first().and_then(|body| body.as_expression()),
-        ) else {
-            return stop(format!("returns {}", self.snippet(expression)));
-        };
-        let body = self.value(body)?;
-        let mut status = "OK".to_string();
-        if let Some(options) = call
-            .arguments
-            .get(1)
-            .and_then(|options| options.as_expression())
-        {
-            let options = self.value(options)?;
-            let Value::Object(options) = &options.constant else {
-                return stop("computes the options of a response");
-            };
-            if options.keys().any(|key| key != "status") {
-                return stop("sets the headers of a response");
-            }
-            status = match options.get("status").and_then(Value::as_u64) {
-                Some(200) => "OK",
-                Some(201) => "CREATED",
-                Some(400) => "BAD_REQUEST",
-                Some(401) => "UNAUTHORIZED",
-                Some(403) => "FORBIDDEN",
-                Some(404) => "NOT_FOUND",
-                Some(500) => "INTERNAL_SERVER_ERROR",
-                _ => return stop("sets an unusual status"),
-            }
-            .into();
-        }
-        let body = match body.kind {
-            Kind::Constant => format!("&{}", constant_json(&body.constant)),
-            _ if body.is_place => format!("&{}", self.reference(&body)?),
-            Kind::Json => body.code,
-            _ => format!("&{}", self.reference(&body)?),
-        };
-        Ok(format!("json_response(StatusCode::{status}, {body})"))
-    }
 }
 
-fn constant_json(value: &Value) -> String {
+pub fn constant_json(value: &Value) -> String {
     match value {
         Value::Object(_) | Value::Array(_) => format!("json!({})", crate::rust::json(value)),
         value => constant_code(value),

@@ -2,7 +2,8 @@ use cargohold::{
     Block, BlockAdmin, BlocksFilter, Collection, Component, ConditionArgs, Error, Field,
     FieldAdmin, FieldComponents, FieldHookArgs, FilterOptionsArgs, Function, GraphqlBlock, I18n,
     Label, Labels, Result, ValidateArgs, Validity, Value, array, blocks, checkbox, collapsible,
-    document, group, json, number, relationship, rich_text, row, tabs, text, ui, unnamed_tab,
+    document, group, json, number, relationship, rich_text, richtext::lexical, row, tabs, text, ui,
+    unnamed_tab,
 };
 
 pub fn blocks_field() -> Field {
@@ -67,7 +68,6 @@ pub fn blocks_field() -> Field {
         .into()
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), fields/collections/Blocks/index.ts:30
 fn content() -> Block {
     Block::new("content")
         .image_url("/api/uploads/file/payload480x320.jpg")
@@ -77,10 +77,9 @@ fn content() -> Block {
             Component::from("./collections/Blocks/components/CustomBlockLabel.tsx"),
         )]))
         .field(text("text").required())
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical()))
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), fields/collections/Blocks/index.ts:30
 fn localized_content() -> Block {
     Block::new("localizedContent")
         .image_url("/api/uploads/file/payload480x320.jpg")
@@ -90,7 +89,7 @@ fn localized_content() -> Block {
             Component::from("./collections/Blocks/components/CustomBlockLabel.tsx"),
         )]))
         .field(text("text").required())
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical()))
 }
 
 fn with_icon() -> Block {
