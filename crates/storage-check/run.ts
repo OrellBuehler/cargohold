@@ -10,7 +10,11 @@ import { findFiles, split } from '../../compat/src/suites.ts'
 const usage = `bun crates/storage-check/run.ts <command>
 
   schema [config...]   compare the tables Payload and Cargohold build for Payload's test configs
-  tests [suite...]     run Payload's suites with Payload working on Cargohold's storage`
+  tests [suite...]     run Payload's suites with Payload working on Cargohold's storage
+
+STORAGE_CHECK_TEST   only run the tests whose name matches
+STORAGE_CHECK_LOG    write every call of the storage and its answer to this file
+STORAGE_CHECK_SQL    write every SQL statement to compat/.payload/.storage-check/tests-<n>.log`
 
 const [command, ...names] = process.argv.slice(2)
 const testDir = path.join(payloadDir, 'test')
@@ -46,6 +50,7 @@ const vitest = async (files: string[], name: string, environment: Record<string,
       '.',
       '--project',
       'int',
+      ...(process.env.STORAGE_CHECK_TEST ? ['-t', process.env.STORAGE_CHECK_TEST] : []),
       ...files.map((file) => path.join(testDir, file)),
     ],
     {
@@ -126,7 +131,10 @@ const runTests = async () => {
   const tests = lines.flat().filter(({ type }) => type === 'test')
   const passed = new Set(tests.filter(({ state }) => state === 'passed').map(({ id }) => id))
   const errors = new Map(lines.flat().map(({ id, error, file }) => [id ?? file, error]))
-  const expected = [...reference].filter((id) => files.includes(id.split(' > ')[0]!))
+  const skipped = new Set(tests.filter(({ state }) => state === 'skipped').map(({ id }) => id))
+  const expected = [...reference]
+    .filter((id) => files.includes(id.split(' > ')[0]!))
+    .filter((id) => !process.env.STORAGE_CHECK_TEST || !skipped.has(id))
   const missing = expected.filter((id) => !passed.has(id))
   for (const id of missing) {
     console.log(`failed  ${id}\n    ${(errors.get(id) ?? 'did not run').split('\n')[0].slice(0, 300)}`)

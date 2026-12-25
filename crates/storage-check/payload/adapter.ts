@@ -153,12 +153,22 @@ export const postgresAdapter = (args: any) => {
       const adapter = outer.init({ payload })
       const { connect, destroy } = adapter
       let storage: Storage | undefined
-      const stored = () => storage!
+      let settings = ''
+      const start = () => {
+        storage?.stop()
+        settings = JSON.stringify(describeAdapter(adapter))
+        storage = new Storage(args.pool.connectionString, adapter)
+      }
+      const stored = () => {
+        if (settings !== JSON.stringify(describeAdapter(adapter))) {
+          start()
+        }
+        return storage!
+      }
 
       adapter.connect = async function (...parameters: any[]) {
         await connect.apply(this, parameters)
-        storage?.stop()
-        storage = new Storage(args.pool.connectionString, adapter)
+        start()
       }
       adapter.destroy = async function (...parameters: any[]) {
         storage?.stop()
@@ -166,7 +176,9 @@ export const postgresAdapter = (args: any) => {
       }
       for (const method of methods) {
         adapter[method] = async (parameters: any) => {
-          const result = await stored().call(method, parameters)
+          const isGlobal = method === 'deleteVersions' && parameters.globalSlug
+          const name = isGlobal ? 'deleteGlobalVersions' : method
+          const result = await stored().call(name, parameters)
           return method === 'deleteVersions' ? [] : result
         }
       }

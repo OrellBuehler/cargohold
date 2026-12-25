@@ -63,6 +63,7 @@ async fn answer(db: &dyn Database, call: Call) -> Result<Value> {
         "createGlobal" => create_global,
         "createGlobalVersion" => create_global_version,
         "createVersion" => create_version,
+        "deleteGlobalVersions" => delete_global_versions,
         "deleteMany" => delete_many,
         "deleteOne" => delete_one,
         "deleteVersions" => delete_versions,

@@ -391,7 +391,7 @@ dependencies = [
  "cargohold-contracts",
  "cargohold-fields",
  "cargohold-query",
- "getrandom",
+ "getrandom 0.4.4",
  "http",
  "indexmap",
  "serde_json",
