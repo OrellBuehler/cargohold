@@ -12,6 +12,7 @@ use super::{
 
 struct Items {
     name: String,
+    shown: String,
     index: Option<String>,
 }
 
@@ -25,16 +26,16 @@ impl Items {
 
     fn pattern(&self) -> String {
         match &self.index {
-            Some(index) => format!("({}, {index})", self.name),
-            None => self.name.clone(),
+            Some(index) => format!("({}, {index})", self.shown),
+            None => self.shown.clone(),
         }
     }
 
     fn borrowed(&self, is_owned: bool) -> String {
         match (&self.index, is_owned) {
-            (Some(index), true) => format!("&(ref {}, {index})", self.name),
-            (Some(index), false) => format!("&({}, {index})", self.name),
-            (None, _) => self.name.clone(),
+            (Some(index), true) if self.shown != "_" => format!("&(ref {}, {index})", self.name),
+            (Some(index), _) => format!("&({}, {index})", self.shown),
+            (None, _) => self.shown.clone(),
         }
     }
 
@@ -74,7 +75,11 @@ impl<'a> Translator<'_, 'a> {
         self.names.remove(&index);
         let code = passed(bare(&code?), &name);
         let index = mentions(&code, &index).then_some(index);
-        Ok((code, Items { name, index }))
+        let shown = match mentions(&code, &name) {
+            true => name.clone(),
+            false => "_".into(),
+        };
+        Ok((code, Items { name, shown, index }))
     }
 
     fn called<T>(

@@ -452,6 +452,39 @@ fn changed_later(code: &str) -> Option<String> {
     })
 }
 
+fn statement_end(code: &str) -> usize {
+    let mut depth = 0;
+    let end = code.find(|letter| {
+        depth += match letter {
+            '(' | '{' | '[' => 1,
+            ')' | '}' | ']' => -1,
+            _ => 0,
+        };
+        depth < 0 || (depth == 0 && letter == ';')
+    });
+    end.unwrap_or(code.len())
+}
+
+fn without_changes(code: &str, name: &str) -> String {
+    let declaration = format!("let mut {name} = ");
+    if code.matches(&declaration).count() + code.matches(&format!("let mut {name}: ")).count() < 2 {
+        return code.into();
+    }
+    let mut parts = code.split_inclusive(&declaration);
+    let mut code = parts.next().unwrap_or_default().to_string();
+    let rest: Vec<&str> = parts.collect();
+    for at in 0..rest.len() {
+        let after = rest[at..].concat();
+        let after = &after[statement_end(&after)..];
+        if !loops::is_changed_in(after, name) && !after.contains(&format!("&mut {name}")) {
+            let kept = code.len() - declaration.len();
+            code.replace_range(kept.., &format!("let {name} = "));
+        }
+        code.push_str(rest[at]);
+    }
+    code
+}
+
 fn ends(statements: &[Statement<'_>]) -> bool {
     matches!(
         statements.last(),
@@ -605,6 +638,7 @@ impl<'a> Translator<'_, 'a> {
                     &format!("for mut {name} in objects_mut("),
                     &format!("for {name} in objects_mut("),
                 );
+            code = without_changes(&code, name);
         }
         if self.mode.fills_output {
             code = match filled(&code) {

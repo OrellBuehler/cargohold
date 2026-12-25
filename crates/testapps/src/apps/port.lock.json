@@ -171,7 +171,7 @@
     "access_relation_child_read_access": "8d1805e4",
     "access_relation_parent_read_access": "5ae62504",
     "approved_title_update_access": "6269267c",
-    "doc_level_access_before_delete": "e30f8aa0",
+    "doc_level_access_before_delete": "a0ce7b25",
     "hidden_access_count_read_access": "557e2fb6",
     "hidden_access_read_access": "6ec9c388",
     "inherited_read_versions_global_read_access": "5401ee17",
@@ -1688,7 +1688,7 @@
   },
   "hooks/collections/users/mod.rs": {
     "before_login_hook": "087f7ae7",
-    "hooks_users_before_validate": "17aebbd5",
+    "hooks_users_before_validate": "b6ec476b",
     "users": "6d7722ab"
   },
   "hooks/collections/users/refresh_hook.rs": {

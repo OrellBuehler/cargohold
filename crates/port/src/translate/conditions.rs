@@ -19,6 +19,25 @@ pub struct Condition {
     level: Level,
 }
 
+fn method_of(operator: BinaryOperator, is_swapped: bool) -> &'static str {
+    match (operator, is_swapped) {
+        (BinaryOperator::LessThan, false) | (BinaryOperator::GreaterThan, true) => "is_below",
+        (BinaryOperator::GreaterThan, _) | (BinaryOperator::LessThan, _) => "is_above",
+        (BinaryOperator::LessEqualThan, false) | (BinaryOperator::GreaterEqualThan, true) => {
+            "is_at_most"
+        }
+        _ => "is_at_least",
+    }
+}
+
+fn opposite(left: &str, operator: BinaryOperator, right: &str) -> String {
+    let is_literal = left.starts_with(|letter: char| letter.is_ascii_digit() || letter == '-');
+    match is_literal {
+        true => format!("!({right}).{}({left})", method_of(operator, true)),
+        false => format!("!{left}.{}({right})", method_of(operator, false)),
+    }
+}
+
 impl Condition {
     pub fn constant(value: bool) -> Self {
         Self {
@@ -284,19 +303,14 @@ impl<'a> Translator<'_, 'a> {
                         || term.constant.is_number()
                 };
                 if !is_number(&left) && !is_number(&right) {
-                    let method = match binary.operator {
-                        LessThan => "is_below",
-                        LessEqualThan => "is_at_most",
-                        GreaterThan => "is_above",
-                        _ => "is_at_least",
-                    };
+                    let method = method_of(binary.operator, false);
                     let (left, right) = (self.reference(&left)?, self.by_reference(&right)?);
                     return Ok(Some(Condition::new(format!("{left}.{method}({right})"))));
                 }
                 let (left, right) = (self.number(&left)?, self.number(&right)?);
                 Condition {
                     code: format!("{left} {} {right}", binary.operator.as_str()),
-                    opposite: None,
+                    opposite: Some(opposite(&left, binary.operator, &right)),
                     level: Level::Compare,
                 }
             }

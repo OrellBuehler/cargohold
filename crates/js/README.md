@@ -45,7 +45,10 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` |
-| `for (const item of data.items) item.seen = true` | `for item in objects_mut(&mut items) { item.assign("seen", true); }` |
+| `for (const item of data.items) item.seen = true` | `for item in objects_mut(data.place_at(&["items"])) { item.assign("seen", true); }` |
+| `tags.push(...more)`, `tags.pop()`, `tags.shift()`, `tags.splice(1, 2, 'a')` | `tags.append_all(more)`, `tags.take_last()`, `tags.take_first()`, `tags.splice(1, 2, json!(["a"]))` |
+| `data.tags.pop()`, `data.tags.sort()` | `data.take_last_at(&["tags"])`, `data.rearrange_at(&["tags"], \|list\| list.sorted_as_texts())` |
+| `Math.max(...prices, 0)`, `flags \| 4`, `new Array(3)` | `largest(numbers(prices).into_iter().chain([0.0]))`, `to_int32(flags) \| to_int32(4)`, `empty_list(3)` |
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
 | `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
 | `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")`, also `null` when it is missing |
@@ -62,6 +65,7 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 ## Differences
 
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
+- A property that is set to `undefined` is not there, so `keys` leaves it out. In JavaScript the object keeps the name.
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.

@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1167 of 1376 |
-| Others that are written by hand | 141 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1111 of 1243 |
+| Functions | 1169 of 1376 |
+| Others that are written by hand | 139 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1113 of 1243 |
 
 ## Left to do
 
@@ -142,7 +142,7 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical/collections/lexical
 
-- `lexical_with_blocks_markdown_after_read` needs to be written by hand because it calls `headlessEditor.update`, `lexical/collections/Lexical/index.ts:411`
+- `lexical_with_blocks_markdown_after_read` needs to be written by hand because it calls `createHeadlessEditor`, `lexical/collections/Lexical/index.ts:411`
 
 ### lexical/collections/lexical/blocks
 
@@ -157,7 +157,7 @@ Written by `cargohold-port`, do not edit.
 
 - `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:75`
 - `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:76`
-- `return_null_items_for_block_state_regression` needs to be written by hand because it calls `setNullItems`, `lexical/collections/_LexicalFullyFeatured/index.ts:21`
+- `return_null_items_for_block_state_regression` needs to be written by hand because it calls `setNullItems`, which sets a property of `nodes`, `lexical/collections/_LexicalFullyFeatured/index.ts:21`
 
 ### lexical/collections/lexical_link_feature
 
@@ -194,8 +194,8 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical_mdx/mdx/hooks
 
-- `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `headlessEditor.update`, `lexical-mdx/mdx/hooks.ts:150`
-- `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, which calls `headlessEditor.setEditorState`, `lexical-mdx/mdx/hooks.ts:74`
+- `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `createHeadlessEditor`, `lexical-mdx/mdx/hooks.ts:150`
+- `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, which calls `createHeadlessEditor`, `lexical-mdx/mdx/hooks.ts:74`
 
 ### lexical_mdx/mdx/jsx_blocks/banner
 

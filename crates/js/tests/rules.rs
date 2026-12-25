@@ -547,3 +547,14 @@ fn numbers_are_cut_to_32_bits() {
     assert!(largest(numbers(json!([1, "7", 3]))).is(7) && largest([]).is(f64::NEG_INFINITY));
     assert!(smallest(numbers(json!([1, "x"]))).is_nan());
 }
+
+#[test]
+fn keys_that_are_indexes_come_first() {
+    let object = json!({ "b": 1, "10": 2, "2": { "x": 0, "0": 1 }, "01": 3, "a": 4 });
+    assert_eq!(keys(&object), json!(["2", "10", "b", "01", "a"]));
+    assert_eq!(values(json!({ "b": 1, "0": 2 })), json!([2, 1]));
+    assert_eq!(
+        stringify(&object),
+        r#"{"2":{"0":1,"x":0},"10":2,"b":1,"01":3,"a":4}"#
+    );
+}

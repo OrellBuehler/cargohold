@@ -258,13 +258,21 @@ impl<'a> Project<'a> {
         let from = file
             .references
             .partition_point(|reference| reference.start < span.start);
+        let own_name = match self.kind(site) {
+            AstKind::Function(function) if function.is_declaration() => {
+                function.id.as_ref().map(|name| name.span)
+            }
+            _ => None,
+        };
         let mut symbols: Vec<SymbolId> = Vec::new();
         for reference in &file.references[from..] {
             if reference.start >= span.end {
                 break;
             }
             let declared = scoping.symbol_span(reference.symbol);
-            let is_inside = declared.start >= span.start && declared.end <= span.end;
+            let is_inside = declared.start >= span.start
+                && declared.end <= span.end
+                && own_name != Some(declared);
             if !is_inside && !symbols.contains(&reference.symbol) {
                 symbols.push(reference.symbol);
             }

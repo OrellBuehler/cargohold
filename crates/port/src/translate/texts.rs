@@ -302,7 +302,7 @@ impl<'a> Translator<'_, 'a> {
                     return stop("writes a number with a computed number of digits");
                 };
                 let number = self.number(object)?;
-                let code = format!("to_fixed({number}, {digits})");
+                let code = format!("to_fixed({}, {digits})", bare(&number));
                 return Ok(Some(Term::new(code, Kind::Text)));
             }
             (Kind::Constant, ..) if object.constant.is_string() => {}

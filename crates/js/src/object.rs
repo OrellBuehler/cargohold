@@ -31,15 +31,40 @@ pub fn parse_json(text: impl Js) -> Result<Value> {
 pub fn stringify(value: impl Js) -> String {
     value
         .to_json()
-        .map_or_else(|| "undefined".into(), |value| value.to_string())
+        .map_or_else(|| "undefined".into(), |value| in_order(value).to_string())
+}
+
+fn place_of(key: &str) -> u32 {
+    let index = key.parse().ok().filter(|index: &u32| *index < u32::MAX);
+    match index {
+        Some(index) if index.to_string() == key => index,
+        _ => u32::MAX,
+    }
+}
+
+fn in_order(value: Value) -> Value {
+    match value {
+        Value::Object(object) => {
+            let mut parts: Vec<_> = object.into_iter().collect();
+            parts.sort_by_key(|(key, _)| place_of(key));
+            let parts = parts.into_iter().map(|(key, value)| (key, in_order(value)));
+            Value::Object(parts.collect())
+        }
+        Value::Array(items) => items.into_iter().map(in_order).collect(),
+        value => value,
+    }
 }
 
 fn pairs<T: Into<Value>>(value: impl Js, pick: impl Fn(Value, &Value) -> T) -> Value {
     match value.view() {
-        View::Object(object) => object
-            .iter()
-            .map(|(key, value)| pick(key.as_str().into(), value))
-            .collect(),
+        View::Object(object) => {
+            let mut parts: Vec<_> = object.iter().collect();
+            parts.sort_by_key(|(key, _)| place_of(key));
+            parts
+                .into_iter()
+                .map(|(key, value)| pick(key.as_str().into(), value))
+                .collect()
+        }
         View::Array(items) => items
             .iter()
             .enumerate()

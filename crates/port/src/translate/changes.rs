@@ -521,7 +521,7 @@ impl<'a> Translator<'_, 'a> {
         if is_variable && !can_change {
             return stop("changes a variable of the function around it");
         }
-        let kind = Some(term.kind).filter(|_| root.len() == term.code.len());
+        let kind = (root.len() == term.code.len()).then_some(term.kind);
         let is_copied = matches!(term.kind, Kind::Bool | Kind::Integer | Kind::Number)
             && root.len() == term.code.len();
         let name = root.rsplit('.').next().unwrap_or(root).to_string();
@@ -1014,7 +1014,7 @@ impl<'a> Translator<'_, 'a> {
                 Some(target) => self.assigned_place(target)?,
                 None => return unknown(),
             };
-            lines.push(self.set(target, Term::place(name, Kind::Owned))?);
+            lines.push(self.set(target, Term::new(name, Kind::Owned))?);
         }
         Ok(lines.join("\n"))
     }

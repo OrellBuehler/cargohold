@@ -502,8 +502,11 @@ impl<'a> Translator<'_, 'a> {
         if let Err(Stop::Fills(place)) = code {
             return stop(format!("sets a property of `{place}` and returns a value"));
         }
-        let waits = !inner.first.is_empty() || matches!(&code, Ok(code) if super::waits(code));
-        let can_fail = waits || matches!(code, Err(Stop::Throws));
+        let waits = inner.first.iter().any(|line| super::waits(line))
+            || matches!(&code, Ok(code) if super::waits(code));
+        let can_fail = waits
+            || inner.first.iter().any(|line| line.contains('?'))
+            || matches!(code, Err(Stop::Throws));
         if can_fail {
             if !throws {
                 return Err(Stop::Throws);

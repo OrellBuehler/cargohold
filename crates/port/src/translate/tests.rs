@@ -952,3 +952,178 @@ fn a_variable_does_not_hide_a_helper_that_is_used_later() {
          .with(\"others\", keys(args.data.prop(\"meta\"))))"
     );
 }
+
+#[test]
+fn a_function_that_calls_itself_stays_one() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data }) => {
+                const types = []
+                const walk = (nodes) => {
+                    for (const node of nodes ?? []) {
+                        types.push(node.type)
+                        if (node.children) walk(node.children)
+                    }
+                }
+                walk(data.content.children)
+                return { ...data, types }
+            }"#
+        ),
+        r#"fn walk(types: &mut Option<Value>, nodes: Option<&Value>) {
+for node in nodes.defined_or(json!([])).list().into_iter().flatten() {
+types.append(node.prop("type"));
+if node.prop("children").is_truthy() {
+walk(types, node.prop("children"));
+}
+}
+}
+let mut types: Option<Value> = Some(json!([]));
+walk(&mut types, args.data.prop("content").prop("children"));
+Some(args.data.with("types", &types))"#
+    );
+}
+
+#[test]
+fn a_function_that_calls_itself_can_wait() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const pathOf = async (id, req) => {
+                const page = await req.payload.findByID({ collection: 'pages', id, req })
+                if (!page.parent) return page.slug
+                return `${await pathOf(page.parent, req)}/${page.slug}`
+            }
+            const rule = async ({ data, req }) => {
+                data.path = await pathOf(data.parent, req)
+                return data
+            }"#
+        ),
+        r#"fn path_of<'f>(id: Option<&'f Value>, req: &'f Req) -> BoxFuture<'f, Result<Option<Value>>> {
+Box::pin(async move {
+let page = req.cms.find_by_id(FindById::new("pages", id.to_id()).req(req)).await?;
+if !page.prop("parent").is_truthy() {
+return Ok(page.prop("slug").cloned());
+}
+Ok(Some(Value::from(format!("{}/{}", path_of(page.prop("parent"), req).await?.to_text(), page.prop("slug").to_text()))))
+})
+}
+let value = path_of(args.data.prop("parent"), &args.req).await?;
+args.data.assign("path", value);
+Ok(Some(args.data))"#
+    );
+}
+
+#[test]
+fn loops_leave_and_go_on_like_in_javascript() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data }) => {
+                const queue = [data.root]
+                let found = 0
+                rows: while (queue.length) {
+                    const node = queue.shift()
+                    for (const tag of node.tags) {
+                        if (tag === 'skip') continue rows
+                        found += 1
+                    }
+                    queue.push(...node.children)
+                }
+                for (let at = data.lines.length - 1; at >= 0; at--) {
+                    if (!data.lines[at].text) data.lines.splice(at, 1)
+                }
+                return { ...data, found }
+            }"#
+        ),
+        r#"let mut queue: Option<Value> = Some(json!([args.data.prop("root").cloned()]));
+let mut found: Option<Value> = Some(json!(0));
+'rows: while queue.length().is_truthy() {
+let node = queue.take_first();
+for tag in node.prop("tags").list().into_iter().flatten() {
+if tag.is("skip") {
+continue 'rows;
+}
+found = Some(add(&found, 1));
+}
+queue.append_all(node.prop("children"));
+}
+for at in (0..=(args.data.prop("lines").length().to_number() - 1.0).max(-1.0) as i64).rev() {
+if !args.data.prop("lines").prop(at).prop("text").is_truthy() {
+args.data.splice_at(&["lines"], at, 1, Value::Null);
+}
+}
+Some(args.data.with("found", &found))"#
+    );
+}
+
+#[test]
+fn lists_and_objects_are_changed_in_place() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data }) => {
+                const omit = (value, ...keys) =>
+                    Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
+                let [low, high] = data.range
+                if (low > high) {
+                    [low, high] = [high, low]
+                }
+                delete data.meta.draft
+                data.last = data.tags.pop()
+                data.tags.sort()
+                return { ...data, low, high, user: omit(data.user, 'password', 'salt') }
+            }"#
+        ),
+        r#"let mut low: Option<Value> = args.data.prop("range").prop(0).cloned();
+let mut high: Option<Value> = args.data.prop("range").prop(1).cloned();
+if low.is_above(&high) {
+let value = high.clone();
+let value_2 = low.clone();
+low = value;
+high = value_2;
+}
+args.data.assign_at(&["meta", "draft"], None::<Value>);
+let value_3 = args.data.take_last_at(&["tags"]);
+args.data.assign("last", value_3);
+args.data.rearrange_at(&["tags"], |list| list.sorted_as_texts());
+Some(args.data.clone().with("low", &low).with("high", &high).with("user", run(|| {
+let others = join_lists([Some(json!(["password"])), Some(json!(["salt"]))]);
+Some(Value::from(from_entries(entries(args.data.prop("user")).list().map(|items| items.iter().filter(|item| !others.includes(item.prop(0))).cloned().collect::<Value>()))))
+})))"#
+    );
+}
+
+#[test]
+fn the_last_steps_run_after_an_error_too() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            r#"const rule = async ({ doc, req }) => {
+                const lock = await req.payload.create({ collection: 'locks', data: { doc: doc.id }, req })
+                try {
+                    for (const id of doc.orders) {
+                        if (!id) continue
+                        await req.payload.update({ collection: 'orders', id, data: { done: true }, req })
+                    }
+                } finally {
+                    await req.payload.delete({ collection: 'locks', id: lock.id, req })
+                }
+                return doc
+            }"#
+        ),
+        r#"let lock = args.req.cms.create(Create::new("locks", Document::new().with("doc", args.doc.prop("id"))).req(&args.req)).await?;
+let result = run_async(async {
+for id in args.doc.prop("orders").list().into_iter().flatten() {
+if !id.is_truthy() {
+continue;
+}
+args.req.cms.update_by_id(UpdateById::new("orders", id.to_id(), document! { "done": true }).req(&args.req)).await?;
+}
+Ok(())
+}).await;
+args.req.cms.delete_by_id(DeleteById::new("locks", lock.prop("id").to_id()).req(&args.req)).await?;
+result?;
+Ok(Some(args.doc))"#
+    );
+}

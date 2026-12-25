@@ -301,6 +301,11 @@ impl<'a> Translator<'_, 'a> {
                 format.push_str(&text.replace('{', "{{").replace('}', "}}"));
                 continue;
             }
+            if let Some((own, rest)) = formatted(&part.code) {
+                format.push_str(own);
+                arguments.push(rest.into());
+                continue;
+            }
             format.push_str("{}");
             arguments.push(match part.kind {
                 Kind::Text => part.code.trim_end_matches(".to_string()").into(),
@@ -687,10 +692,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::Owned => format!("{}.clone()", term.code),
             Kind::Json => format!("{}.cloned()", term.code),
             Kind::Document if can_move || !term.is_place => {
-                format!("Some(Value::from({}))", term.code)
+                format!("Some(Value::from({}))", bare(&term.code))
             }
             Kind::Bool | Kind::Integer | Kind::Text => {
-                format!("Some(Value::from({}))", term.code)
+                format!("Some(Value::from({}))", bare(&term.code))
             }
             Kind::Documents | Kind::Fields(_) => format!("Some({})", self.reference(term)?),
             Kind::Item if !term.is_place => format!("Some({})", term.code),
@@ -718,6 +723,12 @@ pub fn boolean(code: String) -> Term {
             )
         }
     }
+}
+
+fn formatted(code: &str) -> Option<(&str, &str)> {
+    let code = code.strip_prefix("format!(\"")?.strip_suffix(')')?;
+    let (format, arguments) = code.split_once("\", ")?;
+    (!format.contains('\\') && is_whole(arguments)).then_some((format, arguments))
 }
 
 pub fn bare(code: &str) -> &str {

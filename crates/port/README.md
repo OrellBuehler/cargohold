@@ -73,13 +73,17 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
 | `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
-| `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(&mut items).zip(0i64..)` |
+| `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(data.place_at(&["items"])).zip(0i64..)` |
+| `data.items.splice(at, 1)`, `queue.shift()`, `delete data.draft` | `data.splice_at(&["items"], at, 1, …)`, `queue.take_first()`, `data.assign("draft", None::<Value>)` |
+| `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` inside of the function that uses it |
+| `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
+| `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
 
 [`example`](example/src) is a small shop with such functions, and [its port](../testapps/src/apps/port_example/src) is part of the test apps.
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context or the job inside of an inline task, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
 
 ## Rich text
 
@@ -179,9 +183,11 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt`, the example and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the example, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
-To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
+[`samples`](samples/src) holds 141 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. After changing a sample, run `bun crates/port/samples/record.ts` and `crates/port/testapps.sh`.
+
+To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
 ```sh
 bun crates/port/record.ts [<suite>...]

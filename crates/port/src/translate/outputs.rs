@@ -311,7 +311,7 @@ impl<'a> Translator<'_, 'a> {
                 self.field_value(value)
             }
             (Output::Value, Kind::Bool | Kind::Text | Kind::Document) => {
-                format!("Value::from({code})")
+                format!("Value::from({})", bare(code))
             }
             (Output::Value, _) => format!("{}.unwrap_or_default()", self.json_option(term, true)?),
             (Output::Document, Kind::Document) => format!("Some({code})"),
