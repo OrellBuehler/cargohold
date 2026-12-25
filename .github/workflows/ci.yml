@@ -20,29 +20,54 @@ env:
   BUN_VERSION: 1.4.5
 
 jobs:
-  repository:
+  checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 45
     outputs:
-      rust: ${{ steps.contents.outputs.rust }}
-      javascript: ${{ steps.contents.outputs.javascript }}
-      pass-lists: ${{ steps.contents.outputs.pass-lists }}
       harness: ${{ steps.contents.outputs.harness }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
+      - id: contents
+        run: .github/scripts/contents.sh >> "$GITHUB_OUTPUT"
       - run: .github/scripts/pinned.sh
       - run: .github/scripts/test_dependencies.py
       - run: .github/scripts/test_pass_lists.py
       - run: .github/scripts/pass_lists.py
-      - id: contents
-        run: .github/scripts/contents.sh >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install --no-self-update
+      - id: cargo-deny
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ env.CARGO_DENY_VERSION }}-ubuntu-24.04
+      - if: steps.cargo-deny.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+      - name: cargo-deny
+        run: cargo deny --all-features --locked check
+      - name: no unreviewed unsafe in dependencies
+        if: ${{ !cancelled() }}
+        run: .github/scripts/dependencies.py
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: ${{ !cancelled() }}
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: JavaScript with frozen lockfiles, no install scripts, 7 day delay, audit, types, tests, build
+        if: ${{ !cancelled() }}
+        run: .github/scripts/javascript.sh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: no-c-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: build without a C compiler
+        if: ${{ !cancelled() }}
+        run: .github/scripts/no-c.sh
 
   rust:
-    needs: repository
-    if: needs.repository.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
@@ -86,65 +111,7 @@ jobs:
       - name: a new app passes its own checks
         run: .github/scripts/template.sh
 
-  no-c:
-    needs: repository
-    if: needs.repository.outputs.rust == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install --no-self-update
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: no-c-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      - name: build without a C compiler
-        run: .github/scripts/no-c.sh
-
-  dependencies:
-    needs: repository
-    if: needs.repository.outputs.rust == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install --no-self-update
-      - id: cargo-deny
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cargo/bin/cargo-deny
-          key: cargo-deny-${{ env.CARGO_DENY_VERSION }}-ubuntu-24.04
-      - if: steps.cargo-deny.outputs.cache-hit != 'true'
-        run: cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
-      - name: cargo-deny
-        run: cargo deny --all-features --locked check
-      - name: no unreviewed unsafe in dependencies
-        run: .github/scripts/dependencies.py
-
-  javascript:
-    needs: repository
-    if: needs.repository.outputs.javascript == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-      - name: frozen lockfiles, no install scripts, 7 day delay, audit, types, tests, build
-        run: .github/scripts/javascript.sh
-
   pass-lists:
-    needs: repository
-    if: needs.repository.outputs.pass-lists == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -180,21 +147,21 @@ jobs:
           retention-days: 7
 
   reference:
-    needs: repository
-    if: needs.repository.outputs.harness == 'true'
+    needs: checks
+    if: needs.checks.outputs.harness == 'true'
     uses: ./.github/workflows/reference.yml
     with:
       database: postgres
 
   ci:
     if: ${{ !cancelled() }}
-    needs: [repository, rust, no-c, dependencies, javascript, pass-lists, reference]
+    needs: [checks, rust, pass-lists, reference]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: result
         run: |
           jq -r '"| job | result |", "| --- | --- |", (to_entries[] | "| \(.key) | \(if .value.result == "skipped" then "not run, nothing to check" else .value.result end) |")' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
-          jq -e '.repository.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
+          jq -e '(.reference.result == "skipped" or .reference.result == "success") and all(del(.reference)[]; .result == "success")' <<< "$NEEDS" > /dev/null
         env:
           NEEDS: ${{ toJSON(needs) }}
