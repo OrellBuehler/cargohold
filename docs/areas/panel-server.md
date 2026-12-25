@@ -59,7 +59,8 @@ During development the same variable at run time serves the folder directly, wit
 | `dashboard`, the three about widget types | None. They check generated TypeScript types and never call the server |
 | `admin/e2e/general`, should fall back to the static og:image without an og endpoint | None. Cargohold draws preview images, as Payload does with Next.js |
 | `admin/e2e/document-view`, should render `id` as `useAsTitle` fallback | None. Payload fails it on Postgres too, where IDs are numbers |
-| `group-by`, one that counts a group without a value, and `bulk-edit`, five that type a number into an ID field | None. Payload fails them on Postgres too |
+| `group-by`, one that counts a group without a value, `bulk-edit`, five that type a number into an ID field, `fields-relationship`, 18 that expect an ID in a text, and all of `v4`, which does not start | None. Payload fails them on Postgres too |
+| `locked-documents`, the two that unlock a document on save and on navigating away | None. They look for a lock by number only and find the one of another collection. Payload's test setup keeps counting IDs after a reset. The tests pass when the numbers differ |
 
 ## Work, in this order
 
