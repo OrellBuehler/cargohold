@@ -236,6 +236,10 @@ pub fn translate(
     Err(last)
 }
 
+fn inside(code: &str) -> Option<&str> {
+    code.strip_prefix("{\n")?.strip_suffix("\n}")
+}
+
 fn mentions(code: &str, name: &str) -> bool {
     code.match_indices(name).any(|(at, _)| {
         let is_letter = |letter: char| letter.is_alphanumeric() || letter == '_';
@@ -269,10 +273,17 @@ impl<'a> Translator<'_, 'a> {
             self.bind(&parameter.pattern, term);
         }
         match source.body {
-            Body::Value(expression) => Ok((self.output(expression, output)?, true)),
+            Body::Value(expression) => {
+                let code = self.output(expression, output)?;
+                Ok(match inside(&code) {
+                    Some(block) => (block.into(), false),
+                    None => (code, true),
+                })
+            }
             Body::Statements(statements) => {
                 let code = self.block(statements, Some(output))?;
-                let is_expression = matches!(statements, [Statement::ReturnStatement(_)]);
+                let is_expression =
+                    matches!(statements, [Statement::ReturnStatement(_)]) && !code.contains('\n');
                 Ok((code, is_expression))
             }
         }

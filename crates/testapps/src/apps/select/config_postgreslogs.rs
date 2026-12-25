@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
     Block, Collection, Config, Global, Localization, TypescriptConfig, Upload, blocks, number,
-    relationship, text, upload,
+    postgres, relationship, text, upload,
 };
 
 use crate::apps::select::{
@@ -64,7 +66,7 @@ fn force_select_global() -> Global {
 }
 
 // Not ported yet: editor (lexicalEditor), select/config.postgreslogs.ts:19
-// Not ported yet: db (postgresAdapter), select/config.postgreslogs.ts:21
+// Not ported yet: db.logger, select/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .collection(posts::posts_collection())
@@ -85,4 +87,9 @@ pub fn config(config: Config) -> Config {
         .global(force_select_global())
         .localization(Localization::new(vec!["en".into(), "de".into()], "en"))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .db(postgres(
+            env::var("POSTGRES_URL")
+                .or_else(|_| env::var("DATABASE_URL"))
+                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+        ))
 }

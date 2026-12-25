@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::{
     emit::filter,
-    json::literal,
+    json::{key, literal},
     project::{FileId, Project, Resolved, SiteId},
     rust::{json, quote},
     shapes::Signature,
@@ -105,7 +105,7 @@ enum Text {
 fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Text {
     let expression = expression.get_inner_expression();
     if let Some(name) = variable(expression) {
-        return Text::Variable(format!("env::var({}).unwrap_or_default()", quote(name)));
+        return Text::Variable(variable_or_empty(name));
     }
     let source = expression.span().source_text(project.files[file].source);
     let other = Text::Other(source.contains("process.env"));
@@ -116,7 +116,7 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
                 LogicalOperator::Or | LogicalOperator::Coalesce
             ) =>
         {
-            let Some(name) = variable(logical.left.get_inner_expression()) else {
+            let Some(names) = variables(&logical.left) else {
                 return other;
             };
             let default = match text(project, file, &logical.right) {
@@ -124,8 +124,10 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
                 Text::Variable(text) => text,
                 Text::Other(_) => return other,
             };
-            let name = quote(name);
-            Text::Variable(format!("env::var({name}).unwrap_or_else(|_| {default})"))
+            Text::Variable(match default == "\"\".into()" {
+                true => format!("{names}.unwrap_or_default()"),
+                false => format!("{names}.unwrap_or_else(|_| {default})"),
+            })
         }
         Expression::TemplateLiteral(template) if !template.expressions.is_empty() => {
             let mut format = String::new();
@@ -160,22 +162,70 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
                 )),
             }
         }
-        Expression::Identifier(identifier) => {
-            let scoping = project.files[file].semantic.scoping();
-            let symbol = scoping.get_reference(identifier.reference_id()).symbol_id();
-            if let Some(Resolved::Local(file, symbol)) =
-                symbol.map(|symbol| project.resolve(file, symbol))
-                && let Some(value) = project.files[file].initializer(symbol)
-            {
-                return text(project, file, value);
-            }
-            other
+        Expression::Identifier(_) => match initializer(project, file, expression) {
+            Some((file, value)) => text(project, file, value),
+            None => other,
+        },
+        Expression::StaticMemberExpression(member) => {
+            let Some((file, value)) = initializer(project, file, &member.object) else {
+                return other;
+            };
+            let Expression::ObjectExpression(object) = value.get_inner_expression() else {
+                return other;
+            };
+            let value = object.properties.iter().rev().find_map(|property| {
+                let property = property.as_property()?;
+                (key(&property.key)?.as_str() == member.property.name.as_str())
+                    .then_some(&property.value)
+            });
+            value.map_or(other, |value| text(project, file, value))
         }
         _ => match literal(expression) {
             Some(Value::String(text)) => Text::Literal(text),
             Some(Value::Number(number)) => Text::Literal(number.to_string()),
             _ => other,
         },
+    }
+}
+
+fn initializer<'a>(
+    project: &Project<'a>,
+    file: FileId,
+    expression: &Expression<'_>,
+) -> Option<(FileId, &'a Expression<'a>)> {
+    let Expression::Identifier(identifier) = expression.get_inner_expression() else {
+        return None;
+    };
+    let scoping = project.files[file].semantic.scoping();
+    let symbol = scoping
+        .get_reference(identifier.reference_id())
+        .symbol_id()?;
+    match project.resolve(file, symbol) {
+        Resolved::Local(file, symbol) => Some((file, project.files[file].initializer(symbol)?)),
+        _ => None,
+    }
+}
+
+pub fn variable_or_empty(name: &str) -> String {
+    format!("env::var({}).unwrap_or_default()", quote(name))
+}
+
+pub fn address(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Option<String> {
+    match text(project, file, expression) {
+        Text::Literal(text) => Some(quote(&text)),
+        Text::Variable(text) => Some(text),
+        Text::Other(_) => None,
+    }
+}
+
+fn variables(expression: &Expression<'_>) -> Option<String> {
+    match expression.get_inner_expression() {
+        Expression::LogicalExpression(logical) => Some(format!(
+            "{}.or_else(|_| {})",
+            variables(&logical.left)?,
+            variables(&logical.right)?
+        )),
+        expression => Some(format!("env::var({})", quote(variable(expression)?))),
     }
 }
 

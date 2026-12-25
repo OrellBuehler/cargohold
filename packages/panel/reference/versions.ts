@@ -12,7 +12,6 @@ import {
 import { diffComponents } from '../../packages/ui/src/views/Version/RenderFieldsToDiff/fields/index.ts'
 import { children } from './tree.ts'
 
-const clientReference = Symbol.for('react.client.reference')
 const defaults = new Set<any>(Object.values(diffComponents))
 
 const describeDiffs = (versionFields: any[], diffs: Record<string, any> = {}) => {
@@ -23,7 +22,7 @@ const describeDiffs = (versionFields: any[], diffs: Record<string, any> = {}) =>
         const { props, type } = CustomComponent as any
         if (type === LexicalDiffComponent) {
           diffs[schemaPath] = createElement(type)
-        } else if (type.$$typeof === clientReference) {
+        } else if (type.$$id) {
           const {
             baseVersionField,
             field,

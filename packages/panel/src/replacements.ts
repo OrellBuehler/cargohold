@@ -11,3 +11,5 @@ export const createHash = () => {
 }
 
 export const getPayloadPopulateFn = async ({ req }: { req: any }) => req.populate
+
+export const randomUUID = () => crypto.randomUUID()

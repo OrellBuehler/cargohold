@@ -1,4 +1,6 @@
-use cargohold::{AdminConfig, Collection, Config, relationship, text};
+use std::env;
+
+use cargohold::{AdminConfig, Collection, Config, postgres, relationship, text};
 
 fn posts() -> Collection {
     Collection::new("posts")
@@ -19,9 +21,13 @@ fn articles() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: db (postgresAdapter), uuid-v7/config.ts:18
 pub fn config(config: Config) -> Config {
     config
+        .db(postgres(
+            env::var("POSTGRES_URL")
+                .or_else(|_| env::var("DATABASE_URL"))
+                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+        ))
         .secret("uuid-v7-test-secret")
         .collection(posts())
         .collection(categories())
