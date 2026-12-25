@@ -11,6 +11,7 @@ pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
+pub use cargohold_richtext as richtext;
 pub use cargohold_translations as languages;
 
 #[derive(Clone, Debug)]

@@ -168,6 +168,7 @@ dependencies = [
  "cargohold-migrate",
  "cargohold-ops-read",
  "cargohold-ops-write",
+ "cargohold-richtext",
  "cargohold-translations",
  "cargohold-versions",
  "http",

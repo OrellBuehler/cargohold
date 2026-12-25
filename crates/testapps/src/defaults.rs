@@ -1,9 +1,8 @@
-use std::{env, sync::Arc};
+use std::env;
 
-use async_trait::async_trait;
 use cargohold::{
-    AutoLogin, Component, Config, Editor, EditorComponents, Result, RichTextEditor,
-    TypescriptDeclare, ValidateArgs, Validity, Value, languages,
+    AutoLogin, Block, Config, TypescriptDeclare, ValidateArgs, Validity, Value, languages, radio,
+    richtext::*, text,
 };
 
 const WITHOUT_DEFAULTS: &[&str] = &[
@@ -11,33 +10,47 @@ const WITHOUT_DEFAULTS: &[&str] = &[
     "database/migrate-to-blocks-as-json/GENERATED_after_migration.config",
 ];
 
-struct PlainEditor;
-
-#[async_trait]
-impl RichTextEditor for PlainEditor {
-    fn name(&self) -> &str {
-        "plain"
-    }
-
-    fn components(&self) -> EditorComponents {
-        EditorComponents {
-            cell: Component::Disabled,
-            diff: None,
-            field: Component::Disabled,
-        }
-    }
-
-    fn llm_instructions(&self) -> Option<Editor> {
-        Some(Editor(Arc::new(Self)))
-    }
-
-    async fn validate(&self, args: ValidateArgs) -> Result<Validity> {
-        let is_empty = args.value.as_ref().is_none_or(Value::is_null);
-        if args.field.required && is_empty {
-            return Ok(args.req.t("validation:required").into());
-        }
-        Ok(Validity::Valid)
-    }
+fn default_editor() -> Lexical {
+    let link = link_feature().fields(|args| {
+        let mut fields = args.default_fields;
+        fields.push(text("description").into());
+        fields
+    });
+    let radios = [
+        ("option1", "Option 1"),
+        ("option2", "Option 2"),
+        ("option3", "Option 3"),
+    ];
+    let not_the_second = |args: ValidateArgs| match args.value.as_ref().and_then(Value::as_str) {
+        Some("option2") => Validity::from("Cannot be option2"),
+        _ => Validity::Valid,
+    };
+    let my_block = Block::new("myBlock")
+        .field(text("someText"))
+        .field(text("someTextRequired").required())
+        .field(radio("radios", radios).validate(not_the_second));
+    lexical()
+        .feature(paragraph_feature())
+        .feature(relationship_feature())
+        .feature(link)
+        .feature(checklist_feature())
+        .feature(unordered_list_feature())
+        .feature(ordered_list_feature())
+        .feature(align_feature())
+        .feature(blockquote_feature())
+        .feature(bold_feature())
+        .feature(italic_feature())
+        .feature(upload_feature().collection("media", [text("alt").into()]))
+        .feature(underline_feature())
+        .feature(strikethrough_feature())
+        .feature(subscript_feature())
+        .feature(superscript_feature())
+        .feature(inline_code_feature())
+        .feature(inline_toolbar_feature())
+        .feature(tree_view_feature())
+        .feature(heading_feature())
+        .feature(indent_feature())
+        .feature(blocks_feature().block(my_block))
 }
 
 pub fn with_defaults(app: &str, mut config: Config) -> Config {
@@ -56,7 +69,7 @@ pub fn with_defaults(app: &str, mut config: Config) -> Config {
         };
     }
     if settings.editor.is_none() {
-        settings.editor = Some(Editor(Arc::new(PlainEditor)));
+        settings.editor = Some(default_editor().into());
     }
     if settings.i18n.supported_languages.is_empty() {
         settings.i18n.supported_languages =
