@@ -1,0 +1,106 @@
+file-versioning/int.spec.ts > File versioning fields > should archive an outgoing original for every version that shares it
+file-versioning/int.spec.ts > File versioning fields > should archive the outgoing original on a bulk file replacement
+file-versioning/int.spec.ts > File versioning fields > should clean files pruned by a bulk replacement
+file-versioning/int.spec.ts > File versioning fields > should create a readable baseline when a legacy file is first replaced
+file-versioning/int.spec.ts > File versioning fields > should delete an unversioned file after it is removed from the document
+file-versioning/int.spec.ts > File versioning fields > should give a duplicated upload independent managed objects
+file-versioning/int.spec.ts > File versioning fields > should ignore client supplied original data
+file-versioning/int.spec.ts > File versioning fields > should keep a trashed upload through restore and remove it on permanent delete
+file-versioning/int.spec.ts > File versioning fields > should limit cleanup reads as unrelated documents and history grow
+file-versioning/int.spec.ts > File versioning fields > should not claim a custom URL as a Payload-managed file
+file-versioning/int.spec.ts > File versioning fields > should preserve stored files through draft, autosave, publish, and unpublish
+file-versioning/int.spec.ts > File versioning fields > should remove managed files after a bulk permanent delete
+file-versioning/int.spec.ts > File versioning fields > should retain PDFs and videos without duplicating their source object
+file-versioning/int.spec.ts > File versioning fields > should retain a historical file when the current file is removed
+file-versioning/int.spec.ts > File versioning fields > should retain a legacy file referenced by another document
+file-versioning/int.spec.ts > File versioning fields > should retain an untouched server upload as one original and default object
+file-versioning/int.spec.ts > File versioning fields > should retain trusted original data in a version snapshot
+file-versioning/int.spec.ts > File versioning fields > should return 404 without reading unrelated history for an unmatched public filename
+file-versioning/int.spec.ts > File versioning fields > should serve the retained original without running a request-time transform
+file-versioning/int.spec.ts > File versioning fields > should still serve a beta local document whose original is named -original
+file-versioning/rename.int.spec.ts > File rename > should keep local sources readable during rename and remove them after success
+file-versioning/rename.int.spec.ts > File rename > should reject unsafe names, extension changes, and destination collisions
+file-versioning/rename.int.spec.ts > File rename > should rename current files while retaining earlier version bytes
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject a doc change from a variant run
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should not run an upload through Sharp instances that do not own its collection
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should never persist dynamic output: the stored file is byte-identical before and after a resize request
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize nothing when only unrelated query keys …
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize without upscaling when withoutEnlargeme…
+uploads/int.spec.ts > Collections - Uploads > Duplicate > should duplicate upload collection doc
+uploads/int.spec.ts > Collections - Uploads > Duplicate > should not leak req.file between sequential duplicate() calls on a shared req
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should allow legitimate redirects within allowlist
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should block malicious redirect
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should enforce allowList on redirect targets
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should not allow infinite redirect loops
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle multi-range requests by returning first range
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range at end of file
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request for suffix bytes
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request with open-ended range
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request with single byte range
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should return 416 for invalid range (start > file size)
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should return Accept-Ranges header on full file request
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents for JPEG XL files, which sharp cannot decode
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents when passing file
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents when passing filePath
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should not crash when adminThumbnail size is not generated
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should upload svg files
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > should allow files with restricted file types when allowRestrictedFileTypes is true
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > should allow files with restricted file types when mimeTypes are set
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > should not allow files with restricted file types
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://0.0.0.0/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://10.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://127.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://169.254.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://172.16.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://192.168.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://224.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://255.255.255.255/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://[::1]/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should fetch when skipSafeFetch is set with a boolean
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should fetch when skipSafeFetch is set with an AllowList
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow a localized upload relationship in a block
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow removing file from upload relationship field - by ID
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow update removing a relationship - where query
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should clean up unreferenced media on re-upload - by ID
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should clean up unreferenced media on re-upload - where query
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from a remote source without reusing submitted file identity
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates media without storing a file
+uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should fetch a remote source that is in the pasteURL allowList
+uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source that is not in the pasteURL allowList
+uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source when pasteURL is false
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should have valid image url
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow corrupted SVG to be created
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow creation of corrupted PDF
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow html file to be uploaded to PDF only collection
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow invalid mimeType to be created
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should upload svg in an image mimetype restricted collection
+uploads/int.spec.ts > Collections - Uploads > REST API > delete > should preserve files outside the upload directory during document deletion
+uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove all related files when deleting with where query
+uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove related files when deleting by ID
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should return the media document with the correct file type
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should serve the original file for resize parameters on a collection without dynamic resizing
+uploads/int.spec.ts > Collections - Uploads > Required Files > should allow file to be optional if filesRequiredOnCreate is false
+uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an error if no file and filesRequiredOnCreate is not defined
+uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an error if no file and filesRequiredOnCreate is true
+uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve SVG files with a restrictive content policy
+uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve XML files with a restrictive content policy
+uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve all SVG files with CSP headers regardless of content
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should mark a size as stored when a new file stores it, after an earlier owner built it at request time
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should reject invalid submitted filenames
+uploads/int.spec.ts > Collections - Uploads > focal point > should be able to set focal point through local API
+uploads/int.spec.ts > Collections - Uploads > focal point > should default focal point to 50, 50
+uploads/int.spec.ts > Collections - Uploads > focal point > should set focal point even if no sizes defined
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should accept cookie auth from a same-origin request
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject URLs not matching the allowList
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject cookie auth from a cross-site document navigation
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject cookie auth from a cross-site iframe navigation
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject requests to non-public addresses
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should require a src query parameter
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should require authentication
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should return 400 when pasteURL is disabled
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should return 400 when pasteURL is not configured
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should validate resolved addresses
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 200 when the prefix query param matches the stored document prefix
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 200 without prefix param for documents that have no prefix (backward compatibility)
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 403 when prefix param is provided but no document has a matching prefix
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 403 when the prefix query param does not match the stored document prefix
