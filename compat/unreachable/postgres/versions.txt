@@ -1,0 +1,40 @@
+# The following field is invalid: title
+versions/int.spec.ts > Versions > Scheduled Publish > should allow collection scheduled unpublish
+versions/int.spec.ts > Versions > Scheduled Publish > should delete scheduled jobs after a document is deleted
+versions/int.spec.ts > Versions > Scheduled Publish > should delete scheduled jobs after a document is deleted by ID
+versions/int.spec.ts > Versions > Scheduled Publish > should restrict scheduled publish based on user
+
+# expected "Mock" to be called 1 times, but got 0 times
+versions/int.spec.ts > Versions > Globals - Local > Global update access control > should use one global lookup when access is not constrained
+
+# expected 'draft' to strictly equal 'published'
+versions/int.spec.ts > Versions > Scheduled Publish > should allow collection scheduled publish
+versions/int.spec.ts > Versions > Scheduled Publish > should allow global scheduled publish
+
+# expected 'published' to strictly equal 'draft'
+versions/int.spec.ts > Versions > Scheduled Publish > should allow global scheduled unpublish
+
+# expected 3 to be 2 // Object.is equality
+versions/int.spec.ts > Versions > Restore - collection > should enforce the version limit when restoring a version
+versions/int.spec.ts > Versions > Restore - global > should enforce the version limit when restoring a version
+
+# expected [ 'id', 'title', '_status', …(3) ] to have a length of +0 but got 6
+versions/int.spec.ts > Versions > Scheduled Publish > should not return _status field when access control denies read
+
+# expected [] to deeply equal [ 'collection.afterChange', …(5) ]
+versions/int.spec.ts > Versions > Collections - Local > passes the effective draft save mode to collection and nested field hooks
+versions/int.spec.ts > Versions > Collections - Local > passes the restore destination to collection and nested field hooks
+
+# expected [] to deeply equal [ 'global.afterChange', …(5) ]
+versions/int.spec.ts > Versions > Globals - Local > passes the effective draft mode to global field hooks and restores
+
+# expected undefined to be 'error-reached-max-retries' // Object.is equality
+versions/int.spec.ts > Versions > Scheduled Publish > should fail scheduled publish jobs that omit the user auth collection
+versions/int.spec.ts > Versions > Scheduled Publish > should not skip a user id of 0 when running scheduled publish jobs
+versions/int.spec.ts > Versions > Scheduled Publish > should run scheduled publish as the scheduling user, not the admin collection
+
+# expected undefined to be 'success' // Object.is equality
+versions/int.spec.ts > Versions > Scheduled Publish > should preserve the scheduling user collection for scheduled publish jobs
+
+# promise resolved "{ title: 'will fail', …(10) }" instead of rejecting
+versions/int.spec.ts > Versions > Collections - Local > Race conditions > should propagate the error when createVersion also fails

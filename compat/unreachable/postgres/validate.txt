@@ -1,0 +1,117 @@
+# Cannot read properties of undefined (reading 'isolation')
+validate/int.spec.ts > validate Local API > collections > should isolate mutable access data and request state between collection locale passes
+
+# expected +0 to be 3 // Object.is equality
+validate/int.spec.ts > validate Local API > collections > should cap concurrent locale passes at three with isolated request state
+
+# expected 200 to be 403 // Object.is equality
+validate/int.spec.ts > validate Local API > REST API > should keep body control-shaped fields as data without changing trusted access inputs
+
+# expected [] to deep equally contain { operation: 'validate', …(1) }
+validate/int.spec.ts > validate Local API > collections > should fall back to field update access with the validate operation
+validate/int.spec.ts > validate Local API > collections > should use collection update access as the validate fallback
+validate/int.spec.ts > validate Local API > globals > should use global update access as the validate fallback
+
+# expected [] to deeply equal [ 'collection' ]
+validate/int.spec.ts > validate Local API > collections > should execute first-class collection validation access and throw on denial
+
+# expected [] to deeply equal [ 'en', 'de' ]
+validate/int.spec.ts > validate Local API > collections > should resolve all to every available locale through locale filtering
+
+# expected [] to deeply equal [ 'es', 'en' ]
+validate/int.spec.ts > validate Local API > collections > should deduplicate explicit locales in deterministic order
+
+# expected [] to deeply equal [ 'fieldBeforeValidate', …(4) ]
+validate/int.spec.ts > validate Local API > collections > should run validation hooks in order with the validate operation and unchanged context
+
+# expected [] to deeply equal [ 'global' ]
+validate/int.spec.ts > validate Local API > globals > should execute first-class global validation access and throw on denial
+
+# expected [] to deeply equal [ 'validate' ]
+validate/int.spec.ts > validate Local API > REST API > should accept repeated and all locale selectors
+validate/int.spec.ts > validate Local API > globals > should validate valid partial global data without persisting it
+
+# expected [] to deeply equal [ 'validation-draft-source-settings' ]
+validate/int.spec.ts > validate Local API > globals > should resolve an access-constrained draft when no matching main global exists
+
+# expected [] to deeply equal [ { marker: 'set', …(2) }, …(1) ]
+validate/int.spec.ts > validate Local API > GraphQL API > should isolate transaction IDs between GraphQL validation resolvers
+
+# expected [] to have a length of 2 but got +0
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should not rerun afterRead hooks while checking the final publish candidate
+
+# expected [] to match object [ { operation: 'update' } ]
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should not rerun beforeChange hooks while checking the final publish candidate
+
+# expected [] to not have a length of +0
+validate/int.spec.ts > validate Local API > collections > should expose operation-sensitive validation permissions without changing the caller request
+
+# expected undefined to be defined
+validate/int.spec.ts > validate Local API > collections > should apply defaults before validating required fields
+validate/int.spec.ts > validate Local API > collections > should pass the validate operation into nested Lexical field hooks
+
+# it never calls Cargohold, so it says nothing about it
+validate/int.spec.ts > validate Local API > collection input schema > should accept [ 10, 20 ] for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept [ 180, -90 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional content
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional exclusive
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional location
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional metadata
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional rows
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional settings
+validate/int.spec.ts > validate Local API > collection input schema > should accept populated optional fields
+validate/int.spec.ts > validate Local API > collection input schema > should accept { coords: [ 10, 20 ] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should accept { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should accept { latitude: -90, longitude: 180 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept { latitude: 20, longitude: 10 } for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should keep the default tool schema compact
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid 42 for exclusive
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ 10 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ 10, 'invalid' ] for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ 10, 91 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ { label: 42 } ] for rows
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid null for requiredContent
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid null for requiredSettings
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { coords: [ 10, 'invalid' ] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { count: 'invalid' } for metadata
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { count: 'invalid' } for settings
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { latitude: 20, longitude: 'invalid' } for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { latitude: 20, longitude: -181 } for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { latitude: 91, longitude: 10 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { root: { children: 'invalid' } } for content
+validate/int.spec.ts > validate Local API > global input schema > should accept [ 10, 20 ] for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept [ 180, -90 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional content
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional coordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional exclusive
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional location
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional metadata
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional rows
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional settings
+validate/int.spec.ts > validate Local API > global input schema > should accept populated optional fields
+validate/int.spec.ts > validate Local API > global input schema > should accept { coords: [ 10, 20 ] } for location
+validate/int.spec.ts > validate Local API > global input schema > should accept { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > global input schema > should accept { latitude: -90, longitude: 180 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept { latitude: 20, longitude: 10 } for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should keep the default tool schema compact
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid 42 for exclusive
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ 10 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ 10, 'invalid' ] for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ 10, 91 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ { label: 42 } ] for rows
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid null for requiredContent
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid null for requiredSettings
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { coords: [ 10, 'invalid' ] } for location
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { count: 'invalid' } for metadata
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { count: 'invalid' } for settings
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { latitude: 20, longitude: 'invalid' } for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { latitude: 20, longitude: -181 } for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { latitude: 91, longitude: 10 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { root: { children: 'invalid' } } for content
+validate/int.spec.ts > validate Local API > should reject missing required fields in the collection input schema
+validate/int.spec.ts > validate Local API > should reuse a named group in the collection input schema and Lexical blocks, links and uploads

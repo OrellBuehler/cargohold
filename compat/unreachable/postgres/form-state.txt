@@ -1,0 +1,84 @@
+# it never calls Cargohold, so it says nothing about it
+form-state/int.spec.ts > Form State > empty row values > should accept server row value 0 over client value 0 during authoritative merges
+form-state/int.spec.ts > Form State > empty row values > should accept server row value 0 over client value null during authoritative merges
+form-state/int.spec.ts > Form State > empty row values > should accept server row value null over client value 0 during authoritative merges
+form-state/int.spec.ts > Form State > empty row values > should accept server row value null over client value null during authoritative merges
+form-state/int.spec.ts > Form State > empty row values > should preserve client row value 0 during metadata merges receiving 0
+form-state/int.spec.ts > Form State > empty row values > should preserve client row value 0 during metadata merges receiving null
+form-state/int.spec.ts > Form State > empty row values > should preserve client row value null during metadata merges receiving 0
+form-state/int.spec.ts > Form State > empty row values > should preserve client row value null during metadata merges receiving null
+form-state/int.spec.ts > Form State > row data round trips > should accept server-cleared empty array data during authoritative merges
+form-state/int.spec.ts > Form State > row data round trips > should accept server-cleared empty blocks data during authoritative merges
+form-state/int.spec.ts > Form State > row data round trips > should accept server-cleared null array data during authoritative merges
+form-state/int.spec.ts > Form State > row data round trips > should accept server-cleared null blocks data during authoritative merges
+form-state/int.spec.ts > Form State > row data round trips > should omit stale children when an opted-out array is cleared to empty
+form-state/int.spec.ts > Form State > row data round trips > should omit stale children when an opted-out array is cleared to null
+form-state/int.spec.ts > Form State > row data round trips > should omit stale children when an opted-out blocks is cleared to empty
+form-state/int.spec.ts > Form State > row data round trips > should omit stale children when an opted-out blocks is cleared to null
+form-state/int.spec.ts > Form State > row data round trips > should retain a client-added array row during metadata merges
+form-state/int.spec.ts > Form State > row data round trips > should retain a client-added blocks row during metadata merges
+form-state/int.spec.ts > Form State > row data round trips > should retain a null-to-empty array change and sibling edits during a metadata refresh
+form-state/int.spec.ts > Form State > row data round trips > should retain a null-to-empty blocks change and sibling edits during a metadata refresh
+form-state/int.spec.ts > Form State > row data round trips > should retain an empty-to-null array change after a stale response
+form-state/int.spec.ts > Form State > row data round trips > should retain an empty-to-null blocks change after a stale response
+form-state/int.spec.ts > Form State > row data round trips > should retain an explicit array submission opt-out after a merge
+form-state/int.spec.ts > Form State > row data round trips > should retain an explicit blocks submission opt-out after a merge
+form-state/int.spec.ts > Form State > row data round trips > should retain client-cleared array data during metadata merges
+form-state/int.spec.ts > Form State > row data round trips > should retain client-cleared blocks data during metadata merges
+form-state/int.spec.ts > Form State > row data round trips > should retain client-reordered array data during metadata merges
+form-state/int.spec.ts > Form State > row data round trips > should retain client-reordered blocks data during metadata merges
+form-state/int.spec.ts > Form State > row data round trips > should round-trip empty array data
+form-state/int.spec.ts > Form State > row data round trips > should round-trip empty blocks data
+form-state/int.spec.ts > Form State > row data round trips > should round-trip null array data
+form-state/int.spec.ts > Form State > row data round trips > should round-trip null blocks data
+form-state/int.spec.ts > Form State > row data round trips > should round-trip populated array data
+form-state/int.spec.ts > Form State > row data round trips > should round-trip populated blocks data
+form-state/int.spec.ts > Form State > should accept current server-computed values after editing multiple fields
+form-state/int.spec.ts > Form State > should accept server values and preserve local row components during authoritative merges
+form-state/int.spec.ts > Form State > should accept server values and row order during authoritative merges
+form-state/int.spec.ts > Form State > should allow a null array to be changed to an empty array
+form-state/int.spec.ts > Form State > should append server-added row with addedByServer flag
+form-state/int.spec.ts > Form State > should discard cached components when authoritative state hides a field
+form-state/int.spec.ts > Form State > should handle 3-level nested array reordering
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at array.0.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.0
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.0.items.0.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.0.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.2
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.2.items.0
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.2.items.0.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.2.items.2.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at blocks.2.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at group.2026.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at removed.0.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at replaced.0.title
+form-state/int.spec.ts > Form State > should identify whether row ownership changed at title
+form-state/int.spec.ts > Form State > should ignore stale descendants of empty arrays when converting form state to data
+form-state/int.spec.ts > Form State > should keep a null-to-empty array change after a sibling field changes
+form-state/int.spec.ts > Form State > should keep local fields and collapsed state with surviving nested row IDs
+form-state/int.spec.ts > Form State > should keep the client activeTab with acceptValues=false
+form-state/int.spec.ts > Form State > should keep the client activeTab with acceptValues=true
+form-state/int.spec.ts > Form State > should merge array rows without bringing back rows deleted from local state
+form-state/int.spec.ts > Form State > should merge array rows without losing rows added to local state
+form-state/int.spec.ts > Form State > should merge new fields returned from the server that do not yet exist in local state
+form-state/int.spec.ts > Form State > should not omit value and initialValue from fields added by the server
+form-state/int.spec.ts > Form State > should not render custom components when `lastRenderedPath` exists
+form-state/int.spec.ts > Form State > should preserve a first client row when a metadata refresh returns a null array
+form-state/int.spec.ts > Form State > should preserve a null array when converting form state to data
+form-state/int.spec.ts > Form State > should preserve client row data after reorder and delete during metadata refreshes
+form-state/int.spec.ts > Form State > should preserve client row data after reorder during metadata refreshes
+form-state/int.spec.ts > Form State > should preserve client-added row during metadata refreshes
+form-state/int.spec.ts > Form State > should preserve empty arrays and unset values when converting form state to data
+form-state/int.spec.ts > Form State > should preserve empty client array when server has rows
+form-state/int.spec.ts > Form State > should preserve nested array row data after reorder and delete during metadata refreshes
+form-state/int.spec.ts > Form State > should preserve nested array row data after reorder during metadata refreshes
+form-state/int.spec.ts > Form State > should preserve raw row counts when requested
+form-state/int.spec.ts > Form State > should reconstruct populated row fields without including their counts
+form-state/int.spec.ts > Form State > should remove descendants when the server clears an array
+form-state/int.spec.ts > Form State > should remove old fields when the server changes a block type
+form-state/int.spec.ts > Form State > should respect explicit form-data exclusions
+form-state/int.spec.ts > Form State > should return empty array data for an undefined row field during metadata merges
+form-state/int.spec.ts > Form State > should return the same object reference when only modifying a value
+form-state/int.spec.ts > Form State > should use shared row serialization when reading data by path
+form-state/int.spec.ts > Form State > should use shared row serialization when reducing values with validation

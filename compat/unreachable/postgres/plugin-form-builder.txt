@@ -1,0 +1,28 @@
+# expected "Mock" to be called with arguments: [ ObjectContaining{…} ]
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > should link internal links in sent emails when defaultDepth is 0
+
+# it never calls Cargohold, so it says nothing about it
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > allows mailto: URLs
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > allows relative URLs
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > allows safe https URLs
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > blocks data: in link href
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > blocks javascript: in link href
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical LinkHTMLConverter > properly encodes special characters in href
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > applies submission data replacement after escaping
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > does not over-escape normal text
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > escapes HTML while preserving formatting
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > Lexical TextHTMLConverter > escapes script tags in text
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > serializes automatically detected links
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > should link internal links to their frontend URL
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > specific field names
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > wildcard "{{*}}"
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > replaces curly braces > lexical serializer > wildcard with table formatting "{{*:table}}"
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > keyValuePairToHtmlTable > escapes HTML in keys and values
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > keyValuePairToHtmlTable > produces valid table structure
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > should restrict form data reads to admin collection users
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > does not double-escape safe text
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > escapes HTML in named variable replacement
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > escapes HTML in table (*:table) output
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > escapes HTML in wildcard (*) field names and values
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > properly encodes quotes and special characters
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > replaceDoubleCurlys > returns original string when no variables provided

@@ -1,0 +1,30 @@
+# You are not allowed to perform this action.
+access-control/int.spec.ts > Access Control > Querying > should include the parent field on findVersionByID when it is selected
+access-control/int.spec.ts > Access Control > Querying > should omit the parent field from findVersionByID when it is not selected
+
+# expected "log" to be called 1 times, but got 0 times
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - same where queries > should cache identical where queries across operations, with passing data (1 DB call total)
+
+# expected "log" to be called 2 times, but got 0 times
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - same where queries > should cache identical where queries across operations, without passing data (2 DB calls total)
+
+# expected "log" to be called 3 times, but got 0 times
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should handle unique where queries per operation (1 DB call per operation), no data fetch when passing data
+
+# expected "log" to be called 4 times, but got 0 times
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should handle unique where queries per operation (1 DB call per operation)
+
+# expected [] to deeply equal [ 2 ]
+access-control/int.spec.ts > Access Control > Collections > document-level delete access > should run beforeDelete hooks for documents within delete access
+
+# expected null to match object { id: 8, parent: 7 }
+access-control/int.spec.ts > Access Control > Querying > should pass the version id to base readVersions access for findVersionByID
+
+# expected null to match object { parent: 6 }
+access-control/int.spec.ts > Access Control > Querying > should pass the parent document id to inherited read access for findVersionByID
+
+# promise rejected "Forbidden{ …(6) }" instead of resolving
+access-control/int.spec.ts > Access Control > Querying > should reuse the version lookup when inherited read access returns a boolean
+
+# promise resolved "{ …(2) }" instead of rejecting
+access-control/int.spec.ts > Access Control > Auth - Local API > should not allow reset password if forgotPassword expiration token is expired

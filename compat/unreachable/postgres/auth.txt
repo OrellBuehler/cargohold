@@ -1,0 +1,63 @@
+# Payload itself is not available when testing Cargohold
+auth/api-key/int.spec.ts > API key authentication > should restrict API key management to accepted admin users by default
+auth/api-key/int.spec.ts > API key authentication > should run afterRead hooks and populate req.user at the configured auth depth
+auth/jwt/int.spec.ts > JWT authentication read access > should run afterRead hooks and populate req.user at the configured auth depth
+auth/removed-token/int.spec.ts > Remove token from auth responses > should preserve access-controlled fields in the framework server login result
+
+# Target cannot be null or undefined.
+auth/int.spec.ts > Auth > REST - admin user > should not lose data if login throws
+
+# expected "sendEmail" to be called 1 times, but got 0 times
+auth/int.spec.ts > Auth > REST - admin user > should serialize concurrent reset email requests
+
+# expected "vi.fn()" to be called with arguments: [ true ]
+auth/int.spec.ts > Auth > REST - admin user > should enforce the minimum request interval when reserving an email
+
+# expected 'pbkdf2-sha256-v1:97bba40156e03d4c5427…' to be 'pbkdf2-sha256-v1:9b62ccfb49664f66221d…' // Object.is equality
+auth/int.spec.ts > Auth > REST - admin user > password hashes > should preserve a password changed during login
+
+# expected 200 to be 403 // Object.is equality
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should log out the session when a used refresh token comes back later
+
+# expected undefined to be 'restricted value' // Object.is equality
+auth/jwt/int.spec.ts > JWT authentication read access > should return a user with read access from the refresh operation
+
+# expected undefined to be 1 // Object.is equality
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate a trusted iframe when method is HEAD
+auth/jwt/int.spec.ts > JWT authentication read access > Cross-site iframe cookie auth > should authenticate a trusted iframe when method is undefined
+
+# expected { id: 1, …(6) } to be null
+auth/refresh-tokens/int.spec.ts > Refresh tokens > should trade a refresh token for new tokens after the token expired
+
+# it never calls Cargohold, so it says nothing about it
+auth/api-key/int.spec.ts > API key authentication > should expose write-only API key fields without the legacy enable field
+auth/int.spec.ts > Auth > Email - format validation > should allow standard formatted emails
+auth/int.spec.ts > Auth > Email - format validation > should not allow domains starting or ending with a hyphen
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails that have a comma
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails that start with dot
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with consecutive dots
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with double quotes
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with invalid domains
+auth/int.spec.ts > Auth > Email - format validation > should not allow emails with spaces
+auth/int.spec.ts > Auth > GraphQL - admin user > should have fields saved to JWT
+auth/int.spec.ts > Auth > GraphQL - admin user > should login
+auth/int.spec.ts > Auth > REST - admin user > logged in > User Preferences > should create
+auth/int.spec.ts > Auth > REST - admin user > logged in > refresh collection identity > should create the alternate user with the same ID as the logged-in user
+auth/int.spec.ts > Auth > REST - admin user > logged in > should have fields saved to JWT
+auth/int.spec.ts > Auth > REST - admin user > logged in > should not crash when building JWT for user with missing group/tab fields
+auth/int.spec.ts > Auth > REST - admin user > should handle constrained dotted data
+auth/int.spec.ts > Auth > config defaults > should default auth.depth to 0 when the collection does not set it
+auth/int.spec.ts > Auth > disableLocalStrategy > should retain fields when auth.disableLocalStrategy.enableFields is true
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should encrypt with the v1 aes-256-gcm envelope and round-trip
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should still decrypt legacy aes-256-ctr values
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should throw when a v1 value has been tampered with
+auth/int.spec.ts > Auth > encryption envelope (v1) and keyring > should throw when no keyring secret matches the value key id
+
+# payload.reencrypt is not available when testing Cargohold
+auth/int.spec.ts > Auth > rotateSecret - PAYLOAD_SECRET rotation > reencrypt should re-key a value to the active secret
+
+# promise resolved "'e08ea639b55eb513053f4d42851db5092422a…'" instead of rejecting
+auth/int.spec.ts > Auth > REST - admin user > should release the request interval after an email error
+
+# promise resolved "{ …(2) }" instead of rejecting
+auth/int.spec.ts > Auth > Local API > should not allow reset password if forgotPassword expiration token is expired

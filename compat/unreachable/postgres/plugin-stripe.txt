@@ -1,0 +1,5 @@
+# expected 'test' to be 'product_generated' // Object.is equality
+plugin-stripe/int.spec.ts > Stripe Plugin > should generate Stripe-managed fields during API creates
+
+# expected 404 to be 200 // Object.is equality
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should allow an admin to invoke an exactly listed Stripe method
