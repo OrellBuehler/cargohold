@@ -1,4 +1,6 @@
 mod check;
+mod convert;
+mod css_colors;
 mod editor;
 mod feature;
 mod features;
@@ -8,6 +10,7 @@ mod link;
 mod tree;
 mod url;
 
+pub use convert::*;
 pub use editor::{FeaturesArgs, Lexical, LexicalAdmin, lexical, lexical_admin};
 pub use feature::{Feature, Node, NodeValidateArgs, ValueHook};
 pub use features::*;

@@ -137,6 +137,28 @@ pub fn sanitize_url(url: &str) -> String {
     }
 }
 
+pub(crate) fn safe_href(url: &str) -> String {
+    let url = url.trim();
+    let url: String = url
+        .chars()
+        .filter(|letter| !letter.is_ascii_control())
+        .collect();
+    let is_local = ["#", "/", "./", "../"]
+        .iter()
+        .any(|start| url.starts_with(start));
+    match split_scheme(&url) {
+        Some((scheme, rest)) if !is_local && !rest.is_empty() => {
+            let allowed = ["http", "https", "mailto", "tel"];
+            if allowed.iter().any(|own| scheme.eq_ignore_ascii_case(own)) {
+                url
+            } else {
+                "#".into()
+            }
+        }
+        _ => url,
+    }
+}
+
 fn is_safe(url: &str) -> bool {
     let Some(end) = url.find(['&', ':', '/', '?', '#']) else {
         return true;
