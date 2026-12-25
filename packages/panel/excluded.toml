@@ -32,3 +32,11 @@ tests = [
 [[excluded]]
 reason = "The setup waits until the browser shows `/admin`, although nobody is logged in. Next.js shows it for a moment, the panel redirects to the login with the first answer. The tests pass when the setup accepts the login page."
 tests = ["v4/e2e.spec.ts > v4 custom navigation"]
+
+[[excluded]]
+reason = "The setup waits for a visible link to the account, which Payload moved into the closed user menu. Payload does not run this file in its own checks. All 8 tests pass without that line."
+tests = ["admin/e2e/command-palette"]
+
+[[excluded]]
+reason = "Compares screenshots, which Payload makes only in its own container. Its test command leaves them out as well."
+tests = ["admin/e2e/visual"]

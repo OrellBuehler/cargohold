@@ -236,8 +236,10 @@ const describeResult = (name: string, result: any) => {
 export const callServerFunction = async (app: App, request: Request, call: any) => {
   const { cookies, init } = contextFor(app, request)
   const handle = createServerFunctionHandler({ initAdminContext: init as any })
+  const { args } = call
   const result: any = await handle({
     ...call,
+    args: call.name === 'schedule-publish' && args.date ? { ...args, date: new Date(args.date) } : args,
     config: Promise.resolve(app.config),
     importMap: app.importMap,
   })
