@@ -340,6 +340,14 @@ dependencies = [
 [[package]]
 name = "cargohold-migrate"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "cargohold-sql",
+ "getrandom 0.4.4",
+ "indexmap",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cargohold-ops-read"
@@ -429,6 +437,7 @@ version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-db-postgres",
+ "cargohold-migrate",
  "cargohold-sql",
  "serde",
  "serde_json",
