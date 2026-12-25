@@ -162,6 +162,7 @@ dependencies = [
  "cargohold-contracts",
  "cargohold-db-postgres",
  "cargohold-files",
+ "cargohold-graphql",
  "cargohold-hooks",
  "cargohold-http",
  "cargohold-js",
@@ -311,6 +312,22 @@ dependencies = [
 [[package]]
 name = "cargohold-graphql"
 version = "0.0.0"
+dependencies = [
+ "cargohold",
+ "cargohold-app",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-hooks",
+ "cargohold-http",
+ "cargohold-query",
+ "http",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "cargohold-hooks"
@@ -579,6 +596,7 @@ dependencies = [
  "bytes",
  "cargohold",
  "cargohold-fields",
+ "cargohold-graphql",
  "cargohold-replay",
  "cargohold-versions",
  "http",

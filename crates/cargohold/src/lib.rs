@@ -35,7 +35,9 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             "missing secret key. A secret key is needed to secure Cargohold.",
         ));
     }
-    let (config, db) = sanitize(config).await?;
+    let (mut config, db) = sanitize(config).await?;
+    let graphql = cargohold_graphql::endpoints(&config);
+    config.settings.endpoints.splice(0..0, graphql);
     let config = Arc::new(config);
     let db = db.connect(config.clone()).await?;
     let runs_hooks = !matches!(mode, Start::Command);
