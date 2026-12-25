@@ -1,6 +1,6 @@
 use cargohold_contracts::{
-    AllOr, BuildFormState, CollectionPermissions, Document, EntityConfig, FieldPermissions,
-    FindById, Id, Node, Permitted, Result, Value, json,
+    AllOr, BuildFormState, CollectionPermissions, Document, Element, EntityConfig,
+    FieldPermissions, FindById, Id, Node, Permitted, Result, Value, json,
 };
 
 use crate::{
@@ -120,7 +120,7 @@ pub(crate) async fn account(context: &Context) -> Result<Option<Node>> {
     Ok(Some(provider.into()))
 }
 
-pub(crate) async fn create_first_user(context: &Context) -> Result<Option<Node>> {
+pub(crate) async fn create_first_user(context: &Context) -> Result<Option<Element>> {
     let req = &context.req;
     let slug = req.cms.config.admin.user.as_deref().unwrap_or_default();
     let Some(collection) = req.cms.config.collection(slug) else {
@@ -167,5 +167,5 @@ pub(crate) async fn create_first_user(context: &Context) -> Result<Option<Node>>
         .prop("docPreferences", no_fields())
         .prop("initialState", Node::object(form.state))
         .prop("userSlug", slug);
-    Ok(Some(view.into()))
+    Ok(Some(view))
 }

@@ -270,12 +270,25 @@ impl Page<'_> {
         let admin = &config.admin;
         let own = |name: &str| admin.components.get(name);
         let route = &self.route;
-        if let Some(custom) = &route.custom {
-            return Ok(Rendered::View(self.custom_view(custom)));
+        let custom = route.custom.as_ref();
+        let has_props = matches!(
+            route.view,
+            Some(
+                View::CreateFirstUser
+                    | View::Forgot
+                    | View::Inactivity
+                    | View::Login
+                    | View::Logout
+                    | View::Unauthorized
+            )
+        );
+        if let Some(custom) = custom.filter(|_| !has_props) {
+            return Ok(Rendered::View(self.custom_view(custom, Props::new())));
         }
+        let leaves = req.user.is_some() && custom.is_none();
         let view: Element = match route.view {
             Some(View::Login) => {
-                if req.user.is_some() {
+                if leaves {
                     return Ok(Rendered::Redirect(self.redirect_target()));
                 }
                 let mut login = panel("LoginView");
@@ -304,7 +317,7 @@ impl Page<'_> {
             }
             Some(view @ (View::Logout | View::Inactivity)) => {
                 let is_inactive = view == View::Inactivity;
-                if is_inactive && req.user.is_some() {
+                if is_inactive && leaves {
                     return Ok(Rendered::Redirect(self.redirect_target()));
                 }
                 let mut logout = panel("LogoutView");
@@ -329,8 +342,10 @@ impl Page<'_> {
                 return Ok(view.map_or(Rendered::NotFound, Rendered::View));
             }
             Some(View::CreateFirstUser) => {
-                let view = account::create_first_user(&self.context).await?;
-                return Ok(view.map_or(Rendered::NotFound, Rendered::View));
+                let Some(view) = account::create_first_user(&self.context).await? else {
+                    return Ok(Rendered::NotFound);
+                };
+                view
             }
             Some(View::Dashboard) => {
                 return Ok(Rendered::View(dashboard::view(&self.context).await?));
@@ -339,7 +354,10 @@ impl Page<'_> {
             Some(View::List | View::Trash | View::Hierarchy) => return self.list().await,
             _ => ui("NotFoundClient"),
         };
-        Ok(Rendered::View(view.into()))
+        Ok(Rendered::View(match custom {
+            Some(custom) => self.custom_view(custom, view.props),
+            None => view.into(),
+        }))
     }
 
     async fn list(&self) -> Result<Rendered> {
@@ -395,10 +413,10 @@ impl Page<'_> {
         url::safe_redirect(self.search_params.get("redirect"), admin).into()
     }
 
-    fn custom_view(&self, component: &Component) -> Node {
+    fn custom_view(&self, component: &Component, mut props: Props) -> Node {
         let route = &self.route;
         let slug = |slug: Option<&String>| json!(slug).into();
-        let props = component::props([
+        props.extend(component::props([
             (
                 "collectionSlug",
                 slug(route.collection.as_ref().map(|collection| &collection.slug)),
@@ -413,7 +431,7 @@ impl Page<'_> {
                 "viewType",
                 json!((!route.view_type.is_empty()).then_some(&route.view_type)).into(),
             ),
-        ]);
+        ]));
         component::node(component, &props)
     }
 

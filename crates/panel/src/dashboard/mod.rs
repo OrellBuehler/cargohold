@@ -268,54 +268,47 @@ pub(crate) async fn view(context: &Context) -> Result<Node> {
     let admin = &req.cms.config.admin;
     let own = |key: &str| admin.components.get(key);
     let views = own("views").and_then(|views| views.get("dashboard")?.get("Component"));
+    let items = match saved_items(req).await? {
+        Some(items) => items,
+        None => default_items(req).await?,
+    };
+    let layout = render_items(context, items).await?;
+    let layout = layout
+        .into_iter()
+        .map(|RenderedWidget { component, item }| {
+            Node::object([("component", component), ("item", json!(item).into())])
+        });
+    let widgets = widgets(req).iter().map(|widget| {
+        let mut client = json!({
+            "slug": widget.slug,
+            "maxWidth": widget.max_width,
+            "minWidth": widget.min_width,
+            "label": widget.label.as_ref().map(|label| static_label(label, &req.i18n)),
+        });
+        if let Some(client) = client.as_object_mut() {
+            client.retain(|_, value| !value.is_null());
+        }
+        client
+    });
+    let mut props = component::props([
+        ("layout", layout.collect()),
+        ("widgets", widgets.collect::<Value>().into()),
+    ]);
+    for name in ["beforeDashboard", "afterDashboard"] {
+        let rendered = component::render(own(name), &Props::new());
+        if !component::is_empty(&rendered) {
+            props.insert(name.into(), rendered);
+        }
+    }
     let content = match views.and_then(component::parse) {
         Some(custom) => {
-            let locale = req.locale.as_ref().map(|locale| locale.as_str());
-            let locale = req
-                .cms
-                .config
-                .localization
-                .as_ref()
-                .and_then(|localization| localization.locale(locale?));
-            component::node(
-                &custom,
-                &component::props([("locale", json!(locale).into())]),
-            )
+            let locales = req.cms.config.localization.as_ref();
+            let locale = locales.zip(req.locale.as_ref());
+            let locale = locale.and_then(|(locales, locale)| locales.locale(locale.as_str()));
+            props.extend(component::props([("locale", json!(locale).into())]));
+            component::node(&custom, &props)
         }
-        None => {
-            let items = match saved_items(req).await? {
-                Some(items) => items,
-                None => default_items(req).await?,
-            };
-            let layout = render_items(context, items).await?;
-            let layout = layout
-                .into_iter()
-                .map(|RenderedWidget { component, item }| {
-                    Node::object([("component", component), ("item", json!(item).into())])
-                });
-            let widgets = widgets(req).iter().map(|widget| {
-                let mut client = json!({
-                    "slug": widget.slug,
-                    "maxWidth": widget.max_width,
-                    "minWidth": widget.min_width,
-                    "label": widget.label.as_ref().map(|label| static_label(label, &req.i18n)),
-                });
-                if let Some(client) = client.as_object_mut() {
-                    client.retain(|_, value| !value.is_null());
-                }
-                client
-            });
-            let mut dashboard = panel("DefaultDashboard")
-                .prop("layout", layout.collect::<Node>())
-                .prop("widgets", widgets.collect::<Value>());
-            for name in ["beforeDashboard", "afterDashboard"] {
-                let rendered = component::render(own(name), &Props::new());
-                if !component::is_empty(&rendered) {
-                    dashboard = dashboard.prop(name, rendered);
-                }
-            }
-            dashboard.into()
-        }
+        None => panel("DefaultDashboard").props(props).into(),
     };
     let hydrate = ui("HydrateAuthProvider").prop("permissions", json!(context.permissions));
     let step_nav = ui("SetStepNav").prop("nav", json!([]));
