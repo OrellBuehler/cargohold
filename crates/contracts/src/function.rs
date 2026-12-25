@@ -193,6 +193,14 @@ outputs! {
     bool => Value: |value| value.into();
     i64 => Value: |value| value.into();
     f64 => Value: |value| crate::js_number(value);
+    () => Option<Value>: |()| None;
+    Option<Value> => Option<Value>: |value| value;
+    Value => Option<Value>: |value| Some(value);
+    String => Option<Value>: |value| Some(value.into());
+    &'static str => Option<Value>: |value| Some(value.into());
+    bool => Option<Value>: |value| Some(value.into());
+    i64 => Option<Value>: |value| Some(value.into());
+    f64 => Option<Value>: |value| Some(crate::js_number(value));
     String => String: |value| value;
     &'static str => String: |value| value.into();
     String => Option<String>: |value| Some(value);
