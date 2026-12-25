@@ -10,6 +10,14 @@ Runs app code at the right moments, and lets app code call every operation.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations) |
 | Needed by | The first release |
 
+## State
+
+From the first slice:
+
+- **There:** `crates/hooks` runs lists of hooks and the operation hooks. `crates/local-api` has every method of the Local API with Payload's messages for an unknown collection. Create, find and delete are behind it.
+- **Missing:** field hooks. A write to a collection with a field hook is refused. Global hooks run nowhere yet. The other methods answer "not implemented" until the write and read path have them.
+- A transaction whose local call is cancelled half way stays open until the connection is dropped.
+
 ## Work, in this order
 
 1. The full hook order for collections, globals and fields, with changed arguments passed on.

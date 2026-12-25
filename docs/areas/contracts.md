@@ -2,7 +2,7 @@
 
 Writes the seven shared interfaces as Rust types with stub implementations, so that every other area can compile against them.
 
-**State:** interfaces 1 to 6 are in `crates/contracts`, together with an in-memory database. [Its README](../../crates/contracts/README.md) explains how the code is put together. The program for interface 7 comes with the first slice. The options `bin`, `cli`, `telemetry`, `logger`, `localAPI` and `importMap` are left out, the README says why.
+**State:** interfaces 1 to 6 are in `crates/contracts`, together with an in-memory database. [Its README](../../crates/contracts/README.md) explains how the code is put together. The program for interface 7 is `cargohold-testapp` in `crates/testapps`. It answers changes to a running config with 400, until an area needs them. The options `bin`, `cli`, `telemetry`, `logger`, `localAPI` and `importMap` are left out, the README says why.
 
 | | |
 | --- | --- |

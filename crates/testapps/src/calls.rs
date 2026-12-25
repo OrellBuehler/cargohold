@@ -1,0 +1,207 @@
+use cargohold::{
+    Cms, Document, Error, LocalApi, Req, RequestOptions, Result, Value, db::DbContext, json,
+};
+use http::{HeaderMap, HeaderName, HeaderValue};
+use serde::{Serialize, de::DeserializeOwned};
+
+use crate::wire::document_from_wire;
+
+#[derive(serde::Deserialize)]
+pub struct Call {
+    pub target: String,
+    pub method: String,
+    #[serde(default)]
+    pub args: Value,
+}
+
+pub async fn call(cms: &Cms, call: Call) -> Result<Value> {
+    let (req, args) = match call.args {
+        Value::Object(mut args) => {
+            let req = args.shift_remove("req");
+            (req, Value::Object(document_from_wire(args)))
+        }
+        args => (None, args),
+    };
+    let req = request(cms, req)?;
+    match call.target.as_str() {
+        "payload" => call_payload(&req, &call.method, args).await,
+        "db" => call_database(&req, &call.method, args).await,
+        target => Err(Error::internal(format!("Unknown target {target}"))),
+    }
+}
+
+fn request(cms: &Cms, req: Option<Value>) -> Result<Req> {
+    let mut options = RequestOptions::default();
+    let Some(Value::Object(req)) = req else {
+        return Ok(cms.request(options));
+    };
+    let mut req = document_from_wire(req);
+    let transaction = match req.shift_remove("transactionID") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(id)) => Some(id),
+        Some(id) => Some(id.to_string()),
+    };
+    let query: Option<Document> = take(&mut req, "query")?;
+    let headers: Option<Document> = take(&mut req, "headers")?;
+    if !req.is_empty() {
+        options = serde_json::from_value(req.into())?;
+    }
+    let mut sent = HeaderMap::new();
+    for (name, value) in headers.unwrap_or_default() {
+        let value = value.as_str().unwrap_or_default();
+        sent.insert(HeaderName::try_from(name)?, HeaderValue::try_from(value)?);
+    }
+    options.req = Some(cms.request(RequestOptions::default()).with(|parts| {
+        parts.locale = None;
+        parts.fallback_locale = None;
+        parts.transaction = transaction.map(Into::into);
+        parts.query = query.unwrap_or_default().into();
+        parts.headers = sent.into();
+    }));
+    Ok(cms.request(options))
+}
+
+fn take<T: DeserializeOwned>(object: &mut Document, key: &str) -> Result<Option<T>> {
+    Ok(object
+        .shift_remove(key)
+        .map(serde_json::from_value)
+        .transpose()?)
+}
+
+fn has_id(args: &Value) -> bool {
+    args.get("id").is_some_and(|id| !id.is_null())
+}
+
+fn answer(result: impl Serialize) -> Result<Value> {
+    Ok(serde_json::to_value(result)?)
+}
+
+macro_rules! methods {
+    ($method:ident, $args:ident, $call:ident; $($name:literal $(if $guard:expr)? => $function:ident $($ty:ident)?,)+) => {
+        match $method {
+            $($name $(if $guard)? => $call!($function $($ty)?),)+
+            _ => Err(Error::not_implemented(&format!("the method {}", $method))),
+        }
+    };
+}
+
+async fn call_payload(req: &Req, method: &str, args: Value) -> Result<Value> {
+    let cms = &req.cms;
+    macro_rules! payload {
+        ($function:ident $args:ident) => {{
+            let args: cargohold::$args = serde_json::from_value(args)?;
+            answer(cms.$function(args.req(req)).await?)
+        }};
+    }
+    match method {
+        "kv.clear" => return answer(cms.kv.clear().await?),
+        "kv.keys" => return answer(cms.kv.keys().await?),
+        "kv.delete" => return answer(cms.kv.delete(key(&args)).await?),
+        "kv.has" => return answer(cms.kv.has(key(&args)).await?),
+        "kv.get" => return answer(cms.kv.get(key(&args)).await?),
+        "kv.set" => {
+            let value = args.get("value").cloned().unwrap_or_default();
+            return answer(cms.kv.set(key(&args), value).await?);
+        }
+        _ => {}
+    }
+    methods! { method, args, payload;
+        "count" => count Count,
+        "countGlobalVersions" => count_global_versions CountGlobalVersions,
+        "countVersions" => count_versions CountVersions,
+        "create" => create Create,
+        "delete" if has_id(&args) => delete_by_id DeleteById,
+        "delete" => delete Delete,
+        "duplicate" => duplicate Duplicate,
+        "find" => find Find,
+        "findByID" => find_by_id FindById,
+        "findDistinct" => find_distinct FindDistinct,
+        "findGlobal" => find_global FindGlobal,
+        "findGlobalVersionByID" => find_global_version_by_id FindGlobalVersionById,
+        "findGlobalVersions" => find_global_versions FindGlobalVersions,
+        "findVersionByID" => find_version_by_id FindVersionById,
+        "findVersions" => find_versions FindVersions,
+        "forgotPassword" => forgot_password ForgotPassword,
+        "jobs.cancel" => cancel CancelJobs,
+        "jobs.cancelByID" => cancel CancelJobs,
+        "jobs.handleSchedules" => handle_schedules HandleSchedules,
+        "jobs.queue" => queue QueueJob,
+        "jobs.run" => run RunJobs,
+        "jobs.runByID" => run RunJobs,
+        "login" => login Login,
+        "renameFile" => rename_file RenameFile,
+        "resetPassword" => reset_password ResetPassword,
+        "restoreGlobalVersion" => restore_global_version RestoreGlobalVersion,
+        "restoreVersion" => restore_version RestoreVersion,
+        "unlock" => unlock Unlock,
+        "update" if has_id(&args) => update_by_id UpdateById,
+        "update" => update Update,
+        "updateGlobal" => update_global UpdateGlobal,
+        "validate" => validate Validate,
+        "validateGlobal" => validate_global ValidateGlobal,
+        "verifyEmail" => verify_email VerifyEmail,
+    }
+}
+
+fn key(args: &Value) -> &str {
+    args.get("key").and_then(Value::as_str).unwrap_or_default()
+}
+
+async fn call_database(req: &Req, method: &str, args: Value) -> Result<Value> {
+    let db = &req.cms.db;
+    let ctx = &DbContext {
+        transaction: req.transaction.clone(),
+        i18n: req.i18n.clone(),
+    };
+    macro_rules! database {
+        ($function:ident) => {
+            answer(db.$function(ctx, serde_json::from_value(args)?).await?)
+        };
+    }
+    match method {
+        "beginTransaction" => {
+            let id = db.begin_transaction().await?;
+            return Ok(json!(id.as_ref().map(|id| id.as_str())));
+        }
+        "commitTransaction" | "rollbackTransaction" => {
+            let Some(id) = args.as_str() else {
+                return Ok(Value::Null);
+            };
+            let id = id.into();
+            if method == "commitTransaction" {
+                db.commit_transaction(&id).await?;
+            } else {
+                db.rollback_transaction(&id).await?;
+            }
+            return Ok(Value::Null);
+        }
+        _ => {}
+    }
+    methods! { method, args, database;
+        "copy" => copy,
+        "count" => count,
+        "countGlobalVersions" => count_global_versions,
+        "countVersions" => count_versions,
+        "create" => create,
+        "createGlobal" => create_global,
+        "createGlobalVersion" => create_global_version,
+        "createVersion" => create_version,
+        "deleteMany" => delete_many,
+        "deleteOne" => delete_one,
+        "deleteVersions" => delete_versions,
+        "find" => find,
+        "findDistinct" => find_distinct,
+        "findGlobal" => find_global,
+        "findGlobalVersions" => find_global_versions,
+        "findOne" => find_one,
+        "findVersions" => find_versions,
+        "queryDrafts" => query_drafts,
+        "updateGlobal" => update_global,
+        "updateGlobalVersion" => update_global_version,
+        "updateJobs" => update_jobs,
+        "updateMany" => update_many,
+        "updateOne" => update_one,
+        "updateVersion" => update_version,
+        "upsert" => upsert,
+    }
+}

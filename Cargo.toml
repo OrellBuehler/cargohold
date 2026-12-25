@@ -11,7 +11,19 @@ repository = "https://github.com/OrellBuehler/cargohold"
 publish = false
 
 [workspace.dependencies]
+cargohold = { path = "crates/cargohold" }
+cargohold-app = { path = "crates/app" }
+cargohold-auth = { path = "crates/auth" }
 cargohold-contracts = { path = "crates/contracts" }
+cargohold-db-postgres = { path = "crates/db-postgres" }
+cargohold-fields = { path = "crates/fields" }
+cargohold-hooks = { path = "crates/hooks" }
+cargohold-http = { path = "crates/http" }
+cargohold-local-api = { path = "crates/local-api" }
+cargohold-ops-read = { path = "crates/ops-read" }
+cargohold-ops-write = { path = "crates/ops-write" }
+cargohold-query = { path = "crates/query" }
+cargohold-sql = { path = "crates/sql" }
 async-trait = "0.1"
 bytes = { version = "1", features = ["serde"] }
 futures-core = "0.3"
@@ -33,6 +45,13 @@ unsafe_code = "forbid"
 
 [profile.dev]
 debug = "line-tables-only"
+
+[profile.dev.package]
+cargohold-auth.opt-level = 3
+digest.opt-level = 3
+hmac.opt-level = 3
+pbkdf2.opt-level = 3
+sha2.opt-level = 3
 
 [profile.release]
 strip = "symbols"
