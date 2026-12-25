@@ -21,12 +21,14 @@ What versions do differently from Payload:
 
 - `beforeRead` of a global works when one version is found by its ID. Payload loses the content of the version there.
 - A virtual field that is selected inside a version is filled in. Payload leaves it empty.
+- A localized field in a block that was never filled in is left out of a version on Postgres. Payload stores an empty row for every language there and answers `null`.
 
 What hierarchies do differently from Payload:
 
 - A document above a draft is read as a draft, one above a published document as published. In Payload it depends on the level and on what the request read before.
 - If a document has no title in a language, that part is left out of the path in that language. Payload writes `undefined`.
 - Paths also work when the title is a number or the ID. Payload fails there and leaves the paths out.
+- After writing a document below several others, the path of a populated parent has all titles. Payload sometimes writes an ID in place of a title there.
 - If the parents of documents form a circle in the database, the path ends there. Payload never answers.
 - `hierarchyCacheStats` in the context is not filled in. Each level above the documents found is read once for all of them.
 
