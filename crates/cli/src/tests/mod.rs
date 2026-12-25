@@ -1,8 +1,15 @@
-use std::sync::Arc;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Cms, Collection, CommandRuntime, Config, Error, Memory, Result, SanitizedConfig, Value,
+    Cms, Collection, Command, CommandArgs, CommandRuntime, Config, Error, Memory, Result,
+    SanitizedConfig, Value,
     db::{DatabaseAdapter, Migrate, MigrationResult, MigrationStatus},
     json,
 };
@@ -125,4 +132,32 @@ fn command_lines_are_read_like_payload_does() {
     };
     with_cli(true, |config| config, check).unwrap();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_command_repeats_on_a_schedule() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let runs = count.clone();
+    let command = Command::new("Count.").handler(move |_: CommandArgs| {
+        runs.fetch_add(1, Ordering::Relaxed);
+        async { Err::<(), _>(Error::internal("Expected.")) }
+    });
+    with_cli(
+        true,
+        |config| config.command("count", command),
+        |cli| {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .build()
+                .unwrap();
+            let arguments = ["--cron", "* * * * * *", "count"].map(String::from);
+            runtime.block_on(async {
+                let run = cli.run(&arguments);
+                let result = tokio::time::timeout(Duration::from_millis(2500), run).await;
+                assert!(result.is_err());
+            });
+        },
+    )
+    .unwrap();
+    assert!(count.load(Ordering::Relaxed) >= 2);
 }
