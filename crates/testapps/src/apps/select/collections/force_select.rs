@@ -8,22 +8,10 @@ pub fn force_select() -> Collection {
         .select(force_select_select)
 }
 
-// Not ported yet: select/collections/ForceSelect/index.tsx:19
-//
-// ({ select }) => {
-//   if (!select) {
-//     return undefined
-//   }
-//
-//   if (select.field1) {
-//     return {
-//       ...select,
-//       field2: true,
-//     }
-//   }
-//
-//   return select
-// }
 fn force_select_select(args: SelectArgs) -> Option<Select> {
-    args.select
+    let mut select = args.select?;
+    if select.0.get("field1") == Some(&true.into()) {
+        select.0.insert("field2".into(), true.into());
+    }
+    Some(select)
 }

@@ -1,0 +1,21 @@
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should allow multiple documents missing an indexed field in the same tenant
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should create partial indexes for each locale in MongoDB
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should detect uncommitted unique conflicts with a present index key
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should detect uncommitted unique conflicts with an existence filter outside the index keys
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should detect uncommitted unique conflicts with an explicit null index key
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should enforce uniqueness in one locale without requiring the other locale
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should enforce uniqueness when a filtered document is updated to include the field
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should exclude the document being validated from raw candidates
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should filter nested field paths
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should ignore array rows without the filter path and exclude itself
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should ignore excluded documents when validating a filter-only field
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should include explicit null in the existence filter
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should preserve nested null values when selecting required paths
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should reject duplicate present values but allow the same value in another tenant
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should retain distinct locale values and exclude itself during shared key validation
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should treat a null filter-only field as present
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate a changed current locale alongside stored locales
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate existence filters when a later array row contains null
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate localized explicit null against the stored locale path
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate multiple compound indexes as the first operation in a transaction
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate shared key updates against indexes in other locales

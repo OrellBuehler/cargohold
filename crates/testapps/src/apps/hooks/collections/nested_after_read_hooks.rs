@@ -1,6 +1,4 @@
-use cargohold::{
-    Collection, Error, FieldHookArgs, FieldHookOutput, Result, array, group, relationship, text,
-};
+use cargohold::{Collection, FieldHookArgs, Value, array, group, relationship, text};
 
 pub fn nested_after_read_hooks() -> Collection {
     Collection::new("nested-after-read-hooks")
@@ -25,24 +23,10 @@ pub fn nested_after_read_hooks() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/NestedAfterReadHooks/index.ts:33
-//
-// (): string => {
-//   return generatedAfterReadText
-// }
-fn after_read_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/NestedAfterReadHooks/index.ts:33",
-    ))
+fn after_read_after_read(_: FieldHookArgs) -> Value {
+    "hello".into()
 }
 
-// Not ported yet: hooks/collections/NestedAfterReadHooks/index.ts:55
-//
-// (): string => {
-//   return generatedAfterReadText
-// }
-fn nested_after_read_hooks_after_read_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/NestedAfterReadHooks/index.ts:55",
-    ))
+fn nested_after_read_hooks_after_read_after_read(_: FieldHookArgs) -> Value {
+    "hello".into()
 }

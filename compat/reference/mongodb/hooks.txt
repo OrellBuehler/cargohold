@@ -1,0 +1,56 @@
+hooks/int.spec.ts > Hooks > afterRead > should return same for find and findByID
+hooks/int.spec.ts > Hooks > auth collection hooks > deny user login
+hooks/int.spec.ts > Hooks > auth collection hooks > should call afterLogin and pass the main save mode on password reset
+hooks/int.spec.ts > Hooks > auth collection hooks > should call afterLogin hook
+hooks/int.spec.ts > Hooks > auth collection hooks > should respect me hooks
+hooks/int.spec.ts > Hooks > auth collection hooks > should respect refresh hooks
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on count
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on countVersions
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on create
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on delete
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on deleteByID
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on findVersionByID
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on findVersions
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (find)
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (findByID)
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on readDistinct (findDistinct)
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on restoreVersion
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on update
+hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on updateByID
+hooks/int.spec.ts > Hooks > beforeValidate > should have correct arguments
+hooks/int.spec.ts > Hooks > config level after error hook > should handle error
+hooks/int.spec.ts > Hooks > config level after init hook > should run with the initialized Payload instance
+hooks/int.spec.ts > Hooks > config level hooks with Sentry > should preserve afterHotReload hooks registered by an earlier plugin
+hooks/int.spec.ts > Hooks > config level hooks with Sentry > should preserve afterInit hooks registered by an earlier plugin
+hooks/int.spec.ts > Hooks > hook execution > should execute collection afterOperation hook
+hooks/int.spec.ts > Hooks > hook execution > should execute hooks in correct order on create
+hooks/int.spec.ts > Hooks > hook execution > should execute hooks in correct order on find
+hooks/int.spec.ts > Hooks > hook execution > should execute hooks in correct order on update
+hooks/int.spec.ts > Hooks > hook execution > should pass context from Local API to global hooks
+hooks/int.spec.ts > Hooks > hook execution > should pass context from REST API to hooks
+hooks/int.spec.ts > Hooks > hook execution > should pass context from beforeChange to afterChange
+hooks/int.spec.ts > Hooks > hook execution > should pass context from local API to hooks
+hooks/int.spec.ts > Hooks > hook execution > should pass result from previous hook into next hook with find
+hooks/int.spec.ts > Hooks > hook execution > should pass result from previous hook into next hook with findByID
+hooks/int.spec.ts > Hooks > hook execution > should populate previousValue in Lexical nested afterChange hooks
+hooks/int.spec.ts > Hooks > hook execution > should populate previousValue in nested afterChange hooks
+hooks/int.spec.ts > Hooks > hook execution > should populate related docs within nested field structures
+hooks/int.spec.ts > Hooks > hook execution > should save data generated with afterRead hooks in nested field structures
+hooks/int.spec.ts > Hooks > hook parameter data > should pass collection and field props to field hooks
+hooks/int.spec.ts > Hooks > hook parameter data > should pass collection prop to collection hooks
+hooks/int.spec.ts > Hooks > hook parameter data > should pass global and field props to global hooks
+hooks/int.spec.ts > Hooks > hook parameter data > should pass global prop to global hooks
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should default to false when overrideAccess is not specified in Local API
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess to hooks in find operation
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess: false to hooks in find operation when not overriding
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess: false to hooks when not overriding
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess: true to hooks when overriding
+hooks/int.spec.ts > Hooks > should expose overrideAccess false to collection write hooks
+hooks/int.spec.ts > Hooks > should expose overrideAccess true to collection write hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock false to collection update and delete hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock false to global update hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock true to collection update and delete hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock true to global update hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock undefined to collection update and delete hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock undefined to global update hooks
+hooks/int.spec.ts > Hooks > transform actions > should create and not throw an error

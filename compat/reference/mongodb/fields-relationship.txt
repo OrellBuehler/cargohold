@@ -1,0 +1,4 @@
+fields-relationship/int.spec.ts > Relationship Fields > Versioned Relationship Field > should return the correct versioned relationship field via LocalAPI
+fields-relationship/int.spec.ts > Relationship Fields > Versioned Relationship Field > should return the correct versioned relationship field via REST
+fields-relationship/int.spec.ts > Relationship Fields > should allow elevated callers to set constrained relationship values
+fields-relationship/int.spec.ts > Relationship Fields > should validate constrained relationship values with read access

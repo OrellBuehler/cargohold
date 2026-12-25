@@ -1,4 +1,4 @@
-use cargohold::{Collection, Document, Error, ReadHookArgs, Result, checkbox, text};
+use cargohold::{Collection, Document, ReadHookArgs, checkbox, text};
 
 pub fn override_access_collection() -> Collection {
     Collection::new("override-access-hooks")
@@ -16,31 +16,24 @@ pub fn override_access_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/OverrideAccess/index.ts:37
-//
-// ({ context, doc, overrideAccess }) => {
-//   return {
-//     ...doc,
-//     afterReadCalled: true,
-//     afterReadOverrideAccess: overrideAccess,
-//     beforeReadCalled: context['beforeReadCalled'] as boolean,
-//     beforeReadOverrideAccess: context['beforeReadOverrideAccess'] as boolean,
-//   }
-// }
-fn override_access_hooks_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/OverrideAccess/index.ts:37",
-    ))
+fn override_access_hooks_after_read(args: ReadHookArgs) -> Document {
+    let mut doc = args.doc;
+    doc.insert("afterReadCalled".into(), true.into());
+    doc.insert(
+        "afterReadOverrideAccess".into(),
+        args.override_access.into(),
+    );
+    for name in ["beforeReadCalled", "beforeReadOverrideAccess"] {
+        match args.req.context.get(name) {
+            Some(value) => doc.insert(name.into(), value),
+            None => doc.remove(name),
+        };
+    }
+    doc
 }
 
-// Not ported yet: hooks/collections/OverrideAccess/index.ts:48
-//
-// ({ context, overrideAccess }) => {
-//   context['beforeReadCalled'] = true
-//   context['beforeReadOverrideAccess'] = overrideAccess
-// }
-fn override_access_hooks_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/OverrideAccess/index.ts:48",
-    ))
+fn override_access_hooks_before_read(args: ReadHookArgs) {
+    let context = &args.req.context;
+    context.set("beforeReadCalled", true);
+    context.set("beforeReadOverrideAccess", args.override_access);
 }

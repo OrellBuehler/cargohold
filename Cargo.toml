@@ -19,7 +19,9 @@ cargohold-db-postgres = { path = "crates/db-postgres" }
 cargohold-fields = { path = "crates/fields" }
 cargohold-hooks = { path = "crates/hooks" }
 cargohold-http = { path = "crates/http" }
+cargohold-js = { path = "crates/js" }
 cargohold-local-api = { path = "crates/local-api" }
+cargohold-migrate = { path = "crates/migrate" }
 cargohold-ops-read = { path = "crates/ops-read" }
 cargohold-ops-write = { path = "crates/ops-write" }
 cargohold-query = { path = "crates/query" }
@@ -55,6 +57,7 @@ tokio-postgres = "0.7"
 tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
+webpki-roots = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

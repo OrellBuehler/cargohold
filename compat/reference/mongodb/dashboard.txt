@@ -1,0 +1,21 @@
+dashboard/documents.int.spec.ts > Dashboard document pagination > should discard deleted references before counting and slicing either tab
+dashboard/documents.int.spec.ts > Dashboard document pagination > should distinguish drafts, published documents and unpublished changes
+dashboard/documents.int.spec.ts > Dashboard document pagination > should exclude group false collections from both tabs before pagination
+dashboard/documents.int.spec.ts > Dashboard document pagination > should ignore a default sort on a field the reader cannot access
+dashboard/documents.int.spec.ts > Dashboard document pagination > should load only the visible documents from the authenticated user pin preference
+dashboard/documents.int.spec.ts > Dashboard document pagination > should load pins in fixed batches that fill the largest widget page
+dashboard/documents.int.spec.ts > Dashboard document pagination > should populate only the requested recent page and load the next page on demand
+dashboard/documents.int.spec.ts > Dashboard document pagination > should reject anonymous requests and unsupported page sizes
+dashboard/documents.int.spec.ts > Dashboard document pagination > should reserve a placeholder page without loading target documents when pins fill a page
+dashboard/documents.int.spec.ts > Dashboard document pagination > should retain draft documents in pinned and recently viewed pages
+dashboard/documents.int.spec.ts > Dashboard document pagination > should show the authenticated user viewing timestamp independently of modification time
+dashboard/int.spec.ts > Dashboard Widget Types > should add all widgets to Config
+dashboard/int.spec.ts > Dashboard Widget Types > should contain width and data on widget types
+dashboard/int.spec.ts > Dashboard Widget Types > should mark widget data fields as required or optional
+dashboard/pins.int.spec.ts > Pinned document preferences > should deduplicate references and tolerate stale or malformed preference items
+dashboard/pins.int.spec.ts > Pinned document preferences > should isolate pin reads and writes between authenticated users
+dashboard/pins.int.spec.ts > Pinned document preferences > should reject unauthenticated preference writes
+dashboard/pins.int.spec.ts > Pinned document preferences > should respect document read access when displaying stored pins
+dashboard/thumbnails.int.spec.ts > Dashboard upload thumbnails > should generate upload URLs when the title is not the filename
+dashboard/thumbnails.int.spec.ts > Dashboard upload thumbnails > should populate thumbnail metadata despite a minimal upload defaultPopulate
+dashboard/thumbnails.int.spec.ts > Dashboard upload thumbnails > should retain custom callback fields for direct and populated upload thumbnails

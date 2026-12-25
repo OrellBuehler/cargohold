@@ -1,15 +1,14 @@
-use cargohold::{Collection, Document, Error, ReadHookArgs, Result, text};
+use cargohold::{Collection, Document, ReadHookArgs, Value, text};
 
-// Not ported yet: hooks/collections/ChainingHooks/index.ts:5
-//
-// ({ doc }) => ({
-//   ...doc,
-//   text: `${doc.text}!`,
-// })
-fn append_text_hook(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/ChainingHooks/index.ts:5",
-    ))
+fn append_text_hook(args: ReadHookArgs) -> Document {
+    let mut doc = args.doc;
+    let text = doc
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("undefined");
+    let text = format!("{text}!");
+    doc.insert("text".into(), text.into());
+    doc
 }
 
 pub fn chaining_hooks() -> Collection {

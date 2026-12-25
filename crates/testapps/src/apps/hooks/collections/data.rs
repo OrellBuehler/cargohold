@@ -1,7 +1,6 @@
 use cargohold::{
     AfterChangeArgs, AfterOperationArgs, BeforeChangeArgs, BeforeOperationArgs, Collection,
-    Document, Error, FieldHookArgs, FieldHookOutput, OperationArgs, OperationResult, ReadHookArgs,
-    Result, text,
+    FieldHookArgs, OperationResult, ReadHookArgs, Value, json, text,
 };
 
 pub fn data_hooks() -> Collection {
@@ -30,98 +29,93 @@ pub fn data_hooks() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:15
-//
-// ({ context, collection, args }) => {
-//   context['collection_beforeOperation_collection'] = JSON.stringify(collection)
-//
-//   return args
-// }
-fn data_hooks_before_operation(_: BeforeOperationArgs) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:15"))
+fn data_hooks_before_operation(args: BeforeOperationArgs) {
+    let entity = stringify(json!(args.entity));
+    let context = &args.req.context;
+    context.set("collection_beforeOperation_collection", entity);
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:22
-//
-// ({ context, data, collection }) => {
-//   context['collection_beforeChange_collection'] = JSON.stringify(collection)
-//
-//   return data
-// }
-fn data_hooks_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:22"))
+fn data_hooks_before_change(args: BeforeChangeArgs) {
+    let collection = stringify(json!(args.collection));
+    let context = &args.req.context;
+    context.set("collection_beforeChange_collection", collection);
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:29
-//
-// ({ context, collection }) => {
-//   context['collection_afterChange_collection'] = JSON.stringify(collection)
-// }
-fn data_hooks_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:29"))
+fn data_hooks_after_change(args: AfterChangeArgs) {
+    let collection = stringify(json!(args.collection));
+    let context = &args.req.context;
+    context.set("collection_afterChange_collection", collection);
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:34
-//
-// ({ context, collection }) => {
-//   context['collection_beforeRead_collection'] = JSON.stringify(collection)
-// }
-fn data_hooks_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:34"))
+fn data_hooks_before_read(args: ReadHookArgs) {
+    let collection = stringify(json!(args.collection));
+    let context = &args.req.context;
+    context.set("collection_beforeRead_collection", collection);
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:39
-//
-// ({ context, collection, doc }) => {
-//   context['collection_afterRead_collection'] = JSON.stringify(collection)
-//
-//   return doc
-// }
-fn data_hooks_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:39"))
+fn data_hooks_after_read(args: ReadHookArgs) {
+    let collection = stringify(json!(args.collection));
+    let context = &args.req.context;
+    context.set("collection_afterRead_collection", collection);
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:46
-//
-// ({ args, result, collection }) => {
-//   if (args.req && args.req.context) {
-//     args.req.context['collection_afterOperation_collection'] = JSON.stringify(collection)
-//   }
-//
-//   if (args.req && args.req.context) {
-//     for (const contextKey in args.req.context) {
-//       if (contextKey.startsWith('collection_')) {
-//         result[contextKey] = args.req.context[contextKey]
-//       }
-//     }
-//   }
-//   return result
-// }
-fn data_hooks_after_operation(_: AfterOperationArgs) -> Result<Option<OperationResult>> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:46"))
+fn data_hooks_after_operation(args: AfterOperationArgs) -> OperationResult {
+    let collection = stringify(json!(args.collection));
+    let context = &args.req.context;
+    context.set("collection_afterOperation_collection", collection);
+    let mut result = args.result;
+    if let OperationResult::Document(doc) = &mut result {
+        let values = context.to_document().into_iter();
+        doc.extend(values.filter(|(key, _)| key.starts_with("collection_")));
+    }
+    result
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:68
-//
-// ({ collection, field, context, value }) => {
-//   context['field_beforeChange_CollectionAndField'] =
-//     JSON.stringify(collection) + JSON.stringify(field)
-//
-//   return value
-// }
-fn field_collection_and_field_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:68"))
+fn field_collection_and_field_before_change(args: FieldHookArgs) -> Option<Value> {
+    let text = format!(
+        "{}{}",
+        stringify(json!(args.entity)),
+        stringify(json!(args.field))
+    );
+    let context = &args.req.context;
+    context.set("field_beforeChange_CollectionAndField", text);
+    args.value
 }
 
-// Not ported yet: hooks/collections/Data/index.ts:76
-//
-// ({ collection, field, context }) => {
-//   return (
-//     (context['field_beforeChange_CollectionAndField'] as string) +
-//     JSON.stringify(collection) +
-//     JSON.stringify(field)
-//   )
-// }
-fn field_collection_and_field_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/collections/Data/index.ts:76"))
+fn field_collection_and_field_after_read(args: FieldHookArgs) -> Value {
+    let before = args
+        .req
+        .context
+        .get("field_beforeChange_CollectionAndField");
+    let before = before.as_ref().and_then(Value::as_str);
+    let before = before.unwrap_or("undefined");
+    format!(
+        "{before}{}{}",
+        stringify(json!(args.entity)),
+        stringify(json!(args.field))
+    )
+    .into()
+}
+
+pub fn stringify(value: Value) -> String {
+    without_functions(value).to_string()
+}
+
+fn without_functions(value: Value) -> Value {
+    let is_function = |value: &Value| value.get("$function").is_some();
+    match value {
+        Value::Object(object) => {
+            let entries = object.into_iter().filter(|(_, value)| !is_function(value));
+            let entries = entries.map(|(key, value)| (key, without_functions(value)));
+            Value::Object(entries.collect())
+        }
+        Value::Array(items) => {
+            let items = items.into_iter().map(|item| match is_function(&item) {
+                true => Value::Null,
+                false => without_functions(item),
+            });
+            Value::Array(items.collect())
+        }
+        value => value,
+    }
 }

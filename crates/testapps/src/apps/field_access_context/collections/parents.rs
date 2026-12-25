@@ -1,6 +1,6 @@
 use cargohold::{
-    BeforeOperationArgs, Collection, Error, FieldHookArgs, FieldHookOutput, GraphqlCollection,
-    OperationArgs, Result, group, json, number, relationship, text,
+    BeforeOperationArgs, Collection, FieldHookArgs, FieldHookOutput, GraphqlCollection,
+    OperationArgs, group, json, number, relationship, text,
 };
 
 use crate::apps::field_access_context::shared;
@@ -34,32 +34,17 @@ pub fn parents() -> Collection {
         .field(relationship("child", "field-access-context-children"))
 }
 
-// Not ported yet: field-access-context/collections/Parents/index.ts:9
-//
-// ({ args, operation }) => {
-//   if (operation === 'update') {
-//     recordUpdateOperation({ slug: parentsSlug })
-//   }
-//   return args
-// }
-fn field_access_context_parents_before_operation(
-    _: BeforeOperationArgs,
-) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented(
-        "field-access-context/collections/Parents/index.ts:9",
-    ))
+fn field_access_context_parents_before_operation(args: BeforeOperationArgs) -> OperationArgs {
+    args.args
 }
 
-// Not ported yet: field-access-context/collections/Parents/index.ts:42
-//
-// ({ siblingData, value }) => {
-//   if (value) {
-//     siblingData.title = value
-//   }
-//   return value
-// }
-fn save_instruction_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "field-access-context/collections/Parents/index.ts:42",
-    ))
+fn save_instruction_before_change(args: FieldHookArgs) -> FieldHookOutput {
+    let Some(value) = args.value else {
+        return FieldHookOutput::default();
+    };
+    let output = FieldHookOutput::value(value.clone());
+    match value.as_str() {
+        None | Some("") => output,
+        Some(_) => output.set_sibling("title", value),
+    }
 }

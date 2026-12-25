@@ -169,6 +169,11 @@ mod tests {
                 vec![site("cross-site"), navigate, to("iframe"), referer],
                 false,
             ),
+            (
+                &Method::HEAD,
+                vec![site("cross-site"), navigate, to("iframe"), referer],
+                true,
+            ),
             (get, vec![referer], true),
             (get, vec![("referer", "https://other/")], false),
             (get, vec![("referer", "nonsense")], false),

@@ -1,0 +1,7 @@
+base-access/int.spec.ts > baseAccess > should combine base and collection query constraints
+base-access/int.spec.ts > baseAccess > should enforce base access and preserve overrideAccess
+base-access/int.spec.ts > baseAccess > should enforce base access for collection validate operation
+base-access/int.spec.ts > baseAccess > should enforce base access for generated collections
+base-access/int.spec.ts > baseAccess > should enforce base access for globals
+base-access/int.spec.ts > baseAccess > should enforce base access for globals validate operation
+base-access/int.spec.ts > baseAccess > should enforce base admin access in access results

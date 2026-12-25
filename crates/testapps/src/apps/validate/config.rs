@@ -1,39 +1,28 @@
 use cargohold::{
-    AdminConfig, AutoLogin, Collection, Config, Error, FilterLocalesArgs, Jobs, LocaleConfig,
-    Localization, Result, Task, TaskArgs, TaskOutput, Upload, UploadConfig, text,
+    AdminConfig, AutoLogin, Collection, Config, FilterLocalesArgs, Jobs, LocaleConfig,
+    Localization, Operation, Task, TaskArgs, TaskOutput, Upload, UploadConfig, Value, text,
 };
 
 use crate::apps::{
     types::config,
-    validate::{blocks, collections, collections::input_schema, globals},
+    validate::{blocks, collections, collections::input_schema, globals, shared::is_on},
 };
 
-// Not ported yet: validate/config.ts:31
-//
-// () => ({ output: {} })
-fn validation_write_guard_probe_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("validate/config.ts:31"))
+fn validation_write_guard_probe_handler(_: TaskArgs) -> TaskOutput {
+    TaskOutput::default()
 }
 
-// Not ported yet: validate/config.ts:39
-//
-// ({ locales, req }) => {
-//   localeFilterOperationEvents.push(req.operation)
-//   const availableLocaleCodes = req.context.availableLocaleCodes as string[] | undefined
-//
-//   if (
-//     req.context.excludeNonEnglishValidationLocales === true &&
-//     req.operation === 'validate'
-//   ) {
-//     return locales.filter(({ code }) => code === 'en')
-//   }
-//
-//   return availableLocaleCodes
-//     ? locales.filter(({ code }) => availableLocaleCodes.includes(code))
-//     : locales
-// }
-fn filter_available_locales(_: FilterLocalesArgs) -> Result<Vec<LocaleConfig>> {
-    Err(Error::not_implemented("validate/config.ts:39"))
+fn filter_available_locales(args: FilterLocalesArgs) -> Vec<LocaleConfig> {
+    let req = &args.req;
+    let mut locales = args.locales;
+    if is_on(req, "excludeNonEnglishValidationLocales")
+        && req.operation == Some(Operation::Validate)
+    {
+        locales.retain(|locale| locale.code == "en");
+    } else if let Some(Value::Array(available)) = req.context.get("availableLocaleCodes") {
+        locales.retain(|locale| available.iter().any(|code| *code == locale.code));
+    }
+    locales
 }
 
 fn validation_write_targets() -> Collection {

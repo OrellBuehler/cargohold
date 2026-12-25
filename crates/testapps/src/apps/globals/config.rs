@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, AccessArgs, Config, Error, Global, Localization, Result, TypescriptConfig, array,
-    checkbox, group, json, text,
+    Access, AccessArgs, Config, Global, Localization, TypescriptConfig, array, checkbox, field,
+    group, json, text,
 };
 
 fn global() -> Global {
@@ -35,21 +35,11 @@ fn access_control() -> Global {
         .versions(false)
 }
 
-// Not ported yet: globals/config.ts:92
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     enabled: {
-//       equals: true,
-//     },
-//   }
-// }
-fn access_control_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("globals/config.ts:92"))
+fn access_control_read_access(args: AccessArgs) -> Access {
+    match args.user() {
+        Some(_) => Access::Allow,
+        None => Access::Where(field("enabled").equals(true)),
+    }
 }
 
 fn without_graphql() -> Global {

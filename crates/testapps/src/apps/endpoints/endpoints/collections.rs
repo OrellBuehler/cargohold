@@ -1,62 +1,27 @@
-use cargohold::{Error, Req, Response, Result};
+use cargohold::{DocumentExt, Req, Response, Result, Value, json, json_response};
+use http::StatusCode;
 
-// Not ported yet: endpoints/endpoints/collections.ts:5
-//
-// () => {
-//   return Response.json({ message: 'Hey Joey!' })
-// }
 pub fn get_say_hello_joe_bloggs_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented(
-        "endpoints/endpoints/collections.ts:5",
-    ))
+    json_response(StatusCode::OK, &json!({ "message": "Hey Joey!" }))
 }
 
-// Not ported yet: endpoints/endpoints/collections.ts:12
-//
-// (req) => {
-//   return Response.json({
-//     message: `Hello ${req.routeParams.name as string} @ ${req.routeParams.group as string}`,
-//   })
-// }
-pub fn get_say_hello_group_name_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented(
-        "endpoints/endpoints/collections.ts:12",
-    ))
+pub fn get_say_hello_group_name_handler(req: Req) -> Result<Response> {
+    let param = |name| req.route_params.text(name).unwrap_or_default();
+    let message = format!("Hello {} @ {}", param("name"), param("group"));
+    json_response(StatusCode::OK, &json!({ "message": message }))
 }
 
-// Not ported yet: endpoints/endpoints/collections.ts:21
-//
-// (req) => {
-//   return Response.json({ message: `Hello ${req.routeParams.name as string}!` })
-// }
-pub fn get_say_hello_name_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented(
-        "endpoints/endpoints/collections.ts:21",
-    ))
+pub fn get_say_hello_name_handler(req: Req) -> Result<Response> {
+    let name = req.route_params.text("name").unwrap_or_default();
+    let message = format!("Hello {name}!");
+    json_response(StatusCode::OK, &json!({ "message": message }))
 }
 
-// Not ported yet: endpoints/endpoints/collections.ts:28
-//
-// async (req) => {
-//   let data
-//
-//   try {
-//     data = await req.json()
-//   } catch (error) {
-//     data = {}
-//   }
-//
-//   if (data) {
-//     req.data = data
-//   }
-//
-//   return Response.json({
-//     name: req.data.name,
-//     age: req.data.age,
-//   })
-// }
-pub fn post_whoami_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented(
-        "endpoints/endpoints/collections.ts:28",
-    ))
+pub async fn post_whoami_handler(req: Req) -> Result<Response> {
+    let body = req.body.take().collect(usize::MAX).await?;
+    let data: Value = serde_json::from_slice(&body).unwrap_or_default();
+    json_response(
+        StatusCode::OK,
+        &json!({ "name": data["name"], "age": data["age"] }),
+    )
 }
