@@ -15,13 +15,16 @@ cargohold-contracts = { path = "crates/contracts" }
 async-trait = "0.1"
 bytes = { version = "1", features = ["serde"] }
 futures-core = "0.3"
+getrandom = "0.4"
 http = "1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
-hyper-util = { version = "0.1", features = ["server-graceful", "tokio"] }
+hyper-util = { version = "0.1", features = ["http1", "server-graceful", "tokio"] }
 indexmap = { version = "2", features = ["serde"] }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = { version = "0.11", default-features = false }
 tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
 tokio-postgres = "0.7"
 
