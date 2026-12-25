@@ -206,11 +206,13 @@ impl<'a> Translator<'_, 'a> {
                 Value::Array(_) | Value::Object(_) => true,
             }),
             Kind::Undefined => Condition::constant(false),
-            Kind::Optional | Kind::Flag | Kind::Enumeration(_, true) => Condition::pair(
-                format!("{code}.is_some()"),
-                format!("{code}.is_none()"),
-                Level::Unary,
-            ),
+            Kind::Optional | Kind::Flag | Kind::Localization | Kind::Enumeration(_, true) => {
+                Condition::pair(
+                    format!("{code}.is_some()"),
+                    format!("{code}.is_none()"),
+                    Level::Unary,
+                )
+            }
             Kind::Cms
             | Kind::Context
             | Kind::Data
@@ -226,6 +228,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Jobs
             | Kind::Logger
             | Kind::Object
+            | Kind::Params
             | Kind::Pattern
             | Kind::Request
             | Kind::Tasks
@@ -392,7 +395,9 @@ impl<'a> Translator<'_, 'a> {
                     Condition::constant(is_null || is_loose)
                 }
                 Kind::Undefined => Condition::constant(is_undefined || is_loose),
-                Kind::Optional | Kind::Flag | Kind::Enumeration(_, true) => missing(),
+                Kind::Optional | Kind::Flag | Kind::Localization | Kind::Enumeration(_, true) => {
+                    missing()
+                }
                 Kind::Header => match is_null || is_loose {
                     true => missing(),
                     false => Condition::constant(false),

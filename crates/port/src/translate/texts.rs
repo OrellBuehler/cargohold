@@ -3,7 +3,11 @@ use oxc::ast::ast::{Argument, CallExpression, Expression, NewExpression};
 use serde_json::{Value, json};
 
 use super::{
-    Kind, Result, Term, Translator, calls::single, conditions::Condition, stop, values::boolean,
+    Kind, Result, Term, Translator,
+    calls::single,
+    conditions::Condition,
+    stop,
+    values::{bare, boolean},
 };
 use crate::rust::raw;
 
@@ -141,6 +145,16 @@ impl<'a> Translator<'_, 'a> {
                 };
                 Term::new(format!("parse_int({text}, {radix})"), Kind::Number)
             }
+            ("Math.random", []) => Term::new("random()", Kind::Number),
+            ("crypto.randomUUID", []) => Term::new("random_uuid()", Kind::Text),
+            ("isFinite", [number]) => {
+                let number = self.value(number)?;
+                boolean(format!("{}.is_finite()", self.number(&number)?))
+            }
+            ("Number.isFinite", [number]) => {
+                let number = self.value(number)?;
+                boolean(format!("{}.is_number()", self.reference(&number)?))
+            }
             ("isNaN", [number]) => {
                 let number = self.value(number)?;
                 boolean(format!("{}.is_nan()", self.number(&number)?))
@@ -206,6 +220,12 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Date, "getTime" | "valueOf", []) => {
                 return Ok(Some(Term::new(&*object.code, Kind::Number)));
             }
+            (Kind::Params, "toString", []) => {
+                return Ok(Some(Term::new(
+                    format!("{}.to_string()", object.code),
+                    Kind::Text,
+                )));
+            }
             (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
             (Kind::Pattern, "exec", [text]) => {
                 self.has_own_place(object, call)?;
@@ -235,6 +255,23 @@ impl<'a> Translator<'_, 'a> {
             _ => return Ok(None),
         }
         let text = self.reference(object)?;
+        match (method, arguments.as_slice()) {
+            ("sort", [_]) if object.is_place => {
+                return stop("sorts a list in its place");
+            }
+            ("sort" | "toSorted", []) if method == "toSorted" || !object.is_place => {
+                let code = format!("{text}.sorted_as_texts()");
+                return Ok(Some(Term::new(code, Kind::Owned)));
+            }
+            ("sort" | "toSorted", [order]) => {
+                return self.sorted(&text, order).map(Some);
+            }
+            ("reverse" | "toReversed", []) if method == "toReversed" || !object.is_place => {
+                let code = format!("{text}.reversed()");
+                return Ok(Some(Term::new(code, Kind::Owned)));
+            }
+            _ => {}
+        }
         let scalar = |code: String| Ok(Some(Term::new(code, Kind::Scalar)));
         let (kind, count) = match method {
             "match" | "replace" | "replaceAll" | "split" => (Kind::Scalar, 0),
@@ -324,6 +361,35 @@ impl<'a> Translator<'_, 'a> {
             }
             _ => Ok(None),
         }
+    }
+
+    fn sorted(&mut self, list: &str, order: &Expression<'a>) -> Result<Term> {
+        let source = self.function_at(order);
+        let source = source.and_then(|source| Some((single(source.body)?, source)));
+        let Some((body, source)) = source else {
+            return stop("sorts a list with a longer function");
+        };
+        let mut names = Vec::new();
+        for (parameter, base) in source.parameters.items.iter().zip(["one", "two"]) {
+            let name = match parameter.pattern.get_identifier_name() {
+                Some(name) => self.name(name.as_str()),
+                None => self.name(base),
+            };
+            self.bind(&parameter.pattern, Ok(Term::place(&*name, Kind::Item)));
+            names.push(name);
+        }
+        let number = self.inside_callback(|own| {
+            let term = own.value(body)?;
+            own.number(&term)
+        });
+        for name in &names {
+            self.names.remove(name);
+        }
+        let [one, two] = names.as_slice() else {
+            return stop("sorts a list with an unusual function");
+        };
+        let code = format!("{list}.sorted(|{one}, {two}| {})", bare(&number?));
+        Ok(Term::new(code, Kind::Owned))
     }
 
     fn search(&mut self, term: &Term) -> Result<String> {

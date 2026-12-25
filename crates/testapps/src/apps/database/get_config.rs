@@ -1,6 +1,8 @@
 use cargohold::{
-    BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldHookOutput, OperationArgs,
-    Result, Value, js::Js, rich_text, text,
+    BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldOperation, OperationArgs, Result,
+    Value,
+    js::{Js, random_uuid},
+    rich_text, text,
 };
 
 pub fn default_value_field() -> Field {
@@ -47,14 +49,9 @@ pub fn select_db_name(args: Option<String>) -> String {
     args.unwrap_or_default()
 }
 
-// Not ported yet: database/getConfig.ts:1044
-//
-// ({ operation, value }) => {
-//   if (operation === 'create') {
-//     return randomUUID()
-//   }
-//   return value
-// }
-pub fn id_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("database/getConfig.ts:1044"))
+pub fn id_before_change(args: FieldHookArgs) -> Option<Value> {
+    if args.operation == Some(FieldOperation::Create) {
+        return Some(Value::from(random_uuid()));
+    }
+    args.value
 }

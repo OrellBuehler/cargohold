@@ -5,8 +5,8 @@ use cargohold_contracts::{
 };
 use cargohold_js::{
     Append, Assign, AssignShared, Found, Header, Js, Pattern, Prop, add, entries, iso_date,
-    join_lists, keys, largest, parse_float, parse_int, pattern, run, run_async, sleep, smallest,
-    stringify, time_of, to_fixed, values,
+    join_lists, keys, largest, parse_float, parse_int, pattern, random, random_uuid, run,
+    run_async, sleep, smallest, stringify, time_of, to_fixed, values,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -341,4 +341,26 @@ fn values_and_dates_are_ordered() {
     );
     assert!(time_of("soon").is_nan() && iso_date(f64::NAN).is_none());
     assert!(time_of(None::<&str>).is_nan() && time_of(json!(null)) == 0.0);
+}
+
+#[test]
+fn lists_are_sorted_into_a_new_one() {
+    let items = json!([{ "order": 3 }, { "order": 1 }, { "order": 2 }]);
+    let order = |item: &Value| item.prop("order").to_number();
+    let sorted = items.sorted(|one, two| order(one) - order(two));
+    assert_eq!(
+        sorted,
+        Some(json!([{ "order": 1 }, { "order": 2 }, { "order": 3 }]))
+    );
+    assert_eq!(json!([10, 9, 1]).sorted_as_texts(), Some(json!([1, 10, 9])));
+    assert_eq!(json!([1, 2]).reversed(), Some(json!([2, 1])));
+}
+
+#[test]
+fn random_values_have_their_form() {
+    let id = random_uuid();
+    let form = pattern!("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");
+    assert!(form.test(&id), "{id}");
+    assert_ne!(id, random_uuid());
+    assert!((0..100).all(|_| (0.0..1.0).contains(&random())));
 }

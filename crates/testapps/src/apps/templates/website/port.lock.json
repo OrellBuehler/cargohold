@@ -90,7 +90,7 @@
   "src/heros/mod.rs": {},
   "src/hooks/mod.rs": {},
   "src/hooks/populate_published_at.rs": {
-    "populate_published_at": "d94c6a19"
+    "populate_published_at": "4f66346e"
   },
   "src/mod.rs": {},
   "src/payload_config.rs": {

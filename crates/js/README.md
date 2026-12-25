@@ -29,6 +29,16 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `try { … } catch (error) { … }` around calls that wait | `if let Err(error) = run_async(async { …; Ok(()) }).await { … }` |
 | `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])` |
 | `encodeURIComponent(slug)`, `new URLSearchParams({ slug })` | `encode_uri_component(slug)`, `search_params(…)` |
+| `title.replace(/[^\w-]+/g, '-')`, `title.replaceAll(' ', '-')` | `title.replaced(pattern!(r"[^\w-]+", "g"), "-")`, `title.replaced_all(" ", "-")` |
+| `title.replace(/\b\w/g, (letter) => letter.toUpperCase())` | `title.replaced_with(pattern!(r"\b\w", "g"), \|found\| found.group(0).upper_case().to_text())` |
+| `/^v\d/.test(tag)`, `tag.match(/v(\d+)/)?.[1]`, `tag.split(/,\s*/)` | `pattern!(r"^v\d").test(tag)`, `tag.found(pattern!(r"v(\d+)")).prop(1)`, `tag.split(pattern!(r",\s*"))` |
+| `title.slice(0, 10)`, `title.charAt(0)`, `code.padStart(3, '0')` | `title.slice(0, 10)`, `title.char_at(0)`, `code.pad_start(3, "0")` |
+| `title.normalize('NFD')`, `title.indexOf('a')` | `title.normalized("NFD")`, `title.index_of("a")` |
+| `parseInt(text, 10)`, `parseFloat(text)`, `price.toFixed(2)` | `parse_int(text, 10)`, `parse_float(text)`, `to_fixed(price, 2)` |
+| `Math.max(a, b)`, `Math.random()`, `crypto.randomUUID()` | `largest([a, b])`, `random()`, `random_uuid()` |
+| `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
+| `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
+| `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
 
@@ -37,4 +47,6 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
+- A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.
+- `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
 - `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.

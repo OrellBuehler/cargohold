@@ -58,6 +58,32 @@ pub fn parse_int(text: impl Js, radix: u32) -> f64 {
     }
 }
 
+pub fn random() -> f64 {
+    let bits = u64::from_le_bytes(random_bytes());
+    (bits >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+pub fn random_uuid() -> String {
+    let mut bits = u128::from_be_bytes(random_bytes());
+    bits = bits & !(0xf << 76) | (0x4 << 76);
+    bits = bits & !(0b11 << 62) | (0b10 << 62);
+    let text = format!("{bits:032x}");
+    let parts = [
+        &text[..8],
+        &text[8..12],
+        &text[12..16],
+        &text[16..20],
+        &text[20..],
+    ];
+    parts.join("-")
+}
+
+fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut bytes = [0; N];
+    getrandom::fill(&mut bytes).expect("the system has random numbers");
+    bytes
+}
+
 pub fn largest<const N: usize>(numbers: [f64; N]) -> f64 {
     let is_unclear = numbers.iter().any(|number| number.is_nan());
     match is_unclear {

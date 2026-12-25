@@ -340,8 +340,10 @@ impl<'a> Translator<'_, 'a> {
             .symbol_id()?;
         match self.project.resolve(self.file, symbol) {
             Resolved::Package(package, name)
-                if matches!(&*package, "next/cache" | "payload")
-                    || package.starts_with("payload/") =>
+                if matches!(
+                    &*package,
+                    "crypto" | "next/cache" | "node:crypto" | "payload"
+                ) || package.starts_with("payload/") =>
             {
                 Some(name)
             }
@@ -374,8 +376,8 @@ impl<'a> Translator<'_, 'a> {
                 return self.sleep_for(&time);
             }
             if !self.is_global(&call.callee) {
-                if name.name == "randomUUID" {
-                    return stop("calls `randomUUID`");
+                if self.package_function(&call.callee).as_deref() == Some("randomUUID") {
+                    return Ok(Term::new("random_uuid()", Kind::Text));
                 }
                 if self.is_translate(&call.callee)
                     && let Some(first) = first

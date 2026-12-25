@@ -639,6 +639,16 @@ impl<'a> Translator<'_, 'a> {
                 format!("{}.get({})", term.code, quote(key)),
                 Kind::Owned,
             )),
+            Kind::Localization => {
+                let part = match key {
+                    "defaultLocale" => "&localization.default_locale",
+                    _ => return stop(format!("reads `{key}` of the localization")),
+                };
+                Ok(Term::new(
+                    format!("{}.as_ref().map(|localization| {part})", term.code),
+                    Kind::Scalar,
+                ))
+            }
             Kind::I18n if key == "language" => {
                 Ok(Term::place(format!("{}.language", term.code), Kind::Scalar))
             }

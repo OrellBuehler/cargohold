@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::{
-    module::is_trait_used,
+    module::{JS_FUNCTIONS, is_trait_used},
     rust::{Before, names},
 };
 
@@ -304,6 +304,7 @@ fn used_names(code: &str) -> HashSet<&str> {
     names(code)
         .into_iter()
         .filter(|token| matches!(token.before, Before::Other))
+        .filter(|token| token.after == Some('(') || !JS_FUNCTIONS.contains(&token.text))
         .map(|token| token.text)
         .collect()
 }

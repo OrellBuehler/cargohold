@@ -57,6 +57,10 @@ pub trait Js {
         matches!(self.view(), View::Undefined | View::Null)
     }
 
+    fn is_number(&self) -> bool {
+        matches!(self.view(), View::Number(number) if number.is_finite())
+    }
+
     fn is_whole(&self) -> bool {
         matches!(self.view(), View::Number(number) if number.is_finite() && number.fract() == 0.0)
     }
@@ -312,6 +316,27 @@ pub trait Js {
 
     fn is_at_least(&self, other: impl Js) -> bool {
         self.order(other).is_some_and(Ordering::is_ge)
+    }
+
+    fn sorted(&self, order: impl Fn(&Value, &Value) -> f64) -> Option<Value> {
+        self.list().map(|items| {
+            let mut items = items.clone();
+            items.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+            items.into()
+        })
+    }
+
+    fn sorted_as_texts(&self) -> Option<Value> {
+        self.list().map(|items| {
+            let mut items = items.clone();
+            items.sort_by_cached_key(|item| item.to_text().encode_utf16().collect::<Vec<_>>());
+            items.into()
+        })
+    }
+
+    fn reversed(&self) -> Option<Value> {
+        self.list()
+            .map(|items| items.iter().rev().cloned().collect())
     }
 
     fn join(&self, separator: &str) -> Option<String> {

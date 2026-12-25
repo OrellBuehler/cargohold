@@ -22,11 +22,13 @@ pub enum Kind {
     Item,
     Jobs,
     Json,
+    Localization,
     Logger,
     Number,
     Object,
     Optional,
     Owned,
+    Params,
     Pattern,
     Request,
     Scalar,
@@ -62,10 +64,15 @@ pub const REQUEST: &[Member] = &[
 ];
 
 pub const CMS: &[Member] = &[
-    ("config", ".config", Kind::Unknown("payload.config")),
+    ("config", ".config", Fields(CONFIG)),
     ("db", ".db", Kind::Unknown("payload.db")),
     ("jobs", "", Kind::Jobs),
     ("logger", "", Kind::Logger),
+];
+
+pub const CONFIG: &[Member] = &[
+    ("localization", ".localization", Kind::Localization),
+    ("serverURL", ".server_url", Text),
 ];
 
 pub const PAGE: &[Member] = &[
@@ -116,6 +123,33 @@ pub const VARIANTS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "HookOperation",
+        &[
+            ("autosave", "Autosave"),
+            ("count", "Count"),
+            ("countVersions", "CountVersions"),
+            ("create", "Create"),
+            ("delete", "Delete"),
+            ("deleteByID", "DeleteById"),
+            ("find", "Find"),
+            ("findByID", "FindById"),
+            ("findDistinct", "FindDistinct"),
+            ("findVersionByID", "FindVersionById"),
+            ("findVersions", "FindVersions"),
+            ("forgotPassword", "ForgotPassword"),
+            ("login", "Login"),
+            ("read", "Read"),
+            ("readDistinct", "ReadDistinct"),
+            ("refresh", "Refresh"),
+            ("resetPassword", "ResetPassword"),
+            ("restoreVersion", "RestoreVersion"),
+            ("unlock", "Unlock"),
+            ("update", "Update"),
+            ("updateByID", "UpdateById"),
+            ("validate", "Validate"),
+        ],
+    ),
+    (
         "ValidateEvent",
         &[("onChange", "Change"), ("submit", "Submit")],
     ),
@@ -130,6 +164,11 @@ const USER: Member = ("user", ".req.user", Optional);
 const DRAFT: Member = ("draft", ".draft", Bool);
 const OVERRIDE_ACCESS: Member = ("overrideAccess", ".override_access", Bool);
 const OPERATION: Member = ("operation", ".operation", Enumeration("Operation", false));
+const HOOK_OPERATION: Member = (
+    "operation",
+    ".operation",
+    Enumeration("HookOperation", false),
+);
 const FIELD_OPERATION: Member = (
     "operation",
     ".operation",
@@ -207,6 +246,17 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         "AfterErrorArgs" | "AfterLogoutArgs" | "AfterMeArgs" | "AfterRefreshArgs" => {
             table(&[("", Fields(&[REQ, CONTEXT]))])
         }
+        "AfterOperationArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                CONTEXT,
+                HOOK_OPERATION,
+                OVERRIDE_ACCESS,
+                ("args", ".args", Kind::Unknown("args")),
+                ("result", ".result", Kind::Unknown("result")),
+            ]),
+        )]),
         "AfterForgotPasswordArgs" => table(&[("", Fields(&[REQ, CONTEXT]))]),
         "BaseFilterArgs" => table(&[(
             "",
@@ -221,6 +271,16 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             table(&[("", Fields(BEFORE_CHANGE))])
         }
         "BeforeDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, ID, OVERRIDE_ACCESS]))]),
+        "BeforeOperationArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                CONTEXT,
+                HOOK_OPERATION,
+                OVERRIDE_ACCESS,
+                ("args", ".args", Kind::Unknown("args")),
+            ]),
+        )]),
         "Cms" => Parameters {
             name: "cms",
             places: &[("", Cms)],

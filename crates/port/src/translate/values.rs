@@ -79,6 +79,9 @@ impl<'a> Translator<'_, 'a> {
                 match (self.snippet(&new.callee).as_str(), first) {
                     ("`Date`", _) => self.date(new),
                     ("`RegExp`", _) => self.new_pattern(new),
+                    ("`URLSearchParams`", None) if new.arguments.is_empty() => {
+                        Ok(Term::new("SearchParams::default()", Kind::Params))
+                    }
                     ("`URLSearchParams`", Some(first))
                         if matches!(
                             first.get_inner_expression(),
@@ -244,7 +247,7 @@ impl<'a> Translator<'_, 'a> {
             }
             format.push_str("{}");
             arguments.push(match part.kind {
-                Kind::Error | Kind::Integer | Kind::Text => part.code.clone(),
+                Kind::Error | Kind::Integer | Kind::Params | Kind::Text => part.code.clone(),
                 _ => format!("{}.to_text()", self.reference(part)?),
             });
         }
@@ -488,7 +491,7 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Date, _) => return stop("writes a date in the server's time zone"),
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if term.code.starts_with("format!") => term.code.clone(),
-            (Kind::Integer, _) => format!("{}.to_string()", term.code),
+            (Kind::Integer | Kind::Params, _) => format!("{}.to_string()", term.code),
             (Kind::Text, _) => format!("{}.to_string()", term.code),
             _ => format!("{}.to_text()", self.reference(term)?),
         })
@@ -507,6 +510,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Data => stop(format!("uses `{}`", term.code)),
             Kind::Date => stop("uses a date as a value"),
+            Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
             Kind::Documents => Ok(match term.is_place {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
@@ -521,6 +525,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::I18n
             | Kind::InlineTask
             | Kind::Jobs
+            | Kind::Localization
             | Kind::Logger
             | Kind::Request
             | Kind::Tasks

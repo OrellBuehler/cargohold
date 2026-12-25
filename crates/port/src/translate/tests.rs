@@ -8,8 +8,8 @@ use crate::{
     graph::{Graph, Node, NodeKind},
     project::{Project, SiteKind},
     shapes::{
-        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, CONDITION, DEFAULT_VALUE, ENDPOINT, FIELD_HOOK,
-        HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_OPERATION, CONDITION, DEFAULT_VALUE, ENDPOINT,
+        FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
     },
 };
 
@@ -37,7 +37,8 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         .collect();
     environment.push(("roles".into(), json!(["admin", "editor"])));
     environment.push(("slug".into(), json!("posts")));
-    let nodes: Vec<Node> = functions
+    environment.push(("words".into(), json!({ "$": functions.len() })));
+    let mut nodes: Vec<Node> = functions
         .iter()
         .map(|(site, name)| Node {
             kind: NodeKind::Function {
@@ -50,6 +51,14 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
             call: None,
         })
         .collect();
+    nodes.push(Node {
+        kind: NodeKind::Other {
+            name: "RegExp".into(),
+            text: r"/\s+/g".into(),
+        },
+        site: None,
+        call: None,
+    });
     let graph = Graph {
         configs: Vec::new(),
         nodes,
@@ -508,5 +517,167 @@ fn invalid_fields_are_named_in_the_error() {
         ),
         "Err(Error::validation(&args.req.i18n, Some(Entity::Collection(\"posts\")), None, \
          vec![field_error(\"slug\", format!(\"No {}\", args.value.to_text()))]))"
+    );
+}
+
+#[test]
+fn patterns_replace_test_and_match() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            r"const words = /\s+/g
+            const slug = (text: string) => text.trim().replace(words, '-').replace(/[^\w-]+/g, '')
+            const rule = ({ value }) => slug(value).toLowerCase()"
+        ),
+        r#"args.value.trimmed().replaced(pattern!(r"\s+", "g"), "-").replaced(pattern!(r"[^\w-]+", "g"), "").lower_case().to_json()"#
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            r"const rule = ({ value }) => {
+                if (!/^v\d/i.test(value)) return value.split(/,/)
+                return value.match(/(\d+)/)?.[1]
+            }"
+        ),
+        "if !pattern!(r\"^v\\d\", \"i\").test(&args.value) {\n\
+         return args.value.split(pattern!(\",\"));\n}\n\
+         args.value.found(pattern!(r\"(\\d+)\")).prop(1).cloned()"
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            r"const rule = ({ value }) =>
+                value.replace(/\b(\w)/g, (_, letter) => letter.toUpperCase())"
+        ),
+        r#"args.value.replaced_with(pattern!(r"\b(\w)", "g"), |found| found.group(1).upper_case().to_text()).to_json()"#
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            r"const words = /\s+/g
+            const rule = ({ value }) => words.test(value)"
+        ),
+        "uses a pattern that keeps the place of its last match"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value.match(/(?<x>a)/)?.groups?.x"
+        ),
+        "reads `groups` of a match"
+    );
+}
+
+#[test]
+fn dates_are_compared_as_numbers() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const now = new Date()
+                if (new Date(data.endsAt) < now) data.endedAt = now
+                data.checkedAt = new Date().toISOString()
+                return data
+            }"
+        ),
+        "let now = now_ms();\n\
+         if time_of(args.data.prop(\"endsAt\")) < now {\n\
+         args.data.assign(\"endedAt\", iso_date(now));\n}\n\
+         args.data.assign(\"checkedAt\", now_iso());\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        reason(&FIELD_HOOK, "const rule = () => `on ${new Date()}`"),
+        "writes a date in the server's time zone"
+    );
+}
+
+#[test]
+fn numbers_are_parsed_and_rounded() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => Math.max(0, parseFloat(value)).toFixed(2)"
+        ),
+        "Some(Value::from(to_fixed(largest([0.0, parse_float(&args.value)]), 2)))"
+    );
+}
+
+#[test]
+fn field_hooks_change_other_fields() {
+    let (output, body) = port(
+        &FIELD_HOOK,
+        "const rule = ({ siblingData }) => {
+            delete siblingData.fullName
+        }",
+    )
+    .unwrap();
+    assert_eq!(output, "FieldHookOutput");
+    assert_eq!(
+        body,
+        "FieldHookOutput::default().remove_sibling(\"fullName\")"
+    );
+    assert_eq!(
+        self::body(
+            &FIELD_HOOK,
+            "const rule = ({ data, siblingData, value }) => {
+                if (value) siblingData.title = value
+                data.seo.length = 5
+                return String(value)
+            }"
+        ),
+        "let mut output = FieldHookOutput::default();\n\
+         if args.value.is_truthy() {\n\
+         output.sibling_data.push((\"title\".into(), args.value.clone()));\n}\n\
+         output = output.set(\"seo.length\", 5);\n\
+         FieldHookOutput { value: Some(Value::from(args.value.to_text())), ..output }"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ siblingData }) => {
+                siblingData.title = 'a'
+                return siblingData.title
+            }"
+        ),
+        "reads `title` after it changed"
+    );
+}
+
+#[test]
+fn hooks_before_an_operation_keep_its_arguments() {
+    let (output, body) = port(
+        &BEFORE_OPERATION,
+        "const rule = ({ args, operation, req }) => {
+            if (operation === 'updateByID') req.context.isUpdate = true
+            return args
+        }",
+    )
+    .unwrap();
+    assert_eq!(output, "Option<OperationArgs>");
+    assert_eq!(
+        body,
+        "if args.operation == HookOperation::UpdateById {\n\
+         args.req.context.assign(\"isUpdate\", true);\n}\nNone"
+    );
+}
+
+#[test]
+fn search_params_grow_one_by_one() {
+    assert_eq!(
+        body(
+            &URL,
+            "const rule = ({ data }) => {
+                const params = new URLSearchParams()
+                Object.entries({ slug: data.slug }).forEach(([key, value]) => {
+                    params.append(key, value)
+                })
+                return `/preview?${params.toString()}`
+            }"
+        ),
+        "let mut params = SearchParams::default();\n\
+         for item in entries(Document::new().with(\"slug\", args.data.prop(\"slug\"))).list().into_iter().flatten() {\n\
+         params.append(item.prop(0), item.prop(1));\n}\n\
+         Some(format!(\"/preview?{}\", params.to_string()))"
     );
 }

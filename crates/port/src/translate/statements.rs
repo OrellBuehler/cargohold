@@ -397,7 +397,30 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.own_effect(call, false)? {
             return Ok(Some(code));
         }
+        if let Some(code) = self.params_change(call)? {
+            return Ok(Some(code));
+        }
         self.header_change(call)
+    }
+
+    fn params_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let (Some(Part::Static(callee)), [name, value]) =
+            (part(&call.callee), call.arguments.as_slice())
+        else {
+            return Ok(None);
+        };
+        let (Some(name), Some(value)) = (name.as_expression(), value.as_expression()) else {
+            return Ok(None);
+        };
+        let method = callee.property.name.as_str();
+        let params = match self.value(&callee.object) {
+            Ok(term) if term.kind == Kind::Params && matches!(method, "append" | "set") => term,
+            _ => return Ok(None),
+        };
+        self.changed.insert(params.code.clone());
+        let (name, value) = (self.value(name)?, self.value(value)?);
+        let (name, value) = (self.by_reference(&name)?, self.by_reference(&value)?);
+        Ok(Some(format!("{}.{method}({name}, {value});", params.code)))
     }
 
     fn header_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {

@@ -10,16 +10,16 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1147 of 1366 |
-| Others that are written by hand | 136 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1093 of 1233 |
+| Functions | 1155 of 1366 |
+| Others that are written by hand | 133 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1100 of 1233 |
 
 ## Left to do
 
 - 2 times: has an unknown form
 - 173 times: has no counterpart yet
 - 57 times: is not ported
-- 83 times: needs to be written by hand
+- 78 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -125,7 +125,7 @@ Written by `cargohold-port`, do not edit.
 ### config
 
 - `cli` has no counterpart yet, `config/config.ts:16`
-- `get_config_handler` needs to be written by hand because it reads `payload.config`, `config/config.ts:93`
+- `get_config_handler` needs to be written by hand because it uses `req.cms.config` as a value, `config/config.ts:93`
 - `get_greet_handler` needs to be written by hand because it creates `new URL(req.url)`, `config/config.ts:107`
 
 ### custom_graphql/config
@@ -143,8 +143,7 @@ Written by `cargohold-port`, do not edit.
 
 ### database/get_config
 
-- `id_before_change` needs to be written by hand because it calls `randomUUID`, `database/getConfig.ts:1044`
-- `posts_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `database/getConfig.ts:549`
+- `posts_before_operation` needs to be written by hand because it reads `payload.db`, `database/getConfig.ts:549`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `database/getConfig.ts:46`
 - `select_db_name` needs to be written by hand because it takes `Option<String>`, `database/getConfig.ts:812`
 
@@ -217,7 +216,6 @@ Written by `cargohold-port`, do not edit.
 ### form_state/collections/posts
 
 - `select_with_async_filter_options_filter_options` needs to be written by hand because it takes `SelectFilterOptionsArgs`, `form-state/collections/Posts/index.ts:159`
-- `sorted_blocks_before_change` needs to be written by hand because it calls `value?.slice`, `form-state/collections/Posts/index.ts:190`
 
 ### group_by/config
 
@@ -226,7 +224,7 @@ Written by `cargohold-port`, do not edit.
 
 ### hmr/config
 
-- `get_config_marker_handler` needs to be written by hand because it reads `payload.config`, `hmr/config.ts:22`
+- `get_config_marker_handler` needs to be written by hand because it reads `custom`, `hmr/config.ts:22`
 - `hooks.afterHotReload` has no counterpart yet, `hmr/config.ts:32`
 
 ### hooks/collections/nested_after_change_hook
@@ -664,7 +662,7 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_azure/client_uploads/collections/media_with_doc_prefix
 
-- `prefix_default_value` needs to be written by hand because it calls `Math.random`, `storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14`
+- `prefix_default_value` needs to be written by hand because it calls `Math.random().toString`, `storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14`
 
 ### storage_azure/client_uploads/config
 
@@ -713,7 +711,7 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_s3/collections/media_with_dynamic_prefix
 
-- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `storage-s3/collections/MediaWithDynamicPrefix.ts:18`
+- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it reads `args`, `storage-s3/collections/MediaWithDynamicPrefix.ts:18`
 
 ### storage_s3/config
 
@@ -748,7 +746,7 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_vercel_blob/collections/media_with_dynamic_prefix
 
-- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `storage-vercel-blob/collections/MediaWithDynamicPrefix.ts:20`
+- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it reads `args`, `storage-vercel-blob/collections/MediaWithDynamicPrefix.ts:20`
 
 ### storage_vercel_blob/config
 
@@ -802,14 +800,8 @@ Written by `cargohold-port`, do not edit.
 
 - `upload.transformers` has no counterpart yet, `upload-transformers/config.ts:83`
 
-### uploads/collections/client_upload_temp_file
-
-- `client_upload_temp_file_handlers` needs to be written by hand because it takes `UploadHandlerArgs`, `uploads/collections/ClientUploadTempFile/index.ts:48`
-
 ### uploads/config
 
-- `file_access_media_before_change` needs to be written by hand because it creates `new URL(req.url!)`, `uploads/config.ts:1093`
-- `hide_file_input_on_create_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `uploads/config.ts:918`
 - `upload.transformers` has no counterpart yet, `uploads/config.ts:1273`
 
 ### v4/base_config

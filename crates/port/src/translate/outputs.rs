@@ -13,6 +13,8 @@ pub enum Output {
     AccessCondition,
     Condition,
     Document,
+    DefaultOperation,
+    DefaultResult,
     FieldValue,
     Headers,
     OptionalString,
@@ -34,6 +36,8 @@ impl Output {
             "FieldHookOutput" => &[Self::FieldValue],
             "HeaderMap" => &[Self::Headers],
             "Option<Document>" => &[Self::Document],
+            "Option<OperationArgs>" => &[Self::DefaultOperation],
+            "Option<OperationResult>" => &[Self::DefaultResult],
             "Option<String>" => &[Self::OptionalString],
             "Option<Where>" => &[Self::OptionalWhere],
             "Response" => &[Self::Response],
@@ -50,6 +54,8 @@ impl Output {
             Self::Access => "Access",
             Self::AccessCondition | Self::Condition => "bool",
             Self::Document => "Option<Document>",
+            Self::DefaultOperation => "Option<OperationArgs>",
+            Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
             Self::OptionalString => "Option<String>",
@@ -90,6 +96,8 @@ impl<'a> Translator<'_, 'a> {
             Output::Access => "Access::Deny",
             Output::AccessCondition | Output::Condition => "false",
             Output::Document
+            | Output::DefaultOperation
+            | Output::DefaultResult
             | Output::FieldValue
             | Output::OptionalString
             | Output::OptionalWhere => "None",
@@ -272,6 +280,8 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = &term.code;
         let code = match (output, term.kind) {
+            (Output::DefaultOperation, _) if code == "args.args" => "None".into(),
+            (Output::DefaultResult, _) if code == "args.result" => "None".into(),
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),

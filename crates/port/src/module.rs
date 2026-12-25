@@ -38,7 +38,7 @@ const BUILDERS: &[&str] = &[
 
 const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres", "read_data"];
 
-const JS_FUNCTIONS: &[&str] = &[
+pub const JS_FUNCTIONS: &[&str] = &[
     "add",
     "encode_uri_component",
     "entries",
@@ -50,6 +50,8 @@ const JS_FUNCTIONS: &[&str] = &[
     "now_ms",
     "parse_float",
     "parse_int",
+    "random",
+    "random_uuid",
     "read_json",
     "revalidate_path",
     "revalidate_tag",
@@ -109,6 +111,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "is_below",
             "is_null",
             "is_nullish",
+            "is_number",
             "is_truthy",
             "is_undefined",
             "is_whole",
@@ -122,7 +125,10 @@ const TRAITS: &[(&str, &[&str])] = &[
             "replaced",
             "replaced_all",
             "replaced_with",
+            "reversed",
             "slice",
+            "sorted",
+            "sorted_as_texts",
             "split",
             "starts_with",
             "string",
@@ -328,6 +334,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             Some(':') if name == "languages" => {
                 library.insert(name);
+            }
+            Some(':') if name == "SearchParams" => {
+                traits.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
                 http.insert(name);

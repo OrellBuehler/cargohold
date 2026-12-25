@@ -1,7 +1,7 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, ConditionArgs, Error, FieldAdmin, FieldComponents,
-    FieldHookArgs, FieldHookOutput, Result, SelectFilterOptionsArgs, SelectOption, ValidateArgs,
-    ValidateEvent, Validity, array, blocks, group,
+    FieldHookArgs, Result, SelectFilterOptionsArgs, SelectOption, ValidateArgs, ValidateEvent,
+    Validity, Value, array, blocks, group,
     js::{Js, Prop},
     json, number, select, tab, tabs, text, unnamed_tab,
 };
@@ -82,7 +82,11 @@ pub fn posts_collection() -> Collection {
                 .block(one())
                 .block(two())
                 .block(three())
-                .before_change(sorted_blocks_before_change),
+                .before_change(|args: FieldHookArgs| {
+                    args.value
+                        .slice(None::<Value>, None::<Value>)
+                        .sorted(|a, b| b.prop("order").to_number() - a.prop("order").to_number())
+                }),
         )
         .versions(false)
 }
@@ -175,14 +179,4 @@ fn three() -> Block {
         )
         .field(number("order"))
         .field(text("content"))
-}
-
-// Not ported yet: form-state/collections/Posts/index.ts:190
-//
-// ({ value }: { value?: { order: number }[] }) =>
-// value?.slice().sort((a, b) => b.order - a.order)
-fn sorted_blocks_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "form-state/collections/Posts/index.ts:190",
-    ))
 }

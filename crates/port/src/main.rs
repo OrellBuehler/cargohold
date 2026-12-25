@@ -91,6 +91,9 @@ fn run() -> Result<()> {
             eprintln!("{} could not be read: {error}", config.entry.display());
         }
     }
+    if graph.configs.iter().all(|config| config.error.is_some()) {
+        return Err("No config could be read. Install the app's packages, then try again.".into());
+    }
     let mut emitted = Emitter::new(&project, &graph, edited(&target)?, &target.base).emit();
     if let Some(folder) = data {
         write_data(&emitted, &folder)?;

@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,147 of 1,366 functions. Of the 1,233 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,093 convert, and 136 of the others were written by hand. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,155 of 1,366 functions. Of the 1,233 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,100 convert, and 133 of the others were written by hand. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Three of Payload's templates are ported next to them, in `templates/blank`, `templates/ecommerce` and `templates/website`:
 
@@ -20,7 +20,7 @@ Three of Payload's templates are ported next to them, in `templates/blank`, `tem
 | Website | 34 of 34 | the same, five official plugins |
 | Ecommerce | 32 of 32 | rich text, MongoDB, three official plugins |
 
-The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 744 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 14 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks.
+The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 745 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 16 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks. One hook writes a random id, and one writes the HTTP method, which Rust also has when no HTTP request came in.
 
 The migrations of Payload's templates and test suites are converted too, and every SQL statement in them comes out the same as the original sends it. What is left are the five of `examples` that fill in example content with the Local API, and two steps that call functions of Payload's own migrations.
 
@@ -57,6 +57,7 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A hook that changes `data` and returns nothing returns the changed document in Rust, because Payload goes on with the object that the hook changed.
 - A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
 - `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
+- A function that writes a date as text in the server's time zone is not converted, and neither is `localeCompare`. Both depend on the machine and its language, so a person should choose what the app needs.
 - Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.
 - `cargohold::js` works on Rust's own types and does not wrap them. `args.req.user.prop("role").is("admin")` reads a missing user like `req.user?.role === 'admin'`. Where the original would throw because it reads a property of `undefined`, the port sees a missing value.
 - The recorder does not write Rust tests. `cargohold-replay` reads the recordings in one test, so new recordings need no new code.
