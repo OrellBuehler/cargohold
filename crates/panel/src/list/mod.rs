@@ -459,11 +459,11 @@ impl ListPage<'_> {
                 parts.extend(table);
             }),
         };
-        if let Err(error) = found {
-            if error.name != "QueryError" {
-                error!("the list of {slug} could not be read: {error}");
-                return Err(error);
-            }
+        if let Err(error) = found
+            && error.name != "QueryError"
+        {
+            error!("the list of {slug} could not be read: {error}");
+            return Err(error);
         }
 
         let entity = EntityConfig::Collection(collection.clone());

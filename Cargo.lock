@@ -392,6 +392,8 @@ name = "cargohold-panel"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "bytes",
+ "cargohold",
  "cargohold-auth",
  "cargohold-contracts",
  "cargohold-fields",
@@ -402,6 +404,7 @@ dependencies = [
  "indexmap",
  "serde",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

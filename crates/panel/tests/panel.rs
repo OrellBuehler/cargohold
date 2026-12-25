@@ -104,7 +104,10 @@ fn visitors_get_the_login_page() {
         let page = client.page(&["login"]).await;
         assert_eq!(page["url"], "/admin/create-first-user");
 
-        let client = Client { token: None, ..client.login().await };
+        let client = Client {
+            token: None,
+            ..client.login().await
+        };
         let page = client.page(&["login"]).await;
         assert_eq!(page["viewType"], "login");
         assert!(collections(&page).iter().all(|slug| *slug == "users"));

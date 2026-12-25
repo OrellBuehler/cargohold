@@ -1,5 +1,5 @@
 use cargohold_contracts::{
-    Access, AccessArgs, Document, EntityConfig, FlattenedField, Req, Result, SlugifyCall, Value,
+    Access, AccessArgs, EntityConfig, FlattenedField, Req, Result, SlugifyCall, Value,
     execute_access, json,
 };
 use cargohold_fields::SuggestSlug;
@@ -27,7 +27,7 @@ pub(crate) async fn slugify(req: &Req, args: SlugifyCall) -> Result<Value> {
         EntityConfig::Collection(collection) => {
             let access = AccessArgs::new(req, collection.slug.as_str());
             let read = execute_access(collection.access.read.as_ref(), access, true).await?;
-            Some(&**collection).filter(|_| matches!(read, Access::Allow))
+            matches!(read, Access::Allow).then_some(&**collection)
         }
         EntityConfig::Global(_) => None,
     };
@@ -37,7 +37,7 @@ pub(crate) async fn slugify(req: &Req, args: SlugifyCall) -> Result<Value> {
         field: find(entity.flattened_fields(), path),
         id: args.id.as_ref(),
         locale: args.locale.as_deref(),
-        data: args.data.unwrap_or_else(Document::new),
+        data: args.data.unwrap_or_default(),
     };
     let value = args.value_to_slugify.unwrap_or_default();
     Ok(json!(suggest.of(&value).await?))
