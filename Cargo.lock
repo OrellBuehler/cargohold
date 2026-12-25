@@ -165,6 +165,7 @@ dependencies = [
  "cargohold-http",
  "cargohold-js",
  "cargohold-local-api",
+ "cargohold-migrate",
  "cargohold-ops-read",
  "cargohold-ops-write",
  "cargohold-translations",
@@ -243,6 +244,7 @@ dependencies = [
  "async-trait",
  "cargohold",
  "cargohold-contracts",
+ "cargohold-migrate",
  "cargohold-sql",
  "rustls",
  "rustls-graviola",
@@ -347,12 +349,16 @@ dependencies = [
 name = "cargohold-migrate"
 version = "0.0.0"
 dependencies = [
+ "cargohold",
  "cargohold-contracts",
  "cargohold-sql",
  "getrandom 0.4.4",
  "indexmap",
  "serde",
  "serde_json",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
 ]
 
 [[package]]

@@ -189,7 +189,7 @@ impl Schema {
         self.tables.get(name)
     }
 
-    pub(crate) fn table_name(&self, default_name: &str) -> Option<&str> {
+    pub fn table_name(&self, default_name: &str) -> Option<&str> {
         self.names.get(default_name).map(String::as_str)
     }
 

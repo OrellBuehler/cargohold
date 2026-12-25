@@ -6,10 +6,10 @@ use http::HeaderMap;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
-    ByteStream, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef,
-    EntityConfig, Error, FallbackLocale, Field, FieldError, FieldOperation, Function, Locale,
-    PathSegment, Populate, Req, Response, Result, SanitizedConfig, User, ValidateArgs, Validity,
-    Value, macros::model,
+    Block, ByteStream, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef,
+    EntityConfig, Error, FallbackLocale, Field, FieldError, FieldOperation, FlattenedField,
+    Function, Locale, PathSegment, Populate, Req, Response, Result, SanitizedConfig, SchemaPurpose,
+    SchemaVariant, User, ValidateArgs, Validity, Value, macros::model,
 };
 
 macro_rules! handles {
@@ -220,6 +220,28 @@ pub struct TransformedVariant {
     pub height: Option<u32>,
 }
 
+pub trait JsonSchemas {
+    fn config(&self) -> &SanitizedConfig;
+
+    fn variant(&self) -> SchemaVariant;
+
+    fn purpose(&self) -> Option<SchemaPurpose>;
+
+    fn id_type(&self, collection: &str) -> &'static str;
+
+    fn definitions(&mut self) -> &mut Document;
+
+    fn add_types(&mut self, source: &str);
+
+    fn fields(&mut self, fields: &[FlattenedField]) -> Result<Document>;
+
+    fn name_block(&mut self, block: &Block, schema: Value) -> Result<String>;
+
+    fn name_interface(&mut self, name: &str, schema: &dyn Fn(&str) -> Value) -> Result<String>;
+
+    fn is_same_shape(&self, one: &Value, other: &Value) -> bool;
+}
+
 #[async_trait]
 pub trait RichTextEditor: Send + Sync {
     fn name(&self) -> &str;
@@ -237,12 +259,18 @@ pub trait RichTextEditor: Send + Sync {
         None
     }
 
-    fn json_schema(&self, _field: &Field, is_required: bool) -> Value {
-        if is_required {
-            crate::json!({ "type": "array" })
+    fn json_schema(
+        &self,
+        _schemas: &mut dyn JsonSchemas,
+        _field: &Field,
+        is_required: bool,
+    ) -> Result<Value> {
+        let kind = if is_required {
+            Value::from("array")
         } else {
-            crate::json!({ "type": ["array", "null"] })
-        }
+            crate::json!(["array", "null"])
+        };
+        Ok(crate::json!({ "type": kind, "items": { "type": "object" } }))
     }
 
     fn write_markdown(&self, _value: &Value) -> Result<String> {
