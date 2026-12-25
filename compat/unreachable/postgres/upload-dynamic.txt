@@ -1,0 +1,54 @@
+# expected 'image-1-1-2a59f506-88a5-41c6-96fb-850…' to be falsy
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep the old stored output on restore when the current config cannot build that entry at request time
+
+# expected 'image.png' to be 'image-card.png' // Object.is equality
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should name a restored request-time variant apart from the stored main file
+
+# expected 'restore-card.png' to be falsy
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should leave out a size the version never had when the current config cannot build it at request time
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should reconcile virtual variants with the current size declarations
+
+# expected 'restore-card.png' to be null
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should leave out a request-time variant of the version whose name is no longer configured
+
+# expected 0 to be greater than 0
+upload-dynamic/history.int.spec.ts > Historical request-time files > should render the historical main file without changing its saved state or files
+
+# expected 200 to be 403 // Object.is equality
+upload-dynamic/history.int.spec.ts > Historical request-time files > should apply read constraints in the requested locale before transforming a historical file
+upload-dynamic/history.int.spec.ts > Historical request-time files > should apply readVersions constraints in the requested locale before transforming a historical file
+upload-dynamic/history.int.spec.ts > Historical request-time files > should not let transform-only access read a historical file, with or without request parameters
+upload-dynamic/history.int.spec.ts > Historical request-time files > should pass the parent ID to inherited version access and enforce its saved-field constraint
+
+# expected 200 to be 500 // Object.is equality
+upload-dynamic/history.int.spec.ts > Historical request-time files > should reject a historical size removed from the current configuration before reading its original
+
+# expected [] to deeply equal [ [], [] ]
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should not let a caller cloud storage context reach the restore and should keep the caller cloud keys after it
+
+# expected [] to deeply equal [ { crop: null, …(2) } ]
+upload-dynamic/int.spec.ts > Dynamic default file > should build a size from the original, with the size name, for an upload with no saved transforms
+
+# expected [] to deeply equal [ { …(2) } ]
+upload-dynamic/int.spec.ts > Dynamic default file > should apply the saved crop on the plain URL and serve the original with ?original=true
+upload-dynamic/int.spec.ts > Dynamic default file > should keep the folder in the URL of a file built at request time, so a file with the same name in another folder is not served
+
+# expected [] to deeply equal [ { …(3) } ]
+upload-dynamic/int.spec.ts > Dynamic default file > should build a size from the original, with the size name, for an upload with a saved crop
+
+# expected [] to deeply equal [ { …(3) }, { …(3) } ]
+upload-dynamic/history.int.spec.ts > Historical request-time files > should apply request params to an old request-time version
+
+# expected [] to have a length of 1 but got +0
+upload-dynamic/history.int.spec.ts > Historical request-time files > should serve version API URLs when the main file and original share a filename
+upload-dynamic/int.spec.ts > Dynamic default file > should sign a variant with saved edits and request overrides without reading or rewriting its original
+
+# promise resolved "{ alt: 'selected stored', …(18) }" instead of rejecting
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should fail with 400 and write nothing when the current config cannot build a request-time variant of a stored main
+
+# promise resolved "{ alt: 'selected', …(18) }" instead of rejecting
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should fail with 400 and write nothing when the current config cannot build an entry and it has no stored output
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should fail with 400 when a request-time variant of the version has no owner for its MIME type
+
+# promise resolved "{ alt: 'selected', …(20) }" instead of rejecting
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should put back the caller cloud storage context when the restore fails

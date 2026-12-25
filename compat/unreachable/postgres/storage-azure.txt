@@ -1,0 +1,31 @@
+# expected "download" to be called 1 times, but got 0 times
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > variants with a large upload (real Azure handler) > creates a document and generates image sizes from a large client-uploaded image via the real Azure handler
+
+# expected "download" to be called 2 times, but got 0 times
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > fetches the whole client-uploaded file for a transformer that handles its type
+
+# expected "getProperties" to be called 1 times, but got 0 times
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > creates a document from a client-uploaded image with no saved transforms via the real Azure handler, reading only its header
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > creates a document from a client-uploaded image with only a saved focal point via the real Azure handler, reading only its header
+
+# expected "getProperties" to be called once, but got 0 times
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > verifies a client-uploaded non-image with a bounded read
+
+# expected 403 to be 200 // Object.is equality
+storage-azure/publicAccess.int.spec.ts > storage-azure container access > should allow anonymous access when the container is created with an explicit public opt-in
+
+# expected Buffer[ 137, 80, 78, 71, 13, 10, …(89703) ] to deeply equal Buffer[ 137, 80, 78, 71, 13, 10, …(1356) ]
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should serve and transform only the access-checked document when another prefix has the same filename
+
+# expected [] to deeply equal [ 1, 4100, 16, 16, 16, 16, 16, 8201 ]
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should read only byte ranges of a client-uploaded video for its variant hook, with MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should read only byte ranges of a client-uploaded video for its variant hook, without MIME types
+
+# expected [] to have a length of 1 but got +0
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > downloads a client upload once for a bulk update and removes its temp files
+
+# it never calls Cargohold, so it says nothing about it
+storage-azure/int.spec.ts > @payloadcms/storage-azure > should copy a private blob without replacing an existing destination
+
+# promise rejected "RestError { code: undefined, …(4) }" instead of resolving
+storage-azure/publicAccess.int.spec.ts > storage-azure container access > should reject anonymous access to a plugin-created private container while the Payload route still serves the file

@@ -1,0 +1,10 @@
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should migrate quoted SQLite identifiers
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should move legacy sizes columns to variants in SQLite without losing data
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should preserve a custom index on a destination column when re-running
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should preserve a custom index when repairing a missing destination index
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should recreate the variant indexes under the names the current schema expects
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should reject a SQLite source and destination column collision before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should reject disjoint custom variants columns in SQLite before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should restore a missing destination index when retrying after a partial failure
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should skip indexes when the configured table does not exist
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > should not return the legacy sizes field

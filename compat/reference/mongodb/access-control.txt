@@ -1,0 +1,127 @@
+access-control/int.spec.ts > Access Control > Auth - Local API > should not allow reset password if forgotPassword expiration token is expired
+access-control/int.spec.ts > Access Control > Collections > document-level delete access > should not run beforeDelete hooks for documents outside delete access
+access-control/int.spec.ts > Access Control > Collections > document-level delete access > should run beforeDelete hooks for documents within delete access
+access-control/int.spec.ts > Access Control > Collections > non-enumerated request properties passed to access control > access control fails when omitting request headers
+access-control/int.spec.ts > Access Control > Collections > non-enumerated request properties passed to access control > access control ok when passing request headers
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should apply related collection access constraints to nested contains like queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should apply related collection access constraints to nested contains queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should apply related collection access constraints to nested not_equals queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should ignore unreadable related documents in nested equals queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should keep nested contains queries working when the related document is readable
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should leave a reused nested query unchanged by access constraints
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should leave a reused relationship path query unchanged by access constraints
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should match nested equals queries the same way regardless of unreadable related values
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should not apply related collection access constraints when overriding access
+access-control/int.spec.ts > Access Control > Collections > relationship queries > nested hasMany relationship queries > should reject nested relationship queries when the related collection cannot be read
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to a user-supplied join contains query
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to an all query on a join field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to hasMany join field queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to join field queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to non-hasMany relationship queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints to relationship queries
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply related collection access constraints when querying another related field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should apply the related collection constraint through a self-referential relationship
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain bulk relationship deletes through a virtual field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain bulk relationship updates through a virtual field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft queries through many relationships
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft queries through single relationships
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain draft relationship queries through REST
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain global version queries through a virtual relationship field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should constrain version queries through a virtual relationship field
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should not apply parent query constraints to a related collections nested query
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should reject nested queries against a join with a polymorphic on relationship
+access-control/int.spec.ts > Access Control > Collections > relationship queries > should reject nested queries against a polymorphic join field
+access-control/int.spec.ts > Access Control > Collections > restricted collection > field without read access should not show
+access-control/int.spec.ts > Access Control > Collections > restricted collection > rejects array-valued field conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should hide a field without read access when overrideAccess defaults to false
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should reject constrained sort paths
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should respect access control for join request where queries of relationship properties
+access-control/int.spec.ts > Access Control > Collections > restricted collection > should show a field without read access when overrideAccess is true
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive AND conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive AnD conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive OR conditions
+access-control/int.spec.ts > Access Control > Collections > restricted collection > validates field read access inside case-insensitive oR conditions
+access-control/int.spec.ts > Access Control > Default access - admin auth collection scoping > should deny default access to a user from a non-admin auth collection
+access-control/int.spec.ts > Access Control > Default access - admin auth collection scoping > should grant default access to a user from the admin auth collection
+access-control/int.spec.ts > Access Control > Duplication > should copy fields denied by read access when duplicating with overrideAccess
+access-control/int.spec.ts > Access Control > Duplication > should evaluate read access against the source document when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should evaluate read access for each array row when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should keep JSON array items that share an id when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should keep JSON array items without an id when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should keep rich text around links when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should not copy fields denied by create access when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should not copy fields denied by read access when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should not copy rich text block fields denied by read access when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should not copy rich text nodes removed by read when duplicating
+access-control/int.spec.ts > Access Control > Duplication > should reject REST duplication when disableDuplicate is true
+access-control/int.spec.ts > Access Control > Duplication > should reject create with duplicateFromID when disableDuplicate is true
+access-control/int.spec.ts > Access Control > Fields > Password update access > should allow a user to update their own password based on the document id
+access-control/int.spec.ts > Access Control > Fields > Password update access > should pass the document id to password field update access
+access-control/int.spec.ts > Access Control > Fields > Password update access > should preserve credentials when password update access is denied
+access-control/int.spec.ts > Access Control > Fields > fallback values > should allow nested field updates when sibling access permits them
+access-control/int.spec.ts > Access Control > Fields > fallback values > should keep stored protected values when an array row field named blockType changes
+access-control/int.spec.ts > Access Control > Fields > fallback values > should not use values stored under a different block type as protected field fallbacks
+access-control/int.spec.ts > Access Control > Fields > fallback values > should preserve omitted protected nested fields after a draft save
+access-control/int.spec.ts > Access Control > Fields > fallback values > should preserve omitted protected nested fields after a published update
+access-control/int.spec.ts > Access Control > Fields > fallback values > should reject changes to protected nested fields during a draft save
+access-control/int.spec.ts > Access Control > Fields > fallback values > should reject changes to protected nested fields during a published update
+access-control/int.spec.ts > Access Control > Fields > should be able to restrict access based upon siblingData
+access-control/int.spec.ts > Access Control > Fields > should not affect hidden fields when patching data
+access-control/int.spec.ts > Access Control > Fields > should not affect hidden fields when patching data - update many
+access-control/int.spec.ts > Access Control > Fields > should not return default values for hidden fields with values
+access-control/int.spec.ts > Access Control > Fields > should pass fallback value through to beforeChange hook when access returns false
+access-control/int.spec.ts > Access Control > Fields > should use fallback value when required data is missing
+access-control/int.spec.ts > Access Control > Fields > should use fallback value when trying to update a field without permission
+access-control/int.spec.ts > Access Control > Override Access > Collections > should allow collection update many with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Collections > should allow collection update with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Collections > should reject collection update many with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Collections > should reject collection update with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Collections > should respect collection access control by default
+access-control/int.spec.ts > Access Control > Override Access > Collections > should respect collection access control by default - update many
+access-control/int.spec.ts > Access Control > Override Access > Fields > should allow field update many with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Fields > should allow field update with overrideAccess: true
+access-control/int.spec.ts > Access Control > Override Access > Fields > should reject field update many with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Fields > should reject field update with overrideAccess: false
+access-control/int.spec.ts > Access Control > Override Access > Fields > should respect field access control by default
+access-control/int.spec.ts > Access Control > Override Access > Fields > should respect field access control by default - update many
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should allow distinct paths through constrained relationships when overriding access
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should constrain distinct paths by related collection read access
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct hidden values when hidden fields are explicitly shown
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct nested hidden values when hidden fields are explicitly shown
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct relationship IDs without reading the related collection
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should find distinct values through readable relationships
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for hidden distinct fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for nested hidden distinct fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for nested unreadable fields when errors are disabled
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should preserve forbidden errors for unreadable distinct fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should reject distinct paths through collections with denied read access
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should reject distinct paths through unreadable relationship fields
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should return no distinct values for denied related access when errors are disabled
+access-control/int.spec.ts > Access Control > Querying > findDistinct > should validate related access for terminal IDs reached through joins
+access-control/int.spec.ts > Access Control > Querying > should apply block child permissions to drafts and versions
+access-control/int.spec.ts > Access Control > Querying > should evaluate inherited global read version permissions against versions
+access-control/int.spec.ts > Access Control > Querying > should ignore false access in versions on query constraint added by top collection level access control
+access-control/int.spec.ts > Access Control > Querying > should ignore false access on query constraint added by top collection level access control
+access-control/int.spec.ts > Access Control > Querying > should include the parent field on findVersionByID when it is selected
+access-control/int.spec.ts > Access Control > Querying > should inherit global read access for version operations
+access-control/int.spec.ts > Access Control > Querying > should keep recursive block permissions finite and scoped
+access-control/int.spec.ts > Access Control > Querying > should keep referenced block permissions local to each field
+access-control/int.spec.ts > Access Control > Querying > should omit the parent field from findVersionByID when it is not selected
+access-control/int.spec.ts > Access Control > Querying > should pass the parent document id to inherited read access for findVersionByID
+access-control/int.spec.ts > Access Control > Querying > should pass the version id to base readVersions access for findVersionByID
+access-control/int.spec.ts > Access Control > Querying > should preserve the document id when checking inherited version permissions
+access-control/int.spec.ts > Access Control > Querying > should query readable block children and omit unreadable values
+access-control/int.spec.ts > Access Control > Querying > should reject queries on unreadable inline and referenced block children
+access-control/int.spec.ts > Access Control > Querying > should reject session queries without a user
+access-control/int.spec.ts > Access Control > Querying > should resolve complete paths and check every matching block
+access-control/int.spec.ts > Access Control > Querying > should resolve virtual-field constraints from inherited read access on findVersionByID
+access-control/int.spec.ts > Access Control > Querying > should respect query constraint using hidden field
+access-control/int.spec.ts > Access Control > Querying > should respect query constraint using hidden field on count
+access-control/int.spec.ts > Access Control > Querying > should respect query constraint using hidden field on versions
+access-control/int.spec.ts > Access Control > Querying > should reuse block permissions nested in different blocks
+access-control/int.spec.ts > Access Control > Querying > should reuse block permissions with matching inherited access
+access-control/int.spec.ts > Access Control > Querying > should reuse the version lookup when inherited read access returns a boolean
+access-control/int.spec.ts > Access Control > Querying > should sanitize virtual-field constraints from inherited global read access
+access-control/int.spec.ts > Access Control > Querying > should use the query fallback from id-based read access for version lists
+access-control/int.spec.ts > Access Control > async parent permission inheritance > should correctly deny access when async parent denies (non-admin user)
+access-control/int.spec.ts > Access Control > async parent permission inheritance > should inherit async parent field permissions to nested children

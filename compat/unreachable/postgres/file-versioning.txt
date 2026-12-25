@@ -1,0 +1,44 @@
+# expected 'size-200x200-1-93bdbb52-360d-4bd4-ba2…' to be falsy
+file-versioning/int.spec.ts > File versioning fields > should retain a removed variant in history without restoring it to the current file
+
+# expected 200 to be 403 // Object.is equality
+file-versioning/int.spec.ts > File versioning fields > should require read access before revealing missing historical files
+file-versioning/int.spec.ts > File versioning fields > should require readVersions access before revealing missing historical files
+file-versioning/int.spec.ts > File versioning fields > should serve the latest draft file with request transformers false
+file-versioning/int.spec.ts > File versioning fields > should serve the latest draft file with request transformers true
+
+# expected 404 to be 403 // Object.is equality
+file-versioning/int.spec.ts > File versioning fields > should check access before reporting a damaged historical file
+
+# expected 500 to be 200 // Object.is equality
+file-versioning/rename.int.spec.ts > File rename > should rename a folder-qualified legacy file and preserve its historical URL
+
+# expected Error: args.data._transforms.id is a bigi… to match object { data: { errors: [ …(1) ] } }
+file-versioning/transformState.int.spec.ts > File transform state > should reject a custom key that is not JSON and name the failing key
+
+# expected Set{} to deeply equal Set{ undefined }
+file-versioning/transformState.int.spec.ts > File transform state > should not apply claimed keys again when duplicating
+
+# expected [ 3, 2, 1 ] to deeply equal [ 1 ]
+file-versioning/int.spec.ts > File versioning fields > should clean persisted bulk deletes despite a failed afterDelete hook
+
+# expected [ { id: 6, parent: 1, …(3) }, …(5) ] to have a length of 5 but got 6
+file-versioning/int.spec.ts > File versioning fields > should delete a stored file only after its last version is pruned
+
+# expected [] to deeply equal [ 'image/png' ]
+file-versioning/transformState.int.spec.ts > File transform state > should plan a rebuild with the fields of the original, not of the converted main file
+
+# expected [] to deeply equal [ { height: 600, width: 800 } ]
+file-versioning/transformState.int.spec.ts > File transform state > should give beforeChange hooks the final cropped dimensions
+
+# expected { id: 1, alt: 'child', …(14) } to be null
+file-versioning/int.spec.ts > File versioning fields > should clean a persisted nested delete when a nontransactional outer update fails
+
+# promise resolved "{ alt: 'access', …(15) }" instead of rejecting
+file-versioning/rename.int.spec.ts > File rename > should enforce update access through all three rename APIs
+
+# promise resolved "{ alt: 'first attempt', …(15) }" instead of rejecting
+file-versioning/fileOperationManager.int.spec.ts > File operation manager > should wait for a no-transaction outer update and its hooks
+
+# promise resolved "{ id: 1, alt: 'before delete', …(14) }" instead of rejecting
+file-versioning/int.spec.ts > File versioning fields > should clean a nontransactional delete when its afterOperation hook fails

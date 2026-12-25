@@ -1,0 +1,62 @@
+# Payload itself is not available when testing Cargohold
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should apply request origin policy to relative URLs
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL //files.example.com/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL /image.png?size=large#preview
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL HTTP://files.example.com/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL assets/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should not send cookies after a cross-origin redirect
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should provide each request destination to the external file header filter
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should reject unsupported file URL data:text/plain,image
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should reject unsupported file URL ftp://files.example.com/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should reject unsupported file URL http://[
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should resolve relative URLs against the configured server origin
+
+# expected "copyFile" to be called with arguments: [ …(3) ]
+uploads/int.spec.ts > Collections - Uploads > temp file copy to local storage > copies the temp file to its destination instead of reading it into memory
+
+# expected 404 to be 200 // Object.is equality
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should serve files with hash characters in filename
+
+# expected [] to have a length of 2 but got +0
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should isolate upload state for each document in a where-based update
+
+# expected error to match asymmetric matcher
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://0.0.0.0/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://10.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://127.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://169.254.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://172.16.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://192.168.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://224.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://255.255.255.255/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://[::1]/file.png
+
+# it never calls Cargohold, so it says nothing about it
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should allow a valid image file when useTempFiles is enabled
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should not bypass SVG content validation when useTempFiles is enabled
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should not bypass mimeTypes restriction when useTempFiles is enabled and file is HTML
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should reject an invalid PDF when useTempFiles is enabled
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should throw ValidationError when tempFilePath is missing and file.data is empty
+uploads/int.spec.ts > Collections - Uploads > should accept non-SVG XML uploads in other declared encodings
+uploads/int.spec.ts > Collections - Uploads > should accept ordinary SVG text content
+uploads/int.spec.ts > Collections - Uploads > should accept ordinary non-SVG XML content
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for SVG content in an unsupported XML encoding
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for SVG uploads without an SVG root in an unsupported XML encoding
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for UTF-16 XML-declared SVG content
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for XML uploads with an SVG root in their declared encoding
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for XML-declared SVG content
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for decoded URL attributes
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for default collection metadata
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for detected XML content with neutral metadata
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for nested SVG data URLs
+uploads/int.spec.ts > Collections - Uploads > should apply the default media policy to XHTML metadata
+uploads/int.spec.ts > Collections - Uploads > should inspect temp-file SVG without whole-file reads
+uploads/int.spec.ts > Collections - Uploads > tempFileDir > creates temp files in correct location for absolute path like /tmp
+uploads/int.spec.ts > Collections - Uploads > tempFileDir > creates temp files in correct location for relative path
+
+# it starts no app from a config file
+uploads/standalone.int.spec.ts > Standalone upload type detection > only detects files on disk when withPayload includes the Node tokenizer
+
+# undefined is not iterable (cannot read property Symbol(Symbol.iterator))
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should keep all cookies when externalFileHeaderFilter is defined
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should not send cookies to an external URL when externalFileHeaderFilter is not defined

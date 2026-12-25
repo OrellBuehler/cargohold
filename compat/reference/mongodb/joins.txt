@@ -1,0 +1,176 @@
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add all the joins to the aggregation
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add all the joins to the aggregation with versions
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (exclude)
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (exclude) with versions
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (include)
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (include) with versions
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should not add any joins because of the projection
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should not add any joins because of the projection with versions
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should apply localized and has-many filters to the latest draft
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should combine latest drafts with unversioned documents before filtering and paging
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should keep private draft memberships out of another workspace’s counts
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should keep published membership after a draft move
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should populate newly created drafts with canonical document IDs
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should preserve ascending draft timestamps before pagination
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should read draft memberships when the parent collection has no drafts
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should sort draft and unversioned join results by document ID
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should sort multiple draft rows by canonical document ID in both directions
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should use the latest draft relationship when selecting joined documents
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should apply localized and has-many filters to the latest draft
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should combine latest drafts with unversioned documents before filtering and paging
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should keep private draft memberships out of another workspace’s counts
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should keep published membership after a draft move
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should populate newly created drafts with canonical document IDs
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should preserve MongoDB array ordering for draft joins sorted by -tags
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should preserve MongoDB array ordering for draft joins sorted by tags
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should preserve ascending draft timestamps before pagination
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should read draft memberships when the parent collection has no drafts
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should resolve localized draft memberships without changing published memberships
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should sort draft and unversioned join results by document ID
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should sort multiple draft rows by canonical document ID in both directions
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should use document timestamps to break ties across draft and unversioned targets
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should use the latest draft relationship when selecting joined documents
+joins/int.spec.ts > Joins Field > Array of collection > should join across multiple collections
+joins/int.spec.ts > Joins Field > Array of collection > should join across multiple collections on a hasMany relationship
+joins/int.spec.ts > Joins Field > Array of collection > should return all docs across multiple collections with limit 0
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate for joins
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate for joins inside groups
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate with page for joins
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate with page for joins polymorphic
+joins/int.spec.ts > Joins Field > GraphQL > should populate joins with hasMany when both GraphQL documents are in draft
+joins/int.spec.ts > Joins Field > GraphQL > should query in on collections with joins through GraphQL
+joins/int.spec.ts > Joins Field > GraphQL > should respect access control for join collections through GraphQL
+joins/int.spec.ts > Joins Field > GraphQL > should return totalDocs with count: true
+joins/int.spec.ts > Joins Field > GraphQL > should sort joins through GraphQL
+joins/int.spec.ts > Joins Field > Joins with localization > should populate joins using findByID with localization on the relationship
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins when versions on both sides draft false
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins when versions on both sides draft true payload.db.queryDrafts
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins with hasMany relationships when versions on both sides draft false
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins with hasMany relationships when versions on both sides draft true payload.db.queryDrafts
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins with hasMany when on both sides documents are in draft
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should allow valid operators in polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject $raw in non-polymorphic join where clause
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject access-controlled fields in Local API polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject disallowed characters in polymorphic join where paths
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject hidden fields in Local API polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject hidden fields in polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators in polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators regardless of value type
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators when value is an array
+joins/int.spec.ts > Joins Field > REST > should have simple paginate for joins through REST
+joins/int.spec.ts > Joins Field > REST > should have simple paginate with page for joins through REST
+joins/int.spec.ts > Joins Field > REST > should query in on collections with joins
+joins/int.spec.ts > Joins Field > REST > should respect access control for join collections
+joins/int.spec.ts > Joins Field > REST > should respect access control for join request `where` queries
+joins/int.spec.ts > Joins Field > REST > should respect access control of join field configured `where` queries
+joins/int.spec.ts > Joins Field > REST > should sort joins
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw nested inside AND combinator
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw nested inside AND combinator in join where
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw nested inside OR combinator
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw operator on top-level collection queries via REST
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw operator via Local API
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject unknown operators on top-level collection queries
+joins/int.spec.ts > Joins Field > `where` filters > should filter joins using where from field config
+joins/int.spec.ts > Joins Field > `where` filters > should filter joins using where from field config and the requested filter
+joins/int.spec.ts > Joins Field > all operator > should query a join field with all through one joined document
+joins/int.spec.ts > Joins Field > all operator > should query a localized join with an explicit locale with all like with equals
+joins/int.spec.ts > Joins Field > local API should not populate individual join by providing schemaPath=false
+joins/int.spec.ts > Joins Field > rEST API should not populate individual join by providing schemaPath=false
+joins/int.spec.ts > Joins Field > should allow join where query on hasMany select fields
+joins/int.spec.ts > Joins Field > should apply defaultSort when no sort is specified in join query
+joins/int.spec.ts > Joins Field > should apply relationTo conditions in polymorphic join queries per collection
+joins/int.spec.ts > Joins Field > should count filtered totalDocs from the matching index entries instead of reading every doc
+joins/int.spec.ts > Joins Field > should count hasMany relationship joins
+joins/int.spec.ts > Joins Field > should count joins
+joins/int.spec.ts > Joins Field > should filter joins using where query
+joins/int.spec.ts > Joins Field > should have correct totalDocs
+joins/int.spec.ts > Joins Field > should join on polymorphic relationships
+joins/int.spec.ts > Joins Field > should join with singular collection name
+joins/int.spec.ts > Joins Field > should not error when deleting documents with joins
+joins/int.spec.ts > Joins Field > should not populate joins if not selected
+joins/int.spec.ts > Joins Field > should not throw a path validation error when querying joins with polymorphic relationships
+joins/int.spec.ts > Joins Field > should only pass configured join paths to the database adapter
+joins/int.spec.ts > Joins Field > should override defaultSort when sort is specified in join query
+joins/int.spec.ts > Joins Field > should populate joins if selected
+joins/int.spec.ts > Joins Field > should populate joins on depth 2
+joins/int.spec.ts > Joins Field > should populate joins using find
+joins/int.spec.ts > Joins Field > should populate joins using find with hasMany localized relationships
+joins/int.spec.ts > Joins Field > should populate joins using find with hasMany relationships
+joins/int.spec.ts > Joins Field > should populate joins using findByID
+joins/int.spec.ts > Joins Field > should populate joins with array hasMany relationships
+joins/int.spec.ts > Joins Field > should populate joins with array relationships
+joins/int.spec.ts > Joins Field > should populate joins with blocks relationships
+joins/int.spec.ts > Joins Field > should populate joins with localized array relationships
+joins/int.spec.ts > Joins Field > should populate relationships in joins
+joins/int.spec.ts > Joins Field > should populate relationships in joins with camelCase names
+joins/int.spec.ts > Joins Field > should populate uploads in joins
+joins/int.spec.ts > Joins Field > should query where with exists for hasMany select fields
+joins/int.spec.ts > Joins Field > should self join
+joins/int.spec.ts > Joins Field > should support where querying by a join field as ID
+joins/int.spec.ts > Joins Field > should support where querying by a join field multiple times
+joins/int.spec.ts > Joins Field > should support where querying by a join field with hasMany relationship
+joins/int.spec.ts > Joins Field > should support where querying by a join field with hasMany relationship multiple times
+joins/int.spec.ts > Joins Field > should support where querying by a join field with relationship nested to a group
+joins/int.spec.ts > Joins Field > should support where querying by a join field with relationship nested to an array
+joins/int.spec.ts > Joins Field > should support where querying by a top level join field
+joins/int.spec.ts > Joins Field > should work id.in command delimited querying with joins
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should exclude trashed join targets before pagination at depth 0
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should exclude trashed join targets before pagination at depth 1
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should intersect read access on the join field with the parent restriction
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should keep an outer document constraint when a nested OR matches the collection
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should keep pagination metadata unchanged when unreadable documents are added
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller nested collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_equals collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve readable targets when access-join-articles denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve readable targets when access-join-notes denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should scope each target access constraint before counting and pagination
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should exclude trashed join targets before pagination at depth 0
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should exclude trashed join targets before pagination at depth 1
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should intersect read access on the join field with the parent restriction
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should keep an outer document constraint when a nested OR matches the collection
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should keep pagination metadata unchanged when unreadable documents are added
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller nested collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller not_equals collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller not_in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve readable targets when access-join-articles denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve readable targets when access-join-notes denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should scope each target access constraint before counting and pagination
+joins/polymorphicConditions.int.spec.ts > Polymorphic fallback query conditions > should enforce nested read constraints before returning pagination metadata
+joins/polymorphicConditions.int.spec.ts > Polymorphic fallback query conditions > should not match a nested path through a text field
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > should return each document once when multiple pages share a sort value
+joins/queryPath.int.spec.ts > mongodb read path selection > should still use Model.aggregate when a join field is actually selected
+joins/queryPath.int.spec.ts > mongodb read path selection > should use Model.findOne for findByID when a select excludes every join field
+joins/queryPath.int.spec.ts > mongodb read path selection > should use Model.paginate when a select excludes every join field
+joins/queryPath.int.spec.ts > mongodb read path selection > should use Model.paginate when every join is disabled individually
+joins/whereMutation.int.spec.ts > Join field where immutability > should preserve nested configured where across reads with different relationship access

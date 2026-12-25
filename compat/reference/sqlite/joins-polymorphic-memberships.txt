@@ -1,0 +1,13 @@
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should count and page members once for the requested parent and field
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should filter draft members by the document createdAt timestamp
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should filter versioned members by a draft hasMany select field
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join on a single relationship inside an array
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join through a localized group array for the requested locale
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join through single and hasMany upload fields
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match array relationship field names case-sensitively
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match hasMany members by document ID when reading a draft version
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match nested array relationships without treating underscores as wildcards
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should preserve percent signs in relationship field names
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should preserve percent signs inside array relationship field names
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should read draft relationships from versioned targets alongside live targets
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should respect read access for a regular join when reading a draft

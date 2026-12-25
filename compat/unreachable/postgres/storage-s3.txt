@@ -1,0 +1,31 @@
+# Test timed out in 90000ms.
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep the stored file while a save that checked its file reference is running
+
+# expected "vi.fn()" to be called 1 times, but got 0 times
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should clean up staging instead of completing again once the object is stored
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not run a late staging cleanup that another sweep attempted since it was read
+
+# expected 0 to be greater than 1798213709679
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should retry a late staging cleanup that failed
+
+# expected 0 to be greater than 1798214608761
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should clean up staging once more after the segment URLs of a completed session expire
+
+# expected 200 to be 202 // Object.is equality
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep storage pending while an adapter commits in steps
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should save the document once an adapter that commits in steps is done
+
+# expected 200 to be 409 // Object.is equality
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not reactivate a session cancelled during an instructions request
+
+# expected null not to be null
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should clean up staging once more after the segment URLs of a cancelled session expire
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should stop retrying a late staging cleanup after five failed attempts
+
+# expected true to be false // Object.is equality
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should clean a legacy variant from its inherited folder after its last version is pruned
+
+# it never calls Cargohold, so it says nothing about it
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > should copy an S3 object without removing its source or overwriting a destination
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > storage config > should default storage to an empty array when the key is omitted
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > storage config > should expose adapter name and collections on each storage adapter

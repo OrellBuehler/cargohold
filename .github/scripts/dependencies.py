@@ -33,7 +33,6 @@ def read_tree(text):
 
 
 def compiled():
-    # cargo metadata also names packages that only a weak feature such as "ring?/alloc" mentions
     return read_tree(
         subprocess.check_output(
             ["cargo", "tree", "--workspace", "--all-features", "--locked", "--target", "all"]

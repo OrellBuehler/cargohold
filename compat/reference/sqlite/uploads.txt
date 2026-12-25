@@ -1,0 +1,167 @@
+uploads/int.spec.ts > Collections - Uploads > Duplicate > should duplicate upload collection doc
+uploads/int.spec.ts > Collections - Uploads > Duplicate > should not leak req.file between sequential duplicate() calls on a shared req
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should allow legitimate redirects within allowlist
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should block malicious redirect
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should enforce allowList on redirect targets
+uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should not allow infinite redirect loops
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle multi-range requests by returning first range
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range at end of file
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request for suffix bytes
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request with open-ended range
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request with single byte range
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should return 416 for invalid range (start > file size)
+uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should return Accept-Ranges header on full file request
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should enlarge images if resize options `withoutEnlargement` is set to false
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should generate image sizes from the retained original after cropping
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should not enlarge image if `withoutEnlargement` is set to undefined and width or height is undefined when imageSizes are larger than the uploaded image
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should not reduce images if resize options `withoutReduction` is set to true
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should report single-frame dimensions for an animated image and its variants
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should resize images if one desired dimension is smaller and the other is larger
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should apply request origin policy to relative URLs
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should keep all cookies when externalFileHeaderFilter is defined
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL //files.example.com/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL /image.png?size=large#preview
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL HTTP://files.example.com/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should normalize supported file URL assets/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should not send cookies after a cross-origin redirect
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should not send cookies to an external URL when externalFileHeaderFilter is not defined
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should provide each request destination to the external file header filter
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should reject unsupported file URL data:text/plain,image
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should reject unsupported file URL ftp://files.example.com/image.png
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should reject unsupported file URL http://[
+uploads/int.spec.ts > Collections - Uploads > Local API > cookie filtering > should resolve relative URLs against the configured server origin
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents for JPEG XL files, which sharp cannot decode
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents when passing file
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents when passing filePath
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should not crash when adminThumbnail size is not generated
+uploads/int.spec.ts > Collections - Uploads > Local API > create > should upload svg files
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > should allow files with restricted file types when allowRestrictedFileTypes is true
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > should allow files with restricted file types when mimeTypes are set
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > should not allow files with restricted file types
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should allow a valid image file when useTempFiles is enabled
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should not bypass SVG content validation when useTempFiles is enabled
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should not bypass mimeTypes restriction when useTempFiles is enabled and file is HTML
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should reject an invalid PDF when useTempFiles is enabled
+uploads/int.spec.ts > Collections - Uploads > Local API > file restrictions > useTempFiles MIME type bypass > should throw ValidationError when tempFilePath is missing and file.data is empty
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://0.0.0.0/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://10.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://127.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://169.254.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://172.16.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://192.168.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://224.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://255.255.255.255/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from allow-list-media with URL: http://[::1]/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://0.0.0.0/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://10.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://127.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://169.254.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://172.16.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://192.168.1.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://224.0.0.1/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://255.255.255.255/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should block or filter uploading from media with URL: http://[::1]/file.png
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should fetch when skipSafeFetch is set with a boolean
+uploads/int.spec.ts > Collections - Uploads > Local API > filters > should fetch when skipSafeFetch is set with an AllowList
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow a localized upload relationship in a block
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow removing file from upload relationship field - by ID
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow update removing a relationship - where query
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should clean up unreferenced media on re-upload - by ID
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should clean up unreferenced media on re-upload - where query
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should isolate upload state for each document in a where-based update
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should remove sizes that do not pertain to the new image - by ID
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should remove sizes that do not pertain to the new image - where query
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should reprocess existing files during a where-based update
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should reprocess the existing file when upload metadata changes
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from a remote source without reusing submitted file identity
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given a png
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given an svg
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from upload instructions
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images from a different format
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images that do not require all sizes
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates media without storing a file
+uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should fetch a remote source that is in the pasteURL allowList
+uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source that is not in the pasteURL allowList
+uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source when pasteURL is false
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects a file payload missing an upload reference with a 400
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects restricted file metadata before creating staged instructions
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects staged file bytes that do not match the collection MIME types
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects staged uploads smaller than the declared size
+uploads/int.spec.ts > Collections - Uploads > REST API > create > requires authentication before staging an upload
+uploads/int.spec.ts > Collections - Uploads > REST API > create > requires create or update permission before staging an upload
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should URL encode filenames with spaces in both main url and size urls
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should have valid image url
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow corrupted SVG to be created
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow creation of corrupted PDF
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow html file to be uploaded to PDF only collection
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow invalid mimeType to be created
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not set url on image sizes that cannot be generated
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should reject unauthenticated staged upload instructions with overrideAccess in the body
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should upload svg in an image mimetype restricted collection
+uploads/int.spec.ts > Collections - Uploads > REST API > delete > should preserve files outside the upload directory during document deletion
+uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove all related files when deleting with where query
+uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove related files when deleting by ID
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should return the media document with the correct file type
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should serve files with hash characters in filename
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should serve the original file for resize parameters on a collection without dynamic resizing
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should use the image size mime type when dynamically resizing a size with a different format
+uploads/int.spec.ts > Collections - Uploads > REST API > update > should clean up unreferenced old files after replacement - by ID
+uploads/int.spec.ts > Collections - Uploads > REST API > update > should clean up unreferenced old files after replacement - where query
+uploads/int.spec.ts > Collections - Uploads > REST API > update > should reject filenames with parent directory segments
+uploads/int.spec.ts > Collections - Uploads > Required Files > should allow file to be optional if filesRequiredOnCreate is false
+uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an error if no file and filesRequiredOnCreate is not defined
+uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an error if no file and filesRequiredOnCreate is true
+uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve SVG files with a restrictive content policy
+uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve XML files with a restrictive content policy
+uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve all SVG files with CSP headers regardless of content
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > removes the temp file even when a beforeChange hook throws after the file was fetched
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > streams client-uploaded files through Sharp and removes the temp file when useTempFiles is false
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > streams client-uploaded files through Sharp and removes the temp file when useTempFiles is true
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should keep generated file data bound to its upload document
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should mark a size as stored when a new file stores it, after an earlier owner built it at request time
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should preserve each document file data during a bulk metadata update
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should reject invalid submitted filenames
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should replace a file using its submitted prefix
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should replace a file while retaining its stored prefix
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should replace and crop files independently during a bulk update
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should restore the file referenced by the selected version manifest
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should use stored file data when editing an image
+uploads/int.spec.ts > Collections - Uploads > focal point > should be able to set focal point through local API
+uploads/int.spec.ts > Collections - Uploads > focal point > should default focal point to 50, 50
+uploads/int.spec.ts > Collections - Uploads > focal point > should set focal point even if no sizes defined
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should accept cookie auth from a same-origin request
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject URLs not matching the allowList
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject cookie auth from a cross-site document navigation
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject cookie auth from a cross-site iframe navigation
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should reject requests to non-public addresses
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should require a src query parameter
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should require authentication
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should return 400 when pasteURL is disabled
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should return 400 when pasteURL is not configured
+uploads/int.spec.ts > Collections - Uploads > paste-url endpoint > should validate resolved addresses
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 200 when the prefix query param matches the stored document prefix
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 200 without prefix param for documents that have no prefix (backward compatibility)
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 403 when prefix param is provided but no document has a matching prefix
+uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 403 when the prefix query param does not match the stored document prefix
+uploads/int.spec.ts > Collections - Uploads > serverURL handling > should store relative URLs in database even when serverURL is set
+uploads/int.spec.ts > Collections - Uploads > serverURL handling > should strip serverURL when duplicating an upload with serverURL set
+uploads/int.spec.ts > Collections - Uploads > serverURL handling > should strip serverURL when updating an upload with serverURL set
+uploads/int.spec.ts > Collections - Uploads > should accept non-SVG XML uploads in other declared encodings
+uploads/int.spec.ts > Collections - Uploads > should accept ordinary SVG text content
+uploads/int.spec.ts > Collections - Uploads > should accept ordinary non-SVG XML content
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for SVG content in an unsupported XML encoding
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for SVG uploads without an SVG root in an unsupported XML encoding
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for UTF-16 XML-declared SVG content
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for XML uploads with an SVG root in their declared encoding
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for XML-declared SVG content
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for decoded URL attributes
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for default collection metadata
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for detected XML content with neutral metadata
+uploads/int.spec.ts > Collections - Uploads > should apply SVG content rules for nested SVG data URLs
+uploads/int.spec.ts > Collections - Uploads > should apply the default media policy to XHTML metadata
+uploads/int.spec.ts > Collections - Uploads > should inspect temp-file SVG without whole-file reads
+uploads/int.spec.ts > Collections - Uploads > temp file copy to local storage > copies the temp file to its destination instead of reading it into memory
+uploads/int.spec.ts > Collections - Uploads > temp file copy to local storage > streams a temp-file upload through Sharp to create image variants
+uploads/int.spec.ts > Collections - Uploads > tempFileDir > creates temp files in correct location for absolute path like /tmp
+uploads/int.spec.ts > Collections - Uploads > tempFileDir > creates temp files in correct location for relative path
+uploads/standalone.int.spec.ts > Standalone upload type detection > only detects files on disk when withPayload includes the Node tokenizer

@@ -1,11 +1,16 @@
 mod common;
 
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
 use cargohold::{
     Access, AccessArgs, Auth, BeforeChangeArgs, BeforeValidateArgs, Cms, Collection,
     CollectionVersions, Config, Create, Delete, DeleteById, Document, DocumentExt, Drafts, Error,
-    FieldError, FieldHookArgs, Find, Id, LocalApi, Locale, Locales, Localization,
-    LoginWithUsername, Memory, Operation, Req, RequestOptions, Result, Update, UpdateById,
-    Validate, ValidationResult, array, document, field, json, start, text,
+    FieldError, FieldHookArgs, FilterLocalesArgs, Find, Id, LocalApi, Locale, Locales,
+    Localization, LoginWithUsername, Memory, Operation, Req, RequestOptions, Result, Update,
+    UpdateById, Validate, ValidationResult, Value, array, document, field, json, start, text,
 };
 use common::{cms, create, run};
 use http::StatusCode;
@@ -49,6 +54,7 @@ fn invalid_data_gives_errors_and_saves_nothing() {
         let posts = Collection::new("posts")
             .field(text("title").required())
             .field(text("summary").required())
+            .field(text("kind").required().default_value("post"))
             .versions(false);
         let cms = cms([posts]).await;
         let result = cms.validate(new("posts", document! {})).await.unwrap();
@@ -281,13 +287,15 @@ fn a_draft_is_checked_only_on_request() {
 #[test]
 fn publishing_all_languages_checks_each_one() {
     run(async {
-        let count = |args: BeforeChangeArgs| {
-            let runs = args.req.context.get("runs").and_then(|runs| runs.as_i64());
-            args.req.context.set("runs", runs.unwrap_or(0) + 1);
+        let add = |req: &Req, name: &str| {
+            let runs = req.context.get(name).and_then(|runs| runs.as_i64());
+            req.context.set(name, runs.unwrap_or(0) + 1);
         };
+        let count = move |args: BeforeChangeArgs| add(&args.req, "runs");
+        let count_reads = move |args: FieldHookArgs| add(&args.req, "reads");
         let row = text("value").localized().required();
         let posts = Collection::new("posts")
-            .field(text("title").localized().required())
+            .field(text("title").localized().required().after_read(count_reads))
             .field(array("rows").field(text("id")).field(row))
             .field(text("_status"))
             .before_change(count)
@@ -342,6 +350,77 @@ fn publishing_all_languages_checks_each_one() {
         let published = cms.update_by_id(publish().req(&req)).await.unwrap();
         assert_eq!(published["_status"], "published");
         assert_eq!(req.context.get("runs"), Some(1.into()));
+        assert_eq!(req.context.get("reads"), Some(2.into()));
+    });
+}
+
+#[derive(Default)]
+struct Passes {
+    active: usize,
+    most: usize,
+    started: Vec<(String, Option<Operation>, Option<Value>)>,
+}
+
+#[test]
+fn each_language_is_checked_on_its_own() {
+    run(async {
+        let passes = Arc::new(Mutex::new(Passes::default()));
+        let shared = passes.clone();
+        let track = move |args: BeforeValidateArgs| {
+            let passes = shared.clone();
+            async move {
+                let locale = args.req.locale.as_ref().unwrap().as_str().to_string();
+                let marker = args.req.context.get("marker");
+                args.req.context.set("marker", locale.as_str());
+                {
+                    let mut passes = passes.lock().unwrap();
+                    passes.active += 1;
+                    passes.most = passes.most.max(passes.active);
+                    passes.started.push((locale, args.req.operation, marker));
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                passes.lock().unwrap().active -= 1;
+            }
+        };
+        let posts = Collection::new("posts")
+            .field(text("title").localized().required())
+            .before_validate(track)
+            .versions(false);
+        let available = |args: FilterLocalesArgs| {
+            let mut locales = args.locales;
+            if let Some(codes) = args.req.context.get("available") {
+                let codes = codes.as_array().unwrap().clone();
+                locales.retain(|locale| codes.contains(&locale.code.as_str().into()));
+            }
+            locales
+        };
+        let locales = ["en", "de", "es", "fr"].map(Into::into).to_vec();
+        let config = Config::new("secret", Memory)
+            .localization(Localization::new(locales, "en").filter_available_locales(available))
+            .collection(posts);
+        let cms = start(config).await.unwrap();
+        let check = async |locales: Vec<Locale>, context: Document| {
+            *passes.lock().unwrap() = Passes::default();
+            let args = new("posts", document! { "title": "a" });
+            let args = args.locales(Locales(locales)).context(context);
+            assert!(cms.validate(args).await.unwrap().valid);
+            let mut seen = std::mem::take(&mut *passes.lock().unwrap());
+            for (_, operation, marker) in &seen.started {
+                assert_eq!(*operation, Some(Operation::Validate));
+                assert_eq!(*marker, Some("caller".into()));
+            }
+            let codes = seen.started.drain(..).map(|(locale, ..)| locale);
+            (codes.collect::<Vec<_>>().join(" "), seen.most)
+        };
+
+        let caller = document! { "marker": "caller" };
+        let (codes, most) = check(vec![Locale::All], caller.clone()).await;
+        assert_eq!((codes.as_str(), most), ("en de es fr", 3));
+        let twice = ["es", "en", "es"].map(Locale::from).to_vec();
+        assert_eq!(check(twice, caller.clone()).await.0, "es en");
+        let mut some = caller;
+        some.insert("available".into(), json!(["en", "de"]));
+        assert_eq!(check(vec![Locale::All], some).await.0, "en de");
     });
 }
 

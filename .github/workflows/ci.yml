@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -137,7 +137,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      - name: frozen lockfiles, no install scripts, 7 day delay, audit
+      - name: frozen lockfiles, no install scripts, 7 day delay, audit, types, tests, build
         run: .github/scripts/javascript.sh
 
   pass-lists:
@@ -185,7 +185,7 @@ jobs:
       database: postgres
 
   ci:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [repository, rust, no-c, dependencies, javascript, pass-lists, reference]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

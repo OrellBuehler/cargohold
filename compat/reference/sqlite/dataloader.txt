@@ -1,0 +1,4 @@
+dataloader/int.spec.ts > dataloader > find > should call the same query only once in a request
+dataloader/int.spec.ts > dataloader > graphql > should allow multiple parallel queries
+dataloader/int.spec.ts > dataloader > graphql > should allow querying via graphql
+dataloader/int.spec.ts > dataloader > graphql > should avoid infinite loops

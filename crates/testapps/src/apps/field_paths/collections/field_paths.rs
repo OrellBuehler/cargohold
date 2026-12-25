@@ -228,9 +228,10 @@ fn collapsible_block() -> Block {
 
 fn attach_paths(hook: &str, args: FieldHookArgs) -> FieldHookOutput {
     let name = args.field.name().unwrap_or_default();
+    let path: Vec<_> = args.path.iter().map(ToString::to_string).collect();
     let index_path: Vec<_> = args.index_path.iter().map(ToString::to_string).collect();
     let paths = json!({
-        "path": args.path,
+        "path": path,
         "schemaPath": args.schema_path,
         "indexPath": index_path,
     });
