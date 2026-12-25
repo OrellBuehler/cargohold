@@ -1,14 +1,14 @@
 use std::sync::{Arc, Mutex};
 
 use cargohold_contracts::{
-    BeforeValidateFields, BoxFuture, Document, DocumentRef, Entity, EntityConfig, Error, Field,
-    FieldAccessArgs, FieldError, FieldHookArgs, FieldKind, FieldOperation, Req, Result,
-    RichTextArgs, ValidatedFields, Value, document,
+    BeforeValidateFields, BoxFuture, Document, DocumentRef, Editor, Entity, EntityConfig, Error,
+    Field, FieldAccessArgs, FieldError, FieldHookArgs, FieldKind, FieldOperation, NodeHookArgs,
+    NodeStage, Req, Result, RichTextArgs, ValidatedFields, Value, document,
 };
 use cargohold_fields::js::is_truthy;
 
 use super::{
-    access_args, hook_args,
+    access_args, hook_args, nodes,
     paths::Paths,
     rich_text_args,
     state::{Place, Shared, child_ref, lock, rows, stored_block, stored_row, strip_rows},
@@ -167,9 +167,13 @@ impl Walk<'_> {
                     override_access: self.args.override_access,
                     ..rich_text_args(self.req, &self.args.entity, field, &paths)
                 };
+                let node_args = nodes::hook_args(self.req, &args);
+                let before = args.previous_value.clone();
                 if let Some(value) = editor.before_validate(args).await? {
                     level.data.set(name, value);
                 }
+                self.nodes(level, field, &paths, editor, before.as_ref(), node_args)
+                    .await?;
             }
             (FieldKind::Group(_) | FieldKind::Tab(_), Some(name)) => {
                 level.data.fill_object(name);
@@ -195,6 +199,49 @@ impl Walk<'_> {
                 .await?;
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    async fn nodes(
+        &self,
+        level: &Level<'_>,
+        field: &Field,
+        paths: &Paths,
+        editor: &Editor,
+        before: Option<&Value>,
+        args: NodeHookArgs,
+    ) -> Result<()> {
+        if nodes::skips_nested(editor) {
+            return Ok(());
+        }
+        let hooks = editor.node_hooks(NodeStage::BeforeValidate);
+        let before = nodes::Known::new(before);
+        let value = level.data.child(field.name().unwrap_or_default());
+        for (id, path) in value.read(|value| nodes::ids(Some(value))) {
+            let node = value.below(nodes::segments(&path));
+            let own_hooks = node.read(|node| nodes::hooks_of(hooks, node));
+            if let Some(original) = before.node(&id) {
+                let args = NodeHookArgs {
+                    original_node: Some(original.clone()),
+                    ..args.clone()
+                };
+                nodes::run(own_hooks, &node, args).await?;
+            }
+            let config = &self.req.cms.config;
+            let Some(fields) = node.read(|node| editor.node_fields(node, config)) else {
+                continue;
+            };
+            let data = node.child("fields");
+            self.level(Level {
+                fields,
+                paths: paths.clone(),
+                block: Some(data.clone()),
+                data,
+                doc: before.fields(&id),
+                is_localized: level.is_localized || field.localized,
+            })
+            .await?;
         }
         Ok(())
     }

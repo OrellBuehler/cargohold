@@ -1,0 +1,38 @@
+# What was ported
+
+Written by `cargohold-port`, do not edit.
+
+| | Converted |
+| --- | --- |
+| Apps | 1 |
+| Collections | 4 |
+| Globals | 0 |
+| Blocks | 0 |
+| Fields | 5 |
+| Endpoints | 0 |
+| Functions | 1 of 1 |
+| Others that are written by hand | 0 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1 of 1 |
+
+## Left to do
+
+- 3 times: has no counterpart yet
+- 1 times: is not ported
+
+### src/payload_config
+
+- `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:30`
+- `editor (lexicalEditor)` has no counterpart yet, `src/payload.config.ts:25`
+- `plugins (mcpPlugin)` is not ported, `src/payload.config.ts:38`
+- `upload.transformers` has no counterpart yet, `src/payload.config.ts:40`
+
+## Packages
+
+| Package | What to do | Used in |
+| --- | --- | --- |
+| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `src/payload.config.ts` |
+| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
+| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |

@@ -182,10 +182,10 @@ pub trait Js {
         }
     }
 
-    fn items(&self) -> &[Value] {
+    fn list(&self) -> Option<&Vec<Value>> {
         match self.view() {
-            View::Array(items) => items,
-            _ => &[],
+            View::Array(items) => Some(items),
+            _ => None,
         }
     }
 }

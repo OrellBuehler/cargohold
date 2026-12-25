@@ -15,7 +15,11 @@ workspace = true
 async-trait.workspace = true
 base64.workspace = true
 bytes.workspace = true
+cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
+cargohold-hooks.workspace = true
+cargohold-local-api.workspace = true
 croner.workspace = true
 getrandom.workspace = true
 http.workspace = true
@@ -33,3 +37,6 @@ tokio-rustls.workspace = true
 tracing.workspace = true
 url.workspace = true
 webpki-roots.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
