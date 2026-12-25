@@ -181,7 +181,7 @@ jobs:
       database: postgres
 
   ci:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [repository, rust, no-c, dependencies, javascript, pass-lists, reference]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
