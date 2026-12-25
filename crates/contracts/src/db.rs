@@ -82,6 +82,8 @@ macro_rules! database {
                 Ok(())
             }
 
+            fn abandon_transaction(&self, _id: &TransactionId) {}
+
             $(async fn $method(&self, ctx: &DbContext, args: $args) -> Result<$output> {
                 let _ = (ctx, args);
                 Err(Error::not_implemented(concat!("database method ", stringify!($method))))

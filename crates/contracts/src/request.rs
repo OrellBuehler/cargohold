@@ -11,8 +11,8 @@ use http::{HeaderMap, Method, Uri};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page, Populate,
-    Result, Select, TransactionId, Value, macros::model, present,
+    Body, Cms, Database, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page,
+    Populate, Result, Select, TransactionId, Value, macros::model, present,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,7 +82,13 @@ impl Req {
         let Some(id) = db.begin_transaction().await? else {
             return work(self.clone()).await;
         };
-        match work(self.with(|parts| parts.transaction = Some(id.clone()))).await {
+        let mut open = OpenTransaction { db, id: Some(id) };
+        let req = self.with(|parts| parts.transaction = open.id.clone());
+        let result = work(req).await;
+        let Some(id) = open.id.take() else {
+            return result;
+        };
+        match result {
             Ok(value) => {
                 db.commit_transaction(&id).await?;
                 Ok(value)
@@ -91,6 +97,19 @@ impl Req {
                 let _ = db.rollback_transaction(&id).await;
                 Err(error)
             }
+        }
+    }
+}
+
+struct OpenTransaction<'a> {
+    db: &'a Arc<dyn Database>,
+    id: Option<TransactionId>,
+}
+
+impl Drop for OpenTransaction<'_> {
+    fn drop(&mut self) {
+        if let Some(id) = &self.id {
+            self.db.abandon_transaction(id);
         }
     }
 }
