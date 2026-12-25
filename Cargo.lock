@@ -186,6 +186,7 @@ dependencies = [
  "cargohold-translations",
  "getrandom 0.4.4",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
@@ -267,10 +268,12 @@ dependencies = [
  "async-trait",
  "cargohold",
  "cargohold-contracts",
+ "http",
  "regress",
  "serde",
  "serde_json",
  "tokio",
+ "url",
 ]
 
 [[package]]

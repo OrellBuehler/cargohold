@@ -11,7 +11,7 @@ import {
   pinNewest,
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
-import { checkWrongConfigs, compareApps, findConfigs, startPortedApps } from './src/config.ts'
+import { checkRecorded, compareApps, findConfigs, startPortedApps } from './src/config.ts'
 import { compareRandomRequests } from './src/random.ts'
 import {
   matches,
@@ -60,6 +60,7 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
                          loopback: write what failed to compat/unreachable
   --part N/M             reference: only part N of M
   --ported               config: compare what the ported apps define, not Payload's own input
+  --saved                config: compare with what the last run got from Payload
   --jobs N               run N suites at the same time
   --retry N              repeat a failed test up to N times
   --seconds N            random: how long to send requests to each app
@@ -77,6 +78,7 @@ const { positionals, values: options } = parseArgs({
     jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
     part: { default: '1/1', type: 'string' },
     ported: { default: false, type: 'boolean' },
+    saved: { default: false, type: 'boolean' },
     record: { default: false, type: 'boolean' },
     retry: { type: 'string' },
     seconds: { default: '20', type: 'string' },
@@ -441,8 +443,12 @@ const config = async () => {
   const files = (await findConfigs()).filter(
     (file) => !suites.length || suites.some((name) => file === name || file.startsWith(`${name}/`)),
   )
-  const problems = await checkWrongConfigs()
-  const differences = await compareApps(files, jobs, options.ported)
+  const problems = await checkRecorded()
+  const differences = await compareApps(files, {
+    checkPorted: options.ported,
+    isSaved: options.saved,
+    jobs,
+  })
   for (const [app, lines] of [...differences].sort()) {
     const more = lines.length > 10 ? `\n    and ${lines.length - 10} more` : ''
     if (lines.length) {
@@ -453,7 +459,7 @@ const config = async () => {
     problems.push(`${app} does not start: ${error}`)
   }
   const same = [...differences.values()].filter((lines) => !lines.length).length
-  await report(`${same} of ${differences.size} test apps have the finished config of Payload`)
+  await report(`${same} of ${differences.size} test apps have the finished config and types of Payload`)
   await finish(problems)
 }
 

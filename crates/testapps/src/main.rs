@@ -3,6 +3,7 @@ mod calls;
 mod control;
 mod database;
 mod defaults;
+mod recorded;
 mod wire;
 
 use std::{
@@ -24,6 +25,7 @@ use crate::{
     apps::App,
     control::{Running, control},
     defaults::with_defaults,
+    recorded::finish_recorded,
 };
 
 const NOT_PORTED: u8 = 3;
@@ -63,7 +65,7 @@ fn run() -> Result<ExitCode> {
                 return Ok(ExitCode::SUCCESS);
             }
             "--sanitize" => {
-                sanitize()?;
+                finish_recorded()?;
                 return Ok(ExitCode::SUCCESS);
             }
             "--cli" => {
@@ -109,13 +111,6 @@ fn finish(config: Config) -> Result<Value> {
         Ok((config, _)) => json!({ "finished": config }),
         Err(error) => json!({ "error": error.to_string() }),
     })
-}
-
-fn sanitize() -> Result<()> {
-    let mut data = String::new();
-    std::io::stdin().read_to_string(&mut data)?;
-    println!("{}", finish(serde_json::from_str(&data)?)?);
-    Ok(())
 }
 
 async fn serve_app(options: &Options, app: App) -> Result<()> {

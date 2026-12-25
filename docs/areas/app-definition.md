@@ -13,8 +13,9 @@ Turns an app written in Rust into the same finished config that Payload would bu
 ## State
 
 - **There:** `start(config)` in `crates/cargohold` puts all crates together. `sanitize(config)` in `crates/app` builds the finished config: plugins in order, checks with Payload's error messages, defaults, base fields, Payload's own collections (locks, preferences, migrations, jobs, query presets, LLM instructions, upload sessions), joins, folders and tags, orderable lists, dashboard widgets and login rules. All languages of Payload exist, English is the default.
-- **Checked:** `bun compat/run.ts config` saves what each of Payload's 141 test apps defines, runs it through Cargohold and compares the finished configs. All are equal, apart from the exclusions listed with a reason in `compat/src/config.ts`. `config --ported` compares what the ported apps define. The wrong configs in `crates/app/tests/wrong-configs.json` get Payload's error messages, and the same command checks them against real Payload.
-- **Missing:** the command line and the generated types.
+- **Types:** `generate_types(config, id_type)` writes `payload-types.ts`. `input_schema` describes what a collection or global accepts, `check_input` checks data against it with Payload's messages.
+- **Checked:** `bun compat/run.ts config` saves what each of Payload's 141 test apps defines, runs it through Cargohold and compares the finished configs, `payload-types.ts` and the input schemas. All are equal, apart from the exclusions listed with a reason in `compat/src/config.ts`: 22 apps change their types with functions or adapters that saved data cannot hold. `config --ported` compares what the ported apps define. The answers in `crates/app/tests/wrong-configs.json`, `crates/app/tests/input.json` and `crates/fields/tests/schemas.json` are Payload's, and the same command checks that they still are.
+- **Missing:** the command line and generated Rust types.
 
 Functions that answer "is not implemented yet" when they are used, and the area that writes them:
 
@@ -29,6 +30,8 @@ Choices:
 - A function of an app cannot come out of a saved config, so functions are compared by place, not by what they do.
 - Payload refuses an own field named `salt` or `hash` only if `auth` is an object. Here it is always refused in a collection with a login.
 - Time zones: names that Node 24 knows are accepted (`crates/app/src/timezones.txt`), written in any case, and offsets.
+- Fields of the type rich text get their TypeScript types from `RichTextEditor::json_schema`. The comparison plays back what Payload's editors answered.
+- `payload-types.ts` ignores what no config of Payload's tests uses: `extends`, `tsEnumNames` and references to web addresses in an app's own schemas.
 - `created_by()` and `updated_by()` replace `getAuthorshipFields`. `folder_field` and `tag_field` replace `createFolderField` and `createTagField`.
 
 ## Work, in this order
