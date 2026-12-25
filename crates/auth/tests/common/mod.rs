@@ -5,13 +5,14 @@ use cargohold::{
     db::{DbContext, FindOne, UpdateOne},
     document, handle, json, start, text,
 };
-use http::{Request, StatusCode, header::SET_COOKIE};
+use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
 
 pub const PASSWORD: &str = "a long password";
 
 pub struct Answer {
     pub status: StatusCode,
     pub cookie: String,
+    pub headers: HeaderMap,
     pub body: Value,
 }
 
@@ -33,12 +34,14 @@ impl Client {
         let request = request.body(Body::from(body.to_string())).unwrap();
         let response = handle(&self.cms, request).await;
         let status = response.status();
+        let headers = response.headers().clone();
         let cookie = response.headers().get(SET_COOKIE);
         let cookie = cookie.map_or("", |cookie| cookie.to_str().unwrap()).into();
         let body = response.into_body().collect(usize::MAX).await.unwrap();
         Answer {
             status,
             cookie,
+            headers,
             body: serde_json::from_slice(&body).unwrap(),
         }
     }
