@@ -17,6 +17,18 @@ Stores documents in SQLite with the same tables as Payload.
 3. Migrations and development mode, on top of `crates/migrate`.
 4. A check that a file written by Payload's SQLite adapter opens and works.
 
+## State
+
+- Turso 0.9.0-pre.10 answers 138,000 statements recorded from Payload's suites on SQLite (`database`, `fields`, `joins`, `versions`, `localization`) like SQLite does. The stable 0.8.4 does not: it counts a bound `LIMIT` in a subquery down across rows, and cannot delete from tables with capital letters in their name.
+- It opens files written by Payload, and Payload can open them again, also when both take turns or the process was killed.
+
+What differs from Payload:
+
+- One process at a time can open a database file. Payload allows several.
+- The journal is always a write-ahead log. Payload uses a rollback journal unless `wal` is set.
+- Turso keeps a small table `__turso_internal_seq_…` next to each table that it creates with `AUTOINCREMENT`, which is off by default.
+- A remote libSQL server does not work.
+
 ## Done when
 
 - The `database` suite and the suites of the core stage pass on SQLite.

@@ -12,6 +12,9 @@ all-features = true
 unmaintained = "all"
 unsound = "all"
 yanked = "deny"
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "turso formats dates with chrono, which is unmaintained but has no known fault" },
+]
 
 [licenses]
 allow = [
@@ -39,7 +42,7 @@ multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
 deny = [
-  { crate = "cc", reason = "compiles C" },
+  { crate = "cc", wrappers = ["aegis"], reason = "compiles C, aegis does not call it with its feature pure-rust" },
   { crate = "cmake", reason = "compiles C" },
   { crate = "nasm-rs", reason = "assembles unverified code" },
   { crate = "autotools", reason = "compiles C" },
@@ -48,7 +51,7 @@ deny = [
   { crate = "pkg-config", reason = "links C libraries" },
   { crate = "vcpkg", reason = "links C libraries" },
   { crate = "system-deps", reason = "links C libraries" },
-  { crate = "libloading", reason = "loads C libraries" },
+  { crate = "libloading", wrappers = ["turso_core"], reason = "loads C libraries, turso only does it for extensions, which stay off" },
   { crate = "openssl-sys", reason = "OpenSSL is C" },
   { crate = "ring", reason = "contains C" },
   { crate = "aws-lc-sys", reason = "AWS-LC is C" },
@@ -62,3 +65,6 @@ deny = [
 executables = "deny"
 include-dependencies = true
 include-workspace = true
+bypass = [
+  { crate = "libloading", allow-globs = ["tests/*.dll"] },
+]
