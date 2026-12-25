@@ -351,7 +351,7 @@ impl Page<'_> {
             collection: collection.clone(),
             visible: &self.visible,
             view_type: &self.route.view_type,
-            query: self.search_params.clone(),
+            query: Document::clone(&self.context.req.query),
             search_params: self.search_params,
             options: RenderList::new(collection.slug.as_str()).enable_row_selections(true),
         };
