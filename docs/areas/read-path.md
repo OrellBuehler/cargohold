@@ -13,7 +13,7 @@ Turns queries into documents: filter, sort, page, select, populate and localize.
 ## State
 
 - **There:** `find`, `find_by_id`, `find_distinct` and `count` with access rules, hooks, sort, pages, trash, drafts, joins and lock status. `crates/query` checks every filter, sort and join against hidden fields, field access rules and the read rules of related collections, and has the helpers for `select`, drafts, version fields and paths that other areas use.
-- **Missing:** nothing of its own. The tests below that do not pass yet wait for other areas: [GraphQL](graphql.md), writing uploads ([Files](files.md)) and the editor of [Rich text](rich-text.md).
+- **Missing:** nothing of its own. One test of `select` waits for documents inside rich text in GraphQL ([Rich text](rich-text.md)), and the browser tests of `sort` and `localization` for the panel.
 - The walk over a found document (`select`, `depth`, `populate`, locales) is in `crates/hooks`. The documents of a page go through it side by side, so that their related documents are loaded together.
 
 What a query does differently from Payload:
@@ -54,18 +54,7 @@ bun crates/query/tests/payload/answers.ts > crates/query/tests/payload/answers.j
 | `localization` | 195 | 53 |
 | `localization-rtl` | 0 | 0 |
 
-These tests cannot run against Cargohold, because they change functions in JavaScript or never call the server:
-
-| Test | Instead |
-| --- | --- |
-| `select`: should pass req + select context to the select function | `a_select_function_gets_the_operation_and_the_user` in `crates/ops-read/tests/read.rs` |
-| `select`: the two tests with Postgres logs count the SQL statements of Payload's own adapter | Excluded, a read or simple write is one statement in Cargohold |
-| `sort`: should leave a batch unchanged when proposed data is excluded | Belongs to the [write path](write-path.md) |
-| `sort`: orderable join, should set order by default | Only looks at a document from an earlier test. The tests after it need the same order key |
-| `localization`: ensure nested localized fields keep localized property | `crates/app` compares the finished config of this app with Payload's |
-| `localization`: should keep the fallbackLocale of the request | Excluded, a function gets its own request and cannot change that of its caller |
-| `localization`: should set other locales to draft upon creation | Runs only on MongoDB |
-| `localization`: four tests of the `localizeStatus` migration | Belong to [Migrations](migrations.md) |
+`compat/pass/read-path.txt` starts with the tests that cannot run against Cargohold, each with the reason or with what covers it.
 
 ## Watch out
 

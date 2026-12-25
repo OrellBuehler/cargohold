@@ -1,3 +1,11 @@
+# localization/int.spec.ts > Localization > Localization with fallback true > nested localized field sanitization > ensure nested localized fields keep localized property in monorepo: only looks at the finished config, which bun compat/run.ts config compares with Payload's
+# localization/int.spec.ts > Localization > generateFrontendURL > should keep the fallbackLocale of the request: a function changes the request of its caller, which a function in Rust cannot do
+# localization/int.spec.ts > Localization > localize status > collections > on create > should set other locales to draft upon creation: runs only on MongoDB
+# select/int.spec.ts > Select > should pass req + select context to the select function: swaps a function in the running JavaScript, covered by crates/ops-read/tests/read.rs
+# select/postgreslogs.int.spec.ts > Select - with postgres logs > Local API - Base > ensure optimized db update is still used when using select: counts the SQL statements of Payload's own adapter
+# select/postgreslogs.int.spec.ts > Select - with postgres logs > Local API - Base > ensure simple update of complex collection uses optimized upsertRow with optimized returning() if only simple fields are selected: counts the SQL statements of Payload's own adapter
+# sort/int.spec.ts > Sort > Local API > Orderable > should leave a batch unchanged when proposed data is excluded: swaps an access rule in the running JavaScript, covered by crates/ops-write/tests/reorder.rs
+# sort/int.spec.ts > Sort > Local API > Orderable join > should set order by default: never calls Cargohold, only looks at a document from an earlier test
 localization/array-append.int.spec.ts > Localized array appends > keeps localized array append positions and child values independent
 localization/int.spec.ts > Localization > Localization like fields > should not localize fields that merely resemble localization fields
 localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > add spanish translation
@@ -24,6 +32,10 @@ localization/int.spec.ts > Localization > Localization with fallback true > Loca
 localization/int.spec.ts > Localization > Localization with fallback true > Localized - Arrays > should use empty array as value
 localization/int.spec.ts > Localization > Localization with fallback true > Localized - Arrays > should use fallback value if setting null
 localization/int.spec.ts > Localization > Localization with fallback true > Localized - Field Paths > should allow querying by non-localized field names ending in a locale
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should allow retrieval of populated localized fields within meUser
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should allow user to login and retrieve populated localized field
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should create and update collections
+localization/int.spec.ts > Localization > Localization with fallback true > Localized - GraphQL > should query multiple locales
 localization/int.spec.ts > Localization > Localization with fallback true > Localized - arrays with nested localized fields > should allow moving rows and retain existing row locale data
 localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should keep single locale custom validation behavior unchanged
 localization/int.spec.ts > Localization > Localization with fallback true > Localized - custom validator context > should preserve JSON locale-like keys while projecting validation context
@@ -80,6 +92,12 @@ localization/int.spec.ts > Localization > Localization with fallback true > Loca
 localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should fallback to spanish translation when empty and locale-specific fallback is provided
 localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should respect fallback none
 localization/int.spec.ts > Localization > Localization with fallback true > Localized text > should show correct fallback data for arrays
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Collections > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Collections > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Collections > should return null if no fallback locales exist
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Globals > should allow fallback locale to be an array
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Globals > should pass over fallback locales until it finds one that exists
+localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > GraphQL > Globals > should return null if no fallback locales exist
 localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Collections > should allow fallback locale to be an array
 localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Collections > should pass over fallback locales until it finds one that exists
 localization/int.spec.ts > Localization > Localization with fallback true > Multiple fallback locales > Local API > Collections > should return undefined if no fallback locales exist
@@ -255,6 +273,46 @@ relationships/int.spec.ts > Relationships > Writing > With passing an object > s
 relationships/int.spec.ts > Relationships > Writing > With passing an object > should create with passing an object
 relationships/int.spec.ts > Relationships > Writing > With passing an object > should update with passing an object
 relationships/int.spec.ts > Relationships > Writing > With transactions > should be able to create filtered relations within a transaction
+select/graphql-select.int.spec.ts > GraphQL select projection > should keep a block relationship selection from a named fragment
+select/graphql-select.int.spec.ts > GraphQL select projection > should keep a block relationship selection from an inline fragment
+select/graphql-select.int.spec.ts > GraphQL select projection > should keep a relationship selection inside an upload
+select/graphql-select.int.spec.ts > GraphQL select projection > should merge block relationship selections from named and inline fragments
+select/int.spec.ts > Select > Local API - Base > Exclude mode > customID - should exclude text
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude a point field
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude a specific field inside of specific block
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude all the fields inside of specific block while keeping base fields
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude array
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude blocks
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude group
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude hasMany select
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude number
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude number and text
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude only text field
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude relationships
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude select
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude text field inside of array
+select/int.spec.ts > Select > Local API - Base > Exclude mode > should exclude text field inside of group
+select/int.spec.ts > Select > Local API - Base > Include mode > customID - should select only id as default
+select/int.spec.ts > Select > Local API - Base > Include mode > customID - should select only text
+select/int.spec.ts > Select > Local API - Base > Include mode > should select a point field
+select/int.spec.ts > Select > Local API - Base > Include mode > should select a specific field inside of specific block
+select/int.spec.ts > Select > Local API - Base > Include mode > should select all the fields inside of array
+select/int.spec.ts > Select > Local API - Base > Include mode > should select all the fields inside of blocks
+select/int.spec.ts > Select > Local API - Base > Include mode > should select all the fields inside of group
+select/int.spec.ts > Select > Local API - Base > Include mode > should select all the fields inside of named tab
+select/int.spec.ts > Select > Local API - Base > Include mode > should select all the fields inside of specific block
+select/int.spec.ts > Select > Local API - Base > Include mode > should select base fields (id, blockType) inside of blocks
+select/int.spec.ts > Select > Local API - Base > Include mode > should select id as default from array
+select/int.spec.ts > Select > Local API - Base > Include mode > should select number and text
+select/int.spec.ts > Select > Local API - Base > Include mode > should select only hasMany select
+select/int.spec.ts > Select > Local API - Base > Include mode > should select only id as default
+select/int.spec.ts > Select > Local API - Base > Include mode > should select only number
+select/int.spec.ts > Select > Local API - Base > Include mode > should select only select
+select/int.spec.ts > Select > Local API - Base > Include mode > should select relationships
+select/int.spec.ts > Select > Local API - Base > Include mode > should select text field inside of array
+select/int.spec.ts > Select > Local API - Base > Include mode > should select text field inside of group
+select/int.spec.ts > Select > Local API - Base > Include mode > should select text field inside of named tab
+select/int.spec.ts > Select > Local API - Base > Include mode > should select text field inside of unnamed tab
 select/int.spec.ts > Select > Local API - Deep Fields > should select deply array.array.text
 select/int.spec.ts > Select > Local API - Deep Fields > should select deply group.array.group.*
 select/int.spec.ts > Select > Local API - Deep Fields > should select deply group.array.group.text
@@ -306,8 +364,27 @@ select/int.spec.ts > Select > Local API - Versioned Drafts Collection > should s
 select/int.spec.ts > Select > Local API - Versioned Drafts Collection > should select only number
 select/int.spec.ts > Select > Local API - Versioned Drafts Collection > should select with payload.findVersions
 select/int.spec.ts > Select > Local API - operations > should apply select with create
+select/int.spec.ts > Select > Local API - operations > should apply select with deleteBulk
+select/int.spec.ts > Select > Local API - operations > should apply select with deleteByID
+select/int.spec.ts > Select > Local API - operations > should apply select with duplicate
+select/int.spec.ts > Select > Local API - operations > should apply select with updateBulk
+select/int.spec.ts > Select > Local API - operations > should apply select with updateByID
+select/int.spec.ts > Select > REST API - Base > Exclude mode > should exclude number
+select/int.spec.ts > Select > REST API - Base > Exclude mode > should exclude number and text
+select/int.spec.ts > Select > REST API - Base > Exclude mode > should exclude only text field
+select/int.spec.ts > Select > REST API - Base > Exclude mode > should exclude text field inside of group
+select/int.spec.ts > Select > REST API - Base > Include mode > should select all the fields inside of group
+select/int.spec.ts > Select > REST API - Base > Include mode > should select number and text
+select/int.spec.ts > Select > REST API - Base > Include mode > should select only text
+select/int.spec.ts > Select > REST API - Base > Include mode > should select text field inside of group
 select/int.spec.ts > Select > REST API - Logged in > should return all fields by default in user from /me
 select/int.spec.ts > Select > REST API - Logged in > should return only select fields in user from /me
+select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should return polymorphic relationship fields when using select flag
+select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should return relationship fields when using select flag
+select/int.spec.ts > Select > populate / defaultPopulate > local API - should populate and override defaultSelect select shape from the populate arg
+select/int.spec.ts > Select > populate / defaultPopulate > local API - should populate with the defaultPopulate select shape
+select/int.spec.ts > Select > populate / defaultPopulate > rEST API - should populate and override defaultSelect select shape from the populate arg
+select/int.spec.ts > Select > populate / defaultPopulate > rEST API - should populate with the defaultPopulate select shape
 select/int.spec.ts > Select > populate / defaultPopulate > should apply populate on depth 2
 select/int.spec.ts > Select > should auto-select field2 when caller selects field1 on collections
 select/int.spec.ts > Select > should auto-select field2 when caller selects field1 on globals
