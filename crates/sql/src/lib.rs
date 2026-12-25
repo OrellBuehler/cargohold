@@ -1,4 +1,5 @@
 mod compare;
+mod handler;
 mod joins;
 mod layout;
 mod name;
@@ -12,6 +13,7 @@ mod upsert;
 mod versions;
 mod write;
 
+pub use handler::{Comparison, Operand, OperatorHandler, missing_extension};
 pub use name::snake_case;
 pub use schema::{
     Column, ColumnDefault, ColumnKind, Dialect, ForeignKey, IdColumn, Index, OnDelete, Options,
