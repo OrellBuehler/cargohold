@@ -1,0 +1,186 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering::Relaxed},
+};
+
+use cargohold::{
+    AccessArgs, BeforeOperationArgs, BoxFuture, Cms, Collection, Config, Create, Document, Error,
+    Find, Load, LocalApi, Memory, Req, RequestOptions, Result, User, Value, document, group, json,
+    number, relationship, start, text,
+};
+use cargohold_hooks::join_all;
+
+fn run(test: impl Future<Output = ()>) {
+    tokio::runtime::Runtime::new().unwrap().block_on(test);
+}
+
+fn collection(slug: &str) -> Collection {
+    Collection::new(slug)
+        .authorship(false)
+        .versions(false)
+        .timestamps(false)
+        .read_access(|_| true)
+}
+
+async fn cms(collections: impl IntoIterator<Item = Collection>) -> Cms {
+    let config = collections
+        .into_iter()
+        .fold(Config::new("secret", Memory), Config::collection);
+    start(config).await.unwrap()
+}
+
+async fn create(cms: &Cms, slug: &str, data: Document) -> Value {
+    let args = Create::new(slug, data).override_access(true).depth(0);
+    cms.create(args).await.unwrap()["id"].clone()
+}
+
+async fn load_all(req: &Req, loads: impl IntoIterator<Item = Load>) -> Vec<Option<Document>> {
+    let loads = loads.into_iter().map(|load| -> BoxFuture<'_, _> {
+        Box::pin(async { req.data_loader.load(req, load).await })
+    });
+    join_all(loads).await.unwrap()
+}
+
+#[test]
+fn documents_are_loaded_together() {
+    run(async {
+        let finds = Arc::new(AtomicUsize::new(0));
+        let counter = finds.clone();
+        let cms = cms([collection("tags").field(text("name")).before_operation(
+            move |args: BeforeOperationArgs| {
+                if args.operation == cargohold::HookOperation::Read {
+                    counter.fetch_add(1, Relaxed);
+                }
+            },
+        )])
+        .await;
+        for name in ["a", "b", "c"] {
+            create(&cms, "tags", document! { "name": name }).await;
+        }
+        let req = cms.request(RequestOptions::default());
+        let load = |id: i64| Load::new("tags", id).depth(0);
+        let docs = load_all(&req, [load(2), load(1), load(9), load(2)]).await;
+        let names: Vec<_> = docs
+            .iter()
+            .map(|doc| doc.as_ref().map(|doc| &doc["name"]))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                Some(&json!("b")),
+                Some(&json!("a")),
+                None,
+                Some(&json!("b"))
+            ]
+        );
+        assert_eq!(finds.load(Relaxed), 1);
+
+        load_all(&req, [load(1), load(9)]).await;
+        assert_eq!(finds.load(Relaxed), 1);
+        load_all(&req, [load(3), load(1).depth(1)]).await;
+        assert_eq!(finds.load(Relaxed), 3);
+
+        let page = |req: Req| async move {
+            let find = Find::new("tags").pagination(false);
+            req.data_loader.find(&req, find).await.unwrap().docs.len()
+        };
+        assert_eq!((page(req.clone()).await, page(req).await), (3, 3));
+        assert_eq!(finds.load(Relaxed), 4);
+    });
+}
+
+#[test]
+fn relations_are_filled_up_to_the_depth() {
+    run(async {
+        let cms = cms([
+            collection("people")
+                .field(text("name"))
+                .field(relationship("friend", "people")),
+            collection("posts")
+                .field(relationship("author", "people"))
+                .field(
+                    relationship("readers", "people")
+                        .has_many(true)
+                        .max_depth(1),
+                )
+                .field(relationship("any", ["people", "posts"]).has_many(true)),
+        ])
+        .await;
+        let ada = create(&cms, "people", document! { "name": "Ada" }).await;
+        let ben = create(&cms, "people", document! { "name": "Ben", "friend": ada }).await;
+        let data = document! {
+            "author": ben,
+            "readers": [ada, ben, 99],
+            "any": [{ "relationTo": "people", "value": ada }],
+        };
+        let post = create(&cms, "posts", data).await;
+        let find = async |depth: i64| {
+            let page = cms
+                .find(Find::new("posts").depth(depth).override_access(true))
+                .await;
+            page.unwrap().docs.remove(0)
+        };
+
+        let doc = find(0).await;
+        assert_eq!((&doc["id"], &doc["author"]), (&post, &ben));
+        assert_eq!(doc["readers"], json!([ada, ben, 99]));
+
+        let doc = find(2).await;
+        assert_eq!(doc["author"]["friend"]["name"], "Ada");
+        assert_eq!(
+            doc["readers"][1],
+            json!({ "id": ben, "name": "Ben", "friend": ada })
+        );
+        assert_eq!(doc["readers"][2], 99);
+        assert_eq!(doc["any"][0]["relationTo"], "people");
+        assert_eq!(doc["any"][0]["value"]["name"], "Ada");
+        assert_eq!(find(1).await["author"]["friend"], ada);
+    });
+}
+
+#[test]
+fn users_do_not_share_documents() {
+    run(async {
+        let notes = collection("notes")
+            .read_access(|args: AccessArgs| args.user().is_some())
+            .field(number("count"));
+        let cms = cms([notes]).await;
+        create(&cms, "notes", document! { "count": 1 }).await;
+        let user = User::new("users", document! { "id": 1 });
+        let req = cms.request(RequestOptions {
+            user: Some(Some(user)),
+            ..RequestOptions::default()
+        });
+        let anonymous = req.with(|req| req.user = None);
+        let load = || Load::new("notes", 1);
+        assert!(req.data_loader.load(&req, load()).await.unwrap().is_some());
+        assert!(
+            req.data_loader
+                .load(&anonymous, load())
+                .await
+                .unwrap()
+                .is_none()
+        );
+    });
+}
+
+#[test]
+fn every_waiter_hears_of_an_error() {
+    run(async {
+        let notes = collection("notes")
+            .before_operation(|_| -> Result<(), Error> { Err(Error::internal("No.")) });
+        let cms = cms([
+            notes,
+            collection("posts").field(group("meta").field(text("a"))),
+        ])
+        .await;
+        let req = cms.request(RequestOptions::default());
+        let load = |id: i64| {
+            let req = req.clone();
+            tokio::spawn(async move { req.data_loader.load(&req, Load::new("notes", id)).await })
+        };
+        for task in [load(1), load(2), load(1)] {
+            assert_eq!(task.await.unwrap().unwrap_err().message, "No.");
+        }
+    });
+}
