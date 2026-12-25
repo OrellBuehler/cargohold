@@ -22,29 +22,21 @@ fn operator_handler_join_articles_read_access(args: AccessArgs) -> Access {
     Access::Allow
 }
 
-// Not ported yet: title: a function in data, joins/collections/OperatorHandlerJoins.ts:41
 pub fn operator_handler_join_articles() -> Collection {
     Collection::new("operator-handler-join-articles")
         .read_access(operator_handler_join_articles_read_access)
         .field(text("id"))
         .field(relationship("parent", "operator-handler-join-parents"))
-        .field(
-            text("title")
-                .custom(document! { "useCaseInsensitiveComparison": { "$function": true } }),
-        )
+        .field(text("title").custom(document! { "useCaseInsensitiveComparison": false }))
         .versions(false)
 }
 
-// Not ported yet: title: a function in data, joins/collections/OperatorHandlerJoins.ts:65
 pub fn operator_handler_join_notes() -> Collection {
     Collection::new("operator-handler-join-notes")
         .read_access(operator_handler_join_articles_read_access)
         .field(text("id"))
         .field(relationship("parent", "operator-handler-join-parents"))
-        .field(
-            text("title")
-                .custom(document! { "useCaseInsensitiveComparison": { "$function": true } }),
-        )
+        .field(text("title").custom(document! { "useCaseInsensitiveComparison": true }))
         .versions(false)
 }
 

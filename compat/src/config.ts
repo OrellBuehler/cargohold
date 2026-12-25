@@ -225,6 +225,23 @@ export const compareConfigs = (
   return [`${path}: ${show(expected)} in Payload, ${show(actual)} here`]
 }
 
+const operationsInCode = /^(collections|custom)-graphql$/
+
+const otherSchemas: { app: RegExp; reason: string }[] = [
+  { app: /^fields(\/config\.blockreferences)?$/, reason: 'the app changes the time zones with functions' },
+  { app: /^localization$/, reason: 'the app uses one list of fields twice, and Payload adds its own fields to that list' },
+]
+
+export const compareSchemas = (expected: string, actual = ''): string[] => {
+  const [there, here] = [expected.trimEnd().split('\n'), actual.trimEnd().split('\n')]
+  const line = there.findIndex((text, index) => text !== here[index])
+  if (line < 0 && there.length === here.length) {
+    return []
+  }
+  const at = line < 0 ? there.length : line
+  return [`line ${at + 1} of the GraphQL schema: ${show(there[at])} in Payload, ${show(here[at])} here`]
+}
+
 const appOf = (file: string) => file.replace(/\.ts$/, '').replace(/\/config$/, '')
 
 export const findConfigs = async () => {
@@ -331,7 +348,12 @@ export const checkRecorded = async () => {
     )
     return firstDifference(now, known, path.basename(file))
   })
-  return (await Promise.all(problems)).flat()
+  const commands = Bun.spawn(['bun', path.join(compatDir, '../crates/cli/update.ts'), '--check'], {
+    env: { ...process.env, PAYLOAD_CHECKOUT: payloadDir },
+    stderr: 'pipe',
+  })
+  const message = await new Response(commands.stderr).text()
+  return [...(await Promise.all(problems)).flat(), ...((await commands.exited) ? [message.trim()] : [])]
 }
 
 const waitsForPlugin = /^(plugin-(form-builder|multi-tenant)|templates\/(ecommerce|website))(\/|$)/
@@ -365,7 +387,7 @@ export const compareApps = async (
     if (!isSaved || !existsSync(output)) {
       await runNode('config.ts', path.join(payloadDir, 'test', file), output)
     }
-    const { finished, input, types } = JSON.parse(await readFile(output, 'utf8'))
+    const { finished, input, schema, schemaError, types } = JSON.parse(await readFile(output, 'utf8'))
     const hasTypes = !checkPorted && !withoutTypes.some((one) => one.app.test(file))
     const data = {
       config: withoutOverrides({ ...input, plugins: [] }, hasTypes),
@@ -374,12 +396,21 @@ export const compareApps = async (
     const answer = checkPorted
       ? await runTestApp([app, '--config'])
       : await runTestApp(['--sanitize'], JSON.stringify(data))
-    return answer.error
-      ? [answer.error]
-      : [
-          ...compareConfigs(finished, answer.finished, file),
-          ...(hasTypes ? compareTypes(types, answer.types) : []),
-        ]
+    if (answer.error) {
+      return [answer.error]
+    }
+    const differences = compareConfigs(finished, answer.finished, file)
+    if (hasTypes) {
+      differences.push(...compareTypes(types, answer.types))
+    }
+    if (schemaError && !schemaError.endsWith(answer.schemaError)) {
+      differences.push(`GraphQL schema: ${show(schemaError)} in Payload, ${show(answer.schemaError)} here`)
+    }
+    if (schemaError || otherSchemas.some((one) => one.app.test(app))) {
+      return differences
+    }
+    const own = operationsInCode.test(app) ? await runTestApp([app, '--config']) : answer
+    return [...differences, ...compareSchemas(schema, own.schema)]
   }
   await Promise.all(
     Array.from({ length: jobs }, async () => {

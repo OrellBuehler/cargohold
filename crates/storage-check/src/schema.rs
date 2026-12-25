@@ -1,7 +1,6 @@
 use cargohold_contracts::{Document, Result, Value, json};
 use cargohold_sql::{
-    Column, ColumnDefault, ColumnKind, ForeignKey, IdColumn, Index, OnDelete, Options, Reference,
-    Schema, Table,
+    Column, ColumnDefault, ColumnKind, ForeignKey, IdColumn, Index, Options, Schema, Table,
 };
 
 use crate::config::{config, options};
@@ -32,7 +31,7 @@ pub fn compare(dump: &Value) -> Result<Vec<String>> {
     }
     let mut ours = json!(Snapshot::of(&schema, &Snapshot::default())?);
     ours["id"] = dump["snapshot"]["id"].clone();
-    if !dump["snapshot"].is_null() {
+    if dump["isChangedByHooks"] == false {
         difference("snapshot", &dump["snapshot"], &ours, &mut differences);
     }
     Ok(differences)
@@ -116,7 +115,11 @@ fn describe(table: &Table, options: &Options) -> Value {
     let indexes: Document = table
         .indexes
         .values()
-        .map(|Index { name, on, unique }| (name.clone(), json!({ "on": on, "unique": unique })))
+        .map(
+            |Index {
+                 name, on, unique, ..
+             }| (name.clone(), json!({ "on": on, "unique": unique })),
+        )
         .collect();
     let foreign_keys: Document = table
         .foreign_keys
@@ -129,20 +132,13 @@ fn describe(table: &Table, options: &Options) -> Value {
             } = key;
             let key = json!({
                 "column": column,
-                "onDelete": on_delete(reference),
+                "onDelete": reference.on_delete.sql(),
                 "table": reference.table,
             });
             (name.clone(), key)
         })
         .collect();
     json!({ "columns": columns, "foreignKeys": foreign_keys, "indexes": indexes })
-}
-
-fn on_delete(reference: &Reference) -> &'static str {
-    match reference.on_delete {
-        OnDelete::Cascade => "cascade",
-        OnDelete::SetNull => "set null",
-    }
 }
 
 fn describe_column(column: &Column, options: &Options) -> Value {
@@ -158,6 +154,7 @@ fn describe_column(column: &Column, options: &Options) -> Value {
             set("options", json!(options));
             "enum"
         }
+        ColumnKind::Custom(name) => name,
         ColumnKind::Geometry => "geometry",
         ColumnKind::Integer => "integer",
         ColumnKind::Json => "jsonb",
@@ -185,6 +182,7 @@ fn describe_column(column: &Column, options: &Options) -> Value {
     match &column.default {
         Some(ColumnDefault::Now) => set("defaultNow", true.into()),
         Some(ColumnDefault::RandomUuid) => set("defaultRandom", true.into()),
+        Some(ColumnDefault::Sql(sql)) => set("default", sql.as_str().into()),
         Some(ColumnDefault::Value(value)) => set("default", value.clone()),
         None => {}
     }
@@ -192,8 +190,8 @@ fn describe_column(column: &Column, options: &Options) -> Value {
         set(
             "reference",
             json!({
-                "name": "id",
-                "onDelete": on_delete(reference),
+                "name": reference.column,
+                "onDelete": reference.on_delete.sql(),
                 "table": reference.table,
             }),
         );

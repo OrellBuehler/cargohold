@@ -316,6 +316,7 @@ pub fn options(value: &Value) -> Result<Options> {
         Some(_) => return Err(invalid("Unknown ID type", &value["idType"])),
     };
     options.blocks_as_json = flag(&value["blocksAsJSON"]);
+    options.schema_name = value["schemaName"].as_str().map(Into::into);
     for (suffix, key) in [
         (&mut options.locales_suffix, "localesSuffix"),
         (&mut options.relations_suffix, "relationshipsSuffix"),

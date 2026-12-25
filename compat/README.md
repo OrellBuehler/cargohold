@@ -11,7 +11,7 @@ bun compat/run.ts try collections-rest             # run a suite against Cargoho
 bun compat/run.ts try --area web-and-rest --add    # add the tests that pass to compat/pass/web-and-rest.txt
 bun compat/run.ts compare collections-rest         # side by side: answers, stored rows and tables
 bun compat/run.ts mixed collections-rest           # both take turns on one database
-bun compat/run.ts config                           # compare the finished config of every test app
+bun compat/run.ts config                           # compare the finished config and GraphQL schema of every test app
 bun compat/run.ts random collections-rest          # random requests to both, on one database
 bun compat/run.ts pass                             # what CI runs
 ```
@@ -59,9 +59,10 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 
 ## Random requests
 
-`random` starts both servers on one database, lets Payload store random documents in every collection of the app and then sends the same random reads to both: lists, counts and single documents with conditions, sorting, pages, depth and selected fields, some of them with damaged query strings. Status and body have to be equal.
+`random` starts both servers on one database, lets Payload store random documents in every collection of the app and then, logged in as a user of the admin panel, sends the same random reads to both: lists, counts and single documents with conditions, sorting, pages, depth and selected fields, some of them with damaged query strings. Status and body have to be equal.
 
 - **Report:** each kind of difference once, with the shortest request that still shows it. Payload is asked again before a difference counts.
 - **Repeat:** `--seed` with the number from the report sends the same requests again.
-- **Not compared:** requests that Payload answers with status 500. Cargohold only has to answer them.
-- **Left out so far:** collections with login or uploads, writes and GraphQL.
+- **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
+- **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
+- **Left out so far:** collections with login or uploads, writes and GraphQL. `random.toml` lists whole apps that are left out, with the reason.

@@ -141,7 +141,13 @@ fn finish(config: Config) -> Result<Value> {
         .build()?
         .block_on(cargohold::sanitize(config));
     Ok(match finished {
-        Ok((config, _)) => json!({ "finished": config }),
+        Ok((config, db)) => {
+            let (id_type, allow_id) = (db.default_id_type(), db.allow_id_on_create());
+            match cargohold_graphql::print_schema(&config, id_type, allow_id) {
+                Ok(schema) => json!({ "finished": config, "schema": schema }),
+                Err(error) => json!({ "finished": config, "schemaError": error.message }),
+            }
+        }
         Err(error) => json!({ "error": error.to_string() }),
     })
 }

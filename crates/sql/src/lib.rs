@@ -17,7 +17,7 @@ pub use handler::{Comparison, Operand, OperatorHandler, missing_extension};
 pub use name::snake_case;
 pub use schema::{
     Column, ColumnDefault, ColumnKind, Dialect, ForeignKey, IdColumn, Index, OnDelete, Options,
-    Reference, Schema, Table,
+    Reference, Schema, SchemaHook, Table,
 };
 pub use sql::{Sql, value_text};
 pub use store::{Connection, Context, Failure, Rows, Store, Unique};

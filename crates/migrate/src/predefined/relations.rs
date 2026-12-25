@@ -8,7 +8,7 @@ use cargohold_sql::{
 
 use crate::{
     diff::{Mode, changes},
-    snapshot::{Column, Snapshot, Table, key},
+    snapshot::{Column, Snapshot, Table, key, schema_name},
     statement::{ColumnChange, Name, Statement, column_type, literal, quote, sql},
 };
 
@@ -56,17 +56,17 @@ impl Place {
     }
 }
 
-fn table(name: &str) -> String {
-    Name::new("", name).to_string()
-}
-
 impl<'a> Moves<'a> {
+    fn table(&self, name: &str) -> String {
+        Name::new(schema_name(self.schema), name).to_string()
+    }
+
     fn entity(&mut self, entity: &Entity) {
         let place = Place {
             row: "doc".into(),
             joins: format!(
                 "join {} doc on doc.id = old.parent_id",
-                table(&entity.rows.table)
+                self.table(&entity.rows.table)
             ),
             pattern: String::new(),
             depth: 0,
@@ -112,7 +112,7 @@ impl<'a> Moves<'a> {
             "{}\njoin {} {row} on {row}._parent_id = {parent} \
              and {row}._order = split_part(old.path, '.', {depth})::int + 1{}",
             place.joins,
-            table(&rows.table),
+            self.table(&rows.table),
             condition.replace("{row}", &row),
         );
         if rows.has_locale && self.old.columns.contains_key("locale") {
@@ -138,15 +138,16 @@ impl<'a> Moves<'a> {
             Some(locales) if in_locales => locales,
             _ => &rows.table,
         };
+        let own_key = key(schema_name(self.schema), name);
         let has_column = |snapshot: &Snapshot| {
-            let table = snapshot.tables.get(&key("", name));
+            let table = snapshot.tables.get(&own_key);
             table.is_some_and(|table| table.columns.contains_key(column))
         };
         if has_column(self.before) || !has_column(self.after) {
             return;
         }
         self.columns.insert((name.clone(), column.into()));
-        let (own, new, old_table) = (table(name), quote(column), table(&self.old.name));
+        let (own, new, old_table) = (self.table(name), quote(column), self.table(&self.old.name));
         let (row, old) = (&place.row, format!("old.{}", quote(old)));
         let from = format!(
             "from (select * from {old_table} where path ~ {} offset 0) old\n{}\nwhere {old} is not null",
@@ -157,7 +158,7 @@ impl<'a> Moves<'a> {
             if !self.old.columns.contains_key("locale") {
                 return;
             }
-            let locale = &self.after.tables[&key("", name)].columns["_locale"];
+            let locale = &self.after.tables[&own_key].columns["_locale"];
             let locale = column_type(locale);
             self.sql.push(format!(
                 "insert into {own} (_locale, _parent_id, {new})\n\
@@ -259,7 +260,7 @@ pub fn create(
     let mut moves = Vec::new();
     for entity in layout.entities() {
         let old = format!("{}{}", entity.rows.table, schema.options.relations_suffix);
-        let Some(old) = before.tables.get(&key("", &old)) else {
+        let Some(old) = before.tables.get(&key(schema_name(schema), &old)) else {
             continue;
         };
         let mut own = Moves {

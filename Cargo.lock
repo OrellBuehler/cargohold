@@ -162,6 +162,7 @@ dependencies = [
  "cargohold-contracts",
  "cargohold-db-postgres",
  "cargohold-files",
+ "cargohold-graphql",
  "cargohold-hooks",
  "cargohold-http",
  "cargohold-js",
@@ -170,6 +171,7 @@ dependencies = [
  "cargohold-ops-read",
  "cargohold-ops-write",
  "cargohold-panel",
+ "cargohold-richtext",
  "cargohold-translations",
  "cargohold-versions",
  "http",
@@ -259,6 +261,7 @@ dependencies = [
  "tokio-postgres",
  "tokio-rustls",
  "tracing",
+ "tracing-subscriber",
  "webpki-roots",
 ]
 
@@ -313,6 +316,22 @@ dependencies = [
 [[package]]
 name = "cargohold-graphql"
 version = "0.0.0"
+dependencies = [
+ "cargohold",
+ "cargohold-app",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-hooks",
+ "cargohold-http",
+ "cargohold-query",
+ "http",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "cargohold-hooks"
@@ -492,6 +511,20 @@ dependencies = [
 [[package]]
 name = "cargohold-richtext"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-hooks",
+ "getrandom 0.4.4",
+ "indexmap",
+ "percent-encoding",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+]
 
 [[package]]
 name = "cargohold-services"
@@ -562,6 +595,7 @@ dependencies = [
  "bytes",
  "cargohold",
  "cargohold-fields",
+ "cargohold-graphql",
  "cargohold-replay",
  "cargohold-versions",
  "http",

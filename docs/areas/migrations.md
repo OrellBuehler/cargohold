@@ -32,7 +32,7 @@ bun crates/migrate/check/run.ts version-3       # brings the database of Payload
 bun crates/migrate/check/run.ts fixture         # writes the cases of cargo test -p cargohold-migrate
 ```
 
-`crates/storage-check` saves the tables of Payload's test configs.
+`bun crates/storage-check/run.ts schema` saves the tables of Payload's test configs. With `PAYLOAD_DATABASE=postgres-custom-schema` in front of it, the checks use tables in a schema of their own.
 
 ### Differences from Payload
 
@@ -41,11 +41,14 @@ Where a question is needed and there is no terminal, nothing is changed and the 
 | Payload | Cargohold |
 | --- | --- |
 | Changes a renamed column with a new type only in name. In a migration the snapshot then no longer fits the database | Changes the type, default and `NOT NULL` as well |
+| When a column gets or loses an identity, leaves out all changes of `NOT NULL` in that table | Writes them |
 | Names over 63 bytes, which Postgres cuts off, look changed at every start in development. Columns with such a name are dropped and added again | Compares the names as Postgres stores them |
 | In development, drops views, sequences, policies and row level security without a question | Asks first |
 | In development, tries to drop tables of extensions such as PostGIS, unless the extension is listed | Leaves everything of an extension alone |
 | In development, sets defaults of numbers, JSON, dates and points again at every start | Only when they differ |
 | In development, runs statement by statement, so an error leaves half of them | All or nothing, apart from new values of an enum, which come first |
+| In development with `schemaName`, tries to drop the ID sequences of tables with capital letters | Leaves them alone |
+| With `schemaName`, fails if the schema is missing in an existing database | Creates it when it connects, unless `.create_database(false)` is set |
 | Asks whether to empty a table before it gets a unique constraint | Not asked, because Payload's tables have unique indexes instead |
 | `migrate:refresh` and `migrate:reset` roll back the oldest migration first, which fails with more than one | Newest first |
 | `migrate:refresh` saves no batch, so `migrate:down` finds nothing afterwards | Saves batch 1 |
