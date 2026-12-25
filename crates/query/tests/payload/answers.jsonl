@@ -327,6 +327,69 @@
 {"where":{"salt":{"like":"a"}},"answer":"The following path cannot be queried: salt","locale":"en","overridden":"The following path cannot be queried: salt"}
 {"where":{"salt":{"contains":"a"}},"answer":"The following path cannot be queried: salt","locale":"en","overridden":"The following path cannot be queried: salt"}
 {"sort":["title","-salt"],"answer":["title","-salt"],"locale":"en","overridden":["title","-salt"]}
+{"where":{"_status":{"equals":"a"}},"answer":{"_status":{"equals":"a"}},"locale":"en","overridden":{"_status":{"equals":"a"}}}
+{"where":{"_status":{"not_equals":"a"}},"answer":{"_status":{"not_equals":"a"}},"locale":"en","overridden":{"_status":{"not_equals":"a"}}}
+{"where":{"_status":{"in":["a"]}},"answer":{"_status":{"in":["a"]}},"locale":"en","overridden":{"_status":{"in":["a"]}}}
+{"where":{"_status":{"exists":true}},"answer":{"_status":{"exists":true}},"locale":"en","overridden":{"_status":{"exists":true}}}
+{"where":{"_status":{"like":"a"}},"answer":{"_status":{"like":"a"}},"locale":"en","overridden":{"_status":{"like":"a"}}}
+{"where":{"_status":{"contains":"a"}},"answer":{"_status":{"contains":"a"}},"locale":"en","overridden":{"_status":{"contains":"a"}}}
+{"sort":["title","-_status"],"answer":["title","-_status"],"locale":"en","overridden":["title","-_status"]}
+{"where":{"_status.en":{"equals":"a"}},"answer":{"_status.en":{"equals":"a"}},"locale":"en","overridden":{"_status.en":{"equals":"a"}}}
+{"where":{"_status.en":{"not_equals":"a"}},"answer":{"_status.en":{"not_equals":"a"}},"locale":"en","overridden":{"_status.en":{"not_equals":"a"}}}
+{"where":{"_status.en":{"in":["a"]}},"answer":{"_status.en":{"in":["a"]}},"locale":"en","overridden":{"_status.en":{"in":["a"]}}}
+{"where":{"_status.en":{"exists":true}},"answer":{"_status.en":{"exists":true}},"locale":"en","overridden":{"_status.en":{"exists":true}}}
+{"where":{"_status.en":{"like":"a"}},"answer":{"_status.en":{"like":"a"}},"locale":"en","overridden":{"_status.en":{"like":"a"}}}
+{"where":{"_status.en":{"contains":"a"}},"answer":{"_status.en":{"contains":"a"}},"locale":"en","overridden":{"_status.en":{"contains":"a"}}}
+{"sort":["title","-_status.en"],"answer":["title","-_status.en"],"locale":"en","overridden":["title","-_status.en"]}
+{"where":{"deletedAt":{"equals":"a"}},"answer":"The following path cannot be queried: deletedAt","locale":"en","overridden":"The following path cannot be queried: deletedAt"}
+{"where":{"deletedAt":{"not_equals":"a"}},"answer":"The following path cannot be queried: deletedAt","locale":"en","overridden":"The following path cannot be queried: deletedAt"}
+{"where":{"deletedAt":{"in":["a"]}},"answer":"The following path cannot be queried: deletedAt","locale":"en","overridden":"The following path cannot be queried: deletedAt"}
+{"where":{"deletedAt":{"exists":true}},"answer":"The following path cannot be queried: deletedAt","locale":"en","overridden":"The following path cannot be queried: deletedAt"}
+{"where":{"deletedAt":{"like":"a"}},"answer":"The following path cannot be queried: deletedAt","locale":"en","overridden":"The following path cannot be queried: deletedAt"}
+{"where":{"deletedAt":{"contains":"a"}},"answer":"The following path cannot be queried: deletedAt","locale":"en","overridden":"The following path cannot be queried: deletedAt"}
+{"sort":["title","-deletedAt"],"answer":["title","-deletedAt"],"locale":"en","overridden":["title","-deletedAt"]}
+{"where":{"createdBy":{"equals":"a"}},"answer":{"createdBy":{"equals":"a"}},"locale":"en","overridden":{"createdBy":{"equals":"a"}}}
+{"where":{"createdBy":{"not_equals":"a"}},"answer":{"createdBy":{"not_equals":"a"}},"locale":"en","overridden":{"createdBy":{"not_equals":"a"}}}
+{"where":{"createdBy":{"in":["a"]}},"answer":{"createdBy":{"in":["a"]}},"locale":"en","overridden":{"createdBy":{"in":["a"]}}}
+{"where":{"createdBy":{"exists":true}},"answer":{"createdBy":{"exists":true}},"locale":"en","overridden":{"createdBy":{"exists":true}}}
+{"where":{"createdBy":{"like":"a"}},"answer":{"createdBy":{"like":"a"}},"locale":"en","overridden":{"createdBy":{"like":"a"}}}
+{"where":{"createdBy":{"contains":"a"}},"answer":{"createdBy":{"contains":"a"}},"locale":"en","overridden":{"createdBy":{"contains":"a"}}}
+{"sort":["title","-createdBy"],"answer":["title","-createdBy"],"locale":"en","overridden":["title","-createdBy"]}
+{"where":{"createdBy.value":{"equals":"a"}},"answer":{"createdBy.value":{"equals":"a"}},"locale":"en","overridden":{"createdBy.value":{"equals":"a"}}}
+{"where":{"createdBy.value":{"not_equals":"a"}},"answer":{"createdBy.value":{"not_equals":"a"}},"locale":"en","overridden":{"createdBy.value":{"not_equals":"a"}}}
+{"where":{"createdBy.value":{"in":["a"]}},"answer":{"createdBy.value":{"in":["a"]}},"locale":"en","overridden":{"createdBy.value":{"in":["a"]}}}
+{"where":{"createdBy.value":{"exists":true}},"answer":{"createdBy.value":{"exists":true}},"locale":"en","overridden":{"createdBy.value":{"exists":true}}}
+{"where":{"createdBy.value":{"like":"a"}},"answer":{"createdBy.value":{"like":"a"}},"locale":"en","overridden":{"createdBy.value":{"like":"a"}}}
+{"where":{"createdBy.value":{"contains":"a"}},"answer":{"createdBy.value":{"contains":"a"}},"locale":"en","overridden":{"createdBy.value":{"contains":"a"}}}
+{"sort":["title","-createdBy.value"],"answer":["title","-createdBy.value"],"locale":"en","overridden":["title","-createdBy.value"]}
+{"where":{"createdBy.relationTo":{"equals":"a"}},"answer":{"createdBy.relationTo":{"equals":"a"}},"locale":"en","overridden":{"createdBy.relationTo":{"equals":"a"}}}
+{"where":{"createdBy.relationTo":{"not_equals":"a"}},"answer":{"createdBy.relationTo":{"not_equals":"a"}},"locale":"en","overridden":{"createdBy.relationTo":{"not_equals":"a"}}}
+{"where":{"createdBy.relationTo":{"in":["a"]}},"answer":{"createdBy.relationTo":{"in":["a"]}},"locale":"en","overridden":{"createdBy.relationTo":{"in":["a"]}}}
+{"where":{"createdBy.relationTo":{"exists":true}},"answer":{"createdBy.relationTo":{"exists":true}},"locale":"en","overridden":{"createdBy.relationTo":{"exists":true}}}
+{"where":{"createdBy.relationTo":{"like":"a"}},"answer":{"createdBy.relationTo":{"like":"a"}},"locale":"en","overridden":{"createdBy.relationTo":{"like":"a"}}}
+{"where":{"createdBy.relationTo":{"contains":"a"}},"answer":{"createdBy.relationTo":{"contains":"a"}},"locale":"en","overridden":{"createdBy.relationTo":{"contains":"a"}}}
+{"sort":["title","-createdBy.relationTo"],"answer":["title","-createdBy.relationTo"],"locale":"en","overridden":["title","-createdBy.relationTo"]}
+{"where":{"createdBy.email":{"equals":"a"}},"answer":"The following path cannot be queried: createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: createdBy.email.email"}
+{"where":{"createdBy.email":{"not_equals":"a"}},"answer":"The following path cannot be queried: createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: createdBy.email.email"}
+{"where":{"createdBy.email":{"in":["a"]}},"answer":"The following path cannot be queried: createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: createdBy.email.email"}
+{"where":{"createdBy.email":{"exists":true}},"answer":"The following path cannot be queried: createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: createdBy.email.email"}
+{"where":{"createdBy.email":{"like":"a"}},"answer":"The following path cannot be queried: createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: createdBy.email.email"}
+{"where":{"createdBy.email":{"contains":"a"}},"answer":"The following path cannot be queried: createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: createdBy.email.email"}
+{"sort":["title","-createdBy.email"],"answer":["title","-createdBy.email"],"locale":"en","overridden":["title","-createdBy.email"]}
+{"where":{"createdBy.hash":{"equals":"a"}},"answer":"The following path cannot be queried: createdBy.hash.hash","locale":"en","overridden":"The following path cannot be queried: createdBy.hash.hash"}
+{"where":{"createdBy.hash":{"not_equals":"a"}},"answer":"The following path cannot be queried: createdBy.hash.hash","locale":"en","overridden":"The following path cannot be queried: createdBy.hash.hash"}
+{"where":{"createdBy.hash":{"in":["a"]}},"answer":"The following path cannot be queried: createdBy.hash.hash","locale":"en","overridden":"The following path cannot be queried: createdBy.hash.hash"}
+{"where":{"createdBy.hash":{"exists":true}},"answer":"The following path cannot be queried: createdBy.hash.hash","locale":"en","overridden":"The following path cannot be queried: createdBy.hash.hash"}
+{"where":{"createdBy.hash":{"like":"a"}},"answer":"The following path cannot be queried: createdBy.hash.hash","locale":"en","overridden":"The following path cannot be queried: createdBy.hash.hash"}
+{"where":{"createdBy.hash":{"contains":"a"}},"answer":"The following path cannot be queried: createdBy.hash.hash","locale":"en","overridden":"The following path cannot be queried: createdBy.hash.hash"}
+{"sort":["title","-createdBy.hash"],"answer":["title","-createdBy.hash"],"locale":"en","overridden":["title","-createdBy.hash"]}
+{"where":{"createdBy.missing":{"equals":"a"}},"answer":"The following path cannot be queried: createdBy.missing.missing","locale":"en","overridden":"The following path cannot be queried: createdBy.missing.missing"}
+{"where":{"createdBy.missing":{"not_equals":"a"}},"answer":"The following path cannot be queried: createdBy.missing.missing","locale":"en","overridden":"The following path cannot be queried: createdBy.missing.missing"}
+{"where":{"createdBy.missing":{"in":["a"]}},"answer":"The following path cannot be queried: createdBy.missing.missing","locale":"en","overridden":"The following path cannot be queried: createdBy.missing.missing"}
+{"where":{"createdBy.missing":{"exists":true}},"answer":"The following path cannot be queried: createdBy.missing.missing","locale":"en","overridden":"The following path cannot be queried: createdBy.missing.missing"}
+{"where":{"createdBy.missing":{"like":"a"}},"answer":"The following path cannot be queried: createdBy.missing.missing","locale":"en","overridden":"The following path cannot be queried: createdBy.missing.missing"}
+{"where":{"createdBy.missing":{"contains":"a"}},"answer":"The following path cannot be queried: createdBy.missing.missing","locale":"en","overridden":"The following path cannot be queried: createdBy.missing.missing"}
+{"sort":["title","-createdBy.missing"],"answer":["title","-createdBy.missing"],"locale":"en","overridden":["title","-createdBy.missing"]}
 {"where":{"":{"equals":"a"}},"answer":"The following path cannot be queried: ","locale":"en","overridden":"The following path cannot be queried: "}
 {"where":{"":{"not_equals":"a"}},"answer":"The following path cannot be queried: ","locale":"en","overridden":"The following path cannot be queried: "}
 {"where":{"":{"in":["a"]}},"answer":"The following path cannot be queried: ","locale":"en","overridden":"The following path cannot be queried: "}
@@ -903,6 +966,8 @@
 {"versions":{"updatedAt":{"equals":"a"}},"answer":{"updatedAt":{"equals":"a"}},"locale":"en","overridden":{"updatedAt":{"equals":"a"}}}
 {"versions":{"title":{"equals":"a"}},"answer":"The following path cannot be queried: title","locale":"en","overridden":"The following path cannot be queried: title"}
 {"versions":{"version":{"equals":"a"}},"answer":{"version":{"equals":"a"}},"locale":"en","overridden":{"version":{"equals":"a"}}}
+{"versions":{"version._status":{"equals":"a"}},"answer":{"version._status":{"equals":"a"}},"locale":"en","overridden":{"version._status":{"equals":"a"}}}
+{"versions":{"version.createdBy.email":{"equals":"a"}},"answer":"The following path cannot be queried: version.createdBy.email.email","locale":"en","overridden":"The following path cannot be queried: version.createdBy.email.email"}
 {"versions":{"version.title":{"equals":"a"}},"answer":{"version.title":{"equals":"a"}},"locale":"en","overridden":{"version.title":{"equals":"a"}}}
 {"versions":{"version.headline":{"equals":"a"}},"answer":{"version.headline":{"equals":"a"}},"locale":"en","overridden":{"version.headline":{"equals":"a"}}}
 {"versions":{"version.headline":{"equals":"a"}},"answer":{"version.headline":{"equals":"a"}},"locale":"all","overridden":{"version.headline":{"equals":"a"}}}
