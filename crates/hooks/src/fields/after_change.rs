@@ -165,6 +165,7 @@ impl Walk<'_> {
                     ..hook_args(self.req, &self.args.entity, field, level.fields, &paths)
                 })
                 .await?;
+            Place::root(&self.doc).apply_neighbours(output.data, Vec::new());
             tick().await;
             if let Some(value) = output.value {
                 level.doc.set(name, value);

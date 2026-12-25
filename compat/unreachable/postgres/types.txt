@@ -1,0 +1,3 @@
+# it starts no app from a config file
+types/int.spec.ts > typescript.postProcess > should apply multiple postProcess functions in order
+types/int.spec.ts > typescript.postProcess > should apply postProcess functions to generated types

@@ -1,0 +1,127 @@
+# args.context.contractStages.first is a function, which cannot be sent to Cargohold
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should give validate the read file, on a create from a URL where a stage changes a declared key
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should keep the main-file run doc changes and give variant runs a frozen copy
+upload-transformers/contract.int.spec.ts > File transformer contract > should give a bulk update the same result as an update by ID
+upload-transformers/contract.int.spec.ts > File transformer contract > should keep the output of a transformer that uses only file
+upload-transformers/contract.int.spec.ts > File transformer contract > should rebuild from the original when a claimed key changes, with the stored MIME type
+upload-transformers/contract.int.spec.ts > File transformer contract > should save a _transforms change after running beforeValidate and beforeChange hooks on it
+upload-transformers/contract.int.spec.ts > File transformer contract > should save focalX and focalY from a focal point that a stage sets
+
+# expected "LOG" to be called with arguments: [ ObjectContaining{…} ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should log the error when the hook throws
+
+# expected +0 to be 1 // Object.is equality
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should call canTransform once for a main-file stage that also makes variants with the hook
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should abort the pipeline with 500 when a transformer consumes its source and then throws
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should abort the pipeline with 500 when a transformer consumes its source but returns no resp…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should abort the pipeline with 500 when a transformer throws
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should preserve the accumulator when a stage returns continue without a replacement
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return a redirect from a transformer that never touches the source
+
+# expected 0 to be greater than 0
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply the crop with Sharp when the variants owner cannot build the file at request because it declines this file at request time
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply the crop with Sharp when the variants owner cannot build the file at request because it does not handle the MIME type
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply the crop with the fallback Sharp instance when plugins copy it with spread and by descriptors
+
+# expected Error: args.context.contractStages.first … to match object { Object (data) }
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a built-in key that a stage adds and no transformer claims, and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key that a stage changes, and save nothing when it fails
+
+# expected ValidationError{ …(6) } to match object { data: { errors: [ …(1) ] }, …(1) }
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should name the request-time owners when a key is saved and they do not apply it at request time, i…
+
+# expected [] to deeply equal [ 'access:plain' ]
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should check only ordinary read access …
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should deny the retained original when …
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should serve the retained original thro…
+
+# expected [] to deeply equal [ 'access:transform', 'access:plain' ]
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should not run canTransform when read a…
+
+# expected [] to deeply equal [ 'access:transform', 'canTransform' ]
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should check transform access before ca…
+
+# expected [] to deeply equal [ 'image/png', 'image/png' ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should run an image-only stage on each PNG variant of a video
+
+# expected [] to deeply equal [ 'image/png', 'image/webp' ]
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should save a stored variant whose format is not in the upload MIME types
+
+# expected [] to deeply equal [ 'video/mp4' ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not run a stage for videos on a PNG variant
+
+# expected [] to deeply equal [ [ 'contract-first', …(1) ] ]
+upload-transformers/contract.int.spec.ts > File transformer contract > request phases > should run the [ 'request-override' ] phases in order, each with its own options, when isStored is true, keeping _transforms
+
+# expected [] to deeply equal [ [ 'contract-first', …(1) ], …(1) ]
+upload-transformers/contract.int.spec.ts > File transformer contract > request phases > should run the [ 'persisted-default', …(1) ] phases in order, each with its own options, when isStored is false, keeping _transforms
+
+# expected [] to deeply equal [ undefined, 'thumbnail', 'blurhash' ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give a later stage no variant name for the main file and the name in each variant run
+
+# expected [] to deeply equal [ { frame: 1 } ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should pass the options from the hook owner's canTransform to transformVariant
+
+# expected [] to deeply equal [ { height: 1600, …(3) }, …(1) ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should run a stage listed before Sharp on each variant after Sharp makes it
+
+# expected [] to deeply equal [ { slug: 'pdf-cover', …(1) } ]
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should run only the owner of the requested cover variant when two request-time owners make variants for PDFs
+
+# expected [] to deeply equal [ { slug: 'pdf-preview', …(1) } ]
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should run only the owner of the requested preview variant when two request-time owners make variants for PDFs
+
+# expected [] to deeply equal [ { slug: 'pdf-preview', …(1) }, …(1) ]
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should still run another owner that applies a saved key when a PDF's variant is requested
+
+# expected [] to deeply equal [ { stage: 'first' }, …(1) ]
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should pass a stage its own canTransform options in the main-file run and in each variant run
+
+# expected [] to deeply equal [ { watermark: 'image/png' }, …(1) ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should pass the options from a later stage's canTransform for the variant's type
+
+# expected [] to deeply equal [ { x: 50, y: 50 }, { x: 20, y: 30 } ]
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should make a variant again when a focal point that it uses changes
+
+# expected [] to deeply equal [ …(2) ]
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should make the sharp size again when only a key that a stage claims only on the size changes
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should make the sharp size again when only a key that a stage running on the size claims changes
+
+# expected [] to have a length of 1 but got +0
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should give validate the read file, on a create from a URL with a supplied declared key
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key on every supplied value, but not when an update leaves _transforms out
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give the hook the staged main file as source, and run the stage once on a variant made from originalSource
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep a variant that declares no keys when a focal point changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep a variant that uses only the focal point when a saved crop changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should pass the request's signal to the hook
+
+# expected [] to have a length of 2 but got +0
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep the stored variant when only a key that it does not use changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store what the hook makes when a crop reset keeps the retained original
+
+# expected error to be instance of TransformerContractError
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a _transforms change with a value JSON cannot store and keep the stored document and file
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a _transforms change with a value the schema rejects and keep the stored document and file
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a _transforms change with a value the schema rejects, on a draft … and keep the stored document and file
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject the removal of a group with required fields with a TransformerContractError and save nothing
+
+# expected undefined to be true // Object.is equality
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give variants with the same size and different bytes different names when local storage is off
+
+# expected undefined to match object { alt: 'changed', …(4) }
+upload-transformers/contract.int.spec.ts > File transformer contract > should give canTransform and transformFile the working doc, and a frozen copy as originalDoc, on an update, with the stored fields merge…
+
+# expected undefined to match object { alt: 'note', …(4) }
+upload-transformers/contract.int.spec.ts > File transformer contract > should give canTransform and transformFile the working doc, and a frozen copy as originalDoc, on a create
+
+# expected undefined to match object { filename: 'note.md', …(2) }
+upload-transformers/contract.int.spec.ts > File transformer contract > should give validate the incoming file, on a create with a supplied declared key
+
+# expected undefined to match object { filesize: 11 }
+upload-transformers/contract.int.spec.ts > File transformer contract > should give validate the new file, not the replaced one, on an update with a supplied declared key
+
+# expected { id: 1, prefix: null, …(14) } to match object { filename: 'data.png', …(1) }
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should store the detected type over a stale name and…
+
+# expected { id: 1, prefix: null, …(14) } to match object { filename: 'report.csv', …(2) }
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should store the returned file name and type when th…

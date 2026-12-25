@@ -1,0 +1,52 @@
+hierarchy/automatic-contents.int.spec.ts > Automatic hierarchy contents > should load generated folder contents through the standard joins option
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow a child whose allowed types are a subset of its parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow a folder moved to root to become unrestricted
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow an empty hasMany hierarchy selection
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow an unrestricted child beneath a parent that allows every collection type
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow any child scope beneath an unrestricted parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject a child whose allowed types are broader than its parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject a later incompatible value in a hasMany hierarchy selection
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject an unrestricted child beneath a restricted parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject moving a broader folder beneath a narrower parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject narrowing an all-types parent that contains an unrestricted child
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject restricting an unrestricted folder that contains a disallowed document type
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject widening an existing child beyond its parent scope
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should skip parent scope validation when hierarchy fields are unchanged
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should validate newly added values in a hasMany hierarchy selection
+hierarchy/int.spec.ts > Hierarchy > Ancestor Cache Performance > should cache ancestors when computing paths for multiple documents
+hierarchy/int.spec.ts > Hierarchy > Ancestor Cache Performance > should show cache benefit: 10 docs with shared ancestors
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should allow moving to a non-circular parent
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should prevent circular reference with grandchild
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should prevent self-referential parent
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should prevent self-referential parent during validation
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should return a parent field error when moving a document under its child
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should add virtual path fields to collection
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should have sanitized hierarchy config
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should hide virtual path fields from the admin panel
+hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should support custom field names
+hierarchy/int.spec.ts > Hierarchy > Custom Field Names > should use custom field names for path fields
+hierarchy/int.spec.ts > Hierarchy > Deep Nesting > should handle deeply nested structures
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths correctly for published and draft versions
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths for collections without versioning
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths for draft-only documents
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths when no draft exists
+hierarchy/int.spec.ts > Hierarchy > Initial Tree Data > should fetch children of an expanded parent only once when its ID arrives as string and number
+hierarchy/int.spec.ts > Hierarchy > Localization > should generate localized paths for each locale
+hierarchy/int.spec.ts > Hierarchy > Localization > should handle draft-only documents with localized paths
+hierarchy/int.spec.ts > Hierarchy > Localization > should handle localized drafts with different titles per locale
+hierarchy/int.spec.ts > Hierarchy > Localization > should update localized paths when parent moves
+hierarchy/int.spec.ts > Hierarchy > Localization > should update localized paths when title changes
+hierarchy/int.spec.ts > Hierarchy > Query Patterns > should find direct children by querying parent field
+hierarchy/int.spec.ts > Hierarchy > Query Patterns > should find root documents by querying parent field
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should compute full paths when selecting path fields
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should keep explicitly selected fields in response
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should not expose auto-added fields in response
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should work with deeply nested hierarchy using select
+hierarchy/int.spec.ts > Hierarchy > Slug Field Configuration > should fall back to slugified title when slug field is empty
+hierarchy/int.spec.ts > Hierarchy > Slug Field Configuration > should use slugField value directly for _h_slugPath
+hierarchy/int.spec.ts > Hierarchy > Slug Field Configuration > should use slugField value for nested documents
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute correct paths for nested documents
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute correct paths for root document
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute updated paths when ancestor title changes
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute updated paths when parent changes
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should handle moving to root level

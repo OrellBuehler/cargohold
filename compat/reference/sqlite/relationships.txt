@@ -1,0 +1,82 @@
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow REST all querying on polymorphic relationships
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow REST querying on polymorphic relationships
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow querying on hasMany localized polymorphic relationships with an object syntax
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow querying on hasMany polymorphic relationships with an object syntax
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow querying on localized polymorphic relationships with an object syntax
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow querying on polymorphic relationships with an object syntax
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should match nothing when an all value on a polymorphic relationship is not an ID
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should query a polymorphic relationship field with mixed custom ids and default
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should update document that polymorphicaly joined to another collection
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should validate the format of number id relationships
+relationships/int.spec.ts > Relationships > Polymorphic Relationships > should validate the format of text id relationships
+relationships/int.spec.ts > Relationships > Querying > Hierarchy > finds 1 root item with equals
+relationships/int.spec.ts > Relationships > Querying > Hierarchy > finds 1 root item with exists
+relationships/int.spec.ts > Relationships > Querying > Hierarchy > finds 1 sub item with equals
+relationships/int.spec.ts > Relationships > Querying > Hierarchy > finds 1 sub item with exists
+relationships/int.spec.ts > Relationships > Querying > Multiple Docs > should allow clearing hasMany relationships
+relationships/int.spec.ts > Relationships > Querying > Multiple Docs > should return more than 10 docs in relationship
+relationships/int.spec.ts > Relationships > Querying > Nested Querying > should allow querying on id two levels deep
+relationships/int.spec.ts > Relationships > Querying > Nested Querying > should allow querying one level deep
+relationships/int.spec.ts > Relationships > Querying > Nested Querying > should allow querying two levels deep
+relationships/int.spec.ts > Relationships > Querying > Nested Querying > should allow querying within array nesting
+relationships/int.spec.ts > Relationships > Querying > Nested Querying Separate Collections > should allow querying two levels deep
+relationships/int.spec.ts > Relationships > Querying > Relationships > Custom ID > should query a custom id number relation
+relationships/int.spec.ts > Relationships > Querying > Relationships > Custom ID > should query a custom id relation
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > Local API > should ignore req.query.depth when no depth option is provided
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > Local API > should only populate ID if depth 0 via local API find
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > Local API > should populate to depth via local API find
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > Local API > should respect maxDepth at field level via local API find
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > Local API > should use depth option even if req.query.depth is set
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > should only populate ID if depth 0
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > should populate one level by default
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > should populate to depth
+relationships/int.spec.ts > Relationships > Querying > Relationships > depth > should respect maxDepth at field level
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should apply a compound query to the same related document
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should evaluate nested equals against related documents instead of joined rows
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should find documents where every related document matches
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should find documents where no related documents match
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should find documents where some related documents match
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should query has-many relationship operators through REST
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should support direct relationship ID conditions
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should support nested has-many operators on a localized relationship inside a block
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query two hasMany levels deep when the middle document has multiple relations
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query using "all" by hasMany relationship field
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query using "all" on and through a hasMany relationship like MongoDB
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query using "all" through a hasOne relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query using "all" through a relationship in blocks
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query using "contains" by hasMany relationship field
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should query using "in" by hasMany relationship field
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should read related documents in the path locale with all like with equals
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should retrieve totalDocs correctly with hasMany,
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow 4x deep querying
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow query hasMany select in relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow querying by relationship id field
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow querying by relationships with an object where as AND
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow querying within blocks
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow querying within tabs-blocks-tabs
+relationships/int.spec.ts > Relationships > Querying > Relationships > should allow update removing a relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > should count totalDocs correctly when using or in where query and relation contains hasMany relationship fields
+relationships/int.spec.ts > Relationships > Querying > Relationships > should populate strict access when authorized
+relationships/int.spec.ts > Relationships > Querying > Relationships > should prevent an unauthorized population of strict access
+relationships/int.spec.ts > Relationships > Querying > Relationships > should query through a transitive has-many join using the related table alias
+relationships/int.spec.ts > Relationships > Querying > Relationships > should use filterOptions to limit relationship options
+relationships/int.spec.ts > Relationships > Querying > Relationships > sorting by relationships > should sort by a property of a hasMany relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > sorting by relationships > should sort by a property of a nested relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > sorting by relationships > should sort by a property of a relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > sorting by relationships > should sort by multiple properties of a relationship
+relationships/int.spec.ts > Relationships > Querying > Relationships > with localization > should find two docs for german locale
+relationships/int.spec.ts > Relationships > Querying > Relationships > with localization > should query a non-localized hasMany relationship nested under a localized array
+relationships/int.spec.ts > Relationships > Querying > Relationships > with localization > shouldn't find a relationship query outside of the specified locale
+relationships/int.spec.ts > Relationships > Querying > should allow querying hasMany in array
+relationships/int.spec.ts > Relationships > Querying > should allow querying polymorphic in an array
+relationships/int.spec.ts > Relationships > Querying > should allow querying within block nesting
+relationships/int.spec.ts > Relationships > Writing > With array rows that hold hasMany fields > should keep relationships of surviving rows when a row is removed
+relationships/int.spec.ts > Relationships > Writing > With array rows that hold hasMany fields > should not let a row appended at a removed row index inherit its hasMany texts
+relationships/int.spec.ts > Relationships > Writing > With array rows that hold hasMany fields > should not let a row appended at a removed row index inherit its relationships
+relationships/int.spec.ts > Relationships > Writing > With blocks that hold hasMany fields > should clear removed block relationships when writing through db.updateOne
+relationships/int.spec.ts > Relationships > Writing > With blocks that hold hasMany fields > should not let a block appended at a removed block index inherit its relationships
+relationships/int.spec.ts > Relationships > Writing > With blocks that hold hasMany fields > should not let blocks added after emptying the list inherit relationships
+relationships/int.spec.ts > Relationships > Writing > With passing an object > should allow a localized hasMany relationship inside a block
+relationships/int.spec.ts > Relationships > Writing > With passing an object > should create with passing an object
+relationships/int.spec.ts > Relationships > Writing > With passing an object > should update with passing an object
+relationships/int.spec.ts > Relationships > Writing > With transactions > should be able to create filtered relations within a transaction

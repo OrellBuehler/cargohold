@@ -11,6 +11,7 @@ import {
   pinNewest,
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
+import { compareRandomRequests } from './src/random.ts'
 import {
   matches,
   readAreas,
@@ -26,6 +27,7 @@ import {
 } from './src/lists.ts'
 import {
   findFiles,
+  portedApps,
   type Results,
   runSuites,
   split,
@@ -45,6 +47,7 @@ const usage = `bun compat/run.ts <command>
   compare [suite...]     run suites on both and compare every answer, row and table
   mixed [suite...]       run suites on one database, Payload and Cargohold taking turns
   loopback [suite...]    run suites through the stand-in with real Payload behind it
+  random [app...]        send the same random requests to both and compare the answers
   pass                   run every test in compat/pass against Cargohold, all have to pass
 
 A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec.ts.
@@ -56,9 +59,11 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --part N/M             reference: only part N of M
   --jobs N               run N suites at the same time
   --retry N              repeat a failed test up to N times
+  --seconds N            random: how long to send requests to each app
+  --seed N               random: repeat the requests of an earlier run
   --database NAME        postgres (default), sqlite or mongodb
 
-try and pass need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
+random, try and pass need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
@@ -70,6 +75,8 @@ const { positionals, values: options } = parseArgs({
     part: { default: '1/1', type: 'string' },
     record: { default: false, type: 'boolean' },
     retry: { type: 'string' },
+    seconds: { default: '20', type: 'string' },
+    seed: { default: String(Date.now() % 2 ** 31), type: 'string' },
   },
 })
 
@@ -171,7 +178,7 @@ const reference = async () => {
     for (const [suite, ids] of Map.groupBy(expected, suiteOf)) {
       await writeReference(database, suite, ids)
     }
-    const skipped = [...results.tests.values()].filter(({ state }) => ['skipped', 'todo'].includes(state))
+    const skipped = [...results.tests.values()].filter(({ state }) => ['pending', 'skipped', 'todo'].includes(state))
     await writeSkipped(database, new Set(all.map(suiteOf)), skipped.map(({ id }) => id))
     await writeTimings(results.durations)
   } else {
@@ -217,15 +224,16 @@ const chooseFiles = async () => {
 const tryOut = async (target: Target = 'cargohold') => {
   await prepare()
   const files = await chooseFiles()
+  const unreachable = await readUnreachable(database)
   const results = await runSuites({
     database,
     files,
     jobs,
     retry: Number(options.retry ?? 0),
+    skip: target === 'mixed' ? [...unreachable.keys()] : [],
     target,
   })
   const known = await readReference(database)
-  const unreachable = await readUnreachable(database)
   for (const [file, reason] of results.notRun) {
     console.log(`not run  ${file}: ${reason}`)
   }
@@ -338,6 +346,35 @@ const loopback = async () => {
   )
 }
 
+const random = async () => {
+  await prepare()
+  const ported = await portedApps()
+  const problems: string[] = []
+  await report(`## Random requests to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
+  for (const app of suites.length ? suites : ported) {
+    if (!ported.has(app)) {
+      await report(`- not run, ${app}: it is not ported to Rust yet`)
+      continue
+    }
+    const { accepted, differences, documents, requests } = await compareRandomRequests({
+      app,
+      database,
+      seconds: Number(options.seconds),
+      seed: Number(options.seed),
+    })
+    await report(`- ${app}: ${requests} requests on ${documents} documents, ${accepted} answered with 200 by Payload, ${differences.length} kinds of difference`)
+    problems.push(
+      ...differences
+        .slice(0, 50)
+        .map(({ asked, count, difference }) => `${app}, ${count} times: ${asked}\n    ${difference}`),
+    )
+    if (differences.length > 50) {
+      problems.push(`${app}: ${differences.length - 50} rarer kinds of difference are not shown`)
+    }
+  }
+  await finish(problems)
+}
+
 const pass = async () => {
   const lists = (await readPassLists()).filter((list) => !area || list.area === area)
   const problems: string[] = []
@@ -413,6 +450,7 @@ const commands: Record<string, () => Promise<void>> = {
   loopback,
   mixed: () => tryOut('mixed'),
   pass,
+  random,
   reference,
   services,
   try: () => tryOut(),

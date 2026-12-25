@@ -1,0 +1,128 @@
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should give validate the read file, on a create from a URL where a stage changes a declared key
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should give validate the read file, on a create from a URL with a supplied declared key
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should keep the main-file run doc changes and give variant runs a frozen copy
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should make the sharp size again when only a key that a stage claims only on the size changes
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should make the sharp size again when only a key that a stage running on the size claims changes
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should pass a stage its own canTransform options in the main-file run and in each variant run
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject a doc change from a variant run
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject a key that only a request-time stage claims on create, because the stored size cannot apply it
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject the same key on update, and keep the document and its stored size
+upload-transformers/contract.int.spec.ts > File transformer contract > request phases > should run the [ 'persisted-default', …(1) ] phases in order, each with its own options, when isStored is false, keeping _transforms
+upload-transformers/contract.int.spec.ts > File transformer contract > request phases > should run the [ 'request-override' ] phases in order, each with its own options, when isStored is true, keeping _transforms
+upload-transformers/contract.int.spec.ts > File transformer contract > should give a bulk update the same result as an update by ID
+upload-transformers/contract.int.spec.ts > File transformer contract > should give canTransform and transformFile the working doc, and a frozen copy as originalDoc, on a create
+upload-transformers/contract.int.spec.ts > File transformer contract > should give canTransform and transformFile the working doc, and a frozen copy as originalDoc, on an update, with the stored fields merge…
+upload-transformers/contract.int.spec.ts > File transformer contract > should give validate the incoming file, on a create with a supplied declared key
+upload-transformers/contract.int.spec.ts > File transformer contract > should give validate the new file, not the replaced one, on an update with a supplied declared key
+upload-transformers/contract.int.spec.ts > File transformer contract > should keep a saved declared value that its schema no longer accepts, on an update that leaves _transforms out
+upload-transformers/contract.int.spec.ts > File transformer contract > should keep the output of a transformer that uses only file
+upload-transformers/contract.int.spec.ts > File transformer contract > should rebuild from the original when a claimed key changes, with the stored MIME type
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a _transforms change with a value JSON cannot store and keep the stored document and file
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a _transforms change with a value the schema rejects and keep the stored document and file
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a _transforms change with a value the schema rejects, on a draft … and keep the stored document and file
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a built-in key that a stage adds and no transformer claims, and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a declared key with a value its schema rejects, on the key path, and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a declared key with a value its validate rejects, on the key path, and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject the removal of a group with required fields with a TransformerContractError and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should save a _transforms change after running beforeValidate and beforeChange hooks on it
+upload-transformers/contract.int.spec.ts > File transformer contract > should save focalX and focalY from a focal point that a stage sets
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key on a draft save, which skips field validation
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key on every supplied value, but not when an update leaves _transforms out
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key on restore, before any change
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key that a stage changes, and save nothing when it fails
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should call canTransform once for a main-file stage that also makes variants with the hook
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should combine the variants of two hook owners for one MIME type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should fail the upload when a stage returns complete before the Sharp stage that applies the saved crop
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should fail the upload when the hook throws
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should fail the upload with a contract error that names the transformer when the hook returns no file
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give a duplicated video its own thumbnail file
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give a later stage no variant name for the main file and the name in each variant run
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give the hook the staged main file as source, and run the stage once on a variant made from originalSource
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give variants with the same size and different bytes different names when local storage is off
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep Sharp as the owner for images on the same collection
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep a variant that declares no keys when a focal point changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep a variant that uses only the focal point when a saved crop changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep the stored variant when only a key that it does not use changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should log the error when the hook throws
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should make a variant again when a focal point that it uses changes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should measure a variant image that the hook gives no size for
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should name a variant of a type the bytes do not show with the extension of its MIME type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should name a variant of a type the bytes do not show with the extension of its file name
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should name a variant with the extension of its own type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep an old hook variant when a video is replaced by an image
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep an old variant when an image is replaced by a video
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep old variants when an image is replaced by a WebM that no owner can transform
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep old variants when no hook owner can transform the new video
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not run a stage for videos on a PNG variant
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not run an image-only stage on a variant when the stage's canTransform returns false
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should pass the options from a later stage's canTransform for the variant's type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should pass the options from the hook owner's canTransform to transformVariant
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should pass the request's signal to the hook
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should restore the hook variant file of an earlier version
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should run a stage listed before Sharp on each variant after Sharp makes it
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should run an image hook owner next to the first Sharp instance, and not crop the owner's variant with Sharp
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should run an image-only stage on each PNG variant of a video
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save a skipped variant as null and keep the upload
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save a variant SVG that starts with an XML declaration as an SVG
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save a variant with no owner for the MIME type as null
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save no size and a name without one for a variant that core cannot measure
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save the variant as null when the hook owner cannot transform the file
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store the hook variant when no upload stage matches the MIME type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store the variant that a hook owner makes for an image type that Sharp does not claim
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store the video thumbnail that the hook owner makes
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store what the hook makes when a crop reset keeps the retained original
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should check only ordinary read access …
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should check transform access before ca…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should deny the retained original when …
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should not run canTransform when read a…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should return 403, not 404, for a missing file when ordinary read access is denied
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should serve the retained original thro…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should abort the pipeline with 500 when a transformer consumes its source and then throws
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should abort the pipeline with 500 when a transformer consumes its source but returns no resp…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should abort the pipeline with 500 when a transformer throws
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should allow an anonymous ordinary read but deny an anonymous dynamic-transform request
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should never persist dynamic output: no document-mutation hook fires for a transform request
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should preserve the accumulator when a stage returns continue without a replacement
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return 403 for a dynamic-transform request with a non-matching prefix, matching the existing checkFileAccess-only path
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return 403, not 404, for an anonymous dynamic-transform request against a non-existent filename
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return 404 for a filename with no matching upload document
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return a redirect from a transformer that never touches the source
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve a single-stage transform
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve a transform from the full source despit…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve every eligible stage in declaration ord…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve the original file without a recognized …
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should store the detected type over a stale name and…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should store the returned file name and type when th…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should store the upload name and type when the retur…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply a saved crop with only the last instance, which lists the coll…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply a saved crop with only the third instance, which lists the col…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply the crop with Sharp when the variants owner cannot build the file at request because it declines this file at request time
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply the crop with Sharp when the variants owner cannot build the file at request because it does not handle the MIME type
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply the crop with the fallback Sharp instance when plugins copy it with spread and by descriptors
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should generate variants configured on a Sharp instance registered after dynamic-only ones
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should name the request-time owners when a key is saved and no original can be stored
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should name the request-time owners when a key is saved and they do not apply it at request time
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should name the request-time owners when a key is saved and they do not apply it at request time, i…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should not run an upload through Sharp instances that do not own its collection
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should save a stored variant whose format is not in the upload MIME types
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should store only the original when another transformer registered the collection variants
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should clear the request-time marker of a variant that a new image saves as null
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should not give a request-time variant the name of a variant that the same upload stored
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should restore a PDF version when Sharp's variants have no owner for PDFs
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should run only the owner of the requested cover variant when two request-time owners make variants for PDFs
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should run only the owner of the requested preview variant when two request-time owners make variants for PDFs
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should save request-time entries for a PDF only for the request-time owner's variants
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should still run another owner that applies a saved key when a PDF's variant is requested
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should store Sharp's image variants when a request-time owner makes variants for PDFs
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should never persist dynamic output: the stored file is byte-identical before and after a resize request
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should replace the source representation headers on a resized response
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize by height only
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize by width and height together
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize by width only
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize nothing when only unrelated query keys …
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize to cover the requested box when fit is …
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize up a smaller image by default
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize without upscaling when withoutEnlargeme…
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should return 400 for an invalid resize parameter
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should return 400 when fit outside would overflow the…
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should return 416 for a Range header on a recognized …

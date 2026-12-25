@@ -12,8 +12,13 @@ Runs app code at the right moments, and lets app code call every operation.
 
 ## State
 
-- **There:** `crates/hooks` runs lists of hooks, the operation hooks and all five steps for fields (`beforeValidate`, `beforeChange`, `afterChange`, `afterRead`, `beforeDuplicate`) with access rules, defaults, validation, locales, `select` and `depth`. Its loader fetches related documents of one request together. `crates/local-api` has every method of the Local API with Payload's messages for an unknown collection.
-- **Missing:** global hooks run nowhere yet. Methods of the Local API answer "not implemented" until their area has them.
+- **There:** `crates/hooks` runs lists of hooks, the operation hooks and all five steps for fields (`beforeValidate`, `beforeChange`, `afterChange`, `afterRead`, `beforeDuplicate`) with access rules, defaults, validation, locales, `select` and `depth`. Its loader fetches related documents of one request together. It also has the shared part of the validate operation: one run per language, each with its own request. `crates/local-api` has every method of the Local API with Payload's messages for an unknown collection, including `find_one`, `find_unique` and `auth`.
+- **Missing:** methods of the Local API answer "not implemented" until their area has them.
+- **Payload's tests:** `compat/pass/hooks-and-local-api.txt` lists what passes and which tests can't reach Cargohold, with the Rust test that covers them. Not listed yet, because they wait for another area:
+  - GraphQL: two tests of `dataloader`, one of `field-access-context`.
+  - Rich text: "should avoid infinite loops" of `dataloader`.
+  - Versions and globals: the names of the four version operations in `beforeOperation`.
+  - App definition: the four "hook parameter data" tests, which compare the finished config.
 - A transaction whose local call is cancelled half way stays open until the connection is dropped.
 
 Different from Payload, on purpose:
@@ -24,7 +29,7 @@ Different from Payload, on purpose:
 
 As in Payload, easy to miss:
 
-- The value that an `afterChange` hook returns is lost for fields directly in a row, collapsible, array row, block, or a group or tab without a name. In a named group it stays. `set` and `set_sibling` never change the answer in `afterChange`.
+- The value that an `afterChange` hook returns is lost for fields directly in a row, collapsible, array row, block, or a group or tab without a name. In a named group it stays. In `afterChange`, `set` changes the document that is answered, like a change to `originalDoc` in Payload, and `set_sibling` does nothing.
 - With several `beforeDuplicate` hooks on a field, only the last result counts, and each gets the original value.
 
 ## Work, in this order

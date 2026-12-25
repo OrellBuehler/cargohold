@@ -1,0 +1,6 @@
+folders/int.spec.ts > Folders Helpers > createFolderField > should add folder relationship field to collection
+folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add collectionSpecific field when configured
+folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add parent field with correct name
+folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add the folder contents join
+folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add virtual path fields
+folders/int.spec.ts > Folders Helpers > createFoldersCollection > should create a collection with hierarchy enabled

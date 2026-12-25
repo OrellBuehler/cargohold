@@ -1,0 +1,1 @@
+custom-graphql/int.spec.ts > Custom GraphQL > should not run isolated transaction ID tests for sqlite (incl. uuid variants)/firestore/cosmosdb

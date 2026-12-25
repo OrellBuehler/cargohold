@@ -1,0 +1,28 @@
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow admin with empty tenants array to access all documents
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow user with no tenants to access their own user document
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should return Forbidden error (not 500) for user with no tenants
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control with user object passed directly > should enforce tenant access when user object is fetched from database
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should allow a user with all-tenant access to select another tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should create an autosave draft only for an available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should redirect a document route to the selected available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should redirect to a document in an available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should return to Admin when the user has no available tenants
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should select an available tenant for the collection list
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should use the configured tenant field for an autosave draft
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > hasMany tenant field filtering > should not double-wrap tenant arrays in filterOptions
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > hasMany tenant field filtering > should use update access for validation when an access result callback is configured
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant cleanup on delete > should delete a tenant that has a global collection document without hanging
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should allow a draft write in an assigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should preserve the tenant when a partial update omits it
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST create with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST draft create with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST update that moves a document to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject clearing the tenant during a draft update
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject creating a document with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject creating a draft with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject moving a document to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject moving a draft to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship to different tenant cannot be created even if no tenant header passed
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship to different tenant cannot be created if tenant header passed
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship within same tenant can be created
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > should create a tenant

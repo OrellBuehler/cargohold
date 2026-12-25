@@ -1,0 +1,22 @@
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add custom meta field
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta description
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta image
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta title
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for an authenticated admin user
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for collections with manually configured SEO fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for readable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for readable globals
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for unsaved collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for unsaved collection documents with assigned IDs
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate stored metadata from readable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should localize meta fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should not generate stored metadata from unreadable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should reject collections without SEO generation fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require admin access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require authentication for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require matching collection document IDs
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read access for trashed documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect global read access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return different previousValue and value in afterChange hooks when relationship changes
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return the frontend URL from the form state when it is requested

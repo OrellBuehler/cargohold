@@ -1,6 +1,4 @@
-use cargohold::{
-    BeforeOperationArgs, Error, Global, OperationArgs, Result, number, relationship, text,
-};
+use cargohold::{BeforeOperationArgs, Global, OperationArgs, number, relationship, text};
 
 use crate::apps::field_access_context::shared;
 
@@ -14,18 +12,6 @@ pub fn access_context_global() -> Global {
         .field(relationship("globalChild", "field-access-context-children"))
 }
 
-// Not ported yet: field-access-context/globals/AccessContextGlobal.ts:9
-//
-// ({ args, operation }) => {
-//   if (operation === 'update') {
-//     recordUpdateOperation({ slug: globalSlug })
-//   }
-//   return args
-// }
-fn field_access_context_global_before_operation(
-    _: BeforeOperationArgs,
-) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented(
-        "field-access-context/globals/AccessContextGlobal.ts:9",
-    ))
+fn field_access_context_global_before_operation(args: BeforeOperationArgs) -> OperationArgs {
+    args.args
 }

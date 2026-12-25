@@ -1,0 +1,7 @@
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should create and read a version with nested referenced blocks
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should create and read nested referenced blocks
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should keep localized nested blocks independent in en and de
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should preserve numeric relationship values inside cached blocks
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should preserve unique and geospatial index definitions
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should rebuild block templates after a configuration reload
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should update a value inside a nested referenced block

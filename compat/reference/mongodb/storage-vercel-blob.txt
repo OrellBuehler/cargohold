@@ -1,0 +1,38 @@
+storage-vercel-blob/client-uploads/compositePrefixes.int.spec.ts > @payloadcms/storage-vercel-blob clientUploads (composite prefixes) > should fetch a client-uploaded file using collection and document prefixes
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should complete at the client-upload document write
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should reject invalid upload metadata
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should reject upload when 'x-disallow-access' header is set
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should retain shared source at the client-upload document write
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should rollback at the client-upload document write
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should send a file to its pathname with the client handler
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should upload a file with prefix via client upload flow
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > can upload
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > can upload with prefix
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > disablePayloadAccessControl > should return direct blob URL when uploading
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > disablePayloadAccessControl > should return direct blob URL with encoded filename for file with spaces
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > disablePayloadAccessControl > should store full blob URLs for image sizes in database
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > has prefix field by default even when plugin is disabled
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > allows same filename under different prefixes
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > detects collision within same prefix
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > supports multi-tenant scenario with dynamic prefix from hook
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > works normally for collections without prefix
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should copy a blob to an exact unused pathname and preserve content type
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should remove the original and derived blobs when a server upload fails after writing
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should return 304 when ETag matches
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should return 404 when the file is not found
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should serve file through static handler with correct headers
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should accept a segment sent again after its response was lost
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should assemble a large upload over several completion requests
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should complete a file whose name has characters reserved in URLs
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should finish a completion retried after the final blob was assembled
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should not let a segment token write the stored file or another segment
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should only return missing segments after an interruption
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should remove a segment that lands after cleanup once the client tokens expire
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should remove staged segments when the session is cancelled
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should replace the file of an existing document
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should resume a browser upload without resending confirmed segments
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should return a file reference that a normal create request can claim
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should stage segments away from the final path and remove them on completion
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should upload a file in segments and create the document on completion

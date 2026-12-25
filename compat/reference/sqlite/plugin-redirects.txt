@@ -1,0 +1,3 @@
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirect with to custom url
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirect with to internal page
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirects collection

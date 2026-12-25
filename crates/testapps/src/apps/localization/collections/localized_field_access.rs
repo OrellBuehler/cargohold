@@ -1,4 +1,4 @@
-use cargohold::{Collection, Error, FieldAccessArgs, Result, text};
+use cargohold::{Collection, FieldAccessArgs, text};
 
 pub fn localized_field_access() -> Collection {
     Collection::new("localized-field-access")
@@ -8,11 +8,6 @@ pub fn localized_field_access() -> Collection {
         .field(text("notes").read_access(notes_read_access).localized())
 }
 
-// Not ported yet: localization/collections/LocalizedFieldAccess/index.ts:21
-//
-// ({ req: { user } }) => Boolean(user)
-fn notes_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "localization/collections/LocalizedFieldAccess/index.ts:21",
-    ))
+fn notes_read_access(args: FieldAccessArgs) -> bool {
+    args.req.user.is_some()
 }
