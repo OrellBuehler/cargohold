@@ -23,6 +23,12 @@ What a query does differently from Payload:
 - A path with more than 100 segments is rejected, so that a long one cannot exhaust the stack.
 - `findDistinct` also works on a virtual field inside a group. Payload fails there.
 
+`crates/query/tests/payload` holds about 1,200 filters, sort keys and joins with the answers of Payload's own checks, and a test compares Cargohold with them. To write the answers again after a change in `answers.ts` (needs the checkout that `bun compat/run.ts services` downloads):
+
+```sh
+bun crates/query/tests/payload/answers.ts > crates/query/tests/payload/answers.jsonl
+```
+
 ## Work, in this order
 
 1. Parsing and checking of `where`, with all 16 operators and field access rules applied to the query itself.

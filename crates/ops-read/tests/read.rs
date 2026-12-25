@@ -1,7 +1,9 @@
+use std::sync::{Arc, Mutex};
+
 use cargohold::{
     AccessArgs, BeforeOperationArgs, Cms, Collection, Config, Count, Document, Find, FindById,
     FindDistinct, HookOperation, LocalApi, Memory, OperationArgs, ReadHookArgs, RequestOptions,
-    Result, User, Value,
+    Result, Select, SelectArgs, User, Value,
     db::{self, DbContext},
     document, field, js_date_string, json, now_iso, relationship, start, text,
 };
@@ -300,5 +302,42 @@ fn locks_of_other_users_are_shown() {
         let args = FindById::new("posts", 1).include_lock_status(true);
         let doc = cms.find_by_id(args).await.unwrap().unwrap();
         assert_eq!(doc["_userEditing"], 7);
+    });
+}
+
+#[test]
+fn a_select_function_gets_the_operation_and_the_user() {
+    run(async {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let seen = calls.clone();
+        let collection = people().select(move |args: SelectArgs| {
+            let user = args
+                .req
+                .user
+                .as_ref()
+                .and_then(|user| user.get("email").cloned());
+            seen.lock()
+                .unwrap()
+                .push((args.operation, args.select, user));
+            None
+        });
+        let cms = cms([collection]).await;
+        add(&cms, "people", document! { "name": "a", "role": "public" }).await;
+        let user = User::new("users", document! { "email": "a@example.com" });
+        let request = RequestOptions {
+            user: Some(Some(user)),
+            ..RequestOptions::default()
+        };
+        let args = Find::new("people").select(Select::include(["name"]));
+        let _ = cms.find(args.request(request)).await;
+        let selected = Select::include(["name"]);
+        assert_eq!(
+            *calls.lock().unwrap(),
+            [(
+                HookOperation::Read,
+                Some(selected),
+                Some("a@example.com".into())
+            )]
+        );
     });
 }

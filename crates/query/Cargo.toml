@@ -16,4 +16,7 @@ cargohold-contracts.workspace = true
 indexmap.workspace = true
 
 [dev-dependencies]
+cargohold.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true

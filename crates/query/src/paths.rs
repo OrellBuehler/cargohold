@@ -132,7 +132,10 @@ impl<'a> Paths<'a> {
                 if segment == "blockType" {
                     current.field = Some(internal(text("blockType")));
                     current.path = path;
-                    current.is_invalid |= !is_last;
+                    if let Some(next) = segments.get(index + 1) {
+                        current.path = joined(&current.path, next);
+                        current.is_invalid = true;
+                    }
                     return Ok(vec![current]);
                 }
                 for block in &blocks.blocks {
@@ -217,7 +220,10 @@ impl<'a> Paths<'a> {
                     let is_known = last == field.name()
                         || last.is_some_and(|last| ["relationTo", "value"].contains(&last));
                     current.path = segments.join(".");
-                    current.is_invalid |= !is_known;
+                    if let Some(next) = segments.get(index + 1).filter(|_| !is_known) {
+                        current.path = joined(&current.path, next);
+                        current.is_invalid = true;
+                    }
                     return Ok(vec![current]);
                 }
                 FieldKind::Join(_) | FieldKind::Relationship(_) | FieldKind::Upload(_) => {
