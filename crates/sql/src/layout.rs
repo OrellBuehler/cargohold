@@ -178,17 +178,23 @@ impl<'a> Builder<'a> {
             .ok_or_else(|| Error::internal(format!("There is no table {name}.")))
     }
 
-    fn companion(&self, suffix: &str) -> Option<&'a Table> {
-        self.schema.table(&format!("{}{suffix}", self.root))
+    fn companion(&self, table: &str, suffix: &str) -> Option<&'a Table> {
+        let table = self.schema.table(&format!("{table}{suffix}"))?;
+        let is_array = table.columns.contains_key("_order");
+        (!is_array).then_some(table)
     }
 
     fn entity(&self, slug: &str, fields: &[FlattenedField]) -> Result<Entity> {
-        let relations = self.companion(&self.schema.options.relations_suffix);
+        let relations = self.companion(self.root, &self.schema.options.relations_suffix);
         Ok(Entity {
             slug: slug.into(),
             rows: self.rows(self.root, fields, false)?,
-            texts: self.companion("_texts").map(|table| table.name.clone()),
-            numbers: self.companion("_numbers").map(|table| table.name.clone()),
+            texts: self
+                .companion(self.root, "_texts")
+                .map(|table| table.name.clone()),
+            numbers: self
+                .companion(self.root, "_numbers")
+                .map(|table| table.name.clone()),
             relations: relations.map(|table| Relations {
                 table: table.name.clone(),
                 has_locale: table.columns.contains_key("locale"),
@@ -214,7 +220,7 @@ impl<'a> Builder<'a> {
     ) -> Result<Rows> {
         let table = self.table(table)?;
         let suffix = &self.schema.options.locales_suffix;
-        let locales = self.schema.table(&format!("{}{suffix}", table.name));
+        let locales = self.companion(&table.name, suffix);
         let place = Place {
             table,
             locales,

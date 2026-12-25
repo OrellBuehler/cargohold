@@ -8,9 +8,10 @@ use cargohold_contracts::{
     NumberField, PointField, RadioField, Relation, RelationshipField, Result, RichTextField,
     RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SelectField, SlugField, Sort,
     SyncFunction, TabField, TabsField, TextField, TextareaField, UiField, Upload, UploadField,
-    Value, Virtual,
+    Value, Virtual, json,
 };
 use cargohold_sql::{Dialect, IdColumn, Options};
+use serde::de::DeserializeOwned;
 
 fn invalid(what: &str, value: &Value) -> Error {
     Error::internal(format!("{what}: {value}"))
@@ -30,6 +31,10 @@ fn texts(value: &Value) -> Vec<String> {
 
 fn flag(value: &Value) -> bool {
     value.as_bool().unwrap_or_default()
+}
+
+fn optional<T: DeserializeOwned>(value: &Value) -> Result<Option<T>> {
+    Ok(serde_json::from_value(value.clone())?)
 }
 
 fn db_name(value: &Value) -> Option<DbName> {
@@ -78,6 +83,9 @@ fn field(value: &Value) -> Result<Field> {
     base.localized = flag(&value["localized"]);
     base.unique = flag(&value["unique"]);
     base.index = flag(&value["index"]);
+    if value["pickerAppearance"].is_string() {
+        base.admin.date = optional(&json!({ "pickerAppearance": value["pickerAppearance"] }))?;
+    }
     base.virtual_field = match &value["virtual"] {
         Value::Bool(value) => Some(Virtual::Unstored(*value)),
         Value::String(path) => Some(Virtual::Path(path.clone())),
@@ -119,7 +127,10 @@ fn field(value: &Value) -> Result<Field> {
         "collapsible" => FieldKind::Collapsible(CollapsibleField {
             fields: fields(&value["fields"])?,
         }),
-        "date" => DateField::default().into(),
+        "date" => DateField {
+            timezone: optional(&value["timezone"])?,
+        }
+        .into(),
         "email" => EmailField::default().into(),
         "group" => FieldKind::Group(GroupField {
             fields: fields(&value["fields"])?,
@@ -266,6 +277,9 @@ fn global(value: &Value) -> Result<Global> {
 
 pub fn config(value: &Value) -> Result<SanitizedConfig> {
     let mut settings = Config::new("", Memory).settings;
+    if value["timezones"].is_object() {
+        settings.admin.timezones = serde_json::from_value(value["timezones"].clone())?;
+    }
     let localization = &value["localization"];
     if localization.is_object() {
         let locales = texts(&localization["locales"]);

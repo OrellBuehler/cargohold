@@ -13,6 +13,8 @@ use crate::{
     store::Store,
 };
 
+const ANY_ROW: char = '\0';
+
 #[derive(Clone, Debug)]
 pub(crate) struct Join {
     key: String,
@@ -286,9 +288,19 @@ fn negated(condition: Sql) -> Sql {
 fn stored_at(alias: &str, column: &str, storage: &str) -> Sql {
     let mut sql = Sql::default();
     sql.push(alias).push(".").name(column);
-    if storage.contains('%') {
-        let pattern = storage.replace('\\', "\\\\").replace('_', "\\_");
-        sql.push(" like ").bind(Some(pattern));
+    if storage.contains(ANY_ROW) {
+        let mut pattern = String::from("^");
+        for character in storage.chars() {
+            if character == ANY_ROW {
+                pattern.push_str("[0-9]+");
+                continue;
+            }
+            if character.is_ascii_punctuation() && character != '_' {
+                pattern.push('\\');
+            }
+            pattern.push(character);
+        }
+        sql.push(" ~ ").bind(Some(pattern + "$"));
     } else {
         sql.push(" = ").bind(Some(storage.into()));
     }
@@ -502,7 +514,7 @@ impl<'a> Builder<'a> {
                     at.row = self.join_children(key, &rows.table, columns, &at.row, locale, None);
                     at.rows = rows;
                     at.nodes = &rows.fields;
-                    at.storage = format!("{storage}.%.");
+                    at.storage = format!("{storage}.{ANY_ROW}.");
                 }
                 NodeKind::Blocks(blocks) => {
                     if rest.first().is_some_and(|segment| segment == "blockType") {
@@ -711,7 +723,7 @@ impl<'a> Builder<'a> {
                 rows: &block.rows,
                 row,
                 nodes: &block.rows.fields,
-                storage: format!("{storage}.%."),
+                storage: format!("{storage}.{ANY_ROW}."),
                 key: format!("{} {}", at.key, block.slug),
                 ..at.clone()
             };

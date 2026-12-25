@@ -1081,11 +1081,15 @@ impl Shared {
     fn document(self, version: Document) -> Document {
         let mut data = Document::new();
         data.insert("autosave".into(), self.autosave.into());
-        data.insert("createdAt".into(), self.created_at.into());
+        if !self.created_at.is_empty() {
+            data.insert("createdAt".into(), self.created_at.into());
+        }
         data.insert("latest".into(), true.into());
         data.insert("publishedLocale".into(), self.published_locale.into());
         data.insert("snapshot".into(), self.snapshot.into());
-        data.insert("updatedAt".into(), self.updated_at.into());
+        if !self.updated_at.is_empty() {
+            data.insert("updatedAt".into(), self.updated_at.into());
+        }
         data.insert("version".into(), version.into());
         data
     }

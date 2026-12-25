@@ -32,6 +32,10 @@ const describeField = (field: any): any => ({
   tabs: field.tabs?.map((tab: any) => describeField({ ...tab, type: 'tab' })),
   unique: field.unique,
   virtual: field.virtual,
+  ...(field.type === 'date' && {
+    pickerAppearance: field.admin?.date?.pickerAppearance,
+    timezone: field.timezone,
+  }),
 })
 
 const describeBlock = (block: any): any =>
@@ -43,6 +47,7 @@ const describeVersions = (versions: any) =>
   versions && { autosave: Boolean(versions.drafts?.autosave), drafts: Boolean(versions.drafts) }
 
 export const describeConfig = (config: any) => ({
+  timezones: config.admin?.timezones,
   blocks: (config.blocks ?? []).map(describeBlock),
   collections: config.collections.map((collection: any) => ({
     slug: collection.slug,
