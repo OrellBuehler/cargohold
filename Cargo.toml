@@ -24,6 +24,7 @@ cargohold-ops-read = { path = "crates/ops-read" }
 cargohold-ops-write = { path = "crates/ops-write" }
 cargohold-query = { path = "crates/query" }
 cargohold-sql = { path = "crates/sql" }
+cargohold-translations = { path = "crates/translations" }
 async-trait = "0.1"
 bytes = { version = "1", features = ["serde"] }
 futures-core = "0.3"
