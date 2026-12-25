@@ -490,7 +490,9 @@ impl<'a> Builder<'a> {
                     let target = Target::Column {
                         field: Some(self.store.id_field()),
                         stored: match &kind {
-                            Some(ColumnKind::Serial | ColumnKind::Numeric) => Stored::Number,
+                            Some(
+                                ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial,
+                            ) => Stored::Number,
                             _ => Stored::Text,
                         },
                         kind: kind.unwrap_or(ColumnKind::Varchar),

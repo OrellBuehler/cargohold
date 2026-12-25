@@ -41,11 +41,12 @@ pub async fn push(
     shorten_names(&mut after);
     check_row_ids(&before, &after)?;
     let plan = Plan::new(db, ctx, before, after, args.prompt.as_deref()).await?;
-    let is_accepted = ask(&plan, args)?;
+    let is_accepted = confirm(&plan.warnings, plan.loses_data, args)?;
     if is_accepted {
         plan.apply(db, ctx).await?;
         if schema.tables.contains_key("payload_migrations") {
-            mark(db, ctx, &Name::new(place, "payload_migrations")).await?;
+            let table = Name::new(place, "payload_migrations").to_string();
+            mark(db, ctx, &table, "now()").await?;
         }
     }
     Ok(PushedSchema {
@@ -55,13 +56,13 @@ pub async fn push(
     })
 }
 
-fn ask(plan: &Plan, args: &PushSchema) -> Result<bool> {
-    if plan.warnings.is_empty() || args.force_accept_warning {
+pub(crate) fn confirm(warnings: &[String], loses_data: bool, args: &PushSchema) -> Result<bool> {
+    if warnings.is_empty() || args.force_accept_warning {
         return Ok(true);
     }
-    let warnings = plan.warnings.join("\n");
+    let warnings = warnings.join("\n");
     let mut message = format!("Warnings detected during schema push: \n\n{warnings}\n\n");
-    if plan.loses_data {
+    if loses_data {
         message += "DATA LOSS WARNING: Possible data loss detected if schema is pushed.\n\n";
     }
     match &args.prompt {
@@ -107,26 +108,33 @@ impl Plan {
     }
 }
 
-async fn run(db: &dyn Database, ctx: &DbContext, sql: &str) -> Result<()> {
+pub(crate) async fn run(db: &dyn Database, ctx: &DbContext, sql: &str) -> Result<()> {
     debug!("{sql}");
     db.execute_script(ctx, ExecuteScript::new(sql)).await
 }
 
 fn check_row_ids(before: &Snapshot, after: &Snapshot) -> Result<()> {
     for (key, table) in &after.tables {
-        let has = |name: &&str| table.columns.contains_key(*name);
-        let is_row = ["_uuid", "_order", "_parent_id", "id"].iter().all(has);
-        let Some(existing) = before.tables.get(key).filter(|_| is_row) else {
-            continue;
-        };
-        if existing.columns.contains_key("id") && !existing.columns.contains_key("_uuid") {
-            return Err(Error::internal(format!(
-                "Table \"{}\" needs the v4 SQL array/block row ID migration. Back up the \
-                 database, turn off push, run migrate:create --file row-ids with the snapshot of \
-                 the previous tables, then migrate. A fresh database already uses the new layout.",
-                table.name
-            )));
+        if let Some(existing) = before.tables.get(key) {
+            check_row_id_table(&table.name, &existing.columns, &table.columns)?;
         }
+    }
+    Ok(())
+}
+
+pub(crate) fn check_row_id_table<T>(
+    name: &str,
+    existing: &IndexMap<String, T>,
+    wanted: &IndexMap<String, T>,
+) -> Result<()> {
+    let has = |name: &&str| wanted.contains_key(*name);
+    let is_row = ["_uuid", "_order", "_parent_id", "id"].iter().all(has);
+    if is_row && existing.contains_key("id") && !existing.contains_key("_uuid") {
+        return Err(Error::internal(format!(
+            "Table \"{name}\" needs the v4 SQL array/block row ID migration. Back up the \
+             database, turn off push, run migrate:create --file row-ids with the snapshot of \
+             the previous tables, then migrate. A fresh database already uses the new layout."
+        )));
     }
     Ok(())
 }
@@ -392,8 +400,8 @@ async fn drop_primary_key(db: &dyn Database, ctx: &DbContext, table: &Name) -> R
     Ok(sql.concat())
 }
 
-async fn mark(db: &dyn Database, ctx: &DbContext, table: &Name) -> Result<()> {
-    let update = format!("update {table} set updated_at = now() where batch = -1 returning id");
+pub(crate) async fn mark(db: &dyn Database, ctx: &DbContext, table: &str, now: &str) -> Result<()> {
+    let update = format!("update {table} set updated_at = {now} where batch = -1 returning id");
     if db.execute(ctx, Execute::new(update)).await?.is_empty() {
         let data = document! { "name": "dev", "batch": -1 };
         let args = Create::new("payload-migrations", data).returning(false);

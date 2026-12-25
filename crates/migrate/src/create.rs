@@ -9,13 +9,14 @@ use cargohold_contracts::{
     db::{CreateMigration, CreatedMigration, Prompt},
     now_iso,
 };
-use cargohold_sql::Store;
+use cargohold_sql::{Dialect, Store};
 use tracing::info;
 
 use crate::{
     diff::{Mode, changes},
     predefined::{self, Code, Created},
     snapshot::Snapshot,
+    sqlite,
     statement::sql,
 };
 
@@ -35,11 +36,11 @@ fn files(directory: &Path, extension: &str) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn latest_snapshot(directory: &Path) -> Result<Option<Snapshot>> {
+fn latest_snapshot(directory: &Path) -> Result<Option<String>> {
     let Some(file) = files(directory, "json")?.pop() else {
         return Ok(None);
     };
-    Snapshot::from_json(&fs::read_to_string(&file).map_err(failed(&file))?).map(Some)
+    fs::read_to_string(&file).map_err(failed(&file)).map(Some)
 }
 
 pub(crate) fn raw_string(text: &str) -> String {
@@ -134,7 +135,26 @@ fn next(store: &Store, before: Option<Snapshot>, prompt: Option<&dyn Prompt>) ->
     Ok(Created {
         up: between(&before, &after)?,
         down: between(&after, &before)?,
-        snapshot: Some(after),
+        snapshot: Some(after.to_json()?),
+    })
+}
+
+fn next_sqlite(
+    store: &Store,
+    before: Option<&str>,
+    prompt: Option<&dyn Prompt>,
+) -> Result<Created> {
+    let before = before.map(sqlite::Snapshot::from_json).transpose()?;
+    let before = before.unwrap_or_default();
+    let after = sqlite::Snapshot::of(&store.schema, &before)?;
+    let between = |before, after| {
+        let changes = sqlite::changes(before, after, prompt)?;
+        Ok::<_, Error>(Code::Script(sqlite::sql(&changes)))
+    };
+    Ok(Created {
+        up: between(&before, &after)?,
+        down: between(&after, &before)?,
+        snapshot: Some(after.to_json()?),
     })
 }
 
@@ -147,9 +167,20 @@ pub fn create(directory: &Path, store: &Store, args: &CreateMigration) -> Result
         Some(source) => predefined::named(source, args.file.is_some())?,
         None => None,
     };
-    let code = match predefined {
-        Some(name) => predefined::create(name, store, before, prompt)?,
-        None => next(store, before, prompt)?,
+    let code = match (store.schema.options.dialect, predefined) {
+        (Dialect::Postgres, predefined) => {
+            let before = before.as_deref().map(Snapshot::from_json).transpose()?;
+            match predefined {
+                Some(name) => predefined::create(name, store, before, prompt)?,
+                None => next(store, before, prompt)?,
+            }
+        }
+        (Dialect::Sqlite, None) => next_sqlite(store, before.as_deref(), prompt)?,
+        (Dialect::Sqlite, Some(name)) => {
+            return Err(Error::not_implemented(&format!(
+                "The migration {name} for SQLite"
+            )));
+        }
     };
     let is_empty = is_empty(&code.up) && is_empty(&code.down);
     if is_empty && !args.force_accept_warning {
@@ -166,7 +197,7 @@ pub fn create(directory: &Path, store: &Store, args: &CreateMigration) -> Result
     let name = file_name(args.migration_name.as_deref().or(predefined));
     if let Some(snapshot) = &code.snapshot {
         let path = directory.join(format!("{name}.json"));
-        fs::write(&path, snapshot.to_json()?).map_err(failed(&path))?;
+        fs::write(&path, snapshot).map_err(failed(&path))?;
     }
     let path = directory.join(format!("{name}.rs"));
     let is_predefined = |code| matches!(code, &Code::Predefined(_));

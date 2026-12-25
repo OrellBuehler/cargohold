@@ -6,6 +6,7 @@ mod predefined;
 mod push;
 mod run;
 mod snapshot;
+pub mod sqlite;
 mod statement;
 
 pub use create::create;

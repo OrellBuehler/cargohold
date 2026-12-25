@@ -29,7 +29,7 @@ pub enum Code {
 }
 
 pub struct Created {
-    pub snapshot: Option<Snapshot>,
+    pub snapshot: Option<String>,
     pub up: Code,
     pub down: Code,
 }
@@ -67,7 +67,7 @@ pub fn create(
     let renewed = |snapshot: Snapshot, before: &Snapshot| {
         let mut snapshot = snapshot;
         snapshot.renew(before)?;
-        Ok::<_, Error>(Some(snapshot))
+        Ok::<_, Error>(Some(snapshot.to_json()?))
     };
     match name {
         "row-ids" => {
@@ -124,7 +124,7 @@ pub fn create(
             let after = Snapshot::of(schema, &before)?;
             let script = relations::create(&before, &after, schema, &store.layout, prompt)?;
             Ok(Created {
-                snapshot: Some(after),
+                snapshot: Some(after.to_json()?),
                 up: Code::Script(script),
                 down: Code::Nothing(""),
             })
@@ -138,7 +138,7 @@ pub fn create(
                     text(&steps.before),
                     text(&steps.after),
                 )),
-                snapshot: Some(steps.snapshot),
+                snapshot: Some(steps.snapshot.to_json()?),
                 down: Code::Nothing(""),
             })
         }

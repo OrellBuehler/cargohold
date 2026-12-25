@@ -9,7 +9,9 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 cargohold-contracts.workspace = true
+cargohold-migrate.workspace = true
 cargohold-sql.workspace = true
 percent-encoding.workspace = true
 serde_json.workspace = true
