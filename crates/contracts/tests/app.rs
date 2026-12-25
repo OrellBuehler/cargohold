@@ -1,17 +1,17 @@
 use std::{
     pin::pin,
-    sync::Arc,
+    sync::{Arc, Mutex},
     task::{Context, Poll, Waker},
 };
 
 use cargohold_contracts::{
     Access, AccessArgs, AdminConfig, BaseAccess, BeforeChangeArgs, Block, Cms, CmsParts,
-    Collection, CollectionAccess, Config, DatabaseAdapter, DisabledIn, Document, DocumentExt,
-    Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, KvAdapter, LocaleConfig,
-    Localization, Memory, Operation, Operations, Req, RequestOptions, Response, Result,
-    SanitizedCollection, SanitizedConfig, SanitizedGlobal, User, ValidateArgs, Validity, array,
-    blocks, db, document, field, group, json, json_response, relationship, select, tabs, text,
-    unlabeled_collapsible, unnamed_tab,
+    Collection, CollectionAccess, Config, Database, DatabaseAdapter, DisabledIn, Document,
+    DocumentExt, Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, IdType, KvAdapter,
+    LocaleConfig, Localization, Memory, Operation, Operations, Req, RequestOptions, Response,
+    Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User,
+    ValidateArgs, Validity, array, blocks, db, document, field, group, json, json_response,
+    relationship, select, tabs, text, unlabeled_collapsible, unnamed_tab,
 };
 use http::StatusCode;
 
@@ -278,4 +278,73 @@ fn requests_choose_locales_like_payload() {
     });
     assert_eq!(json!(inner.locale), "de");
     assert_eq!(outer.context.get("seen"), Some(json!(true)));
+}
+
+#[derive(Default)]
+struct Transactions(Mutex<Vec<&'static str>>);
+
+impl Transactions {
+    fn add(&self, step: &'static str) {
+        self.0.lock().unwrap().push(step);
+    }
+}
+
+#[async_trait::async_trait]
+impl Database for Transactions {
+    fn name(&self) -> &str {
+        "transactions"
+    }
+
+    fn default_id_type(&self) -> IdType {
+        IdType::Number
+    }
+
+    async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
+        self.add("begin");
+        Ok(Some("1".into()))
+    }
+
+    async fn commit_transaction(&self, _: &TransactionId) -> Result<()> {
+        self.add("commit");
+        Ok(())
+    }
+
+    async fn rollback_transaction(&self, _: &TransactionId) -> Result<()> {
+        self.add("rollback");
+        Ok(())
+    }
+
+    fn abandon_transaction(&self, _: &TransactionId) {
+        self.add("abandon");
+    }
+}
+
+#[test]
+fn every_transaction_comes_to_an_end() {
+    let known = cms();
+    let db = Arc::new(Transactions::default());
+    let cms = Cms::new(CmsParts {
+        config: known.config.clone(),
+        db: db.clone(),
+        email: None,
+        kv: known.kv.clone(),
+        operations: Operations::default(),
+    });
+    let req = cms.request(RequestOptions::default());
+    let steps = || std::mem::take(&mut *db.0.lock().unwrap());
+
+    let nested = |req: Req| async move { req.transaction(|_| async { Ok(1) }).await };
+    assert_eq!(run(req.transaction(nested)).unwrap(), 1);
+    assert_eq!(steps(), ["begin", "commit"]);
+
+    let stopped = req.transaction(|_| async { Err::<(), _>(Error::internal("stop")) });
+    assert_eq!(run(stopped).unwrap_err().message, "stop");
+    assert_eq!(steps(), ["begin", "rollback"]);
+
+    let mut waiting = Box::pin(req.transaction(|_| std::future::pending::<Result<()>>()));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(waiting.as_mut().poll(&mut context).is_pending());
+    assert_eq!(steps(), ["begin"]);
+    drop(waiting);
+    assert_eq!(steps(), ["abandon"]);
 }
