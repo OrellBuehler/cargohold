@@ -21,7 +21,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - **Filters of the app:** `.operator_handler(..)` changes or replaces a comparison, as `query.operatorHandlers` does in Payload. `postgres_unaccent()` is there, and `.extension("unaccent")` installs what it needs.
 - **Encrypted connections:** `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslnegotiation`, `uselibpqcompat` and `PGSSLMODE` work as in node-postgres, with Mozilla's certificate authorities by default. For `ssl: { rejectUnauthorized: false }` in the app's config, write `sslmode=no-verify` in the URL.
 - **Missing:** a custom schema name, read replicas, creating the database when it does not exist, the message for a value that has to be unique in every language, and the key-value store in `payload_kv`.
-- **Known failures**, from the 70 of Payload's test files in that check that use the database: tests that look into Payload's own SQL statements, sessions or drizzle objects cannot pass there. That is two tests of `select`, five of `access-control` and eight of `database`. `crates/db-postgres/tests` covers the same behaviour in Rust.
+- **Known failures**, from about 60 of Payload's test suites in that check: tests that look into Payload's own SQL statements, sessions or drizzle objects cannot pass there. That is two tests of `select`, five of `access-control` and eight of `database`. `crates/db-postgres/tests` covers the same behaviour in Rust.
 
 ### What differs from Payload on purpose
 

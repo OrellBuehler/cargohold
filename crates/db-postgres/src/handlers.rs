@@ -25,14 +25,13 @@ pub fn postgres_unaccent() -> OperatorHandler {
         .required_extensions(["unaccent"])
 }
 
-pub(crate) async fn create_extensions(client: &Client, extensions: &[String]) -> Result<()> {
+pub(crate) async fn create_extensions(client: &Client, extensions: &[String]) {
     for name in extensions {
         let sql = format!("create extension if not exists {}", quote(name));
         if let Err(cause) = client.batch_execute(&sql).await {
             error!("Failed to create the extension {name}: {cause}");
         }
     }
-    Ok(())
 }
 
 pub(crate) async fn check_extensions(client: &Client, handlers: &[OperatorHandler]) -> Result<()> {

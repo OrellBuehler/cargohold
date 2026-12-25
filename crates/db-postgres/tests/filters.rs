@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use cargohold::{
-    Cms, Collection, Config, Create, Document, Find, LocalApi, Value, Where, date, db::PushSchema,
-    document, json, number, postgres, start, text,
+    Cms, Collection, Config, Create, Document, Find, LocalApi, Start, Value, Where, date,
+    db::PushSchema, document, json, number, postgres, start_with, text,
 };
 use cargohold_contracts::Operator;
 use cargohold_db_postgres::{IdColumn, Operand, OperatorHandler, Postgres, Sql, postgres_unaccent};
@@ -19,10 +19,14 @@ fn with_database<F: Future<Output = ()>>(name: &str, test: impl FnOnce(Postgres)
             client.batch_execute(&statement).await.unwrap();
         }
         let (server, _) = url.rsplit_once('/').unwrap();
-        test(postgres(format!("{server}/{database}")).push(PushSchema::default())).await;
+        test(postgres(format!("{server}/{database}"))).await;
         let statement = format!("drop database {database} with (force)");
         client.batch_execute(&statement).await.unwrap();
     });
+}
+
+async fn start_app(config: Config) -> cargohold::Result<Cms> {
+    start_with(config, Start::Development(PushSchema::default())).await
 }
 
 fn config(db: Postgres) -> Config {
@@ -37,7 +41,7 @@ fn config(db: Postgres) -> Config {
 }
 
 async fn cms(db: Postgres, items: impl IntoIterator<Item = Document>) -> Cms {
-    let cms = start(config(db)).await.unwrap();
+    let cms = start_app(config(db)).await.unwrap();
     for item in items {
         let args = Create::new("items", item).override_access(true);
         cms.create(args).await.unwrap();
@@ -90,7 +94,7 @@ fn ignores_accents() {
 #[test]
 fn names_the_missing_extension() {
     with_database("missing_extension", async |db| {
-        let error = start(config(db.operator_handler(postgres_unaccent()))).await;
+        let error = start_app(config(db.operator_handler(postgres_unaccent()))).await;
         let message = error.err().unwrap().to_string();
         assert!(message.contains("\"postgres-unaccent\""), "{message}");
         assert!(message.contains("\"unaccent\""), "{message}");
@@ -105,7 +109,7 @@ fn refuses_two_replacements_of_an_operator() {
         let db = db
             .operator_handler(handler("first"))
             .operator_handler(handler("second").field_types(["text"]));
-        let message = start(config(db)).await.err().unwrap().to_string();
+        let message = start_app(config(db)).await.err().unwrap().to_string();
         for name in ["first", "second", "contains"] {
             assert!(message.contains(name), "{message}");
         }
