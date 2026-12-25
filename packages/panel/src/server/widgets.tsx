@@ -10,7 +10,9 @@ import {
 import { formatRelativeDate, getRelativeTimeFormat } from '@payloadcms/ui/utilities/formatRelativeDate'
 import { WidgetCard, WidgetList } from '../../node_modules/@payloadcms/ui/dist/widgets/WidgetCard/index.js'
 import { formatAdminURL, PREFERENCE_KEYS } from 'payload/shared'
+import { useMemo } from 'react'
 
+import { withDateLabels } from '../dates.ts'
 import { useNavGroups } from './useNavGroups.ts'
 
 export const WelcomeWidget = ({ displayName }: { displayName?: string }) => {
@@ -28,13 +30,17 @@ export const WelcomeWidget = ({ displayName }: { displayName?: string }) => {
 export const CollectionCards = ({ globalData = [] }: { globalData?: any[] }) => {
   const { config } = useConfig()
   const { permissions, user } = useAuth()
+  const navGroups = useNavGroups()
+  if (!user) {
+    return null
+  }
   return (
     <CollectionCardsClient
       adminRoute={config.routes.admin}
       globalData={globalData}
-      navGroups={useNavGroups()}
+      navGroups={navGroups}
       permissions={permissions!}
-      userId={user!.id}
+      userId={user.id}
     />
   )
 }
@@ -47,11 +53,19 @@ export const ActivityWidget = ({
   initialPages: any
 }) => {
   const { config } = useConfig()
-  const { t } = useTranslation()
+  const { i18n, t } = useTranslation()
+  const pages = useMemo(
+    () =>
+      initialPages && {
+        pinned: withDateLabels(initialPages.pinned, i18n.language),
+        recents: withDateLabels(initialPages.recents, i18n.language),
+      },
+    [i18n.language, initialPages],
+  )
   return (
     <ActivityWidgetClient
       excludedCollections={excludedCollections}
-      initialPages={initialPages}
+      initialPages={pages}
       labels={{
         addPin: t('general:selectLabel', { label: t('general:documents') }),
         loadError: t('error:unknown'),

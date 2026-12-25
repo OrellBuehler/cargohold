@@ -14,14 +14,25 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 
 - **There:** `crates/versions` saves a version on every write, with drafts, autosave, unpublish and the limit per document, reads the latest version of a document, and works out the publish status per language. [Write path](write-path.md) wrote this, because Payload turns versions on for every collection. `src/globals` finds, updates and validates globals, with access rules, all hooks, locks, drafts, a status per language and a saved version per update. [Hooks and Local API](hooks-and-local-api.md) wrote that.
 - `src/collections` finds, counts and restores the versions of documents, and `src/globals` those of globals. Rules for reading are taken over for versions as in Payload.
+- `src/hierarchy` has what folders, tags and other hierarchies do with documents: paths, checks when a document moves, limits of a folder's collections, and deleting with children. [App definition](app-definition.md) puts these functions into the finished config. For the panel, `load_tree` reads the folder tree of the sidebar and `ancestors` the way to a folder.
 - **Missing:** versions of uploads are refused with 501 until [Files](files.md) has them.
 
 What versions do differently from Payload:
 
 - `beforeRead` of a global works when one version is found by its ID. Payload loses the content of the version there.
 - A virtual field that is selected inside a version is filled in. Payload leaves it empty.
+- A localized field in a block that was never filled in is left out of a version on Postgres. Payload stores an empty row for every language there and answers `null`.
 
-`crates/versions/tests` covers what Payload tests inside JavaScript, by changing the running config or watching the database: `saving.rs` for the limit of versions, the `draft` flag of hooks and failing writes, `locks.rs` for old locks.
+What hierarchies do differently from Payload:
+
+- A document above a draft is read as a draft, one above a published document as published. In Payload it depends on the level and on what the request read before.
+- If a document has no title in a language, that part is left out of the path in that language. Payload writes `undefined`.
+- Paths also work when the title is a number or the ID. Payload fails there and leaves the paths out.
+- After writing a document below several others, the path of a populated parent has all titles. Payload sometimes writes an ID in place of a title there.
+- If the parents of documents form a circle in the database, the path ends there. Payload never answers.
+- `hierarchyCacheStats` in the context is not filled in. Each level above the documents found is read once for all of them.
+
+`crates/versions/tests` covers what Payload tests inside JavaScript, by changing the running config or watching the database: `saving.rs` for the limit of versions, the `draft` flag of hooks and failing writes, `locks.rs` for old locks, `hierarchies.rs` for how often ancestors are read.
 
 As in Payload, easy to miss:
 
