@@ -5,7 +5,9 @@ use cargohold::{
     ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, SyncFunction, Task, TaskArgs,
     TypescriptConfig, Workflow, checkbox,
     js::{Assign, Js, Prop},
-    number, postgres, relationship, rich_text, text,
+    number, postgres, relationship, rich_text,
+    richtext::lexical,
+    text,
 };
 
 use crate::apps::queues::{
@@ -45,7 +47,6 @@ fn simple() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: editor (lexicalEditor), queues/config.postgreslogs.ts:19
 // Not ported yet: db.logger, queues/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
@@ -57,6 +58,7 @@ pub fn config(config: Config) -> Config {
         }))
         .collection(posts())
         .collection(simple())
+        .editor(lexical())
         .jobs(
             Jobs::new()
                 .auto_run(AutoRun::Crons(vec![

@@ -1,4 +1,5 @@
 pub mod closure;
+pub mod components;
 pub mod emit;
 pub mod graph;
 pub mod instrument;

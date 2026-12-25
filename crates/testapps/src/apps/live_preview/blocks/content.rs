@@ -1,12 +1,13 @@
 use cargohold::{
     Block, ConditionArgs, Field, FieldAdmin, array, checkbox, document, group,
     js::{Js, Prop},
-    radio, relationship, rich_text, row, select, text,
+    radio, relationship, rich_text,
+    richtext::lexical,
+    row, select, text,
 };
 
 use crate::apps::live_preview::fields::invert_background;
 
-// Not ported yet: rich_text: editor (lexicalEditor), live-preview/blocks/Content/index.ts:36
 fn column_fields() -> Vec<Field> {
     vec![
         select(
@@ -20,7 +21,10 @@ fn column_fields() -> Vec<Field> {
         )
         .default_value("oneThird")
         .into(),
-        rich_text("richText").label("Rich Text").into(),
+        rich_text("richText")
+            .label("Rich Text")
+            .editor(lexical())
+            .into(),
         checkbox("enableLink").into(),
         group("link")
             .admin(

@@ -8,8 +8,8 @@ use crate::{
     graph::{Graph, Node, NodeKind},
     project::{Project, SiteKind},
     shapes::{
-        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, CONDITION, DEFAULT_VALUE, ENDPOINT, FIELD_HOOK,
-        HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_OPERATION, CONDITION, DEFAULT_VALUE, ENDPOINT,
+        FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
     },
 };
 
@@ -37,7 +37,8 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         .collect();
     environment.push(("roles".into(), json!(["admin", "editor"])));
     environment.push(("slug".into(), json!("posts")));
-    let nodes: Vec<Node> = functions
+    environment.push(("words".into(), json!({ "$": functions.len() })));
+    let mut nodes: Vec<Node> = functions
         .iter()
         .map(|(site, name)| Node {
             kind: NodeKind::Function {
@@ -48,8 +49,18 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
             },
             site: Some(*site),
             call: None,
+            result: None,
         })
         .collect();
+    nodes.push(Node {
+        kind: NodeKind::Other {
+            name: "RegExp".into(),
+            text: r"/\s+/g".into(),
+        },
+        site: None,
+        call: None,
+        result: None,
+    });
     let graph = Graph {
         configs: Vec::new(),
         nodes,
@@ -443,6 +454,45 @@ fn tasks_take_what_they_use_from_the_workflow() {
 }
 
 #[test]
+fn tasks_see_the_changed_job_of_the_workflow() {
+    let workflow = |rest: &str| {
+        format!(
+            "const rule = async ({{ job, inlineTask }}) => {{
+                job.input = {{ count: 1 }}
+                await inlineTask('1', {{
+                    task: async ({{ req }}) => {{
+                        job.input.count = 2
+                        await req.payload.update({{
+                            collection: 'payload-jobs', id: job.id, data: {{ input: job.input }},
+                        }})
+                        return {{ output: {{}} }}
+                    }},
+                }})
+                {rest}
+            }}"
+        )
+    };
+    assert_eq!(
+        body(&WORKFLOW, &workflow("")),
+        "let mut job = Document::clone(&args.job);\n\
+         job.assign(\"input\", json!({ \"count\": 1 }));\n\
+         args.tasks.inline(\"1\", Document::new(), {\n\
+         let job = job.clone();\n\
+         move |args: TaskArgs| {\nlet mut job = job.clone();\n\
+         run_async(async move {\n\
+         job.assign_at(&[\"input\", \"count\"], 2);\n\
+         args.req.cms.update_by_id(UpdateById::new(\"payload-jobs\", job.prop(\"id\").to_id(), \
+         Document::new().with(\"input\", job.prop(\"input\")))).await?;\n\
+         Ok(Document::new())\n})\n}\n}).await?;\n\
+         Ok(())"
+    );
+    assert_eq!(
+        reason(&WORKFLOW, &workflow("console.log(job.input)")),
+        "runs a task that changes a value which is read later"
+    );
+}
+
+#[test]
 fn a_task_reads_the_job_as_it_changes_it() {
     assert_eq!(
         body(
@@ -508,5 +558,285 @@ fn invalid_fields_are_named_in_the_error() {
         ),
         "Err(Error::validation(&args.req.i18n, Some(Entity::Collection(\"posts\")), None, \
          vec![field_error(\"slug\", format!(\"No {}\", args.value.to_text()))]))"
+    );
+}
+
+#[test]
+fn patterns_replace_test_and_match() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            r"const words = /\s+/g
+            const slug = (text: string) => text.trim().replace(words, '-').replace(/[^\w-]+/g, '')
+            const rule = ({ value }) => slug(value).toLowerCase()"
+        ),
+        r#"args.value.trimmed().replaced(pattern!(r"\s+", "g"), "-").replaced(pattern!(r"[^\w-]+", "g"), "").lower_case().to_json()"#
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            r"const rule = ({ value }) => {
+                if (!/^v\d/i.test(value)) return value.split(/,/)
+                return value.match(/(\d+)/)?.[1]
+            }"
+        ),
+        "if !pattern!(r\"^v\\d\", \"i\").test(&args.value) {\n\
+         return args.value.split(pattern!(\",\"));\n}\n\
+         args.value.found(pattern!(r\"(\\d+)\")).prop(1).cloned()"
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            r"const rule = ({ value }) =>
+                value.replace(/\b(\w)/g, (_, letter) => letter.toUpperCase())"
+        ),
+        r#"args.value.replaced_with(pattern!(r"\b(\w)", "g"), |found| found.group(1).upper_case().to_text()).to_json()"#
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            r"const words = /\s+/g
+            const rule = ({ value }) => words.test(value)"
+        ),
+        "uses a pattern that keeps the place of its last match"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value.match(/(?<x>a)/)?.groups?.x"
+        ),
+        "reads `groups` of a match"
+    );
+}
+
+#[test]
+fn dates_are_compared_as_numbers() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const now = new Date()
+                if (new Date(data.endsAt) < now) data.endedAt = now
+                data.checkedAt = new Date().toISOString()
+                return data
+            }"
+        ),
+        "let now = now_ms();\n\
+         if time_of(args.data.prop(\"endsAt\")) < now {\n\
+         args.data.assign(\"endedAt\", iso_date(now));\n}\n\
+         args.data.assign(\"checkedAt\", now_iso());\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        reason(&FIELD_HOOK, "const rule = () => `on ${new Date()}`"),
+        "writes a date in the server's time zone"
+    );
+}
+
+#[test]
+fn numbers_are_parsed_and_rounded() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => Math.max(0, parseFloat(value)).toFixed(2)"
+        ),
+        "Some(Value::from(to_fixed(largest([0.0, parse_float(&args.value)]), 2)))"
+    );
+}
+
+#[test]
+fn field_hooks_change_other_fields() {
+    let (output, body) = port(
+        &FIELD_HOOK,
+        "const rule = ({ siblingData }) => {
+            delete siblingData.fullName
+        }",
+    )
+    .unwrap();
+    assert_eq!(output, "FieldHookOutput");
+    assert_eq!(
+        body,
+        "FieldHookOutput::default().remove_sibling(\"fullName\")"
+    );
+    assert_eq!(
+        self::body(
+            &FIELD_HOOK,
+            "const rule = ({ data, siblingData, value }) => {
+                if (value) siblingData.title = value
+                data.seo.length = 5
+                return String(value)
+            }"
+        ),
+        "let mut output = FieldHookOutput::default();\n\
+         if args.value.is_truthy() {\n\
+         output.sibling_data.push((\"title\".into(), args.value.clone()));\n}\n\
+         output = output.set(\"seo.length\", 5);\n\
+         FieldHookOutput { value: Some(Value::from(args.value.to_text())), ..output }"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ siblingData }) => {
+                siblingData.title = 'a'
+                return siblingData.title
+            }"
+        ),
+        "reads `title` after it changed"
+    );
+}
+
+#[test]
+fn hooks_before_an_operation_keep_its_arguments() {
+    let (output, body) = port(
+        &BEFORE_OPERATION,
+        "const rule = ({ args, operation, req }) => {
+            if (operation === 'updateByID') req.context.isUpdate = true
+            return args
+        }",
+    )
+    .unwrap();
+    assert_eq!(output, "Option<OperationArgs>");
+    assert_eq!(
+        body,
+        "if args.operation == HookOperation::UpdateById {\n\
+         args.req.context.assign(\"isUpdate\", true);\n}\nNone"
+    );
+}
+
+#[test]
+fn search_params_grow_one_by_one() {
+    assert_eq!(
+        body(
+            &URL,
+            "const rule = ({ data }) => {
+                const params = new URLSearchParams()
+                Object.entries({ slug: data.slug }).forEach(([key, value]) => {
+                    params.append(key, value)
+                })
+                return `/preview?${params.toString()}`
+            }"
+        ),
+        "let mut params = SearchParams::default();\n\
+         for item in entries(Document::new().with(\"slug\", args.data.prop(\"slug\"))).list().into_iter().flatten() {\n\
+         params.append(item.prop(0), item.prop(1));\n}\n\
+         Some(format!(\"/preview?{}\", params))"
+    );
+}
+
+#[test]
+fn requests_and_responses_are_read_and_written() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = (req) => {
+                const { searchParams } = new URL(req.url || '')
+                if (!searchParams.get('id')) {
+                    return new Response(null, { status: 204 })
+                }
+                return Response.json(searchParams.get('id'), {
+                    headers: { 'Cache-Control': 'no-store' },
+                })
+            }"
+        ),
+        "if !req.uri.query_param(\"id\").is_truthy() {\n\
+         return empty_response(StatusCode::NO_CONTENT);\n}\n\
+         json_response(StatusCode::OK, &req.uri.query_param(\"id\"))\
+         .with_header(\"Cache-Control\", \"no-store\")"
+    );
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            "const rule = ({ doc, req }) => {
+                req.responseHeaders = req.responseHeaders || new Headers()
+                req.responseHeaders.append('x-id', doc.id)
+                return doc
+            }"
+        ),
+        "add_response_header(&args.req, \"x-id\", args.doc.prop(\"id\"))?;\nOk(Some(args.doc))"
+    );
+    assert_eq!(
+        reason(
+            &ENDPOINT,
+            "const rule = (req) => new Response(req.user, { status: 200 })"
+        ),
+        "returns a response with an unusual body"
+    );
+}
+
+#[test]
+fn a_transaction_changes_the_request() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { addDataAndFileToRequest, commitTransaction, initTransaction } from 'payload'
+            const rule = async (req) => {
+                await addDataAndFileToRequest(req)
+                const isNew = await initTransaction(req)
+                await req.payload.create({ collection: 'posts', data: req.data, req })
+                if (isNew) await commitTransaction(req)
+                return Response.json({ done: true })
+            }"
+        ),
+        "req = read_data(&req).await?;\n\
+         let is_new = init_transaction(&mut req).await?;\n\
+         req.cms.create(Create::new(\"posts\", req.data.to_object()).req(&req)).await?;\n\
+         if is_new {\ncommit_transaction(&mut req).await?;\n}\n\
+         json_response(StatusCode::OK, &json!({ \"done\": true }))"
+    );
+}
+
+#[test]
+fn other_servers_are_called_and_emails_sent() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            "const rule = async ({ doc, req }) => {
+                const answer = await fetch('https://a.ch', {
+                    body: JSON.stringify(doc),
+                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST',
+                })
+                if (!answer.ok) throw new Error(await answer.text())
+                const { url } = await answer.json()
+                await req.payload.sendEmail({ to: doc.email, subject: 'Done', text: url })
+            }"
+        ),
+        "let answer = fetch(Fetch::new(\"https://a.ch\").body(stringify(&args.doc))\
+         .set(\"Content-Type\", \"application/json\").method(\"POST\")).await?;\n\
+         if !answer.is_ok() {\n\
+         return Err(Error::internal(answer.text()).with_name(\"Error\"));\n}\n\
+         let source = answer.json()?;\n\
+         args.req.cms.send_email(EmailMessage::default()\
+         .to(addresses(args.doc.prop(\"email\"))).subject(\"Done\")\
+         .text(source.prop(\"url\").to_text())).await?;\n\
+         Ok(None)"
+    );
+}
+
+#[test]
+fn hashes_are_written_as_hex() {
+    assert_eq!(
+        body(
+            &DEFAULT_VALUE,
+            "import crypto, { createHmac } from 'crypto'
+            const rule = () => crypto.randomBytes(20).toString('hex')"
+        ),
+        "Value::from(random_hex(20))"
+    );
+    assert_eq!(
+        body(
+            &DEFAULT_VALUE,
+            "import { createHmac } from 'node:crypto'
+            const rule = ({ user }) => createHmac('sha256', 'key').update(user.id).digest('hex')"
+        ),
+        "Value::from(hmac_sha256_hex(\"key\", args.req.user.prop(\"id\")))"
+    );
+    assert_eq!(
+        reason(
+            &DEFAULT_VALUE,
+            "import { createHash } from 'crypto'
+            const rule = () => createHash('md5').update('a').digest('hex')"
+        ),
+        "calls `createHash` in an unusual way"
     );
 }

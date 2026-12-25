@@ -8,7 +8,7 @@ use super::{
     Body, HashMap, HashSet, Kind, Mode, NodeKind, Output, Part, Result, Source, Stop, Term,
     Translator,
     conditions::{Condition, variant},
-    part, source,
+    part, passed, source,
     statements::branch,
     stop,
     values::{Property, bare, constant_code},
@@ -72,13 +72,21 @@ impl<'a> Translator<'_, 'a> {
                 quote(key)
             ))));
         }
+        if method == "test" {
+            let object = self.value(&callee.object)?;
+            return match object.kind {
+                Kind::Pattern => self.tested(&object, call).map(Some),
+                _ => Ok(None),
+            };
+        }
         if let ("some" | "every", Some(first)) = (method, first) {
             let object = self.value(&callee.object)?;
             return self.any_or_all(&object, first, method == "every").map(Some);
         }
         let (Some(first), true) = (
             first,
-            matches!(method, "endsWith" | "has" | "includes" | "startsWith"),
+            matches!(method, "endsWith" | "has" | "includes" | "startsWith")
+                && call.arguments.len() == 1,
         ) else {
             return Ok(None);
         };
@@ -94,6 +102,10 @@ impl<'a> Translator<'_, 'a> {
                     object.code,
                     quote(&name.to_ascii_lowercase())
                 ))));
+            }
+            ("has", Kind::Cookies | Kind::Query) => {
+                let term = self.web_value(&object, "get", first)?;
+                return Ok(term.map(|term| Condition::new(format!("{}.is_some()", term.code))));
             }
             ("has", _) => return Ok(None),
             ("includes", Kind::Constant) if object.constant.is_array() => {
@@ -216,7 +228,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn inside_callback<T>(&mut self, work: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+    pub fn inside_callback<T>(&mut self, work: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         let is_in_callback = std::mem::replace(&mut self.is_in_callback, true);
         let result = work(self);
         self.is_in_callback = is_in_callback;
@@ -246,7 +258,7 @@ impl<'a> Translator<'_, 'a> {
                 format!(
                     "{}.iter().map(|{name}| {}).collect::<Value>()",
                     object.code,
-                    bare(&value)
+                    passed(bare(&value), &name)
                 ),
                 Kind::Item,
             ));
@@ -254,6 +266,7 @@ impl<'a> Translator<'_, 'a> {
         let test = self
             .inside_callback(|own| own.test(callback, item))?
             .into_code();
+        let test = passed(&test, &name);
         let iter = if object.is_place { "iter" } else { "into_iter" };
         Ok(match (method, object.is_place) {
             ("find", _) => Term::new(
@@ -292,7 +305,7 @@ impl<'a> Translator<'_, 'a> {
                 self.bind_callback(parameters, item);
                 let term = self.inside_callback(|own| own.value(body))?;
                 let value = self.json_option(&term, true)?;
-                let value = bare(&value);
+                let value = passed(bare(&value), &name);
                 (
                     format!("map(|items| items.iter().map(|{name}| {value}).collect::<Value>())"),
                     Kind::Owned,
@@ -302,6 +315,7 @@ impl<'a> Translator<'_, 'a> {
                 let test = self
                     .inside_callback(|own| own.test(callback, item))?
                     .into_code();
+                let test = passed(&test, &name);
                 match method {
                     "find" => (
                         format!("and_then(|items| items.iter().find(|{name}| {test}))"),
@@ -332,8 +346,10 @@ impl<'a> Translator<'_, 'a> {
             .symbol_id()?;
         match self.project.resolve(self.file, symbol) {
             Resolved::Package(package, name)
-                if matches!(&*package, "next/cache" | "payload")
-                    || package.starts_with("payload/") =>
+                if matches!(
+                    &*package,
+                    "crypto" | "next/cache" | "node:crypto" | "payload"
+                ) || package.starts_with("payload/") =>
             {
                 Some(name)
             }
@@ -356,6 +372,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
+        if let Some(term) = self.web_call(call)? {
+            return Ok(term);
+        }
         let first = call.arguments.first().and_then(Argument::as_expression);
         let unknown = |own: &Self| stop(format!("calls {}", own.snippet(&call.callee)));
         if let Expression::Identifier(name) = &call.callee {
@@ -366,8 +385,8 @@ impl<'a> Translator<'_, 'a> {
                 return self.sleep_for(&time);
             }
             if !self.is_global(&call.callee) {
-                if name.name == "randomUUID" {
-                    return stop("calls `randomUUID`");
+                if self.package_function(&call.callee).as_deref() == Some("randomUUID") {
+                    return Ok(Term::new("random_uuid()", Kind::Text));
                 }
                 if self.is_translate(&call.callee)
                     && let Some(first) = first
@@ -388,6 +407,9 @@ impl<'a> Translator<'_, 'a> {
                     Ok(None) => self.own_value(call),
                     Err(stop) => Err(stop),
                 };
+            }
+            if let Some(term) = self.global_function(name.name.as_str(), call)? {
+                return Ok(term);
             }
             return match (name.name.as_str(), first) {
                 ("String", Some(first)) => {
@@ -417,6 +439,11 @@ impl<'a> Translator<'_, 'a> {
         };
         let method = callee.property.name.as_str();
         if self.is_global(&callee.object) {
+            let name = self.snippet(&callee.object);
+            let name = format!("{}.{method}", name.trim_matches('`'));
+            if let Some(term) = self.global_function(&name, call)? {
+                return Ok(term);
+            }
             return match (self.snippet(&callee.object).as_str(), method, first) {
                 ("`Promise`", "resolve", Some(first)) => self.value(first),
                 ("`Promise`", "resolve", None) => Ok(Term::undefined()),
@@ -426,6 +453,12 @@ impl<'a> Translator<'_, 'a> {
                     let term = self.value(first)?;
                     let code = self.by_reference(&term)?;
                     Ok(Term::new(format!("stringify({code})"), Kind::Text))
+                }
+                ("`JSON`", "parse", Some(first)) if call.arguments.len() == 1 => {
+                    self.must_throw()?;
+                    let term = self.value(first)?;
+                    let code = self.by_reference(&term)?;
+                    Ok(Term::new(format!("parse_json({code})?"), Kind::Item))
                 }
                 ("`Object`", "entries" | "keys" | "values", Some(first)) => {
                     let term = self.value(first)?;
@@ -443,10 +476,23 @@ impl<'a> Translator<'_, 'a> {
             };
         }
         let object = self.value(&callee.object)?;
+        if let Some(term) = self.text_method(&object, method, call)? {
+            return Ok(term);
+        }
+        if let Some(first) = first
+            && let Some(term) = self.web_value(&object, method, first)?
+        {
+            return Ok(term);
+        }
         match (object.kind, method, first) {
+            (Kind::Fetched, "json" | "text", None) => self.fetched(&object, method),
             (Kind::Request, "json", None) => {
                 self.wait(&format!("read_json(&{})", object.code), Kind::Item)
             }
+            (Kind::Request, "text", None) => {
+                self.wait(&format!("read_text(&{})", object.code), Kind::Text)
+            }
+            (Kind::Cms, "sendEmail", Some(message)) => self.send_email(&object, message),
             (Kind::Cms | Kind::Jobs, _, _) => self.local_api(&object, method, call),
             (Kind::Tasks, slug, _) => self.run_task(&object, slug, call),
             (Kind::Documents, "filter" | "find" | "map", Some(callback)) => {
@@ -469,43 +515,10 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Scalar,
                 ))
             }
-            (
-                Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Text | Kind::Header,
-                "split",
-                Some(first),
-            ) => {
-                let separator = self.value(first)?.constant;
-                let Some(separator) = separator.as_str() else {
-                    return stop("splits a text by a pattern");
-                };
-                let code = self.reference(&object)?;
-                let split = match object.kind {
-                    Kind::Text | Kind::Header => {
-                        format!("Js::split(&{code}, {})", quote(separator))
-                    }
-                    _ => format!("{code}.split({})", quote(separator)),
-                };
-                Ok(Term::new(split, Kind::Owned))
-            }
-            (Kind::Headers, "get", Some(first)) => {
-                let name = self.value(first)?;
-                let Value::String(name) = &name.constant else {
-                    return stop("reads a header by a computed name");
-                };
-                Ok(Term::new(
-                    format!(
-                        "{}.header({})",
-                        object.code,
-                        quote(&name.to_ascii_lowercase())
-                    ),
-                    Kind::Header,
-                ))
-            }
             (Kind::Request | Kind::I18n, "t", Some(first)) => {
                 let object = self.member(&object, "t")?;
                 self.translated(&object, call, first)
             }
-            (Kind::Text, "toISOString", None) if object.code == "now_iso()" => Ok(object),
             (Kind::Text, "toString", None) => Ok(object),
             (Kind::Json | Kind::Owned | Kind::Item, "filter" | "find" | "map", Some(callback)) => {
                 self.list(&object, method, callback)
@@ -517,7 +530,13 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             (
-                Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Text | Kind::Header,
+                Kind::Header
+                | Kind::Item
+                | Kind::Json
+                | Kind::Number
+                | Kind::Owned
+                | Kind::Scalar
+                | Kind::Text,
                 "toUpperCase" | "toLowerCase" | "trim" | "toString",
                 None,
             ) => {
@@ -616,6 +635,7 @@ impl<'a> Translator<'_, 'a> {
         let code = inner.with_first(code);
         self.changes |= inner.changes;
         self.changed.extend(inner.changed);
+        self.filled.extend(inner.filled);
         Ok(format!("{{\n{code}\n}}"))
     }
 
@@ -631,7 +651,11 @@ impl<'a> Translator<'_, 'a> {
     fn own_value(&mut self, call: &CallExpression<'a>) -> Result<Term> {
         let (mut inner, source) = self.helper(call)?;
         let throws = std::mem::replace(&mut inner.mode.throws, false);
+        inner.mode.fills_output = false;
         let mut code = inner.body(source.body, Output::FieldValue);
+        if let Err(Stop::Fills(place)) = code {
+            return stop(format!("sets a property of `{place}` and returns a value"));
+        }
         let waits = !inner.first.is_empty() || matches!(&code, Ok(code) if super::waits(code));
         let can_fail = waits || matches!(code, Err(Stop::Throws));
         if can_fail {
@@ -639,6 +663,7 @@ impl<'a> Translator<'_, 'a> {
                 return Err(Stop::Throws);
             }
             (inner, _) = self.helper(call)?;
+            inner.mode.fills_output = false;
             code = inner.body(source.body, Output::FieldValue);
         }
         let code = code.map_err(|stop| self.inside_of(call, stop))?;
@@ -688,10 +713,12 @@ impl<'a> Translator<'_, 'a> {
             file: self.project.sites[site].file,
             environment,
             locals: HashMap::new(),
+            root: self.root,
             names: self.names.clone(),
             variables: HashSet::new(),
             changed: HashSet::new(),
             captures: None,
+            filled: self.filled.clone(),
             first: Vec::new(),
             mode: Mode {
                 owns_job: false,
@@ -831,7 +858,7 @@ enum Inlined {
     Value(Term),
 }
 
-fn single<'a>(body: Body<'a>) -> Option<&'a Expression<'a>> {
+pub fn single<'a>(body: Body<'a>) -> Option<&'a Expression<'a>> {
     match body {
         Body::Value(value) => Some(value),
         Body::Statements([Statement::ReturnStatement(statement)]) => statement.argument.as_ref(),

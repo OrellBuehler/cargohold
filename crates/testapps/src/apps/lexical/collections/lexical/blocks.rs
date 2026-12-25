@@ -3,7 +3,9 @@ use cargohold::{
     FilterOptions, FilterOptionsArgs, Result, ValidateArgs, Validity, array, blocks, code, field,
     group,
     js::{Js, Prop},
-    radio, relationship, rich_text, select, tab, tabs, text, textarea, upload,
+    radio, relationship, rich_text,
+    richtext::{blocks_feature, fixed_toolbar_feature, lexical},
+    select, tab, tabs, text, textarea, upload,
 };
 
 pub fn filter_options_block() -> Block {
@@ -164,16 +166,29 @@ pub fn radio_buttons_block() -> Block {
         ))
 }
 
-// Not ported yet: rich_text_field: editor (lexicalEditor), lexical/collections/Lexical/blocks.ts:272
 pub fn rich_text_block() -> Block {
-    Block::new("richTextBlock").field(rich_text("richTextField"))
+    Block::new("richTextBlock").field(rich_text("richTextField").editor(lexical().features_with(
+        |args| {
+            let mut features = args.default_features;
+            features.extend([
+                fixed_toolbar_feature().into(),
+                blocks_feature().block(lexical_and_upload_block()).into(),
+            ]);
+            features
+        },
+    )))
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), lexical/collections/Lexical/blocks.ts:313
+fn lexical_and_upload_block() -> Block {
+    Block::new("lexicalAndUploadBlock")
+        .field(rich_text("subRichTextField").editor(lexical()))
+        .field(upload("subUploadField", "uploads"))
+}
+
 pub fn upload_and_rich_text_block() -> Block {
     Block::new("uploadAndRichText")
         .field(upload("upload", "uploads").required())
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical()))
 }
 
 pub fn relationship_has_many_block() -> Block {
@@ -210,9 +225,8 @@ pub fn sub_block_block() -> Block {
     )
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), lexical/collections/Lexical/blocks.ts:389
 fn content_block() -> Block {
-    Block::new("contentBlock").field(rich_text("richText").required())
+    Block::new("contentBlock").field(rich_text("richText").required().editor(lexical()))
 }
 
 fn text_area() -> Block {

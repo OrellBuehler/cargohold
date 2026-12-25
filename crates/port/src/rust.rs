@@ -59,6 +59,18 @@ pub fn snake(text: &str) -> String {
     }
 }
 
+pub fn raw(text: &str) -> String {
+    let is_plain = !text.contains(['"', '\\']);
+    let is_unclear = |letter: char| letter.is_control() || is_invisible(letter);
+    if is_plain || text.contains(is_unclear) || text.contains("\"#") {
+        return quote(text);
+    }
+    match text.contains('"') {
+        true => format!("r#\"{text}\"#"),
+        false => format!("r\"{text}\""),
+    }
+}
+
 pub fn quote(text: &str) -> String {
     let mut output = String::from("\"");
     let mut width = 0;
@@ -177,6 +189,11 @@ pub fn names(code: &str) -> Vec<Token<'_>> {
         let rest = &code[at..];
         if rest.starts_with("//") {
             at += rest.find('\n').unwrap_or(rest.len());
+            continue;
+        }
+        if rest.starts_with("r#\"") {
+            at += rest.find("\"#").map_or(rest.len(), |end| end + 2);
+            before = Before::Other;
             continue;
         }
         let letter = bytes[at];

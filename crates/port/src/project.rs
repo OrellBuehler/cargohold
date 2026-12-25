@@ -28,6 +28,7 @@ pub struct Project<'a> {
     pub files: Vec<File<'a>>,
     pub sites: Vec<Site>,
     by_path: HashMap<PathBuf, FileId>,
+    aliases: Aliases,
 }
 
 pub struct File<'a> {
@@ -97,6 +98,7 @@ impl<'a> Project<'a> {
             files: Vec::new(),
             sites: Vec::new(),
             by_path: HashMap::new(),
+            aliases: Aliases::default(),
         };
         let mut queue: VecDeque<PathBuf> = VecDeque::new();
         let mut seen = HashSet::new();
@@ -131,6 +133,7 @@ impl<'a> Project<'a> {
         for id in 0..project.files.len() {
             project.add_sites(id);
         }
+        project.aliases = aliases;
         Ok(project)
     }
 
@@ -170,6 +173,10 @@ impl<'a> Project<'a> {
 
     pub fn file(&self, path: &Path) -> Option<FileId> {
         self.by_path.get(path).copied()
+    }
+
+    pub fn resolve_from(&self, folder: &Path, specifier: &str) -> Option<PathBuf> {
+        self.aliases.resolve(&folder.join("index.ts"), specifier)
     }
 
     pub fn kind(&self, site: SiteId) -> AstKind<'a> {
@@ -518,6 +525,7 @@ impl<'a> File<'a> {
     }
 }
 
+#[derive(Default)]
 struct Aliases {
     base: PathBuf,
     paths: Vec<(String, String)>,
@@ -571,7 +579,7 @@ impl Aliases {
     }
 }
 
-fn find_file(path: &Path) -> Option<PathBuf> {
+pub fn find_file(path: &Path) -> Option<PathBuf> {
     const EXTENSIONS: [&str; 5] = ["ts", "tsx", "js", "jsx", "mjs"];
     let extension = path
         .extension()

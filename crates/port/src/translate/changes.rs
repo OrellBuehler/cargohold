@@ -9,14 +9,15 @@ use oxc::{
         },
     },
     semantic::SymbolId,
-    span::GetSpan,
+    span::{GetSpan, Span},
     syntax::operator::{AssignmentOperator, UnaryOperator},
 };
 use serde_json::Value;
 
 use super::{
     Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator, mentions, part, stop,
-    values::constant_value,
+    texts::date_value,
+    values::{bare, constant_value},
 };
 use crate::rust::quote;
 
@@ -27,8 +28,14 @@ const COPYING_METHODS: &[&str] = &[
 ];
 
 enum Target {
-    Variable(String),
+    Field(Term, Vec<String>),
     Property(Term, Vec<String>),
+    Variable(String),
+}
+
+pub fn is_field_data(term: &Term) -> bool {
+    matches!(term.kind, Kind::Object | Kind::Optional)
+        && matches!(term.code.as_str(), "args.data" | "args.sibling_data")
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -84,6 +91,16 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         changes
+    }
+
+    pub fn is_changed_for_later(&self, symbol: SymbolId, task: Span) -> bool {
+        let is_inside = |at: u32| (task.start..task.end).contains(&at);
+        let semantic = &self.project.files[self.file].semantic;
+        self.changes_of(symbol).into_iter().any(is_inside)
+            && (self.is_in_loop
+                || semantic
+                    .symbol_references(symbol)
+                    .any(|reference| semantic.reference_span(reference).start >= task.end))
     }
 
     fn is_stored_before(&self, symbol: SymbolId, change: u32) -> bool {
@@ -250,6 +267,9 @@ impl<'a> Translator<'_, 'a> {
             if term.code == OUTER_JOB {
                 return Err(Stop::OwnsJob);
             }
+            if is_field_data(term) && !path.is_empty() {
+                return Ok(Target::Field(term.clone(), path));
+            }
             if term.kind == Kind::Document
                 || (term.kind == Kind::Owned && self.variables.contains(&term.code))
                 || (term.kind == Kind::Context && path.len() == 1)
@@ -290,6 +310,7 @@ impl<'a> Translator<'_, 'a> {
                 self.changed.insert(name.clone());
                 Ok(format!("{name}.append({item});"))
             }
+            Target::Field(..) => stop("adds to a list of the document"),
             Target::Property(object, _) if object.kind == Kind::Context => {
                 stop("adds to a list of the context")
             }
@@ -305,6 +326,13 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn assignment(&mut self, assignment: &AssignmentExpression<'a>) -> Result<String> {
+        if let AssignmentTarget::StaticMemberExpression(member) = &assignment.left
+            && member.property.name == "responseHeaders"
+            && let Ok(req) = self.value(&member.object)
+            && req.kind == Kind::Request
+        {
+            return self.response_headers(&req, &assignment.right);
+        }
         let target = match &assignment.left {
             AssignmentTarget::AssignmentTargetIdentifier(name) => {
                 Target::Variable(self.identifier(name)?.code)
@@ -321,7 +349,10 @@ impl<'a> Translator<'_, 'a> {
         let own = match (&target, assignment.operator) {
             (_, AssignmentOperator::Assign) => None,
             (Target::Variable(name), _) => Some(Term::place(&**name, Kind::Owned)),
-            (Target::Property(object, path), _) => Some(Term {
+            (Target::Field(object, path), _) if self.filled.contains(&place(object, &path[0])) => {
+                return stop(format!("reads {} after it changed", path[0]));
+            }
+            (Target::Field(object, path) | Target::Property(object, path), _) => Some(Term {
                 is_place: true,
                 ..Term::new(
                     path.iter().fold(object.code.clone(), |code, key| {
@@ -398,6 +429,7 @@ impl<'a> Translator<'_, 'a> {
                 }
                 return Ok(format!("{name} = {code};"));
             }
+            Target::Field(object, path) => return self.fill(&object, &path, Some(value)),
             Target::Property(object, path) => (object, path),
         };
         let root = object.code.clone();
@@ -424,6 +456,64 @@ impl<'a> Translator<'_, 'a> {
         Ok(format!("let {name} = {code};\n{}", assign(&name)))
     }
 
+    pub fn fill(&mut self, object: &Term, path: &[String], value: Option<Term>) -> Result<String> {
+        if !self.mode.fills_output {
+            let name = match object.code.as_str() {
+                "args.data" => "data",
+                _ => "siblingData",
+            };
+            return Err(Stop::Fills(name.into()));
+        }
+        if self.is_in_loop {
+            return stop("changes the document inside of a loop");
+        }
+        let (list, set, remove) = match (object.code.as_str(), path) {
+            ("args.data", _) => ("data", "set", "remove"),
+            (_, [_]) => ("sibling_data", "set_sibling", "remove_sibling"),
+            _ => return stop("sets a property inside of `siblingData`"),
+        };
+        let key = match path {
+            [key] => key.trim_start_matches('&').into(),
+            path if path.iter().all(|key| key.starts_with('"')) => quote(
+                &path
+                    .iter()
+                    .map(|key| key.trim_matches('"'))
+                    .collect::<Vec<_>>()
+                    .join("."),
+            ),
+            _ => return stop("sets a property by a computed name"),
+        };
+        let code = match value {
+            None => format!("output = output.{remove}({key});"),
+            Some(term) => {
+                let term = match term.kind {
+                    Kind::Date => date_value(&term),
+                    _ => term,
+                };
+                let is_known = matches!(
+                    term.kind,
+                    Kind::Bool | Kind::Constant | Kind::Integer | Kind::Number | Kind::Text
+                ) || (term.kind == Kind::Item && !term.is_place);
+                match is_known {
+                    true => {
+                        let value = match term.kind {
+                            Kind::Constant => self.by_reference(&term)?,
+                            _ => self.json(&term, false)?,
+                        };
+                        format!("output = output.{set}({key}, {});", bare(&value))
+                    }
+                    false => {
+                        let value = self.json_option(&term, false)?;
+                        format!("output.{list}.push(({key}.into(), {value}));")
+                    }
+                }
+            }
+        };
+        self.forget(&format!("{}.prop({})", object.code, path[0]), &path[0]);
+        self.filled.insert(place(object, &path[0]));
+        Ok(code)
+    }
+
     pub fn change(&mut self, root: &str) -> Result<()> {
         if !root.contains('.') {
             self.changed.insert(root.into());
@@ -447,4 +537,8 @@ impl<'a> Translator<'_, 'a> {
     pub fn outer_symbols(&self) -> HashSet<SymbolId> {
         self.locals.keys().copied().collect()
     }
+}
+
+fn place(object: &Term, key: &str) -> String {
+    format!("{}.{}", object.code, key.trim_matches('"'))
 }

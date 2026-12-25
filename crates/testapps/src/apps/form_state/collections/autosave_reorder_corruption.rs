@@ -1,5 +1,6 @@
 use cargohold::{
-    Block, Collection, CollectionVersions, Drafts, blocks, rich_text, tabs, text, unnamed_tab,
+    Block, Collection, CollectionVersions, Drafts, blocks, rich_text, richtext::lexical, tabs,
+    text, unnamed_tab,
 };
 
 pub fn autosave_reorder_corruption() -> Collection {
@@ -13,13 +14,12 @@ pub fn autosave_reorder_corruption() -> Collection {
         .field(blocks("layout").block(section()))
 }
 
-// Not ported yet: content: editor (lexicalEditor), form-state/collections/AutosaveReorderCorruption/index.ts:26
 fn section() -> Block {
     Block::new("section").field(
         tabs().tab(
             unnamed_tab("Content")
                 .field(text("title").required())
-                .field(rich_text("content")),
+                .field(rich_text("content").editor(lexical())),
         ),
     )
 }

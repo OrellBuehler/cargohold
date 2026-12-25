@@ -1,0 +1,13 @@
+{
+  "src/collections/media.rs": {
+    "media": "d73264ad"
+  },
+  "src/collections/mod.rs": {},
+  "src/collections/users.rs": {
+    "users": "5c506718"
+  },
+  "src/mod.rs": {},
+  "src/payload_config.rs": {
+    "config": "e15411c6"
+  }
+}

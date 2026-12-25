@@ -2,7 +2,7 @@ use std::env;
 
 use cargohold::{
     Block, Collection, Config, Global, Localization, TypescriptConfig, Upload, blocks, number,
-    postgres, relationship, text, upload,
+    postgres, relationship, richtext::lexical, text, upload,
 };
 
 use crate::apps::select::{
@@ -65,7 +65,6 @@ fn force_select_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: editor (lexicalEditor), select/config.postgreslogs.ts:19
 // Not ported yet: db.logger, select/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
@@ -83,6 +82,7 @@ pub fn config(config: Config) -> Config {
         .collection(custom_id::custom_id())
         .collection(users::users_collection())
         .cors(["http://localhost:3000", "http://localhost:3001"])
+        .editor(lexical())
         .global(global_post())
         .global(force_select_global())
         .localization(Localization::new(vec!["en".into(), "de".into()], "en"))
