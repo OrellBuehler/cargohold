@@ -3,7 +3,7 @@ use std::sync::Arc;
 pub use cargohold_app::sanitize;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{Postgres, postgres};
-pub use cargohold_http::{handle, read_data, serve};
+pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_js as js;
 pub use cargohold_local_api::LocalApi;
 pub use cargohold_translations as languages;
