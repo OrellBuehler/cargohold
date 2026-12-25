@@ -1,0 +1,200 @@
+import { $ } from 'bun'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { parseArgs } from 'node:util'
+
+import { createDatabase } from '../../compat/src/database.ts'
+
+const { positionals, values: options } = parseArgs({
+  allowPositionals: true,
+  options: {
+    database: { default: 'mongodb', type: 'string' },
+    grep: { type: 'string' },
+    jobs: { default: '3', type: 'string' },
+    port: { default: '3300', type: 'string' },
+    work: { default: path.join(import.meta.dir, '.e2e'), type: 'string' },
+  },
+})
+
+const checkout = path.resolve(
+  process.env.PAYLOAD_CHECKOUT ?? path.join(import.meta.dir, '../../compat/.payload'),
+)
+
+const exclusions = Bun.TOML.parse(
+  await Bun.file(path.join(import.meta.dir, 'excluded.toml')).text(),
+) as { excluded: { reason: string; tests: string[] }[] }
+const patterns = exclusions.excluded.flatMap(({ tests }) => tests)
+const leftOut = [
+  '@visual',
+  ...patterns
+    .filter((pattern) => pattern.includes(' > '))
+    .map((pattern) => pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' > ', ' ')),
+].join('|')
+
+type Result = { error?: string; id: string; state: 'failed' | 'passed' | 'skipped' }
+
+const collect = (suite: any, titles: string[], results: Result[]) => {
+  const names = suite.title && !suite.title.endsWith('.ts') ? [...titles, suite.title] : titles
+  for (const spec of suite.specs ?? []) {
+    const last = spec.tests[0]?.results.at(-1)
+    const id = [suite.file, ...names, spec.title].join(' > ')
+    results.push({
+      error: last?.error?.message,
+      id,
+      state:
+        spec.tests[0]?.status === 'skipped' || !last ? 'skipped' : spec.ok ? 'passed' : 'failed',
+    })
+  }
+  for (const inner of suite.suites ?? []) {
+    collect(inner, names, results)
+  }
+}
+
+const waitUntilReady = async (server: Bun.Subprocess, log: string) => {
+  for (let i = 0; i < 240; i++) {
+    if (server.exitCode !== null) {
+      break
+    }
+    if ((await readFile(log, 'utf8').catch(() => '')).includes(' is ready on port ')) {
+      return
+    }
+    await Bun.sleep(500)
+  }
+  server.kill()
+  throw new Error(`The server did not start, see ${log}`)
+}
+
+const run = async (target: string, index: number): Promise<Result[]> => {
+  const [app, shard] = target.split(':') as [string, string?]
+  const [suite, configFile] = app.split('#') as [string, string?]
+  const folder = suite.split('/')[0]!
+  const port = String(Number(options.port) + index)
+  const name = target.replace(/\W+/g, '_')
+  const work = path.resolve(options.work, name)
+
+  await rm(work, { force: true, recursive: true })
+  await mkdir(work, { recursive: true })
+  const env = {
+    ...process.env,
+    ...(await createDatabase(options.database, `panel_${name}`, work)),
+    DISABLE_LOGGING: 'true',
+    PANEL_WORK: work,
+    PAYLOAD_CHECKOUT: checkout,
+    PAYLOAD_DATABASE: options.database,
+    PORT: port,
+  }
+  const log = path.join(work, 'server.log')
+  const server = Bun.spawn(
+    [path.join(import.meta.dir, 'reference.sh'), configFile ? `${folder}#${configFile}` : folder],
+    { env, stderr: Bun.file(log), stdout: Bun.file(log) },
+  )
+  try {
+    await waitUntilReady(server, log)
+    const output = Bun.file(path.join(work, 'playwright.log'))
+    const command = [
+      'node',
+      'node_modules/@playwright/test/cli.js',
+      'test',
+      '--config',
+      `test/__panel-${port}/playwright.config.ts`,
+      '--grep-invert',
+      leftOut,
+      ...(options.grep ? ['--grep', options.grep] : []),
+      `test/${suite}/`,
+    ]
+    const settings = {
+      cwd: checkout,
+      env: {
+        ...env,
+        NODE_OPTIONS: '--no-deprecation --max-old-space-size=4096',
+        PAYLOAD_FRAMEWORK: folder === 'admin-root' ? 'next' : 'tanstack-start',
+      },
+    }
+    if (shard) {
+      const [number, total] = shard.split('/').map(Number) as [number, number]
+      const listed = Bun.spawn([...command, '--list', '--reporter', 'list'], settings)
+      const tests = (await new Response(listed.stdout).text())
+        .split('\n')
+        .filter((line) => line.startsWith('  ['))
+        .map((line) => line.trim().replace(/(\.spec\.ts):\d+:\d+/, '$1'))
+      const size = Math.ceil(tests.length / total)
+      const listFile = path.join(work, 'tests.txt')
+      const files = [...new Bun.Glob(`${suite}/**/*.spec.ts`).scanSync(path.join(checkout, 'test'))]
+      await writeFile(
+        listFile,
+        [
+          ...files.map((file) => `${file} › no test has this name`),
+          ...tests.slice((number - 1) * size, number * size),
+        ].join('\n'),
+      )
+      command.push('--test-list', listFile)
+    }
+    await Bun.spawn(command, { ...settings, stderr: output, stdout: output }).exited
+    await Bun.write(
+      path.join(work, 'notes.json'),
+      await (await fetch(`http://localhost:${port}/__reference/notes`)).text(),
+    )
+    const report = await Bun.file(path.join(work, 'results.json')).json()
+    const results: Result[] = []
+    for (const inner of report.suites) {
+      collect(inner, [], results)
+    }
+    if (!results.length) {
+      throw new Error(`No tests ran, see ${work}/playwright.log`)
+    }
+    for (const { message } of report.errors ?? []) {
+      results.push({ error: message, id: `${suite} > outside of tests`, state: 'failed' })
+    }
+    return results
+  } finally {
+    server.kill()
+    await $`rm -rf ${checkout}/test/__panel-${port}`.quiet()
+  }
+}
+
+const included = positionals.filter((target) => {
+  if (patterns.includes(target.split(/[:#]/)[0]!)) {
+    console.log(`${target}: excluded`)
+    return false
+  }
+  return true
+})
+const targets = included.flatMap((target) => {
+  const [suite, shards] = target.split(':') as [string, string?]
+  return shards && !shards.includes('/')
+    ? Array.from({ length: Number(shards) }, (_, index) => `${suite}:${index + 1}/${shards}`)
+    : [target]
+})
+const queue = [...targets.entries()]
+const count = (results: Result[], state: Result['state']) =>
+  results.filter((result) => result.state === state).length
+
+let failed = false
+await Promise.all(
+  Array.from({ length: Number(options.jobs) }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [index, target] = next
+      const started = Date.now()
+      try {
+        const results = await run(target, index)
+        const problems = results.filter(({ state }) => state === 'failed')
+        failed ||= problems.length > 0
+        console.log(
+          `${target}: ${count(results, 'passed')} passed, ${problems.length} failed, ${count(results, 'skipped')} skipped, ${Math.round((Date.now() - started) / 1000)} s`,
+        )
+        const causes = Map.groupBy(problems, ({ error }) =>
+          Bun.stripANSI(error ?? '')
+            .replace(/\s+/g, ' ')
+            .slice(0, 400),
+        )
+        for (const [cause, tests] of causes) {
+          console.log(`${tests.map(({ id }) => `  ✗ ${id}`).join('\n')}\n      ${cause}`)
+        }
+      } catch (error) {
+        failed = true
+        console.log(`${target}: ${error}`)
+      }
+    }
+  }),
+)
+process.exit(failed ? 1 : 0)
