@@ -480,7 +480,8 @@ impl<'a> Builder<'a> {
             let name = path.get(used).map(String::as_str).unwrap_or_default();
             let node = at.nodes.iter().find(|node| node.name == name);
             let Some(node) = node else {
-                if name == "id" {
+                let is_row = at.storage.is_empty() || at.storage.ends_with(&format!("{ANY_ROW}."));
+                if name == "id" && is_row {
                     let mut column = Sql::default();
                     column.push(&at.row).push(".\"id\"");
                     let kind = at.rows.id_kind(&self.store.schema).cloned();
@@ -950,6 +951,10 @@ impl<'a> Builder<'a> {
         if !value.is_object() && !matches!(operator, Operator::All | Operator::Near) {
             let choices = self.block_choices(at, &path, value);
             if choices.len() > 1 {
+                self.has_unused_joins |= !matches!(
+                    operator,
+                    Operator::NotEquals | Operator::NotIn | Operator::NotLike
+                );
                 return self.in_any_block(&choices, &path, operator, value, rules);
             }
         }

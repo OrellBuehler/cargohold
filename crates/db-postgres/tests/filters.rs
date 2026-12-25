@@ -201,6 +201,7 @@ fn compares_with_words_that_are_no_numbers_or_dates() {
             ("score", "equals", "word", "unset"),
             ("score", "not_equals", "null", "set"),
             ("score", "not_in", "word", "set"),
+            ("score", "in", "1,", "set"),
             ("day", "equals", "null", "unset"),
             ("day", "not_equals", "null", "set"),
             ("day", "not_equals", "word", "unset"),
@@ -307,6 +308,30 @@ fn refuses_places_inside_json() {
             let message = cms.find(args).await.unwrap_err().to_string();
             assert!(message.contains("data.place"), "{message}");
         }
+    });
+}
+
+#[test]
+fn takes_no_id_of_a_group_for_the_id_of_the_document() {
+    with_database("id_of_a_group", async |db| {
+        let cms = cms(
+            db,
+            [
+                document! { "title": "first" },
+                document! { "title": "last" },
+            ],
+        )
+        .await;
+        let found = |path: &str| {
+            let args = Find::new("items").filter(field(path).exists(true));
+            cms.find(args.override_access(true))
+        };
+        assert_eq!(found("id").await.unwrap().docs.len(), 2);
+        assert!(found("group.id").await.is_err());
+        let args = Find::new("items")
+            .sort("-group.id,id")
+            .override_access(true);
+        assert_eq!(cms.find(args).await.unwrap().docs[0]["title"], "first");
     });
 }
 

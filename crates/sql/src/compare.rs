@@ -477,10 +477,12 @@ impl Column<'_> {
                 let mut has_null = false;
                 let mut items = Vec::with_capacity(values.len());
                 for value in &values {
+                    let is_blank =
+                        is_number && value.as_str().is_some_and(|text| text.trim().is_empty());
                     match operand(value) {
                         Operand::Null => has_null = true,
-                        Operand::Text(text) => items.push(Value::from(text)),
-                        Operand::Never => has_null |= skips_empty,
+                        Operand::Text(text) if !is_blank => items.push(Value::from(text)),
+                        _ => has_null |= skips_empty,
                     }
                 }
                 let mut conditions = Vec::new();
