@@ -2,6 +2,8 @@ mod database;
 mod handlers;
 mod pool;
 mod schema;
+mod tls;
+mod url;
 
 use std::sync::Arc;
 

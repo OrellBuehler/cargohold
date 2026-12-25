@@ -163,6 +163,21 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
     text.map_or(Operand::Never, Operand::Text)
 }
 
+fn single(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
+    let is_number = matches!(
+        kind,
+        ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial
+    );
+    let is_word = is_number
+        && !matches!(stored, Stored::Related(_))
+        && value.is_string()
+        && to_number(value).is_nan();
+    if is_word {
+        return Operand::Null;
+    }
+    operand(kind, stored, value)
+}
+
 pub(crate) fn is_comparable(target: &Target, operator: Operator, value: &Value) -> bool {
     if operator == Operator::In {
         return list(value).is_some();
@@ -173,7 +188,7 @@ pub(crate) fn is_comparable(target: &Target, operator: Operator, value: &Value) 
             stored,
             json_path,
             ..
-        } => !json_path.is_empty() || !matches!(operand(kind, stored, value), Operand::Null),
+        } => !json_path.is_empty() || !matches!(single(kind, stored, value), Operand::Null),
         Target::Related(_) | Target::RelationTo(_) => {
             !value.is_null() && value.as_str() != Some("null")
         }
@@ -394,12 +409,16 @@ impl Column<'_> {
         {
             return Ok(Some(condition));
         }
-        let is_shape = matches!(
-            operator,
-            Operator::Within | Operator::Intersects | Operator::Exists
-        );
-        if self.kind == &ColumnKind::Geometry && !is_shape && !value.is_null() {
-            return Ok(None);
+        let is_shape = matches!(operator, Operator::Within | Operator::Intersects);
+        if self.kind == &ColumnKind::Geometry {
+            match operator {
+                Operator::Exists | Operator::Within | Operator::Intersects => {}
+                Operator::Like => return Ok(Some("false".into())),
+                _ if value.is_null() => {}
+                _ => return Ok(None),
+            }
+        } else if is_shape {
+            return Err(Error::query([format!("{}.{operator}", self.rules.path)]));
         }
         Ok(Some(match operator {
             Operator::Exists if is_true(value) => is_not_null(),
@@ -410,13 +429,14 @@ impl Column<'_> {
             Operator::NotEquals if is_related && value.is_array() => {
                 return self.condition(Operator::NotIn, value);
             }
-            Operator::Equals => match operand(value) {
+            Operator::Equals => match single(self.kind, stored, value) {
                 Operand::Null => is_null(),
                 Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Never => "false".into(),
             },
-            Operator::NotEquals => match operand(value) {
+            Operator::NotEquals => match single(self.kind, stored, value) {
                 Operand::Null => is_not_null(),
+                Operand::Never if self.kind == &ColumnKind::Timestamp => is_null(),
                 Operand::Text(text) => {
                     let mut condition = Sql::from("(");
                     condition.append(is_null()).push(" or ");
@@ -645,7 +665,10 @@ pub(crate) fn near(column: &Sql, value: &Value) -> Option<(Sql, Sql)> {
         _ => return None,
     };
     let number = |index: usize| values.get(index).copied().filter(|value| !value.is_nan());
-    let (longitude, latitude) = (number(0)?, number(1)?);
+    let (Some(longitude), Some(latitude)) = (number(0), number(1)) else {
+        let has_distance = number(2).or(number(3)).is_some();
+        return has_distance.then(|| ("false".into(), column.clone()));
+    };
     let point = || {
         let mut sql = Sql::from("ST_SetSRID(ST_MakePoint(");
         sql.bind(Some(js_number_to_string(longitude))).push(", ");
