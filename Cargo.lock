@@ -236,8 +236,10 @@ dependencies = [
  "async-trait",
  "cargohold-contracts",
  "cargohold-sql",
+ "serde_json",
  "tokio",
  "tokio-postgres",
+ "tracing",
 ]
 
 [[package]]
@@ -388,9 +390,27 @@ version = "0.0.0"
 name = "cargohold-sql"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-query",
+ "getrandom 0.4.4",
+ "http",
  "indexmap",
  "serde_json",
+]
+
+[[package]]
+name = "cargohold-storage-check"
+version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "cargohold-db-postgres",
+ "cargohold-sql",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing-subscriber",
 ]
 
 [[package]]
