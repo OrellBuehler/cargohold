@@ -1,8 +1,12 @@
 mod common;
 
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
 use cargohold::{
-    AfterDeleteArgs, BeforeDeleteArgs, Cms, Collection, Delete, DeleteById, Error, Find, LocalApi,
-    User, Value, document, field, json, relationship, text,
+    AfterDeleteArgs, BeforeDeleteArgs, Cms, Collection, Config, Database, DatabaseAdapter, Delete,
+    DeleteById, Document, Error, Find, IdType, LocalApi, Memory, Page, Result, SanitizedConfig,
+    TotalDocs, TransactionId, User, Value, db, document, field, json, relationship, start, text,
 };
 use common::{cms, create, run};
 
@@ -118,5 +122,124 @@ fn a_document_locked_by_another_user_stays() {
         assert!(titles(&cms).await.is_empty());
         let args = Find::new("payload-locked-documents").override_access(true);
         assert!(cms.find(args).await.unwrap().docs.is_empty());
+    });
+}
+
+type Log = Arc<Mutex<Vec<String>>>;
+
+#[derive(Clone, Debug)]
+struct Refusing(Log);
+
+struct RefusingDatabase {
+    inner: Arc<dyn Database>,
+    log: Log,
+}
+
+#[async_trait]
+impl DatabaseAdapter for Refusing {
+    fn name(&self) -> &str {
+        Memory.name()
+    }
+
+    fn default_id_type(&self) -> IdType {
+        Memory.default_id_type()
+    }
+
+    fn allow_id_on_create(&self) -> bool {
+        Memory.allow_id_on_create()
+    }
+
+    async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>> {
+        Ok(Arc::new(RefusingDatabase {
+            inner: Memory.connect(config).await?,
+            log: self.0.clone(),
+        }))
+    }
+}
+
+impl RefusingDatabase {
+    fn note(&self, step: impl Into<String>) {
+        self.log.lock().unwrap().push(step.into());
+    }
+}
+
+#[async_trait]
+impl Database for RefusingDatabase {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn default_id_type(&self) -> IdType {
+        self.inner.default_id_type()
+    }
+
+    async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
+        self.note("begin");
+        Ok(Some("one".into()))
+    }
+
+    async fn commit_transaction(&self, _: &TransactionId) -> Result<()> {
+        self.note("commit");
+        Ok(())
+    }
+
+    async fn rollback_transaction(&self, _: &TransactionId) -> Result<()> {
+        self.note("rollback");
+        Ok(())
+    }
+
+    async fn create(&self, ctx: &db::DbContext, args: db::Create) -> Result<Document> {
+        self.inner.create(ctx, args).await
+    }
+
+    async fn find(&self, ctx: &db::DbContext, args: db::Find) -> Result<Page> {
+        self.inner.find(ctx, args).await
+    }
+
+    async fn count(&self, ctx: &db::DbContext, args: db::Count) -> Result<TotalDocs> {
+        self.inner.count(ctx, args).await
+    }
+
+    async fn delete_many(&self, _: &db::DbContext, args: db::DeleteMany) -> Result<()> {
+        self.note(format!("delete from {}", args.collection));
+        match args.collection.as_str() {
+            "posts" => Err(Error::internal("the table is broken")),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[test]
+fn a_refused_bulk_delete_is_rolled_back() {
+    run(async {
+        let log = Log::default();
+        let posts = Collection::new("posts")
+            .field(text("title"))
+            .versions(false);
+        let config = Config::new("secret", Refusing(log.clone())).collection(posts);
+        let cms = start(config).await.unwrap();
+        for title in ["a", "b"] {
+            create(&cms, "posts", document! { "title": title }).await;
+        }
+        log.lock().unwrap().clear();
+
+        let args = Delete::new("posts")
+            .override_access(true)
+            .filter(field("id").exists(true));
+        let deleted = cms.delete(args).await.unwrap();
+        assert!(deleted.docs.is_empty());
+        let message = "Bulk delete failed for this batch of 2 documents: the table is broken";
+        assert_eq!(
+            json!(deleted.errors),
+            json!([
+                { "id": 2, "isPublic": false, "message": message },
+                { "id": 1, "isPublic": false, "message": message },
+            ])
+        );
+        assert_eq!(
+            *log.lock().unwrap(),
+            ["begin", "delete from posts", "rollback"]
+        );
+        assert_eq!(titles(&cms).await, ["a", "b"]);
     });
 }
