@@ -1,6 +1,9 @@
 globals/int.spec.ts > globals > REST > should create
 globals/int.spec.ts > globals > REST > should read
 globals/int.spec.ts > globals > REST > should update with localization
+globals/int.spec.ts > globals > graphql > should create
+globals/int.spec.ts > globals > graphql > should not show globals with disabled graphql
+globals/int.spec.ts > globals > graphql > should read
 globals/int.spec.ts > globals > local > should create
 globals/int.spec.ts > globals > local > should get globals with defaultValues populated before first creation
 globals/int.spec.ts > globals > local > should read
@@ -82,6 +85,28 @@ trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanentl
 trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanently deleting documents > should allow admin to permanently delete a trashed document
 trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow admin to trash (soft-delete) a document
 trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow regular user to trash (soft-delete) a document
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of all documents including soft-deleted when trash=true
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of non-soft-deleted documents by default (trash=false)
+trash/int.spec.ts > trash > GRAPHQL API > count query > should return count of only soft-deleted docs with where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > deleteByID query > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > deleteByID query > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > find query > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return all docs including soft-deleted docs in find with trash=true
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return only normal docs when trash=false
+trash/int.spec.ts > trash > GRAPHQL API > find query > should return only soft-deleted docs with trash=true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should find versions where version.deletedAt is null after restore
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > GRAPHQL API > find versions query > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > GRAPHQL API > findByID query > should 404 when trying to get a soft-deleted doc without trash=true
+trash/int.spec.ts > trash > GRAPHQL API > findByID query > should return a soft-deleted doc by ID with trash=true
+trash/int.spec.ts > trash > GRAPHQL API > findVersionByID endpoint > should return a soft-deleted document when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > findVersionByID endpoint > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should update a single normal document when trash: false
+trash/int.spec.ts > trash > GRAPHQL API > updateByID query > should update a single soft-deleted doc when trash=true
 trash/int.spec.ts > trash > LOCAL API > count operation > should return count of only soft-deleted documents when where[deletedAt][exists]=true
 trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of all documents including soft-deleted when trash: true
 trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of non-soft-deleted documents by default (trash: false)
@@ -154,6 +179,10 @@ trash/int.spec.ts > trash > Relationship population > should populate a non-tras
 trash/int.spec.ts > trash > Relationship population > should return null for a trashed document in a single relationship
 trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document created over REST whose relationship points at a trashed document
 trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document whose required relationship points at a trashed document
+versions/int.spec.ts > Versions > Collections - GraphQL > Create > should allow a new doc to be created with draft status
+versions/int.spec.ts > Versions > Collections - GraphQL > Read > should allow read of versions by querying version content
+versions/int.spec.ts > Versions > Collections - GraphQL > Read > should allow read of versions by version id
+versions/int.spec.ts > Versions > Collections - GraphQL > Restore > should allow a version to be restored through GraphQL
 versions/int.spec.ts > Versions > Collections - Local > Create > should allow a new version to be created and updated
 versions/int.spec.ts > Versions > Collections - Local > Create > should allow a version to be retrieved by ID
 versions/int.spec.ts > Versions > Collections - Local > Create > should allow a version to save locales properly
@@ -215,6 +244,9 @@ versions/int.spec.ts > Versions > Collections - versions disabled > should respo
 versions/int.spec.ts > Versions > Collections - versions disabled > should respond with 404 instead of 500 for a REST version by ID of a collection without versions
 versions/int.spec.ts > Versions > Collections - versions disabled > should throw NotFound when finding a version by ID of a collection without versions
 versions/int.spec.ts > Versions > Collections - versions disabled > should throw NotFound when finding versions of a collection without versions
+versions/int.spec.ts > Versions > Globals - GraphQL > Read > should allow read of global versions by querying version content
+versions/int.spec.ts > Versions > Globals - GraphQL > Read > should allow read of global versions by version id
+versions/int.spec.ts > Versions > Globals - GraphQL > Restore > should allow a global version to be restored through GraphQL
 versions/int.spec.ts > Versions > Globals - Local > Create > ensure global can be published after saving draft
 versions/int.spec.ts > Versions > Globals - Local > Create > should allow a new version to be created
 versions/int.spec.ts > Versions > Globals - Local > Create > should have different createdAt in a new global version while the same version.createdAt
