@@ -5,8 +5,8 @@ use cargohold::{
     BeforeValidateFields, Block, Cms, Collection, Config, Create, DefaultValue, Document,
     EntityConfig, Error, FallbackLocale, FieldAccessArgs, FieldAdmin, FieldHookArgs,
     FieldHookOutput, FieldOperation, LocalApi, Locale, Localization, Memory, Req, RequestOptions,
-    Select, Value, array, blocks, checkbox, collapsible, document, group, json, number, point, row,
-    start, tab, tabs, text,
+    Select, Value, array, blocks, checkbox, collapsible, document, group, json, number, point,
+    relationship, row, start, tab, tabs, text,
 };
 
 fn run(test: impl Future<Output = ()>) {
@@ -204,6 +204,21 @@ fn incoming_data_is_cleaned_and_filled() {
 }
 
 #[test]
+fn related_ids_become_numbers() {
+    run(async {
+        let config = config().collection(Collection::new("cards").field(number("id")));
+        let collection = Collection::new("posts").field(relationship("card", "cards"));
+        let setup = Setup::new(config, collection).await;
+
+        let data = setup.validated(document! { "card": "7" }, None).await;
+        assert_eq!(data["card"], 7);
+        let error = ("card".to_owned(), "Card".to_owned());
+        let data = setup.validated(document! { "card": "x" }, None).await;
+        assert_eq!(setup.errors("en", data).await, [error]);
+    });
+}
+
+#[test]
 fn refused_fields_fall_back() {
     run(async {
         let deny = |_: FieldAccessArgs| false;
@@ -374,6 +389,8 @@ fn values_are_validated() {
                 error("details.reason", "Details > Reason")
             ]
         );
+        let data = document! { "title": "a", "rows": null };
+        assert!(setup.errors("en", data).await.is_empty());
         let data = document! { "title": { "en": "a", "de": "" } };
         assert_eq!(
             setup.errors("all", data).await,
@@ -411,6 +428,13 @@ fn hooks_after_a_change() {
             .field(group("meta").field(text("note").after_change(note("note"))))
             .field(row().field(text("side").after_change(note("side"))))
             .field(
+                tabs().tab(
+                    tab("seo")
+                        .after_change(|_| FieldHookOutput::default().set("seo.checked", true))
+                        .field(checkbox("checked")),
+                ),
+            )
+            .field(
                 array("rows")
                     .field(text("name").after_change(note("name")))
                     .field(group("inner").field(text("deep").after_change(note("deep")))),
@@ -420,6 +444,7 @@ fn hooks_after_a_change() {
             "title": "b",
             "meta": { "note": "d" },
             "side": "f",
+            "seo": { "checked": false },
             "rows": [{ "name": "h", "inner": { "deep": "j" } }],
         };
         let previous = document! {
@@ -444,6 +469,7 @@ fn hooks_after_a_change() {
                 "title": "B",
                 "meta": { "note": "D" },
                 "side": "f",
+                "seo": { "checked": true },
                 "rows": [{ "name": "h", "inner": { "deep": "J" } }],
             })
         );
