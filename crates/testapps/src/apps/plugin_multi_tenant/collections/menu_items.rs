@@ -1,8 +1,10 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents, Position,
-    Result, document,
+    Access, AccessArgs, Block, Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents,
+    Position, Result, document,
     js::{Js, Prop},
-    relationship, rich_text, text,
+    relationship, rich_text,
+    richtext::{blocks_feature, lexical},
+    text,
 };
 
 // Not ported yet: plugin-multi-tenant/collections/MenuItems.ts:7
@@ -83,7 +85,6 @@ fn collection_tenant_update_and_delete_access(_: AccessArgs) -> Result<Access> {
     ))
 }
 
-// Not ported yet: content: editor (lexicalEditor), plugin-multi-tenant/collections/MenuItems.ts:99
 pub fn menu_items() -> Collection {
     Collection::new("food-items")
         .read_access(collection_tenant_read_access)
@@ -100,7 +101,11 @@ pub fn menu_items() -> Collection {
         )
         .field(text("name").required())
         .field(text("localizedName").localized())
-        .field(rich_text("content"))
+        .field(rich_text("content").editor(lexical().features_with(|args| {
+            let mut features = args.default_features;
+            features.push(blocks_feature().block(block_with_relationship()).into());
+            features
+        })))
         .field(
             relationship(
                 "polymorphicRelationship",
@@ -124,4 +129,8 @@ pub fn menu_items() -> Collection {
                 .label("Folder"),
         )
         .versions(false)
+}
+
+fn block_with_relationship() -> Block {
+    Block::new("block-with-relationship").field(relationship("relationship", "food-menu"))
 }

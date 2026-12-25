@@ -1,6 +1,7 @@
-use cargohold::{Collection, FieldAdmin, FieldComponents, Labels, group, rich_text};
+use cargohold::{
+    Collection, FieldAdmin, FieldComponents, Labels, group, rich_text, richtext::lexical,
+};
 
-// Not ported yet: rich_text_field: editor (lexicalEditor), lexical/collections/LexicalViewsProviderFallback/index.ts:36
 pub fn lexical_views_provider_fallback() -> Collection {
     Collection::new("lexical-views-provider-fallback")
         .field(
@@ -13,7 +14,7 @@ pub fn lexical_views_provider_fallback() -> Collection {
                             ..FieldComponents::default()
                         }),
                 )
-                .field(rich_text("richTextField")),
+                .field(rich_text("richTextField").editor(lexical().views("./collections/LexicalViewsProviderFallback/views.js#lexicalProviderFallbackViews"))),
         )
         .labels(Labels::new(
             "Lexical Views Provider Fallback",

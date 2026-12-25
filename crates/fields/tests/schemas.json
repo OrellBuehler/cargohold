@@ -7900,5 +7900,304 @@
         }
       ]
     ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "credit_card"
+    },
+    "answers": [
+      [
+        "4242424242424242",
+        {
+          "data": "4242424242424242"
+        }
+      ],
+      [
+        "4242 4242 4242 4242",
+        {
+          "data": "4242 4242 4242 4242"
+        }
+      ],
+      [
+        "4242-4242-4242-4242",
+        {
+          "data": "4242-4242-4242-4242"
+        }
+      ],
+      [
+        "4242424242424241",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "4242  424242424242",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "123456789012",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "378282246310005",
+        {
+          "data": "378282246310005"
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid credit card number",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        5,
+        {
+          "issues": [
+            {
+              "message": "Invalid input: expected string, received number",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "iban"
+    },
+    "answers": [
+      [
+        "CH9300762011623852957",
+        {
+          "data": "CH9300762011623852957"
+        }
+      ],
+      [
+        "DE89370400440532013000",
+        {
+          "data": "DE89370400440532013000"
+        }
+      ],
+      [
+        "GB29NWBK60161331926819",
+        {
+          "data": "GB29NWBK60161331926819"
+        }
+      ],
+      [
+        "CH9300762011623852958",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "DE89 3704 0044 0532 0130 00",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "ch9300762011623852957",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "DE00370400440532013000",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "",
+        {
+          "issues": [
+            {
+              "message": "Invalid IBAN",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    "schema": {
+      "type": "string",
+      "format": "jwt"
+    },
+    "answers": [
+      [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2ln",
+        {
+          "data": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2ln"
+        }
+      ],
+      [
+        "a.b.c",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "..",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.c2ln.more",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiAibm9uZSJ9.a.b",
+        {
+          "data": "eyJhbGciOiAibm9uZSJ9.a.b"
+        }
+      ],
+      [
+        "eyJhbGciOiAiIn0=.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJ0eXAiOiAiSk9TRSIsICJhbGciOiAiSFMyNTYifQ==.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJ0eXAiOiBudWxsLCAiYWxnIjogIkhTMjU2In0=.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiAwfQ==.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiBbXX0=.a.b",
+        {
+          "data": "eyJhbGciOiBbXX0=.a.b"
+        }
+      ],
+      [
+        "WzFd.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ],
+      [
+        "eyJhbGciOiAiSFMyNTYifQ..",
+        {
+          "data": "eyJhbGciOiAiSFMyNTYifQ.."
+        }
+      ],
+      [
+        "eyJ0eXAiOiAiSldUIn0=.a.b",
+        {
+          "issues": [
+            {
+              "message": "Invalid JWT",
+              "path": []
+            }
+          ]
+        }
+      ]
+    ]
   }
 ]

@@ -8,20 +8,28 @@
   },
   "src/access/mod.rs": {},
   "src/blocks/archive_block/config.rs": {
-    "archive": "b309032b"
+    "archive": "b4fa5bab"
   },
   "src/blocks/archive_block/mod.rs": {},
+  "src/blocks/banner/config.rs": {
+    "banner": "2b9023c1"
+  },
+  "src/blocks/banner/mod.rs": {},
   "src/blocks/call_to_action/config.rs": {
-    "call_to_action": "5d24400e"
+    "call_to_action": "1987a5ff"
   },
   "src/blocks/call_to_action/mod.rs": {},
+  "src/blocks/code/config.rs": {
+    "code_block": "439dc75f"
+  },
+  "src/blocks/code/mod.rs": {},
   "src/blocks/content/config.rs": {
-    "column_fields": "5e04cc2b",
+    "column_fields": "f3be7a6d",
     "content": "251a75d5"
   },
   "src/blocks/content/mod.rs": {},
   "src/blocks/form/config.rs": {
-    "form_block": "a14923e2"
+    "form_block": "2f9bbb56"
   },
   "src/blocks/form/mod.rs": {},
   "src/blocks/media_block/config.rs": {
@@ -33,7 +41,7 @@
     "categories": "6b39a8b3"
   },
   "src/collections/media.rs": {
-    "media": "98649c52"
+    "media": "42f5b257"
   },
   "src/collections/mod.rs": {},
   "src/collections/pages/hooks/mod.rs": {},
@@ -58,13 +66,17 @@
   },
   "src/collections/posts/mod.rs": {
     "meta": "1dcdd7bb",
-    "posts": "9d4df1e4",
+    "posts": "4f7203d1",
     "posts_preview": "ebb799a4",
     "posts_url": "27ddacc2",
     "published_at_before_change": "59aef90c"
   },
   "src/collections/users.rs": {
     "users": "927977d7"
+  },
+  "src/fields/default_lexical.rs": {
+    "default_lexical": "f862bead",
+    "url_validate": "3b102763"
   },
   "src/fields/link.rs": {},
   "src/fields/mod.rs": {},
@@ -85,16 +97,16 @@
   },
   "src/header/mod.rs": {},
   "src/heros/config.rs": {
-    "hero": "56e95a4a"
+    "hero": "94fc3f18"
   },
   "src/heros/mod.rs": {},
   "src/hooks/mod.rs": {},
   "src/hooks/populate_published_at.rs": {
-    "populate_published_at": "d94c6a19"
+    "populate_published_at": "4f66346e"
   },
   "src/mod.rs": {},
   "src/payload_config.rs": {
-    "config": "ba8de100",
+    "config": "bc300c01",
     "folders": "5201a7e7",
     "run_2": "64f8cdfd"
   }

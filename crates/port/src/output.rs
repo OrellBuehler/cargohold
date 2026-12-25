@@ -8,11 +8,13 @@ use serde_json::{Value, json};
 
 use crate::{
     Result,
+    components::Components,
     emit::{Edited, Emitted, Left, group_left},
     merge::{Hashes, hash, merge, read},
     migrations::write_migrations,
     module::publish,
     packages::advice,
+    project::Project,
     rust::{align, format, format_wide_lines, write},
 };
 
@@ -23,6 +25,7 @@ pub struct Target {
     pub folder: PathBuf,
     pub base: String,
     pub is_list: bool,
+    pub panel: Option<PathBuf>,
     pub own_apps: Vec<(String, String)>,
 }
 
@@ -39,16 +42,25 @@ pub struct Written {
     pub kept: Vec<String>,
 }
 
-pub fn write_modules(emitted: &mut Emitted, target: &Target) -> Result<Written> {
+pub fn write_modules(
+    emitted: &mut Emitted,
+    project: &Project<'_>,
+    target: &Target,
+) -> Result<Written> {
     publish(&mut emitted.modules);
     let temporary =
         std::env::temp_dir().join(format!("cargohold-port-output-{}", std::process::id()));
-    let result = write_all(emitted, target, &temporary);
+    let result = write_all(emitted, project, target, &temporary);
     let _ = fs::remove_dir_all(&temporary);
     result
 }
 
-fn write_all(emitted: &mut Emitted, target: &Target, temporary: &Path) -> Result<Written> {
+fn write_all(
+    emitted: &mut Emitted,
+    project: &Project<'_>,
+    target: &Target,
+    temporary: &Path,
+) -> Result<Written> {
     let paths: BTreeSet<&[String]> = emitted
         .modules
         .iter()
@@ -138,7 +150,14 @@ fn write_all(emitted: &mut Emitted, target: &Target, temporary: &Path) -> Result
         &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
     )?;
-    write(&target.folder.join(REPORT), &report(emitted))?;
+    let mut report = report(emitted);
+    if !target.is_list {
+        let folder = target.folder.canonicalize()?;
+        let components = Components::read(project, &emitted.apps, &folder);
+        components.write(&folder)?;
+        report += &components.report(&project.root, target.panel.as_deref())?;
+    }
+    write(&target.folder.join(REPORT), &report)?;
     Ok(Written {
         files: files.len(),
         kept,

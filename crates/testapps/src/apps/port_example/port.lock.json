@@ -1,0 +1,101 @@
+{
+  "src/access/is_member.rs": {
+    "is_member": "5eaef012"
+  },
+  "src/access/mod.rs": {},
+  "src/access/own_tenants.rs": {
+    "own_tenants": "5fab6293"
+  },
+  "src/access/visible_now.rs": {
+    "visible_now": "2691a593"
+  },
+  "src/collections/customers.rs": {
+    "customers": "5d57692f"
+  },
+  "src/collections/mod.rs": {},
+  "src/collections/orders.rs": {
+    "orders": "882da4a8"
+  },
+  "src/collections/posts.rs": {
+    "posts": "57c63ebf"
+  },
+  "src/collections/users.rs": {
+    "users": "0224efd5"
+  },
+  "src/endpoints/download_orders.rs": {
+    "download_orders": "a79110c1",
+    "download_orders_handler": "2b6bf2fc"
+  },
+  "src/endpoints/import_orders.rs": {
+    "import_orders": "dc9bb762",
+    "import_orders_handler": "abff6340"
+  },
+  "src/endpoints/mod.rs": {},
+  "src/endpoints/paid.rs": {
+    "paid": "f8c70211",
+    "paid_handler": "a7a3fb23"
+  },
+  "src/endpoints/search.rs": {
+    "search": "b310d54b",
+    "search_handler": "37c3707f"
+  },
+  "src/endpoints/small.rs": {
+    "contact": "e0ac2ae5",
+    "contact_handler": "abc412b9",
+    "echo": "d3531f2e",
+    "echo_handler": "7897333c",
+    "home": "cc803400",
+    "latest": "55c42194",
+    "latest_handler": "3c886cd1"
+  },
+  "src/endpoints/subscribe.rs": {
+    "subscribe": "ac09777e",
+    "subscribe_handler": "30ec8dab"
+  },
+  "src/hooks/add_token.rs": {
+    "add_token": "83acd22e"
+  },
+  "src/hooks/add_total.rs": {
+    "add_total": "59493180"
+  },
+  "src/hooks/announce_order.rs": {
+    "announce_order": "c8dd40d8"
+  },
+  "src/hooks/count_orders.rs": {
+    "count_orders": "b17c736a"
+  },
+  "src/hooks/delete_comments.rs": {
+    "delete_comments": "19ea620f"
+  },
+  "src/hooks/log_state.rs": {
+    "log_state": "1e7975b8"
+  },
+  "src/hooks/mod.rs": {},
+  "src/hooks/queue_sync.rs": {
+    "queue_sync": "5c6a02d6"
+  },
+  "src/hooks/reading_time.rs": {
+    "reading_time": "e10cdd61"
+  },
+  "src/hooks/remember_tenant.rs": {
+    "remember_tenant": "d355ad2a"
+  },
+  "src/hooks/slug_from_title.rs": {
+    "slug_from_title": "2cc02fa2"
+  },
+  "src/hooks/tell_website.rs": {
+    "tell_website": "22f7b559"
+  },
+  "src/hooks/unique_slug.rs": {
+    "unique_slug": "0fc7ee82"
+  },
+  "src/hooks/welcome.rs": {
+    "welcome": "96059b85"
+  },
+  "src/mod.rs": {},
+  "src/payload_config.rs": {
+    "config": "e1fd63e8",
+    "settings": "84dfca0d",
+    "sync_handler": "5fda5440"
+  }
+}

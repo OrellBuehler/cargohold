@@ -1,11 +1,11 @@
 use cargohold::{
     Collection, FieldAdmin, FieldComponents, Position, Upload, document, relationship, rich_text,
+    richtext::{fixed_toolbar_feature, inline_toolbar_feature, lexical},
     text,
 };
 
 use crate::apps::templates::website::src::access::authenticated;
 
-// Not ported yet: caption: editor (lexicalEditor), src/collections/Media.ts:36
 pub fn media() -> Collection {
     Collection::new("media")
         .create_access(authenticated::authenticated)
@@ -28,7 +28,11 @@ pub fn media() -> Collection {
                 .index()
                 .label("Folder"),
         )
-        .field(rich_text("caption"))
+        .field(rich_text("caption").editor(lexical().features_with(|args| {
+            let mut features = args.root_features;
+            features.extend([fixed_toolbar_feature().into(), inline_toolbar_feature()]);
+            features
+        })))
         .upload(
             Upload::new()
                 .static_dir("../public/media")

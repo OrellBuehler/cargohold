@@ -1,11 +1,11 @@
 use std::env;
 
-use cargohold::{AdminConfig, Config, TypescriptConfig};
+use cargohold::{AdminConfig, Config, TypescriptConfig, richtext::lexical};
 
-// Not ported yet: editor (lexicalEditor), server-url/config.ts:20
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().auto_login(false))
+        .editor(lexical())
         .server_url(format!(
             "http://localhost:{}",
             env::var("PORT").unwrap_or_else(|_| "3000".into())

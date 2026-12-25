@@ -32,6 +32,7 @@ Choices:
 - Payload refuses an own field named `salt` or `hash` only if `auth` is an object. Here it is always refused in a collection with a login.
 - Time zones: names that Node 24 knows are accepted (`crates/app/src/timezones.txt`), written in any case, and offsets.
 - Fields of the type rich text get their TypeScript types from `RichTextEditor::json_schema`. The comparison plays back what Payload's editors answered.
+- JSON schemas of fields can refer to parts of themselves, not to a web address: a server should not depend on another website. Payload downloads them. `credit_card`, `iban` and `jwt` are checked like all other formats.
 - `payload-types.ts` ignores what no config of Payload's tests uses: `extends`, `tsEnumNames` and references to web addresses in an app's own schemas.
 - Generated Rust types leave out what the config does not describe, so a document with more fields loses them on the way through a struct. `None` means "not there", and `to_document` leaves it out. To set a field to null, use a `Document`.
 - `generate:importmap`, `generate:db-schema`, `run` and `build` of Payload's CLI have no counterpart in an app: there is no import map and no Drizzle schema, scripts are commands of the app, and the panel comes with Cargohold.

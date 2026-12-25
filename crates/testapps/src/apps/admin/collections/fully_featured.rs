@@ -1,10 +1,9 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, FieldAdmin, Position, array, blocks,
-    checkbox, date, document, group, number, relationship, rich_text, select, tab, tabs, text,
-    textarea, unnamed_tab, upload,
+    checkbox, date, document, group, number, relationship, rich_text, richtext::lexical, select,
+    tab, tabs, text, textarea, unnamed_tab, upload,
 };
 
-// Not ported yet: content: editor (lexicalEditor), admin/collections/FullyFeatured.ts:42
 pub fn fully_featured() -> Collection {
     Collection::new("fully-featured")
         .admin(
@@ -24,7 +23,7 @@ pub fn fully_featured() -> Collection {
             tabs()
                 .tab(
                     unnamed_tab("Content")
-                        .field(rich_text("content").localized())
+                        .field(rich_text("content").localized().editor(lexical()))
                         .field(textarea("excerpt").localized().admin(
                             FieldAdmin::new().description("Short summary for list views and SEO"),
                         )),
@@ -105,9 +104,8 @@ pub fn fully_featured() -> Collection {
         )
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), admin/collections/FullyFeatured.ts:73
 fn rich_text_block() -> Block {
-    Block::new("richTextBlock").field(rich_text("richText"))
+    Block::new("richTextBlock").field(rich_text("richText").editor(lexical()))
 }
 
 fn image_block() -> Block {

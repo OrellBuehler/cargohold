@@ -1,9 +1,16 @@
+use std::cell::RefCell;
+
 use cargohold_contracts::{
-    Block, BlockRef, Collection, Editor, Error, Field, FieldKind, Global, PrepareEditor, Result,
-    SanitizedConfig,
+    Block, BlockRef, Collection, Document, Editor, Error, Field, FieldKind, Global, PrepareEditor,
+    Result, SanitizedConfig,
 };
 
-use crate::fields::{FieldSanitizer, Place, Shared};
+use indexmap::IndexMap;
+
+use crate::{
+    fields::{FieldSanitizer, Place, Shared},
+    settings::merge,
+};
 
 pub(crate) fn has_rich_text(fields: &[Field]) -> bool {
     fields.iter().any(|field| match &field.kind {
@@ -20,6 +27,7 @@ pub(crate) struct Editors<'a> {
     pub config: &'a SanitizedConfig,
     pub default: Option<&'a Editor>,
     pub shared: &'a Shared,
+    pub translations: &'a RefCell<IndexMap<String, Document>>,
 }
 
 impl Editors<'_> {
@@ -65,7 +73,15 @@ impl Editors<'_> {
             parent_is_localized: is_localized,
             finish_fields: &finish_fields,
         })?;
-        Ok(prepared.unwrap_or_else(|| editor.clone()))
+        let prepared = prepared.unwrap_or_else(|| editor.clone());
+        let mut translations = self.translations.borrow_mut();
+        for language in self.config.i18n.supported_languages.keys() {
+            let own = prepared.translations(language);
+            if !own.is_empty() {
+                merge(translations.entry(language.clone()).or_default(), &own);
+            }
+        }
+        Ok(prepared)
     }
 
     fn fields(&self, fields: &mut [Field], is_localized: bool) -> Result<()> {

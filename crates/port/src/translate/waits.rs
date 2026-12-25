@@ -4,8 +4,8 @@ use oxc::ast::ast::{
 };
 
 use super::{
-    Body, Kind, Local, Part, Result, Stop, Term, Translator, mentions, outputs::Output, part, stop,
-    values::Property, waits,
+    Body, Kind, Local, Part, Result, Stop, Term, Translator, ends, mentions, outputs::Output, part,
+    stop, values::Property, waits,
 };
 
 fn only<'a>(body: Body<'a>) -> Option<&'a Expression<'a>> {
@@ -215,7 +215,11 @@ impl<'a> Translator<'_, 'a> {
         };
         let throws = std::mem::replace(&mut self.mode.throws, true);
         let is_in_loop = std::mem::replace(&mut self.is_in_loop, false);
+        let names = self.names.clone();
         let plain = self.statements(&statement.block.body, None, None);
+        if plain.is_err() {
+            self.names = names;
+        }
         let (body, returns) = match (plain, tail) {
             (Ok(body), _) => (Ok(format!("{body}\nOk(())")), false),
             (Err(Stop::Reason(reason)), Some(tail)) if reason == "returns early" => (
@@ -223,7 +227,10 @@ impl<'a> Translator<'_, 'a> {
                 true,
             ),
             (Err(Stop::Reason(reason)), None) if reason == "returns early" => {
-                (stop("returns inside of `try`"), true)
+                match ends(&statement.block.body) {
+                    true => (self.statements(&statement.block.body, output, output), true),
+                    false => (stop("returns inside of `try`"), true),
+                }
             }
             (Err(stop), _) => (Err(stop), false),
         };
@@ -255,6 +262,13 @@ impl<'a> Translator<'_, 'a> {
             false => "_".into(),
         };
         Ok(match returns {
+            true if tail.is_none() => (
+                format!(
+                    "match {work} {{\nOk(value) => return {},\nErr({name}) => {{\n{catch}\n}}\n}}",
+                    self.leaf("value")
+                ),
+                false,
+            ),
             true => (
                 format!(
                     "match {work} {{\nOk(value) => {},\nErr({name}) => {{\n{catch}\n}}\n}}",

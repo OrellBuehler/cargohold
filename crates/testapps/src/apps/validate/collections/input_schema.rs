@@ -1,6 +1,9 @@
-use cargohold::{Collection, JsonSchema, array, group, json, rich_text, text};
+use cargohold::{
+    Block, Collection, Field, JsonSchema, array, group, json, rich_text,
+    richtext::{blocks_feature, lexical, link_feature, upload_feature},
+    text,
+};
 
-// Not ported yet: body: editor (lexicalEditor), validate/collections/InputSchema.ts:41
 pub fn input_schema_collection() -> Collection {
     Collection::new("input-schema-items")
         .field(array("rows").field(text("label").required()))
@@ -107,5 +110,48 @@ pub fn input_schema_collection() -> Collection {
                     uri: "a://details.json".into(),
                 })),
         )
-        .field(rich_text("body"))
+        .field(
+            rich_text("body").editor(
+                lexical()
+                    .feature(blocks_feature().block(card()))
+                    .feature(link_feature().fields(|args| {
+                        let mut fields = args.default_fields;
+                        fields.push(
+                            group("meta")
+                                .interface_name("InputMeta")
+                                .field(json("details").json_schema(JsonSchema {
+                                    file_match: vec!["a://details.json".into()],
+                                    schema: Some(json!({ "type": "object" })),
+                                    uri: "a://details.json".into(),
+                                }))
+                                .into(),
+                        );
+                        fields
+                    }))
+                    .feature(upload_feature().collection("validation-uploads", input_schema_items_fields())),
+            ),
+        )
+}
+
+fn card() -> Block {
+    Block::new("card").field(group("meta").interface_name("InputMeta").field(
+        json("details").json_schema(JsonSchema {
+            file_match: vec!["a://details.json".into()],
+            schema: Some(json!({ "type": "object" })),
+            uri: "a://details.json".into(),
+        }),
+    ))
+}
+
+fn input_schema_items_fields() -> Vec<Field> {
+    vec![
+        group("meta")
+            .interface_name("InputMeta")
+            .field(json("details").json_schema(JsonSchema {
+                file_match: vec!["a://details.json".into()],
+                schema: Some(json!({ "type": "object" })),
+                uri: "a://details.json".into(),
+            }))
+            .into(),
+    ]
 }

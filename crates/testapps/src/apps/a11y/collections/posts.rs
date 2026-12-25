@@ -1,15 +1,16 @@
 use std::env;
 
 use cargohold::{
-    Block, Collection, CollectionAdmin, CollectionVersions, Component, ConditionArgs, DisabledIn,
-    FieldAdmin, FieldComponents, Function, Label, Labels, LivePreview, Position, PreviewUrl,
-    Timezone, UrlArgs, array, blocks, checkbox, code, collapsible, date, document, group,
+    Block, BlockAdmin, Collection, CollectionAdmin, CollectionVersions, Component, ConditionArgs,
+    DisabledIn, FieldAdmin, FieldComponents, Function, Label, Labels, LivePreview, Position,
+    PreviewUrl, Timezone, UrlArgs, array, blocks, checkbox, code, collapsible, date, document,
+    group,
     js::{Js, Prop},
-    json, number, point, relationship, rich_text, select, tab, tabs, text, textarea, ui,
-    unlabeled_collapsible, unnamed_tab, upload,
+    json, number, point, relationship, rich_text,
+    richtext::{blocks_feature, fixed_toolbar_feature, lexical, table_feature},
+    select, tab, tabs, text, textarea, ui, unlabeled_collapsible, unnamed_tab, upload,
 };
 
-// Not ported yet: content: editor (lexicalEditor), a11y/collections/Posts/index.ts:200
 pub fn posts_collection() -> Collection {
     Collection::new("posts")
         .admin(
@@ -142,37 +143,54 @@ pub fn posts_collection() -> Collection {
                 .default_value("draft"),
         )
         .field(date("publishedOn"))
-        .field(rich_text("content").default_value(json!({
-            "root": {
-                "type": "root",
-                "children": [
-                    {
-                        "type": "block",
-                        "fields": { "blockType": "callout", "text": "First callout" },
-                        "format": "",
-                        "version": 2,
-                    },
-                    {
-                        "type": "block",
-                        "fields": { "blockType": "callout", "text": "Second callout" },
-                        "format": "",
-                        "version": 2,
-                    },
-                    {
-                        "type": "paragraph",
-                        "children": [],
+        .field(
+            rich_text("content")
+                .default_value(json!({
+                    "root": {
+                        "type": "root",
+                        "children": [
+                            {
+                                "type": "block",
+                                "fields": { "blockType": "callout", "text": "First callout" },
+                                "format": "",
+                                "version": 2,
+                            },
+                            {
+                                "type": "block",
+                                "fields": { "blockType": "callout", "text": "Second callout" },
+                                "format": "",
+                                "version": 2,
+                            },
+                            {
+                                "type": "paragraph",
+                                "children": [],
+                                "direction": null,
+                                "format": "",
+                                "indent": 0,
+                                "version": 1,
+                            },
+                        ],
                         "direction": null,
                         "format": "",
                         "indent": 0,
                         "version": 1,
                     },
-                ],
-                "direction": null,
-                "format": "",
-                "indent": 0,
-                "version": 1,
-            },
-        })))
+                }))
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.default_features;
+                    features.extend([
+                        fixed_toolbar_feature().into(),
+                        table_feature(),
+                        blocks_feature()
+                            .block(callout())
+                            .block(nested_rich_text())
+                            .block(no_handle())
+                            .block(keyboard_fields())
+                            .into(),
+                    ]);
+                    features
+                })),
+        )
         .field(array("items").field(text("label")).field(date("date")))
         .field(blocks("layout").block(text_block()).block(image_block()))
         .field(collapsible("Publishing details").field(text("publishingNote")))
@@ -274,10 +292,50 @@ pub fn posts_collection() -> Collection {
         .versions(CollectionVersions::new().drafts(true).max_per_doc(10))
 }
 
-// Not ported yet: body: editor (lexicalEditor), a11y/collections/Posts/index.ts:281
+fn callout() -> Block {
+    Block::new("callout").field(text("text"))
+}
+
+fn nested_rich_text() -> Block {
+    Block::new("nestedRichText").field(rich_text("body").editor(lexical().features_with(|args| {
+        let mut features = args.default_features;
+        features.extend([
+            fixed_toolbar_feature().into(),
+            blocks_feature().block(callout()).into(),
+        ]);
+        features
+    })))
+}
+
+fn no_handle() -> Block {
+    Block::new("noHandle")
+        .admin(BlockAdmin::new().components([(
+            "Block".to_string(),
+            Component::from("/components/NoDragHandleBlock/index.js#NoDragHandleBlock"),
+        )]))
+        .labels(Labels::new("No handle block", "No handle blocks"))
+}
+
+fn keyboard_fields() -> Block {
+    Block::new("keyboardFields")
+        .field(
+            text("tags")
+                .has_many(true)
+                .default_value(json!(["initial"])),
+        )
+        .field(
+            select("selection", [("one", "Value One"), ("two", "Value Two")]).default_value("one"),
+        )
+        .labels(Labels::new("Keyboard fields", "Keyboard fields"))
+}
+
 fn text_block() -> Block {
     Block::new("textBlock")
-        .field(rich_text("body"))
+        .field(rich_text("body").editor(lexical().features_with(|args| {
+            let mut features = args.default_features;
+            features.push(fixed_toolbar_feature().into());
+            features
+        })))
         .field(text("text"))
         .field(
             date("date").admin(
