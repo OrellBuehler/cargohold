@@ -142,9 +142,14 @@ pub fn test_metadata() -> CloudStorage {
     CloudStorage::new().collection("test-metadata", options)
 }
 
+pub fn public() -> CloudCollection {
+    CloudCollection::new()
+        .adapter(TestCloud::new(Kind::Public))
+        .disable_payload_access_control(true)
+}
+
 pub fn versioned() -> CloudStorage {
     let options = |kind| CloudCollection::new().adapter(TestCloud::new(kind));
-    let public = || options(Kind::Public).disable_payload_access_control(true);
     CloudStorage::new()
         .collection("referenced-cloud-media", options(Kind::Referenced))
         .collection("unversioned-cloud-media", options(Kind::Versioned))
