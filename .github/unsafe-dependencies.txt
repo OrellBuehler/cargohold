@@ -1,11 +1,15 @@
 aes processor instructions for AES, encrypts API keys
 allocator-api2 the standard library's allocator interface for stable Rust, used by oxc's arena
+arrayref views of slices as arrays after a length check, used by tiny-skia
+arrayvec arrays filled item by item, used by tiny-skia
 async-trait only reads the keyword in signatures, runs at build time
 atomic-waker one waker in a cell behind an atomic state, used by hyper-util
 base64 vector instructions for encoding and decoding, used for the Postgres password exchange
 bitflags two marker traits behind an unused feature
 block-buffer hash input buffer with a tracked fill position, used by the RustCrypto hashes
 bytecount counts lines with whole machine words, prints parser errors
+bytemuck checked conversions between plain number types, used by skrifa and tiny-skia
+bytemuck_derive only writes the keyword into generated code, runs at build time
 byteorder views of number slices as bytes, reads and writes the Postgres protocol
 bytes shared byte buffers with their own reference counting, maintained by the Tokio project
 castaway compares types to pick a faster path, used by compact_str
@@ -15,8 +19,11 @@ compact_str short strings kept inside the pointer, names in oxc
 const-oid one conversion of a checked byte slice, names of the RustCrypto hashes
 cow-utils replaces text without copying when nothing changes, prints parser errors
 cpufeatures asks the processor for its features
+crc32fast processor instructions for the checksums in PNG files
 either pin projection for one of two values
+flate2 bindings to C libraries that are not compiled, ours uses miniz_oxide in Rust
 foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
+font-types marker traits for numbers read from fonts, maintained by Google Fonts
 futures-channel queue with raw list nodes between tasks, maintained by the Rust async team
 futures-core pin projection for streams and an internal waker cell
 futures-sink pin projection for two standard collections
@@ -85,6 +92,7 @@ serde_core converts buffers it filled with ASCII to text
 serde_json converts checked bytes to text, the JSON values of documents
 sha2 processor instructions for SHA-2, used for the Postgres password exchange
 sharded-slab slots reused between threads behind atomic counters, tested with a model checker, keeps the open spans of the log
+simd-adler32 vector instructions for the checksums in PNG files
 simdutf8 vector instructions that check UTF-8, used by oxc
 siphasher reads whole numbers from checked slices, the hash of the Postgres type table
 slab access to two different entries at once, used by futures-util
@@ -92,10 +100,13 @@ smallvec short lists without an allocation, used by hyper and parking_lot
 socket2 socket options through the operating system, used by Tokio
 stable_deref_trait a marker trait
 static_assertions checks at build time
+strict-num constructors that skip the range check of a number, used by tiny-skia
 subtle one volatile read against timing attacks and one conversion of a comparison, compares secrets
 syn a pointer cursor over parsed tokens, runs at build time
 synstructure only writes the keyword into generated code, runs at build time
 thread_local buckets of one value per thread, maintained by a member of the Rust library team
+tiny-skia pixels as plain numbers and vector instructions, draws the Open Graph image
+tiny-skia-path constants and numbers that are in range by construction
 tinystr short checked ASCII strings, Unicode project
 tokio the async runtime, raw task and list pointers, tested with Miri and Loom
 tokio-util reads into partly filled buffers, used by tokio-postgres
