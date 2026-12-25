@@ -81,6 +81,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             versions: Arc::new(cargohold_versions::Versions),
             globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
+            files: Arc::new(cargohold_files::Files),
             fields: Arc::new(cargohold_hooks::Fields),
             jobs: Arc::new(JobQueue::default()),
             panel: Arc::new(AdminPanel::new(PanelFiles::from_env()?)),

@@ -1,9 +1,9 @@
 use cargohold::{
-    BeforeChangeArgs, Delete, DeleteById, Document, DocumentExt, Error, ForgotPassword,
-    HandleSchedules, Id, LocalApi, Login, Logout, Operation, QueueJob, Refresh, ResetPassword,
-    RestoreGlobalVersion, RestoreVersion, Result, Update, UpdateById, UpdateGlobal, VerifyEmail,
-    document, field,
+    BeforeChangeArgs, Delete, DeleteById, Document, DocumentExt, ForgotPassword, HandleSchedules,
+    Id, LocalApi, Login, Logout, Operation, QueueJob, Refresh, ResetPassword, RestoreGlobalVersion,
+    RestoreVersion, Result, Update, UpdateById, UpdateGlobal, VerifyEmail, document, field,
 };
+use cargohold_files::{FileToSave, store_files};
 use cargohold_versions::{SaveVersion, save_version};
 
 const TARGETS: &str = "validation-write-targets";
@@ -92,9 +92,8 @@ pub async fn run_write_attempt(args: BeforeChangeArgs) -> Result<Document> {
                 .await?;
         }
         "upload" => {
-            return Err(Error::not_implemented(
-                "writing the files of an upload on its own",
-            ));
+            let file = FileToSave::new("blocked.txt", "must not be uploaded");
+            store_files(req, cms.collection("validation-uploads")?, vec![file]).await?;
         }
         "verifyEmail" => {
             cms.verify_email(VerifyEmail::new("users", "any-token").req(req))

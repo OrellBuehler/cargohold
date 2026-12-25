@@ -14,6 +14,7 @@ use cargohold_contracts::{
     execute_access, field, json, json_response,
 };
 use cargohold_query::{append_version, resolve_virtual_fields};
+use cargohold_versions::{check_file_access, has_drafts};
 use futures_core::Stream;
 use http::{
     HeaderMap, HeaderValue, StatusCode,
@@ -83,15 +84,17 @@ async fn get_file(req: Req) -> Result<Response> {
 }
 
 impl Request {
-    async fn check_access(&self, id: Option<&Id>) -> Result<Option<Document>> {
+    async fn check_access(&self, id: Option<Id>) -> Result<Option<Document>> {
         let Self {
             req, collection, ..
         } = self;
+        if id.is_some() {
+            return check_file_access(req, collection, id, &self.filename).await;
+        }
         if leaves_folder(&self.filename) {
             return Err(Error::forbidden(&req.i18n));
         }
         let args = AccessArgs {
-            id: id.cloned(),
             data: Some(document! { "filename": self.filename.as_str() }.into()),
             is_reading_static_file: true,
             ..AccessArgs::new(req, &collection.slug)
@@ -101,19 +104,10 @@ impl Request {
         let access = access
             .filter()
             .map(|filter| resolve_virtual_fields(&req.cms.config, fields, filter));
-        let found = match id {
-            Some(id) => {
-                let filter = field("id").equals(id.clone());
-                let find = db::FindOne {
-                    filter: filter.and(access.unwrap_or_default()),
-                    locale: req.locale.as_ref().map(|locale| locale.as_str().into()),
-                    ..db::FindOne::new(collection.slug.as_str())
-                };
-                req.cms.db.find_one(&db_context(req), find).await?
-            }
-            None if access.is_none() && self.prefix.is_none() => return Ok(None),
-            None => self.find(access).await?,
-        };
+        if access.is_none() && self.prefix.is_none() {
+            return Ok(None);
+        }
+        let found = self.find(access).await?;
         found.map(Some).ok_or_else(|| Error::forbidden(&req.i18n))
     }
 
@@ -136,7 +130,7 @@ impl Request {
             ..db::FindOne::new(slug)
         };
         let found = db.find_one(ctx, find).await?;
-        if found.is_some() || !cargohold_versions::has_drafts(collection) {
+        if found.is_some() || !has_drafts(collection) {
             return Ok(found);
         }
         let find = db::Find::new(slug).filter(append_version(filter)).limit(1);
@@ -157,7 +151,7 @@ impl Request {
             Some(Value::Object(version)) => self.version_with_file(version),
             _ => Ok(None),
         };
-        self.check_access(parent.as_ref()).await?;
+        self.check_access(parent.clone()).await?;
         let find = FindVersionById {
             depth: Some(0),
             override_access: false,

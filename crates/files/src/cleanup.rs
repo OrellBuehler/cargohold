@@ -126,7 +126,7 @@ pub(crate) fn remove_when_unused(
     });
 }
 
-fn variant_names(collection: &SanitizedCollection) -> Vec<&str> {
+pub(crate) fn variant_names(collection: &SanitizedCollection) -> Vec<&str> {
     let is_named = |field: &cargohold_contracts::FlattenedField, name: &str| {
         field.name.as_deref() == Some(name)
     };
@@ -222,7 +222,11 @@ async fn unreferenced(
     Ok(left.into_iter().collect())
 }
 
-fn files_of(req: &Req, collection: &SanitizedCollection, doc: Document) -> Result<Vec<StoredFile>> {
+pub(crate) fn files_of(
+    req: &Req,
+    collection: &SanitizedCollection,
+    doc: Document,
+) -> Result<Vec<StoredFile>> {
     let api = &req.cms.config.routes.api;
     let doc = with_original(api, collection, doc);
     stored_files(api, collection, &doc, false)

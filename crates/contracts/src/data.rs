@@ -12,8 +12,8 @@ use crate::{
     EditorComponents, Email, EmailAdapter, EmailMessage, Error, Field, FieldBase, FieldKind,
     Function, IntoFunction, Kv, KvAdapter, KvStore, Label, LocaleConfig, LogLevel, Origins,
     ReadFile, Req, Result, Retries, RichTextEditor, SanitizedConfig, Storage, StorageAdapter,
-    StoredContent, StoredFile, SyncFunction, Toggle, Transformer, UploadTransformer, ValidateArgs,
-    Validity, Value, db::IdType, json, services::ByteRange,
+    StoredContent, StoredFile, SyncFunction, Toggle, ValidateArgs, Validity, Value, db::IdType,
+    json, services::ByteRange,
 };
 
 fn read<'de, T: DeserializeOwned, D: Deserializer<'de>>(value: Value) -> Result<T, D::Error> {
@@ -276,7 +276,7 @@ macro_rules! read_adapters {
     };
 }
 
-read_adapters! { Db Editor Email Kv Storage Transformer }
+read_adapters! { Db Editor Email Kv Storage }
 
 fn missing(name: &str) -> Error {
     Error::not_implemented(&format!("the adapter {name}"))
@@ -382,15 +382,5 @@ impl StorageAdapter for Unported {
 
     async fn copy(&self, _: &Req, _: &str, _: &str) -> Result<()> {
         Err(missing(&self.name))
-    }
-}
-
-impl UploadTransformer for Unported {
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    fn mime_types(&self) -> &[String] {
-        &[]
     }
 }
