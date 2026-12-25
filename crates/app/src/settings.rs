@@ -1,4 +1,7 @@
-use cargohold_contracts::{Collection, LogLevel, Result, Settings, Value};
+use std::sync::Arc;
+
+use cargohold_contracts::{Collection, Document, Language, LogLevel, Result, Settings, Value};
+use indexmap::IndexMap;
 
 use crate::{
     invalid, login_collections, system,
@@ -138,15 +141,30 @@ pub(crate) fn finish(settings: &mut Settings, collections: &[Collection]) {
         }
     }
     let i18n = &mut settings.i18n;
-    for (name, translations) in &i18n.translations {
-        if let Some(language) = i18n.supported_languages.get_mut(name) {
-            let language = std::sync::Arc::make_mut(language);
-            merge(&mut language.translations, translations);
+    add_texts(&mut i18n.supported_languages, &i18n.translations);
+}
+
+pub(crate) fn add_translations(settings: &mut Settings, translations: &IndexMap<String, Document>) {
+    let i18n = &mut settings.i18n;
+    for (language, translations) in translations {
+        let own = i18n.translations.entry(language.clone()).or_default();
+        merge(own, translations);
+    }
+    add_texts(&mut i18n.supported_languages, translations);
+}
+
+fn add_texts(
+    languages: &mut IndexMap<String, Arc<Language>>,
+    translations: &IndexMap<String, Document>,
+) {
+    for (name, translations) in translations {
+        if let Some(language) = languages.get_mut(name) {
+            merge(&mut Arc::make_mut(language).translations, translations);
         }
     }
 }
 
-fn merge(own: &mut cargohold_contracts::Document, more: &cargohold_contracts::Document) {
+pub(crate) fn merge(own: &mut Document, more: &Document) {
     for (key, value) in more {
         match (own.get_mut(key), value) {
             (Some(Value::Object(own)), Value::Object(more)) => merge(own, more),

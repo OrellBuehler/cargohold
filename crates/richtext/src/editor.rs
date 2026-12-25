@@ -257,7 +257,7 @@ impl RichTextEditor for Lexical {
         self.loaded.node_hooks.get(&stage)
     }
 
-    fn sub_fields(&self) -> Vec<(String, Vec<Field>)> {
+    fn sub_fields(&self, _: &SanitizedConfig) -> Vec<(String, Vec<Field>)> {
         let features = self.loaded.features.iter();
         features
             .flat_map(|feature| {

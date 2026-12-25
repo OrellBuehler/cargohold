@@ -2,9 +2,9 @@ use std::{env, fs};
 
 use cargohold::{
     AccessArgs, Auth, Body, Cms, Collection, CollectionAdmin, ConditionArgs, Config, Create,
-    DocumentExt, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id, LocalApi,
-    Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value, array,
-    document, handle, json, slug, start, text,
+    DocumentExt, Element, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id,
+    LocalApi, Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value,
+    array, document, handle, json, select, slug, start, text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -324,5 +324,43 @@ fn the_sidebar_opens_the_tree_at_the_selected_document() {
         let docs = props["initialData"]["docs"].as_array().unwrap().iter();
         let titles: Vec<_> = docs.map(|doc| &doc["title"]).collect();
         assert_eq!(titles, ["Shoes", "Boots", "Rubber boots"]);
+    });
+}
+
+#[test]
+fn drawers_and_tables_answer_partial_requests() {
+    run(vec![posts()], async |client| {
+        let client = client.login().await;
+        let args = json!({ "collectionSlug": "posts", "redirectAfterDelete": false });
+        let drawer = client.call("render-document", args).await.body.to_string();
+        assert!(
+            drawer.contains(r#""redirectAfterDelete":false"#),
+            "{drawer}"
+        );
+        assert!(!drawer.contains("redirectAfterDuplicate"));
+
+        let args = json!({
+            "collectionSlug": "posts",
+            "data": { "docs": [{ "id": 1, "title": "One" }] },
+        });
+        let table = client.call("table-state", args).await;
+        assert_eq!(table.status, StatusCode::OK, "{}", table.body);
+        assert_eq!(table.body["data"]["docs"][0]["title"], "One");
+    });
+}
+
+#[test]
+fn an_option_can_have_a_drawing_as_label() {
+    let drawing = Element::new("svg").prop("id", "ship");
+    let posts = posts().field(select("kind", [("ship", drawing)]));
+    run(vec![posts], async |client| {
+        let page = client.login().await.page(&["collections", "posts"]).await;
+        let collections = page["clientConfig"]["collections"].as_array().unwrap();
+        let posts = collections.iter().find(|item| item["slug"] == "posts");
+        let fields = posts.unwrap()["fields"].as_array().unwrap();
+        let kind = fields.iter().find(|field| field["name"] == "kind").unwrap();
+        let label = &kind["options"][0]["label"];
+        assert_eq!(label["$component"], "svg");
+        assert_eq!(label["props"]["id"], "ship");
     });
 }

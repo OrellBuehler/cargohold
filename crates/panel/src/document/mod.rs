@@ -323,7 +323,6 @@ impl DocumentPage<'_> {
 
         let options = &self.options;
         let is_editing = !is_collection || id.is_some();
-        let redirect_after = |flag: bool| flag.then_some(true);
         let props = component::props([
             (
                 "collectionSlug",
@@ -343,11 +342,11 @@ impl DocumentPage<'_> {
             ),
             (
                 "redirectAfterDelete",
-                json!(redirect_after(options.redirect_after_delete)).into(),
+                json!(options.redirect_after_delete).into(),
             ),
             (
                 "redirectAfterDuplicate",
-                json!(redirect_after(options.redirect_after_duplicate)).into(),
+                json!(options.redirect_after_duplicate).into(),
             ),
             (
                 "redirectAfterRestore",

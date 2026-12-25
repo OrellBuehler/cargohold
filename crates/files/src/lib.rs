@@ -6,6 +6,7 @@ mod data;
 mod detect;
 mod edits;
 mod fetch;
+mod from_url;
 mod generate;
 mod local;
 mod names;
@@ -19,6 +20,7 @@ mod versions;
 
 pub use cleanup::delete_files;
 pub use data::{merge_stored_data, take_upload_data};
+pub use from_url::file_from_url;
 pub use generate::{FileOperation, FileToSave, Generate, Generated, generate};
 pub use local::file_at;
 pub use replace::{replace_files, store_files};
