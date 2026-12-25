@@ -222,9 +222,14 @@ export const Navigator = ({
     window.history.scrollRestoration = 'manual'
     const onPop = () => {
       const url = new URL(window.location.href)
-      const { pathname, search } = locationOf(url)
-      if (pathname !== current.current.pathname || search !== current.current.search) {
+      const isCurrent = (target: URL) => {
+        const { pathname, search } = locationOf(target)
+        return pathname === current.current.pathname && search === current.current.search
+      }
+      if (!isCurrent(url)) {
         void load(url, 'pop')
+      } else if (pending.current && !isCurrent(pending.current.target)) {
+        controller.current?.abort()
       }
     }
     window.addEventListener('popstate', onPop)
