@@ -908,7 +908,7 @@ fn a_run_needs_few_database_calls() {
             let (cms, calls, _) = watched(&server, JobQueue::default());
             let run = RunJobs::new().override_access(true);
             cms.run(run).await.unwrap();
-            assert_eq!(calls.load(Ordering::SeqCst), 7);
+            assert_eq!(calls.load(Ordering::SeqCst), 8);
         },
     );
 }

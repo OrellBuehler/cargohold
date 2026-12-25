@@ -75,6 +75,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             jobs: Arc::new(JobQueue::default()),
             panel: Arc::new(AdminPanel::new(PanelFiles::from_env()?)),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),
+            ..Operations::default()
         },
     });
     if runs_migrations && migrate(&cms, Migrate::default()).await?.cancelled {

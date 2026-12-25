@@ -31,6 +31,7 @@ Runs background jobs and schedules, sends email and keeps key-value data.
 
 ### Different from Payload
 
+- A job never runs twice when another server finishes it at the same moment. Payload looks for a job and then takes it if nobody holds it, which is also true once it is done. Here the job is read again after it was taken, which costs one more query for each run.
 - Jobs with the same concurrency key never run at the same time. In Payload two servers that start at the same moment can both take one.
 - Several servers queue a scheduled job once. In Payload each server can queue its own copy. With an own `beforeSchedule` hook, the hook alone decides, as in Payload.
 - What a run writes about schedules is read again before it is written. Payload loses the entries of jobs that are scheduled in the same run.

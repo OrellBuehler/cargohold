@@ -38,9 +38,9 @@ pub async fn retries_backoff_test_handler(args: WorkflowArgs) -> Result<()> {
                 delay: Some(300),
                 kind: BackoffKind::Exponential,
             })),
-            task: TaskReference::Inline(Function::new(|args: TaskArgs| {
+            task: TaskReference::Inline(Function::new(move |args: TaskArgs| {
+                let mut job = job.clone();
                 run_async(async move {
-                    let mut job = Document::clone(&args.job);
                     let total_tried = job
                         .prop("taskStatus")
                         .prop("inline")

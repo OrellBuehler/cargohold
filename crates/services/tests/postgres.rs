@@ -89,6 +89,35 @@ fn several_servers_never_run_a_job_twice() {
 }
 
 #[test]
+fn a_finished_job_is_not_run_again() {
+    const JOBS: usize = 150;
+    let runs = Arc::new(AtomicUsize::new(0));
+    let jobs = || {
+        let runs = runs.clone();
+        let task = Task::new("count").handler(move |_: TaskArgs| {
+            runs.fetch_add(1, Ordering::SeqCst);
+        });
+        Jobs::new().delete_job_on_complete(false).tasks([task])
+    };
+    with_servers("finished", jobs, async |servers| {
+        for _ in 0..JOBS {
+            let job = QueueJob::new().task("count").override_access(true);
+            let id = servers[0].queue(job).await.unwrap().id().unwrap();
+            let workers: Vec<_> = servers.iter().cycle().take(12).cloned().collect();
+            on_all(&workers, move |cms: Cms| {
+                let mut run = RunJobs::new().override_access(true);
+                run.id = Some(id.clone());
+                async move {
+                    cms.run(run).await.unwrap();
+                }
+            })
+            .await;
+        }
+        assert_eq!(runs.load(Ordering::SeqCst), JOBS);
+    });
+}
+
+#[test]
 fn several_servers_run_jobs_with_the_same_key_one_after_the_other() {
     const JOBS: usize = 30;
     let counts = Arc::new([const { AtomicUsize::new(0) }; 3]);
