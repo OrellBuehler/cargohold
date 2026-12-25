@@ -1,5 +1,6 @@
 import type { Payload, SanitizedConfig } from 'payload'
 
+import { _internal_jobSystemGlobals as jobGlobals } from 'payload'
 import { spawn, type ChildProcess } from 'node:child_process'
 import http from 'node:http'
 import path from 'node:path'
@@ -45,16 +46,25 @@ const databaseValues = [
 const read = (value: any, keys: string) =>
   keys.split('.').reduce((part, key) => part?.[key], value)
 
+const frozenTime = () =>
+  String(jobGlobals.getCurrentDate).includes('new Date()')
+    ? null
+    : jobGlobals.getCurrentDate().getTime()
+
 const readValues = (payload: Payload) =>
-  new Map([
+  new Map<string, unknown>([
     ...configValues.map((name) => [name, read(payload.config, name)] as const),
     ...databaseValues.map((name) => [`db.${name}`, read(payload.db, name)] as const),
+    ['jobs.now', frozenTime()],
+    ['jobs.shouldAutoRun', jobGlobals.shouldAutoRun],
+    ['jobs.shouldAutoSchedule', jobGlobals.shouldAutoSchedule],
   ])
 
 export class Server {
   private readonly agent = new http.Agent({ keepAlive: true })
   private changing: Promise<void> = Promise.resolve()
   private payload?: Payload
+  private timer?: NodeJS.Timeout
   private values = new Map<string, unknown>()
 
   private constructor(
@@ -113,6 +123,10 @@ export class Server {
   watch(payload: Payload) {
     this.payload = payload
     this.values = readValues(payload)
+      .set('jobs.now', null)
+      .set('jobs.shouldAutoRun', true)
+      .set('jobs.shouldAutoSchedule', true)
+    this.timer = setInterval(() => this.sendChangedValues().catch(() => {}), 200).unref()
   }
 
   private sendChangedValues() {
@@ -225,6 +239,7 @@ export class Server {
   }
 
   async stop() {
+    clearInterval(this.timer)
     this.agent.destroy()
     if (this.child.exitCode !== null) {
       return
