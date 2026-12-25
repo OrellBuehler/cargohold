@@ -170,12 +170,24 @@ class Storage {
   }
 }
 
-export const onStorage = (outer: any, url: string, hasTransactions: boolean) => {
+const freeFiles = async () => {
+  // A file stays locked until the statements of its closed client are collected
+  await setImmediate()
+  collectGarbage()
+}
+
+export const onStorage = (
+  build: (url: string) => any,
+  url: string,
+  hasTransactions: boolean,
+): any => {
+  const outer = build(url)
   const isFile = outer.name === 'sqlite'
   return {
     ...outer,
-    fromPayload: (connectionString: string) =>
-      payloadPostgres.postgresAdapter({ ...args, pool: { ...args.pool, connectionString } }),
+    freeFiles,
+    fromPayload: build,
+    on: (other: string) => onStorage(build, other, hasTransactions),
     init({ payload }: any) {
       const adapter = outer.init({ payload })
       const { connect, destroy } = adapter
@@ -203,12 +215,11 @@ export const onStorage = (outer: any, url: string, hasTransactions: boolean) => 
         if (isFile) {
           adapter.client.close()
           Object.assign(adapter.client, sqliteClient(call))
-          // The file stays locked until the statements of the closed client are collected
-          await setImmediate()
-          collectGarbage()
+          await freeFiles()
         }
         start()
       }
+      adapter.pushSchema = () => call('pushSchema')
       adapter.destroy = async function (...parameters: any[]) {
         await stop()
         await destroy?.apply(this, parameters)
@@ -239,7 +250,8 @@ export const onStorage = (outer: any, url: string, hasTransactions: boolean) => 
 
 export const postgresAdapter = (args: any) =>
   onStorage(
-    payloadPostgres.postgresAdapter(args),
+    (connectionString) =>
+      payloadPostgres.postgresAdapter({ ...args, pool: { ...args.pool, connectionString } }),
     args.pool.connectionString,
     args.transactionOptions !== false,
   )

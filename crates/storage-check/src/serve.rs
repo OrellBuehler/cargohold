@@ -5,7 +5,7 @@ use std::{
 
 use cargohold_contracts::{
     Clause, Database, DatabaseAdapter, Error, Result, SerializedError, TransactionId, Value, Where,
-    db::{DbContext, Find},
+    db::{DbContext, Find, PushSchema},
     json, to_json,
 };
 use cargohold_db_postgres::postgres;
@@ -70,6 +70,9 @@ macro_rules! dispatch {
                     }
                 }
                 Value::Null
+            }
+            "pushSchema" => {
+                json!($db.push_schema(&$ctx, PushSchema::default()).await?.statements)
             }
             method => return Err(Error::internal(format!("Unknown method {method}"))),
         }

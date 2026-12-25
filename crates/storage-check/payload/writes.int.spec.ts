@@ -3,6 +3,8 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { expect, test } from 'vitest'
 
+import { databaseOf } from './databases.js'
+
 const testDir = path.resolve(import.meta.dirname, '..')
 const steps = Number(process.env.STORAGE_CHECK_STEPS ?? 80)
 const seed = Number(process.env.STORAGE_CHECK_SEED ?? 1)
@@ -54,7 +56,7 @@ const valueFor = (random: Random, field: any, ids: Ids): any => {
     case 'richText':
       return random.pick<unknown>([{ a: [1, null, { b: 'ü' }] }, [], {}, [1, 2], 'text', 5, false, { root: { children: [] } }])
     case 'number':
-      return some(() => (field.unique ? ++counter : random.pick([-1.5, 0, 1, 2, 1000, 0.1, 1e15])))
+      return some(() => (field.unique ? ++counter : random.pick([-1.5, 0, 1, 2, 1000, 0.1, 0.1 + 0.2, 1e15])))
     case 'point':
       return [random.below(360) - 180, random.below(180) - 90]
     case 'radio':
@@ -145,7 +147,9 @@ const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 1
 
 const difference = (a: any, b: any, at: string, locales: string[] = []): string | undefined => {
   const isLostGroup = a === undefined && b && !Array.isArray(b) && locales.includes(at.split('.').pop()!)
-  if (Object.is(a, b) || isLostGroup) {
+  // Payload cuts numbers of rows to 15 digits on SQLite
+  const isCut = typeof a === 'number' && typeof b === 'number' && Number(b.toPrecision(15)) === a
+  if (Object.is(a, b) || isLostGroup || isCut) {
     return
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
@@ -186,26 +190,14 @@ const translate = (value: any, known: Map<unknown, unknown>): any => {
 }
 
 const rowsOf = async (adapter: any, tables: string[]) => {
-  const schema = adapter.schemaName ?? 'public'
-  const { rows } = await adapter.pool.query(
-    tables.map((name) => `SELECT '${name}' AS name, to_jsonb(t) AS row FROM "${schema}"."${name}" t`).join(' UNION ALL '),
-  )
   const stored: Record<string, string[]> = {}
-  for (const { name, row } of rows) {
+  for (const { name, row } of await databaseOf(adapter).rows(adapter, tables)) {
     ;(stored[name] ??= []).push(JSON.stringify(comparable(row)))
   }
   for (const list of Object.values(stored)) {
     list.sort()
   }
   return stored
-}
-
-const copySequences = async (from: any, to: any) => {
-  const schema = from.schemaName ?? 'public'
-  const { rows } = await from.pool.query(`SELECT sequencename AS name, last_value AS value FROM pg_sequences WHERE schemaname = '${schema}'`)
-  for (const { name, value } of rows) {
-    await to.pool.query(`SELECT setval('"${schema}"."${name}"', $1, $2)`, [value ?? 1, value !== null])
-  }
 }
 
 const attempt = async (adapter: any, method: string, args: any) => {
@@ -238,9 +230,6 @@ const pickKnown = (value: any, known: any): any =>
   Array.isArray(value)
     ? value.map((item, index) => pickKnown(item, known?.[index]))
     : value && known && Object.fromEntries(Object.entries(value).filter(([key]) => key in known))
-
-const notNullViolation = '23502'
-const syntaxError = '42601'
 
 const describeError = (error: any) =>
   error && {
@@ -354,30 +343,61 @@ const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any 
   }
 }
 
-const query = async (adapter: any, connectionString: string, statements: string[]) => {
-  const client = new adapter.pg.Client({ connectionString })
-  await client.connect()
-  for (const statement of statements) {
-    await client.query(statement)
+const start = async (adapter: any, payload: any, isNew = true) => {
+  if (isNew) {
+    await databaseOf(adapter).empty(adapter)
   }
-  await client.end()
-}
-
-const start = async (adapter: any, payload: any) => {
-  const url = new URL(adapter.poolOptions.connectionString)
-  const name = url.pathname.slice(1)
-  url.pathname = '/postgres'
-  await query(adapter, url.href, [
-    `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`,
-    `CREATE DATABASE "${name}"`,
-  ])
-  await query(adapter, adapter.poolOptions.connectionString, ['CREATE EXTENSION postgis'])
+  process.env.PAYLOAD_DROP_DATABASE = String(isNew)
   adapter.payload = payload
-  adapter.push = true
+  adapter.push = isNew
   adapter.blocksAsJSON = Boolean(process.env.STORAGE_CHECK_BLOCKS_AS_JSON)
   await adapter.init()
   await adapter.connect()
   return adapter
+}
+
+const everything = async (adapter: any, config: any) => {
+  const all = { joins: false, limit: 0, locale: 'all', pagination: false, req: {}, sort: 'id' }
+  const found: Record<string, any> = {}
+  for (const { slug, versions } of config.collections) {
+    found[slug] = (await adapter.find({ collection: slug, ...all })).docs
+    if (versions) {
+      found[`${slug} versions`] = (await adapter.findVersions({ collection: slug, ...all })).docs
+    }
+  }
+  for (const { slug, versions } of config.globals) {
+    found[slug] = await adapter.findGlobal({ slug, locale: 'all', req: {} })
+    if (versions) {
+      found[`${slug} versions`] = (await adapter.findGlobalVersions({ global: slug, ...all })).docs
+    }
+  }
+  return JSON.parse(JSON.stringify(found))
+}
+
+const compareFile = async (config: any, payload: any, write: (adapter: any) => Promise<void>) => {
+  const url = process.env.STORAGE_CHECK_OTHER_URL!
+  const read = async (factory: any, change?: (adapter: any) => Promise<void>) => {
+    const adapter = await start(factory.init({ payload }), payload, false)
+    await change?.(adapter)
+    const found = await everything(adapter, config)
+    await adapter.destroy()
+    await databaseOf(adapter).close(adapter)
+    await config.db.freeFiles()
+    return found
+  }
+  const same = (theirs: any, mine: any, what: string) => {
+    const wrong = difference(theirs, mine, what, config.localization ? config.localization.localeCodes : [])
+    if (wrong) {
+      throw new Error(wrong)
+    }
+  }
+  const { db } = config
+  same(await read(db.fromPayload(url)), await read(db.on(url)), 'file of Payload')
+  const mine = await read(db.on(url), async (adapter) => {
+    expect(await adapter.pushSchema()).toEqual([])
+    await write(adapter)
+  })
+  same(await read(db.fromPayload(url)), mine, 'file of both')
 }
 
 const environment = { ...process.env }
@@ -391,7 +411,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     const report = (line: object) =>
       appendFileSync(process.env.STORAGE_CHECK_OUTPUT!, JSON.stringify({ file, ...line }) + '\n')
     if (!config?.db?.fromPayload) {
-      return report({ skipped: 'it exports no config with a Postgres database' })
+      return report({ skipped: 'it exports no config with a database' })
     }
     const payload: any = {
       blocks: Object.fromEntries((config.blocks ?? []).map((block: any) => [block.slug, block])),
@@ -416,11 +436,9 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
       return
     }
     const mine = await start(config.db.init({ payload }), payload)
+    const database = databaseOf(theirs)
     try {
-      const { rows } = await theirs.pool.query(
-        `SELECT tablename AS name FROM pg_tables WHERE schemaname = '${theirs.schemaName ?? 'public'}' AND tablename <> 'spatial_ref_sys' ORDER BY 1`,
-      )
-      const tables = rows.map(({ name }: any) => name)
+      const tables = await database.tables(theirs)
       const locales = config.localization ? config.localization.localeCodes : []
       const random = generator(seed)
       const ids: Ids = new Map()
@@ -434,11 +452,11 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         const b = await attempt(mine, method, translate(JSON.parse(text), known))
         await Promise.all([a.end(!a.error && !b.error), b.end(!a.error && !b.error)])
         const told = `step ${step} ${method} ${text}\n`
-        const code = a.error?.cause?.code
+        const cause = a.error?.cause ?? {}
         const isTheirFault =
           a.error instanceof TypeError ||
-          code === syntaxError ||
-          (code === notNullViolation && /^up(date|sert)/.test(method))
+          database.isSyntaxError(cause) ||
+          (database.isMissingValue(cause) && /^up(date|sert)/.test(method))
         const wrong = isTheirFault ? undefined :
           difference(describeError(a.error), describeError(b.error), 'error') ??
           (method !== 'deleteVersions' &&
@@ -453,7 +471,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         }
         if (a.error) {
           refused++
-          await copySequences(theirs, mine)
+          await database.copySequences(theirs, mine)
         }
         const [left, right] = await Promise.all([rowsOf(theirs, tables), rowsOf(mine, tables)])
         for (const name of tables) {
@@ -482,10 +500,24 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         }
       }
       expect(refused).toBeLessThan(steps / 2)
+      if (theirs.name === 'sqlite') {
+        await database.close(theirs)
+        await config.db.freeFiles()
+        const more = async (adapter: any) => {
+          for (let step = 0; step < steps / 4; step++) {
+            const [method, args] = operation(random, config, ids, versionIds)
+            const { end, error } = await attempt(adapter, method, args)
+            await end(!error)
+          }
+        }
+        await compareFile(config, payload, more).catch((error) => {
+          throw new Error(`${error.message}\n${error.cause ?? ''}`)
+        })
+      }
       report({ refused, writes: steps })
     } finally {
       await mine.destroy()
-      await Promise.all([theirs.pool.end(), mine.pool.end()])
+      await Promise.all([database.close(theirs), database.close(mine)])
     }
   })
 }
