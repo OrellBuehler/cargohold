@@ -319,6 +319,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cargohold-migrate"
+version = "0.0.0"
+
+[[package]]
 name = "cargohold-ops-read"
 version = "0.0.0"
 dependencies = [

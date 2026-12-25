@@ -3,7 +3,7 @@
 Cargohold is a headless CMS in Rust that existing [Payload](https://github.com/payloadcms/payload) 4 apps can move to. An app is translated to Rust once and then checked against the original. The server runs no JavaScript.
 
 - [contracts.md](contracts.md): the seven interfaces that all areas share
-- [areas/](areas/README.md): the work, split into 22 areas, with the rules for working in parallel
+- [areas/](areas/README.md): the work, split into 23 areas, with the rules for working in parallel
 - [compatibility.md](compatibility.md): how compatibility is proven, and which test suite belongs to which area
 
 ## Decisions
@@ -127,7 +127,7 @@ Everything here except MongoDB and GraphQL was built together with the C compile
 flowchart TB
     s0["0 Foundation: contracts, test harness"]
     s1["1 First slice: one collection, end to end"]
-    s2["2 Core: 8 areas at once"]
+    s2["2 Core: 9 areas at once"]
     s3["3 Breadth: 7 areas at once"]
     s4["4 Completion: 4 areas or more"]
     s5["First release"]
