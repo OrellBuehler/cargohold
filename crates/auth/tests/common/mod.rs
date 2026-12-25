@@ -1,8 +1,7 @@
 #![allow(dead_code)]
 
 use cargohold::{
-    AccessArgs, Auth, Body, Cms, Collection, Config, Create, Document, DocumentExt, LocalApi,
-    Memory, Value,
+    Auth, Body, Cms, Collection, Config, Create, Document, DocumentExt, LocalApi, Memory, Value,
     db::{DbContext, FindOne, UpdateOne},
     document, handle, json, start, text,
 };
@@ -71,14 +70,20 @@ impl Client {
 }
 
 pub fn users(auth: Auth) -> Collection {
-    let endpoints = cargohold_auth::endpoints(&auth);
-    endpoints.into_iter().fold(
-        Collection::new("users")
-            .auth(auth)
-            .read_access(|args: AccessArgs| args.user().is_some())
-            .field(text("name")),
-        Collection::endpoint,
-    )
+    let mut collection = Collection::new("users")
+        .auth(auth.clone())
+        .field(text("name"));
+    for field in cargohold_auth::fields(&auth, &[]) {
+        collection = collection.field(field);
+    }
+    for endpoint in cargohold_auth::endpoints(&auth) {
+        collection = collection.endpoint(endpoint);
+    }
+    collection
+        .hooks
+        .before_read
+        .extend(cargohold_auth::before_read(&auth));
+    collection
 }
 
 pub fn run<F: Future<Output = ()>>(collection: Collection, test: impl FnOnce(Client) -> F) {
@@ -88,6 +93,10 @@ pub fn run<F: Future<Output = ()>>(collection: Collection, test: impl FnOnce(Cli
 pub fn run_config<F: Future<Output = ()>>(mut config: Config, test: impl FnOnce(Client) -> F) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(async {
+        for collection in &mut config.collections {
+            let access = std::mem::take(&mut collection.access);
+            collection.access = cargohold_auth::collection_access(&collection.slug, access);
+        }
         config.settings.auth.password_hash_iterations = 100_000;
         let cms = start(config).await.unwrap();
         test(Client {
