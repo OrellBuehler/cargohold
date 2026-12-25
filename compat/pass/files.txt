@@ -1,31 +1,199 @@
 file-versioning/int.spec.ts > File versioning fields > should archive an outgoing original for every version that shares it
+file-versioning/int.spec.ts > File versioning fields > should archive the outgoing file when restoring a version without a file
 file-versioning/int.spec.ts > File versioning fields > should archive the outgoing original on a bulk file replacement
 file-versioning/int.spec.ts > File versioning fields > should clean files pruned by a bulk replacement
+file-versioning/int.spec.ts > File versioning fields > should clean files pruned by a version restore
 file-versioning/int.spec.ts > File versioning fields > should create a readable baseline when a legacy file is first replaced
 file-versioning/int.spec.ts > File versioning fields > should delete an unversioned file after it is removed from the document
+file-versioning/int.spec.ts > File versioning fields > should expose the retained original consistently through read APIs
 file-versioning/int.spec.ts > File versioning fields > should give a duplicated upload independent managed objects
+file-versioning/int.spec.ts > File versioning fields > should give the original a counter name when a new local upload is cropped
 file-versioning/int.spec.ts > File versioning fields > should ignore client supplied original data
 file-versioning/int.spec.ts > File versioning fields > should keep a trashed upload through restore and remove it on permanent delete
+file-versioning/int.spec.ts > File versioning fields > should keep cropped main and configured size separate from the retained source
+file-versioning/int.spec.ts > File versioning fields > should keep the uploaded original after repeated edits and version pruning
+file-versioning/int.spec.ts > File versioning fields > should leave legacy file references unchanged on a metadata-only update with bytes missing
+file-versioning/int.spec.ts > File versioning fields > should leave legacy file references unchanged on a metadata-only update with bytes present
+file-versioning/int.spec.ts > File versioning fields > should leave stored objects unchanged on a metadata-only update with overrideAccess false
+file-versioning/int.spec.ts > File versioning fields > should leave stored objects unchanged on a metadata-only update with overrideAccess true
 file-versioning/int.spec.ts > File versioning fields > should limit cleanup reads as unrelated documents and history grow
+file-versioning/int.spec.ts > File versioning fields > should not add original=true to original.url for local storage
 file-versioning/int.spec.ts > File versioning fields > should not claim a custom URL as a Payload-managed file
 file-versioning/int.spec.ts > File versioning fields > should preserve stored files through draft, autosave, publish, and unpublish
+file-versioning/int.spec.ts > File versioning fields > should read an untouched legacy local file without changing stored data or files
+file-versioning/int.spec.ts > File versioning fields > should reject a missing legacy source before changing the current document
 file-versioning/int.spec.ts > File versioning fields > should remove managed files after a bulk permanent delete
+file-versioning/int.spec.ts > File versioning fields > should require parent read access for current and archived file bytes
+file-versioning/int.spec.ts > File versioning fields > should require version read access for an archived file
+file-versioning/int.spec.ts > File versioning fields > should reset a saved crop to the retained original without copying its bytes
+file-versioning/int.spec.ts > File versioning fields > should restore a saved converted output without replaying its transformation
+file-versioning/int.spec.ts > File versioning fields > should restore saved original and output bytes without changing the selected version
 file-versioning/int.spec.ts > File versioning fields > should retain PDFs and videos without duplicating their source object
 file-versioning/int.spec.ts > File versioning fields > should retain a historical file when the current file is removed
 file-versioning/int.spec.ts > File versioning fields > should retain a legacy file referenced by another document
 file-versioning/int.spec.ts > File versioning fields > should retain an untouched server upload as one original and default object
 file-versioning/int.spec.ts > File versioning fields > should retain trusted original data in a version snapshot
+file-versioning/int.spec.ts > File versioning fields > should retain unlimited versions until a permanent delete removes their files
 file-versioning/int.spec.ts > File versioning fields > should return 404 without reading unrelated history for an unmatched public filename
+file-versioning/int.spec.ts > File versioning fields > should return not found for a file missing from a version that has an unsafe storage key
+file-versioning/int.spec.ts > File versioning fields > should reuse the original main file when resetting a crop and moving the focal point
+file-versioning/int.spec.ts > File versioning fields > should serve a historical file when another entry in its version has an unsafe storage key
 file-versioning/int.spec.ts > File versioning fields > should serve the retained original without running a request-time transform
 file-versioning/int.spec.ts > File versioning fields > should still serve a beta local document whose original is named -original
+file-versioning/int.spec.ts > File versioning fields > should synthesize each legacy version from its own saved file fields
+file-versioning/int.spec.ts > File versioning fields > should use a previously cropped stored file as the best available original
+file-versioning/rename.int.spec.ts > File rename > should expose the same rename behavior through Local, REST, and GraphQL
+file-versioning/rename.int.spec.ts > File rename > should honor draft selection in REST and GraphQL rename
 file-versioning/rename.int.spec.ts > File rename > should keep local sources readable during rename and remove them after success
+file-versioning/rename.int.spec.ts > File rename > should keep the requested name on the main file when renaming a local crop
+file-versioning/rename.int.spec.ts > File rename > should keep the requested name on the main file when renaming a local crop made on update
+file-versioning/rename.int.spec.ts > File rename > should leave the published upload unchanged when renaming a draft
+file-versioning/rename.int.spec.ts > File rename > should preserve an earlier name when first renaming a legacy upload
+file-versioning/rename.int.spec.ts > File rename > should preserve every locale when renaming a draft
+file-versioning/rename.int.spec.ts > File rename > should preserve every locale when renaming a published upload
 file-versioning/rename.int.spec.ts > File rename > should reject unsafe names, extension changes, and destination collisions
+file-versioning/rename.int.spec.ts > File rename > should reject with 400 when the main file is renamed to the name of its own original
+file-versioning/rename.int.spec.ts > File rename > should rename a beta upload whose original has the -original suffix
+file-versioning/rename.int.spec.ts > File rename > should rename an upload whose own name contains -original
+file-versioning/rename.int.spec.ts > File rename > should rename an upload whose own name ends with -original
 file-versioning/rename.int.spec.ts > File rename > should rename current files while retaining earlier version bytes
+file-versioning/rename.int.spec.ts > File rename > should rename every transformed representation without changing bytes
+file-versioning/rename.int.spec.ts > File rename > should roll back staged copies when a later representation collides
+file-versioning/transformState.int.spec.ts > File transform state > should apply Sharp's adjustments to an old document without an original when the admin crop selects the whole image
+file-versioning/transformState.int.spec.ts > File transform state > should apply transform state to every document in a bulk update
+file-versioning/transformState.int.spec.ts > File transform state > should check and apply a saved crop on a create from a URL, after the file is read
+file-versioning/transformState.int.spec.ts > File transform state > should check and apply an admin crop on a create from a URL, after the file is read
+file-versioning/transformState.int.spec.ts > File transform state > should crop the main file, and crop from the original when the saved crop changes
+file-versioning/transformState.int.spec.ts > File transform state > should cut image sizes again around a focal point that an update saves
+file-versioning/transformState.int.spec.ts > File transform state > should cut image sizes around the saved focal point
+file-versioning/transformState.int.spec.ts > File transform state > should keep the cropped file and drop the crop when duplicating
+file-versioning/transformState.int.spec.ts > File transform state > should keep the published transform state until a draft is published
+file-versioning/transformState.int.spec.ts > File transform state > should keep the saved crop when another claimed key rebuilds the file
+file-versioning/transformState.int.spec.ts > File transform state > should keep the saved crop when only the focal point changes
+file-versioning/transformState.int.spec.ts > File transform state > should make image sizes from the original again when the saved crop changes
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop outside the original and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop outside the version original on a draft restore, which skips field validation
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop with non-integer pixels and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a crop with zero size and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a custom key that is not a finite number and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a focal point above 100 and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a nested non-finite custom value and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject a value of the wrong type and name the failing key
+file-versioning/transformState.int.spec.ts > File transform state > should reject an admin crop larger than the image and give both sizes
+file-versioning/transformState.int.spec.ts > File transform state > should restore the crop that belongs to the restored version
+file-versioning/transformState.int.spec.ts > File transform state > should return transform state, with custom keys, as JSON through GraphQL
+file-versioning/transformState.int.spec.ts > File transform state > should save an admin crop 1 pixel narrower than the image as the saved crop
+file-versioning/transformState.int.spec.ts > File transform state > should save an admin crop and focal point sent in the query string
+file-versioning/transformState.int.spec.ts > File transform state > should serve the original again when the saved crop is removed
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > User afterChange hook propagation > should skip a second update when an adapter only echoes upload data
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should give identical transformed uploads different original filenames
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep a direct public URL on the retained original after crop reset
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain exact cloud references across documents and non-latest versions
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should be safe to re-run once the columns are renamed
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should move legacy sizes columns to variants in Postgres without losing data
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject a PostgreSQL source and destination column collision before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject disjoint custom variants columns in PostgreSQL before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should rename the variant indexes to the names the current schema expects
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > should not return the legacy sizes field
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should reject an unmatched query prefix for an existing legacy upload
+storage-azure/int.spec.ts > @payloadcms/storage-azure > returns 404 for non-existing file
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > returns 404 for non-existing file
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > returns 404 for non-existing file
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should return 404 when the file is not found
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should return 404 when the file is not found
+upload-dynamic/history.int.spec.ts > Historical request-time files > should deny a trashed version before executing its request transformer
+upload-dynamic/history.int.spec.ts > Historical request-time files > should deny request params on an old version without transform access
+upload-dynamic/int.spec.ts > Dynamic default file > should give a size a free name when another file already uses it
+upload-dynamic/int.spec.ts > Dynamic default file > should keep a duplicate dynamic, with its own copy of the original
+upload-dynamic/int.spec.ts > Dynamic default file > should name a size with no extension when the original has none
+upload-dynamic/int.spec.ts > Dynamic default file > should reject an upload outside the MIME types the collection allows
+upload-dynamic/int.spec.ts > Dynamic default file > should rename a size with no stored file with the document
+upload-dynamic/int.spec.ts > Dynamic default file > should rename the main file and the stored original of a dynamic document together
+upload-dynamic/int.spec.ts > Dynamic default file > should replace the size entries when a new file is uploaded
+upload-dynamic/int.spec.ts > Dynamic default file > should save a crop that only a request-time transformer applies, storing only the original
+upload-dynamic/int.spec.ts > Dynamic default file > should save a request-time variant when the collection restricts MIME types
+upload-dynamic/int.spec.ts > Dynamic default file > should store the default file again when the saved crop is removed
+upload-dynamic/int.spec.ts > Dynamic default file > should store the file when an upload-time and a request-time transformer both apply the crop
+upload-dynamic/int.spec.ts > Dynamic default file > should treat a plain read of a dynamic file as an ordinary read, and query parameters as a transform
+upload-dynamic/int.spec.ts > Dynamic default file > should update the default file metadata when the crop changes, without writing a file
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file for an upload with a saved crop
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file for an upload with no saved transforms
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file when an upload stage is planned but does not run
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file when an upload stage that does not own the size runs
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep a request-time version request-time on restore, with no new stored files
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep a stored main stored and its variants request-time on restore, with focal-only transforms
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep caller upload bytes out of cloud restore hooks
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep stored entries stored and request-time entries request-time when restoring a mixed version
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should restore a request-time variant its owner can build when another owner cannot build its own variant
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should save the full upload data as a new draft when a draft restore selects one field
 upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject a doc change from a variant run
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject a key that only a request-time stage claims on create, because the stored size cannot apply it
+upload-transformers/contract.int.spec.ts > File transformer contract > Sharp variant runs > should reject the same key on update, and keep the document and its stored size
+upload-transformers/contract.int.spec.ts > File transformer contract > should keep a saved declared value that its schema no longer accepts, on an update that leaves _transforms out
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a declared key with a value its schema rejects, on the key path, and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should reject a declared key with a value its validate rejects, on the key path, and save nothing
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key on a draft save, which skips field validation
+upload-transformers/contract.int.spec.ts > File transformer contract > should validate a declared key on restore, before any change
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should combine the variants of two hook owners for one MIME type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should fail the upload when a stage returns complete before the Sharp stage that applies the saved crop
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should fail the upload when the hook throws
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should fail the upload with a contract error that names the transformer when the hook returns no file
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should give a duplicated video its own thumbnail file
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should keep Sharp as the owner for images on the same collection
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should measure a variant image that the hook gives no size for
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should name a variant of a type the bytes do not show with the extension of its MIME type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should name a variant of a type the bytes do not show with the extension of its file name
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should name a variant with the extension of its own type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep an old hook variant when a video is replaced by an image
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep an old variant when an image is replaced by a video
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep old variants when an image is replaced by a WebM that no owner can transform
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not keep old variants when no hook owner can transform the new video
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should not run an image-only stage on a variant when the stage's canTransform returns false
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should restore the hook variant file of an earlier version
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should run an image hook owner next to the first Sharp instance, and not crop the owner's variant with Sharp
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save a skipped variant as null and keep the upload
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save a variant SVG that starts with an XML declaration as an SVG
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save a variant with no owner for the MIME type as null
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save no size and a name without one for a variant that core cannot measure
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should save the variant as null when the hook owner cannot transform the file
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store the hook variant when no upload stage matches the MIME type
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store the variant that a hook owner makes for an image type that Sharp does not claim
+upload-transformers/hookVariants.int.spec.ts > Upload variants hook > should store the video thumbnail that the hook owner makes
+upload-transformers/int.spec.ts > Upload transformers > File transformers > read access modes > should return 403, not 404, for a missing file when ordinary read access is denied
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should allow an anonymous ordinary read but deny an anonymous dynamic-transform request
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should never persist dynamic output: no document-mutation hook fires for a transform request
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return 403 for a dynamic-transform request with a non-matching prefix, matching the existing checkFileAccess-only path
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return 403, not 404, for an anonymous dynamic-transform request against a non-existent filename
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should return 404 for a filename with no matching upload document
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve a single-stage transform
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve a transform from the full source despit…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve every eligible stage in declaration ord…
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should serve the original file without a recognized …
+upload-transformers/int.spec.ts > Upload transformers > File transformers > should store the upload name and type when the retur…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply a saved crop with only the last instance, which lists the coll…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should apply a saved crop with only the third instance, which lists the col…
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should generate variants configured on a Sharp instance registered after dynamic-only ones
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should name the request-time owners when a key is saved and no original can be stored
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should name the request-time owners when a key is saved and they do not apply it at request time
 upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should not run an upload through Sharp instances that do not own its collection
+upload-transformers/int.spec.ts > Upload transformers > Multiple Sharp instances > should store only the original when another transformer registered the collection variants
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should clear the request-time marker of a variant that a new image saves as null
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should not give a request-time variant the name of a variant that the same upload stored
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should restore a PDF version when Sharp's variants have no owner for PDFs
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should save request-time entries for a PDF only for the request-time owner's variants
+upload-transformers/int.spec.ts > Upload transformers > Several variants owners > should store Sharp's image variants when a request-time owner makes variants for PDFs
 upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should never persist dynamic output: the stored file is byte-identical before and after a resize request
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should replace the source representation headers on a resized response
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize by height only
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize by width and height together
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize by width only
 upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize nothing when only unrelated query keys …
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize to cover the requested box when fit is …
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize up a smaller image by default
 upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should resize without upscaling when withoutEnlargeme…
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should return 400 for an invalid resize parameter
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should return 400 when fit outside would overflow the…
+upload-transformers/int.spec.ts > Upload transformers > Sharp dynamic resizing > should return 416 for a Range header on a recognized …
 uploads/int.spec.ts > Collections - Uploads > Duplicate > should duplicate upload collection doc
 uploads/int.spec.ts > Collections - Uploads > Duplicate > should not leak req.file between sequential duplicate() calls on a shared req
 uploads/int.spec.ts > Collections - Uploads > External File Upload - Redirect Blocking > should allow legitimate redirects within allowlist
@@ -39,6 +207,12 @@ uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handl
 uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should handle range request with single byte range
 uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should return 416 for invalid range (start > file size)
 uploads/int.spec.ts > Collections - Uploads > HTTP Range Requests > should return Accept-Ranges header on full file request
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should enlarge images if resize options `withoutEnlargement` is set to false
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should generate image sizes from the retained original after cropping
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should not enlarge image if `withoutEnlargement` is set to undefined and width or height is undefined when imageSizes are larger than the uploaded image
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should not reduce images if resize options `withoutReduction` is set to true
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should report single-frame dimensions for an animated image and its variants
+uploads/int.spec.ts > Collections - Uploads > Image Manipulation > should resize images if one desired dimension is smaller and the other is larger
 uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents for JPEG XL files, which sharp cannot decode
 uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents when passing file
 uploads/int.spec.ts > Collections - Uploads > Local API > create > should create documents when passing filePath
@@ -63,30 +237,51 @@ uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow 
 uploads/int.spec.ts > Collections - Uploads > Local API > update > should allow update removing a relationship - where query
 uploads/int.spec.ts > Collections - Uploads > Local API > update > should clean up unreferenced media on re-upload - by ID
 uploads/int.spec.ts > Collections - Uploads > Local API > update > should clean up unreferenced media on re-upload - where query
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should remove sizes that do not pertain to the new image - by ID
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should remove sizes that do not pertain to the new image - where query
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should reprocess existing files during a where-based update
+uploads/int.spec.ts > Collections - Uploads > Local API > update > should reprocess the existing file when upload metadata changes
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from a remote source without reusing submitted file identity
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given a png
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given an svg
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images from a different format
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images that do not require all sizes
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates media without storing a file
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should fetch a remote source that is in the pasteURL allowList
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source that is not in the pasteURL allowList
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source when pasteURL is false
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should URL encode filenames with spaces in both main url and size urls
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should have valid image url
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow corrupted SVG to be created
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow creation of corrupted PDF
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow html file to be uploaded to PDF only collection
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow invalid mimeType to be created
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should not set url on image sizes that cannot be generated
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should upload svg in an image mimetype restricted collection
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should preserve files outside the upload directory during document deletion
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove all related files when deleting with where query
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove related files when deleting by ID
 uploads/int.spec.ts > Collections - Uploads > REST API > read > should return the media document with the correct file type
 uploads/int.spec.ts > Collections - Uploads > REST API > read > should serve the original file for resize parameters on a collection without dynamic resizing
+uploads/int.spec.ts > Collections - Uploads > REST API > read > should use the image size mime type when dynamically resizing a size with a different format
+uploads/int.spec.ts > Collections - Uploads > REST API > update > should clean up unreferenced old files after replacement - by ID
+uploads/int.spec.ts > Collections - Uploads > REST API > update > should clean up unreferenced old files after replacement - where query
+uploads/int.spec.ts > Collections - Uploads > REST API > update > should reject filenames with parent directory segments
 uploads/int.spec.ts > Collections - Uploads > Required Files > should allow file to be optional if filesRequiredOnCreate is false
 uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an error if no file and filesRequiredOnCreate is not defined
 uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an error if no file and filesRequiredOnCreate is true
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve SVG files with a restrictive content policy
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve XML files with a restrictive content policy
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve all SVG files with CSP headers regardless of content
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should keep generated file data bound to its upload document
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should mark a size as stored when a new file stores it, after an earlier owner built it at request time
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should preserve each document file data during a bulk metadata update
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should reject invalid submitted filenames
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should replace a file using its submitted prefix
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should replace a file while retaining its stored prefix
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should replace and crop files independently during a bulk update
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should restore the file referenced by the selected version manifest
+uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should use stored file data when editing an image
 uploads/int.spec.ts > Collections - Uploads > focal point > should be able to set focal point through local API
 uploads/int.spec.ts > Collections - Uploads > focal point > should default focal point to 50, 50
 uploads/int.spec.ts > Collections - Uploads > focal point > should set focal point even if no sizes defined
@@ -104,3 +299,7 @@ uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should re
 uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 200 without prefix param for documents that have no prefix (backward compatibility)
 uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 403 when prefix param is provided but no document has a matching prefix
 uploads/int.spec.ts > Collections - Uploads > prefix query parameter > should return 403 when the prefix query param does not match the stored document prefix
+uploads/int.spec.ts > Collections - Uploads > serverURL handling > should store relative URLs in database even when serverURL is set
+uploads/int.spec.ts > Collections - Uploads > serverURL handling > should strip serverURL when duplicating an upload with serverURL set
+uploads/int.spec.ts > Collections - Uploads > serverURL handling > should strip serverURL when updating an upload with serverURL set
+uploads/int.spec.ts > Collections - Uploads > temp file copy to local storage > streams a temp-file upload through Sharp to create image variants
