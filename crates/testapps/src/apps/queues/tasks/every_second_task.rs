@@ -1,56 +1,22 @@
 use cargohold::{
-    AfterScheduleArgs, BeforeScheduleArgs, Error, Result, ScheduleDecision, TaskArgs, TaskOutput,
+    AfterScheduleArgs, BeforeScheduleArgs, Result, ScheduleDecision, TaskArgs, document,
 };
 
-// Not ported yet: queues/tasks/EverySecondTask.ts:9
-//
-// async (args) => {
-//   const result = await args.defaultBeforeSchedule(args) // Handles verifying that there are no jobs already scheduled or processing
-//   return {
-//     ...result,
-//     input: {
-//       message: 'This task runs every second',
-//     },
-//   }
-// }
-pub fn every_second_before_schedule(_: BeforeScheduleArgs) -> Result<ScheduleDecision> {
-    Err(Error::not_implemented("queues/tasks/EverySecondTask.ts:9"))
+use crate::jobs;
+
+pub async fn every_second_before_schedule(args: BeforeScheduleArgs) -> Result<ScheduleDecision> {
+    let decision = args.default_before_schedule.clone().call(args).await?;
+    Ok(ScheduleDecision {
+        input: Some(document! { "message": "This task runs every second" }),
+        ..decision
+    })
 }
 
-// Not ported yet: queues/tasks/EverySecondTask.ts:18
-//
-// async (args) => {
-//   await args.defaultAfterSchedule(args) // Handles updating the payload-jobs-stats global
-//   args.req.payload.logger.info(
-//     'EverySecond task scheduled: ' +
-//       (args.status === 'success'
-//         ? String(args.job.id)
-//         : args.status === 'skipped'
-//           ? 'skipped'
-//           : 'error'),
-//   )
-// }
-pub fn every_second_after_schedule(_: AfterScheduleArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/tasks/EverySecondTask.ts:18"))
+pub async fn every_second_after_schedule(args: AfterScheduleArgs) -> Result<()> {
+    args.default_after_schedule.clone().call(args).await
 }
 
-// Not ported yet: queues/tasks/EverySecondTask.ts:40
-//
-// async ({ input, req }) => {
-//   req.payload.logger.info(input.message)
-//
-//   await req.payload.create({
-//     collection: 'simple',
-//     data: {
-//       title: input.message,
-//     },
-//     req,
-//     overrideAccess: true,
-//   })
-//   return {
-//     output: {},
-//   }
-// }
-pub fn every_second_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("queues/tasks/EverySecondTask.ts:40"))
+pub async fn every_second_handler(args: TaskArgs) -> Result<()> {
+    jobs::create_simple(&args.req, args.input["message"].clone()).await?;
+    Ok(())
 }

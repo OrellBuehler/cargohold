@@ -1,13 +1,11 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{
+    Error, Result, WorkflowArgs,
+    js::{Js, Prop},
+};
 
-// Not ported yet: queues/workflows/selfCancel.ts:14
-//
-// ({ job }) => {
-//   if (job.input.shouldCancel) {
-//     throw new JobCancelledError('Job was cancelled')
-//   }
-//   throw new Error('Failed, not cancelled')
-// }
-pub fn self_cancel_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/workflows/selfCancel.ts:14"))
+pub fn self_cancel_handler(args: WorkflowArgs) -> Result<()> {
+    if args.job.prop("input").prop("shouldCancel").is_truthy() {
+        return Err(Error::job_cancelled("Job was cancelled"));
+    }
+    Err(Error::internal("Failed, not cancelled"))
 }

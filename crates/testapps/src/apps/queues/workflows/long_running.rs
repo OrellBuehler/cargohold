@@ -1,31 +1,23 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use std::time::Duration;
 
-// Not ported yet: queues/workflows/longRunning.ts:16
-//
-// async ({ inlineTask, job, req }) => {
-//   for (let i = 0; i < 4; i += 1) {
-//     await inlineTask(String(i), {
-//       task: async () => {
-//         // Wait 500ms
-//         await new Promise((resolve) => setTimeout(resolve, 500))
-//         return {
-//           output: {},
-//         }
-//       },
-//     })
-//   }
-//
-//   if (job.input.postTitle) {
-//     await req.payload.create({
-//       collection: 'posts',
-//       data: {
-//         title: job.input.postTitle,
-//       },
-//       req,
-//       overrideAccess: true,
-//     })
-//   }
-// }
-pub fn long_running_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/workflows/longRunning.ts:16"))
+use cargohold::{
+    Create, Document, LocalApi, Result, TaskArgs, WorkflowArgs, document,
+    js::{Js, Prop},
+};
+use tokio::time::sleep;
+
+pub async fn long_running_handler(args: WorkflowArgs) -> Result<()> {
+    for id in 0..4 {
+        let task = async |_: TaskArgs| sleep(Duration::from_millis(500)).await;
+        args.tasks
+            .inline(id.to_string(), Document::new(), task)
+            .await?;
+    }
+    let title = args.job.prop("input").prop("postTitle");
+    if title.is_truthy() {
+        let create = Create::new("posts", document! { "title": title.to_text() });
+        let create = create.override_access(true).req(&args.req);
+        args.req.cms.create(create).await?;
+    }
+    Ok(())
 }

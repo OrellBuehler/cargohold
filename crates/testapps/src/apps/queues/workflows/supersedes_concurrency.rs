@@ -1,42 +1,7 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{Result, WorkflowArgs};
 
-// Not ported yet: queues/workflows/supersedesConcurrency.ts:28
-//
-// async ({ inlineTask, job }) => {
-//   const delayMs = job.input.delayMs ?? 100
-//
-//   await inlineTask('step1', {
-//     task: async ({ req }) => {
-//       await req.payload.create({
-//         collection: 'simple',
-//         data: {
-//           title: `started:${job.input.resourceId}:${job.id}`,
-//         },
-//         overrideAccess: true,
-//       })
-//
-//       await wait(delayMs)
-//
-//       return { output: {} }
-//     },
-//   })
-//
-//   await inlineTask('step2', {
-//     task: async ({ req }) => {
-//       await req.payload.create({
-//         collection: 'simple',
-//         data: {
-//           title: `completed:${job.input.resourceId}:${job.id}`,
-//         },
-//         overrideAccess: true,
-//       })
-//
-//       return { output: {} }
-//     },
-//   })
-// }
-pub fn supersedes_concurrency_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/supersedesConcurrency.ts:28",
-    ))
+use crate::jobs;
+
+pub async fn supersedes_concurrency_handler(args: WorkflowArgs) -> Result<()> {
+    jobs::start_and_complete(args, "").await
 }

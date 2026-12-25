@@ -1,83 +1,25 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{Error, Result, TaskArgs, TaskOutput, WorkflowArgs, document};
 
-// Not ported yet: queues/workflows/subTaskFails.ts:13
-//
-// async ({ job, inlineTask }) => {
-//   await inlineTask('create two docs', {
-//     task: async ({ input, inlineTask }) => {
-//       const { newSimple } = await inlineTask('create doc 1 - succeeds', {
-//         task: async ({ req }) => {
-//           const newSimple = await req.payload.create({
-//             collection: 'simple',
-//             req,
-//             data: {
-//               title: input.message,
-//             },
-//             overrideAccess: true,
-//           })
-//
-//           const updatedJob = await req.payload.update({
-//             collection: 'payload-jobs',
-//             data: {
-//               input: {
-//                 ...job.input,
-//                 amountTask1Retried:
-//                   // @ts-expect-error amountRetried is new arbitrary data and not in the type
-//                   job.input.amountTask1Retried !== undefined
-//                     ? // @ts-expect-error
-//                       job.input.amountTask1Retried + 1
-//                     : 0,
-//               },
-//             },
-//             id: job.id,
-//             overrideAccess: true,
-//           })
-//           job.input = updatedJob.input as any
-//
-//           return {
-//             output: {
-//               newSimple,
-//             },
-//           }
-//         },
-//       })
-//
-//       await inlineTask('create doc 2 - fails', {
-//         task: async ({ req }) => {
-//           const updatedJob = await req.payload.update({
-//             collection: 'payload-jobs',
-//             data: {
-//               input: {
-//                 ...job.input,
-//                 amountTask2Retried:
-//                   // @ts-expect-error amountRetried is new arbitrary data and not in the type
-//                   job.input.amountTask2Retried !== undefined
-//                     ? // @ts-expect-error
-//                       job.input.amountTask2Retried + 1
-//                     : 0,
-//               },
-//             },
-//             id: job.id,
-//             overrideAccess: true,
-//           })
-//           job.input = updatedJob.input as any
-//
-//           throw new Error('Failed on purpose')
-//         },
-//       })
-//       return {
-//         output: {
-//           simpleID1: newSimple.id,
-//         },
-//       }
-//     },
-//     input: {
-//       message: job.input.message,
-//     },
-//   })
-// }
-pub fn sub_task_fails_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/subTaskFails.ts:13",
-    ))
+use crate::jobs;
+
+pub async fn sub_task_fails_handler(args: WorkflowArgs) -> Result<()> {
+    let input = document! { "message": jobs::job_message(&args) };
+    let task = async |args: TaskArgs| {
+        let first = async |args: TaskArgs| {
+            let output = jobs::create_simple(&args.req, args.input["message"].clone()).await?;
+            jobs::count(&args.req, &args.job, "amountTask1Retried").await?;
+            Ok::<_, Error>(output)
+        };
+        let id = "create doc 1 - succeeds";
+        let first = args.tasks.inline(id, args.input.clone(), first).await?;
+        let second = async |args: TaskArgs| {
+            jobs::count(&args.req, &args.job, "amountTask2Retried").await?;
+            Err::<TaskOutput, _>(Error::internal("Failed on purpose"))
+        };
+        let id = "create doc 2 - fails";
+        args.tasks.inline(id, args.input.clone(), second).await?;
+        Ok::<_, Error>(document! { "simpleID1": first["simpleID"].clone() })
+    };
+    args.tasks.inline("create two docs", input, task).await?;
+    Ok(())
 }

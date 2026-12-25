@@ -1,24 +1,17 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{Result, WorkflowArgs, document};
 
-// Not ported yet: queues/workflows/updatePost.ts:20
-//
-// async ({ job, tasks }) => {
-//   await tasks.UpdatePost('1', {
-//     input: {
-//       post: job.input.post,
-//       message: job.input.message,
-//     },
-//   })
-//
-//   await tasks.UpdatePostStep2('2', {
-//     input: {
-//       // @ts-expect-error
-//       post: job.taskStatus.UpdatePost['1'].input.post,
-//       // @ts-expect-error
-//       messageTwice: job.taskStatus.UpdatePost['1'].output.messageTwice,
-//     },
-//   })
-// }
-pub fn update_post_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/workflows/updatePost.ts:20"))
+pub async fn update_post_handler(args: WorkflowArgs) -> Result<()> {
+    let input = document! {
+        "post": args.job["input"]["post"].clone(),
+        "message": args.job["input"]["message"].clone(),
+    };
+    args.tasks.run("UpdatePost", "1", input).await?;
+    let job = args.tasks.job();
+    let status = &job["taskStatus"]["UpdatePost"]["1"];
+    let input = document! {
+        "post": status["input"]["post"].clone(),
+        "messageTwice": status["output"]["messageTwice"].clone(),
+    };
+    args.tasks.run("UpdatePostStep2", "2", input).await?;
+    Ok(())
 }

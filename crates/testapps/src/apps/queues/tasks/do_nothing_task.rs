@@ -1,14 +1,5 @@
-use cargohold::{Error, Result, TaskArgs, TaskOutput};
+use cargohold::{TaskArgs, TaskOutput, document};
 
-// Not ported yet: queues/tasks/DoNothingTask.ts:15
-//
-// async ({ input }) => {
-//   return {
-//     output: {
-//       message: input.message,
-//     },
-//   }
-// }
-pub fn do_nothing_task_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("queues/tasks/DoNothingTask.ts:15"))
+pub fn do_nothing_task_handler(args: TaskArgs) -> TaskOutput {
+    document! { "message": args.input["message"].clone() }
 }

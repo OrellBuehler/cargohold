@@ -1,9 +1,9 @@
 use cargohold::{
     AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
-    ConcurrencyArgs, Config, Error, Field, Jobs, ProcessingOrder, Result, Schedule, SyncFunction,
-    Task, TaskArgs, TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox,
+    ConcurrencyArgs, Config, Field, Jobs, ProcessingOrder, Result, Schedule, Step, SyncFunction,
+    Task, TaskArgs, TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox, document,
     js::{Js, Prop},
-    number, relationship, rich_text, text,
+    number, relationship, rich_text, steps, text,
 };
 
 use crate::apps::queues::{
@@ -25,6 +25,7 @@ use crate::apps::queues::{
         workflow_retries2_tasks_retries0,
     },
 };
+use crate::jobs;
 
 fn posts() -> Collection {
     Collection::new("posts")
@@ -44,79 +45,35 @@ fn simple() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: runners/externalTask.ts#externalTaskHandler
-//
-// import type { TaskHandler } from 'payload'
-//
-// export const externalTaskHandler: TaskHandler<'ExternalTask'> = async ({ input, req }) => {
-//   const newSimple = await req.payload.create({
-//     collection: 'simple',
-//     req,
-//     data: {
-//       title: input.message,
-//     },
-//     overrideAccess: true,
-//   })
-//   return {
-//     output: {
-//       simpleID: newSimple.id,
-//     },
-//   }
-// }
-fn external_task_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented(
-        "runners/externalTask.ts#externalTaskHandler",
-    ))
+async fn external_task_handler(args: TaskArgs) -> Result<TaskOutput> {
+    jobs::create_simple(&args.req, args.input["message"].clone()).await
 }
 
-// Not ported yet: queues/workflows/updatePostJSON.ts:19
-//
-// [
-//   {
-//     task: 'UpdatePost',
-//     id: '1',
-//     input: ({ job }) => ({
-//       post: job.input.post,
-//       message: job.input.message,
-//     }),
-//   },
-//   {
-//     task: 'UpdatePostStep2',
-//     id: '2',
-//     input: ({ job }) => ({
-//       post: job.taskStatus.UpdatePost['1'].input.post,
-//       messageTwice: job.taskStatus.UpdatePost['1'].output.messageTwice,
-//     }),
-//     condition({ job }) {
-//       return !!job?.taskStatus?.UpdatePost?.['1']?.complete
-//     },
-//     completesJob: true,
-//   },
-// ]
-fn update_post_json_workflow_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/updatePostJSON.ts:19",
-    ))
+async fn update_post_json_workflow_handler(args: WorkflowArgs) -> Result<()> {
+    let first = Step::task("UpdatePost", "1").input(|job| {
+        let input = &job["input"];
+        document! { "post": input["post"].clone(), "message": input["message"].clone() }
+    });
+    let second = Step::task("UpdatePostStep2", "2")
+        .input(|job| {
+            let first = &job["taskStatus"]["UpdatePost"]["1"];
+            document! {
+                "post": first["input"]["post"].clone(),
+                "messageTwice": first["output"]["messageTwice"].clone(),
+            }
+        })
+        .condition(|job| {
+            let first = job.prop("taskStatus").prop("UpdatePost").prop("1");
+            first.prop("complete").is_truthy()
+        })
+        .completes_job(true);
+    steps([first, second]).call(args).await
 }
 
-// Not ported yet: runners/externalWorkflow.ts#externalWorkflowHandler
-//
-// import type { WorkflowHandler } from 'payload'
-//
-// export const externalWorkflowHandler: WorkflowHandler<'externalWorkflow'> = async ({
-//   job,
-//   tasks,
-// }) => {
-//   await tasks.ExternalTask('1', {
-//     input: {
-//       message: job.input.message,
-//     },
-//   })
-// }
-fn external_workflow_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "runners/externalWorkflow.ts#externalWorkflowHandler",
-    ))
+async fn external_workflow_handler(args: WorkflowArgs) -> Result<()> {
+    let input = document! { "message": jobs::job_message(&args) };
+    args.tasks.run("ExternalTask", "1", input).await?;
+    Ok(())
 }
 
 // Not ported yet: editor (lexicalEditor), queues/config.schedules-autocron.ts:11

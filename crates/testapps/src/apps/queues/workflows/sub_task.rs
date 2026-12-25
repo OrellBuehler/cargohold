@@ -1,57 +1,22 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{Error, Result, TaskArgs, WorkflowArgs, document};
 
-// Not ported yet: queues/workflows/subTask.ts:12
-//
-// async ({ job, inlineTask }) => {
-//   await inlineTask('create two docs', {
-//     task: async ({ input, inlineTask }) => {
-//       const { newSimple } = await inlineTask('create doc 1', {
-//         task: async ({ req }) => {
-//           const newSimple = await req.payload.create({
-//             collection: 'simple',
-//             req,
-//             data: {
-//               title: input.message,
-//             },
-//             overrideAccess: true,
-//           })
-//           return {
-//             output: {
-//               newSimple,
-//             },
-//           }
-//         },
-//       })
-//
-//       const { newSimple2 } = await inlineTask('create doc 2', {
-//         task: async ({ req }) => {
-//           const newSimple2 = await req.payload.create({
-//             collection: 'simple',
-//             req,
-//             data: {
-//               title: input.message,
-//             },
-//             overrideAccess: true,
-//           })
-//           return {
-//             output: {
-//               newSimple2,
-//             },
-//           }
-//         },
-//       })
-//       return {
-//         output: {
-//           simpleID1: newSimple.id,
-//           simpleID2: newSimple2.id,
-//         },
-//       }
-//     },
-//     input: {
-//       message: job.input.message,
-//     },
-//   })
-// }
-pub fn sub_task_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/workflows/subTask.ts:12"))
+use crate::jobs;
+
+pub async fn sub_task_handler(args: WorkflowArgs) -> Result<()> {
+    let input = document! { "message": jobs::job_message(&args) };
+    let task = async |args: TaskArgs| {
+        let mut created = Vec::new();
+        for id in ["create doc 1", "create doc 2"] {
+            let task = async |args: TaskArgs| {
+                jobs::create_simple(&args.req, args.input["message"].clone()).await
+            };
+            created.push(args.tasks.inline(id, args.input.clone(), task).await?);
+        }
+        Ok::<_, Error>(document! {
+            "simpleID1": created[0]["simpleID"].clone(),
+            "simpleID2": created[1]["simpleID"].clone(),
+        })
+    };
+    args.tasks.inline("create two docs", input, task).await?;
+    Ok(())
 }

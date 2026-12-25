@@ -1,33 +1,20 @@
-use cargohold::{AfterChangeArgs, Collection, Document, Error, Result};
+use cargohold::{
+    AfterChangeArgs, Collection, Document, LocalApi, QueueJob, Result, document, js::Js,
+};
 
-// Not ported yet: queues/getConfig.ts:88
-//
-// async ({ context, doc, req }) => {
-//   await req.payload.jobs.queue({
-//     input: {
-//       message: 'hello',
-//       post: doc.id,
-//     },
-//     req,
-//     workflow: context.useJSONWorkflow ? 'updatePostJSONWorkflow' : 'updatePost',
-//     overrideAccess: true,
-//   })
-// }
-pub fn posts_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("queues/getConfig.ts:88"))
+pub async fn posts_after_change(args: AfterChangeArgs) -> Result<Option<Document>> {
+    let workflow = match args.req.context.get("useJSONWorkflow").is_truthy() {
+        true => "updatePostJSONWorkflow",
+        false => "updatePost",
+    };
+    let input = document! { "message": "hello", "post": args.doc["id"].clone() };
+    let job = QueueJob::new().workflow(workflow).input(input);
+    let job = job.override_access(true).req(&args.req);
+    args.req.cms.queue(job).await?;
+    Ok(None)
 }
 
-// Not ported yet: queues/getConfig.ts:130
-//
-// ({ defaultJobsCollection }) => {
-//   return {
-//     ...defaultJobsCollection,
-//     admin: {
-//       ...(defaultJobsCollection?.admin || {}),
-//       hidden: false,
-//     },
-//   }
-// }
-pub fn jobs_collection_overrides(args: Collection) -> Collection {
+pub fn jobs_collection_overrides(mut args: Collection) -> Collection {
+    args.admin.hidden = Some(false.into());
     args
 }
