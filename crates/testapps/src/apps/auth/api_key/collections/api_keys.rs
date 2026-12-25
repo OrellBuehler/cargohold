@@ -1,4 +1,6 @@
-use cargohold::{Auth, Collection, Document, Error, ReadHookArgs, Result, relationship, text};
+use cargohold::{
+    Auth, Collection, Document, DocumentExt, ReadHookArgs, Req, json, relationship, text,
+};
 
 pub fn api_keys() -> Collection {
     Collection::new("api-keys")
@@ -19,35 +21,33 @@ pub fn api_keys() -> Collection {
         .versions(true)
 }
 
-// Not ported yet: auth/api-key/collections/APIKeys.ts:31
-//
-// ({ doc, req }) => ({
-//   ...doc,
-//   authReadHookFallbackLocale: req.fallbackLocale,
-//   authReadHookHasAPIKey: Object.prototype.hasOwnProperty.call(doc, 'apiKey'),
-//   authReadHookHasAPIKeyIndex: Object.prototype.hasOwnProperty.call(doc, 'apiKeyIndex'),
-//   authReadHookLocale: req.locale,
-//   authReadHookRan: doc.restrictedField === 'restricted value',
-//   authReadHookRelationshipValue:
-//     doc.restrictedRelationship && typeof doc.restrictedRelationship === 'object'
-//       ? doc.restrictedRelationship.publicField
-//       : undefined,
-// })
-fn api_keys_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "auth/api-key/collections/APIKeys.ts:31",
-    ))
+fn api_keys_after_read(args: ReadHookArgs) -> Document {
+    let mut doc = args.doc;
+    let has_key = doc.contains_key("apiKey");
+    let has_index = doc.contains_key("apiKeyIndex");
+    describe_read(&mut doc, &args.req);
+    doc.insert("authReadHookHasAPIKey".into(), has_key.into());
+    doc.insert("authReadHookHasAPIKeyIndex".into(), has_index.into());
+    doc
 }
 
-// Not ported yet: auth/api-key/collections/APIKeys.ts:45
-//
-// ({ doc }) => ({
-//   ...doc,
-//   authBeforeReadHookHasAPIKey: Object.prototype.hasOwnProperty.call(doc, 'apiKey'),
-//   authBeforeReadHookHasAPIKeyIndex: Object.prototype.hasOwnProperty.call(doc, 'apiKeyIndex'),
-// })
-fn api_keys_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "auth/api-key/collections/APIKeys.ts:45",
-    ))
+fn api_keys_before_read(args: ReadHookArgs) -> Document {
+    let mut doc = args.doc;
+    let has_key = doc.contains_key("apiKey");
+    let has_index = doc.contains_key("apiKeyIndex");
+    doc.insert("authBeforeReadHookHasAPIKey".into(), has_key.into());
+    doc.insert("authBeforeReadHookHasAPIKeyIndex".into(), has_index.into());
+    doc
+}
+
+pub fn describe_read(doc: &mut Document, req: &Req) {
+    let has_run = doc.text("restrictedField") == Some("restricted value");
+    let related = doc.at("restrictedRelationship.publicField").cloned();
+    doc.insert("authReadHookRan".into(), has_run.into());
+    doc.extend(related.map(|value| ("authReadHookRelationshipValue".into(), value)));
+    doc.insert("authReadHookLocale".into(), json!(req.locale));
+    doc.insert(
+        "authReadHookFallbackLocale".into(),
+        json!(req.fallback_locale),
+    );
 }
