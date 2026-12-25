@@ -1,6 +1,6 @@
 use cargohold::{
     Block, BlockAdmin, Collection, Component, ConditionArgs, Field, FieldAdmin, FieldComponents,
-    FieldHookArgs, Label, Labels, Position, Value, array, blocks, checkbox, collapsible, document,
+    FieldHookArgs, FieldHookOutput, Label, Labels, Position, Value, array, blocks, checkbox, collapsible, document,
     group, json, number, rich_text, row, tab, tabs, text, textarea, ui, unnamed_tab,
 };
 
@@ -327,10 +327,8 @@ fn hooks_tab_before_change(args: FieldHookArgs) -> Value {
     tab.take()
 }
 
-fn hooks_tab_after_change(args: FieldHookArgs) -> Option<Value> {
-    let mut tab = args.original_doc?.get("hooksTab")?.clone();
-    tab["afterChange"] = true.into();
-    Some(tab)
+fn hooks_tab_after_change(_: FieldHookArgs) -> FieldHookOutput {
+    FieldHookOutput::default().set("hooksTab.afterChange", true)
 }
 
 fn hooks_tab_after_read(args: FieldHookArgs) -> Value {
