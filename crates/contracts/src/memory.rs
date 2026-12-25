@@ -7,9 +7,8 @@ use std::{
 use async_trait::async_trait;
 
 use crate::{
-    Clause, Condition, Database, DatabaseAdapter, DistinctPage, Document, Error, Id, IdType,
-    KvAdapter, KvStore, Operator, Page, PageInfo, Result, SanitizedConfig, Sort, TotalDocs, Value,
-    Where,
+    Clause, Database, DatabaseAdapter, DistinctPage, Document, Error, Id, IdType, KvAdapter,
+    KvStore, Operator, Page, PageInfo, Result, SanitizedConfig, Sort, TotalDocs, Value, Where,
     db::{
         Count, CountGlobalVersions, Create, CreateGlobal, CreateGlobalVersion, CreateVersion,
         DbContext, DeleteGlobalVersions, DeleteMany, DeleteOne, DeleteVersions, Find, FindDistinct,
@@ -323,23 +322,12 @@ impl Database for MemoryDatabase {
     }
 
     async fn query_drafts(&self, _ctx: &DbContext, args: Find) -> Result<Page> {
-        let filter = prefix(&args.filter, "version").and(crate::field("latest").equals(true));
-        let sort = args.sort.map(|sort| {
-            Sort(
-                sort.0
-                    .iter()
-                    .map(|key| match key.strip_prefix('-') {
-                        Some(path) => format!("-version.{path}"),
-                        None => format!("version.{key}"),
-                    })
-                    .collect(),
-            )
-        });
+        let filter = args.filter.and(crate::field("latest").equals(true));
         let page = self.page(&Search {
             table: versions_of(&args.collection),
             filter: &filter,
             locale: args.locale.as_deref(),
-            sort: sort.as_ref(),
+            sort: args.sort.as_ref(),
             limit: args.limit,
             page: args.page,
             pagination: args.pagination,
@@ -572,31 +560,6 @@ fn merge(doc: &mut Document, data: &Document) {
             }
         }
     }
-}
-
-fn prefix(filter: &Where, group: &str) -> Where {
-    Where(
-        filter
-            .0
-            .iter()
-            .map(|clause| match clause {
-                Clause::And(filters) => {
-                    Clause::And(filters.iter().map(|filter| prefix(filter, group)).collect())
-                }
-                Clause::Or(filters) => {
-                    Clause::Or(filters.iter().map(|filter| prefix(filter, group)).collect())
-                }
-                Clause::Field(condition) => Clause::Field(Condition {
-                    path: match condition.path.as_str() {
-                        "id" => "parent".into(),
-                        path => format!("{group}.{path}"),
-                    },
-                    operators: condition.operators.clone(),
-                }),
-                Clause::Invalid(path) => Clause::Invalid(path.clone()),
-            })
-            .collect(),
-    )
 }
 
 fn values_at<'a>(doc: &'a Document, path: &str, locale: Option<&str>) -> Vec<&'a Value> {
