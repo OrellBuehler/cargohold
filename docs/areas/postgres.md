@@ -14,22 +14,22 @@ Stores documents in the same tables as Payload, so that both can use one databas
 
 The work below is written. Migrations and changes to existing tables are an area of their own, [Migrations](migrations.md).
 
-- **Tables:** built from the finished config for every field type, with versions, locales, globals and Payload's own collections. For all 130 of Payload's test configs that Payload itself accepts on Postgres, the planned tables, columns, indexes, enums and foreign keys are identical (`bun crates/storage-check/run.ts schema`). That check does not look into the database. `bun compat/run.ts compare` does. `push` creates what is missing in the database, it does not change existing tables yet.
+- **Tables:** built from the finished config for every field type, with versions, locales, globals and Payload's own collections. For all 130 of Payload's test configs that Payload itself accepts on Postgres, the planned tables, columns, indexes, enums and foreign keys are identical (`bun crates/storage-check/run.ts schema`). That check does not look into the database. `bun compat/run.ts compare` does.
 - **Reads:** one statement per read, which returns whole documents as JSON. `where`, `sort`, `select`, join fields, distinct values, versions and drafts are SQL.
 - **Writes:** one statement for simple documents, otherwise the row and its children in one round trip inside a transaction.
 - **Check with Payload:** `bun crates/storage-check/run.ts tests <suite>` runs Payload's own operations and tests above this storage. It finds differences before the other areas are ready.
+- **Random writes:** `bun crates/storage-check/run.ts writes` makes the same random creates, updates, deletes and versions with Payload's storage and with this one, for the 129 test configs that Payload itself starts on Postgres. It compares every answer and every stored row. They are the same, also with UUIDs, a schema of its own and blocks as JSON (`PAYLOAD_DATABASE`, `STORAGE_CHECK_BLOCKS_AS_JSON`). It takes two minutes.
 - **Filters of the app:** `.operator_handler(..)` changes or replaces a comparison, as `query.operatorHandlers` does in Payload. `postgres_unaccent()` is there, and `.extension("unaccent")` installs what it needs.
 - **Encrypted connections:** `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslnegotiation`, `uselibpqcompat` and `PGSSLMODE` work as in node-postgres, with Mozilla's certificate authorities by default. For `ssl: { rejectUnauthorized: false }` in the app's config, write `sslmode=no-verify` in the URL.
-- **Schema name:** `.schema_name("cms")` keeps the tables in a schema of their own. Reads, writes and `drop_database` use it, creating and changing the tables there is still open in [Migrations](migrations.md).
+- **Schema name:** `.schema_name("cms")` keeps the tables in a schema of their own. Reads, writes, `drop_database` and [migrations](migrations.md) use it.
 - **Read replicas:** `.read_replica(url)`, once for each. Reads outside a transaction go to the replicas in turn. For two seconds after a write they go to the primary (`.read_replicas_after_write_interval(..)`). When a replica cannot be reached, the primary answers.
 - **Missing database:** it is created when the app starts, unless `.create_database(false)` is set.
 - **Own tables and columns:** `.after_schema_init(|schema| ..)` changes the tables before they are created, for both of Payload's schema hooks. It adds tables, columns of any type, indexes, unique constraints and checks, and it changes existing columns. Write expressions as Postgres prints them, otherwise development mode sets a default again at every start. Foreign keys over several columns, policies and views belong in a migration.
 - **Vectors:** add the column with that hook, such as `ColumnKind::custom("vector(3)")`, and `.extension("vector")`. A JSON field with the same name reads and writes it, `cms.db.execute(..)` searches it.
 - **Connections:** idle ones are closed after ten seconds as in node-postgres (`.idle_timeout(..)`). `.transactions(false)` stands for `transactionOptions: false`. For an isolation level, add `options=-c%20default_transaction_isolation%3Dserializable` to the URL.
 - **Log of all SQL statements:** start the app with `LOG_LEVEL=trace` instead of `logger: true`.
-- **On Cargohold alone:** 247 of the tests of this area pass, listed in `compat/pass/postgres.txt`. Tests that change JavaScript objects while they run, or that need Payload's database library, are listed there with the Rust test that covers them. The largest suite, `joins`, uploads a file before its first test, so it waits for [Files](files.md).
+- **On Cargohold alone:** 385 of the 446 tests of this area pass, listed in `compat/pass/postgres.txt`. The other 61 change JavaScript objects while they run, look into Payload's database library or run migrations written in TypeScript. They are listed there and in `compat/pass/migrations.txt`, each with the Rust test that covers it or the reason.
 - **Not run on Postgres by Payload:** `compound-index-require-exists` covers MongoDB only. `uuid-v7` needs a separate setting, `crates/db-postgres/tests/ids.rs` checks the same things.
-- **Missing:** the message for a value that has to be unique in every language.
 - **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`.
 
 ### What differs from Payload on purpose
@@ -45,6 +45,15 @@ The work below is written. Migrations and changes to existing tables are an area
 - Leaving out a field with `select` keeps the other lists of text and numbers inside arrays and blocks. Payload returns them empty.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
 - `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
+- A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.
+- Blocks with a slug such as `block_4` come back complete. Payload returns them empty.
+- A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
+- A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position.
+- `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
+- `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.
+- Setting only fields of the main row returns the whole document. Payload leaves out relationships and translated values when the collection has a point field.
+- An update may leave out required fields. Payload answers with a database error, unless all fields of the update are in the main row.
+- A job that another server finished between the search and the claim is not claimed again. Payload runs it twice.
 - `skip` moves the start of `find`. Payload ignores it on SQL databases.
 - New documents get their UUID v7 from the database.
 - A certificate needs the name of the server as alternative name and version 3. Node also accepts a name that is only in the subject.
