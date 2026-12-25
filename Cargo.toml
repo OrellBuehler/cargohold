@@ -14,6 +14,7 @@ publish = false
 cargohold = { path = "crates/cargohold" }
 cargohold-app = { path = "crates/app" }
 cargohold-auth = { path = "crates/auth" }
+cargohold-cloud-storage = { path = "crates/cloud-storage" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
 cargohold-cli = { path = "crates/cli" }
