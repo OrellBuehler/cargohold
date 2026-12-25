@@ -1,7 +1,8 @@
 use cargohold::{
     AfterDeleteArgs, BeforeChangeArgs, Collection, CollectionVersions, Config, Document, Error,
-    FieldHookArgs, FieldHookOutput, Localization, Result, TypescriptConfig, checkbox, collapsible,
-    field, group, number, point, relationship, row, tab, tabs, text, unnamed_tab, upload,
+    FieldHookArgs, Localization, Result, TypescriptConfig, checkbox, collapsible, field, group,
+    js::{Header, Js, Prop},
+    number, point, relationship, row, tab, tabs, text, unnamed_tab, upload,
 };
 
 fn relation() -> Collection {
@@ -110,69 +111,44 @@ fn error_on_hooks() -> Collection {
         .before_change(error_on_hooks_before_change)
 }
 
-// Not ported yet: collections-graphql/config.ts:293
-//
-// ({ doc }) => {
-//   if (doc?.errorAfterDelete) {
-//     throw new Error('Error After Delete Thrown')
-//   }
-// }
-fn error_on_hooks_after_delete(_: AfterDeleteArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("collections-graphql/config.ts:293"))
+fn error_on_hooks_after_delete(args: AfterDeleteArgs) -> Result<Option<Document>> {
+    if args.doc.prop("errorAfterDelete").is_truthy() {
+        return Err(Error::internal("Error After Delete Thrown").with_name("Error"));
+    }
+    Ok(None)
 }
 
-// Not ported yet: collections-graphql/config.ts:300
-//
-// ({ originalDoc }) => {
-//   if (originalDoc?.errorBeforeChange) {
-//     throw new Error('Error Before Change Thrown')
-//   }
-// }
-fn error_on_hooks_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("collections-graphql/config.ts:300"))
+fn error_on_hooks_before_change(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    if args.original_doc.prop("errorBeforeChange").is_truthy() {
+        return Err(Error::internal("Error Before Change Thrown").with_name("Error"));
+    }
+    Ok(None)
 }
 
 fn payload_api_test_ones() -> Collection {
     Collection::new("payload-api-test-ones")
         .read_access(|_| true)
-        .field(text("payloadAPI").after_read(payload_api_after_read))
+        .field(text("payloadAPI").after_read(|args: FieldHookArgs| args.req.api.to_json()))
         .versions(false)
-}
-
-// Not ported yet: collections-graphql/config.ts:319
-//
-// ({ req }) => req.payloadAPI
-fn payload_api_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("collections-graphql/config.ts:319"))
 }
 
 fn payload_api_test_twos() -> Collection {
     Collection::new("payload-api-test-twos")
         .read_access(|_| true)
-        .field(text("payloadAPI").after_read(payload_api_test_twos_payload_api_after_read))
+        .field(text("payloadAPI").after_read(|args: FieldHookArgs| args.req.api.to_json()))
         .field(relationship("relation", "payload-api-test-ones"))
         .versions(false)
-}
-
-// Not ported yet: collections-graphql/config.ts:335
-//
-// ({ req }) => req.payloadAPI
-fn payload_api_test_twos_payload_api_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("collections-graphql/config.ts:335"))
 }
 
 fn content_type() -> Collection {
     Collection::new("content-type")
         .read_access(|_| true)
-        .field(text("contentType").after_read(content_type_after_read))
+        .field(
+            text("contentType").after_read(|args: FieldHookArgs| {
+                args.req.headers.header("content-type").to_json()
+            }),
+        )
         .versions(false)
-}
-
-// Not ported yet: collections-graphql/config.ts:356
-//
-// ({ req }) => req.headers?.get('content-type')
-fn content_type_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("collections-graphql/config.ts:356"))
 }
 
 fn cyclical_relationship() -> Collection {

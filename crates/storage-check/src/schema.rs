@@ -5,6 +5,7 @@ use cargohold_sql::{
 };
 
 use crate::config::{config, options};
+use cargohold_migrate::snapshot::Snapshot;
 
 pub fn compare(dump: &Value) -> Result<Vec<String>> {
     let options = options(&dump["adapter"])?;
@@ -28,6 +29,11 @@ pub fn compare(dump: &Value) -> Result<Vec<String>> {
         if let Some(theirs) = theirs.get(name) {
             difference(name, &normalize(theirs), table, &mut differences);
         }
+    }
+    let mut ours = json!(Snapshot::of(&schema, &Snapshot::default())?);
+    ours["id"] = dump["snapshot"]["id"].clone();
+    if !dump["snapshot"].is_null() {
+        difference("snapshot", &dump["snapshot"], &ours, &mut differences);
     }
     Ok(differences)
 }

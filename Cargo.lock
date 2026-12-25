@@ -298,6 +298,7 @@ dependencies = [
  "async-trait",
  "bytes",
  "cargohold-contracts",
+ "cargohold-fields",
  "futures-core",
  "http",
  "http-body-util",
@@ -344,6 +345,14 @@ dependencies = [
 [[package]]
 name = "cargohold-migrate"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "cargohold-sql",
+ "getrandom 0.4.4",
+ "indexmap",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "cargohold-ops-read"
@@ -433,6 +442,7 @@ version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-db-postgres",
+ "cargohold-migrate",
  "cargohold-sql",
  "serde",
  "serde_json",
@@ -468,12 +478,14 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "cargohold",
+ "cargohold-auth",
  "cargohold-contracts",
  "cargohold-fields",
  "cargohold-hooks",
  "cargohold-ops-read",
  "cargohold-query",
  "http",
+ "serde_json",
  "tokio",
 ]
 

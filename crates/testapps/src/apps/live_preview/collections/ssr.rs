@@ -1,6 +1,7 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, FieldAdmin, Labels, Position, Result, UrlArgs, blocks,
-    group, relationship, tabs, text, textarea, unnamed_tab, upload,
+    Collection, CollectionAdmin, FieldAdmin, Labels, Position, UrlArgs, blocks, group,
+    js::{Js, Prop},
+    relationship, tabs, text, textarea, unnamed_tab, upload,
 };
 
 use crate::apps::live_preview::{
@@ -24,7 +25,12 @@ pub fn ssr() -> Collection {
                 )
                 .use_as_title("title")
                 .default_columns(["id", "title", "slug", "createdAt"])
-                .preview(ssr_preview),
+                .preview(|args: UrlArgs| {
+                    Some(format!(
+                        "/live-preview/ssr/{}",
+                        args.data.prop("slug").to_text()
+                    ))
+                }),
         )
         .field(
             text("slug")
@@ -53,11 +59,4 @@ pub fn ssr() -> Collection {
                 .field(upload("image", "media")),
         )
         .versions(false)
-}
-
-// Not ported yet: live-preview/collections/SSR.ts:27
-//
-// (doc) => `/live-preview/ssr/${doc?.slug}`
-fn ssr_preview(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented("live-preview/collections/SSR.ts:27"))
 }

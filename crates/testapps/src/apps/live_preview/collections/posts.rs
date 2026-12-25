@@ -1,7 +1,8 @@
 use cargohold::{
-    Access, Collection, CollectionAdmin, Error, FieldAdmin, FilterOptions, FilterOptionsArgs,
-    Position, Result, UrlArgs, blocks, group, relationship, tabs, text, textarea, unnamed_tab,
-    upload,
+    Access, Collection, CollectionAdmin, FieldAdmin, FilterOptions, FilterOptionsArgs, Position,
+    UrlArgs, blocks, field, group,
+    js::{Js, Prop},
+    json, relationship, tabs, text, textarea, unnamed_tab, upload,
 };
 
 use crate::apps::live_preview::{
@@ -20,7 +21,12 @@ pub fn posts() -> Collection {
             CollectionAdmin::new()
                 .use_as_title("title")
                 .default_columns(["id", "title", "slug", "createdAt"])
-                .preview(posts_preview),
+                .preview(|args: UrlArgs| {
+                    Some(format!(
+                        "/live-preview/posts/{}",
+                        args.data.prop("slug").to_text()
+                    ))
+                }),
         )
         .field(
             text("slug")
@@ -47,7 +53,11 @@ pub fn posts() -> Collection {
                             relationship("relatedPosts", "posts")
                                 .has_many(true)
                                 .filter_options(FilterOptions::function(
-                                    related_posts_filter_options,
+                                    |args: FilterOptionsArgs| {
+                                        Access::Where(
+                                            field("id").not_in(json!([args.id.to_json()])),
+                                        )
+                                    },
                                 )),
                         ),
                 )
@@ -60,28 +70,4 @@ pub fn posts() -> Collection {
                 .field(upload("image", "media")),
         )
         .versions(false)
-}
-
-// Not ported yet: live-preview/collections/Posts.ts:22
-//
-// (doc) => `/live-preview/posts/${doc?.slug}`
-fn posts_preview(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "live-preview/collections/Posts.ts:22",
-    ))
-}
-
-// Not ported yet: live-preview/collections/Posts.ts:66
-//
-// ({ id }) => {
-//   return {
-//     id: {
-//       not_in: [id],
-//     },
-//   }
-// }
-fn related_posts_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "live-preview/collections/Posts.ts:66",
-    ))
 }

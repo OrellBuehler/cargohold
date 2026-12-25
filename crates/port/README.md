@@ -8,19 +8,43 @@ cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--dat
 
 `<folder>` is the root of the original source, each `<config>` a file in it that exports a config. The result is one Rust file for each original file, `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control.
 
+## Functions
+
+Access rules, conditions, hooks, validation, labels, URLs, filters and endpoints that only read their arguments become Rust by rules:
+
+```ts
+read: ({ req: { user } }) => {
+  if (user?.roles?.includes('admin')) {
+    return true
+  }
+  return { _status: { equals: 'published' } }
+}
+```
+
+```rust
+.read_access(|args: AccessArgs| {
+    if args.req.user.prop("roles").includes("admin") {
+        return Access::Allow;
+    }
+    Access::Where(field("_status").equals("published"))
+})
+```
+
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A function that waits for something, calls a package or the Local API, or changes a variable outside of it stays a stub. The report says for each one what stopped it.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
 
 ```rust
-// Not ported yet: hooks/collections/ChainingHooks/index.ts:5
+// Not ported yet: cli/config.ts:166
 //
-// ({ doc }) => ({
-//   ...doc,
-//   text: `${doc.text}!`,
-// })
-fn append_text_hook(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/ChainingHooks/index.ts:5"))
+// async ({ req }) => {
+//   await req.payload.create({ collection: 'pages', data: { title: 'CLI job ran' } })
+//   return { output: {} }
+// }
+fn noop_handler(_: TaskArgs) -> Result<TaskOutput> {
+    Err(Error::not_implemented("cli/config.ts:166"))
 }
 ```
 
@@ -38,4 +62,5 @@ Write the body, name the argument and remove the comment. Keep the name of the f
 | `graph`, `reader/read.mjs` | Run the configs once in Node and read the finished objects with their marks |
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
 | `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs |
+| `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |

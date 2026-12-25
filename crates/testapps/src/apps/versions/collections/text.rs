@@ -1,5 +1,5 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, Error, Result, relationship, text,
+    Access, AccessArgs, Collection, CollectionAdmin, Where, field, js::Prop, relationship, text,
 };
 
 pub fn text_collection() -> Collection {
@@ -11,28 +11,12 @@ pub fn text_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: versions/collections/Text.ts:8
-//
-// ({ req: { user } }) => {
-//   if (!user) {
-//     return false
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         owner: {
-//           equals: user.id,
-//         },
-//       },
-//       {
-//         owner: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn text_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("versions/collections/Text.ts:8"))
+fn text_read_access(args: AccessArgs) -> Access {
+    if args.req.user.is_none() {
+        return Access::Deny;
+    }
+    Access::Where(Where::any_of([
+        field("owner").equals(args.req.user.prop("id").cloned()),
+        field("owner").exists(false),
+    ]))
 }

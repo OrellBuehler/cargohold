@@ -1,6 +1,8 @@
 use cargohold::{
-    Access, AccessArgs, Collection, Config, Error, Function, Global, Label, Labels,
-    LlmInstructions, Result, TypescriptConfig, text,
+    AccessArgs, Collection, Config, Function, Global, Label, Labels, LlmInstructions,
+    TypescriptConfig,
+    js::{Js, Prop},
+    text,
 };
 
 use crate::apps::llm_instructions::{collections::hidden_pages, globals::hidden_settings};
@@ -34,13 +36,6 @@ fn site_settings() -> Global {
         ]))
 }
 
-// Not ported yet: llm-instructions/config.ts:47
-//
-// ({ req }) => req.user?.email === devUser.email
-fn access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("llm-instructions/config.ts:47"))
-}
-
 pub fn config(config: Config) -> Config {
     config
         .collection(hidden_pages::hidden_pages())
@@ -49,7 +44,9 @@ pub fn config(config: Config) -> Config {
         .global(hidden_settings::hidden_settings())
         .global(site_settings())
         .llm_instructions(LlmInstructions {
-            access: Some(Function::new(access)),
+            access: Some(Function::new(|args: AccessArgs| {
+                args.req.user.prop("email").is("dev@payloadcms.com")
+            })),
             ..LlmInstructions::default()
         })
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))

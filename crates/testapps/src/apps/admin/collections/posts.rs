@@ -1,5 +1,5 @@
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, DisabledIn, FieldAdmin, FieldComponents, I18n,
+    Collection, CollectionAdmin, CollectionVersions, DisabledIn, FieldAdmin, FieldComponents,
     Label, Labels, Pagination, Position, document, group, json, number, radio, relationship,
     rich_text, row, select, tab, tabs, text, ui, unnamed_group, unnamed_tab, upload,
 };
@@ -77,7 +77,7 @@ pub fn posts() -> Collection {
 .description("Custom Tab Admin Description")))
 .tab(unnamed_tab("Tab 2")
 .admin(FieldAdmin::new()
-.description(Label::new(tab_2_description)))))
+.description(Label::new(|_| "t:Custom Tab Admin Description".into())))))
 .field(text("someTextField"))
 .field(group("namedGroup")
 .field(text("someTextField")))
@@ -141,11 +141,4 @@ pub fn posts() -> Collection {
 .labels(Labels::new("Post", "Posts"))
 .versions(CollectionVersions::new()
 .drafts(true))
-}
-
-// Not ported yet: admin/collections/Posts.ts:136
-//
-// () => `t:${customTabAdminDescription}`
-fn tab_2_description(_: I18n) -> String {
-    String::new()
 }

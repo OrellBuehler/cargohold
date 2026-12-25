@@ -1,6 +1,5 @@
 use cargohold::{
-    Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, Result, Value, date,
-    number, select, text,
+    Collection, CollectionAdmin, DefaultValue, Value, date, now_iso, number, select, text,
 };
 
 pub fn revenue() -> Collection {
@@ -15,7 +14,7 @@ pub fn revenue() -> Collection {
         .field(
             date("date")
                 .required()
-                .default_value(DefaultValue::function(date_default_value)),
+                .default_value(DefaultValue::function(|_| Value::from(now_iso()))),
         )
         .field(
             select(
@@ -32,13 +31,4 @@ pub fn revenue() -> Collection {
         )
         .field(text("source"))
         .versions(false)
-}
-
-// Not ported yet: dashboard/collections/Revenue.ts:25
-//
-// () => new Date().toISOString()
-fn date_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "dashboard/collections/Revenue.ts:25",
-    ))
 }

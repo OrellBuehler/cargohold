@@ -1,7 +1,10 @@
 use cargohold::{
     BeforeChangeArgs, Collection, CollectionAdmin, Document, Error, Function, Response, Result,
-    Upload, UploadHandlerArgs, checkbox, text,
+    Upload, UploadHandlerArgs, checkbox,
+    js::{Js, Prop},
+    text,
 };
+use http::StatusCode;
 
 pub fn client_upload_temp_file_collection() -> Collection {
     Collection::new("client-upload-temp-file")
@@ -20,18 +23,14 @@ pub fn client_upload_temp_file_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: uploads/collections/ClientUploadTempFile/index.ts:37
-//
-// ({ data }) => {
-//   if (data?.shouldFail) {
-//     throw new APIError('Simulated hook error in beforeChange', 422, undefined, true)
-//   }
-//   return data
-// }
-fn client_upload_temp_file_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "uploads/collections/ClientUploadTempFile/index.ts:37",
-    ))
+fn client_upload_temp_file_before_change(args: BeforeChangeArgs) -> Result<Option<Document>> {
+    if args.data.prop("shouldFail").is_truthy() {
+        return Err(Error::api(
+            "Simulated hook error in beforeChange",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ));
+    }
+    Ok(Some(args.data))
 }
 
 // Not ported yet: uploads/collections/ClientUploadTempFile/index.ts:48

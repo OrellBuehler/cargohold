@@ -1,11 +1,19 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, Error, Result, relationship, select, text,
-    textarea,
+    AccessArgs, Collection, CollectionAdmin,
+    js::{Js, Prop},
+    relationship, select, text, textarea,
 };
 
 pub fn tickets() -> Collection {
     Collection::new("tickets")
-        .read_access(tickets_read_access)
+        .read_access(|args: AccessArgs| {
+            args.req.user.is_some()
+                && !args
+                    .req
+                    .user
+                    .prop("email")
+                    .is("pins-restricted@payloadcms.com")
+        })
         .admin(
             CollectionAdmin::new()
                 .group("Dashboard Data")
@@ -40,11 +48,4 @@ pub fn tickets() -> Collection {
         )
         .field(relationship("assignee", "users"))
         .versions(false)
-}
-
-// Not ported yet: dashboard/collections/Tickets.ts:6
-//
-// ({ req: { user } }) => Boolean(user) && user.email !== 'pins-restricted@payloadcms.com'
-fn tickets_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("dashboard/collections/Tickets.ts:6"))
 }

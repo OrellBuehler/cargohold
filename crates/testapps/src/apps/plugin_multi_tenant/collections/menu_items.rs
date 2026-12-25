@@ -1,6 +1,8 @@
 use cargohold::{
     Access, AccessArgs, Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents, Position,
-    Result, document, relationship, rich_text, text,
+    Result, document,
+    js::{Js, Prop},
+    relationship, rich_text, text,
 };
 
 // Not ported yet: plugin-multi-tenant/collections/MenuItems.ts:7
@@ -85,7 +87,10 @@ fn collection_tenant_update_and_delete_access(_: AccessArgs) -> Result<Access> {
 pub fn menu_items() -> Collection {
     Collection::new("food-items")
         .read_access(collection_tenant_read_access)
-        .create_access(food_items_create_access)
+        .create_access(|args: AccessArgs| {
+            args.req.user.prop("roles").includes("admin")
+                || args.req.user.prop("tenants").length().is_truthy()
+        })
         .update_access(collection_tenant_update_and_delete_access)
         .delete_access(collection_tenant_update_and_delete_access)
         .admin(
@@ -119,15 +124,4 @@ pub fn menu_items() -> Collection {
                 .label("Folder"),
         )
         .versions(false)
-}
-
-// Not ported yet: plugin-multi-tenant/collections/MenuItems.ts:75
-//
-// ({ req }) => {
-//   return Boolean(req?.user?.roles?.includes('admin') || req.user?.tenants?.length)
-// }
-fn food_items_create_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-multi-tenant/collections/MenuItems.ts:75",
-    ))
 }

@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, AccessArgs, Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, Error,
-    FieldAdmin, FieldComponents, FieldHookArgs, FieldHookOutput, Labels, Result, array, json,
+    Access, AccessArgs, Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts,
+    FieldAdmin, FieldComponents, FieldHookArgs, Labels, Where, array, field, js::Prop, json,
     relationship, rich_text, text, textarea,
 };
 
@@ -23,7 +23,7 @@ pub fn autosave_posts() -> Collection {
             ),
         )
         .read_access(autosave_posts_read_access)
-        .read_versions_access(autosave_posts_read_versions_access)
+        .read_versions_access(|args: AccessArgs| args.req.user.is_some())
         .field(text("title").label("Title").required().unique().localized())
         .field(
             relationship("relationship", "posts").admin(FieldAdmin::new().components(
@@ -36,7 +36,7 @@ pub fn autosave_posts() -> Collection {
         .field(
             text("computedTitle")
                 .label("Computed Title")
-                .before_change(computed_title_before_change),
+                .before_change(|args: FieldHookArgs| args.data.prop("title").cloned()),
         )
         .field(rich_text("richText"))
         .field(json("json"))
@@ -44,48 +44,12 @@ pub fn autosave_posts() -> Collection {
         .field(array("array").field(text("text")))
 }
 
-// Not ported yet: versions/collections/Autosave.ts:25
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         _status: {
-//           equals: 'published',
-//         },
-//       },
-//       {
-//         _status: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn autosave_posts_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "versions/collections/Autosave.ts:25",
-    ))
-}
-
-// Not ported yet: versions/collections/Autosave.ts:45
-//
-// ({ req: { user } }) => Boolean(user)
-fn autosave_posts_read_versions_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "versions/collections/Autosave.ts:45",
-    ))
-}
-
-// Not ported yet: versions/collections/Autosave.ts:71
-//
-// ({ data }) => data?.title
-fn computed_title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "versions/collections/Autosave.ts:71",
-    ))
+fn autosave_posts_read_access(args: AccessArgs) -> Access {
+    if args.req.user.is_some() {
+        return Access::Allow;
+    }
+    Access::Where(Where::any_of([
+        field("_status").equals("published"),
+        field("_status").exists(false),
+    ]))
 }

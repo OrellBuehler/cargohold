@@ -1,7 +1,10 @@
 use cargohold::{
-    Access, AccessArgs, Config, Endpoint, Error, Function, LlmInstructions, LocaleConfig,
-    Localization, Req, Response, Result, TypescriptConfig,
+    AccessArgs, Config, Endpoint, Function, LlmInstructions, LocaleConfig, Localization,
+    TypescriptConfig,
+    js::{Js, Prop},
+    json, json_response,
 };
+use http::StatusCode;
 
 use crate::apps::plugin_mcp::{
     collections::{
@@ -11,25 +14,13 @@ use crate::apps::plugin_mcp::{
     globals::site_settings,
 };
 
-// Not ported yet: plugin-mcp/config.ts:31
-//
-// () => Response.json({ status: 'ok' })
-fn get_health_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("plugin-mcp/config.ts:31"))
-}
-
-// Not ported yet: plugin-mcp/config.ts:64
-//
-// ({ req }) => req.user?.email === devUser.email
-fn access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("plugin-mcp/config.ts:64"))
-}
-
 // Not ported yet: plugins, plugin-mcp/config.ts:66
 // Not ported yet: plugins (mcpPlugin), plugin-mcp/config.ts:90
 pub fn config(config: Config) -> Config {
     config
-        .endpoint(Endpoint::get("/health", get_health_handler))
+        .endpoint(Endpoint::get("/health", |_| {
+            json_response(StatusCode::OK, &json!({ "status": "ok" }))
+        }))
         .collection(users::users())
         .collection(media::media())
         .collection(media::dispatch_media())
@@ -53,7 +44,9 @@ pub fn config(config: Config) -> Config {
         )
         .global(site_settings::site_settings())
         .llm_instructions(LlmInstructions {
-            access: Some(Function::new(access)),
+            access: Some(Function::new(|args: AccessArgs| {
+                args.req.user.prop("email").is("dev@payloadcms.com")
+            })),
             ..LlmInstructions::default()
         })
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))

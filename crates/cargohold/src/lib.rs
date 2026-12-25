@@ -49,6 +49,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
         operations: Operations {
             read: Arc::new(cargohold_ops_read::Reads),
             write: Arc::new(cargohold_ops_write::Writes),
+            versions: Arc::new(cargohold_versions::Versions),
             globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_hooks::Fields),

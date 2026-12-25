@@ -1,7 +1,8 @@
 use cargohold::{
-    Access, AccessArgs, Autosave, Collection, CollectionAdmin, CollectionSpecific,
-    CollectionVersions, Config, Drafts, Error, FieldAdmin, FieldComponents, Hierarchy,
-    HierarchyAdmin, Localization, Position, Result, TypescriptConfig, checkbox, document, field,
+    AccessArgs, Autosave, Collection, CollectionAdmin, CollectionSpecific, CollectionVersions,
+    Config, Drafts, FieldAdmin, FieldComponents, Hierarchy, HierarchyAdmin, Localization, Position,
+    TypescriptConfig, checkbox, document, field,
+    js::{Js, Prop},
     relationship, text,
 };
 
@@ -159,7 +160,13 @@ fn organizations() -> Collection {
 fn folders() -> Collection {
     Collection::new("folders")
         .trash(true)
-        .delete_access(folders_delete_access)
+        .delete_access(|args: AccessArgs| {
+            !args
+                .req
+                .user
+                .prop("email")
+                .is("hierarchy-no-delete@payloadcms.com")
+        })
         .update_access(|_| field("isLocked").not_equals(true))
         .admin(
             CollectionAdmin::new()
@@ -182,13 +189,6 @@ fn folders() -> Collection {
                 .parent_field_name("parentFolder"),
         )
         .versions(false)
-}
-
-// Not ported yet: hierarchy/config.ts:200
-//
-// ({ req }) => req.user?.email !== 'hierarchy-no-delete@payloadcms.com'
-fn folders_delete_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("hierarchy/config.ts:200"))
 }
 
 fn folder_tag_documents() -> Collection {

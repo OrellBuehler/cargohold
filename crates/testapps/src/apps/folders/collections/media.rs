@@ -1,6 +1,8 @@
 use cargohold::{
     AdminThumbnail, Collection, CollectionAdmin, ConditionArgs, Document, FieldAdmin,
-    FieldComponents, Position, SyncFunction, Upload, document, relationship, text,
+    FieldComponents, Position, SyncFunction, Upload, document,
+    js::{Js, Prop},
+    relationship, text,
 };
 
 pub fn media() -> Collection {
@@ -11,7 +13,9 @@ pub fn media() -> Collection {
                 .admin(
                     FieldAdmin::new()
                         .position(Position::Sidebar)
-                        .condition(h_payload_folders_condition)
+                        .condition(|args: ConditionArgs| {
+                            !args.data.prop("testAdminThumbnail").is("Hide Folder")
+                        })
                         .components(FieldComponents {
                             field: Some("@payloadcms/ui#NullField".into()),
                             ..FieldComponents::default()
@@ -39,21 +43,11 @@ pub fn media() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: folders/collections/Media/index.ts:16
-//
-// (data) => data?.testAdminThumbnail !== 'Hide Folder'
-fn h_payload_folders_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: folders/collections/Media/index.ts:22
-//
-// ({ doc }) => {
-//   if (doc.testAdminThumbnail && typeof doc.testAdminThumbnail === 'string') {
-//     return doc.testAdminThumbnail
-//   }
-//   return null
-// }
-fn media_admin_thumbnail(_: Document) -> Option<String> {
+fn media_admin_thumbnail(doc: Document) -> Option<String> {
+    if doc.prop("testAdminThumbnail").is_truthy()
+        && doc.prop("testAdminThumbnail").type_of() == "string"
+    {
+        return doc.prop("testAdminThumbnail").string();
+    }
     None
 }

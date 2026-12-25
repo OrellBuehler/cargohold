@@ -1,10 +1,18 @@
-use cargohold::{Access, AccessArgs, Collection, Error, Result, Upload, text};
-use http::HeaderMap;
+use cargohold::{
+    AccessArgs, Collection, Upload,
+    js::{Header, Js},
+    text,
+};
+use http::{HeaderMap, HeaderValue};
 
 pub fn media() -> Collection {
     Collection::new("media")
-        .create_access(media_create_access)
-        .update_access(media_update_access)
+        .create_access(|args: AccessArgs| {
+            args.req.user.is_some() && !args.req.headers.header("x-disallow-create").is("true")
+        })
+        .update_access(|args: AccessArgs| {
+            args.req.user.is_some() && !args.req.headers.header("x-disallow-update").is("true")
+        })
         .upload(
             Upload::new()
                 .modify_response_headers(media_modify_response_headers)
@@ -14,25 +22,7 @@ pub fn media() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: storage-s3/collections/Media.ts:6
-//
-// ({ req }) => Boolean(req.user) && req.headers.get('x-disallow-create') !== 'true'
-fn media_create_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("storage-s3/collections/Media.ts:6"))
-}
-
-// Not ported yet: storage-s3/collections/Media.ts:7
-//
-// ({ req }) => Boolean(req.user) && req.headers.get('x-disallow-update') !== 'true'
-fn media_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("storage-s3/collections/Media.ts:7"))
-}
-
-// Not ported yet: storage-s3/collections/Media.ts:10
-//
-// ({ headers }) {
-//   headers.set('X-Universal-Truth', 'Set')
-// }
-fn media_modify_response_headers(args: HeaderMap) -> HeaderMap {
-    args
+fn media_modify_response_headers(mut headers: HeaderMap) -> HeaderMap {
+    headers.insert("x-universal-truth", HeaderValue::from_static("Set"));
+    headers
 }

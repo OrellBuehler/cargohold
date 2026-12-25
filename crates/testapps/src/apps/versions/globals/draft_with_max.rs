@@ -1,5 +1,5 @@
 use cargohold::{
-    Access, AccessArgs, Error, Global, GlobalAdmin, GlobalVersions, Result, document, text,
+    Access, AccessArgs, Global, GlobalAdmin, GlobalVersions, Where, document, field, text,
 };
 
 pub fn draft_with_max_global() -> Global {
@@ -18,30 +18,12 @@ pub fn draft_with_max_global() -> Global {
         .field(text("title").required().localized())
 }
 
-// Not ported yet: versions/globals/DraftWithMax.ts:27
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     or: [
-//       {
-//         _status: {
-//           equals: 'published',
-//         },
-//       },
-//       {
-//         _status: {
-//           exists: false,
-//         },
-//       },
-//     ],
-//   }
-// }
-fn draft_with_max_global_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "versions/globals/DraftWithMax.ts:27",
-    ))
+fn draft_with_max_global_read_access(args: AccessArgs) -> Access {
+    if args.req.user.is_some() {
+        return Access::Allow;
+    }
+    Access::Where(Where::any_of([
+        field("_status").equals("published"),
+        field("_status").exists(false),
+    ]))
 }

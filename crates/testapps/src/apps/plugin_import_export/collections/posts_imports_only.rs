@@ -1,6 +1,7 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, CollectionVersions, Error, Label, Labels,
-    Result, rich_text, text,
+    AccessArgs, Collection, CollectionAdmin, CollectionVersions, Label, Labels,
+    js::{Js, Prop},
+    rich_text, text,
 };
 
 pub fn posts_imports_only() -> Collection {
@@ -33,30 +34,16 @@ pub fn posts_imports_only() -> Collection {
         .field(rich_text("content"))
 }
 
-// Not ported yet: plugin-import-export/collections/PostsImportsOnly.ts:19
-//
-// ({ req }) => {
-//   if (!req.user) {
-//     return false
-//   }
-//   return req.user.email === devUser.email
-// }
-fn posts_imports_only_create_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-import-export/collections/PostsImportsOnly.ts:19",
-    ))
+fn posts_imports_only_create_access(args: AccessArgs) -> bool {
+    if args.req.user.is_none() {
+        return false;
+    }
+    args.req.user.prop("email").is("dev@payloadcms.com")
 }
 
-// Not ported yet: plugin-import-export/collections/PostsImportsOnly.ts:25
-//
-// ({ req }) => {
-//   if (!req.user) {
-//     return false
-//   }
-//   return req.user.email === devUser.email
-// }
-fn posts_imports_only_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-import-export/collections/PostsImportsOnly.ts:25",
-    ))
+fn posts_imports_only_update_access(args: AccessArgs) -> bool {
+    if args.req.user.is_none() {
+        return false;
+    }
+    args.req.user.prop("email").is("dev@payloadcms.com")
 }
