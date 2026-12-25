@@ -5,7 +5,7 @@ Stores documents in the same tables as Payload, so that both can use one databas
 | | |
 | --- | --- |
 | Stage | 2 |
-| Owns | `crates/sql`, shared with SQLite<br>`crates/db-postgres`, apart from `src/schema.rs`, see [Migrations](migrations.md)<br>`crates/storage-check`, compares a storage with Payload |
+| Owns | `crates/sql`, shared with SQLite<br>`crates/db-postgres`<br>`crates/storage-check`, compares a storage with Payload |
 | Starts after | [First slice](first-slice.md) |
 | Contracts | [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage) |
 | Needed by | [SQLite](sqlite.md), [MongoDB](mongodb.md) |

@@ -324,6 +324,45 @@ pub fn changes(
         }
     }
 
+    let mut renamed_columns = Vec::new();
+    let mut dropped_columns = Vec::new();
+    let mut added_columns = Vec::new();
+    for (key, table) in &mut before.tables {
+        let Some(after) = after.tables.get(key).filter(|after| *after != table) else {
+            continue;
+        };
+        let name = Name::of(table);
+        let columns = difference(&table.columns, &after.columns);
+        let columns = resolve(
+            columns.added,
+            columns.deleted,
+            prompt,
+            "column",
+            |column| {
+                let table = &name.name;
+                format!(
+                    "Is {column} column in {table} table created or renamed from another column?"
+                )
+            },
+            |column| column.name.clone(),
+        )?;
+        for (from, to) in columns.renamed {
+            if let Some(index) = table.columns.get_index_of(&from.name) {
+                let _ = table.columns.replace_index(index, to.name.clone());
+                table.columns[index].name.clone_from(&to.name);
+            }
+            renamed_columns.push(Statement::RenameColumn {
+                table: name.clone(),
+                from: from.name,
+                to: to.name,
+            });
+        }
+        let dropped = columns.deleted.into_iter();
+        dropped_columns
+            .extend(dropped.map(|column| Statement::DropColumn(name.clone(), column.name)));
+        let added = columns.created.into_iter();
+        added_columns.extend(added.map(|column| Statement::AddColumn(name.clone(), column)));
+    }
     let changed: Vec<_> = before
         .tables
         .iter()
@@ -336,36 +375,6 @@ pub fn changes(
             })
         })
         .collect();
-
-    let mut renamed_columns = Vec::new();
-    let mut dropped_columns = Vec::new();
-    let mut added_columns = Vec::new();
-    for table in &changed {
-        let columns = difference(&table.before.columns, &table.after.columns);
-        let columns = resolve(
-            columns.added,
-            columns.deleted,
-            prompt,
-            "column",
-            |name| {
-                let table = &table.name.name;
-                format!("Is {name} column in {table} table created or renamed from another column?")
-            },
-            |column| column.name.clone(),
-        )?;
-        renamed_columns.extend(columns.renamed.into_iter().map(|(from, to)| {
-            Statement::RenameColumn {
-                table: table.name.clone(),
-                from: from.name,
-                to: to.name,
-            }
-        }));
-        let dropped = columns.deleted.into_iter();
-        dropped_columns
-            .extend(dropped.map(|column| Statement::DropColumn(table.name.clone(), column.name)));
-        let added = columns.created.into_iter();
-        added_columns.extend(added.map(|column| Statement::AddColumn(table.name.clone(), column)));
-    }
 
     let mut dropped_uniques = Vec::new();
     let mut added_uniques = Vec::new();
@@ -551,7 +560,8 @@ pub fn changes(
             }
         }
         for (key, table) in &before.tables {
-            if !after.tables.contains_key(key) && !table.is_rls_enabled {
+            let is_dropped = !after.tables.contains_key(key);
+            if is_dropped && !table.is_rls_enabled && mode == Mode::Migration {
                 disabled_rls.push(Statement::DisableRls(Name::of(table)));
             }
         }
