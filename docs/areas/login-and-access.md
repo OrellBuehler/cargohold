@@ -13,8 +13,7 @@ Signs users in with their existing passwords and decides what they may do.
 ## State
 
 - **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, the current user, reading the user from a token, a cookie, an API key or an own strategy, forgot and reset password, unlock, verify by email, showing an API key, moving API keys to a new secret, base access, permissions, and encryption that reads Payload's values in both directions.
-- **Missing:** `select`, `populate` and `joins` for the current user. They answer 501.
-- **Not checked yet:** Payload's suites, because their test apps are not ported.
+- **Not finished:** running Payload's suites. They wait for versions, preferences, GraphQL and the duplicate rules of other areas. `mixed` shows that tokens and sessions of Payload work in Cargohold and the other way round.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
 
 What other areas call:
