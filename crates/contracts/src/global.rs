@@ -73,6 +73,11 @@ macro_rules! global_access {
             pub fn is_empty(&self) -> bool {
                 $(self.$field.is_none())&&+
             }
+
+            $(pub fn $field<M>(mut self, access: impl IntoFunction<AccessArgs, Access, M>) -> Self {
+                self.$field = Some(access.into_function());
+                self
+            })+
         }
 
         impl Global {

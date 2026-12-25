@@ -4,11 +4,11 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
-    Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, Component, Db,
-    Document, Editor, Email, Endpoint, Field, Function, Global, Hook, I18n, IntoFunction, Jobs, Kv,
-    Label, Labels, Language, LivePreview, Req, SelectOption, Storage, TimezoneOption, Toggle,
-    Transformer, Value, collection::set_component, function::outputs, macros::model,
-    toggle::toggles,
+    Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, CollectionAccess,
+    Component, Db, Document, Editor, Email, Endpoint, Field, Function, Global, GlobalAccess, Hook,
+    I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req, SelectOption, Storage,
+    TimezoneOption, Toggle, Transformer, Value, collection::set_component, function::outputs,
+    macros::model, toggle::toggles,
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -157,6 +157,8 @@ model! {
     pub struct Settings on Config.settings {
         admin: AdminConfig,
         auth: AuthSettings,
+        #[serde(skip_serializing_if = "BaseAccess::is_empty")]
+        base_access: BaseAccess,
         #[serde(skip_serializing_if = "Document::is_empty")]
         body_parser: Document,
         cookie_prefix: String = "payload".into(),
@@ -194,6 +196,22 @@ model! {
         storage: Vec<Storage>,
         typescript: TypescriptConfig,
         upload: UploadConfig,
+    }
+}
+
+model! {
+    #[derive(Clone, Debug, Serialize)]
+    pub struct BaseAccess {
+        #[serde(skip_serializing_if = "CollectionAccess::is_empty")]
+        collections: CollectionAccess,
+        #[serde(skip_serializing_if = "GlobalAccess::is_empty")]
+        globals: GlobalAccess,
+    }
+}
+
+impl BaseAccess {
+    pub fn is_empty(&self) -> bool {
+        self.collections.is_empty() && self.globals.is_empty()
     }
 }
 

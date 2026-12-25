@@ -104,6 +104,16 @@ macro_rules! collection_access {
             pub fn is_empty(&self) -> bool {
                 self.admin.is_none() $(&& self.$field.is_none())+
             }
+
+            pub fn admin<M>(mut self, access: impl IntoFunction<AdminAccessArgs, bool, M>) -> Self {
+                self.admin = Some(access.into_function());
+                self
+            }
+
+            $(pub fn $field<M>(mut self, access: impl IntoFunction<AccessArgs, Access, M>) -> Self {
+                self.$field = Some(access.into_function());
+                self
+            })+
         }
 
         impl Collection {
