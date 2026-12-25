@@ -16,6 +16,7 @@ cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-ops-write.workspace = true
+cargohold-services.workspace = true
 cargohold-translations.workspace = true
 cargohold-versions.workspace = true
 getrandom.workspace = true

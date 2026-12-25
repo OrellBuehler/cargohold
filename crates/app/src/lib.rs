@@ -20,9 +20,10 @@ mod widgets;
 use std::{collections::HashSet, sync::Arc};
 
 use cargohold_contracts::{
-    Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, Result,
-    SanitizedConfig, Settings, Toggle, Widget,
+    Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, KvAdapter,
+    Result, SanitizedConfig, Settings, Toggle, Widget,
 };
+use cargohold_services::database_kv;
 
 use crate::{
     editors::{Editors, has_rich_text},
@@ -37,7 +38,6 @@ pub use crate::{
     hierarchy::{folder_field, tag_field},
     inflect::{is_plural, plural, singular},
     labels::{format_labels, to_words},
-    system::kv_collection,
     timezones::default_timezones,
 };
 
@@ -76,7 +76,7 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
 
     collections.extend(match &settings.kv {
         Some(kv) => kv.collection(),
-        None => Some(kv_collection()),
+        None => database_kv().collection(),
     });
     settings::check(&settings)?;
     settings::add_defaults(&mut settings, &mut collections)?;

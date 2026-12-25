@@ -11,6 +11,11 @@ pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
+pub use cargohold_services::{
+    ConsoleEmail, DatabaseKv, JobQueue, RedisKv, ResendEmail, RunnableJobs, SmtpEmail, Step, Tick,
+    auto_run, console_email, count_runnable_or_active_jobs, database_kv, redis_kv, resend_email,
+    smtp_email, steps,
+};
 pub use cargohold_translations as languages;
 
 #[derive(Clone, Debug)]
@@ -46,10 +51,14 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
     }
     let kv = match &config.kv {
         Some(kv) => kv.connect(db.clone()).await?,
-        None => KvAdapter::connect(&Memory, db.clone()).await?,
+        None => database_kv().connect(db.clone()).await?,
+    };
+    let email = match &config.email {
+        Some(email) => email.clone(),
+        None => Email(Arc::new(console_email())),
     };
     let cms = Cms::new(CmsParts {
-        email: config.email.clone(),
+        email: Some(email),
         config,
         db,
         kv,
@@ -60,6 +69,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_hooks::Fields),
+            jobs: Arc::new(JobQueue::default()),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),
             ..Operations::default()
         },
@@ -73,11 +83,27 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
     if !runs_hooks {
         return Ok(cms);
     }
+    check_email(&cms);
     if let Some(on_init) = &cms.config.on_init {
         on_init.call(cms.clone()).await?;
     }
     for hook in &cms.config.hooks.after_init {
         hook.call(cms.clone()).await?;
     }
+    if let Some(crons) = &cms.config.jobs.auto_run {
+        let tick = Tick::new(cms.clone());
+        auto_run(&cms, crons, move || tick.clone()).await?;
+    }
     Ok(cms)
+}
+
+fn check_email(cms: &Cms) {
+    let Some(email) = cms.email.clone() else {
+        return;
+    };
+    tokio::spawn(async move {
+        if let Err(error) = email.verify().await {
+            tracing::error!("Email cannot be sent: {error}");
+        }
+    });
 }
