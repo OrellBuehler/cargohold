@@ -1,0 +1,149 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_DENY_VERSION: 0.22.3
+  BUN_VERSION: 1.4.5
+
+jobs:
+  repository:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.contents.outputs.rust }}
+      javascript: ${{ steps.contents.outputs.javascript }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/pinned.sh
+      - run: .github/scripts/test_dependencies.py
+      - id: contents
+        run: .github/scripts/contents.sh >> "$GITHUB_OUTPUT"
+
+  rust:
+    needs: repository
+    if: needs.repository.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: ghcr.io/payloadcms/postgis-vector@sha256:af6300d930faa8ae13505b0d48fe567a853347ab1c0e9a9f829df0cd22bfc232
+        env:
+          POSTGRES_USER: cargohold
+          POSTGRES_PASSWORD: cargohold
+          POSTGRES_DB: cargohold
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U cargohold"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://cargohold:cargohold@127.0.0.1:5432/cargohold
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+      - name: every crate is in the workspace
+        run: .github/scripts/workspace.sh
+      - name: formatting
+        run: cargo fmt --all --check
+      - name: clippy, no unsafe
+        run: cargo clippy --workspace --all-targets --all-features --locked
+        env:
+          RUSTFLAGS: -D warnings -F unsafe_code
+      - name: tests
+        run: cargo test --workspace --all-features --locked
+
+  no-c:
+    needs: repository
+    if: needs.repository.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: no-c-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - name: build without a C compiler
+        run: .github/scripts/no-c.sh
+
+  dependencies:
+    needs: repository
+    if: needs.repository.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - id: cargo-deny
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ env.CARGO_DENY_VERSION }}-ubuntu-24.04
+      - if: steps.cargo-deny.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+      - name: cargo-deny
+        run: cargo deny --all-features --locked check
+      - name: no unreviewed unsafe in dependencies
+        run: .github/scripts/dependencies.py
+
+  javascript:
+    needs: repository
+    if: needs.repository.outputs.javascript == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: frozen lockfiles, no install scripts, 7 day delay, audit
+        run: .github/scripts/javascript.sh
+
+  ci:
+    if: always()
+    needs: [repository, rust, no-c, dependencies, javascript]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: result
+        run: |
+          jq -r '"| job | result |", "| --- | --- |", (to_entries[] | "| \(.key) | \(if .value.result == "skipped" then "not run, nothing to check yet" else .value.result end) |")' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.repository.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null
+        env:
+          NEEDS: ${{ toJSON(needs) }}

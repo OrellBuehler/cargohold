@@ -1,0 +1,63 @@
+[graph]
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-gnu",
+  "aarch64-unknown-linux-musl",
+  "aarch64-apple-darwin",
+]
+all-features = true
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+
+[licenses]
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+unused-allowed-license = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  { crate = "cc", reason = "compiles C" },
+  { crate = "cmake", reason = "compiles C" },
+  { crate = "nasm-rs", reason = "assembles unverified code" },
+  { crate = "autotools", reason = "compiles C" },
+  { crate = "bindgen", reason = "binds to C" },
+  { crate = "cxx", reason = "binds to C++" },
+  { crate = "pkg-config", reason = "links C libraries" },
+  { crate = "vcpkg", reason = "links C libraries" },
+  { crate = "system-deps", reason = "links C libraries" },
+  { crate = "libloading", reason = "loads C libraries" },
+  { crate = "openssl-sys", reason = "OpenSSL is C" },
+  { crate = "ring", reason = "contains C" },
+  { crate = "aws-lc-sys", reason = "AWS-LC is C" },
+  { crate = "aws-lc-fips-sys", reason = "AWS-LC is C" },
+  { crate = "libsqlite3-sys", reason = "SQLite is C" },
+  { crate = "libz-sys", reason = "zlib is C" },
+  { crate = "zstd-sys", reason = "zstd is C" },
+]
+
+[bans.build]
+executables = "deny"
+include-dependencies = true
+include-workspace = true
