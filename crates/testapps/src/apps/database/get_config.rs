@@ -1,8 +1,11 @@
-use std::hash::{BuildHasher, Hasher, RandomState};
-
 use cargohold::{
     BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldOperation, Id, OperationArgs,
-    Result, Value, db::IdType, js::Js, rich_text, text,
+    Result, Value,
+    db::IdType,
+    js::{Js, random_uuid},
+    rich_text,
+    richtext::{blocks_feature, lexical},
+    text,
 };
 
 pub fn default_value_field() -> Field {
@@ -11,11 +14,24 @@ pub fn default_value_field() -> Field {
         .into()
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), database/getConfig.ts:46
+fn caption() -> Block {
+    Block::new("caption").field(text("text"))
+}
+
+fn column() -> Block {
+    Block::new("column")
+        .field(rich_text("content").editor(lexical().feature(blocks_feature().block(caption()))))
+}
+
+fn section() -> Block {
+    Block::new("section")
+        .field(rich_text("content").editor(lexical().feature(blocks_feature().block(column()))))
+}
+
 pub fn block_first() -> Block {
     Block::new("block-first")
         .field(text("text"))
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical().feature(blocks_feature().block(section()))))
 }
 
 pub fn throw_after_change_after_change(args: FieldHookArgs) -> Result<Option<Value>> {
@@ -41,20 +57,7 @@ pub fn select_db_name(args: Option<String>) -> String {
 
 pub fn id_before_change(args: FieldHookArgs) -> Option<Value> {
     if args.operation == Some(FieldOperation::Create) {
-        return Some(uuid().into());
+        return Some(Value::from(random_uuid()));
     }
     args.value
-}
-
-fn uuid() -> String {
-    let random = || RandomState::new().build_hasher().finish();
-    let (high, low) = (random(), random());
-    format!(
-        "{:08x}-{:04x}-4{:03x}-8{:03x}-{:012x}",
-        high >> 32,
-        (high >> 16) & 0xffff,
-        high & 0xfff,
-        low >> 52,
-        low & 0xffff_ffff_ffff
-    )
 }

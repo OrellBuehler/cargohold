@@ -3,7 +3,7 @@
 Converts a Payload 4 app to Rust. Node has to be installed on the machine that runs it, and the app's packages too.
 
 ```sh
-cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--data <folder>]
+cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--panel <folder>] [--data <folder>]
 ```
 
 `<folder>` is the root of the original source, each `<config>` a file in it that exports a config. The result is one Rust file for each original file, `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control.
@@ -58,7 +58,50 @@ pub async fn posts_before_change(mut args: BeforeChangeArgs) -> Result<Option<Do
 }
 ```
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
+Around that, most of what hooks and endpoints of real apps do has a counterpart:
+
+| Original | Rust |
+| --- | --- |
+| `req.payload.sendEmail({ to, subject, html })` | `cms.send_email(EmailMessage::default()…)` |
+| `fetch(url, { method: 'POST', headers, body })` | `fetch(Fetch::new(url)…)`, an HTTPS client without C |
+| `initTransaction(req)`, `commitTransaction`, `killTransaction` | the same names in `cargohold::js` |
+| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")` |
+| `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
+| `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
+| `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
+
+[`example`](example/src) is a small shop with such functions, and [its port](../testapps/src/apps/port_example/src) is part of the test apps.
+
+A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
+
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context or the job inside of an inline task, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
+
+## Rich text
+
+`lexicalEditor` with its features becomes `lexical()` from `cargohold::richtext`:
+
+```ts
+editor: lexicalEditor({
+  features: ({ rootFeatures }) => [
+    ...rootFeatures,
+    HeadingFeature({ enabledHeadingSizes: ['h2', 'h3'] }),
+    BlocksFeature({ blocks: [Banner] }),
+  ],
+})
+```
+
+```rust
+.editor(lexical().features_with(|args| {
+    let mut features = args.root_features;
+    features.extend([
+        heading_feature().enabled_heading_sizes(["h2", "h3"]).into(),
+        blocks_feature().block(config::banner()).into(),
+    ]);
+    features
+}))
+```
+
+Features that the app made with `createServerFeature` have to be written by hand, the report names them.
 
 ## After the first run
 
@@ -95,7 +138,31 @@ CREATE TABLE "posts" (…);
 }
 ```
 
+The migrations that Payload wrote for a new version call the same step of Cargohold:
+
+| Payload | Cargohold: `req.predefined_migration(…)` |
+| --- | --- |
+| `migrateSQLRowIDs({ db, plan })` | `PredefinedMigration::RowIds { plan }` |
+| `migrateSizesToVariants({ db, payload })`, with `direction: 'down'` | `SizesToVariants`, `VariantsToSizes` |
+| `migrateLocalizeStatus(…)`, `migratePostgresLocalizeStatus(…)` | `LocalizeStatus`, once for the whole app |
+| `getBlocksToJsonMigrator(payload)` and its steps | `BlocksAsJson { before, after }`, without a temporary folder |
+| `migratePostgresV2toV3(…)` | Nothing. Run it with Payload first if the database still has the tables of Payload 2 |
+
 Every other step of a migration stands there as a comment, and the migration fails at that place until you write it. A migration that exists already is never written again. To get a new version, delete its file.
+
+## Components of the admin panel
+
+Payload's admin panel stays in React, so the app's own components stay TypeScript. The tool collects their names from the config and from `importMap.js`, and writes `components.json` for [the build of the panel](../../packages/panel/README.md):
+
+```json
+{
+  "@/components/BeforeLogin#default": "../../my-app/src/components/BeforeLogin/index.tsx#default"
+}
+```
+
+Entries that are there already are never changed. Components of packages keep the package's name, so install those packages with Bun next to `components.json`.
+
+In Payload, a component without `'use client'` runs on the server. Here it runs in the browser. With `--panel packages/panel` the report lists each of these with its files and with what looks like it belongs to the server, such as environment variables. It also names components with `serverProps`, which Cargohold does not send.
 
 ## Packages
 
@@ -107,7 +174,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt` and three of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the example and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
 To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
@@ -123,7 +190,7 @@ cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
 | `project`, `instrument` | Parse the source with oxc and mark each object, array and function with its place |
 | `graph`, `reader/read.mjs` | Run the configs once in Node and read the finished objects with their marks |
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
-| `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs |
-| `migrations`, `packages` | Convert migrations, list the packages of an app |
+| `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs, and the editors of rich text fields |
+| `migrations`, `packages`, `components` | Convert migrations, list the packages and the admin components of an app |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |

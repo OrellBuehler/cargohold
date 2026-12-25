@@ -262,7 +262,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn slug(&mut self, term: &Term) -> Result<String> {
+    pub fn slug(&mut self, term: &Term) -> Result<String> {
         match (term.kind, &term.constant) {
             (Kind::Constant, Value::String(text)) => Ok(quote(text)),
             _ => self.text(term),

@@ -1,10 +1,10 @@
 use cargohold::{
     Block, Collection, CollectionVersions, FieldAdmin, FieldComponents, array, blocks, checkbox,
     code, collapsible, date, email, group, json, number, point, radio, relationship, rich_text,
+    richtext::{lexical, paragraph_feature, relationship_feature},
     row, select, tab, tabs, text, textarea, unnamed_group, unnamed_tab, upload,
 };
 
-// Not ported yet: richtext_with_constrained_relationship: editor (lexicalEditor), versions/collections/Diff/index.ts:277
 pub fn diff() -> Collection {
     Collection::new("diff")
         .field(array("array").field(text("textInArray")))
@@ -55,7 +55,13 @@ pub fn diff() -> Collection {
         .field(relationship("zeroDepthRelationship", "users").max_depth(0))
         .field(relationship("constrainedRelationship", "text").max_depth(0))
         .field(rich_text("richtext"))
-        .field(rich_text("richtextWithConstrainedRelationship"))
+        .field(
+            rich_text("richtextWithConstrainedRelationship").editor(
+                lexical()
+                    .feature(paragraph_feature())
+                    .feature(relationship_feature().max_depth(0)),
+            ),
+        )
         .field(
             rich_text("richtextWithCustomDiff").admin(FieldAdmin::new().components(
                 FieldComponents {

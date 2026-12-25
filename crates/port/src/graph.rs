@@ -31,6 +31,7 @@ pub struct Node {
     pub kind: NodeKind,
     pub site: Option<SiteId>,
     pub call: Option<Call>,
+    pub result: Option<Value>,
 }
 
 #[derive(Debug, Deserialize)]

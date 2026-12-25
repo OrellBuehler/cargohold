@@ -1,8 +1,9 @@
 use cargohold::{
-    AdminConfig, Auth, Collection, CollectionAdmin, CollectionVersions, Config, Global,
-    GlobalVersions, I18n, Label, Labels, LoginWithUsername, PostProcessArgs, SyncFunction,
-    TypescriptConfig, group, join, json, number, radio, relationship, rich_text, select, text,
-    unnamed_group, upload,
+    AdminConfig, Auth, Block, Collection, CollectionAdmin, CollectionVersions, Config, Field,
+    Global, GlobalVersions, I18n, Label, Labels, LoginWithUsername, PostProcessArgs, SyncFunction,
+    TypescriptConfig, group, join, json, number, radio, relationship, rich_text,
+    richtext::{blocks_feature, lexical, relationship_feature, upload_feature},
+    select, text, unnamed_group, upload,
 };
 
 fn posts() -> Collection {
@@ -86,7 +87,6 @@ fn fallback_users() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), types/config.ts:217
 fn input_types() -> Collection {
     Collection::new("input-types")
         .field(text("title").required())
@@ -99,9 +99,30 @@ fn input_types() -> Collection {
         .field(relationship("categories", "pages-categories").has_many(true))
         .field(relationship("related", ["pages", "pages-categories"]))
         .field(upload("image", "media"))
-        .field(rich_text("richText"))
+        .field(
+            rich_text("richText").editor(lexical().features_with(|args| {
+                let mut features = args.default_features;
+                features.extend([
+                    relationship_feature().into(),
+                    blocks_feature().block(cta()).into(),
+                ]);
+                features
+            })),
+        )
         .field(text("computedTitle").virtual_field())
         .versions(false)
+}
+
+fn cta() -> Block {
+    Block::new("cta").field(relationship("link", "pages"))
+}
+
+fn fields() -> Vec<Field> {
+    vec![text("caption").into()]
+}
+
+fn fields_2() -> Vec<Field> {
+    vec![text("altText").required().into()]
 }
 
 fn menu() -> Global {
@@ -166,7 +187,6 @@ pub fn users() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: editor (lexicalEditor), types/config.ts:244
 pub fn config(config: Config) -> Config {
     config
         .collection(posts())
@@ -179,6 +199,17 @@ pub fn config(config: Config) -> Config {
         .collection(input_types())
         .collection(users())
         .admin(AdminConfig::new().user("users"))
+        .editor(lexical().features_with(|args| {
+            let mut features = args.default_features;
+            features.retain(|feature| feature.key() != "upload");
+            features.push(
+                upload_feature()
+                    .collection("media", fields())
+                    .collection("gallery", fields_2())
+                    .into(),
+            );
+            features
+        }))
         .global(menu())
         .global(settings())
         .typescript(

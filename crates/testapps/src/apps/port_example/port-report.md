@@ -1,0 +1,26 @@
+# What was ported
+
+Written by `cargohold-port`, do not edit.
+
+| | Converted |
+| --- | --- |
+| Apps | 1 |
+| Collections | 4 |
+| Globals | 1 |
+| Blocks | 0 |
+| Fields | 31 |
+| Endpoints | 9 |
+| Functions | 26 of 26 |
+| Others that are written by hand | 0 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 9 of 9 |
+
+## Left to do
+
+
+## Packages
+
+| Package | What to do | Used in |
+| --- | --- | --- |
+| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
+| `node:crypto` | part of Node, use Rust's standard library | `src/endpoints/paid.ts`, `src/hooks/addToken.ts` |

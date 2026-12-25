@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::{Component as PathPart, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use oxc::{
@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     closure::{self, Environment},
+    components::relative,
     graph::{Graph, Item, Node, NodeIndex, NodeKind},
     json::key,
     migrations::{self, Migrations},
@@ -48,6 +49,7 @@ enum Entity {
     Blocks,
     Collection,
     Collections,
+    Editor,
     Endpoint,
     Field,
     Fields,
@@ -63,6 +65,7 @@ impl Entity {
             Self::Blocks => "Vec<BlockRef>",
             Self::Collection => "Collection",
             Self::Collections => "Vec<Collection>",
+            Self::Editor => "Lexical",
             Self::Endpoint => "Endpoint",
             Self::Field => "Field",
             Self::Fields => "Vec<Field>",
@@ -77,6 +80,7 @@ impl Entity {
             Self::Block => "block",
             Self::Blocks => "blocks",
             Self::Collection => "collection",
+            Self::Editor => "editor",
             Self::Collections => "collections",
             Self::Endpoint => "endpoint",
             Self::Field => "field",
@@ -154,10 +158,13 @@ pub struct Counts {
     pub converted_short_functions: usize,
 }
 
+mod editor;
+
 pub struct App {
     pub name: String,
     pub config: String,
     pub data: Value,
+    pub folder: PathBuf,
 }
 
 pub struct Emitted {
@@ -211,7 +218,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 }
                 _ => Vec::new(),
             };
-            for child in children {
+            for child in children.into_iter().chain(&node.result) {
                 if let Item::Node(index, _) = graph.item(child) {
                     uses[index] += 1;
                 }
@@ -351,6 +358,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             name: app_name(&self.project.files[file].name),
             config: format!("{}::config", self.modules[module].path.join("::")),
             data,
+            folder: self.folder.clone(),
         }
     }
 
@@ -424,6 +432,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
         };
         match prop.kind {
             Kind::Skip => {}
+            Kind::Editor if item.is_null() => {}
+            Kind::Editor => {
+                if let Some(editor) = self.editor(scope, item, parent, path) {
+                    set(editor);
+                }
+            }
             Kind::Database => self.database(scope, item, parent, path, out),
             Kind::Flag => match item {
                 Value::Bool(true) => set(String::new()),
@@ -885,6 +899,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .map(|(text, _)| Expr::exact(text))
             }
             Entity::Endpoint => self.endpoint(scope, value).map(Expr::exact),
+            Entity::Editor => None,
             Entity::Field => self.field(scope, value),
             Entity::Json => Some(Expr::exact(format!("json!({})", self.json(scope, value)))),
             Entity::Blocks | Entity::Collections | Entity::Fields | Entity::Globals => None,
@@ -907,6 +922,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut out = String::from(shape.name);
         if matches!(shape.name, "CollectionAccess" | "GlobalAccess") {
             out.push_str("::default()");
+        } else if shape.name == "lexical_admin" {
+            out.push_str("()");
         } else {
             let arguments: Vec<String> = shape
                 .new
@@ -1348,6 +1365,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             | Kind::Block
             | Kind::Collection
             | Kind::Each(_)
+            | Kind::Editor
             | Kind::Endpoint
             | Kind::Endpoints
             | Kind::Field
@@ -1685,11 +1703,31 @@ impl<'e, 'a> Emitter<'e, 'a> {
     }
 
     fn json(&mut self, scope: &Scope, value: &'e Value) -> String {
-        let data = self.graph.json(value);
+        let mut data = self.graph.json(value);
+        self.fill_conditions(value, &mut data);
         if contains_function(&data) {
             self.leave(scope, value, "a function in data", "", "is not ported");
         }
         json(&data)
+    }
+
+    fn fill_conditions(&self, value: &Value, data: &mut Value) {
+        for (name, item) in self.graph.object(value).unwrap_or_default() {
+            let Some(data) = data.get_mut(name) else {
+                continue;
+            };
+            let answer = match self.graph.item(item) {
+                Item::Node(_, node) if name == "condition" => node
+                    .site
+                    .and_then(|site| self.project.text(site).strip_prefix("() => "))
+                    .and_then(|answer| answer.parse::<bool>().ok()),
+                _ => None,
+            };
+            match answer {
+                Some(answer) => *data = answer.into(),
+                None => self.fill_conditions(item, data),
+            }
+        }
     }
 
     fn path(&self, text: &str) -> String {
@@ -1697,19 +1735,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if !path.starts_with(&self.project.root) {
             return text.into();
         }
-        let from: Vec<PathPart<'_>> = self.folder.components().collect();
-        let to: Vec<PathPart<'_>> = path.components().collect();
-        let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
-        let mut relative: Vec<String> = vec!["..".into(); from.len() - shared];
-        relative.extend(
-            to[shared..]
-                .iter()
-                .map(|part| part.as_os_str().to_string_lossy().into_owned()),
-        );
-        if relative.is_empty() {
-            return ".".into();
-        }
-        relative.join("/")
+        relative(&self.folder, path)
     }
 
     fn component(&mut self, scope: &Scope, value: &'e Value) -> Option<String> {
@@ -2096,6 +2122,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 },
                 site: Some(site),
                 call: None,
+                result: None,
             };
             let key = FunctionKey::Site(site);
             return Some(self.function_of(scope, name, signature, &node, key));

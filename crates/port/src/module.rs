@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::{
     emit::ModuleId,
     rust::{Before, is_keyword, names},
+    shapes::is_richtext,
 };
 
 const BUILDERS: &[&str] = &[
@@ -38,22 +39,48 @@ const BUILDERS: &[&str] = &[
 
 const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres", "read_data"];
 
-const JS_FUNCTIONS: &[&str] = &[
+pub const JS_FUNCTIONS: &[&str] = &[
     "add",
+    "add_response_header",
+    "add_response_headers",
+    "addresses",
+    "commit_transaction",
+    "empty_response",
     "encode_uri_component",
     "entries",
+    "fetch",
     "field_error",
+    "generate_cookie",
+    "headers",
+    "hmac_sha256_hex",
+    "init_transaction",
+    "iso_date",
     "join_lists",
     "keys",
+    "kill_transaction",
+    "largest",
     "now_ms",
+    "parse_float",
+    "parse_int",
+    "parse_json",
+    "random",
+    "random_hex",
+    "random_uuid",
     "read_json",
+    "read_text",
     "revalidate_path",
     "revalidate_tag",
     "run",
     "run_async",
     "search_params",
+    "set_response_header",
+    "sha256_hex",
     "sleep",
+    "smallest",
     "stringify",
+    "text_response",
+    "time_of",
+    "to_fixed",
     "values",
 ];
 
@@ -84,26 +111,46 @@ const LOCAL_API: &[&str] = &[
 const TRAITS: &[(&str, &[&str])] = &[
     ("Append", &["append", "append_at"]),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
-    ("Header", &["header"]),
+    ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
         "Js",
         &[
+            "char_at",
             "defined_or",
             "ends_with",
+            "found",
             "includes",
+            "index_of",
             "is",
+            "is_above",
             "is_array",
+            "is_at_least",
+            "is_at_most",
+            "is_below",
             "is_null",
             "is_nullish",
+            "is_number",
             "is_truthy",
             "is_undefined",
+            "is_whole",
             "join",
             "length",
             "list",
             "lower_case",
+            "normalized",
+            "pad_end",
+            "pad_start",
+            "replaced",
+            "replaced_all",
+            "replaced_with",
+            "reversed",
+            "slice",
+            "sorted",
+            "sorted_as_texts",
             "split",
             "starts_with",
             "string",
+            "substring",
             "to_id",
             "to_json",
             "to_number",
@@ -117,12 +164,20 @@ const TRAITS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Prop", &["has", "prop"]),
+    ("Query", &["query_param"]),
+    ("WithHeader", &["with_header", "with_headers"]),
 ];
 
 fn calls_local_api(code: &str) -> bool {
     code.split("cms.").skip(1).any(|rest| {
         rest.split_once('(')
             .is_some_and(|(method, _)| LOCAL_API.contains(&method))
+    })
+}
+
+pub fn may_call_local_api(code: &str) -> bool {
+    names(code).iter().any(|token| {
+        token.before == Before::Dot && token.after == Some('(') && LOCAL_API.contains(&token.text)
     })
 }
 
@@ -181,6 +236,7 @@ impl Module {
             !self.names.contains(name)
                 && !BUILDERS.contains(&name)
                 && !JS_FUNCTIONS.contains(&name)
+                && !is_richtext(name)
                 && !is_keyword(name)
         };
         let found = candidates.iter().find(|name| is_free(name)).cloned();
@@ -272,6 +328,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut library = BTreeSet::new();
     let mut traits = BTreeSet::new();
     let mut http = BTreeSet::new();
+    let mut richtext = BTreeSet::new();
     let mut uses_env = false;
     for token in names(code) {
         let name = token.text;
@@ -287,6 +344,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some('!') if matches!(name, "json" | "document") => {
                 library.insert(name);
             }
+            Some('!') if name == "pattern" => {
+                traits.insert(name);
+            }
             Some('(') if FUNCTIONS.contains(&name) => {
                 library.insert(name);
             }
@@ -296,12 +356,21 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {
                 library.insert(name);
             }
+            Some('(') if is_richtext(name) => {
+                richtext.insert(name);
+            }
+            _ if matches!(name, "DisableAutoLinks" | "Lexical") => {
+                richtext.insert(name);
+            }
             Some(':') if name == "env" => uses_env = true,
             Some(':') if name == "log" => {
                 traits.insert(name);
             }
             Some(':') if name == "languages" => {
                 library.insert(name);
+            }
+            Some(':') if matches!(name, "Fetch" | "Js" | "SearchParams") => {
+                traits.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
                 http.insert(name);
@@ -332,6 +401,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     for (package, names) in [
         ("cargohold", library),
         ("cargohold::js", traits),
+        ("cargohold::richtext", richtext),
         ("http", http),
     ] {
         let names: Vec<&str> = names.into_iter().collect();
