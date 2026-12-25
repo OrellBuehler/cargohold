@@ -129,7 +129,7 @@ impl Slugs<'_> {
         Ok(format!("{slug}-{}", start + MAX_SUFFIX_ATTEMPTS))
     }
 
-    async fn fallback(&self, collection: &SanitizedCollection) -> Result<String> {
+    async fn fallback(&self, collection: &SanitizedCollection, id: Option<&Id>) -> Result<String> {
         let label = collection.labels.as_ref().map(|labels| &labels.singular);
         let base = match label {
             Some(Label::Text(label)) => label,
@@ -137,14 +137,14 @@ impl Slugs<'_> {
         };
         let slug = self.slugify(&base.as_str().into()).await?;
         let slug = slug.as_ref().unwrap_or(&collection.slug);
-        self.unique(collection, None, slug, 1).await
+        self.unique(collection, id, slug, 1).await
     }
 
     async fn generate(&self, args: &FieldHookArgs) -> Result<Option<Value>> {
         if let Some(collection) = self.collection
             && is_duplicated(self.req, self.name)
         {
-            return Ok(Some(self.fallback(collection).await?.into()));
+            return Ok(Some(self.fallback(collection, None).await?.into()));
         }
 
         let original = args.original_doc.as_deref();
@@ -188,9 +188,49 @@ impl Slugs<'_> {
         }
         match (stored, self.collection) {
             (Some(stored), _) => Ok(Some(stored.clone())),
-            (None, Some(collection)) => Ok(Some(self.fallback(collection).await?.into())),
+            (None, Some(collection)) => Ok(Some(self.fallback(collection, None).await?.into())),
             (None, None) => Ok(None),
         }
+    }
+}
+
+pub struct SuggestSlug<'a> {
+    pub req: &'a Req,
+    pub collection: Option<&'a SanitizedCollection>,
+    pub field: Option<&'a FlattenedField>,
+    pub id: Option<&'a Id>,
+    pub locale: Option<&'a str>,
+    pub data: Document,
+}
+
+impl SuggestSlug<'_> {
+    pub async fn of(self, value: &Value) -> Result<Option<String>> {
+        let field = self.field;
+        let slug_field = field.and_then(|field| Some((field, field.name()?, slug_kind(field)?)));
+        let Some((field, name, kind)) = slug_field else {
+            let slug = value.as_str().map(slugify);
+            return Ok(slug.filter(|slug| !slug.is_empty()));
+        };
+        let locale = self.locale.map(|locale| Locale::Code(locale.into()));
+        let locale = locale.or_else(|| self.req.locale.clone());
+        let slugs = Slugs {
+            req: self.req,
+            collection: self.collection,
+            name,
+            kind,
+            locale: locale.filter(|_| field.localized),
+            override_access: true,
+            data: Arc::new(self.data),
+        };
+        let slug = slugs.slugify(value).await?;
+        let Some(collection) = self.collection else {
+            return Ok(slug);
+        };
+        let slug = match slug {
+            Some(slug) => slugs.unique(collection, self.id, &slug, 0).await?,
+            None => slugs.fallback(collection, self.id).await?,
+        };
+        Ok(Some(slug))
     }
 }
 
@@ -269,7 +309,7 @@ pub async fn fill_empty_slugs(
             };
             let slug = match derived {
                 Some(slug) => walk.unique(collection, None, &slug, 0).await?,
-                None => walk.fallback(collection).await?,
+                None => walk.fallback(collection, None).await?,
             };
             slugs.insert((*locale).clone(), slug.into());
         }

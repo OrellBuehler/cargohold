@@ -13,7 +13,7 @@ use http::{
 };
 
 use crate::{
-    handle::{authenticate, with_locale},
+    handle::{authenticate, with_locale, without_trailing_slash},
     og,
     query::decode,
 };
@@ -84,7 +84,12 @@ pub(crate) async fn respond(req: &Req, base: &str, path: &str) -> Result<Option<
     let layout = panel.layout(req.clone()).await?;
     let page = panel.page(req.clone(), args).await?;
     let mut response = match &page {
-        PageAnswer::Redirect { url } => redirect(StatusCode::TEMPORARY_REDIRECT, url)?,
+        PageAnswer::Redirect { url } => {
+            let base_path = without_trailing_slash(&req.cms.config.base_path);
+            let is_outside = url.starts_with('/') && !url.starts_with(&format!("{base_path}/"));
+            let base_path = if is_outside { base_path } else { "" };
+            redirect(StatusCode::TEMPORARY_REDIRECT, &format!("{base_path}{url}"))?
+        }
         PageAnswer::View(view) => {
             let is_missing = view.not_found;
             let files = format!("{base}{FILES}");

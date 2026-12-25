@@ -10,16 +10,16 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1084 of 1378 |
-| Others that are written by hand | 157 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1069 of 1233 |
+| Functions | 1147 of 1366 |
+| Others that are written by hand | 136 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1093 of 1233 |
 
 ## Left to do
 
 - 2 times: has an unknown form
 - 173 times: has no counterpart yet
 - 57 times: is not ported
-- 137 times: needs to be written by hand
+- 83 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -105,10 +105,9 @@ Written by `cargohold-port`, do not edit.
 ### cli/config
 
 - `cli` has no counterpart yet, `cli/config.ts:23`
-- `custom_ids_update_access` needs to be written by hand because it reads `payload`, `cli/config.ts:108`
+- `custom_ids_update_access` needs to be written by hand because it reads `collections`, `cli/config.ts:108`
 - `db` has no counterpart yet, `cli/config.ts:129`
-- `noop_handler` needs to be written by hand because it takes `TaskArgs`, `cli/config.ts:166`
-- `pages_update_access` needs to be written by hand because it reads `payload`, `cli/config.ts:34`
+- `pages_update_access` needs to be written by hand because it reads `collections`, `cli/config.ts:34`
 
 ### collections_graphql/config
 
@@ -126,7 +125,7 @@ Written by `cargohold-port`, do not edit.
 ### config
 
 - `cli` has no counterpart yet, `config/config.ts:16`
-- `get_config_handler` needs to be written by hand because it reads `payload`, `config/config.ts:93`
+- `get_config_handler` needs to be written by hand because it reads `payload.config`, `config/config.ts:93`
 - `get_greet_handler` needs to be written by hand because it creates `new URL(req.url)`, `config/config.ts:107`
 
 ### custom_graphql/config
@@ -177,7 +176,7 @@ Written by `cargohold-port`, do not edit.
 
 ### field_error_states/collections/prev_value
 
-- `title_validate` needs to be written by hand because it uses `try {`, `field-error-states/collections/PrevValue/index.ts:17`
+- `title_validate` needs to be written by hand because it calls `fetch`, `field-error-states/collections/PrevValue/index.ts:17`
 
 ### fields/collections/array
 
@@ -189,11 +188,11 @@ Written by `cargohold-port`, do not edit.
 
 ### fields/collections/radio/custom_jsx_label
 
-- `custom_jsx_label` needs to be written by hand because it uses `(`, `fields/collections/Radio/CustomJSXLabel.tsx:1`
+- `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Radio/CustomJSXLabel.tsx:1`
 
 ### fields/collections/select/custom_jsx_label
 
-- `custom_jsx_label` needs to be written by hand because it uses `(`, `fields/collections/Select/CustomJSXLabel.tsx:1`
+- `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Select/CustomJSXLabel.tsx:1`
 
 ### fields/collections/tabs
 
@@ -227,16 +226,12 @@ Written by `cargohold-port`, do not edit.
 
 ### hmr/config
 
-- `get_config_marker_handler` needs to be written by hand because it reads `payload`, `hmr/config.ts:22`
+- `get_config_marker_handler` needs to be written by hand because it reads `payload.config`, `hmr/config.ts:22`
 - `hooks.afterHotReload` has no counterpart yet, `hmr/config.ts:32`
 
 ### hooks/collections/nested_after_change_hook
 
 - `lexical: editor (lexicalEditor)` has no counterpart yet, `hooks/collections/NestedAfterChangeHook/index.ts:41`
-
-### joins/collections/categories
-
-- `join_with_error_before_validate` needs to be written by hand because it throws an error with a computed message, `joins/collections/Categories.ts:207`
 
 ### joins/collections/operator_handler_joins
 
@@ -254,14 +249,14 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical/collections/lexical
 
-- `lexical_with_blocks_markdown_after_read` needs to be written by hand because it uses `try {`, `lexical/collections/Lexical/index.ts:411`
+- `lexical_with_blocks_markdown_after_read` needs to be written by hand because it calls `headlessEditor.update`, `lexical/collections/Lexical/index.ts:411`
 
 ### lexical/collections/lexical/blocks
 
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/blocks.ts:313`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/blocks.ts:389`
 - `rich_text_field: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/blocks.ts:272`
-- `test2_after_read` needs to be written by hand because it waits for `asyncFunction(value)`, `lexical/collections/Lexical/blocks.ts:152`
+- `test2_after_read` needs to be written by hand because it calls `asyncFunction`, which creates `new Promise((resolve) => {`, `lexical/collections/Lexical/blocks.ts:152`
 
 ### lexical/collections/lexical_access_control
 
@@ -377,7 +372,6 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical/collections/text
 
-- `default_async_default_value` needs to be written by hand because it creates `new Promise((resolve) =>`, `lexical/collections/Text/index.ts:92`
 - `field_with_default_value_default_value` needs to be written by hand because it creates `new Promise((resolve) => setTimeout(() =…`, `lexical/collections/Text/index.ts:109`
 
 ### lexical/config
@@ -407,8 +401,8 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical_mdx/mdx/hooks
 
-- `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, `lexical-mdx/mdx/hooks.ts:150`
-- `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, `lexical-mdx/mdx/hooks.ts:74`
+- `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `headlessEditor.update`, `lexical-mdx/mdx/hooks.ts:150`
+- `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, which calls `headlessEditor.setEditorState`, `lexical-mdx/mdx/hooks.ts:74`
 
 ### live_preview/blocks/archive_block
 
@@ -433,7 +427,7 @@ Written by `cargohold-port`, do not edit.
 
 ### live_preview/utilities/format_live_preview_url
 
-- `format_live_preview_url` needs to be written by hand because it uses `try {`, `live-preview/utilities/formatLivePreviewURL.ts:3`
+- `format_live_preview_url` needs to be written by hand because it waits for `req.payload`, `live-preview/utilities/formatLivePreviewURL.ts:3`
 
 ### localization/collections/rich_text
 
@@ -450,7 +444,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_cloud_storage/collections/versioned_cloud_media
 
-- `versioned_cloud_media_after_change` needs to be written by hand because it uses `versionedCloudCalls.afterChanges += 1`, `plugin-cloud-storage/collections/VersionedCloudMedia.ts:17`
+- `versioned_cloud_media_after_change` needs to be written by hand because it sets a property of `versionedCloudCalls`, `plugin-cloud-storage/collections/VersionedCloudMedia.ts:17`
 
 ### plugin_cloud_storage/config
 
@@ -525,7 +519,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_mcp/collections/pages
 
-- `pages_update_access` needs to be written by hand because it reads `payload`, `plugin-mcp/collections/Pages.ts:11`
+- `pages_update_access` needs to be written by hand because it reads `collections`, `plugin-mcp/collections/Pages.ts:11`
 
 ### plugin_mcp/collections/posts
 
@@ -557,7 +551,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_nested_docs/collections/populate_full_title
 
-- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which calls `breadcrumbs.reduce`, `plugin-nested-docs/collections/populateFullTitle.ts:16`
+- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which counts the items of a list, `plugin-nested-docs/collections/populateFullTitle.ts:16`
 
 ### plugin_nested_docs/config
 
@@ -576,10 +570,6 @@ Written by `cargohold-port`, do not edit.
 ### plugin_sentry/config
 
 - `plugins (sentryPlugin)` is not ported, `plugin-sentry/config.ts:37`
-
-### plugin_seo/collections/pages
-
-- `featured_media_after_change` needs to be written by hand because it adds `((req.context.identicalCount as number) …`, `plugin-seo/collections/Pages.ts:64`
 
 ### plugin_seo/config
 
@@ -601,189 +591,47 @@ Written by `cargohold-port`, do not edit.
 ### queues/config
 
 - `editor (lexicalEditor)` has no counterpart yet, `queues/getConfig.ts:118`
-- `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
-- `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_crash_worker
 
 - `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
 - `editor (lexicalEditor)` has no counterpart yet, `queues/config.crashWorker.ts:15`
-- `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
-- `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
 - `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_postgreslogs
 
 - `db.logger` has no counterpart yet, `queues/config.postgreslogs.ts:14`
 - `editor (lexicalEditor)` has no counterpart yet, `queues/config.postgreslogs.ts:19`
-- `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
-- `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_schedules
 
 - `editor (lexicalEditor)` has no counterpart yet, `queues/config.schedules.ts:11`
-- `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
-- `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_schedules_autocron
 
 - `editor (lexicalEditor)` has no counterpart yet, `queues/config.schedules-autocron.ts:11`
-- `external_task_handler` needs to be written by hand, `runners/externalTask.ts#externalTaskHandler`
-- `external_workflow_handler` needs to be written by hand, `runners/externalWorkflow.ts#externalWorkflowHandler`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/get_config
 
 - `jobs_collection_overrides` needs to be written by hand because it takes `Collection`, `queues/getConfig.ts:130`
-- `posts_after_change` needs to be written by hand because it waits for `req.payload.jobs.queue({`, `queues/getConfig.ts:88`
-
-### queues/runners/update_post
-
-- `update_post_step1` needs to be written by hand because it takes `TaskArgs`, `queues/runners/updatePost.ts:3`
-- `update_post_step2` needs to be written by hand because it takes `TaskArgs`, `queues/runners/updatePost.ts:28`
-
-### queues/tasks/create_simple_retries0_task
-
-- `create_simple_retries0_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/CreateSimpleRetries0Task.ts:24`
-
-### queues/tasks/create_simple_retries_undefined_task
-
-- `create_simple_retries_undefined_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/CreateSimpleRetriesUndefinedTask.ts:23`
-
-### queues/tasks/create_simple_task
-
-- `create_simple_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/CreateSimpleTask.ts:24`
-
-### queues/tasks/create_simple_with_duplicate_message_task
-
-- `create_simple_with_duplicate_message_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/CreateSimpleWithDuplicateMessageTask.ts:25`
-
-### queues/tasks/do_nothing_task
-
-- `do_nothing_task_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/DoNothingTask.ts:15`
 
 ### queues/tasks/every_second_max2_task
 
 - `every_second_max2_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:31`
 - `every_second_max2_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:14`
-- `every_second_max2_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/EverySecondMax2Task.ts:53`
 
 ### queues/tasks/every_second_task
 
 - `every_second_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondTask.ts:18`
 - `every_second_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondTask.ts:9`
-- `every_second_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/EverySecondTask.ts:40`
-
-### queues/tasks/self_cancel_task
-
-- `self_cancel_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/SelfCancelTask.ts:15`
-
-### queues/tasks/throw_error_task
-
-- `throw_error_handler` needs to be written by hand because it takes `TaskArgs`, `queues/tasks/ThrowErrorTask.ts:8`
-
-### queues/workflows/exclusive_concurrency
-
-- `exclusive_concurrency_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/exclusiveConcurrency.ts:25`
-
-### queues/workflows/fails_immediately
-
-- `fails_immediately_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/failsImmediately.ts:7`
 
 ### queues/workflows/fast_parallel_task_workflow
 
-- `fast_parallel_task_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/fastParallelTaskWorkflow.ts:12`
-
-### queues/workflows/inline_task_test
-
-- `inline_task_test_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/inlineTaskTest.ts:12`
-
-### queues/workflows/inline_task_test_delayed
-
-- `inline_task_test_delayed_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/inlineTaskTestDelayed.ts:12`
-
-### queues/workflows/long_running
-
-- `long_running_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/longRunning.ts:16`
-
-### queues/workflows/no_concurrency
-
-- `no_concurrency_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/noConcurrency.ts:23`
-
-### queues/workflows/no_retries_set
-
-- `workflow_no_retries_set_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/noRetriesSet.ts:12`
+- `fast_parallel_task_handler` needs to be written by hand because it contains a function, `queues/workflows/fastParallelTaskWorkflow.ts:12`
 
 ### queues/workflows/parallel_task_workflow
 
-- `parallel_task_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/parallelTaskWorkflow.ts:12`
-
-### queues/workflows/queue_specific_concurrency
-
-- `queue_specific_concurrency_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/queueSpecificConcurrency.ts:25`
-
-### queues/workflows/retries0
-
-- `workflow_retries0_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/retries0.ts:13`
-
-### queues/workflows/retries_backoff_test
-
-- `retries_backoff_test_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/retriesBackoffTest.ts:12`
-
-### queues/workflows/retries_rollback_test
-
-- `retries_rollback_test_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/retriesRollbackTest.ts:12`
-
-### queues/workflows/retries_test
-
-- `retries_test_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/retriesTest.ts:12`
-
-### queues/workflows/retries_workflow_level_test
-
-- `retries_workflow_level_test_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/retriesWorkflowLevelTest.ts:13`
-
-### queues/workflows/self_cancel
-
-- `self_cancel_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/selfCancel.ts:14`
-
-### queues/workflows/sub_task
-
-- `sub_task_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/subTask.ts:12`
-
-### queues/workflows/sub_task_fails
-
-- `sub_task_fails_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/subTaskFails.ts:13`
-
-### queues/workflows/supersedes_concurrency
-
-- `supersedes_concurrency_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/supersedesConcurrency.ts:28`
-
-### queues/workflows/throws_in_handler_no_retries
-
-- `throws_in_handler_no_retries_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/throwsInHandlerNoRetries.ts:7`
-
-### queues/workflows/throws_in_handler_retries1
-
-- `throws_in_handler_retries1_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/throwsInHandlerRetries1.ts:7`
-
-### queues/workflows/update_post
-
-- `update_post_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/updatePost.ts:20`
-
-### queues/workflows/workflow_and_tasks_retries_undefined
-
-- `workflow_and_tasks_retries_undefined_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/workflowAndTasksRetriesUndefined.ts:13`
-
-### queues/workflows/workflow_retries2_tasks_retries0
-
-- `workflow_retries2_tasks_retries0_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/workflowRetries2TasksRetries0.ts:14`
-
-### queues/workflows/workflow_retries2_tasks_retries_undefined
-
-- `workflow_retries2_tasks_retries_undefined_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/workflowRetries2TasksRetriesUndefined.ts:14`
+- `parallel_task_handler` needs to be written by hand because it calls `Array.from`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
 ### select/collections/pages
 
@@ -879,7 +727,7 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_s3/upload_sessions/collections/videos
 
-- `videos_before_change` needs to be written by hand because it waits for `waitWhileSaveIsHeld()`, `storage-s3/upload-sessions/collections/Videos.ts:15`
+- `videos_before_change` needs to be written by hand because it calls `waitWhileSaveIsHeld`, which uses the variable `pausedSave`, which changes, `storage-s3/upload-sessions/collections/Videos.ts:15`
 
 ### storage_s3/upload_sessions/collections/videos_with_drafts
 
@@ -911,10 +759,6 @@ Written by `cargohold-port`, do not edit.
 
 - `storage` has no counterpart yet, `storage-vercel-blob/upload-sessions/config.ts:27`
 
-### trailing_slash/seed
-
-- `seed` needs to be written by hand because it takes `Cms`, `trailing-slash/seed/index.ts:5`
-
 ### trash/config
 
 - `editor (lexicalEditor)` has no counterpart yet, `trash/config.ts:33`
@@ -940,19 +784,19 @@ Written by `cargohold-port`, do not edit.
 
 ### upload_transformers/collections/contract_media
 
-- `contract_media_before_change` needs to be written by hand because it calls `contractHookCalls.push`, `upload-transformers/collections/ContractMedia/index.ts:8`
-- `contract_media_before_validate` needs to be written by hand because it calls `contractHookCalls.push`, `upload-transformers/collections/ContractMedia/index.ts:8`
+- `contract_media_before_change` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
+- `contract_media_before_validate` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
 
 ### upload_transformers/collections/no_local_storage_hook_variant_media
 
-- `store_variant_files` needs to be written by hand because it uses `for (const [variantName, variant] of Obj…`, `upload-transformers/collections/NoLocalStorageHookVariantMedia/index.ts:9`
+- `store_variant_files` needs to be written by hand because it reads `payloadUploadSizes`, `upload-transformers/collections/NoLocalStorageHookVariantMedia/index.ts:9`
 
 ### upload_transformers/collections/transformer_media
 
-- `transformer_media_after_change` needs to be written by hand because it uses `transformerMediaHookCallCounts.afterChan…`, `upload-transformers/collections/TransformerMedia/index.ts:37`
-- `transformer_media_before_change` needs to be written by hand because it uses `transformerMediaHookCallCounts.beforeCha…`, `upload-transformers/collections/TransformerMedia/index.ts:42`
-- `transformer_media_before_delete` needs to be written by hand because it uses `transformerMediaHookCallCounts.beforeDel…`, `upload-transformers/collections/TransformerMedia/index.ts:48`
-- `transformer_media_read_access` needs to be written by hand because it calls `fileRequestEvents.push`, `upload-transformers/collections/TransformerMedia/index.ts:17`
+- `transformer_media_after_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:37`
+- `transformer_media_before_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:42`
+- `transformer_media_before_delete` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:48`
+- `transformer_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-transformers/collections/TransformerMedia/index.ts:17`
 
 ### upload_transformers/config
 

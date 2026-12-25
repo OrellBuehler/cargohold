@@ -219,7 +219,7 @@ fn products() -> Collection {
                 .components(document! {
                     "Icon": {
                         "path": "/components/ColoredDiagramIcon.tsx#ColoredDiagramIcon",
-                        "serverProps": { "color": "#FFFF00" },
+                        "clientProps": { "color": "#FFFF00" },
                     },
                 })
                 .default_columns(["name", "parentFolder"])

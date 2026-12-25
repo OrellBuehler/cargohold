@@ -1,8 +1,8 @@
 use cargohold::{
     Access, AccessArgs, AdminConfig, AllowedUrl, BeforeValidateArgs, Collection,
-    CollectionVersions, ConditionArgs, Config, Document, Error, FieldAdmin, Global,
-    GlobalBeforeValidateArgs, Jobs, Result, Schedule, Task, TaskArgs, TaskOutput, TypescriptConfig,
-    Upload, checkbox, field, group,
+    CollectionVersions, ConditionArgs, Config, Create, Document, Error, FieldAdmin, Global,
+    GlobalBeforeValidateArgs, Jobs, LocalApi, Result, Schedule, Task, TaskArgs, TaskOutput,
+    TypescriptConfig, Upload, checkbox, document, field, group,
     js::{Js, Prop},
     point, text,
 };
@@ -96,19 +96,12 @@ fn settings_before_validate(args: GlobalBeforeValidateArgs) -> Result<Option<Doc
     Ok(Some(args.data))
 }
 
-// Not ported yet: cli/config.ts:166
-//
-// async ({ req }) => {
-//   await req.payload.create({
-//     collection: 'pages',
-//     data: { title: 'CLI job ran' },
-//     overrideAccess: true,
-//   } as never)
-//
-//   return { output: {} }
-// }
-fn noop_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("cli/config.ts:166"))
+async fn noop_handler(args: TaskArgs) -> Result<TaskOutput> {
+    args.req
+        .cms
+        .create(Create::new("pages", document! { "title": "CLI job ran" }).override_access(true))
+        .await?;
+    Ok(Document::new())
 }
 
 // Not ported yet: cli, cli/config.ts:23

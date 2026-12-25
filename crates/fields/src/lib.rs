@@ -12,7 +12,7 @@ pub use date::parse_date;
 pub use json_schema::{CheckedInput, SchemaIssue, check_schema};
 pub use locales::{MergeLocales, find_block, has_shared_change, select_locales};
 pub use order::{OrderFields, join_scope, keys_between, order_field, set_order};
-pub use slug::{clear_duplicated_slug, fill_empty_slugs, generate_slug, slugify};
+pub use slug::{SuggestSlug, clear_duplicated_slug, fill_empty_slugs, generate_slug, slugify};
 pub use validate::{
     invalid_blocks, validate, validate_default, validate_password, validate_username,
 };

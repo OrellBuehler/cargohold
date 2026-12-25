@@ -3,7 +3,7 @@ pub mod autosave_with_draft_button;
 pub mod autosave_with_draft_validate;
 pub mod autosave_with_multi_select;
 pub mod autosave_with_virtual;
-pub mod custom_i_ds;
+pub mod custom_ids;
 pub mod diff;
 pub mod disable_publish;
 pub mod drafts;

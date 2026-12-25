@@ -1,18 +1,18 @@
 use cargohold::{
     AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
-    ConcurrencyArgs, Config, Error, Field, Jobs, ProcessingOrder, Result, Schedule, SyncFunction,
-    Task, TaskArgs, TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox,
-    js::{Js, Prop},
+    ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, Schedule, SyncFunction, Task,
+    TaskArgs, TypescriptConfig, Workflow, checkbox,
+    js::{Assign, Js, Prop},
     number, relationship, rich_text, text,
 };
 
 use crate::apps::queues::{
-    get_config,
-    runners::update_post,
+    config_crash_worker, get_config,
+    runners::{external_task, external_workflow, update_post},
     tasks::{
         create_simple_retries_undefined_task, create_simple_retries0_task, create_simple_task,
-        create_simple_with_duplicate_message_task, do_nothing_task, every_second_max2_task,
-        every_second_task, self_cancel_task, throw_error_task,
+        create_simple_with_duplicate_message_task, every_second_max2_task, every_second_task,
+        self_cancel_task, throw_error_task,
     },
     workflows::{
         exclusive_concurrency, fails_immediately, fast_parallel_task_workflow, inline_task_test,
@@ -42,81 +42,6 @@ fn simple() -> Collection {
         .admin(CollectionAdmin::new().use_as_title("title"))
         .field(text("title").required())
         .versions(false)
-}
-
-// Not ported yet: runners/externalTask.ts#externalTaskHandler
-//
-// import type { TaskHandler } from 'payload'
-//
-// export const externalTaskHandler: TaskHandler<'ExternalTask'> = async ({ input, req }) => {
-//   const newSimple = await req.payload.create({
-//     collection: 'simple',
-//     req,
-//     data: {
-//       title: input.message,
-//     },
-//     overrideAccess: true,
-//   })
-//   return {
-//     output: {
-//       simpleID: newSimple.id,
-//     },
-//   }
-// }
-fn external_task_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented(
-        "runners/externalTask.ts#externalTaskHandler",
-    ))
-}
-
-// Not ported yet: queues/workflows/updatePostJSON.ts:19
-//
-// [
-//   {
-//     task: 'UpdatePost',
-//     id: '1',
-//     input: ({ job }) => ({
-//       post: job.input.post,
-//       message: job.input.message,
-//     }),
-//   },
-//   {
-//     task: 'UpdatePostStep2',
-//     id: '2',
-//     input: ({ job }) => ({
-//       post: job.taskStatus.UpdatePost['1'].input.post,
-//       messageTwice: job.taskStatus.UpdatePost['1'].output.messageTwice,
-//     }),
-//     condition({ job }) {
-//       return !!job?.taskStatus?.UpdatePost?.['1']?.complete
-//     },
-//     completesJob: true,
-//   },
-// ]
-fn update_post_json_workflow_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/updatePostJSON.ts:19",
-    ))
-}
-
-// Not ported yet: runners/externalWorkflow.ts#externalWorkflowHandler
-//
-// import type { WorkflowHandler } from 'payload'
-//
-// export const externalWorkflowHandler: WorkflowHandler<'externalWorkflow'> = async ({
-//   job,
-//   tasks,
-// }) => {
-//   await tasks.ExternalTask('1', {
-//     input: {
-//       message: job.input.message,
-//     },
-//   })
-// }
-fn external_workflow_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "runners/externalWorkflow.ts#externalWorkflowHandler",
-    ))
 }
 
 // Not ported yet: editor (lexicalEditor), queues/config.schedules-autocron.ts:11
@@ -198,14 +123,14 @@ pub fn config(config: Config) -> Config {
                         .retries(2)
                         .input_schema([text("message").required()])
                         .output_schema([text("simpleID").required()])
-                        .handler(external_task_handler),
+                        .handler(external_task::external_task_handler),
                     Task::new("ThrowError")
                         .retries(0)
                         .handler(throw_error_task::throw_error_handler),
                     Task::new("DoNothingTask")
                         .retries(2)
                         .input_schema([text("message").required()])
-                        .handler(do_nothing_task::do_nothing_task_handler),
+                        .handler(|args: TaskArgs| Document::new().with("message", args.input.prop("message"))),
                     Task::new("SelfCancel")
                         .input_schema([checkbox("shouldCancel").default_value(false)])
                         .retries(4)
@@ -240,7 +165,7 @@ pub fn config(config: Config) -> Config {
                             Field::from(relationship("post", "posts").max_depth(0).required()),
                             Field::from(text("message").required()),
                         ])
-                        .handler(update_post_json_workflow_handler),
+                        .handler(config_crash_worker::update_post_json_workflow_handler),
                     Workflow::new("retriesTest")
                         .input_schema([text("message").required()])
                         .handler(retries_test::retries_test_handler),
@@ -283,7 +208,7 @@ pub fn config(config: Config) -> Config {
                         .handler(inline_task_test_delayed::inline_task_test_delayed_handler),
                     Workflow::new("externalWorkflow")
                         .input_schema([text("message").required()])
-                        .handler(external_workflow_handler),
+                        .handler(external_workflow::external_workflow_handler),
                     Workflow::new("retriesBackoffTest")
                         .input_schema([text("message").required()])
                         .handler(retries_backoff_test::retries_backoff_test_handler),

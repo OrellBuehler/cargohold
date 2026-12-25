@@ -8,7 +8,10 @@ use cargohold_contracts::{
 };
 use http::StatusCode;
 
-use crate::params::{parse_locales, pick_for_collection as pick};
+use crate::{
+    params::{parse_locales, pick_for_collection as pick},
+    temp_files::without_temp_files,
+};
 
 pub(crate) const DUPLICATE: &str = "/:id/duplicate";
 
@@ -19,8 +22,12 @@ pub(crate) static ENDPOINTS: LazyLock<Vec<Endpoint>> = LazyLock::new(|| {
         Endpoint::delete("/", delete),
         Endpoint::delete("/:id", delete_by_id),
         Endpoint::post("/access/:id?", access),
-        Endpoint::post("/validate", validate),
-        Endpoint::post("/:id/validate", validate_by_id),
+        Endpoint::post("/validate", |req: Req| {
+            without_temp_files(req.clone(), validate(req))
+        }),
+        Endpoint::post("/:id/validate", |req: Req| {
+            without_temp_files(req.clone(), validate_by_id(req))
+        }),
         Endpoint::get("/versions", find_versions),
         Endpoint::post(DUPLICATE, duplicate),
         Endpoint::get("/", find),
@@ -141,6 +148,7 @@ async fn create(req: Req) -> Result<Response> {
     ];
     let args = Create {
         data: body(&req),
+        file: req.file.as_deref().cloned(),
         ..pick(&req.query, &names, target(&req)?)?
     };
     let doc = req.cms.operations.write.create(req.clone(), args).await?;
@@ -381,6 +389,7 @@ async fn update(req: Req) -> Result<Response> {
     ];
     let args = Update {
         data: body(&req),
+        file: req.file.as_deref().cloned(),
         ..pick(&req.query, &names, fixed)?
     };
     let result = req.cms.operations.write.update(req.clone(), args).await?;
@@ -407,6 +416,7 @@ async fn update_by_id(req: Req) -> Result<Response> {
     ];
     let args = UpdateById {
         data: body(&req),
+        file: req.file.as_deref().cloned(),
         ..pick(&req.query, &names, fixed)?
     };
     let write = &req.cms.operations.write;

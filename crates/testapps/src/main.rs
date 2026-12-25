@@ -78,9 +78,7 @@ fn run() -> Result<ExitCode> {
             "--definition" => options.is_definition = true,
             "--replay" => options.recordings = Some(value()?.into()),
             "--port" => options.port = value()?.parse()?,
-            "--dir" => {
-                value()?;
-            }
+            "--dir" => env::set_current_dir(value()?)?,
             "--config" => options.print_config = true,
             "--stop-with-stdin" => options.stop_with_stdin = true,
             name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
@@ -122,7 +120,8 @@ async fn replay_apps(recordings: &Path, only: &str) -> Result<ExitCode> {
     for (name, app) in apps::APPS {
         let file = recordings.join(format!("{name}.jsonl"));
         if (only.is_empty() || only == *name) && file.exists() {
-            match replay(app(Config::new("TEST_SECRET", postgres(""))), &file).await {
+            let config = with_defaults(name, app(Config::new("TEST_SECRET", postgres(""))));
+            match replay(config, &file).await {
                 Ok(report) => {
                     differences += report.differences();
                     println!("{name}: {report}");

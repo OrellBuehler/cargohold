@@ -177,7 +177,7 @@ pub const APPS: &[(&str, App)] = &[
     ),
     (
         "database/postgres-relationships-v2-v3-migration/config.textIDs",
-        database::postgres_relationships_v2_v3_migration::config_text_i_ds::config,
+        database::postgres_relationships_v2_v3_migration::config_text_ids::config,
     ),
     (
         "database/row-id-migration",
