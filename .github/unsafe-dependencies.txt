@@ -23,6 +23,7 @@ futures-sink pin projection for two standard collections
 futures-task wakers built from reference counted pointers
 futures-util list of running futures with raw nodes, maintained by the Rust async team
 getrandom asks the operating system for random bytes
+graviola the cryptography of HTTPS, formally verified assembly from s2n-bignum and vector instructions for AES, GCM, ChaCha20 and SHA
 hashbrown the hash table of Rust's standard library
 http header map pointers and text checked before conversion, the common HTTP types of the ecosystem
 http-body pin projection for bodies
@@ -53,6 +54,7 @@ num-bigint division and subtraction with processor instructions, BigInt constant
 num-traits one number conversion after a range check
 objc2-core-foundation macOS only, needed by whoami, never called
 objc2-system-configuration macOS only, needed by whoami, never called
+once_cell values set once behind atomics, holds the cryptography that rustls uses
 oxc_allocator the arena that holds a parsed file, port tool only
 oxc_ast views of syntax tree nodes that share a layout, port tool only
 oxc_ast_visit extends the lifetime of a node on the visitor's stack, port tool only
@@ -75,6 +77,7 @@ polyval processor instructions for the checksum of AES-GCM
 potential_utf byte slices with the same layout as strings, Unicode project
 proc-macro2 one move out of a value in the token parser, runs at build time
 rand a generator for each thread and number conversion, used for the Postgres password exchange
+rustls-pki-types keeps checked ASCII host names as text and turns address numbers into bytes, maintained by the rustls project
 scopeguard moves a value out of its guard once
 self_cell a value that borrows from its owner, tested with Miri, used by oxc
 serde converts buffers it filled with ASCII to text
@@ -89,6 +92,7 @@ smallvec short lists without an allocation, used by hyper and parking_lot
 socket2 socket options through the operating system, used by Tokio
 stable_deref_trait a marker trait
 static_assertions checks at build time
+subtle one volatile read against timing attacks and one conversion of a comparison, compares secrets
 syn a pointer cursor over parsed tokens, runs at build time
 synstructure only writes the keyword into generated code, runs at build time
 thread_local buckets of one value per thread, maintained by a member of the Rust library team
@@ -108,6 +112,7 @@ whoami name of the current system user, never called because the adapter always 
 writeable cuts a string at a position that was compared before, Unicode project
 yoke keeps borrowed data together with its owner, tested with Miri, Unicode project
 yoke-derive writes implementations for yoke, runs at build time
+zeroize volatile writes that clear keys from memory, maintained by RustCrypto
 zerotrie a lookup table with the same layout as its bytes, Unicode project
 zerovec number lists read from unaligned bytes, Unicode project
 zerovec-derive writes implementations for zerovec, runs at build time
