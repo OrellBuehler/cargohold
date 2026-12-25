@@ -3,6 +3,8 @@ use cargohold::{
     GlobalReadHookArgs, Req, Value, json, text,
 };
 
+use super::super::collections::data::stringify;
+
 pub fn data_hooks_global() -> Global {
     Global::new("data-hooks-global")
         .read_access(|_| true)
@@ -24,23 +26,23 @@ pub fn data_hooks_global() -> Global {
 }
 
 fn data_hooks_global_before_change(args: GlobalBeforeValidateArgs) {
-    let global = json!(args.global).to_string();
+    let global = stringify(json!(args.global));
     args.req.context.set("global_beforeChange_global", global);
 }
 
 fn data_hooks_global_before_read(args: GlobalReadHookArgs) {
-    let global = json!(args.global).to_string();
+    let global = stringify(json!(args.global));
     args.req.context.set("global_beforeRead_global", global);
 }
 
 fn data_hooks_global_after_read(args: GlobalReadHookArgs) -> Document {
-    let global = json!(args.global).to_string();
+    let global = stringify(json!(args.global));
     args.req.context.set("global_afterRead_global", global);
     with_global_context(args.doc, &args.req)
 }
 
 fn data_hooks_global_after_change(args: GlobalAfterChangeArgs) -> Document {
-    let global = json!(args.global).to_string();
+    let global = stringify(json!(args.global));
     args.req.context.set("global_afterChange_global", global);
     with_global_context(args.doc, &args.req)
 }
@@ -52,7 +54,11 @@ fn with_global_context(mut doc: Document, req: &Req) -> Document {
 }
 
 fn field_global_and_field_before_change(args: FieldHookArgs) -> Option<Value> {
-    let text = format!("{}{}", json!(args.entity), json!(args.field));
+    let text = format!(
+        "{}{}",
+        stringify(json!(args.entity)),
+        stringify(json!(args.field))
+    );
     let context = &args.req.context;
     context.set("field_beforeChange_GlobalAndField", text);
     args.value
@@ -66,5 +72,10 @@ fn field_global_and_field_after_read(args: FieldHookArgs) -> Value {
     let before = context.get("field_beforeChange_GlobalAndField");
     let before = before.as_ref().and_then(Value::as_str);
     let before = before.unwrap_or("undefined");
-    format!("{before}{}{}", json!(args.entity), json!(args.field)).into()
+    format!(
+        "{before}{}{}",
+        stringify(json!(args.entity)),
+        stringify(json!(args.field))
+    )
+    .into()
 }
