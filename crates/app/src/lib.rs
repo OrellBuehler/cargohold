@@ -152,18 +152,24 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
         .chain(collections.iter().map(|one| &one.fields))
         .chain(globals.iter().map(|one| &one.fields));
     if settings.editor.is_some() || fields.into_iter().any(|fields| has_rich_text(fields)) {
-        let draft = finish(&settings, &blocks, &collections, &globals)?;
+        let mut draft = finish(&settings, &blocks, &collections, &globals)?;
         let translations = RefCell::default();
-        let mut editors = Editors {
+        if let Some(editor) = &settings.editor {
+            let editors = Editors {
+                config: &draft,
+                default: None,
+                shared: &shared,
+                translations: &translations,
+            };
+            settings.editor = Some(editors.prepare(editor, true, false)?);
+        }
+        draft.settings.editor = settings.editor.clone();
+        let editors = Editors {
             config: &draft,
-            default: None,
+            default: settings.editor.as_ref(),
             shared: &shared,
             translations: &translations,
         };
-        if let Some(editor) = &settings.editor {
-            settings.editor = Some(editors.prepare(editor, true, false)?);
-            editors.default = settings.editor.as_ref();
-        }
         editors.finish(&mut blocks, &mut collections, &mut globals)?;
         settings::add_translations(&mut settings, &translations.take());
     }
