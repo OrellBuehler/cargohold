@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::{
-    module::{JS_FUNCTIONS, is_trait_used},
+    module::{JS_FUNCTIONS, is_trait_used, may_call_local_api},
     rust::{Before, names},
 };
 
@@ -257,16 +257,18 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
             .into_iter()
             .flat_map(used_names)
             .collect();
-        let written: Vec<CodeItem> = new
+        let (by_hand, written): (Vec<CodeItem>, Vec<CodeItem>) = new
             .items
             .iter()
-            .filter(|item| !kept.contains(&item.name))
             .cloned()
-            .collect();
-        let written = joined(&written);
+            .partition(|item| kept.contains(&item.name));
+        let (by_hand, written) = (joined(&by_hand), joined(&written));
         new.uses
             .retain(&|name| is_trait_used(name, &written).unwrap_or(true));
         let keep = |name: &str| {
+            if name == "LocalApi" && may_call_local_api(&by_hand) {
+                return true;
+            }
             is_trait_used(name, &code)
                 .unwrap_or_else(|| used.contains(name) || !used_before.contains(name))
         };
@@ -356,6 +358,28 @@ pub fn posts() -> Collection {
         assert_eq!(merged.text, edited);
         let again = merge(GENERATED, Some(edited), &merged.hashes, &[]);
         assert_eq!(again.text, edited);
+    }
+
+    #[test]
+    fn only_imports_that_are_used_stay() {
+        let new = "use cargohold::{Result, js::random};
+
+fn read() -> Result<f64> {
+    Ok(random())
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use cargohold::{LocalApi, Req, Result};
+
+async fn read(req: Req) -> Result<f64> {
+    let random = req
+        .cms
+        .count(\"posts\")
+        .await?;
+    Ok(random as f64)
+}
+";
+        assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
     }
 
     #[test]

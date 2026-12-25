@@ -9,7 +9,7 @@ use oxc::{
         },
     },
     semantic::SymbolId,
-    span::GetSpan,
+    span::{GetSpan, Span},
     syntax::operator::{AssignmentOperator, UnaryOperator},
 };
 use serde_json::Value;
@@ -91,6 +91,16 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         changes
+    }
+
+    pub fn is_changed_for_later(&self, symbol: SymbolId, task: Span) -> bool {
+        let is_inside = |at: u32| (task.start..task.end).contains(&at);
+        let semantic = &self.project.files[self.file].semantic;
+        self.changes_of(symbol).into_iter().any(is_inside)
+            && (self.is_in_loop
+                || semantic
+                    .symbol_references(symbol)
+                    .any(|reference| semantic.reference_span(reference).start >= task.end))
     }
 
     fn is_stored_before(&self, symbol: SymbolId, change: u32) -> bool {

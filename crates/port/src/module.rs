@@ -155,6 +155,12 @@ fn calls_local_api(code: &str) -> bool {
     })
 }
 
+pub fn may_call_local_api(code: &str) -> bool {
+    names(code).iter().any(|token| {
+        token.before == Before::Dot && token.after == Some('(') && LOCAL_API.contains(&token.text)
+    })
+}
+
 pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
     if name == "LocalApi" {
         return Some(calls_local_api(code));

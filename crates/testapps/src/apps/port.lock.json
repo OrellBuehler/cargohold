@@ -2776,7 +2776,7 @@
     "workflow_retries0_handler": "a62d7263"
   },
   "queues/workflows/retries_backoff_test.rs": {
-    "retries_backoff_test_handler": "c9651a48"
+    "retries_backoff_test_handler": "84b6f4fa"
   },
   "queues/workflows/retries_rollback_test.rs": {
     "retries_rollback_test_handler": "bf0862ee"
@@ -2794,7 +2794,7 @@
     "sub_task_handler": "5abc6ac3"
   },
   "queues/workflows/sub_task_fails.rs": {
-    "sub_task_fails_handler": "5413e3ec"
+    "sub_task_fails_handler": "fc764b8c"
   },
   "queues/workflows/supersedes_concurrency.rs": {
     "supersedes_concurrency_handler": "9ac3d306"

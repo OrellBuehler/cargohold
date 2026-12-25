@@ -452,6 +452,45 @@ fn tasks_take_what_they_use_from_the_workflow() {
 }
 
 #[test]
+fn tasks_see_the_changed_job_of_the_workflow() {
+    let workflow = |rest: &str| {
+        format!(
+            "const rule = async ({{ job, inlineTask }}) => {{
+                job.input = {{ count: 1 }}
+                await inlineTask('1', {{
+                    task: async ({{ req }}) => {{
+                        job.input.count = 2
+                        await req.payload.update({{
+                            collection: 'payload-jobs', id: job.id, data: {{ input: job.input }},
+                        }})
+                        return {{ output: {{}} }}
+                    }},
+                }})
+                {rest}
+            }}"
+        )
+    };
+    assert_eq!(
+        body(&WORKFLOW, &workflow("")),
+        "let mut job = Document::clone(&args.job);\n\
+         job.assign(\"input\", json!({ \"count\": 1 }));\n\
+         args.tasks.inline(\"1\", Document::new(), {\n\
+         let job = job.clone();\n\
+         move |args: TaskArgs| {\nlet mut job = job.clone();\n\
+         run_async(async move {\n\
+         job.assign_at(&[\"input\", \"count\"], 2);\n\
+         args.req.cms.update_by_id(UpdateById::new(\"payload-jobs\", job.prop(\"id\").to_id(), \
+         Document::new().with(\"input\", job.prop(\"input\")))).await?;\n\
+         Ok(Document::new())\n})\n}\n}).await?;\n\
+         Ok(())"
+    );
+    assert_eq!(
+        reason(&WORKFLOW, &workflow("console.log(job.input)")),
+        "runs a task that changes a value which is read later"
+    );
+}
+
+#[test]
 fn a_task_reads_the_job_as_it_changes_it() {
     assert_eq!(
         body(

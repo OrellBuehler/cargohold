@@ -1,4 +1,7 @@
-use oxc::ast::ast::{Argument, CallExpression, Expression};
+use oxc::{
+    ast::ast::{Argument, CallExpression, Expression},
+    span::GetSpan,
+};
 use serde_json::Value;
 
 use super::{
@@ -148,7 +151,15 @@ impl<'a> Translator<'_, 'a> {
         ) else {
             return stop("runs a task that is not written in place");
         };
+        if self
+            .locals
+            .keys()
+            .any(|symbol| self.is_changed_for_later(*symbol, task.span()))
+        {
+            return stop("runs a task that changes a value which is read later");
+        }
         let mut taken = None;
+        let mut changed = HashSet::new();
         let mut is_fallible = false;
         let translation = attempts(true, false, |mode| {
             is_fallible = mode.throws;
@@ -157,6 +168,9 @@ impl<'a> Translator<'_, 'a> {
                 locals.insert(
                     *symbol,
                     match local {
+                        Local::Term(term) if self.mode.owns_job => {
+                            Local::Term(self.at_present(term.clone()))
+                        }
                         Local::Term(term) => Local::Term(term.clone()),
                         Local::Unavailable(reason) => Local::Unavailable(reason.clone()),
                     },
@@ -187,6 +201,7 @@ impl<'a> Translator<'_, 'a> {
             let (body, is_expression) = inner.function(&source, &parameters, Output::Task)?;
             let parameter = inner.parameter(&parameters, &body);
             taken = inner.captures;
+            changed = inner.changed;
             Ok(Translation {
                 parameter,
                 output: String::new(),
@@ -217,7 +232,11 @@ impl<'a> Translator<'_, 'a> {
                 true => outer.push_str(&format!("let {name} = {code};\n")),
                 false => {
                     outer.push_str(&format!("let {name} = {code}.clone();\n"));
-                    inner.push_str(&format!("let {name} = {name}.clone();\n"));
+                    let place = match changed.contains(name) {
+                        true => format!("mut {name}"),
+                        false => name.clone(),
+                    };
+                    inner.push_str(&format!("let {place} = {name}.clone();\n"));
                 }
             }
         }

@@ -58,7 +58,9 @@ pub async fn posts_before_change(mut args: BeforeChangeArgs) -> Result<Option<Do
 }
 ```
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
+A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
+
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context or the job inside of an inline task, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
 
 ## After the first run
 

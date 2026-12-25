@@ -410,8 +410,16 @@ impl<'a> Translator<'_, 'a> {
 
     fn with_changes(&self, mut code: String) -> String {
         for name in &self.changed {
-            code = code
-                .replace(&format!("let {name} = "), &format!("let mut {name} = "))
+            let taken = format!("let {name} = {name}.clone();");
+            let declared: Vec<String> = code
+                .split('\n')
+                .map(|line| match line == taken {
+                    true => line.into(),
+                    false => line.replace(&format!("let {name} = "), &format!("let mut {name} = ")),
+                })
+                .collect();
+            code = declared
+                .join("\n")
                 .replace(&format!("let {name}: "), &format!("let mut {name}: "))
                 .replace(&format!("for {name} in "), &format!("for mut {name} in "))
                 .replace(
