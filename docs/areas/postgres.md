@@ -48,6 +48,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.
 - Blocks with a slug such as `block_4` come back complete. Payload returns them empty.
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
+- A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position.
 - `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
 - `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.
 - Setting only fields of the main row returns the whole document. Payload leaves out relationships and translated values when the collection has a point field.
