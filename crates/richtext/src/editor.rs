@@ -2,8 +2,8 @@ use std::{any::Any, sync::Arc};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Component, ComponentConfig, Document, Editor, EditorComponents, Field, Label, NodeHooks,
-    NodeRelation, NodeStage, PrepareEditor, Req, Result, RichTextArgs, RichTextChange,
+    Component, ComponentConfig, Document, Editor, EditorComponents, Field, JsonSchemas, Label,
+    NodeHooks, NodeRelation, NodeStage, PrepareEditor, Req, Result, RichTextArgs, RichTextChange,
     RichTextEditor, SanitizedConfig, ValidateArgs, Validity, Value, json,
 };
 use cargohold_fields::js::is_truthy;
@@ -14,6 +14,7 @@ use crate::{
     features::{default_features, instruction_features, options},
     form::fill_defaults,
     markdown::Markdown,
+    schema::json_schema,
 };
 
 pub struct FeaturesArgs {
@@ -277,6 +278,16 @@ impl RichTextEditor for Lexical {
 
     fn llm_instructions(&self) -> Option<Editor> {
         Some(lexical().features(instruction_features()).into())
+    }
+
+    fn json_schema(
+        &self,
+        schemas: &mut dyn JsonSchemas,
+        field: &Field,
+        is_required: bool,
+    ) -> Result<Value> {
+        let name = self.interface_name.as_deref();
+        json_schema(&self.loaded, name, schemas, field, is_required)
     }
 
     fn write_markdown(&self, value: &Value) -> Result<String> {

@@ -258,6 +258,22 @@ fn enabled_slugs(
     collections.map(|one| one.slug.clone()).collect()
 }
 
+fn slug_filter(enabled: Option<&Slugs>, disabled: Option<&Slugs>) -> Document {
+    let lists = [
+        ("disabledCollections", disabled),
+        ("enabledCollections", enabled),
+    ];
+    let mut filter = Document::new();
+    for (name, slugs) in lists {
+        if let Some(Slugs(slugs)) = slugs.filter(|slugs| !slugs.0.is_empty()) {
+            let mut slugs = slugs.clone();
+            slugs.sort();
+            filter.insert(name.into(), slugs.into());
+        }
+    }
+    filter
+}
+
 impl From<RelationshipFeature> for Feature {
     fn from(options: RelationshipFeature) -> Self {
         built_in("relationship", "RelationshipFeature").finish_with(move |feature, args| {
@@ -270,6 +286,10 @@ impl From<RelationshipFeature> for Feature {
             let mut node = Node::new("relationship").check(Check::Relation);
             node.relation = Some(RelatedTo {
                 slugs: slugs.clone(),
+                filter: slug_filter(
+                    options.enabled_collections.as_ref(),
+                    options.disabled_collections.as_ref(),
+                ),
                 max_depth: options.max_depth,
             });
             Ok(feature
@@ -346,6 +366,10 @@ impl From<UploadFeature> for Feature {
                 node.fields = Some(NodeFields::ByRelation(Arc::new(own)));
                 node.relation = Some(RelatedTo {
                     slugs: slugs.clone(),
+                    filter: slug_filter(
+                        options.enabled_collections.as_ref(),
+                        options.disabled_collections.as_ref(),
+                    ),
                     max_depth: options.max_depth,
                 });
                 Ok(feature

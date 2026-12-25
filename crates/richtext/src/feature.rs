@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, fmt, sync::Arc};
 
 use cargohold_contracts::{
     BlockRef, Document, Error, Field, Function, IntoFunction, NodeHook, NodeHookArgs, NodeHooks,
@@ -7,7 +7,10 @@ use cargohold_contracts::{
 use cargohold_fields::find_block;
 use indexmap::IndexMap;
 
-use crate::markdown::{Markdown, Transformer};
+use crate::{
+    markdown::{Markdown, Transformer},
+    schema::NodeSchemaArgs,
+};
 
 pub type ValueHook = Function<RichTextArgs, Option<Value>>;
 
@@ -49,6 +52,7 @@ impl NodeFields {
 #[derive(Clone, Debug)]
 pub(crate) struct RelatedTo {
     pub slugs: Vec<String>,
+    pub filter: Document,
     pub max_depth: Option<i64>,
 }
 
@@ -65,6 +69,17 @@ pub(crate) enum Check {
     Upload(NodeFields),
 }
 
+type SchemaFn = dyn Fn(&mut NodeSchemaArgs<'_>) -> Result<Value> + Send + Sync;
+
+#[derive(Clone)]
+pub(crate) struct NodeSchema(pub Arc<SchemaFn>);
+
+impl fmt::Debug for NodeSchema {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("NodeSchema")
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Node {
     pub(crate) kind: String,
@@ -74,6 +89,7 @@ pub struct Node {
     pub(crate) relation: Option<RelatedTo>,
     pub(crate) checks: Vec<Check>,
     pub(crate) hooks: Vec<(NodeStage, NodeHook)>,
+    pub(crate) schema: Option<NodeSchema>,
 }
 
 impl Node {
@@ -86,7 +102,16 @@ impl Node {
             relation: None,
             checks: Vec::new(),
             hooks: Vec::new(),
+            schema: None,
         }
+    }
+
+    pub fn json_schema(
+        mut self,
+        schema: impl Fn(&mut NodeSchemaArgs<'_>) -> Result<Value> + Send + Sync + 'static,
+    ) -> Self {
+        self.schema = Some(NodeSchema(Arc::new(schema)));
+        self
     }
 
     pub fn field(mut self, field: impl Into<Field>) -> Self {

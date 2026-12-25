@@ -735,6 +735,7 @@ dependencies = [
  "percent-encoding",
  "regress",
  "serde_json",
+ "sha2",
  "tokio",
  "tracing",
  "url",

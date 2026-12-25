@@ -9,6 +9,7 @@ mod form;
 mod ids;
 mod link;
 mod markdown;
+mod schema;
 mod tree;
 mod url;
 
@@ -22,4 +23,5 @@ pub use markdown::{
     extract_props_from_jsx_props_string, frontmatter_to_object, object_to_frontmatter,
     props_to_jsx_string,
 };
+pub use schema::NodeSchemaArgs;
 pub use url::{sanitize_url, validate_url, validate_url_minimal};
