@@ -27,4 +27,4 @@ unicode-normalization.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true
-tokio = { workspace = true, features = ["macros"] }
+tokio.workspace = true
