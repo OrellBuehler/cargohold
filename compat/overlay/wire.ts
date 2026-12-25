@@ -1,5 +1,3 @@
-import * as errors from 'payload'
-
 export const toWire = (value: unknown, path = 'args'): unknown => {
   if (value === undefined) {
     return { $undefined: true }
@@ -8,10 +6,7 @@ export const toWire = (value: unknown, path = 'args'): unknown => {
     return value
   }
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) {
-      throw new Error(`${path} is ${value}, which cannot be sent to Cargohold`)
-    }
-    return value
+    return Number.isFinite(value) ? value : { $number: String(value) }
   }
   if (value instanceof Date) {
     return { $date: value.toISOString() }
@@ -45,6 +40,9 @@ export const fromWire = (value: any): any => {
   if ('$undefined' in value) {
     return undefined
   }
+  if ('$number' in value) {
+    return Number(value.$number)
+  }
   if ('$date' in value) {
     return new Date(value.$date)
   }
@@ -74,24 +72,4 @@ export const argsToWire = async (args: any) => {
     requestKeys.filter((key) => req[key] !== undefined).map((key) => [key, req[key]]),
   )
   return toWire({ ...rest, req: { ...wireReq, ...(transactionID ? { transactionID } : {}) } })
-}
-
-export const errorFromWire = (wire: any): Error => {
-  const known = (errors as any)[wire.name]
-  const prototype =
-    typeof known === 'function' && known.prototype instanceof Error
-      ? known.prototype
-      : wire.status
-        ? errors.APIError.prototype
-        : Error.prototype
-  const error = Object.create(prototype)
-  const { name, message, data, isPublic, status } = wire
-  Object.defineProperty(error, 'message', { configurable: true, value: message, writable: true })
-  Object.defineProperty(error, 'stack', {
-    configurable: true,
-    value: `${name}: ${message}\n    in Cargohold`,
-    writable: true,
-  })
-  Object.assign(error, { name, ...(status ? { data: fromWire(data), isPublic, status } : {}) })
-  return error
 }

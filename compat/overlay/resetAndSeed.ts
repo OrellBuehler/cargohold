@@ -4,18 +4,20 @@ import type { TestDataConfig } from '../__helpers/shared/clearAndSeed/testDataCo
 
 import { resetAndSeed as resetReal } from '../__helpers/shared/clearAndSeed/resetAndSeed.js?real'
 import { getServer } from './server.ts'
+import { withoutTouching } from './touched.ts'
 
 type Args = { alwaysSeed?: boolean; deleteOnly?: boolean; payload: Payload } & TestDataConfig
 
-export const resetAndSeed = async (args: Args) => {
-  const target = process.env.CARGOHOLD_TARGET
-  if (target !== 'payload') {
+export const resetAndSeed = (args: Args) =>
+  withoutTouching(async () => {
+    if (process.env.CARGOHOLD_TARGET === 'payload') {
+      return resetReal(args)
+    }
     await getServer(args.payload.config).reset()
-  }
-  if (target !== 'cargohold') {
-    return resetReal({ ...args, alwaysSeed: true })
-  }
-  if (args.seed && !args.deleteOnly) {
-    await args.seed(args.payload)
-  }
-}
+    if (process.env.CARGOHOLD_TARGET === 'mixed') {
+      return resetReal({ ...args, alwaysSeed: true })
+    }
+    if (args.seed && !args.deleteOnly) {
+      await args.seed(args.payload)
+    }
+  })

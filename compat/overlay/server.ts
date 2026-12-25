@@ -1,11 +1,13 @@
-import type { SanitizedConfig } from 'payload'
+import type { Payload, SanitizedConfig } from 'payload'
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import http from 'node:http'
 import path from 'node:path'
 import readline from 'node:readline'
 
-import { argsToWire, errorFromWire, fromWire } from './wire.ts'
+import { errorFromWire } from './errors.ts'
+import { markTouched } from './touched.ts'
+import { argsToWire, fromWire, toWire } from './wire.ts'
 
 const testDir = path.resolve(import.meta.dirname, '..')
 
@@ -16,18 +18,51 @@ export const appName = (configPath: string) =>
     .replace(/\.[jt]s$/, '')
     .replace(/\/config$/, '')
 
-const databaseURL = () =>
-  process.env.POSTGRES_URL ?? process.env.SQLITE_URL ?? process.env.MONGODB_URL
+export const environment = () => ({
+  ...process.env,
+  DATABASE_URL: process.env.POSTGRES_URL ?? process.env.SQLITE_URL ?? process.env.MONGODB_URL,
+})
+
+const configValues = [
+  'cors',
+  'csrf',
+  'defaultDepth',
+  'graphQL.disable',
+  'jobs.deleteJobOnComplete',
+  'jobs.processingLease.duration',
+  'jobs.processingLease.safetyBuffer',
+  'localization.fallback',
+  'serverURL',
+  'upload.useTempFiles',
+]
+
+const databaseValues = [
+  'allowAdditionalKeys',
+  'allowIDOnCreate',
+  'bulkOperationsSingleTransaction',
+]
+
+const read = (value: any, keys: string) =>
+  keys.split('.').reduce((part, key) => part?.[key], value)
+
+const readValues = (payload: Payload) =>
+  new Map([
+    ...configValues.map((name) => [name, read(payload.config, name)] as const),
+    ...databaseValues.map((name) => [`db.${name}`, read(payload.db, name)] as const),
+  ])
 
 export class Server {
   private readonly agent = new http.Agent({ keepAlive: true })
+  private changing: Promise<void> = Promise.resolve()
+  private payload?: Payload
+  private values = new Map<string, unknown>()
 
   private constructor(
     private readonly child: ChildProcess,
     readonly url: URL,
   ) {}
 
-  static async start(configPath: string, environment: Record<string, string>) {
+  static async start(configPath: string, changes: Record<string, string>) {
     const binary = process.env.CARGOHOLD_TESTAPP
     if (!binary) {
       throw new Error('CARGOHOLD_TESTAPP is not set')
@@ -37,7 +72,7 @@ export class Server {
       binary,
       [app, '--port', '0', '--dir', path.dirname(configPath), '--stop-with-stdin'],
       {
-        env: { ...process.env, DATABASE_URL: databaseURL(), ...environment },
+        env: { ...environment(), ...changes },
         stdio: ['pipe', 'pipe', 'inherit'],
       },
     )
@@ -75,8 +110,42 @@ export class Server {
     return new Server(child, url)
   }
 
+  watch(payload: Payload) {
+    this.payload = payload
+    this.values = readValues(payload)
+  }
+
+  private sendChangedValues() {
+    const now = readValues(this.payload!)
+    const send = async () => {
+      const changed = [...now].filter(
+        ([name, value]) => JSON.stringify(value) !== JSON.stringify(this.values.get(name)),
+      )
+      if (!changed.length) {
+        return
+      }
+      const response = await this.request(
+        new Request('http://cargohold/__test/config', {
+          body: JSON.stringify(
+            Object.fromEntries(changed.map(([name, value]) => [name, toWire(value)])),
+          ),
+          headers: { 'content-type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      if (!response.ok) {
+        throw new Error(`Cargohold cannot change ${changed.map(([name]) => name).join(', ')}`)
+      }
+      this.values = now
+    }
+    this.changing = this.changing.then(send, send)
+    return this.changing
+  }
+
   async call(target: 'db' | 'payload', method: string, args: unknown) {
-    const response = await this.send(
+    markTouched()
+    await this.sendChangedValues()
+    const response = await this.request(
       new Request('http://cargohold/__test/call', {
         body: JSON.stringify({ args: await argsToWire(args), method, target }),
         headers: { 'content-type': 'application/json' },
@@ -91,7 +160,8 @@ export class Server {
   }
 
   async reset() {
-    const response = await this.send(
+    await this.sendChangedValues()
+    const response = await this.request(
       new Request('http://cargohold/__test/reset', { method: 'POST' }),
     )
     if (!response.ok) {
@@ -100,6 +170,12 @@ export class Server {
   }
 
   async send(request: Request): Promise<Response> {
+    markTouched()
+    await this.sendChangedValues()
+    return this.request(request)
+  }
+
+  private async request(request: Request): Promise<Response> {
     const target = new URL(request.url)
     const body = Buffer.from(await request.arrayBuffer())
     const headers = Object.fromEntries(request.headers)

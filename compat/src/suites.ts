@@ -15,7 +15,7 @@ export type TestResult = {
   error?: string
   flaky?: boolean
   id: string
-  state: 'failed' | 'passed' | 'pending' | 'skipped' | 'todo'
+  state: 'failed' | 'passed' | 'pending' | 'skipped' | 'todo' | 'untouched'
 }
 
 export type Results = {
@@ -77,11 +77,18 @@ export const split = async (files: string[], jobs: number) => {
   return parts.map((part) => part.files)
 }
 
-const readTranscript = async (file: string): Promise<Entry[]> =>
+const readLines = async <T>(file: string): Promise<T[]> =>
   (await readFile(file, 'utf8').catch(() => ''))
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
+
+const idOf = ({ test, testPath }: { test: string; testPath: string }) =>
+  [path.relative(path.join(payloadDir, 'test'), testPath), test]
+    .join(' > ')
+    .replaceAll(payloadDir, '.')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 const environment = {
   AWS_ACCESS_KEY_ID: 'localstack',
@@ -144,6 +151,7 @@ export const runSuites = async ({
       const name = `${databasePrefix}_${target}_${index}`
       const output = path.join(folder, `${index}.jsonl`)
       const log = path.join(folder, `${index}.log`)
+      const touchedFile = path.join(folder, `${index}.touched.jsonl`)
       const transcriptFile = path.join(folder, `${index}.transcript.jsonl`)
       const child = Bun.spawn(
         [
@@ -167,6 +175,7 @@ export const runSuites = async ({
             CARGOHOLD_RESULTS: output,
             CARGOHOLD_RETRY: String(retry),
             CARGOHOLD_TARGET: target,
+            CARGOHOLD_TOUCHED: target === 'payload' ? '' : touchedFile,
             CARGOHOLD_TRANSCRIPT: transcript ? transcriptFile : '',
             CI: '',
             PAYLOAD_DATABASE: database,
@@ -176,10 +185,7 @@ export const runSuites = async ({
         },
       )
       const code = await child.exited
-      const lines = (await readFile(output, 'utf8').catch(() => ''))
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line))
+      const lines = await readLines<any>(output)
 
       for (const line of lines) {
         if (line.type === 'test') {
@@ -195,14 +201,18 @@ export const runSuites = async ({
         }
       }
 
+      if (target !== 'payload') {
+        const touched = new Set((await readLines<Entry>(touchedFile)).map(idOf))
+        for (const test of lines.filter((line) => line.type === 'test')) {
+          if (test.state === 'passed' && !touched.has(test.id.replace(/ #\d+$/, ''))) {
+            test.state = 'untouched'
+          }
+        }
+      }
+
       if (transcript) {
-        for (const entry of await readTranscript(transcriptFile)) {
-          const file = path.relative(path.join(payloadDir, 'test'), entry.testPath)
-          const id = [file, entry.test]
-            .join(' > ')
-            .replaceAll(payloadDir, '.')
-            .replace(/\s+/g, ' ')
-            .trim()
+        for (const entry of await readLines<Entry>(transcriptFile)) {
+          const id = idOf(entry)
           results.transcripts.set(id, [...(results.transcripts.get(id) ?? []), entry])
         }
       }

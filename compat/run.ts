@@ -8,6 +8,7 @@ import {
   fetchPayload,
   installOverlay,
   payloadDir,
+  pinNewest,
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
 import {
@@ -38,6 +39,7 @@ const usage = `bun compat/run.ts <command>
   fetch                  download Payload at the pinned commit and install it
   services               start the databases and storage emulators the tests need, with Docker
   lock                   the same, and write payload.lock again after a change of payload.json
+  update                 write the newest release of Payload 4 to payload.json
   reference [suite...]   run Payload's suites against real Payload and compare with compat/reference
   try [suite...]         run Payload's suites against Cargohold and show what fails
   compare [suite...]     run suites on both and compare every answer, row and table
@@ -91,24 +93,22 @@ const finish = async (problems: string[]) => {
   process.exit(problems.length ? 1 : 0)
 }
 
+const untouched = 'it never calls Cargohold, so it says nothing about it'
+
 const firstLine = (text = '') => text.split('\n')[0]!.slice(0, 300)
 
 const count = (tests: Iterable<TestResult>, state: TestResult['state']) =>
   [...tests].filter((test) => test.state === state).length
 
 const table = async (results: Results) => {
+  const states = ['passed', 'failed', 'untouched', 'skipped', 'todo'] as const
+  const row = (name: string, cells: Array<number | string>) => `| ${[name, ...cells].join(' | ')} |`
   const groups = Map.groupBy(results.tests.values(), (test) => suiteOf(test.id))
-  await report('| suite | passed | failed | skipped | todo |\n| --- | ---: | ---: | ---: | ---: |')
+  await report([row('suite', [...states]), row('---', states.map(() => '---:'))].join('\n'))
   for (const suite of [...groups.keys()].sort()) {
-    const tests = groups.get(suite)!
-    await report(
-      `| ${suite} | ${count(tests, 'passed')} | ${count(tests, 'failed')} | ${count(tests, 'skipped')} | ${count(tests, 'todo')} |`,
-    )
+    await report(row(suite, states.map((state) => count(groups.get(suite)!, state))))
   }
-  const all = [...results.tests.values()]
-  await report(
-    `| **all** | ${count(all, 'passed')} | ${count(all, 'failed')} | ${count(all, 'skipped')} | ${count(all, 'todo')} |`,
-  )
+  await report(row('**all**', states.map((state) => count(results.tests.values(), state))))
 }
 
 const prepare = async () => {
@@ -313,8 +313,11 @@ const loopback = async () => {
     .filter((id) => results.tests.get(id)?.state !== 'passed')
     .map((id) => {
       const file = id.split(' > ')[0]!
+      const test = results.tests.get(id)
       const reason =
-        results.tests.get(id)?.error || results.fileErrors.get(file) || results.notRun.get(file)
+        test?.state === 'untouched'
+          ? untouched
+          : test?.error || results.fileErrors.get(file) || results.notRun.get(file)
       return { id, reason: firstLine(reason || 'did not run').replaceAll(payloadDir, '.') }
     })
   await report(
@@ -366,8 +369,9 @@ const pass = async () => {
       const failed = list.tests.filter((test) => results.tests.get(test)?.state !== 'passed')
       for (const test of failed) {
         const file = test.split(' > ')[0]!
+        const result = results.tests.get(test)
         const reason =
-          results.tests.get(test)?.error ??
+          (result?.state === 'untouched' ? untouched : result?.error) ??
           results.fileErrors.get(file) ??
           results.notRun.get(file) ??
           'did not run'
@@ -409,6 +413,7 @@ const commands: Record<string, () => Promise<void>> = {
   reference,
   services,
   try: () => tryOut(),
+  update: pinNewest,
 }
 
 if (!command || !commands[command]) {

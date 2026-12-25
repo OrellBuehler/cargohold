@@ -46,7 +46,7 @@ process.env.PAYLOAD_DISABLE_ADMIN = 'true'
 process.env.PAYLOAD_DROP_DATABASE ??= 'true'
 process.chdir(testDir)
 
-const { getPayload } = await import('payload')
+const { createPayloadRequest, getPayload } = await import('payload')
 const { createTestRequestHandler } = await import('../__helpers/shared/createTestRequestHandler.ts')
 const { resetAndSeed } = await import('../__helpers/shared/clearAndSeed/resetAndSeed.ts')
 const config: SanitizedConfig = await (await import(pathToFileURL(configPath).href)).default
@@ -68,10 +68,28 @@ const call = async ({ args, method, target }: any) => {
   if (real?.req?.headers) {
     real.req.headers = new Headers(real.req.headers)
   }
+  if (owner === 'jobs' && real?.req) {
+    real.req = await createPayloadRequest({ ...real.req, payload, req: real.req })
+  }
   if (owner === 'kv') {
     return base[name](...(real ? [real.key, real.value] : []))
   }
   return base[name](real)
+}
+
+const change = (values: Record<string, unknown>) => {
+  for (const [name, value] of Object.entries(values)) {
+    const keys = name.split('.')
+    const last = keys.pop()!
+    for (const owner of keys[0] === 'db' ? [payload, config] : [config]) {
+      const part = keys.reduce((parent: any, key) => parent[key], owner)
+      if (value === undefined) {
+        delete part[last]
+      } else {
+        part[last] = value
+      }
+    }
+  }
 }
 
 const answer = async (request: Request): Promise<Response> => {
@@ -84,8 +102,19 @@ const answer = async (request: Request): Promise<Response> => {
       return Response.json({ error: errorToWire(error), ok: false })
     }
   }
+  if (pathname === '/__test/config' && request.method === 'POST') {
+    change(fromWire(await request.json()))
+    return new Response(null, { status: 204 })
+  }
   if (pathname === '/__test/reset') {
     await resetAndSeed({ alwaysSeed: true, payload, suite: app })
+    if (payload.db.name === 'postgres') {
+      const tables = Object.keys(payload.db.tables).map((name) => `"${name.replaceAll('"', '""')}"`)
+      await payload.db.execute({
+        drizzle: payload.db.drizzle,
+        raw: `TRUNCATE TABLE ${tables.join(', ')} RESTART IDENTITY CASCADE`,
+      })
+    }
     return new Response(null, { status: 204 })
   }
   const slug = pathname.slice(config.routes.api.length + 1).split('/')
