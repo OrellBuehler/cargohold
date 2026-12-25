@@ -6,7 +6,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 
 import { errorFromWire } from './errors.ts'
-import { markTouched } from './touched.ts'
+import { markMissing, markTouched } from './touched.ts'
 import { argsToWire, fromWire, toWire } from './wire.ts'
 
 const testDir = path.resolve(import.meta.dirname, '..')
@@ -205,8 +205,12 @@ export class Server {
             }
             const status = incoming.statusCode!
             const empty = [101, 204, 205, 304].includes(status)
+            const content = Buffer.concat(chunks)
+            if (content.includes('is not implemented yet')) {
+              markMissing()
+            }
             resolve(
-              new Response(empty ? null : Buffer.concat(chunks), {
+              new Response(empty ? null : content, {
                 headers: answer,
                 status,
                 statusText: incoming.statusMessage,

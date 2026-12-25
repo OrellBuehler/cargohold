@@ -4,7 +4,7 @@ import { parseArgsStringToArgv } from 'string-argv'
 import { runCLICommand as runReal } from '../__helpers/shared/runCLICommand.js'
 import { isRealTurn } from './mixed.ts'
 import { appName, environment } from './server.ts'
-import { markTouched } from './touched.ts'
+import { markMissing, markTouched } from './touched.ts'
 
 export const runCLICommand: typeof runReal = async (input, options) => {
   const target = process.env.CARGOHOLD_TARGET
@@ -19,5 +19,8 @@ export const runCLICommand: typeof runReal = async (input, options) => {
     [appName(options.configPath), '--cli', '--', ...parseArgsStringToArgv(command)],
     { cwd: options.cwd, env: environment(), reject },
   )
+  if (`${stdout}${stderr}`.includes('is not implemented yet')) {
+    markMissing()
+  }
   return { exitCode, stderr, stdout }
 }

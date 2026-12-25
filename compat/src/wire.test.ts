@@ -18,6 +18,7 @@ test('keys without a value are left out', () => {
   expect(toWire({ here: 1, gone: undefined })).toEqual({ here: 1 })
 })
 
-test('a function cannot be sent', () => {
+test('a function cannot be sent, but a result may leave it out', () => {
+  expect(toWire({ id: 1, hook: () => true }, 'result', true)).toEqual({ id: 1 })
   expect(() => toWire({ where: { check: () => true } })).toThrow('args.where.check is a function')
 })

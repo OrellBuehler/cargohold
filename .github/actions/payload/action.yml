@@ -1,10 +1,13 @@
 name: payload
-description: Installs Payload at the pinned commit and starts the services its tests need
+description: Installs Payload and starts the services its tests need
 
 inputs:
   database:
     description: postgres, sqlite or mongodb
     default: postgres
+  newest:
+    description: true to use the newest release instead of the pinned commit
+    default: 'false'
 
 runs:
   using: composite
@@ -12,6 +15,9 @@ runs:
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version: ${{ env.BUN_VERSION || '1.4.5' }}
+    - if: inputs.newest == 'true'
+      shell: bash
+      run: bun compat/run.ts update && bun compat/run.ts lock
     - shell: bash
       run: bun compat/run.ts services --database "$DATABASE"
       env:

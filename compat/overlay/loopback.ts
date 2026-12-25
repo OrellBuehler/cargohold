@@ -96,7 +96,7 @@ const answer = async (request: Request): Promise<Response> => {
   const { pathname } = new URL(request.url)
   if (pathname === '/__test/call') {
     try {
-      const result = toWire(await call(await request.json()))
+      const result = toWire(await call(await request.json()), 'result', true)
       return Response.json({ ok: true, result })
     } catch (error) {
       return Response.json({ error: errorToWire(error), ok: false })
@@ -143,12 +143,16 @@ const server = http.createServer(async (incoming, outgoing) => {
     const response = await answer(request)
     const plain = Object.fromEntries(response.headers)
     delete plain['set-cookie']
+    const body = Buffer.from(await response.arrayBuffer())
+    if (request.method !== 'HEAD' && body.length) {
+      plain['content-length'] = String(body.length)
+    }
     const cookies = response.headers.getSetCookie()
     outgoing.writeHead(response.status, response.statusText, {
       ...plain,
       ...(cookies.length ? { 'set-cookie': cookies } : {}),
     })
-    outgoing.end(Buffer.from(await response.arrayBuffer()))
+    outgoing.end(body)
   } catch (error) {
     console.error(error)
     outgoing.writeHead(500).end(String(error))

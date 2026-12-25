@@ -50,9 +50,38 @@ export const findFiles = async () => {
   return files.sort()
 }
 
+const valueOf = (source: string, name: string, pattern: string) =>
+  source.match(new RegExp(`const ${name}\\b.*=\\s*(${pattern})`))?.[1]
+
+export const configIn = (source: string): string | undefined => {
+  const text = `'[^']*'|"[^"]*"|\`[^\`]*\``
+  const object = '\\{[^}]*\\}'
+  let options = source.match(new RegExp(`test\\.suite\\(\\s*(?:${text}),\\s*(${object}|\\w+)`))?.[1]
+  if (options && !options.startsWith('{')) {
+    options = valueOf(source, options, object)
+  }
+  if (!options) {
+    throw new Error('the options of test.suite are written in a way the harness cannot read')
+  }
+  const config = options.match(new RegExp(`\\bconfig:\\s*(${text}|\\w+)`))?.[1]
+  if (!config) {
+    return undefined
+  }
+  const quoted = /^['"`]/.test(config) ? config : valueOf(source, config, text)
+  if (!quoted) {
+    throw new Error('the config of test.suite is written in a way the harness cannot read')
+  }
+  return quoted.slice(1, -1)
+}
+
 const configOf = async (file: string) => {
   const source = await readFile(path.join(payloadDir, 'test', file), 'utf8')
-  const config = source.match(/test\.suite\([^{]*\{[^}]*?config:\s*['"]([^'"]+)['"]/)?.[1]
+  let config: string | undefined
+  try {
+    config = configIn(source)
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`)
+  }
   return config && path.join(path.dirname(file), config)
 }
 
@@ -132,7 +161,7 @@ export const runSuites = async ({
       const config = await configOf(file)
       const app = config?.replace(/\.[jt]s$/, '').replace(/\/config$/, '')
       if (!app) {
-        results.notRun.set(file, 'it starts no app')
+        results.notRun.set(file, 'it starts no app from a config file')
       } else if (!ported.has(app)) {
         results.notRun.set(file, `${app} is not ported to Rust yet`)
       } else {
@@ -202,9 +231,15 @@ export const runSuites = async ({
       }
 
       if (target !== 'payload') {
-        const touched = new Set((await readLines<Entry>(touchedFile)).map(idOf))
+        const calls = await readLines<{ missing: boolean; test: string; testPath: string }>(touchedFile)
+        const touched = new Set(calls.map(idOf))
+        const missing = new Set(calls.filter((call) => call.missing).map(idOf))
         for (const test of lines.filter((line) => line.type === 'test')) {
-          if (test.state === 'passed' && !touched.has(test.id.replace(/ #\d+$/, ''))) {
+          const id = test.id.replace(/ #\d+$/, '')
+          if (test.state === 'passed' && missing.has(id)) {
+            test.state = 'failed'
+            test.error = 'Cargohold answered "is not implemented yet" during this test'
+          } else if (test.state === 'passed' && !touched.has(id)) {
             test.state = 'untouched'
           }
         }

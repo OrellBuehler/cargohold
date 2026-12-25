@@ -1,4 +1,4 @@
-export const toWire = (value: unknown, path = 'args'): unknown => {
+export const toWire = (value: unknown, path = 'args', leaveOutFunctions = false): unknown => {
   if (value === undefined) {
     return { $undefined: true }
   }
@@ -18,13 +18,15 @@ export const toWire = (value: unknown, path = 'args'): unknown => {
     return Object.fromEntries(value)
   }
   if (Array.isArray(value)) {
-    return value.map((item, index) => toWire(item, `${path}[${index}]`))
+    return value.map((item, index) => toWire(item, `${path}[${index}]`, leaveOutFunctions))
   }
   if (typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([, item]) => item !== undefined)
-        .map(([key, item]) => [key, toWire(item, `${path}.${key}`)]),
+        .filter(
+          ([, item]) => item !== undefined && !(leaveOutFunctions && typeof item === 'function'),
+        )
+        .map(([key, item]) => [key, toWire(item, `${path}.${key}`, leaveOutFunctions)]),
     )
   }
   throw new Error(`${path} is a ${typeof value}, which cannot be sent to Cargohold`)
