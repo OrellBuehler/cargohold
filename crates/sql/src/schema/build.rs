@@ -195,10 +195,7 @@ fn serial_id() -> Column {
 }
 
 fn cascade(table: &str) -> Reference {
-    Reference {
-        table: table.into(),
-        on_delete: OnDelete::Cascade,
-    }
+    Reference::id_of(table, OnDelete::Cascade)
 }
 
 fn now(name: &str) -> Column {
@@ -438,12 +435,11 @@ impl<'a> Builder<'a> {
             );
             locales.indexes.insert(
                 "_localeParent".into(),
-                Index {
-                    name: self
-                        .free_index_name(&format!("{}_parent_id_locale_unique", locales.name), ""),
-                    on: vec!["_parentID".into(), "_locale".into()],
-                    unique: true,
-                },
+                Index::new(
+                    self.free_index_name(&format!("{}_parent_id_locale_unique", locales.name), ""),
+                    ["_parentID", "_locale"],
+                )
+                .unique(),
             );
             let key = self.foreign_key(&format!("{}_parent_id", locales.name), "_parentID", &name);
             locales.foreign_keys.insert("_parentIdFk".into(), key);
@@ -485,11 +481,11 @@ impl<'a> Builder<'a> {
         if !root_table.filename_index.is_empty() {
             draft.table.indexes.insert(
                 "filename_compound_index".into(),
-                Index {
-                    name: self.index_name(&format!("{name}_filename_compound")),
-                    on: root_table.filename_index.into(),
-                    unique: true,
-                },
+                Index::new(
+                    self.index_name(&format!("{name}_filename_compound")),
+                    root_table.filename_index,
+                )
+                .unique(),
             );
         }
         let (id_column, id) = self.id_column(fields);
@@ -572,9 +568,15 @@ impl<'a> Builder<'a> {
             });
             if let Some(table) = self.schema.tables.get_mut(&target) {
                 let unique = index.unique && !versions;
-                table
-                    .indexes
-                    .insert(name.clone(), Index { name, on, unique });
+                table.indexes.insert(
+                    name.clone(),
+                    Index {
+                        name,
+                        on,
+                        unique,
+                        ..Index::default()
+                    },
+                );
             }
         }
         Ok(())
@@ -610,35 +612,33 @@ impl<'a> Builder<'a> {
         }
         let mut indexes = IndexMap::from([(
             "orderParentIdx".into(),
-            Index {
-                name: self.free_index_name(&format!("{name}_order_parent"), order_suffix),
-                on: vec!["order".into(), "parent".into()],
-                unique: false,
-            },
+            Index::new(
+                self.free_index_name(&format!("{name}_order_parent"), order_suffix),
+                ["order", "parent"],
+            ),
         )]);
         if many == Many::Indexed {
             let index = self.index_name(&format!("{name}_{value_name}"));
-            indexes.insert(format!("{value_name}Idx"), Index::on(index, value_name));
+            indexes.insert(format!("{value_name}Idx"), Index::new(index, [value_name]));
         }
         if is_localized {
             columns.insert("locale".into(), Column::new("locale", ColumnKind::Locale));
             indexes.insert(
                 "localeParent".into(),
-                Index {
-                    name: self.free_index_name(&format!("{name}_locale_parent"), ""),
-                    on: vec!["locale".into(), "parent".into()],
-                    unique: false,
-                },
+                Index::new(
+                    self.free_index_name(&format!("{name}_locale_parent"), ""),
+                    ["locale", "parent"],
+                ),
             );
         }
         let key = self.foreign_key(&format!("{name}_parent"), "parent", root.name);
         self.schema.tables.insert(
             name.clone(),
             Table {
-                name,
                 columns,
                 foreign_keys: IndexMap::from([("parentFk".into(), key)]),
                 indexes,
+                ..Table::new(name)
             },
         );
     }
@@ -689,11 +689,11 @@ impl<'a> Builder<'a> {
             ("pathIdx", "path"),
         ] {
             let index = self.index_name(&format!("{name}_{column}"));
-            indexes.insert(key.into(), Index::on(index, column));
+            indexes.insert(key.into(), Index::new(index, [column]));
         }
         if is_localized {
             let index = self.index_name(&format!("{name}_locale"));
-            indexes.insert("localeIdx".into(), Index::on(index, "locale"));
+            indexes.insert("localeIdx".into(), Index::new(index, ["locale"]));
         }
         let key = self.foreign_key(&format!("{name}_parent"), "parent", root.name);
         let mut foreign_keys = IndexMap::from([("parentFk".into(), key)]);
@@ -722,16 +722,17 @@ impl<'a> Builder<'a> {
                     name: index,
                     on,
                     unique,
+                    ..Index::default()
                 },
             );
         }
         self.schema.tables.insert(
             name.clone(),
             Table {
-                name,
                 columns,
                 foreign_keys,
                 indexes,
+                ..Table::new(name)
             },
         );
         Ok(())

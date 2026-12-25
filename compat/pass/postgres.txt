@@ -1,0 +1,319 @@
+# database/conditional-update.int.spec.ts > Conditional database updates > should allow an atomic update while another transaction inserts a referencing document: waits for its own adapter in JavaScript, covered by crates/db-postgres/tests/transactions.rs
+# database/conditional-update.int.spec.ts > Conditional database updates > should claim another matching document after a competing PostgreSQL update commits: waits for its own adapter in JavaScript, covered by crates/db-postgres/tests/transactions.rs
+# database/conditional-update.int.spec.ts > Conditional database updates > should claim the original document after a competing PostgreSQL update rolls back: waits for its own adapter in JavaScript, covered by crates/db-postgres/tests/transactions.rs
+# database/int.spec.ts > database > Schema generation > should generate Drizzle Postgres schema: writes TypeScript for the JavaScript database library, which Cargohold does not have
+# database/int.spec.ts > database > Schema generation > should generate Drizzle SQLite schema: does nothing on Postgres
+# database/int.spec.ts > database > Schema generation > should not duplicate explicitly defined draft status options: writes TypeScript for the JavaScript database library, bun crates/storage-check/run.ts schema compares the enums
+# database/int.spec.ts > database > drizzle: schema hooks > should extend the existing table with composite unique and throw ValidationError on it: changes the JavaScript adapter while it runs, covered by crates/db-postgres/tests/schema.rs
+# database/int.spec.ts > database > drizzle: schema hooks > should extend the existing table with extra column and modify the existing column with enforcing DB level length: changes the JavaScript adapter while it runs, covered by crates/db-postgres/tests/schema.rs
+# database/int.spec.ts > database > id type > should not accidentally treat nested id fields as custom id: looks into the JavaScript config, covered by bun crates/storage-check/run.ts schema
+# database/int.spec.ts > database > locale table indexes (Postgres) > should lead the _customs_v_locales unique index with _parent_id: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# database/int.spec.ts > database > locale table indexes (Postgres) > should lead the customs_locales unique index with _parent_id: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# database/int.spec.ts > database > mongodb additional keys stripping: does nothing on Postgres
+# database/int.spec.ts > database > schema > should use custom dbNames: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# database/int.spec.ts > database > should CRUD with blocks as JSON in SQL adapters: changes the JavaScript adapter while it runs, covered by crates/db-postgres/tests/writes.rs
+# database/int.spec.ts > database > should apply default values on upsert insert but not on update: does nothing on Postgres
+# database/int.spec.ts > database > should ignore blocks that exist in the db but not in the config: does nothing on Postgres
+# database/int.spec.ts > database > transactions > local api > disableTransaction > should not use transaction calling create() with disableTransaction: checks a document from the setup, the tests of update and delete next to it pass
+# database/int.spec.ts > database > transactions > local api > should rollback operations on failure: checks the transaction on a JavaScript request, covered by crates/db-postgres/tests/transactions.rs
+# database/int.spec.ts > database > transactions > local api > should throw error when beginTransaction fails to connect (drizzle): swaps the JavaScript connection pool, covered by crates/db-postgres/tests/transactions.rs
+# database/int.spec.ts > database > virtual fields > should automatically add hasMany: true to a virtual field that references a hasMany relationship: looks into the JavaScript config, the tests of reading such fields next to it pass
+# database/long-identifiers/int.spec.ts > Long identifiers > should not change anything when the same schema is pushed again: looks into the JavaScript tables, covered by crates/db-postgres/tests/schema.rs
+# database/long-identifiers/int.spec.ts > Long identifiers > should store every generated index and foreign key name in full: looks into the JavaScript tables, covered by crates/db-postgres/tests/schema.rs
+# database/postgres-logs.int.spec.ts > database - postgres logs > appends an array row in five SQL statements: counts what the JavaScript database library logs, covered by crates/db-postgres/tests/statements.rs
+# database/postgres-logs.int.spec.ts > database - postgres logs > ensure deleteMany is done in single db query - no where query: counts what the JavaScript database library logs, covered by crates/db-postgres/tests/statements.rs
+# database/postgres-logs.int.spec.ts > database - postgres logs > ensure deleteMany is done in single db query while respecting where query: counts what the JavaScript database library logs, covered by crates/db-postgres/tests/statements.rs
+# database/postgres-logs.int.spec.ts > database - postgres logs > ensure simple update of complex collection uses optimized upsertRow without returning(): counts what the JavaScript database library logs, covered by crates/db-postgres/tests/statements.rs
+# database/postgres-logs.int.spec.ts > database - postgres logs > ensure simple update uses optimized upsertRow with returning(): counts what the JavaScript database library logs, covered by crates/db-postgres/tests/statements.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > defaults operatorHandlers to an empty array when no query option is supplied: looks into the JavaScript adapter, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > does not reject at initialization when a handler requires an extension that is installed in the database but absent from the adapter extensions option: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > rejects at initialization when a handler requires a Postgres extension that is not configured, naming the handler and the extension: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > rejects at initialization when two replacement handlers target the same operator, naming both handlers and the operator: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > does not wrap a native PgUUID id column in unaccent() when idType is uuid: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > does not wrap a native PgUUID id column in unaccent() when idType is uuidv7: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > keeps Postgres accent-sensitive by default, without any handler configured: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > passes a build handler a %-wrapped value for the contains operator: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > rejects at initialization when postgresUnaccent() is configured without the unaccent extension, naming the handler and the extension: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > routes not_equals through a custom operator handler, while still matching null values on top of it: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > supports a custom transformOperands handler calling a different SQL function: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > does not wrap a hasMany number field's contains query in unaccent(): builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > leaves numeric and null comparisons unchanged: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > leaves relationship field queries unaffected: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > makes contains match accent-insensitively: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > makes like match accent-insensitively: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > makes not_like exclude the accented match while including the others: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches a genuine custom text-type id field accent-insensitively: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches a hasMany text field value accent-insensitively: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches localized text content for the requested locale: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches nested group text content: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches relational array sub-field text content: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches relational blocks sub-field text content: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > remains case-insensitive together with accent normalization: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > transforms every word of a multi-word like query: builds its adapter in JavaScript, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > defaults operatorHandlers to an empty array when no query option is supplied: tests the adapter for Vercel, whose databases Cargohold reaches like any other, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > does not reject at initialization when a handler requires an extension that is installed in the database but absent from the adapter extensions option: tests the adapter for Vercel, whose databases Cargohold reaches like any other, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > rejects at initialization when a handler requires a Postgres extension that is not configured, naming the handler and the extension: tests the adapter for Vercel, whose databases Cargohold reaches like any other, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > rejects at initialization when two replacement handlers target the same operator, naming both handlers and the operator: tests the adapter for Vercel, whose databases Cargohold reaches like any other, covered by crates/db-postgres/tests/filters.rs
+# database/postgres-vector.int.spec.ts > postgres vector custom column > should add a binaryvec column and query it: builds its adapter in JavaScript, covered by crates/db-postgres/tests/schema.rs
+# database/postgres-vector.int.spec.ts > postgres vector custom column > should add a halfvec column and query it: builds its adapter in JavaScript, covered by crates/db-postgres/tests/schema.rs
+# database/postgres-vector.int.spec.ts > postgres vector custom column > should add a sparsevec column and query it: builds its adapter in JavaScript, covered by crates/db-postgres/tests/schema.rs
+# database/postgres-vector.int.spec.ts > postgres vector custom column > should add a vector column and query it: builds its adapter in JavaScript, covered by crates/db-postgres/tests/schema.rs
+# database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > should separate public and storage IDs in row-id-storage-global: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > should separate public and storage IDs in row-id-storage: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > should separate public and storage IDs in versioned-row-id-global: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > should separate public and storage IDs in versioned-row-id-storage: looks into the JavaScript tables, covered by bun crates/storage-check/run.ts schema
+# joins/int.spec.ts > Joins Field > `where` filters > should filter joins using where from field config: checks a document from the setup, covered by crates/db-postgres/tests/joins.rs
+# joins/int.spec.ts > Joins Field > should only pass configured join paths to the database adapter: watches the JavaScript database adapter, covered by crates/db-postgres/tests/joins.rs
+# joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should intersect read access on the join field with the parent restriction: swaps a rule in the running JavaScript, covered by crates/db-postgres/tests/joins.rs
+# joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should keep pagination metadata unchanged when unreadable documents are added: swaps a rule in the running JavaScript, covered by crates/db-postgres/tests/joins.rs
+# joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve readable targets when access-join-articles denies access: swaps a rule in the running JavaScript, covered by crates/db-postgres/tests/joins.rs
+# joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve readable targets when access-join-notes denies access: swaps a rule in the running JavaScript, covered by crates/db-postgres/tests/joins.rs
+# joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should scope each target access constraint before counting and pagination: swaps a rule in the running JavaScript, covered by crates/db-postgres/tests/joins.rs
+# joins/whereMutation.int.spec.ts > Join field where immutability > should preserve nested configured where across reads with different relationship access: swaps a rule in the running JavaScript, covered by crates/db-postgres/tests/joins.rs
+database/batch-processing.int.spec.ts > Database batch processing > should continue after a failed operation when requested
+database/batch-processing.int.spec.ts > Database batch processing > should execute mixed operations and return ordered storage outcomes
+database/batch-processing.int.spec.ts > Database batch processing > should leave commit and rollback to the caller transaction
+database/batch-processing.int.spec.ts > Database batch processing > should stop a later batch failure without resolving the caller transaction
+database/conditional-update.int.spec.ts > Conditional database updates > should allow exactly one concurrent atomic update to claim a matching document
+database/conditional-update.int.spec.ts > Conditional database updates > should reject atomic predicates requiring joins before changing documents
+database/conditional-update.int.spec.ts > Conditional database updates > should reject atomic writes to complex fields before changing documents
+database/conditional-update.int.spec.ts > Conditional database updates > should return null when no document matches the atomic predicate
+database/conditional-update.int.spec.ts > Conditional database updates > should update at most one document when the predicate matches multiple documents
+database/conditional-update.int.spec.ts > Conditional database updates > should update different matching documents when atomic updates run concurrently
+database/copy.int.spec.ts > Database copy > should copy a custom-ID document when given a destination ID
+database/copy.int.spec.ts > Database copy > should copy stored data with overrides and new row IDs
+database/copy.int.spec.ts > Database copy > should leave rollback to the caller transaction
+database/copy.int.spec.ts > Database copy > should reject a missing source document
+database/copy.int.spec.ts > Database copy > should require a destination ID for a custom-ID collection
+database/int.spec.ts > database > Compound Indexes > combine group and top level: should throw a unique error
+database/int.spec.ts > database > Compound Indexes > top level: should throw a unique error
+database/int.spec.ts > database > Data strictness > should not save and leak password, confirm-password from Local API
+database/int.spec.ts > database > Data strictness > should not save and leak password, confirm-password from payload.db
+database/int.spec.ts > database > Error Handler > should return proper top-level field validation errors
+database/int.spec.ts > database > Error Handler > should return validation errors in response
+database/int.spec.ts > database > Error Handler > should return validation errors with proper field paths for unnamed fields
+database/int.spec.ts > database > allow ID on create > local API - accepts ID on create
+database/int.spec.ts > database > allow ID on create > rEST API - accepts ID on create
+database/int.spec.ts > database > array $push > should allow atomic array updates and $inc
+database/int.spec.ts > database > array $push > should allow atomic array updates using $push with multiple values, localized array
+database/int.spec.ts > database > array $push > should allow atomic array updates using $push with multiple values, localized field within array
+database/int.spec.ts > database > array $push > should allow atomic array updates using $push with multiple values, unlocalized
+database/int.spec.ts > database > array $push > should allow atomic array updates using $push with single value, localized array
+database/int.spec.ts > database > array $push > should allow atomic array updates using $push with single value, localized field within array
+database/int.spec.ts > database > array $push > should allow atomic array updates using $push with single value, unlocalized
+database/int.spec.ts > database > can have localized and non localized blocks
+database/int.spec.ts > database > connection pool > should not leave a client checked out after connecting
+database/int.spec.ts > database > db.deleteOne should not fail if query does not resolve to any document
+database/int.spec.ts > database > deep nested arrays
+database/int.spec.ts > database > defaultValue > should set default value from db.create
+database/int.spec.ts > database > ensure querying hasMany select field with contains operator does not do partial matching
+database/int.spec.ts > database > id type > should create with generated ID text from hook
+database/int.spec.ts > database > id type > should not create duplicate versions with custom id type
+database/int.spec.ts > database > id type > should not overwrite supplied block and array row IDs on create
+database/int.spec.ts > database > id type > should overwrite supplied block and array row IDs on duplicate
+database/int.spec.ts > database > id type > should properly give the result with hasMany relationships with custom numeric IDs
+database/int.spec.ts > database > id type > should sanitize incoming IDs if ID type is number
+database/int.spec.ts > database > local API > ensure payload.update operation respects limit and negative sort
+database/int.spec.ts > database > local API > ensure payload.update operation respects limit and sort
+database/int.spec.ts > database > local API > ensure updateMany correctly handles -1 limit
+database/int.spec.ts > database > local API > ensure updateMany correctly handles 0 limit
+database/int.spec.ts > database > local API > ensure updateMany does not create new document if `where` query has no results
+database/int.spec.ts > database > local API > ensure updateMany respects limit
+database/int.spec.ts > database > local API > ensure updateMany respects limit and negative sort
+database/int.spec.ts > database > local API > ensure updateMany respects limit and sort
+database/int.spec.ts > database > local API > ensure updateMany updates all docs and respects where query
+database/int.spec.ts > database > local API > ensure updateOne does not create new document if `where` query has no results
+database/int.spec.ts > database > local API > should CRUD point field
+database/int.spec.ts > database > local API > should bulk delete with bulkOperationsSingleTransaction: true
+database/int.spec.ts > database > local API > should bulk update with bulkOperationsSingleTransaction: true
+database/int.spec.ts > database > local API > should support `limit` arg in bulk updates
+database/int.spec.ts > database > payload.db.createGlobal should have globalType, updatedAt, createdAt fields
+database/int.spec.ts > database > payload.updateGlobal should have globalType, updatedAt, createdAt fields
+database/int.spec.ts > database > relationship $push > should allow appending relationships using $push with array
+database/int.spec.ts > database > relationship $push > should allow appending relationships using $push with single value
+database/int.spec.ts > database > relationship $push > should append polymorphic relationships using $push
+database/int.spec.ts > database > relationship $push > should handle localized polymorphic relationships with $push
+database/int.spec.ts > database > relationship $push > should handle nested localized polymorphic relationships with $push
+database/int.spec.ts > database > relationship $push > should prevent duplicates in polymorphic relationships with $push
+database/int.spec.ts > database > relationship $push > should prevent duplicates when using $push
+database/int.spec.ts > database > relationship $push > should work with updateMany for bulk append operations
+database/int.spec.ts > database > relationship $remove > should allow removing relationships using $remove with array
+database/int.spec.ts > database > relationship $remove > should allow removing relationships using $remove with single value
+database/int.spec.ts > database > relationship $remove > should handle localized polymorphic relationships with $remove
+database/int.spec.ts > database > relationship $remove > should handle nested localized polymorphic relationships with $remove
+database/int.spec.ts > database > relationship $remove > should remove multiple polymorphic relationships using $remove
+database/int.spec.ts > database > relationship $remove > should remove polymorphic relationships using $remove
+database/int.spec.ts > database > relationship $remove > should work with updateMany for bulk remove operations
+database/int.spec.ts > database > relationship field pagination > should paginate distinct results for relationship field paths
+database/int.spec.ts > database > reserved field names > should keep arrays apart when the renamed table name is taken by another array
+database/int.spec.ts > database > reserved field names > should query a collection with an array field named `numbers`, `texts`, or `rels`
+database/int.spec.ts > database > reserved field names > should read an array whose only localized field is a hasMany number
+database/int.spec.ts > database > reserved field names > should save drafts and publish an array renamed for the numbers table
+database/int.spec.ts > database > reserved field names > should update a collection with array fields named `numbers`, `texts`, or `rels`
+database/int.spec.ts > database > schema > arrays should work with both long field names and dbName
+database/int.spec.ts > database > schema > global version restores > should remove later blocks when restoring an empty global layout
+database/int.spec.ts > database > schema > global version restores > should remove selections added after a global version was saved
+database/int.spec.ts > database > schema > partial localized updates > partial locale maps in db.updateOne > should apply different relationship operations per locale in a single update
+database/int.spec.ts > database > schema > partial localized updates > partial locale maps in db.updateOne > should clear only the supplied locale with []
+database/int.spec.ts > database > schema > partial localized updates > partial locale maps in db.updateOne > should clear only the supplied locale with null
+database/int.spec.ts > database > schema > partial localized updates > partial locale maps in db.updateOne > should ignore undefined locale values
+database/int.spec.ts > database > schema > partial localized updates > partial locale maps in db.updateOne > should replace only the supplied locales and paths on the selected parent
+database/int.spec.ts > database > schema > partial localized updates > partial locale maps in db.updateOne > should scope relationship pushes and removals to the inherited locale
+database/int.spec.ts > database > schema > partial localized updates > should leave omitted fields intact when clearing a non-localized select with null
+database/int.spec.ts > database > schema > partial localized updates > should preserve Spanish lists when clearing English lists with [] through the Local API
+database/int.spec.ts > database > schema > partial localized updates > should preserve Spanish lists when clearing English lists with null through the Local API
+database/int.spec.ts > database > schema > partial localized updates > should preserve the other locale when pushing and removing a relationship
+database/int.spec.ts > database > schema > partial localized updates > should remove locales added after a collection version was saved
+database/int.spec.ts > database > schema > should clear hasMany selects when provided as an empty array to db.updateOne
+database/int.spec.ts > database > schema > should create and read doc with custom db names
+database/int.spec.ts > database > schema > should preserve omitted arrays when updating a hasMany relationship
+database/int.spec.ts > database > schema > should preserve omitted hasMany selects when updating an array with db.updateOne
+database/int.spec.ts > database > should allow creating docs with payload.db.create with custom ID
+database/int.spec.ts > database > should allow incremental number update
+database/int.spec.ts > database > should allow to query like by ID with draft: true
+database/int.spec.ts > database > should apply both and and or groups in the same where object
+database/int.spec.ts > database > should convert Unix timestamps to ISO strings for date fields
+database/int.spec.ts > database > should convert numbers to text
+database/int.spec.ts > database > should convert strings to numbers in hasMany number fields
+database/int.spec.ts > database > should count with a query that contains subqueries
+database/int.spec.ts > database > should delete nested block rows when their parent block is removed
+database/int.spec.ts > database > should enforce unique ids on db level even after delete
+database/int.spec.ts > database > should find distinct field values of the collection
+database/int.spec.ts > database > should find distinct values by the explicit ID field path
+database/int.spec.ts > database > should find distinct values when the virtual field is linked to ID
+database/int.spec.ts > database > should find distinct values with field nested to a 2x relationship
+database/int.spec.ts > database > should find distinct values with field nested to a relationship
+database/int.spec.ts > database > should find distinct values with virtual field linked to a 2x relationship
+database/int.spec.ts > database > should find distinct values with virtual field linked to a relationship
+database/int.spec.ts > database > should group where conditions with AND
+database/int.spec.ts > database > should keep path conditions alongside and and or groups in the same where object
+database/int.spec.ts > database > should not allow document creation with relationship data to an invalid document ID
+database/int.spec.ts > database > should not allow to query by a field with `virtual: true`
+database/int.spec.ts > database > should not crash when the version field is not selected
+database/int.spec.ts > database > should populate distinct relationships of hasMany polymorphic when depth>0
+database/int.spec.ts > database > should populate distinct relationships of hasMany: true when depth>0
+database/int.spec.ts > database > should populate distinct relationships of polymorphic when depth>0
+database/int.spec.ts > database > should populate distinct relationships when depth>0
+database/int.spec.ts > database > should preserve nested input and logical row IDs when saving a version
+database/int.spec.ts > database > should query hasMany select field with contains operator
+database/int.spec.ts > database > should return the correct number of docs per page when sorting on an array sub-field
+database/int.spec.ts > database > should set createdAt when upsert inserts and keep it on later upserts
+database/int.spec.ts > database > should sort find on a different field with findDistinct
+database/int.spec.ts > database > should store and retrieve date fields as ISO strings
+database/int.spec.ts > database > should support in with null
+database/int.spec.ts > database > should support x3 nesting blocks
+database/int.spec.ts > database > should throw specific unique contraint errors
+database/int.spec.ts > database > should throw unique constraint errors in optimized update path
+database/int.spec.ts > database > should upsert
+database/int.spec.ts > database > should use optimized updateMany
+database/int.spec.ts > database > should use optimized updateOne
+database/int.spec.ts > database > timestamps > conditional updateOne > should allow exactly one concurrent compare-and-set winner
+database/int.spec.ts > database > timestamps > ensure timestamps are not created in db adapter update or create when timestamps are disabled
+database/int.spec.ts > database > timestamps > ensure timestamps are not created in update or create when timestamps are disabled
+database/int.spec.ts > database > timestamps > ensure updatedAt is automatically set when using db.updateOne
+database/int.spec.ts > database > timestamps > ensure updatedAt is not automatically set when using db.updateOne if it is explicitly set to `null`
+database/int.spec.ts > database > timestamps > should allow createdAt to be set in create
+database/int.spec.ts > database > timestamps > should allow createdAt to be set in update
+database/int.spec.ts > database > timestamps > should allow createdAt to be set in updateVersion
+database/int.spec.ts > database > timestamps > should allow updatedAt to be set in create
+database/int.spec.ts > database > timestamps > should allow updatedAt to be set in update
+database/int.spec.ts > database > timestamps > should allow updatedAt to be set in updateVersion
+database/int.spec.ts > database > timestamps > should have createdAt and updatedAt timestamps to the millisecond
+database/int.spec.ts > database > transactions > local api > disableTransaction > should not use transaction calling delete() with disableTransaction
+database/int.spec.ts > database > transactions > local api > disableTransaction > should not use transaction calling update() with disableTransaction
+database/int.spec.ts > database > transactions > local api > should commit multiple operations async
+database/int.spec.ts > database > transactions > local api > should commit multiple operations in isolation
+database/int.spec.ts > database > transactions > local api > should not roll back the caller transaction when a nested read throws
+database/int.spec.ts > database > virtual fields > should allow deep virtual field as reference to ID
+database/int.spec.ts > database > virtual fields > should allow referenced virtual field in collection update response
+database/int.spec.ts > database > virtual fields > should allow referenced virtual field in globals
+database/int.spec.ts > database > virtual fields > should allow to query by a virtual field with reference
+database/int.spec.ts > database > virtual fields > should allow to query by virtual field 2x deep
+database/int.spec.ts > database > virtual fields > should allow to query by virtual field 2x deep with draft:true
+database/int.spec.ts > database > virtual fields > should allow to sort by a virtual field with a reference to an ID
+database/int.spec.ts > database > virtual fields > should allow to sort by a virtual field without error
+database/int.spec.ts > database > virtual fields > should allow virtual field 2x deep
+database/int.spec.ts > database > virtual fields > should allow virtual field as reference to ID
+database/int.spec.ts > database > virtual fields > should allow virtual field as reference to custom ID
+database/int.spec.ts > database > virtual fields > should allow virtual field with reference
+database/int.spec.ts > database > virtual fields > should allow virtual field with reference localized
+database/int.spec.ts > database > virtual fields > should not break when using select
+database/int.spec.ts > database > virtual fields > should not break when using select 2x deep
+database/int.spec.ts > database > virtual fields > should not error when using a virtual linked field in access control of a join target collection
+database/int.spec.ts > database > virtual fields > should not save a field with `virtual: true` to the db
+database/int.spec.ts > database > virtual fields > should not save a nested field to tabs/row/collapsible with virtual: true to the db
+database/int.spec.ts > database > virtual fields > should not save a virtual field inside a block to the db
+database/int.spec.ts > database > virtual fields > should respect hidden: true for virtual fields with reference
+database/int.spec.ts > database > virtual fields > should the value populate with hasMany: true relationship field
+database/int.spec.ts > database > virtual fields > should the value populate with nested hasMany: true relationship field
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should compare a negated operator independently of a positive one on the same array
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should keep matching any related document through a hasMany relationship by id
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should keep matching any related document through a hasMany relationship by title
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should keep matching any row with a value for not_equals null
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no array rows that contain each word of a not_like value
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no array rows with not_equals
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no array rows with not_in
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no array rows with not_like
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no block rows
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no hasMany number values with not_equals
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no hasMany number values with not_in
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no hasMany relationship values with not_equals
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no hasMany relationship values with not_in
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no localized array rows
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no null array rows with not_in null
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should match no polymorphic hasMany relationship values
+database/negated-operators.int.spec.ts > Negated operators on fields with many rows > should not count a missing nested array row as null
+database/postgres-logs.int.spec.ts > database - postgres logs > ensure bulk delete uses a constant number of db queries regardless of how many documents match
+database/postgres-relationships-v2-v3-migration/textIDs.int.spec.ts > Postgres relationships v2-v3 migration with text IDs > should move relationships of documents whose IDs contain SQL without running it
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should filter the same block type in separate OR branches
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should filter the same field in two explicit locales
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should filter the same hasMany field independently through different relationships
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should filter two columns on the same hasMany target
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should join array rows to the correct related document
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should keep nested all joins distinct from a root array regardless of filter order
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should read a localized group from a related array row
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should read localized fields from each related document in the requested locale
+database/relationship-joins.int.spec.ts > Drizzle relationship joins > should scope hasMany relationship joins to their explicit locales
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > allocates distinct array positions for concurrent appends
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > concurrent appends can reuse an ID across documents but only once per array
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > keeps both indexes when a field index and a row ID index differ only in case
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > keeps nested values on the correct rows when appending a mixed batch
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > keeps selections on their own block when configured positions repeat
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > keeps the parent_uuid field index alongside the unique array row ID index
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > preserves a configured uuid field alongside the public block ID
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > rolls back rows with repeated positions when a later public ID already exists
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > rolls back the whole array append when its last row has a duplicate ID
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > saving a document whose ID matches another array row preserves its selections
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > should find documents by public array row ID
+database/row-id-storage.int.spec.ts > row ID storage > SQL row ID storage > should return a zero public row ID when reading through Payload
+database/row-id-storage.int.spec.ts > row ID storage > appending a duplicate row ID is rejected and the document can still be saved
+database/row-id-storage.int.spec.ts > row ID storage > filtering by a custom document ID uses the id field when the collection also has a _uuid field
+database/row-id-storage.int.spec.ts > row ID storage > public row IDs > keeps selections and translations on blocks with the same public ID under different parents
+database/row-id-storage.int.spec.ts > row ID storage > public row IDs > nested array rows > saves children with the same public ID under different array rows
+database/row-id-storage.int.spec.ts > row ID storage > public row IDs > preserves nested selections when SQL normalizes a supplied numeric or UUID key
+database/row-id-storage.int.spec.ts > row ID storage > public row IDs > saves rows with the same public ID in different locales
+database/row-id-storage.int.spec.ts > row ID storage > saving one document preserves nested selections on another document
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should count and page members once for the requested parent and field
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should filter draft members by the document createdAt timestamp
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should filter versioned members by a draft hasMany select field
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join on a single relationship inside an array
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join through a localized group array for the requested locale
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match array relationship field names case-sensitively
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match hasMany members by document ID when reading a draft version
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match nested array relationships without treating underscores as wildcards
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should preserve percent signs in relationship field names
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should preserve percent signs inside array relationship field names
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should read draft relationships from versioned targets alongside live targets
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should respect read access for a regular join when reading a draft
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should apply localized and has-many filters to the latest draft
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should combine latest drafts with unversioned documents before filtering and paging
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should count each joined draft once when sorting across locales
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should keep private draft memberships out of another workspace’s counts
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should keep published membership after a draft move
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should populate newly created drafts with canonical document IDs
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should read draft memberships when the parent collection has no drafts
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should use the latest draft relationship when selecting joined documents
+joins/hierarchy.int.spec.ts > Localized hierarchy joins > should count and paginate published children once across all locales
+joins/hierarchy.int.spec.ts > Localized hierarchy joins > should populate hierarchy children for anonymous published-only reads
+joins/localized-group.int.spec.ts > Localized inverse joins > should match the document ID when filtering through a localized group and arrayPosts
+joins/localized-group.int.spec.ts > Localized inverse joins > should match the document ID when filtering through a localized group and relatedPosts

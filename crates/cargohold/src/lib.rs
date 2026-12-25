@@ -17,6 +17,13 @@ pub use cargohold_panel::PanelFiles;
 pub use cargohold_richtext as richtext;
 pub use cargohold_translations as languages;
 
+pub mod sql {
+    pub use cargohold_db_postgres::{
+        Column, ColumnDefault, ColumnKind, Comparison, ForeignKey, Index, OnDelete, Operand,
+        OperatorHandler, Reference, Schema, Sql, Table, postgres_unaccent,
+    };
+}
+
 #[derive(Clone, Debug)]
 pub enum Start {
     Production,

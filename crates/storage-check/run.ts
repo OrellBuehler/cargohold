@@ -9,7 +9,8 @@ import { findFiles, split } from '../../compat/src/suites.ts'
 
 const usage = `bun crates/storage-check/run.ts <command>
 
-  schema [config...]   compare the tables Payload and Cargohold build for Payload's test configs
+  schema [config...]   compare the tables Payload and Cargohold build for Payload's test configs,
+                       PAYLOAD_DATABASE names another entry of test/dbAdapters.ts
   tests [suite...]     run Payload's suites with Payload working on Cargohold's storage
 
 STORAGE_CHECK_TEST   only run the tests whose name matches
@@ -63,7 +64,7 @@ const vitest = async (files: string[], name: string, environment: Record<string,
         NODE_NO_WARNINGS: '1',
         NODE_OPTIONS:
           '--no-deprecation --no-experimental-strip-types --max-old-space-size=8192',
-        PAYLOAD_DATABASE: 'postgres',
+        PAYLOAD_DATABASE: process.env.PAYLOAD_DATABASE ?? 'postgres',
         ...environment,
       },
       stderr: Bun.file(log),

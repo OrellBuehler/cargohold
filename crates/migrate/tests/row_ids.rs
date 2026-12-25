@@ -122,7 +122,10 @@ async fn updates_a_version_3_database_with_drizzle_kit() {
     let Some(setup) = case["setup"].as_str() else {
         return;
     };
+    let schemas = case["after"]["schemas"].as_object().unwrap();
+    let schema = schemas.keys().next().map_or("public", String::as_str);
     let url = env::var("DATABASE_URL").unwrap();
+    let url = format!("{url}?options=-csearch_path%3D{schema}%2Cextensions");
     let (config, db) = sanitize(Config::new("secret", postgres(url)))
         .await
         .unwrap();
@@ -148,7 +151,7 @@ async fn updates_a_version_3_database_with_drizzle_kit() {
     assert_eq!(before, after);
 
     let plan = async |to: &str| {
-        let live = read(db.as_ref(), &ctx, "public").await.unwrap();
+        let live = read(db.as_ref(), &ctx, schema).await.unwrap();
         let plan = Plan::new(db.as_ref(), &ctx, live, snapshot(to), Some(&AllNew)).await;
         plan.unwrap().statements
     };
@@ -157,7 +160,7 @@ async fn updates_a_version_3_database_with_drizzle_kit() {
     let mut converted = snapshot("snapshot");
     converted
         .tables
-        .shift_remove("public.reserved_field_names_rels");
+        .shift_remove(&format!("{schema}.reserved_field_names_rels"));
     let rest = changes(
         &converted,
         &snapshot("after"),

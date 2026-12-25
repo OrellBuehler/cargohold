@@ -11,9 +11,9 @@ use cargohold::{
     Cms, Collection, Config, Postgres, Req, Result, Start,
     db::{CreateMigration, CreatedMigration, Migrate, Migration, Prompt, PushSchema},
     json, migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
-    number, postgres, relationship, sanitize, start_with, text,
+    number, relationship, sanitize, start_with, text,
 };
-use cms::{database, directory, nothing, push, rows, run};
+use cms::{database, directory, nothing, postgres, push, rows, run, table};
 
 #[path = "common/cms.rs"]
 mod cms;
@@ -65,7 +65,7 @@ async fn columns(cms: &Cms) -> Vec<String> {
     let columns = rows(
         cms,
         "select column_name as name from information_schema.columns
-         where table_name = 'posts' order by ordinal_position",
+         where table_name = 'posts' and table_schema = current_schema() order by ordinal_position",
     );
     let columns = columns.await.into_iter();
     columns
@@ -73,7 +73,6 @@ async fn columns(cms: &Cms) -> Vec<String> {
         .collect()
 }
 
-#[tokio::test]
 async fn development_changes_existing_tables() {
     let url = database("development").await;
     let cms = develop(&url, posts(), None).await.unwrap();
@@ -112,7 +111,6 @@ async fn development_changes_existing_tables() {
     assert!(!columns(&cms).await.contains(&"teaser".into()));
 }
 
-#[tokio::test]
 async fn development_asks_before_it_renames() {
     let url = database("rename").await;
     let cms = develop(&url, posts().field(text("teaser")), None)
@@ -177,7 +175,6 @@ async fn command(url: &str, posts: Collection, list: Vec<Migration>) -> Cms {
     start_with(config(db, posts), Start::Command).await.unwrap()
 }
 
-#[tokio::test]
 async fn migrations_run_and_roll_back() {
     let url = database("run").await;
     let directory = directory("run");
@@ -186,13 +183,14 @@ async fn migrations_run_and_roll_back() {
     assert_eq!(again, CreatedMigration::default());
     let longer = || posts().field(text("teaser"));
     let second = create(&url, &directory, longer(), "second").await;
+    let posts_table = table("posts");
     assert_eq!(
         sql(&second).0.trim(),
-        r#"ALTER TABLE "posts" ADD COLUMN "teaser" varchar;"#
+        format!(r#"ALTER TABLE {posts_table} ADD COLUMN "teaser" varchar;"#)
     );
     assert_eq!(
         sql(&second).1.trim(),
-        r#"ALTER TABLE "posts" DROP COLUMN "teaser";"#
+        format!(r#"ALTER TABLE {posts_table} DROP COLUMN "teaser";"#)
     );
     let index = fs::read_to_string(directory.join("mod.rs")).unwrap();
     assert_eq!(index.matches("Migration::new(").count(), 2);
@@ -258,7 +256,6 @@ async fn migrations_run_and_roll_back() {
     fs::remove_dir_all(directory).unwrap();
 }
 
-#[tokio::test]
 async fn a_failed_migration_leaves_nothing_behind() {
     let url = database("failed").await;
     let twice = async |req: Req| {
@@ -271,13 +268,12 @@ async fn a_failed_migration_leaves_nothing_behind() {
     assert!(error.to_string().contains("already exists"), "{error}");
     let tables = rows(
         &cms,
-        "select tablename from pg_tables where schemaname = 'public'",
+        "select tablename from pg_tables where schemaname = current_schema()",
     )
     .await;
     assert_eq!(tables.len(), 0);
 }
 
-#[tokio::test]
 async fn migrations_run_when_production_starts() {
     let url = database("production").await;
     let directory = directory("production");
@@ -332,4 +328,33 @@ async fn created_files_are_rust_modules() {
     assert_eq!(result.migrated, ["20251225_120000_first"]);
     assert_eq!(push(&cms).await, Vec::<String>::new());
     fs::remove_dir_all(directory).unwrap();
+}
+
+mod in_each_schema {
+    use super::cms::in_each_schema;
+
+    #[tokio::test]
+    async fn development_changes_existing_tables() {
+        in_each_schema(super::development_changes_existing_tables).await;
+    }
+
+    #[tokio::test]
+    async fn development_asks_before_it_renames() {
+        in_each_schema(super::development_asks_before_it_renames).await;
+    }
+
+    #[tokio::test]
+    async fn migrations_run_and_roll_back() {
+        in_each_schema(super::migrations_run_and_roll_back).await;
+    }
+
+    #[tokio::test]
+    async fn a_failed_migration_leaves_nothing_behind() {
+        in_each_schema(super::a_failed_migration_leaves_nothing_behind).await;
+    }
+
+    #[tokio::test]
+    async fn migrations_run_when_production_starts() {
+        in_each_schema(super::migrations_run_when_production_starts).await;
+    }
 }

@@ -3,8 +3,10 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use cargohold::{
-    Cms, Collection, Config, Create, Document, Find, LocalApi, Value, Where, date, document, json,
-    number, text,
+    Block, Cms, Collection, Config, Create, Document, Find, LocalApi, Localization, Value, Where,
+    array, blocks, date,
+    db::{DbContext, Execute},
+    document, field, group, json, number, relationship, text,
 };
 use cargohold_contracts::Operator;
 use cargohold_db_postgres::{IdColumn, Operand, OperatorHandler, Postgres, Sql, postgres_unaccent};
@@ -17,8 +19,17 @@ fn config(db: Postgres) -> Config {
         .field(text("words").has_many(true))
         .field(number("score"))
         .field(number("scores").has_many(true))
-        .field(date("day"));
-    Config::new("secret", db).collection(items)
+        .field(date("day"))
+        .field(text("translated").localized())
+        .field(group("group").field(text("inner")))
+        .field(array("rows").field(text("inner")))
+        .field(blocks("blocks").block(Block::new("note").field(text("inner"))))
+        .field(relationship("tag", "tags"));
+    let tags = Collection::new("tags").versions(false).field(text("id"));
+    Config::new("secret", db)
+        .localization(Localization::new(["en", "de"].map(Into::into), "en"))
+        .collection(items)
+        .collection(tags)
 }
 
 async fn cms(db: Postgres, items: impl IntoIterator<Item = Document>) -> Cms {
@@ -45,29 +56,72 @@ async fn titles(cms: &Cms, filter: Value) -> Vec<Value> {
 
 #[test]
 fn ignores_accents() {
-    with_database("accents", async |db| {
-        let db = db
-            .id_type(IdColumn::Uuid)
-            .extension("unaccent")
-            .operator_handler(postgres_unaccent());
-        let items = [
-            document! { "title": "Ácido", "words": ["Ñu"], "scores": [12] },
-            document! { "title": "Apple" },
-        ];
-        let cms = cms(db, items).await;
-        for filter in [
-            json!({ "title": { "contains": "acido" } }),
-            json!({ "title": { "like": "ACIDO" } }),
-            json!({ "title": { "not_like": "äpple" } }),
-            json!({ "words": { "contains": "nu" } }),
-            json!({ "scores": { "contains": "2" } }),
-        ] {
-            assert_eq!(titles(&cms, filter.clone()).await, ["Ácido"], "{filter}");
-        }
-        let id = "0b91a0f0-6f0b-4bb8-9d5c-0a5d8b0f8a11";
-        for operator in ["like", "not_like"] {
-            let found = titles(&cms, json!({ "id": { operator: id } })).await;
-            assert_eq!(found.len(), if operator == "like" { 0 } else { 2 });
+    for id in [IdColumn::Uuid, IdColumn::UuidV7] {
+        with_database("accents", async |db| {
+            let db = db
+                .id_type(id)
+                .extension("unaccent")
+                .operator_handler(postgres_unaccent());
+            let items = [
+                document! {
+                    "title": "Ácido fórmico",
+                    "words": ["Ñu"],
+                    "score": 12,
+                    "scores": [12],
+                    "translated": "Größe",
+                    "group": { "inner": "Çelik" },
+                    "rows": [{ "inner": "Élan" }],
+                    "blocks": [{ "blockType": "note", "inner": "Übung" }],
+                },
+                document! { "title": "Apple" },
+            ];
+            let cms = cms(db, items).await;
+            for tag in ["café", "tea"] {
+                let args = Create::new("tags", document! { "id": tag });
+                cms.create(args.override_access(true)).await.unwrap();
+            }
+            for filter in [
+                json!({ "title": { "contains": "acido" } }),
+                json!({ "title": { "like": "FORMICO acido" } }),
+                json!({ "title": { "not_like": "äpple" } }),
+                json!({ "words": { "contains": "nu" } }),
+                json!({ "scores": { "contains": "2" } }),
+                json!({ "score": { "equals": 12 } }),
+                json!({ "translated": { "contains": "grosse" } }),
+                json!({ "group.inner": { "contains": "celik" } }),
+                json!({ "rows.inner": { "like": "elan" } }),
+                json!({ "blocks.inner": { "contains": "ubung" } }),
+            ] {
+                let found = titles(&cms, filter.clone()).await;
+                assert_eq!(found, ["Ácido fórmico"], "{filter}");
+            }
+            for (filter, count) in [
+                (json!({ "title": { "equals": "acido formico" } }), 0),
+                (json!({ "title": { "not_equals": null } }), 2),
+                (json!({ "tag": { "equals": null } }), 2),
+                (json!({ "tag": { "contains": "cafe" } }), 0),
+            ] {
+                assert_eq!(titles(&cms, filter.clone()).await.len(), count, "{filter}");
+            }
+            let tags = Find::new("tags").filter(field("id").like("cafe"));
+            let tags = cms.find(tags.override_access(true)).await.unwrap();
+            assert_eq!(tags.docs[0]["id"], "café");
+            let id = "0b91a0f0-6f0b-4bb8-9d5c-0a5d8b0f8a11";
+            for operator in ["like", "not_like"] {
+                let found = titles(&cms, json!({ "id": { operator: id } })).await;
+                assert_eq!(found.len(), if operator == "like" { 0 } else { 2 });
+            }
+        });
+    }
+}
+
+#[test]
+fn accents_count_without_a_handler() {
+    with_database("no_handler", async |db| {
+        let cms = cms(db, [document! { "title": "Ácido" }]).await;
+        for (word, count) in [("acido", 0), ("ácido", 1)] {
+            let found = titles(&cms, json!({ "title": { "contains": word } })).await;
+            assert_eq!(found.len(), count, "{word}");
         }
     });
 }
@@ -75,10 +129,15 @@ fn ignores_accents() {
 #[test]
 fn names_the_missing_extension() {
     with_database("missing_extension", async |db| {
-        let error = start_app(config(db.operator_handler(postgres_unaccent()))).await;
-        let message = error.err().unwrap().to_string();
+        let setup = start_app(config(db.clone())).await.unwrap();
+        let config = || config(db.clone().operator_handler(postgres_unaccent()));
+        let message = start_app(config()).await.err().unwrap().to_string();
         assert!(message.contains("\"postgres-unaccent\""), "{message}");
         assert!(message.contains("\"unaccent\""), "{message}");
+        let install = Execute::new("create extension unaccent");
+        let ctx = DbContext::default();
+        setup.db.execute(&ctx, install).await.unwrap();
+        assert!(start_app(config()).await.is_ok());
     });
 }
 
