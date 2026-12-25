@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    AllowedUrl, Cms, Collection, Config, Function, Plugin, Result, SkipSafeFetch, Toggle,
-    UploadHandlerArgs, Value, document,
+    AllowedUrl, Cms, Collection, Config, Function, Plugin, Result, SkipSafeFetch, StorageAdapter,
+    Toggle, UploadHandlerArgs, Value, document,
 };
 use indexmap::IndexMap;
 
@@ -102,6 +102,16 @@ impl CloudStorage {
             });
         }
         Ok(config)
+    }
+}
+
+impl StorageAdapter for CloudStorage {
+    fn name(&self) -> &str {
+        "cloud-storage"
+    }
+
+    fn init(&self, config: Config) -> Result<Config> {
+        self.apply(config)
     }
 }
 

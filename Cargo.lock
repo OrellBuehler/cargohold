@@ -525,6 +525,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "image",
  "indexmap",
  "miniz_oxide 0.8.9",
  "percent-encoding",

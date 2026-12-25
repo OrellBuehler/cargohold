@@ -44,5 +44,6 @@ webpki-roots.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true
+image.workspace = true
 tokio-postgres.workspace = true
 tokio = { workspace = true, features = ["macros"] }

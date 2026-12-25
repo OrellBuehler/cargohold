@@ -19,7 +19,7 @@ use crate::{
     run::{Transformed, VariantResult},
     serve::with_filename,
     signed::uuid,
-    stored::{file_url, is_built_on_request},
+    stored::{file_url, is_built_on_request, is_managed},
     svg::inspect,
     variants::{hook_owners, owners},
 };
@@ -295,14 +295,14 @@ impl Output<'_> {
         let prefix = self.prefix.clone();
         let Storage {
             can_store_original,
-            is_managed,
+            is_managed: has_file_store,
             stages_files,
             ..
         } = self.storage;
         let provider_original = self.storage.provider_original.take();
         let own_id = self.planner.document_id.clone();
         let own_id = own_id
-            .filter(|_| is_managed)
+            .filter(|_| has_file_store)
             .and_then(|id| Id::from_value(&id));
         let names = Names {
             collection,
@@ -390,11 +390,12 @@ impl Output<'_> {
         };
         data.insert("filename".into(), filename.as_str().into());
         let has_generated = bytes.is_some() || variants.iter().any(|one| one.file.is_some());
-        let object_key =
-            match is_managed && (stages_files || provider_original.is_some() && has_generated) {
-                true => Some(uuid()?),
-                false => None,
-            };
+        let object_key = match has_file_store
+            && (stages_files || provider_original.is_some() && has_generated)
+        {
+            true => Some(uuid()?),
+            false => None,
+        };
         let provider_main = provider_original.as_ref().filter(|_| bytes.is_none());
         match (reused, provider_main) {
             (Some(original), _) => {
@@ -515,6 +516,13 @@ impl Output<'_> {
         if let Some(original) = &original {
             self.add_variants_at_request(&names, original, &owners_run, &mut data)
                 .await?;
+        } else if is_managed(self.current) {
+            let identity = ["_objectKey", "prefix", "url"];
+            let details = ["filename", "filesize", "height", "mimeType", "width"];
+            let names = identity.into_iter().chain(details);
+            let none: Document = names.map(|name| (name.into(), Value::Null)).collect();
+            data.insert("original".into(), none.into());
+            data.insert("_objectKey".into(), Value::Null);
         }
         Ok(Built {
             data,

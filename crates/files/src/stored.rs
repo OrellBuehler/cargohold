@@ -136,9 +136,8 @@ pub async fn stored_doc(
 }
 
 pub fn before_read() -> Hook<ReadHookArgs> {
-    Function::new(|args: ReadHookArgs| {
-        let api = &args.req.cms.config.routes.api;
-        with_original(api, &args.collection, args.doc)
+    Function::new(|args: ReadHookArgs| async move {
+        stored_doc(&args.req, &args.collection, args.doc).await
     })
 }
 
