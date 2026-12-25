@@ -147,7 +147,8 @@ fn closes_connections_that_have_nothing_to_do() {
             .unwrap();
         posts(&cms).await;
         let count = async || {
-            let count = "select count(*) from pg_stat_activity where datname = $1";
+            let count = "select count(*) from pg_stat_activity
+                where datname = $1 and backend_type = 'client backend'";
             let name = url.rsplit_once('/').unwrap().1;
             let row = client.query_one(count, &[&name]).await.unwrap();
             row.get::<_, i64>(0)
