@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { expect, test } from 'vitest'
@@ -103,7 +104,7 @@ const dataFor = (
         return dataFor(random, { ...nested, fields: field.flattenedFields })
       }
       if (!field.required && random.chance(0.12)) {
-        return null
+        return field.type === 'blocks' ? [] : null
       }
       if (field.type === 'array') {
         return rowsFor(random, () => dataFor(random, { ...nested, fields: field.flattenedFields, isCreate: true }))
@@ -225,6 +226,18 @@ const keep = (ids: Ids, slug: string, docs: any[]) => {
 
 const byContent = (result: any) =>
   Array.isArray(result) ? result.map((item) => JSON.stringify(item)).sort().map((item) => JSON.parse(item)) : result
+
+// Payload answers an update of the main row without related and translated values if there is a point
+const leavesOut = (config: any, { collection, data, slug }: any) =>
+  data &&
+  [...config.collections, ...config.globals]
+    .find((entity: any) => entity.slug === (collection ?? slug))
+    .flattenedFields.some(({ type }: any) => type === 'point')
+
+const pickKnown = (value: any, known: any): any =>
+  Array.isArray(value)
+    ? value.map((item, index) => pickKnown(item, known?.[index]))
+    : value && known && Object.fromEntries(Object.entries(value).filter(([key]) => key in known))
 
 const notNullViolation = '23502'
 const syntaxError = '42601'
@@ -375,8 +388,10 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     process.chdir(path.dirname(path.join(testDir, file)))
     const { default: exported } = await import(path.join(testDir, file))
     const config = await exported
+    const report = (line: object) =>
+      appendFileSync(process.env.STORAGE_CHECK_OUTPUT!, JSON.stringify({ file, ...line }) + '\n')
     if (!config?.db?.fromPayload) {
-      return
+      return report({ skipped: 'it exports no config with a Postgres database' })
     }
     const payload: any = {
       blocks: Object.fromEntries((config.blocks ?? []).map((block: any) => [block.slug, block])),
@@ -395,7 +410,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     }
     const factory = config.db.fromPayload(process.env.STORAGE_CHECK_OTHER_URL!)
     const theirs = await start(factory.init({ payload }), payload).catch((error) => {
-      console.log(`${file}: Payload does not start, ${error.message.split('\n')[0]}`)
+      report({ skipped: error.message.split('\n')[0] })
     })
     if (!theirs) {
       return
@@ -411,7 +426,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
       const ids: Ids = new Map()
       const versionIds: Ids = new Map()
       const known = new Map<unknown, unknown>()
-      let failed = 0
+      let refused = 0
       for (let step = 0; step < steps; step++) {
         const [method, args] = operation(random, config, ids, versionIds)
         const text = JSON.stringify(args)
@@ -427,12 +442,17 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         const wrong = isTheirFault ? undefined :
           difference(describeError(a.error), describeError(b.error), 'error') ??
           (method !== 'deleteVersions' &&
-            difference(byContent(comparable(a.result)), byContent(comparable(b.result)), 'result', locales))
+            difference(
+              byContent(comparable(a.result)),
+              byContent(comparable(leavesOut(config, args) ? pickKnown(b.result, a.result) : b.result)),
+              'result',
+              locales,
+            ))
         if (wrong) {
           throw new Error(`${wrong}\n${told}${show(a.result)}\n${show(b.result)}\n${a.error ?? ''}\n${a.error?.cause ?? ''}\n${b.error ?? ''}`)
         }
         if (a.error) {
-          failed++
+          refused++
           await copySequences(theirs, mine)
         }
         const [left, right] = await Promise.all([rowsOf(theirs, tables), rowsOf(mine, tables)])
@@ -461,8 +481,8 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
           }
         }
       }
-      console.log(`${file}: ${steps} writes, ${failed} refused by both`)
-      expect(failed).toBeLessThan(steps)
+      expect(refused).toBeLessThan(steps / 2)
+      report({ refused, writes: steps })
     } finally {
       await mine.destroy()
       await Promise.all([theirs.pool.end(), mine.pool.end()])

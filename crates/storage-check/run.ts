@@ -120,6 +120,8 @@ const compareWrites = async () => {
   await prepare()
   const configs = await findConfigs()
   const jobs = Math.min(3, configs.length)
+  const output = path.join(outputDir, 'writes.jsonl')
+  await rm(output, { force: true })
   const results = await Promise.all(
     Array.from({ length: jobs }, async (_, job) => {
       const [own, other] = await Promise.all(
@@ -132,6 +134,7 @@ const compareWrites = async () => {
         PAYLOAD_FORCE_DRIZZLE_PUSH: 'true',
         STORAGE_CHECK_CONFIGS: configs.filter((_, index) => index % jobs === job).join(','),
         STORAGE_CHECK_OTHER_URL: other!.POSTGRES_URL!,
+        STORAGE_CHECK_OUTPUT: output,
         STORAGE_CHECK_PROGRAM: program,
       })
     }),
@@ -141,14 +144,19 @@ const compareWrites = async () => {
   for (const { error, file, id } of failed) {
     console.log(`differs  ${id?.split(' > ')[1] ?? file}\n${error}\n`)
   }
-  const tests = lines.filter(({ type }) => type === 'test')
-  const refused = await Promise.all(
-    results.map((_, job) => readFile(path.join(outputDir, `writes-${job}.log`), 'utf8')),
-  )
-  for (const [line] of refused.join('\n').matchAll(/^.*: Payload does not start.*$/gm)) {
-    console.log(line)
+  const reports = (await readFile(output, 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+  for (const { file, skipped } of reports.filter(({ skipped }) => skipped)) {
+    console.log(`skipped  ${file}: ${skipped}`)
   }
-  console.log(`${tests.length - failed.length} of ${tests.length} configs store the same`)
+  const same = reports.filter(({ writes }) => writes)
+  const sum = (key: string) => same.reduce((total, report) => total + report[key], 0)
+  console.log(
+    `${same.length} of ${lines.filter(({ type }) => type === 'test').length} configs store the same, ` +
+      `${sum('writes')} writes, ${sum('refused')} of them refused by both`,
+  )
   process.exit(failed.length ? 1 : 0)
 }
 

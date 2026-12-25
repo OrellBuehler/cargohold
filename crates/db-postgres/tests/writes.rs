@@ -130,7 +130,7 @@ fn leaves_a_job_that_another_server_finished_in_the_meantime() {
             ..DbContext::default()
         };
         let mut finish = UpdateJobs::new(document! { "completedAt": "2026-01-01T00:00:00.000Z" });
-        finish.filter = field("id").equals(job).into();
+        finish.filter = field("id").equals(job);
         cms.db.update_jobs(&inner, finish).await.unwrap();
 
         let claim = {
@@ -139,7 +139,7 @@ fn leaves_a_job_that_another_server_finished_in_the_meantime() {
                 let until = "2999-01-01T00:00:00.000Z";
                 let mut args =
                     UpdateJobs::new(document! { "processingToken": "a", "processingUntil": until });
-                args.filter = field("completedAt").exists(false).into();
+                args.filter = field("completedAt").exists(false);
                 db.update_jobs(&DbContext::default(), args).await
             })
         };
@@ -197,5 +197,25 @@ fn stores_blocks_as_json() {
             .execute(&DbContext::default(), Execute::new(tables))
             .await;
         assert!(tables.unwrap().is_empty());
+    });
+}
+
+#[test]
+fn reads_a_shared_block_in_translated_rows() {
+    with_database("shared_block", async |db| {
+        let note = Block::new("note").field(text("text").localized());
+        let pages = Collection::new("pages")
+            .versions(false)
+            .field(blocks("layout").block("note"))
+            .field(blocks("translated").block("note").localized());
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .block(note)
+            .collection(pages);
+        let cms = start_app(config).await.unwrap();
+        let translated = json!({ "en": [{ "id": "1", "blockType": "note", "text": "one" }] });
+        create(&cms, "pages", document! { "translated": translated }).await;
+        let page = &all(&cms, "pages").await[0];
+        assert_eq!(page["translated"]["en"][0]["text"], "one");
     });
 }
