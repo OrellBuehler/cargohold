@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, Collection, DefaultValue, DefaultValueArgs, Error, FieldAdmin, FilterOptions,
-    FilterOptionsArgs, Result, Value, array, json, relationship, text,
+    Access, Collection, DefaultValue, DefaultValueArgs, DocumentExt, FieldAdmin, FilterOptions,
+    FilterOptionsArgs, Value, array, field, json, relationship, text,
 };
 
 pub fn relationship_fields() -> Collection {
@@ -114,63 +114,37 @@ pub fn relationship_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/Relationship/index.ts:49
-//
-// ({ user }) => user?.id
-fn relation_with_allow_create_to_false_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Relationship/index.ts:49",
-    ))
+fn relation_with_allow_create_to_false_default_value(args: DefaultValueArgs) -> Value {
+    args.req
+        .user
+        .as_ref()
+        .map_or(Value::Null, |user| user.id().into())
 }
 
-// Not ported yet: fields/collections/Relationship/index.ts:58
-//
-// ({ user }) => user?.id
-fn relation_with_allow_edit_to_false_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Relationship/index.ts:58",
-    ))
+fn relation_with_allow_edit_to_false_default_value(args: DefaultValueArgs) -> Value {
+    args.req
+        .user
+        .as_ref()
+        .map_or(Value::Null, |user| user.id().into())
 }
 
-// Not ported yet: fields/collections/Relationship/index.ts:64
-//
-// ({ user }) => user?.id
-fn relation_with_dynamic_default_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Relationship/index.ts:64",
-    ))
+fn relation_with_dynamic_default_default_value(args: DefaultValueArgs) -> Value {
+    args.req
+        .user
+        .as_ref()
+        .map_or(Value::Null, |user| user.id().into())
 }
 
-// Not ported yet: fields/collections/Relationship/index.ts:70
-//
-// ({ user }) =>
-// user
-//   ? {
-//       relationTo: 'users',
-//       value: user.id,
-//     }
-//   : undefined
-fn relation_has_many_with_dynamic_default_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Relationship/index.ts:70",
-    ))
+fn relation_has_many_with_dynamic_default_default_value(args: DefaultValueArgs) -> Value {
+    args.req.user.as_ref().map_or(
+        Value::Null,
+        |user| json!({ "relationTo": "users", "value": user.id() }),
+    )
 }
 
-// Not ported yet: fields/collections/Relationship/index.ts:182
-//
-// ({ relationTo }) => {
-//   if (relationTo === 'text-fields') {
-//     return {
-//       text: {
-//         equals: 'list drawer test',
-//       },
-//     }
-//   } else {
-//     return true
-//   }
-// }
-fn relationship_drawer_with_filter_options_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "fields/collections/Relationship/index.ts:182",
-    ))
+fn relationship_drawer_with_filter_options_filter_options(args: FilterOptionsArgs) -> Access {
+    match args.relation_to.as_deref() {
+        Some("text-fields") => field("text").equals("list drawer test").into(),
+        _ => Access::Allow,
+    }
 }

@@ -1,6 +1,6 @@
 use cargohold::{
-    Block, Collection, CollectionAdmin, Field, FieldAdmin, FieldComponents, Timezone,
-    TimezoneConfig, TimezoneOption, array, blocks, date, document, group, ui,
+    Block, Collection, CollectionAdmin, DisabledIn, Field, FieldAdmin, FieldComponents, Timezone,
+    TimezoneConfig, TimezoneOption, Toggle, array, blocks, date, document, group, ui,
 };
 
 pub fn date_fields() -> Collection {
@@ -198,16 +198,11 @@ fn date_block() -> Block {
     )
 }
 
-// Not ported yet: fields/collections/Date/index.ts:269
-//
-// ({ baseField }) => ({
-//   ...baseField,
-//   admin: {
-//     ...baseField.admin,
-//     disabled: { column: true },
-//     description: 'This timezone field was customized via override',
-//   },
-// })
-fn date_with_timezone_with_disabled_columns_override_field(args: Field) -> Field {
-    args
+fn date_with_timezone_with_disabled_columns_override_field(mut field: Field) -> Field {
+    field.admin.disabled = Toggle::Enabled(DisabledIn {
+        column: Some(true),
+        ..DisabledIn::default()
+    });
+    field.admin.description = Some("This timezone field was customized via override".into());
+    field
 }

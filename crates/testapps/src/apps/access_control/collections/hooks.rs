@@ -1,4 +1,4 @@
-use cargohold::{Collection, Error, FieldHookArgs, FieldHookOutput, Result, text};
+use cargohold::{Collection, FieldHookArgs, Value, text};
 
 pub fn hooks() -> Collection {
     Collection::new("hooks")
@@ -17,16 +17,7 @@ pub fn hooks() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: access-control/collections/hooks/index.ts:27
-//
-// ({ value }) => {
-//   if (!value) {
-//     return 'no value found'
-//   }
-//   return value
-// }
-fn cannot_mutate_not_required_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "access-control/collections/hooks/index.ts:27",
-    ))
+fn cannot_mutate_not_required_before_change(args: FieldHookArgs) -> Value {
+    let value = args.value.filter(|value| !value.is_null() && value != "");
+    value.unwrap_or_else(|| "no value found".into())
 }

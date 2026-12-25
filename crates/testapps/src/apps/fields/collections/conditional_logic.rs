@@ -1,7 +1,9 @@
 use cargohold::{
-    Block, Collection, CollectionAdmin, ConditionArgs, FieldAdmin, FieldComponents, array, blocks,
-    checkbox, group, number, radio, rich_text, row, select, tabs, text, unnamed_tab,
+    Block, Collection, CollectionAdmin, ConditionArgs, Document, FieldAdmin, FieldComponents,
+    FieldOperation, PathSegment, array, blocks, checkbox, group, number, radio, rich_text, row,
+    select, tabs, text, unnamed_tab,
 };
+use cargohold_fields::js::is_truthy;
 
 pub fn conditional_logic() -> Collection {
     Collection::new("conditional-logic")
@@ -152,117 +154,76 @@ pub fn conditional_logic() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:24
-//
-// ({ id }) => !id
-fn field_with_doc_id_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn field_with_doc_id_condition_condition(args: ConditionArgs) -> bool {
+    !is_truthy(args.data.get("id"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:31
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn field_with_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn field_with_condition_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:37
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn row_condition(_: ConditionArgs) -> bool {
-    true
+fn row_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:50
-//
-// (data, siblingData, { operation }) => {
-//   if (operation === 'create') {
-//     return true
-//   }
-//
-//   return false
-// }
-fn field_with_operation_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn field_with_operation_condition_condition(args: ConditionArgs) -> bool {
+    args.operation == FieldOperation::Create
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:66
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn custom_field_with_field_condition(_: ConditionArgs) -> bool {
-    true
+fn custom_field_with_field_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:77
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn custom_field_with_hoc_condition(_: ConditionArgs) -> bool {
-    true
+fn custom_field_with_hoc_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:87
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn custom_client_field_with_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn custom_client_field_with_condition_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:97
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn custom_server_field_with_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn custom_server_field_with_condition_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:104
-//
-// ({ toggleField }) => Boolean(toggleField)
-fn conditional_rich_text_condition(_: ConditionArgs) -> bool {
-    true
+fn conditional_rich_text_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("toggleField"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:111
-//
-// (_data, _siblingData, { user }) => {
-//   return Boolean(user?.canViewConditionalField)
-// }
-fn user_conditional_condition(_: ConditionArgs) -> bool {
-    true
+fn user_conditional_condition(args: ConditionArgs) -> bool {
+    args.user
+        .is_some_and(|user| is_truthy(user.get("canViewConditionalField")))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:130
-//
-// ({ parentGroup }) => Boolean(parentGroup?.enableParentGroupFields)
-fn sibling_field_condition(_: ConditionArgs) -> bool {
-    true
+fn sibling_field_condition(args: ConditionArgs) -> bool {
+    are_group_fields_enabled(&args.data)
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:140
-//
-// (_, { parentGroup }) => Boolean(parentGroup?.enableParentGroupFields)
-fn relies_on_parent_group_condition(_: ConditionArgs) -> bool {
-    true
+fn are_group_fields_enabled(data: &Document) -> bool {
+    is_truthy(
+        data.get("parentGroup")
+            .and_then(|group| group.get("enableParentGroupFields")),
+    )
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:158
-//
-// ({ groupSelection }) => groupSelection === 'group1'
-fn group1_condition(_: ConditionArgs) -> bool {
-    true
+fn relies_on_parent_group_condition(args: ConditionArgs) -> bool {
+    are_group_fields_enabled(&args.sibling_data)
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:171
-//
-// ({ groupSelection }) => groupSelection === 'group2'
-fn group2_condition(_: ConditionArgs) -> bool {
-    true
+fn group1_condition(args: ConditionArgs) -> bool {
+    args.data
+        .get("groupSelection")
+        .is_some_and(|selection| selection == "group1")
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:190
-//
-// (data) => data.enableConditionalFields
-fn text_with_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn group2_condition(args: ConditionArgs) -> bool {
+    args.data
+        .get("groupSelection")
+        .is_some_and(|selection| selection == "group2")
+}
+
+fn text_with_condition_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("enableConditionalFields"))
 }
 
 fn block_with_conditional_field() -> Block {
@@ -273,11 +234,8 @@ fn block_with_conditional_field() -> Block {
         ))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:210
-//
-// (data) => data.enableConditionalFields
-fn block_with_conditional_field_text_with_condition_condition(_: ConditionArgs) -> bool {
-    true
+fn block_with_conditional_field_text_with_condition_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("enableConditionalFields"))
 }
 
 fn block_with_radio_condition() -> Block {
@@ -294,36 +252,35 @@ fn block_with_radio_condition() -> Block {
         )
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:239
-//
-// (_data, siblingData) => siblingData?.radioTrigger === 'show'
-fn conditional_text_field_condition(_: ConditionArgs) -> bool {
-    true
+fn conditional_text_field_condition(args: ConditionArgs) -> bool {
+    args.sibling_data
+        .get("radioTrigger")
+        .is_some_and(|trigger| trigger == "show")
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:253
-//
-// ({ enableTabs }) => Boolean(enableTabs)
-fn tabs_condition(_: ConditionArgs) -> bool {
-    true
+fn tabs_condition(args: ConditionArgs) -> bool {
+    is_truthy(args.data.get("enableTabs"))
 }
 
-// Not ported yet: fields/collections/ConditionalLogic/index.ts:313
-//
-// (data, siblingData, { path }) => {
-//   // Ensure path has enough depth
-//   if (path.length < 5) {
-//     return false
-//   }
-//
-//   const arrayOneIndex = parseInt(String(path[1]), 10)
-//   const arrayTwoIndex = parseInt(String(path[3]), 10)
-//
-//   const arrayOneItem = data.arrayOne?.[arrayOneIndex]
-//   const arrayTwoItem = arrayOneItem?.arrayTwo?.[arrayTwoIndex]
-//
-//   return arrayTwoItem?.selectOptions === 'optionTwo'
-// }
-fn number_field_condition(_: ConditionArgs) -> bool {
-    true
+fn number_field_condition(args: ConditionArgs) -> bool {
+    let [
+        _,
+        PathSegment::Index(one),
+        _,
+        PathSegment::Index(two),
+        _,
+        ..,
+    ] = args.path[..]
+    else {
+        return false;
+    };
+    args.data
+        .get("arrayOne")
+        .and_then(|rows| {
+            rows.get(one)?
+                .get("arrayTwo")?
+                .get(two)?
+                .get("selectOptions")
+        })
+        .is_some_and(|option| option == "optionTwo")
 }

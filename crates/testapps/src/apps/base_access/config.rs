@@ -1,77 +1,34 @@
 use cargohold::{
-    Access, AccessArgs, AdminAccessArgs, BaseAccess, Collection, CollectionAccess, Config, Error,
-    Global, GlobalAccess, Result, TypescriptConfig, field, text,
+    Access, AccessArgs, AdminAccessArgs, BaseAccess, Collection, CollectionAccess, Config, Global,
+    GlobalAccess, Req, TypescriptConfig, field, text,
 };
 
-// Not ported yet: base-access/config.ts:18
-//
-// ({ slug, req }) => {
-//   if (req.headers.get(denyHeader) === 'true' && slug === 'users') {
-//     return false
-//   }
-//
-//   return true
-// }
-fn admin(_: AdminAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("base-access/config.ts:18"))
+fn admin(args: AdminAccessArgs) -> bool {
+    !(is_denied(&args.req) && args.slug == "users")
 }
 
-// Not ported yet: base-access/config.ts:25
-//
-// ({ slug, req }) => {
-//   if (req.headers.get(denyHeader) === 'true' && (slug === postsSlug || slug === 'users')) {
-//     return false
-//   }
-//
-//   return true
-// }
-fn create(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("base-access/config.ts:25"))
+fn create(args: AccessArgs) -> bool {
+    !(is_denied(&args.req) && ["base-access-posts", "users"].contains(&&*args.slug))
 }
 
-// Not ported yet: base-access/config.ts:32
-//
-// ({ slug, req }) => {
-//   const tenant = req.headers.get(tenantHeader)
-//
-//   if (slug === postsSlug && tenant) {
-//     return {
-//       tenant: {
-//         equals: tenant,
-//       },
-//     }
-//   }
-//
-//   return true
-// }
-fn read(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("base-access/config.ts:32"))
+fn read(args: AccessArgs) -> Access {
+    let tenant = args
+        .req
+        .headers
+        .get("x-base-access-tenant")
+        .and_then(|tenant| tenant.to_str().ok());
+    match tenant.filter(|tenant| args.slug == "base-access-posts" && !tenant.is_empty()) {
+        Some(tenant) => field("tenant").equals(tenant).into(),
+        None => Access::Allow,
+    }
 }
 
-// Not ported yet: base-access/config.ts:45
-//
-// ({ slug, req }) => {
-//   if (req.headers.get(denyHeader) === 'true' && slug === postsSlug) {
-//     return false
-//   }
-//
-//   return true
-// }
-fn update(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("base-access/config.ts:45"))
+fn update(args: AccessArgs) -> bool {
+    !(is_denied(&args.req) && args.slug == "base-access-posts")
 }
 
-// Not ported yet: base-access/config.ts:54
-//
-// ({ slug, req }) => {
-//   if (req.headers.get(denyHeader) === 'true' && slug === settingsSlug) {
-//     return false
-//   }
-//
-//   return true
-// }
-fn update_2(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("base-access/config.ts:54"))
+fn update_2(args: AccessArgs) -> bool {
+    !(is_denied(&args.req) && args.slug == "base-access-settings")
 }
 
 fn base_access_posts() -> Collection {
@@ -110,4 +67,10 @@ pub fn config(config: Config) -> Config {
         .collection(base_access_posts())
         .global(base_access_settings())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+}
+
+fn is_denied(req: &Req) -> bool {
+    req.headers
+        .get("x-deny-base-access")
+        .is_some_and(|value| value == "true")
 }

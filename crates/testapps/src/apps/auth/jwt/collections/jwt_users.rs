@@ -1,6 +1,9 @@
 use cargohold::{
-    Access, AccessArgs, Auth, Collection, Document, Error, ReadHookArgs, Result, relationship, text,
+    Access, AccessArgs, Auth, Collection, Document, DocumentExt, ReadHookArgs, field, relationship,
+    text,
 };
+
+use crate::apps::auth::api_key::collections::api_keys::describe_read;
 
 pub fn jwt_users() -> Collection {
     Collection::new("jwt-users")
@@ -14,30 +17,22 @@ pub fn jwt_users() -> Collection {
         .after_read(jwt_users_after_read)
 }
 
-// Not ported yet: auth/jwt/collections/JWTUsers.ts:8
-//
-// ({ req }) => (req.user ? { id: { equals: req.user.id } } : false)
-fn jwt_users_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("auth/jwt/collections/JWTUsers.ts:8"))
+fn jwt_users_read_access(args: AccessArgs) -> Access {
+    match args.user() {
+        Some(user) => field("id").equals(user["id"].clone()).into(),
+        None => Access::Deny,
+    }
 }
 
-// Not ported yet: auth/jwt/collections/JWTUsers.ts:30
-//
-// ({ doc, req }) => ({
-//   ...doc,
-//   ...(req.headers.get('x-auth-transform-jwt') === 'true' && doc.restrictedField
-//     ? { restrictedField: 'transformed value' }
-//     : {}),
-//   authReadHookFallbackLocale: req.fallbackLocale,
-//   authReadHookLocale: req.locale,
-//   authReadHookRan: doc.restrictedField === 'restricted value',
-//   authReadHookRelationshipValue:
-//     doc.restrictedRelationship && typeof doc.restrictedRelationship === 'object'
-//       ? doc.restrictedRelationship.publicField
-//       : undefined,
-// })
-fn jwt_users_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "auth/jwt/collections/JWTUsers.ts:30",
-    ))
+fn jwt_users_after_read(args: ReadHookArgs) -> Document {
+    let mut doc = args.doc;
+    describe_read(&mut doc, &args.req);
+    let has_value = doc
+        .text("restrictedField")
+        .is_some_and(|value| !value.is_empty());
+    let transform = args.req.headers.get("x-auth-transform-jwt");
+    if transform.is_some_and(|transform| transform == "true") && has_value {
+        doc.insert("restrictedField".into(), "transformed value".into());
+    }
+    doc
 }

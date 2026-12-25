@@ -24,7 +24,7 @@ pub(crate) async fn duplicate_source(
     is_draft: bool,
     override_access: bool,
 ) -> Result<Source> {
-    if collection.disable_duplicate {
+    if collection.disable_duplicate == Some(true) {
         let message = format!(
             "The collection with slug {} cannot be duplicated.",
             collection.slug
