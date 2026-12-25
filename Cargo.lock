@@ -340,9 +340,11 @@ dependencies = [
 name = "cargohold"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "bytes",
  "cargohold-app",
  "cargohold-auth",
+ "cargohold-cli",
  "cargohold-contracts",
  "cargohold-db-postgres",
  "cargohold-files",
@@ -359,6 +361,9 @@ dependencies = [
  "cargohold-translations",
  "cargohold-versions",
  "http",
+ "indexmap",
+ "serde",
+ "serde_json",
  "tokio",
  "tokio-postgres",
 ]
@@ -376,7 +381,9 @@ dependencies = [
  "cargohold-versions",
  "getrandom 0.4.4",
  "http",
+ "indexmap",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
@@ -410,6 +417,17 @@ dependencies = [
 [[package]]
 name = "cargohold-cli"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold-app",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-local-api",
+ "getrandom 0.4.4",
+ "indexmap",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "cargohold-contracts"
@@ -469,10 +487,12 @@ dependencies = [
  "async-trait",
  "cargohold",
  "cargohold-contracts",
+ "http",
  "regress",
  "serde",
  "serde_json",
  "tokio",
+ "url",
 ]
 
 [[package]]

@@ -5,6 +5,7 @@ mod fields;
 mod hierarchy;
 mod hooks;
 mod inflect;
+mod input;
 mod instructions;
 mod joins;
 mod labels;
@@ -15,6 +16,7 @@ mod presets;
 mod settings;
 mod system;
 mod timezones;
+mod types;
 mod uploads;
 mod widgets;
 
@@ -37,9 +39,11 @@ pub use crate::{
     base_fields::object_id,
     hierarchy::{folder_field, tag_field},
     inflect::{is_plural, plural, singular},
+    input::{check_input, input_schema},
     labels::{format_labels, to_words},
     system::kv_collection,
     timezones::default_timezones,
+    types::{config_schema, entity_schema, generate_rust_types, generate_types},
 };
 
 pub(crate) fn invalid(message: impl Into<String>) -> Error {

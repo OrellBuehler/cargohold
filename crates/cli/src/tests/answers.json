@@ -1,0 +1,1759 @@
+[
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug=posts",
+      "--trash"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "trash": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "--no-json",
+      "countDocuments",
+      "--json",
+      "--slug",
+      "posts"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--override-access",
+      "false"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "overrideAccess": false
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--override-access=true"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--override-access",
+      "yes"
+    ],
+    "answer": {
+      "error": {
+        "code": "COMMAND_FAILED",
+        "message": "Expected true or false."
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- slug: Invalid input: expected string, received undefined",
+        "issues": [
+          {
+            "message": "Invalid input: expected string, received undefined",
+            "path": "slug"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.optionMissingArgument",
+        "message": "error: option '--slug <slug>' argument missing"
+      },
+      "success": false
+    },
+    "message": "error: option '--slug <slug>' argument missing"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      ""
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- slug: Too small: expected string to have >=1 characters",
+        "issues": [
+          {
+            "message": "Too small: expected string to have >=1 characters",
+            "path": "slug"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "posts"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.excessArguments",
+        "message": "error: too many arguments for 'countDocuments'. Expected 0 arguments but got 1: posts."
+      },
+      "success": false
+    },
+    "message": "error: too many arguments for 'countDocuments'. Expected 0 arguments but got 1: posts."
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "more",
+      "things"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.excessArguments",
+        "message": "error: too many arguments for 'countDocuments'. Expected 0 arguments but got 2: more, things."
+      },
+      "success": false
+    },
+    "message": "error: too many arguments for 'countDocuments'. Expected 0 arguments but got 2: more, things."
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--unknown"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--unknown'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--unknown'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--unknown",
+      "value",
+      "-x"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--unknown'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--unknown'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--lokale",
+      "de"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--lokale'\n(Did you mean --locale?)"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--lokale'\n(Did you mean --locale?)"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--jsn"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--jsn'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--jsn'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "-s"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '-s'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '-s'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "-5"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.excessArguments",
+        "message": "error: too many arguments for 'countDocuments'. Expected 0 arguments but got 1: -5."
+      },
+      "success": false
+    },
+    "message": "error: too many arguments for 'countDocuments'. Expected 0 arguments but got 1: -5."
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--help"
+    ],
+    "answer": {
+      "command": "help",
+      "result": {
+        "command": "countDocuments"
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--where",
+      "{\"title\":{\"equals\":1}}"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "where": {
+          "title": {
+            "equals": 1
+          }
+        },
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--where",
+      "{\"title\":{\"equal\":1}}"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- where.title: Unrecognized key: \"equal\"",
+        "issues": [
+          {
+            "message": "Unrecognized key: \"equal\"",
+            "path": "where.title"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--where",
+      "{\"and\":[{\"title\":{\"in\":[1]}},{\"or\":1}]}"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- where.and.1.or: Invalid input: expected array, received number",
+        "issues": [
+          {
+            "message": "Invalid input: expected array, received number",
+            "path": "where.and.1.or"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--slug",
+      "posts",
+      "--where",
+      "[1]"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- where: Invalid input: expected object, received array",
+        "issues": [
+          {
+            "message": "Invalid input: expected object, received array",
+            "path": "where"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--input",
+      "{\"slug\":\"posts\",\"trash\":true}"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "posts",
+        "trash": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--input",
+      "{\"slug\":\"posts\",\"trash\":true}",
+      "--slug",
+      "pages"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "result": {
+        "slug": "pages",
+        "trash": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--input",
+      "{\"slug\":\"posts\",\"collection\":\"posts\",\"other\":1}"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- Unrecognized keys: \"collection\", \"other\"",
+        "issues": [
+          {
+            "message": "Unrecognized keys: \"collection\", \"other\"",
+            "path": ""
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--input",
+      "{\"slug\":5,\"trash\":\"yes\"}"
+    ],
+    "answer": {
+      "command": "countDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- slug: Invalid input: expected string, received number\n- trash: Invalid input: expected boolean, received string",
+        "issues": [
+          {
+            "message": "Invalid input: expected string, received number",
+            "path": "slug"
+          },
+          {
+            "message": "Invalid input: expected boolean, received string",
+            "path": "trash"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocuments",
+      "--input",
+      "[1]"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.error",
+        "message": "error: --input must contain a JSON object"
+      },
+      "success": false
+    },
+    "message": "error: --input must contain a JSON object"
+  },
+  {
+    "arguments": [
+      "--json",
+      "countDocument",
+      "--slug",
+      "posts"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownCommand",
+        "message": "error: unknown command 'countDocument'\n(Did you mean countDocuments?)"
+      },
+      "success": false
+    },
+    "message": "error: unknown command 'countDocument'\n(Did you mean countDocuments?)"
+  },
+  {
+    "arguments": [
+      "--json",
+      "cuontDocuments"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownCommand",
+        "message": "error: unknown command 'cuontDocuments'\n(Did you mean countDocuments?)"
+      },
+      "success": false
+    },
+    "message": "error: unknown command 'cuontDocuments'\n(Did you mean countDocuments?)"
+  },
+  {
+    "arguments": [
+      "--json",
+      "migrate:rest"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownCommand",
+        "message": "error: unknown command 'migrate:rest'\n(Did you mean migrate:reset?)"
+      },
+      "success": false
+    },
+    "message": "error: unknown command 'migrate:rest'\n(Did you mean migrate:reset?)"
+  },
+  {
+    "arguments": [
+      "--json",
+      "nothing-like-it"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownCommand",
+        "message": "error: unknown command 'nothing-like-it'"
+      },
+      "success": false
+    },
+    "message": "error: unknown command 'nothing-like-it'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "--unknown"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--unknown'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--unknown'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "--jso"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--jso'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--jso'"
+  },
+  {
+    "arguments": [
+      "--json",
+      "--json"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.help",
+        "message": "(outputHelp)"
+      },
+      "success": false
+    },
+    "message": "Usage: payload [options] [command]\n\nManage and operate a local Payload project.\n\nOptions:\n  --cron <expression>                       Run the command on a cron schedule.\n  --no-json                                 Use human-readable output even when PAYLOAD_CLI_JSON is set.\n  -h, --help                                display help for command\n\nData commands\n  countDocuments [options]                  Count documents in a local collection.\n  countGlobalVersions [options]             Count versions of a local global.\n  countVersions [options]                   Count document versions in a local collection.\n  createDocuments [options]                 Create one or more documents in a local collection.\n  deleteDocuments [options]                 Delete documents from a local collection by ID or where query.\n  duplicateDocument [options]               Duplicate a document in a local collection.\n  findDistinct [options]                    Find distinct field values in a local collection.\n  findDocuments [options]                   Find documents in a local collection, or find one document by ID.\n  findGlobal [options]                      Find a local global.\n  findGlobalVersionByID [options]           Find one version of a local global by ID.\n  findGlobalVersions [options]              Find versions of a local global.\n  findVersionByID [options]                 Find one document version in a local collection by ID.\n  findVersions [options]                    Find document versions in a local collection.\n  getCollectionSchema [options]             Print the writable JSON schema and LLM instructions for a local collection.\n  getConfigInfo [options]                   Print local collection and global slugs.\n  getGlobalSchema [options]                 Print the writable JSON schema and LLM instructions for a local global.\n  restoreGlobalVersion [options]            Restore one version of a local global.\n  restoreVersion [options]                  Restore one document version in a local collection.\n  updateDocument [options]                  Update documents in a local collection by ID or where query.\n  updateGlobal [options]                    Update a local global.\n\nCore commands\n  generate:types [options]                  Generate TypeScript types from the Payload config.\n  help [options] [command]                  Display help for Payload commands.\n  info [options]                            Print environment and dependency information.\n  jobs:handle-schedules [options]           Queue due scheduled jobs.\n  jobs:run [options]                        Run queued jobs.\n\nMigration commands\n  migrate [options]                         Run pending migrations.\n  migrate:create [options] [migrationName]  Create a migration.\n  migrate:down [options]                    Roll back the latest migration batch.\n  migrate:fresh [options]                   Run all migrations from a clean database.\n  migrate:refresh [options]                 Roll back and re-run the latest migration batch.\n  migrate:reset [options]                   Roll back all migrations.\n  migrate:status [options]                  Show migration status."
+  },
+  {
+    "arguments": [
+      "--json",
+      "--cron"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.optionMissingArgument",
+        "message": "error: option '--cron <expression>' argument missing"
+      },
+      "success": false
+    },
+    "message": "error: option '--cron <expression>' argument missing"
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--depth",
+      "2",
+      "--limit",
+      "0x10",
+      "--page",
+      "1"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 2,
+        "limit": 16,
+        "page": 1,
+        "pagination": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--depth",
+      "11"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- depth: Too big: expected number to be <=10",
+        "issues": [
+          {
+            "message": "Too big: expected number to be <=10",
+            "path": "depth"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--depth",
+      "1.5"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- depth: Invalid input: expected int, received number",
+        "issues": [
+          {
+            "message": "Invalid input: expected int, received number",
+            "path": "depth"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--depth",
+      "many"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- depth: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "message": "Invalid input: expected number, received NaN",
+            "path": "depth"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--depth",
+      "-1"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- depth: Too small: expected number to be >=0",
+        "issues": [
+          {
+            "message": "Too small: expected number to be >=0",
+            "path": "depth"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--limit",
+      "0"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- limit: Too small: expected number to be >=1",
+        "issues": [
+          {
+            "message": "Too small: expected number to be >=1",
+            "path": "limit"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--no-pagination",
+      "--draft"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "draft": true,
+        "limit": 10,
+        "page": 1,
+        "pagination": false,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--sort",
+      "title",
+      "--sort",
+      "-createdAt",
+      "--sort",
+      "id"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "sort": [
+          "title",
+          "-createdAt",
+          "id"
+        ],
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--sort",
+      "title"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "sort": "title",
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--id",
+      "5",
+      "--fallback-locale",
+      "false"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "id": "5",
+        "slug": "posts",
+        "depth": 0,
+        "fallbackLocale": false,
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--id",
+      "5",
+      "--fallback-locale",
+      "de"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "id": "5",
+        "slug": "posts",
+        "depth": 0,
+        "fallbackLocale": "de",
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--select",
+      "{\"title\":true,\"group\":{\"a\":true}}"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "select": {
+          "title": true,
+          "group": {
+            "a": true
+          }
+        },
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--select",
+      "{\"title\":true,\"other\":false}"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- select: Invalid input",
+        "issues": [
+          {
+            "message": "Invalid input",
+            "path": "select"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--select",
+      "{\"title\":1}"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- select: Invalid input",
+        "issues": [
+          {
+            "message": "Invalid input",
+            "path": "select"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--joins",
+      "{\"a\":{\"limit\":1,\"sort\":\"b\"},\"c\":false}"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "joins": {
+          "a": {
+            "limit": 1,
+            "sort": "b"
+          },
+          "c": false
+        },
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--joins",
+      "{\"a\":{\"limit\":\"1\"}}"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- joins: Invalid input",
+        "issues": [
+          {
+            "message": "Invalid input",
+            "path": "joins"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDocuments",
+      "--slug",
+      "posts",
+      "--populate",
+      "{\"users\":{\"name\":true}}"
+    ],
+    "answer": {
+      "command": "findDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "limit": 10,
+        "page": 1,
+        "pagination": true,
+        "populate": {
+          "users": {
+            "name": true
+          }
+        },
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDistinct",
+      "--slug",
+      "posts"
+    ],
+    "answer": {
+      "command": "findDistinct",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- field: Invalid input: expected string, received undefined",
+        "issues": [
+          {
+            "message": "Invalid input: expected string, received undefined",
+            "path": "field"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "findDistinct",
+      "--slug",
+      "posts",
+      "--field",
+      "title"
+    ],
+    "answer": {
+      "command": "findDistinct",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "field": "title",
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "deleteDocuments",
+      "--slug",
+      "posts"
+    ],
+    "answer": {
+      "command": "deleteDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- id: Either id or where must be provided.",
+        "issues": [
+          {
+            "message": "Either id or where must be provided.",
+            "path": "id"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "deleteDocuments"
+    ],
+    "answer": {
+      "command": "deleteDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- slug: Invalid input: expected string, received undefined",
+        "issues": [
+          {
+            "message": "Invalid input: expected string, received undefined",
+            "path": "slug"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "deleteDocuments",
+      "--id",
+      "12345678901234567890",
+      "--slug",
+      "posts"
+    ],
+    "answer": {
+      "command": "deleteDocuments",
+      "result": {
+        "id": "12345678901234567890",
+        "slug": "posts",
+        "depth": 0,
+        "overrideLock": false,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "deleteDocuments",
+      "--input",
+      "{\"id\":5,\"slug\":\"posts\"}"
+    ],
+    "answer": {
+      "command": "deleteDocuments",
+      "result": {
+        "id": 5,
+        "slug": "posts",
+        "depth": 0,
+        "overrideLock": false,
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "{\"data\":{\"a\":1}}",
+      "--documents",
+      "[{\"data\":{}},{\"data\":{},\"file\":\"a.png\"}]"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "documents": [
+          {
+            "data": {
+              "a": 1
+            }
+          },
+          {
+            "data": {}
+          },
+          {
+            "data": {},
+            "file": "a.png"
+          }
+        ],
+        "draft": false,
+        "returning": false,
+        "overrideAccess": true,
+        "overwriteExistingFiles": false
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "[]"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- documents: Too small: expected array to have >=1 items",
+        "issues": [
+          {
+            "message": "Too small: expected array to have >=1 items",
+            "path": "documents"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "[{\"data\":1},{\"file\":5},{\"data\":{},\"more\":1}]"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- documents.0.data: Invalid input: expected record, received number\n- documents.1.data: Invalid input: expected record, received undefined\n- documents.1.file: Invalid input\n- documents.2: Unrecognized key: \"more\"",
+        "issues": [
+          {
+            "message": "Invalid input: expected record, received number",
+            "path": "documents.0.data"
+          },
+          {
+            "message": "Invalid input: expected record, received undefined",
+            "path": "documents.1.data"
+          },
+          {
+            "message": "Invalid input",
+            "path": "documents.1.file"
+          },
+          {
+            "message": "Unrecognized key: \"more\"",
+            "path": "documents.2"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "{\"data\":{},\"file\":{\"source\":\"externalURL\",\"url\":\"https://example.com/a.png\"}}"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "documents": [
+          {
+            "data": {},
+            "file": {
+              "source": "externalURL",
+              "url": "https://example.com/a.png"
+            }
+          }
+        ],
+        "draft": false,
+        "returning": false,
+        "overrideAccess": true,
+        "overwriteExistingFiles": false
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "{\"data\":{},\"file\":{\"source\":\"externalURL\",\"url\":\"nothing\"}}"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- documents.0.file.url: Invalid URL",
+        "issues": [
+          {
+            "message": "Invalid URL",
+            "path": "documents.0.file.url"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "{\"data\":{},\"file\":{\"source\":\"other\"}}"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- documents.0.file: Invalid input",
+        "issues": [
+          {
+            "message": "Invalid input",
+            "path": "documents.0.file"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "{\"data\":{}}",
+      "--select",
+      "{\"a\":true}"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- select: select requires returning to be true.",
+        "issues": [
+          {
+            "message": "select requires returning to be true.",
+            "path": "select"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--slug",
+      "posts",
+      "--documents",
+      "{\"data\":{}}",
+      "--select",
+      "{\"a\":true}",
+      "--returning"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "result": {
+        "slug": "posts",
+        "depth": 0,
+        "documents": [
+          {
+            "data": {}
+          }
+        ],
+        "draft": false,
+        "returning": true,
+        "select": {
+          "a": true
+        },
+        "overrideAccess": true,
+        "overwriteExistingFiles": false
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "createDocuments",
+      "--select",
+      "{\"a\":true}"
+    ],
+    "answer": {
+      "command": "createDocuments",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- slug: Invalid input: expected string, received undefined\n- documents: Invalid input: expected array, received undefined",
+        "issues": [
+          {
+            "message": "Invalid input: expected string, received undefined",
+            "path": "slug"
+          },
+          {
+            "message": "Invalid input: expected array, received undefined",
+            "path": "documents"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "updateDocument",
+      "--slug",
+      "posts",
+      "--data",
+      "{}"
+    ],
+    "answer": {
+      "command": "updateDocument",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- id: Either id or where must be provided.",
+        "issues": [
+          {
+            "message": "Either id or where must be provided.",
+            "path": "id"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "updateDocument",
+      "--slug",
+      "posts",
+      "--data",
+      "{}",
+      "--select",
+      "{\"a\":true}"
+    ],
+    "answer": {
+      "command": "updateDocument",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- id: Either id or where must be provided.\n- select: select requires returning to be true.",
+        "issues": [
+          {
+            "message": "Either id or where must be provided.",
+            "path": "id"
+          },
+          {
+            "message": "select requires returning to be true.",
+            "path": "select"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "updateDocument",
+      "--slug",
+      "posts",
+      "--id",
+      "1",
+      "--data",
+      "{\"a\":1}",
+      "--file",
+      "a.png"
+    ],
+    "answer": {
+      "command": "updateDocument",
+      "result": {
+        "id": "1",
+        "slug": "posts",
+        "data": {
+          "a": 1
+        },
+        "depth": 0,
+        "draft": false,
+        "file": "a.png",
+        "overrideLock": false,
+        "returning": false,
+        "overrideAccess": true,
+        "overwriteExistingFiles": false
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "updateDocument",
+      "--slug",
+      "posts",
+      "--id",
+      "1",
+      "--data",
+      "{\"a\":1}",
+      "--file",
+      "{\"name\":\"b\",\"source\":\"externalURL\",\"url\":\"http://localhost/a\"}"
+    ],
+    "answer": {
+      "command": "updateDocument",
+      "result": {
+        "id": "1",
+        "slug": "posts",
+        "data": {
+          "a": 1
+        },
+        "depth": 0,
+        "draft": false,
+        "file": {
+          "name": "b",
+          "source": "externalURL",
+          "url": "http://localhost/a"
+        },
+        "overrideLock": false,
+        "returning": false,
+        "overrideAccess": true,
+        "overwriteExistingFiles": false
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "duplicateDocument",
+      "--slug",
+      "posts",
+      "--id",
+      "1",
+      "--selected-locales",
+      "de,en",
+      "--selected-locales",
+      "fr"
+    ],
+    "answer": {
+      "command": "duplicateDocument",
+      "result": {
+        "id": "1",
+        "slug": "posts",
+        "depth": 0,
+        "draft": false,
+        "selectedLocales": [
+          "de",
+          "en",
+          "fr"
+        ],
+        "overrideAccess": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "getConfigInfo"
+    ],
+    "answer": {
+      "command": "getConfigInfo",
+      "result": {},
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "getConfigInfo",
+      "more"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.excessArguments",
+        "message": "error: too many arguments for 'getConfigInfo'. Expected 0 arguments but got 1: more."
+      },
+      "success": false
+    },
+    "message": "error: too many arguments for 'getConfigInfo'. Expected 0 arguments but got 1: more."
+  },
+  {
+    "arguments": [
+      "--json",
+      "help",
+      "countDocuments",
+      "more"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.excessArguments",
+        "message": "error: too many arguments for 'help'. Expected 1 argument but got 2: countDocuments, more."
+      },
+      "success": false
+    },
+    "message": "error: too many arguments for 'help'. Expected 1 argument but got 2: countDocuments, more."
+  },
+  {
+    "arguments": [
+      "--json",
+      "jobs:run",
+      "--limit",
+      "0"
+    ],
+    "answer": {
+      "command": "jobs:run",
+      "error": {
+        "code": "INVALID_INPUT",
+        "message": "Invalid command input:\n- limit: Too small: expected number to be >0",
+        "issues": [
+          {
+            "message": "Too small: expected number to be >0",
+            "path": "limit"
+          }
+        ]
+      },
+      "success": false
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "jobs:run",
+      "--limit",
+      "2",
+      "--handle-schedules",
+      "--queue",
+      "a"
+    ],
+    "answer": {
+      "command": "jobs:run",
+      "result": {
+        "handleSchedules": true,
+        "limit": 2,
+        "queue": "a"
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "migrate:create",
+      "add-users",
+      "--skip-empty"
+    ],
+    "answer": {
+      "command": "migrate:create",
+      "result": {
+        "migrationName": "add-users",
+        "skipEmpty": true
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "migrate:create",
+      "add-users",
+      "--file",
+      "a.json",
+      "more"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.excessArguments",
+        "message": "error: too many arguments for 'migrate:create'. Expected 1 argument but got 2: add-users, more."
+      },
+      "success": false
+    },
+    "message": "error: too many arguments for 'migrate:create'. Expected 1 argument but got 2: add-users, more."
+  },
+  {
+    "arguments": [
+      "--json",
+      "migrate:create",
+      "--",
+      "--add"
+    ],
+    "answer": {
+      "command": "migrate:create",
+      "result": {
+        "migrationName": "--add"
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "migrate:create",
+      "--force-accept-warning",
+      "add-users"
+    ],
+    "answer": {
+      "command": "migrate:create",
+      "result": {
+        "forceAcceptWarning": true,
+        "migrationName": "add-users"
+      },
+      "success": true
+    }
+  },
+  {
+    "arguments": [
+      "--json",
+      "migrate:create",
+      "--migration-name",
+      "a"
+    ],
+    "answer": {
+      "error": {
+        "code": "commander.unknownOption",
+        "message": "error: unknown option '--migration-name'"
+      },
+      "success": false
+    },
+    "message": "error: unknown option '--migration-name'"
+  }
+]
