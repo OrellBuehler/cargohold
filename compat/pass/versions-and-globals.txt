@@ -1,0 +1,192 @@
+globals/int.spec.ts > globals > REST > should create
+globals/int.spec.ts > globals > REST > should read
+globals/int.spec.ts > globals > REST > should update with localization
+globals/int.spec.ts > globals > local > should create
+globals/int.spec.ts > globals > local > should get globals with defaultValues populated before first creation
+globals/int.spec.ts > globals > local > should read
+globals/int.spec.ts > globals > local > should respect valid access query constraint
+globals/int.spec.ts > globals > local > should return null when user is unauthorised and using findGlobal with disableErrors: true
+globals/int.spec.ts > globals > local > should save empty json objects
+globals/int.spec.ts > globals > local > should update with localization
+hierarchy/automatic-contents.int.spec.ts > Automatic hierarchy contents > should load generated folder contents through the standard joins option
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow a child whose allowed types are a subset of its parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow a folder moved to root to become unrestricted
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow an empty hasMany hierarchy selection
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow an unrestricted child beneath a parent that allows every collection type
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should allow any child scope beneath an unrestricted parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject a child whose allowed types are broader than its parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject a later incompatible value in a hasMany hierarchy selection
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject an unrestricted child beneath a restricted parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject moving a broader folder beneath a narrower parent
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject narrowing an all-types parent that contains an unrestricted child
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject restricting an unrestricted folder that contains a disallowed document type
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should reject widening an existing child beyond its parent scope
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should skip parent scope validation when hierarchy fields are unchanged
+hierarchy/collection-specific.int.spec.ts > Collection-specific hierarchy scope inheritance > should validate newly added values in a hasMany hierarchy selection
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should allow moving to a non-circular parent
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should prevent circular reference with grandchild
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should prevent self-referential parent
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should prevent self-referential parent during validation
+hierarchy/int.spec.ts > Hierarchy > Circular Reference Prevention > should return a parent field error when moving a document under its child
+hierarchy/int.spec.ts > Hierarchy > Custom Field Names > should use custom field names for path fields
+hierarchy/int.spec.ts > Hierarchy > Deep Nesting > should handle deeply nested structures
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths correctly for published and draft versions
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths for collections without versioning
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths for draft-only documents
+hierarchy/int.spec.ts > Hierarchy > Draft Versions > should compute paths when no draft exists
+hierarchy/int.spec.ts > Hierarchy > Initial Tree Data > should fetch children of an expanded parent only once when its ID arrives as string and number
+hierarchy/int.spec.ts > Hierarchy > Localization > should generate localized paths for each locale
+hierarchy/int.spec.ts > Hierarchy > Localization > should handle draft-only documents with localized paths
+hierarchy/int.spec.ts > Hierarchy > Localization > should handle localized drafts with different titles per locale
+hierarchy/int.spec.ts > Hierarchy > Localization > should update localized paths when parent moves
+hierarchy/int.spec.ts > Hierarchy > Localization > should update localized paths when title changes
+hierarchy/int.spec.ts > Hierarchy > Query Patterns > should find direct children by querying parent field
+hierarchy/int.spec.ts > Hierarchy > Query Patterns > should find root documents by querying parent field
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should compute full paths when selecting path fields
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should keep explicitly selected fields in response
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should not expose auto-added fields in response
+hierarchy/int.spec.ts > Hierarchy > Select-based Path Computation > should work with deeply nested hierarchy using select
+hierarchy/int.spec.ts > Hierarchy > Slug Field Configuration > should fall back to slugified title when slug field is empty
+hierarchy/int.spec.ts > Hierarchy > Slug Field Configuration > should use slugField value directly for _h_slugPath
+hierarchy/int.spec.ts > Hierarchy > Slug Field Configuration > should use slugField value for nested documents
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute correct paths for nested documents
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute correct paths for root document
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute updated paths when ancestor title changes
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should compute updated paths when parent changes
+hierarchy/int.spec.ts > Hierarchy > Tree Data Generation > should handle moving to root level
+locked-documents/bulk-delete.int.spec.ts > Locked documents - bulk delete > should skip locked documents but delete the unlocked ones
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should bulk delete documents using its existing transaction
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first read committed read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first repeatable read read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first serializable read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should save a document using an automatically managed transaction with a full pool
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should save a document using its existing transaction
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first read committed read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first repeatable read read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first serializable read
+locked-documents/int.spec.ts > Locked documents > should allow delete of locked document w/ overrideLock flag - collection
+locked-documents/int.spec.ts > Locked documents > should allow take over on locked doc (simulates take over modal from admin ui)
+locked-documents/int.spec.ts > Locked documents > should allow update of locked document w/ overrideLock flag - collection
+locked-documents/int.spec.ts > Locked documents > should allow update of locked document w/ overrideLock flag - global
+locked-documents/int.spec.ts > Locked documents > should delete unlocked document - collection
+locked-documents/int.spec.ts > Locked documents > should not allow delete of locked document - collection
+locked-documents/int.spec.ts > Locked documents > should not allow update of locked document - collection
+locked-documents/int.spec.ts > Locked documents > should update unlocked document - collection
+locked-documents/int.spec.ts > Locked documents > should update unlocked document - global
+trash/int.spec.ts > trash > Access control > should not allow bulk soft-deleting documents when restricted by delete access
+trash/int.spec.ts > trash > Access control > should not allow soft-deleting a document when restricted by delete access
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > bulk operations with differentiated permissions > should NOT allow regular user to bulk permanently delete trashed documents
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > bulk operations with differentiated permissions > should allow admin to bulk permanently delete trashed documents
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > bulk operations with differentiated permissions > should allow regular user to bulk trash documents
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanently deleting documents > should NOT allow regular user to permanently delete a trashed document
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > permanently deleting documents > should allow admin to permanently delete a trashed document
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow admin to trash (soft-delete) a document
+trash/int.spec.ts > trash > Differentiated trash/delete permissions > trashing documents (soft delete) > should allow regular user to trash (soft-delete) a document
+trash/int.spec.ts > trash > LOCAL API > count operation > should return count of only soft-deleted documents when where[deletedAt][exists]=true
+trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of all documents including soft-deleted when trash: true
+trash/int.spec.ts > trash > LOCAL API > count operation > should return total count of non-soft-deleted documents by default (trash: false)
+trash/int.spec.ts > trash > LOCAL API > delete operation > should only perma delete normal docs when trash: false
+trash/int.spec.ts > trash > LOCAL API > delete operation > should perma delete all docs including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > LOCAL API > deleteByID operation > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > LOCAL API > deleteByID operation > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > find > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > LOCAL API > find > should return all docs including soft-deleted docs in find with trash: true
+trash/int.spec.ts > trash > LOCAL API > find > should return only non-soft-deleted docs in find with trash: false
+trash/int.spec.ts > trash > LOCAL API > find > should return only soft-deleted docs in find with trash: true
+trash/int.spec.ts > trash > LOCAL API > findByID operation > should return a soft-deleted document when trash: true
+trash/int.spec.ts > trash > LOCAL API > findByID operation > should throw NotFound error when trying to find a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should include soft-deleted docs when trash: true
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should respect where filters when retrieving distinct values
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should return all unique values for a field (excluding soft-deleted docs by default)
+trash/int.spec.ts > trash > LOCAL API > findDistinct > should return only distinct values from soft-deleted docs when where[deletedAt][exists]=true
+trash/int.spec.ts > trash > LOCAL API > findVersionByID operation > should return a soft-deleted version document when trash: true
+trash/int.spec.ts > trash > LOCAL API > findVersionByID operation > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should find versions where version.deletedAt is null after restore
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > LOCAL API > findVersions operation > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > LOCAL API > restoreVersion operation > should restore a version saved while the document was trashed after the document is restored
+trash/int.spec.ts > trash > LOCAL API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > LOCAL API > should preserve localized field data when bulk trashing draft documents
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should NOT allow restoring trashed drafts with empty required fields as published
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should allow restoring trashed drafts with empty required fields as draft
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should allow trashing a draft with an omitted incomplete rich text field
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should allow trashing documents with empty required fields (draft scenario)
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should validate submitted fields when trashing a document
+trash/int.spec.ts > trash > LOCAL API > trashing documents with validation issues > should validate submitted fields when updating a trashed document
+trash/int.spec.ts > trash > LOCAL API > update operation > should only update soft-deleted documents when trash: true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > LOCAL API > update operation > should update all documents including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > LOCAL API > update operation > should update only normal document when trash: false
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should update a single normal document when trash: false
+trash/int.spec.ts > trash > LOCAL API > updateByID operation > should update a single soft-deleted document when trash: true
+trash/int.spec.ts > trash > REST API > count endpoint > should return count of all docs including soft-deleted when trash=true
+trash/int.spec.ts > trash > REST API > count endpoint > should return count of non-soft-deleted docs by default (trash=false)
+trash/int.spec.ts > trash > REST API > count endpoint > should return count of only soft-deleted docs with trash=true & where[deletedAt][exists]=true
+trash/int.spec.ts > trash > REST API > delete endpoint > should only perma delete normal docs when trash: false
+trash/int.spec.ts > trash > REST API > delete endpoint > should perma delete all docs including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > REST API > deleteByID endpoint > should delete a soft-deleted document when trash: true
+trash/int.spec.ts > trash > REST API > deleteByID endpoint > should throw NotFound error when trying to delete a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > REST API > find endpoint > should find restored documents after setting deletedAt to null
+trash/int.spec.ts > trash > REST API > find endpoint > should return all docs including soft-deleted docs in find with trash=true
+trash/int.spec.ts > trash > REST API > find endpoint > should return only normal docs when trash=false
+trash/int.spec.ts > trash > REST API > find endpoint > should return only soft-deleted docs with trash=true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > REST API > find versions endpoint > should find versions where version.deletedAt is null after restore via REST
+trash/int.spec.ts > trash > REST API > find versions endpoint > should return all versions including soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > REST API > find versions endpoint > should return only non-soft-deleted docs in findVersions with trash: false
+trash/int.spec.ts > trash > REST API > find versions endpoint > should return only soft-deleted docs in findVersions with trash: true
+trash/int.spec.ts > trash > REST API > findByID endpoint > should 404 when trying to get a soft-deleted doc without trash=true
+trash/int.spec.ts > trash > REST API > findByID endpoint > should return a soft-deleted doc by ID with trash=true
+trash/int.spec.ts > trash > REST API > findVersionByID endpoint > should return a soft-deleted version document when trash: true
+trash/int.spec.ts > trash > REST API > findVersionByID endpoint > should throw NotFound error when trying to find a soft-deleted version document w/o trash: true
+trash/int.spec.ts > trash > REST API > restoreVersion operation > should throw error when restoring a version of a trashed document
+trash/int.spec.ts > trash > REST API > update endpoint > should only update soft-deleted documents when trash: true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > REST API > update endpoint > should update all documents including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > REST API > update endpoint > should update only normal document when trash: false
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should restore a soft-deleted document by setting deletedAt to null
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should throw NotFound error when trying to update a soft-deleted document w/o trash: true
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should update a single normal document when trash: false
+trash/int.spec.ts > trash > REST API > updateByID endpoint > should update a single soft-deleted doc when trash=true
+trash/int.spec.ts > trash > Relationship population > should include trashed documents in relationship when depth=0
+trash/int.spec.ts > trash > Relationship population > should not include trashed document IDs in hasMany relationship population
+trash/int.spec.ts > trash > Relationship population > should populate a non-trashed document in a single relationship
+trash/int.spec.ts > trash > Relationship population > should return null for a trashed document in a single relationship
+trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document created over REST whose relationship points at a trashed document
+trash/int.spec.ts > trash > Writes referencing a trashed document > should persist a document whose required relationship points at a trashed document
+# folders/int.spec.ts > Folders Helpers > createFolderField > should add folder relationship field to collection: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add collectionSpecific field when configured: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add parent field with correct name: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add the folder contents join: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# folders/int.spec.ts > Folders Helpers > createFoldersCollection > should add virtual path fields: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# folders/int.spec.ts > Folders Helpers > createFoldersCollection > should create a collection with hierarchy enabled: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# hierarchy/int.spec.ts > Hierarchy > Ancestor Cache Performance > should cache ancestors when computing paths for multiple documents: counts in an object of the running JavaScript, covered by crates/versions/tests/hierarchies.rs
+# hierarchy/int.spec.ts > Hierarchy > Ancestor Cache Performance > should show cache benefit: 10 docs with shared ancestors: counts in an object of the running JavaScript, covered by crates/versions/tests/hierarchies.rs
+# hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should add virtual path fields to collection: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should have sanitized hierarchy config: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should hide virtual path fields from the admin panel: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# hierarchy/int.spec.ts > Hierarchy > Collection Config Property > should support custom field names: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should commit a save and its nested hook update with a full pool: swaps a hook in the running JavaScript, covered by crates/versions/tests/locks.rs
+# locked-documents/int.spec.ts > Locked documents > should allow delete of stale locked document - collection: changes how long a lock counts in the running JavaScript, covered by crates/versions/tests/locks.rs
+# locked-documents/int.spec.ts > Locked documents > should allow update of stale locked document - collection: changes how long a lock counts in the running JavaScript, covered by crates/versions/tests/locks.rs
+# locked-documents/int.spec.ts > Locked documents > should allow update of stale locked document - global: changes how long a lock counts in the running JavaScript, covered by crates/versions/tests/locks.rs
+# locked-documents/int.spec.ts > Locked documents > should not allow update of locked document - global: changes how long a lock counts in the running JavaScript, covered by crates/versions/tests/locks.rs
+# tags/int.spec.ts > Tags Helpers > createTagField > should add tag relationship field to collection: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# tags/int.spec.ts > Tags Helpers > createTagField > should configure hasMany based on helper options: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# tags/int.spec.ts > Tags Helpers > createTagsCollection > should add parent field to tags collection: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# tags/int.spec.ts > Tags Helpers > createTagsCollection > should add virtual path fields: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# tags/int.spec.ts > Tags Helpers > createTagsCollection > should create a collection with hierarchy enabled: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# tags/int.spec.ts > Tags Helpers > createTagsCollection > should have parentFieldName in hierarchy config: looks at the config in JavaScript only, covered by `bun compat/run.ts config`
+# tags/int.spec.ts > Tags Helpers > render-tab searchParams precedence > should fall back to req.query when searchParams is undefined: calls a function of the panel in JavaScript only, belongs to the server side of the panel
+# tags/int.spec.ts > Tags Helpers > render-tab searchParams precedence > should forward the provided searchParams to the rendered tab: calls a function of the panel in JavaScript only, belongs to the server side of the panel
+# tags/int.spec.ts > Tags Helpers > render-tab searchParams precedence > should use an explicitly empty searchParams object instead of falling back to req.query: calls a function of the panel in JavaScript only, belongs to the server side of the panel
+# versions/int.spec.ts > Versions > Collections - Local > Race conditions > should propagate the error when createVersion also fails: replaces a database call in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Collections - Local > passes the effective draft save mode to collection and nested field hooks: swaps hooks in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Collections - Local > passes the restore destination to collection and nested field hooks: swaps hooks in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Collections - Local > should reject invalid IDs before finding a draft collection document: sends IDs that do not exist in Rust, such as undefined and NaN. An empty ID is covered by crates/versions/tests/global_versions.rs and crates/ops-read/tests/read.rs
+# versions/int.spec.ts > Versions > Globals - Local > Global update access control > should use one global lookup when access is not constrained: replaces a database call in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Globals - Local > Read > should reject invalid IDs before finding a global version: sends IDs that do not exist in Rust, such as undefined and NaN. An empty ID is covered by crates/versions/tests/global_versions.rs and crates/ops-read/tests/read.rs
+# versions/int.spec.ts > Versions > Globals - Local > passes the effective draft mode to global field hooks and restores: swaps hooks in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Restore - collection > should enforce the version limit when restoring a version: changes the config in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Restore - global > should enforce the version limit when restoring a version: changes the config in the running JavaScript, covered by crates/versions/tests/saving.rs
+# versions/int.spec.ts > Versions > Scheduled Publish > should not return _status field when access control denies read: removes the user from a request in the running JavaScript, covered by crates/versions/tests/saving.rs
