@@ -34,6 +34,7 @@ pub(crate) fn pick_for_collection<T: DeserializeOwned>(
     fixed: Document,
 ) -> Result<T> {
     let mut query = query.clone();
+    query.retain(|name, value| name != "depth" || value.as_str() != Some(""));
     for name in ["depth", "limit"] {
         if let Some(value) = query.get_mut(name)
             && !value.is_null()
@@ -221,6 +222,7 @@ mod tests {
         same("page=x", json!({}));
         let zero = json!({ "depth": 0, "limit": 0 });
         assert_eq!(read("limit=&depth=x"), (zero.clone(), json!({})));
-        assert_eq!(read("limit=1&limit=2&depth="), (zero, json!({})));
+        assert_eq!(read("limit=1&limit=2&depth= "), (zero, json!({})));
+        same("depth=", json!({}));
     }
 }
