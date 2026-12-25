@@ -69,7 +69,8 @@ fn users() -> Collection {
                 .field(
                     text("saveToJWTFalse")
                         .default_value("nested property")
-                        .label("Save To JWT False"),
+                        .label("Save To JWT False")
+                        .leave_out_of_jwt(),
                 )
                 .label("Group Save To JWT")
                 .save_to_jwt_as("x-group"),
@@ -105,7 +106,8 @@ fn users() -> Collection {
                         .field(
                             text("unnamedTabSaveToJWTFalse")
                                 .default_value("false")
-                                .label("Unnamed Tab Save To JWT False"),
+                                .label("Unnamed Tab Save To JWT False")
+                                .leave_out_of_jwt(),
                         ),
                 ),
         )

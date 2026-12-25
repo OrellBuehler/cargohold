@@ -15,7 +15,7 @@ pub fn owned_documents() -> Collection {
         .field(text("ownerNotes").read_access(is_document_owner))
         .field(
             group("details")
-                .read_access(details_read_access)
+                .read_access(|args: FieldAccessArgs| args.req.user.is_some())
                 .field(text("ownerNotes").read_access(is_document_owner)),
         )
         .field(rich_text("content"))
@@ -24,8 +24,4 @@ pub fn owned_documents() -> Collection {
 
 fn owner_before_duplicate(args: FieldHookArgs) -> Option<Value> {
     args.req.user.as_ref()?.get("email").cloned()
-}
-
-fn details_read_access(args: FieldAccessArgs) -> bool {
-    args.req.user.is_some()
 }

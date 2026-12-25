@@ -431,6 +431,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Each(kind) => self.each(scope, name, kind, item, path, out),
             Kind::SaveToJwt => match item {
                 Value::Bool(true) => out.push_str("\n.save_to_jwt()"),
+                Value::Bool(false) => out.push_str("\n.leave_out_of_jwt()"),
                 Value::String(text) => {
                     out.push_str(&format!("\n.save_to_jwt_as({})", quote(text)));
                 }
@@ -1109,6 +1110,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut out = start;
         if kind == "tab" && name.is_some() {
             inner.field = name.map(snake);
+        }
+        if kind == "slug" {
+            for (key, setter) in [("required", ".optional()"), ("unique", ".not_unique()")] {
+                skip.push(key);
+                if self.graph.get(value, key) == Some(&Value::Bool(false)) {
+                    out.push_str(&format!("\n{setter}"));
+                }
+            }
         }
         self.setters(&inner, FIELD, value, "", &skip, &mut out);
         Some(Expr {
