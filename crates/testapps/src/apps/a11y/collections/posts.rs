@@ -2,6 +2,7 @@ use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, Component, ConditionArgs, DisabledIn,
     Error, FieldAdmin, FieldComponents, Function, Label, Labels, LivePreview, Position, PreviewUrl,
     Result, Timezone, UrlArgs, array, blocks, checkbox, code, collapsible, date, document, group,
+    js::{Js, Prop},
     json, number, point, relationship, rich_text, select, tab, tabs, text, textarea, ui,
     unlabeled_collapsible, unnamed_tab, upload,
 };
@@ -33,7 +34,9 @@ pub fn posts_collection() -> Collection {
         )
         .field(checkbox("showConditionalNote"))
         .field(
-            text("conditionalNote").admin(FieldAdmin::new().condition(conditional_note_condition)),
+            text("conditionalNote").admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                args.sibling_data.prop("showConditionalNote").is_truthy()
+            })),
         )
         .field(
             select(
@@ -268,13 +271,6 @@ pub fn posts_collection() -> Collection {
 // ({ data }) => `http://localhost:${process.env.PORT || 3000}/preview/${data?.id || ''}`
 fn posts_url(_: UrlArgs) -> Result<Option<String>> {
     Err(Error::not_implemented("a11y/collections/Posts/index.ts:21"))
-}
-
-// Not ported yet: a11y/collections/Posts/index.ts:48
-//
-// (_, siblingData) => Boolean(siblingData.showConditionalNote)
-fn conditional_note_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 // Not ported yet: body: editor (lexicalEditor), a11y/collections/Posts/index.ts:281

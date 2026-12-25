@@ -23,22 +23,8 @@ pub fn translated_labels() -> Collection {
                 .label("Folder"),
         )
         .labels(Labels::new(
-            Label::new(translated_labels_singular),
-            Label::new(translated_labels_plural),
+            Label::new(|i18n: I18n| i18n.t("general:document")),
+            Label::new(|i18n: I18n| i18n.t("general:documents")),
         ))
         .versions(false)
-}
-
-// Not ported yet: folders/collections/TranslatedLabels/index.ts:20
-//
-// ({ t }) => t('general:documents')
-fn translated_labels_plural(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: folders/collections/TranslatedLabels/index.ts:21
-//
-// ({ t }) => t('general:document')
-fn translated_labels_singular(_: I18n) -> String {
-    String::new()
 }

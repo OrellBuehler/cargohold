@@ -1,8 +1,9 @@
 use cargohold::{
-    AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency, Config,
-    Error, Field, Jobs, ProcessingOrder, Result, Schedule, SyncFunction, Task, TaskArgs,
-    TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox, number, relationship,
-    rich_text, text,
+    AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
+    ConcurrencyArgs, Config, Error, Field, Jobs, ProcessingOrder, Result, Schedule, SyncFunction,
+    Task, TaskArgs, TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox,
+    js::{Js, Prop},
+    number, relationship, rich_text, text,
 };
 
 use crate::apps::queues::{
@@ -278,18 +279,18 @@ pub fn config(config: Config) -> Config {
 .handler(parallel_task_workflow::parallel_task_handler), Workflow::new("exclusiveConcurrency")
 .input_schema([Field::from(text("resourceId")
 .required()), Field::from(number("delayMs"))])
-.concurrency(Concurrency::new(exclusive_concurrency::exclusive_concurrency_concurrency))
+.concurrency(Concurrency::new(|args: ConcurrencyArgs| format!("exclusive:{}", args.input.prop("resourceId").to_text())))
 .handler(exclusive_concurrency::exclusive_concurrency_handler), Workflow::new("noConcurrency")
 .input_schema([Field::from(text("resourceId")
 .required()), Field::from(number("delayMs"))])
 .handler(no_concurrency::no_concurrency_handler), Workflow::new("queueSpecificConcurrency")
 .input_schema([Field::from(text("resourceId")
 .required()), Field::from(number("delayMs"))])
-.concurrency(Concurrency::new(queue_specific_concurrency::queue_specific_concurrency_concurrency))
+.concurrency(Concurrency::new(|args: ConcurrencyArgs| format!("{}:exclusive:{}", args.queue, args.input.prop("resourceId").to_text())))
 .handler(queue_specific_concurrency::queue_specific_concurrency_handler), Workflow::new("supersedesConcurrency")
 .input_schema([Field::from(text("resourceId")
 .required()), Field::from(number("delayMs"))])
-.concurrency(Concurrency { key: SyncFunction::new(supersedes_concurrency::supersedes_concurrency_concurrency), exclusive: true, supersedes: true })
+.concurrency(Concurrency { key: SyncFunction::new(|args: ConcurrencyArgs| format!("supersedes:{}", args.input.prop("resourceId").to_text())), exclusive: true, supersedes: true })
 .handler(supersedes_concurrency::supersedes_concurrency_handler), Workflow::new("throwsInHandlerNoRetries")
 .handler(throws_in_handler_no_retries::throws_in_handler_no_retries_handler), Workflow::new("throwsInHandlerRetries1")
 .retries(1)

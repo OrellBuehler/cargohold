@@ -1,11 +1,18 @@
 use cargohold::{
-    Access, AccessArgs, Collection, CollectionAdmin, Error, Field, FieldAdmin, Result, array,
+    Access, AccessArgs, Collection, CollectionAdmin, Field, FieldAdmin, array, field,
+    js::{Js, Prop},
     relationship, row, text,
 };
 
 pub fn categories() -> Collection {
     Collection::new("categories")
-        .read_access(categories_read_access)
+        .read_access(|args: AccessArgs| {
+            if args.req.user.prop("email").is("user@payloadcms.com") {
+                Access::Where(field("name").not_equals("Archive"))
+            } else {
+                Access::Allow
+            }
+        })
         .admin(CollectionAdmin::new().use_as_title("name"))
         .field(text("name").required())
         .field(
@@ -34,16 +41,6 @@ pub fn categories() -> Collection {
                 .max_depth(1),
         )
         .versions(false)
-}
-
-// Not ported yet: plugin-nested-docs/collections/Categories.ts:9
-//
-// ({ req }) =>
-// req.user?.email === regularUser.email ? { name: { not_equals: 'Archive' } } : true
-fn categories_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-nested-docs/collections/Categories.ts:9",
-    ))
 }
 
 fn test() -> Field {

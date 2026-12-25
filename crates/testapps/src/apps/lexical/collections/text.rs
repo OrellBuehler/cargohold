@@ -1,6 +1,7 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, FieldAdmin,
-    FieldComponents, FieldHookArgs, FieldHookOutput, Label, Result, UrlArgs, Value, array, blocks,
+    FieldComponents, FieldHookArgs, Label, Result, UrlArgs, Value, array, blocks,
+    js::{Js, Prop},
     json, row, text,
 };
 
@@ -8,11 +9,15 @@ pub fn text_fields() -> Collection {
     Collection::new("text-fields")
         .admin(CollectionAdmin::new().use_as_title("text"))
         .default_sort("id")
-        .frontend_url(text_fields_frontend_url)
+        .frontend_url(|args: UrlArgs| {
+            Some(format!("/text-fields/{}", args.data.prop("id").to_text()))
+        })
         .field(
             text("text")
                 .required()
-                .before_duplicate(text_before_duplicate),
+                .before_duplicate(|args: FieldHookArgs| {
+                    Some(Value::from(format!("{} - duplicate", args.value.to_text())))
+                }),
         )
         .field(text("hiddenTextField").hidden())
         .field(
@@ -53,7 +58,7 @@ pub fn text_fields() -> Collection {
         .field(text("defaultEmptyString").default_value(""))
         .field(
             text("defaultFunction")
-                .default_value(DefaultValue::function(default_function_default_value)),
+                .default_value(DefaultValue::function(|_| Value::from("default-text"))),
         )
         .field(
             text("defaultAsync").default_value(DefaultValue::function(default_async_default_value)),
@@ -69,8 +74,9 @@ pub fn text_fields() -> Collection {
             )),
         )
         .field(
-            text("dependentOnFieldWithDefaultValue")
-                .before_change(dependent_on_field_with_default_value_before_change),
+            text("dependentOnFieldWithDefaultValue").before_change(|args: FieldHookArgs| {
+                args.data.prop("fieldWithDefaultValue").truthy_or("")
+            }),
         )
         .field(text("hasMany").has_many(true))
         .field(
@@ -84,39 +90,13 @@ pub fn text_fields() -> Collection {
         .field(text("withMinRows").has_many(true).min_rows(2))
         .field(text("withMaxRows").has_many(true).max_rows(4))
         .field(
-            text("defaultValueFromReq")
-                .default_value(DefaultValue::function(default_value_from_req_default_value)),
+            text("defaultValueFromReq").default_value(DefaultValue::function(
+                |args: DefaultValueArgs| args.req.context.get("defaultValue").unwrap_or_default(),
+            )),
         )
         .field(array("array").field(text("texts").has_many(true)))
         .field(blocks("blocks").block(block_with_text()))
         .versions(false)
-}
-
-// Not ported yet: lexical/collections/Text/index.ts:11
-//
-// ({ doc }) => `/${textFieldsSlug}/${doc.id}`
-fn text_fields_frontend_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:11",
-    ))
-}
-
-// Not ported yet: lexical/collections/Text/index.ts:18
-//
-// ({ value }) => `${value} - duplicate`
-fn text_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:18",
-    ))
-}
-
-// Not ported yet: lexical/collections/Text/index.ts:87
-//
-// () => defaultText
-fn default_function_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:87",
-    ))
 }
 
 // Not ported yet: lexical/collections/Text/index.ts:92
@@ -144,30 +124,6 @@ fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
 fn field_with_default_value_default_value(_: DefaultValueArgs) -> Result<Value> {
     Err(Error::not_implemented(
         "lexical/collections/Text/index.ts:109",
-    ))
-}
-
-// Not ported yet: lexical/collections/Text/index.ts:120
-//
-// ({ data }) => {
-//   return data?.fieldWithDefaultValue || ''
-// }
-fn dependent_on_field_with_default_value_before_change(
-    _: FieldHookArgs,
-) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:120",
-    ))
-}
-
-// Not ported yet: lexical/collections/Text/index.ts:167
-//
-// async ({ req }) => {
-//   return Promise.resolve(req.context.defaultValue)
-// }
-fn default_value_from_req_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:167",
     ))
 }
 

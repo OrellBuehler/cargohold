@@ -1,8 +1,8 @@
 use cargohold::{
-    FieldAdmin, Global, array, checkbox, document, group, radio, relationship, row, select, text,
+    ConditionArgs, FieldAdmin, Global, array, checkbox, document, group,
+    js::{Js, Prop},
+    radio, relationship, row, select, text,
 };
-
-use crate::apps::live_preview::fields::link;
 
 pub fn header() -> Global {
     Global::new("header")
@@ -37,14 +37,15 @@ pub fn header() -> Global {
                                     .label("Document to link to")
                                     .required()
                                     .max_depth(1)
-                                    .admin(FieldAdmin::new().condition(link::reference_condition)),
+                                    .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                                        args.sibling_data.prop("type").is("reference")
+                                    })),
                             )
-                            .field(
-                                text("url")
-                                    .label("Custom URL")
-                                    .required()
-                                    .admin(FieldAdmin::new().condition(link::url_condition)),
-                            )
+                            .field(text("url").label("Custom URL").required().admin(
+                                FieldAdmin::new().condition(|args: ConditionArgs| {
+                                    args.sibling_data.prop("type").is("custom")
+                                }),
+                            ))
                             .field(
                                 text("label")
                                     .label("Label")
