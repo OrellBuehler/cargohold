@@ -87,8 +87,10 @@ mod tests {
     use super::*;
 
     fn token(csrf: &[&str], method: &Method, headers: &[(&'static str, &'static str)]) -> bool {
-        let mut config = Settings::default();
-        config.csrf = csrf.iter().map(|origin| (*origin).into()).collect();
+        let config = Settings {
+            csrf: csrf.iter().map(|origin| (*origin).into()).collect(),
+            ..Settings::default()
+        };
         let headers: HeaderMap = headers
             .iter()
             .map(|(name, value)| {
