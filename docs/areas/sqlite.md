@@ -24,11 +24,9 @@ Stores documents in SQLite with the same tables as Payload.
 - `sqlite("file:./payload.db")` has the options of Payload's `sqliteAdapter`: `id_type`, `auto_increment`, `allow_id_on_create`, `blocks_as_json`, `transactions`, `busy_timeout`, `push`, `migrations`, `migration_dir`, `migrate_on_start`, the three suffixes, `after_schema_init` and `tables_filter`.
 - The tables are the same as Payload's in all 127 test apps that can be compared: `PAYLOAD_DATABASE=sqlite bun crates/storage-check/run.ts schema`.
 - Development mode and `migrate:create` work. `CARGOHOLD_RANDOM_CASES=500 cargo test -p cargohold-migrate --test sqlite` changes random tables that hold rows, and checks that every row is kept or that nothing changed.
+- Payload's predefined migrations for SQLite work: `row-ids`, `sizes-to-variants`, `localize-status` and `blocks-as-json`. Each runs as a whole or not at all, also with `transactions(false)`.
+- Payload's own operations work on our storage: `PAYLOAD_DATABASE=sqlite bun crates/storage-check/run.ts tests <suite>`. Payload creates the file and its tables there, and our storage does the rest.
 - Everything that Payload's suites pass on Postgres also passes on SQLite, see `compat/pass/sqlite.txt`. When an area adds tests to its list, `bun compat/run.ts try <suite> --area sqlite --database sqlite --add` adds them here.
-
-Still to do:
-
-- Payload's predefined migrations: `row-ids`, `sizes-to-variants`, `localize-status` and `blocks-as-json`.
 
 What is missing, because Turso cannot do it:
 
@@ -41,6 +39,7 @@ What differs from Payload on purpose:
 - Another write is waited for up to 10 seconds. Payload does not wait unless `busyTimeout` is set, and fails with `SQLITE_BUSY`.
 - An operation with several statements is saved as a whole or not at all, also with `transactions(false)`, the default. In Payload a crash can leave half a document.
 - A migration script runs as a whole or not at all. It is refused when it would leave references to missing documents.
+- `localize-status` keeps the status of each document, like our version for Postgres. In Payload it can be lost.
 - Changed tables are rebuilt where drizzle-kit writes SQL that fails or loses data: a new column that cannot be added in place, a deleted column with an index, a new reference with `on delete`. Foreign keys are switched off while a table is rebuilt, so no referring rows are deleted.
 - Turso keeps a small table `__turso_internal_seq_…` next to each table that it creates with `AUTOINCREMENT`, which is off by default.
 
