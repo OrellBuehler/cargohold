@@ -1,0 +1,454 @@
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+
+import { compatDir, resultsDir } from './checkout.ts'
+import { createDatabase } from './database.ts'
+import { environment } from './suites.ts'
+
+type Field = {
+  blocks?: { fields: Field[]; slug: string }[]
+  fields?: Field[]
+  hasMany?: boolean
+  localized?: boolean
+  name?: string
+  options?: (string | { value: string })[]
+  relationTo?: string | string[]
+  tabs?: Field[]
+  type: string
+}
+
+type Collection = {
+  auth?: unknown
+  fields: Field[]
+  slug: string
+  trash?: boolean
+  upload?: unknown
+  versions?: unknown
+}
+
+type Leaf = { field: Field; path: string }
+
+type Pair = { key: string; shape: string; value: string }
+
+export type Asked = { kind: string; mangled?: number; pairs: Pair[]; path: string }
+
+export type Difference = { asked: string; count: number; difference: string }
+
+export const generator = (seed: number) => {
+  let state = seed >>> 0
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32
+  }
+  const below = (limit: number) => Math.floor(next() * limit)
+  return {
+    below,
+    chance: (probability: number) => next() < probability,
+    pick: <T>(items: readonly T[]): T => items[below(items.length)]!,
+  }
+}
+
+type Random = ReturnType<typeof generator>
+
+const leavesOf = (fields: Field[], prefix = ''): Leaf[] =>
+  fields.flatMap((field) => {
+    const at = field.name ? `${prefix}${field.name}` : prefix.slice(0, -1)
+    const inside = at ? `${at}.` : ''
+    if (field.type === 'blocks') {
+      return (field.blocks ?? []).flatMap((block) => leavesOf(block.fields, inside))
+    }
+    if (field.type === 'tabs') {
+      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix)
+    }
+    if (field.fields && field.type !== 'join') {
+      return leavesOf(field.fields, inside)
+    }
+    return field.name ? [{ field, path: at }] : []
+  })
+
+const words = ['alpha', 'Beta', 'gamma delta', 'ünï', '100%', 'a_b', "it's", '"quoted"', 'back\\slash', '0', 'true']
+
+const valueFor = (random: Random, field: Field, ids: Map<string, unknown[]>): unknown => {
+  const many = (make: () => unknown) =>
+    field.hasMany ? Array.from({ length: random.below(3) + 1 }, make) : make()
+  switch (field.type) {
+    case 'checkbox':
+      return random.chance(0.5)
+    case 'code':
+    case 'text':
+    case 'textarea':
+      return many(() => random.pick(words))
+    case 'date':
+      return new Date(Date.UTC(2000 + random.below(30), random.below(12), 1 + random.below(28))).toISOString()
+    case 'email':
+      return `user${random.below(20)}@example.com`
+    case 'json':
+      return { list: [random.below(5)], word: random.pick(words) }
+    case 'number':
+      return many(() => random.pick([-1.5, 0, 1, 2, 10, 1000]))
+    case 'point':
+      return [random.below(360) - 180, random.below(180) - 90]
+    case 'radio':
+    case 'select':
+      return many(() => {
+        const option = random.pick(field.options ?? [''])
+        return typeof option === 'string' ? option : option.value
+      })
+    case 'relationship':
+    case 'upload':
+      return many(() => {
+        const relationTo = [field.relationTo!].flat()
+        const slug = random.pick(relationTo)
+        const id = random.pick(ids.get(slug) ?? [null])
+        return Array.isArray(field.relationTo) && id !== null ? { relationTo: slug, value: id } : id
+      })
+    default:
+      return undefined
+  }
+}
+
+const documentFor = (random: Random, fields: Field[], ids: Map<string, unknown[]>): object => {
+  const data: Record<string, unknown> = {}
+  for (const field of fields) {
+    if (['createdAt', 'deletedAt', 'updatedAt'].includes(field.name ?? '') || random.chance(0.2)) {
+      continue
+    }
+    if (field.type === 'tabs') {
+      Object.assign(data, documentFor(random, (field.tabs ?? []).map((tab) => ({ ...tab, type: 'group' })), ids))
+    } else if (field.type === 'array') {
+      data[field.name!] = Array.from({ length: random.below(3) }, () => documentFor(random, field.fields!, ids))
+    } else if (field.type === 'blocks') {
+      const blocks = field.blocks ?? []
+      data[field.name!] = Array.from({ length: blocks.length && random.below(3) }, () => {
+        const block = random.pick(blocks)
+        return { ...documentFor(random, block.fields, ids), blockType: block.slug }
+      })
+    } else if (field.fields && field.type !== 'join') {
+      const inner = documentFor(random, field.fields, ids)
+      field.name ? (data[field.name] = inner) : Object.assign(data, inner)
+    } else if (field.name === 'id') {
+      data.id = field.type === 'number' ? random.below(1e6) : `id-${random.below(1e6)}`
+    } else if (field.name) {
+      data[field.name] = valueFor(random, field, ids)
+    }
+  }
+  return data
+}
+
+const operators = [
+  'equals',
+  'not_equals',
+  'in',
+  'not_in',
+  'all',
+  'exists',
+  'greater_than',
+  'greater_than_equal',
+  'less_than',
+  'less_than_equal',
+  'like',
+  'not_like',
+  'contains',
+  'intersects',
+  'within',
+  'near',
+]
+
+const odd = ['', ' ', 'null', 'undefined', 'true', 'false', '0', '-1', '1e999', 'NaN', '%', '_', '\\', "'", '"', '[]', '{}', '1,2', '2020', '2020-01-01', 'x'.repeat(50)]
+
+const pair = (key: string, value: string, name = key): Pair => ({
+  key,
+  shape: `${name}=${odd.includes(value) ? 'odd' : ''}`,
+  value,
+})
+
+const flat = (value: unknown): string =>
+  value && typeof value === 'object'
+    ? String((value as { value?: unknown }).value ?? JSON.stringify(value))
+    : String(value)
+
+const conditions = (
+  random: Random,
+  leaves: Leaf[],
+  ids: Map<string, unknown[]>,
+  prefix: string,
+  depth: number,
+): Pair[] => {
+  if (depth < 3 && random.chance(0.3)) {
+    const key = random.pick(['and', 'or'])
+    return Array.from({ length: 1 + random.below(3) }, (_, index) =>
+      conditions(random, leaves, ids, `${prefix}[${key}][${index}]`, depth + 1),
+    ).flat()
+  }
+  const { field, path: at } = random.pick(leaves)
+  const sample = () => {
+    if (random.chance(0.2)) {
+      return random.pick(odd)
+    }
+    const value = field.name === 'id' ? random.pick([...ids.values()].flat()) : valueFor(random, field, ids)
+    return flat(Array.isArray(value) && field.type !== 'point' ? value[0] : value)
+  }
+  const name = random.chance(0.03) ? `${at}.nope` : at
+  const operator = random.chance(0.02) ? 'nope' : random.pick(operators)
+  const key = `${prefix}[${name}][${operator}]`
+  const shape = `${field.type}${name === at ? '' : '.nope'} ${operator}`
+  if (operator === 'exists') {
+    return [pair(key, random.pick(['true', 'false', ...odd]), shape)]
+  }
+  if (['all', 'in', 'not_in'].includes(operator)) {
+    const values = Array.from({ length: 1 + random.below(3) }, sample)
+    return random.chance(0.3)
+      ? [pair(key, values.join(','), shape)]
+      : values.map((value, index) => pair(`${key}[${index}]`, value, `${shape}[]`))
+  }
+  if (operator === 'near') {
+    const [distances, nearest] = [['1000', '10000000', ''], ['0', '500', '']].map(random.pick)
+    return [pair(key, `${sample()},${distances},${nearest}`, shape)]
+  }
+  return [pair(key, sample(), shape)]
+}
+
+export const ask = (random: Random, collections: Collection[], ids: Map<string, unknown[]>): Asked => {
+  const collection = random.pick(collections)
+  const leaves = leavesOf(collection.fields)
+  const pairs: Pair[] = []
+  const add = (probability: number, key: string, values: string[]) => {
+    if (random.chance(probability)) {
+      const value = random.pick(values)
+      pairs.push({ key, shape: `${key}=${value}`, value })
+    }
+  }
+  const kind = random.pick(['', '', '', '', '/count', '/id'])
+  if (kind !== '/id') {
+    for (let left = random.below(3); left > 0; left--) {
+      pairs.push(...conditions(random, leaves, ids, 'where', 0))
+    }
+    add(0.3, 'limit', ['0', '1', '2', '5', '-1', '1.5', 'x', ''])
+    add(0.2, 'page', ['1', '2', '3', '0', '-1', '99', 'x', ''])
+    add(0.1, 'pagination', ['false', 'true', '0', ''])
+    if (random.chance(0.4)) {
+      const { field, path: at } = random.pick(leaves)
+      const name = random.chance(0.1) ? 'nope' : at
+      const direction = random.pick(['', '-'])
+      pairs.push({
+        key: 'sort',
+        shape: `sort ${name === at ? field.type : name}${name.includes('.') ? ' inside' : ''}`,
+        value: `${direction}${name},id`,
+      })
+    }
+  }
+  add(0.4, 'depth', ['0', '1', '2', '-1', '11', 'x', ''])
+  for (let left = random.below(3); left > 0; left--) {
+    const { field, path: at } = random.pick(leaves)
+    const value = random.pick(['true', 'true', 'false', '1', ''])
+    pairs.push({ key: `select[${at.replaceAll('.', '][')}]`, shape: `select=${value}`, value })
+  }
+  add(0.05, 'draft', ['true', 'false', 'x'])
+  add(0.05, 'trash', ['true', 'false', 'x'])
+  add(0.05, 'locale', ['en', 'es', 'all', '*', 'nope', ''])
+  add(0.05, random.pick(['fallback-locale', 'fallbackLocale']), ['none', 'false', 'en', ''])
+
+  const id = random.chance(0.8) ? random.pick(ids.get(collection.slug) ?? ['1']) : random.pick(['0', 'nope', '99999999999', '1.5'])
+  return {
+    kind,
+    mangled: random.chance(0.1) ? random.below(2 ** 31) : undefined,
+    pairs,
+    path: `/${collection.slug}${kind === '/id' ? `/${encodeURIComponent(String(id))}` : kind}`,
+  }
+}
+
+export const write = ({ mangled, pairs, path: at }: Asked) => {
+  let query = pairs.map(({ key, value }) => `${key}=${encodeURIComponent(value)}`).join('&')
+  if (mangled !== undefined && query) {
+    const random = generator(mangled)
+    for (let left = 1 + random.below(3); left > 0; left--) {
+      const position = random.below(query.length)
+      const middle = random.pick(['', '[', ']', '[]', '=', '&', '%', '.', '%5B', '%00', '[0]', '[99]', '+', ';'])
+      query = query.slice(0, position) + middle + query.slice(position + random.below(3))
+    }
+  }
+  return query ? `${at}?${query}` : at
+}
+
+export const difference = (a: any, b: any, at: string): string | undefined => {
+  if (Object.is(a, b)) {
+    return
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+    if (Array.isArray(a) && a.length !== b.length) {
+      return `${at}: Payload ${a.length} items, Cargohold ${b.length} items`
+    }
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const found = difference(a[key], b[key], `${at}.${key}`)
+      if (found) {
+        return found
+      }
+    }
+    return
+  }
+  const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 200)
+  return `${at}: Payload ${show(a)}, Cargohold ${show(b)}`
+}
+
+type Answer = { body: unknown; status: number }
+
+const compareAnswers = (payload: Answer, cargohold: Answer) => {
+  if (payload.status === 500 && cargohold.status !== 0) {
+    return
+  }
+  if (payload.status !== cargohold.status) {
+    return `status: Payload ${payload.status}, Cargohold ${cargohold.status} ${JSON.stringify(cargohold.body).slice(0, 200)}`
+  }
+  return difference(payload.body, cargohold.body, 'body')
+}
+
+const startServer = async (command: string[], env: Record<string, string>, log: string) => {
+  const child = Bun.spawn([...command, '--port', '0', '--stop-with-stdin'], {
+    env: { ...process.env, ...environment, ...env },
+    stderr: Bun.file(log),
+    stdin: 'pipe',
+    stdout: 'pipe',
+  })
+  const decoder = new TextDecoder()
+  let output = ''
+  for await (const chunk of child.stdout) {
+    output += decoder.decode(chunk, { stream: true })
+    const line = output.split('\n').find((text) => text.startsWith('{"') && text.includes('"ready"') && text.endsWith('}'))
+    if (line) {
+      return { child, url: JSON.parse(line).url as string }
+    }
+  }
+  throw new Error(`${command[0]} did not start, see ${log}`)
+}
+
+export const compareRandomRequests = async ({
+  app,
+  database,
+  seconds,
+  seed,
+}: {
+  app: string
+  database: string
+  seconds: number
+  seed: number
+}) => {
+  const folder = path.join(resultsDir, 'random', app.replaceAll('/', '_'))
+  await mkdir(folder, { recursive: true })
+  const env = {
+    ...(await createDatabase(database, `random_${app.replace(/\W/g, '_')}`, folder)),
+    PAYLOAD_DATABASE: database,
+  }
+  const servers: Awaited<ReturnType<typeof startServer>>[] = []
+  try {
+    const payload = await startServer(
+      [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
+      { ...env, PAYLOAD_DROP_DATABASE: 'true' },
+      path.join(folder, 'payload.log'),
+    )
+    servers.push(payload)
+    const cargohold = await startServer(
+      [process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
+      { ...env, DATABASE_URL: Object.values(env)[0]!, PAYLOAD_DROP_DATABASE: 'false' },
+      path.join(folder, 'cargohold.log'),
+    )
+    servers.push(cargohold)
+
+    const config = await (await fetch(`${cargohold.url}/__test/config`)).json()
+    const collections = (config.collections as Collection[]).filter(
+      ({ auth, slug, upload }) => !auth && !upload && !slug.startsWith('payload-'),
+    )
+
+    const random = generator(seed)
+    const ids = new Map<string, unknown[]>()
+    let refused = 0
+    for (let round = 0; round < 15; round++) {
+      for (const { fields, slug } of collections) {
+        const answer = await fetch(`${payload.url}/__test/call`, {
+          body: JSON.stringify({
+            args: { collection: slug, data: documentFor(random, fields, ids), depth: 0 },
+            method: 'create',
+            target: 'payload',
+          }),
+          method: 'POST',
+        })
+        const { ok, result } = (await answer.json()) as any
+        ok ? ids.set(slug, [...(ids.get(slug) ?? []), result.id]) : refused++
+      }
+    }
+    const filled = collections.filter(({ slug }) => ids.has(slug))
+    if (!filled.length) {
+      throw new Error(`Payload accepted none of the ${refused} random documents`)
+    }
+
+    const get = async (url: string): Promise<Answer> => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+      const text = await response.text()
+      try {
+        return { body: JSON.parse(text), status: response.status }
+      } catch {
+        return { body: text, status: response.status }
+      }
+    }
+    let accepted = 0
+    const check = async (asked: Asked) => {
+      const query = write(asked)
+      const [a, b] = await Promise.all([
+        get(`${payload.url}/api${query}`),
+        get(`${cargohold.url}/api${query}`).catch((error) => ({ body: String(error), status: 0 })),
+      ])
+      if (a.status === 200) {
+        accepted++
+      }
+      const found = compareAnswers(a, b)
+      if (found && (b.status === 0 || !compareAnswers(a, await get(`${payload.url}/api${query}`)))) {
+        return found
+      }
+    }
+
+    const found = new Map<string, Difference>()
+    const end = Date.now() + seconds * 1000
+    let requests = 0
+    const work = async () => {
+      while (Date.now() < end) {
+        const asked = ask(generator(seed + ++requests), filled, ids)
+        let text = await check(asked)
+        if (!text) {
+          continue
+        }
+        let smallest = asked
+        for (let index = asked.pairs.length - 1; index >= 0; index--) {
+          const smaller = { ...smallest, pairs: smallest.pairs.filter((one) => one !== asked.pairs[index]) }
+          const still = await check(smaller)
+          if (still) {
+            smallest = smaller
+            text = still
+          }
+        }
+        const missing = text.match(/"[^"]* is not implemented yet"/)?.[0]
+        const shape =
+          missing ??
+          [
+            smallest.kind,
+            ...(smallest.mangled === undefined ? smallest.pairs.map((pair) => pair.shape).sort() : ['mangled']),
+            text.replace(/\d+/g, 'N').split(', Cargohold N ')[0]!.replace(/: Payload .*/, ''),
+          ].join(' ')
+        const known = found.get(shape)
+        known ? known.count++ : found.set(shape, { asked: write(smallest), count: 1, difference: text })
+      }
+    }
+    await Promise.all(Array.from({ length: 8 }, work))
+    return {
+      accepted,
+      differences: [...found.values()].sort((a, b) => b.count - a.count),
+      documents: [...ids.values()].flat().length,
+      requests,
+    }
+  } finally {
+    for (const { child } of servers) {
+      child.kill()
+    }
+  }
+}

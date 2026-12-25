@@ -85,7 +85,7 @@ const configOf = async (file: string) => {
   return config && path.join(path.dirname(file), config)
 }
 
-const portedApps = async () => {
+export const portedApps = async () => {
   const binary = process.env.CARGOHOLD_TESTAPP
   if (!binary) {
     throw new Error('CARGOHOLD_TESTAPP has to be the path of the cargohold-testapp program')
@@ -133,7 +133,7 @@ const idOf = ({ test, testPath }: { test: string; testPath: string }) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const environment = {
+export const environment = {
   AWS_ACCESS_KEY_ID: 'localstack',
   AWS_ENDPOINT_URL: 'http://127.0.0.1:4566',
   AWS_REGION: 'us-east-1',
@@ -149,6 +149,7 @@ export const runSuites = async ({
   files,
   jobs,
   retry = 0,
+  skip = [],
   target,
   transcript = false,
 }: {
@@ -156,6 +157,7 @@ export const runSuites = async ({
   files: string[]
   jobs: number
   retry?: number
+  skip?: string[]
   target: Target
   transcript?: boolean
 }): Promise<Results> => {
@@ -188,6 +190,9 @@ export const runSuites = async ({
   await rm(folder, { force: true, recursive: true })
   await mkdir(folder, { recursive: true })
 
+  const skipFile = path.join(folder, 'skip.txt')
+  await writeFile(skipFile, skip.join('\n'))
+
   const parts = (await split(selected, jobs)).filter((part) => part.length)
   await Promise.all(
     parts.map(async (part, index) => {
@@ -217,6 +222,7 @@ export const runSuites = async ({
             ...(await createDatabase(database, name, folder)),
             CARGOHOLD_RESULTS: output,
             CARGOHOLD_RETRY: String(retry),
+            CARGOHOLD_SKIP: skipFile,
             CARGOHOLD_TARGET: target,
             CARGOHOLD_TOUCHED: target === 'payload' ? '' : touchedFile,
             CARGOHOLD_TRANSCRIPT: transcript ? transcriptFile : '',
