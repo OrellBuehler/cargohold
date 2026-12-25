@@ -1,7 +1,7 @@
 use cargohold::{
-    Block, Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, FieldAdmin,
-    FieldComponents, FieldHookArgs, FieldHookOutput, Label, Result, ValidateArgs, Validity, Value,
-    array, blocks, json, row, text,
+    Block, Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, FieldAdmin,
+    FieldComponents, FieldHookArgs, Label, Locale, ValidateArgs, Validity, Value, array, blocks,
+    json, row, text,
 };
 
 pub fn text_fields() -> Collection {
@@ -105,96 +105,52 @@ pub fn text_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/Text/index.ts:17
-//
-// ({ value }) => `${value} - duplicate`
-fn text_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:17",
-    ))
+fn text_before_duplicate(args: FieldHookArgs) -> Value {
+    let value = args.value.as_ref().and_then(Value::as_str);
+    format!("{} - duplicate", value.unwrap_or("undefined")).into()
 }
 
-// Not ported yet: fields/collections/Text/index.ts:68
-//
-// (value, { previousValue, req }) => {
-//   // Only rejects the sentinel, and only for `es` - proves `req.locale` is scoped to the locale being
-//   // validated (not `'all'`) and that the error is attributed to the right translation.
-//   if (req.locale === 'es' && value === 'reject-es') {
-//     return 'rejected for the es locale'
-//   }
-//
-//   // Proves `previousValue` is the locale's own prior value, not the whole locale-keyed object.
-//   if (req.locale === 'en' && value === 'assert-previous' && previousValue !== 'prev-en') {
-//     return `previousValue was ${JSON.stringify(previousValue)}`
-//   }
-//
-//   return true
-// }
-fn localized_custom_validate_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:68",
-    ))
+fn localized_custom_validate_validate(args: ValidateArgs) -> Validity {
+    let locale = args.req.locale.as_ref().map(Locale::as_str);
+    let value = args.value.as_ref().and_then(Value::as_str);
+    let previous = args.previous_value;
+    match (locale, value) {
+        (Some("es"), Some("reject-es")) => "rejected for the es locale".into(),
+        (Some("en"), Some("assert-previous"))
+            if previous
+                .as_ref()
+                .is_none_or(|previous| previous != "prev-en") =>
+        {
+            let previous = previous.map_or("undefined".into(), |previous| previous.to_string());
+            format!("previousValue was {previous}").into()
+        }
+        _ => Validity::Valid,
+    }
 }
 
-// Not ported yet: fields/collections/Text/index.ts:114
-//
-// () => defaultText
-fn default_function_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:114",
-    ))
+fn default_function_default_value(_: DefaultValueArgs) -> &'static str {
+    "default-text"
 }
 
-// Not ported yet: fields/collections/Text/index.ts:119
-//
-// async (): Promise<string> => {
-//   return new Promise((resolve) =>
-//     setTimeout(() => {
-//       resolve(defaultText)
-//     }, 1),
-//   )
-// }
-fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:119",
-    ))
+fn default_async_default_value(_: DefaultValueArgs) -> &'static str {
+    "default-text"
 }
 
-// Not ported yet: fields/collections/Text/index.ts:136
-//
-// async () => {
-//   const defaultValue = new Promise((resolve) => setTimeout(() => resolve('some-value'), 1))
-//
-//   return defaultValue
-// }
-fn field_with_default_value_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:136",
-    ))
+fn field_with_default_value_default_value(_: DefaultValueArgs) -> &'static str {
+    "some-value"
 }
 
-// Not ported yet: fields/collections/Text/index.ts:147
-//
-// ({ data }) => {
-//   return data?.fieldWithDefaultValue || ''
-// }
-fn dependent_on_field_with_default_value_before_change(
-    _: FieldHookArgs,
-) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:147",
-    ))
+fn dependent_on_field_with_default_value_before_change(args: FieldHookArgs) -> Value {
+    let data = args.data.as_deref();
+    let value = data.and_then(|data| data.get("fieldWithDefaultValue"));
+    value
+        .filter(|value| !value.is_null())
+        .cloned()
+        .unwrap_or_else(|| "".into())
 }
 
-// Not ported yet: fields/collections/Text/index.ts:199
-//
-// async ({ req }) => {
-//   return Promise.resolve(req.context.defaultValue)
-// }
-fn default_value_from_req_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Text/index.ts:199",
-    ))
+fn default_value_from_req_default_value(args: DefaultValueArgs) -> Value {
+    args.req.context.get("defaultValue").unwrap_or_default()
 }
 
 fn block_with_text() -> Block {

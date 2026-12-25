@@ -1,6 +1,6 @@
 use cargohold::{
-    Collection, DefaultValue, DefaultValueArgs, DisabledIn, Error, FieldAdmin, FieldComponents,
-    Label, Result, Value, email,
+    Collection, DefaultValue, DefaultValueArgs, DisabledIn, FieldAdmin, FieldComponents, Label,
+    email,
 };
 
 pub fn email_fields() -> Collection {
@@ -68,26 +68,10 @@ pub fn email_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/Email/index.ts:57
-//
-// () => defaultEmail
-fn default_function_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Email/index.ts:57",
-    ))
+fn default_function_default_value(_: DefaultValueArgs) -> &'static str {
+    "dev@example.com"
 }
 
-// Not ported yet: fields/collections/Email/index.ts:62
-//
-// async (): Promise<string> => {
-//   return new Promise((resolve) =>
-//     setTimeout(() => {
-//       resolve(defaultEmail)
-//     }, 1),
-//   )
-// }
-fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/Email/index.ts:62",
-    ))
+fn default_async_default_value(_: DefaultValueArgs) -> &'static str {
+    "dev@example.com"
 }

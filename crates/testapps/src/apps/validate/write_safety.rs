@@ -1,197 +1,109 @@
-use cargohold::{BeforeChangeArgs, Document, Error, Result};
+use cargohold::{
+    BeforeChangeArgs, Delete, DeleteById, Document, DocumentExt, Error, ForgotPassword,
+    HandleSchedules, Id, LocalApi, Login, Logout, Operation, QueueJob, Refresh, ResetPassword,
+    RestoreGlobalVersion, RestoreVersion, Result, Update, UpdateById, UpdateGlobal, VerifyEmail,
+    document, field,
+};
+use cargohold_versions::{SaveVersion, save_version};
 
-// Not ported yet: validate/writeSafety.ts:15
-//
-// async ({ data, operation, req }) => {
-//   if (operation !== 'validate') {
-//     return data
-//   }
-//
-//   const targetID = data.targetID as string | undefined
-//
-//   switch (data.writeAttempt) {
-//     case 'create':
-//       await req.payload.create({
-//         collection: writeTargetsSlug,
-//         data: { title: 'must not be created' },
-//         disableTransaction: true,
-//         req,
-//       })
-//       break
-//
-//     case 'delete':
-//       await req.payload.delete({
-//         id: targetID!,
-//         collection: writeTargetsSlug,
-//         disableTransaction: true,
-//         req,
-//       })
-//       break
-//
-//     case 'deleteMany':
-//       await req.payload.delete({
-//         collection: writeTargetsSlug,
-//         disableTransaction: true,
-//         req,
-//         where: {
-//           id: {
-//             equals: targetID!,
-//           },
-//         },
-//       })
-//       break
-//
-//     case 'forgotPassword':
-//       await req.payload.forgotPassword({
-//         collection: 'users',
-//         data: { email: 'validation-write-guard-forgot-password@example.com' },
-//         req,
-//       })
-//       break
-//
-//     case 'jobsHandleSchedules':
-//       await req.payload.jobs.handleSchedules({
-//         allQueues: true,
-//         req,
-//       })
-//       break
-//
-//     case 'jobsQueue':
-//       await req.payload.jobs.queue({
-//         input: {},
-//         req,
-//         task: 'validationWriteGuardProbe',
-//       })
-//       break
-//
-//     case 'login':
-//       await req.payload.login({
-//         collection: 'users',
-//         data: {
-//           email: 'validation-write-guard-login@example.com',
-//           password: 'not-the-real-password',
-//         },
-//         req,
-//       })
-//       break
-//
-//     case 'logout':
-//       await logoutOperation({
-//         collection: req.payload.collections['users']!,
-//         req,
-//       })
-//       break
-//
-//     case 'refresh':
-//       await refreshOperation({
-//         collection: req.payload.collections['users']!,
-//         req,
-//       })
-//       break
-//
-//     case 'resetPassword':
-//       await req.payload.resetPassword({
-//         collection: 'users',
-//         data: { password: 'must-not-be-set', token: 'any-token' },
-//         overrideAccess: true,
-//         req,
-//       })
-//       break
-//
-//     case 'restoreGlobalVersion':
-//       await req.payload.restoreGlobalVersion({
-//         id: targetID!,
-//         slug: validationWriteTargetGlobalSlug,
-//         req,
-//       })
-//       break
-//
-//     case 'restoreVersion':
-//       await req.payload.restoreVersion({
-//         id: targetID!,
-//         collection: writeTargetsSlug,
-//         disableTransaction: true,
-//         req,
-//       })
-//       break
-//
-//     case 'update':
-//       await req.payload.update({
-//         id: targetID!,
-//         collection: writeTargetsSlug,
-//         data: { title: 'must not be updated' },
-//         disableTransaction: true,
-//         req,
-//       })
-//       break
-//
-//     case 'updateGlobal':
-//       await req.payload.updateGlobal({
-//         slug: validationWriteTargetGlobalSlug,
-//         data: {
-//           title: 'must not be updated',
-//         },
-//         req,
-//       })
-//       break
-//
-//     case 'updateMany':
-//       await req.payload.update({
-//         collection: writeTargetsSlug,
-//         data: {
-//           title: 'must not be updated',
-//         },
-//         disableTransaction: true,
-//         req,
-//         where: {
-//           id: {
-//             equals: targetID!,
-//           },
-//         },
-//       })
-//       break
-//
-//     case 'upload': {
-//       const fileData = Buffer.from('must not be uploaded')
-//
-//       await uploadFiles(
-//         req.payload,
-//         [
-//           {
-//             buffer: fileData,
-//             path: path.join(validationUploadsDir, 'blocked.txt'),
-//           },
-//         ],
-//         req,
-//       )
-//       break
-//     }
-//
-//     case 'verifyEmail':
-//       await req.payload.verifyEmail({
-//         collection: 'users',
-//         req,
-//         token: 'any-token',
-//       })
-//       break
-//
-//     case 'version':
-//       await saveVersion({
-//         id: targetID,
-//         collection: req.payload.collections[writeTargetsSlug]!.config,
-//         docWithLocales: {
-//           id: targetID,
-//           title: 'must not create a version',
-//         },
-//         operation: 'update',
-//         payload: req.payload,
-//         req,
-//       })
-//       break
-//   }
-//
-//   return data
-// }
-pub fn run_write_attempt(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/writeSafety.ts:15"))
+const TARGETS: &str = "validation-write-targets";
+const TARGET_SETTINGS: &str = "validation-write-target-settings";
+
+pub async fn run_write_attempt(args: BeforeChangeArgs) -> Result<Document> {
+    if args.operation != Operation::Validate {
+        return Ok(args.data);
+    }
+    let req = &args.req;
+    let cms = &req.cms;
+    let auth = &cms.operations.auth;
+    let id = Id::from(args.data.text("targetID").unwrap_or_default());
+    let target = || field("id").equals(id.clone());
+    match args.data.text("writeAttempt").unwrap_or_default() {
+        "create" => {
+            let data = document! { "title": "must not be created" };
+            let create = cargohold::Create::new(TARGETS, data).disable_transaction(true);
+            cms.create(create.req(req)).await?;
+        }
+        "delete" => {
+            let delete = DeleteById::new(TARGETS, id).disable_transaction(true);
+            cms.delete_by_id(delete.req(req)).await?;
+        }
+        "deleteMany" => {
+            let delete = Delete::new(TARGETS).filter(target());
+            cms.delete(delete.disable_transaction(true).req(req))
+                .await?;
+        }
+        "forgotPassword" => {
+            let data = document! {
+                "email": "validation-write-guard-forgot-password@example.com",
+            };
+            cms.forgot_password(ForgotPassword::new("users", data).req(req))
+                .await?;
+        }
+        "jobsHandleSchedules" => {
+            let handle = HandleSchedules::new().all_queues(true);
+            cms.handle_schedules(handle.req(req)).await?;
+        }
+        "jobsQueue" => {
+            let queue = QueueJob::new().task("validationWriteGuardProbe");
+            cms.queue(queue.req(req)).await?;
+        }
+        "login" => {
+            let data = document! {
+                "email": "validation-write-guard-login@example.com",
+                "password": "not-the-real-password",
+            };
+            cms.login(Login::new("users", data).req(req)).await?;
+        }
+        "logout" => {
+            auth.logout(req.clone(), Logout::new("users")).await?;
+        }
+        "refresh" => {
+            auth.refresh(req.clone(), Refresh::new("users")).await?;
+        }
+        "resetPassword" => {
+            let data = document! { "password": "must-not-be-set", "token": "any-token" };
+            let reset = ResetPassword::new("users", data).override_access(true);
+            cms.reset_password(reset.req(req)).await?;
+        }
+        "restoreGlobalVersion" => {
+            let restore = RestoreGlobalVersion::new(TARGET_SETTINGS, id);
+            cms.restore_global_version(restore.req(req)).await?;
+        }
+        "restoreVersion" => {
+            let restore = RestoreVersion::new(TARGETS, id).disable_transaction(true);
+            cms.restore_version(restore.req(req)).await?;
+        }
+        "update" => {
+            let data = document! { "title": "must not be updated" };
+            let update = UpdateById::new(TARGETS, id, data).disable_transaction(true);
+            cms.update_by_id(update.req(req)).await?;
+        }
+        "updateGlobal" => {
+            let data = document! { "title": "must not be updated" };
+            cms.update_global(UpdateGlobal::new(TARGET_SETTINGS, data).req(req))
+                .await?;
+        }
+        "updateMany" => {
+            let data = document! { "title": "must not be updated" };
+            let update = Update::new(TARGETS, data).filter(target());
+            cms.update(update.disable_transaction(true).req(req))
+                .await?;
+        }
+        "upload" => {
+            return Err(Error::not_implemented(
+                "writing the files of an upload on its own",
+            ));
+        }
+        "verifyEmail" => {
+            cms.verify_email(VerifyEmail::new("users", "any-token").req(req))
+                .await?;
+        }
+        "version" => {
+            let doc = document! { "id": id.clone(), "title": "must not create a version" };
+            save_version(req, cms.collection(TARGETS)?, SaveVersion::new(id, doc)).await?;
+        }
+        _ => {}
+    }
+    Ok(args.data)
 }
