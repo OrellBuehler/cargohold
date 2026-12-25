@@ -16,6 +16,7 @@ cargohold-app = { path = "crates/app" }
 cargohold-auth = { path = "crates/auth" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
+cargohold-cli = { path = "crates/cli" }
 cargohold-fields = { path = "crates/fields" }
 cargohold-files = { path = "crates/files" }
 cargohold-graphql = { path = "crates/graphql" }

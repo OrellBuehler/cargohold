@@ -43,7 +43,7 @@ pub use crate::{
     labels::{format_labels, to_words},
     system::kv_collection,
     timezones::default_timezones,
-    types::{config_schema, entity_schema, generate_types},
+    types::{config_schema, entity_schema, generate_rust_types, generate_types},
 };
 
 pub(crate) fn invalid(message: impl Into<String>) -> Error {

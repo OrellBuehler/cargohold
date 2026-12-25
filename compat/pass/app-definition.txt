@@ -1,0 +1,85 @@
+# cli/int.spec.ts > CLI > --json build --no-types -- --help: builds a Next.js app, `cargohold build` builds a Cargohold app
+# cli/int.spec.ts > CLI > --json run ./scripts/example.ts completed: runs a TypeScript file, scripts of a Cargohold app are commands (`Config::command`)
+# cli/int.spec.ts > CLI > build --help: builds a Next.js app, `cargohold build` builds a Cargohold app
+# cli/int.spec.ts > CLI > generate:db-schema --help: writes a Drizzle schema, which Cargohold does not use
+# cli/int.spec.ts > CLI > generate:db-schema --no-log --json: writes a Drizzle schema, which Cargohold does not use
+# cli/int.spec.ts > CLI > generate:importmap --help: writes an import map, which Cargohold does not use
+# cli/int.spec.ts > CLI > generate:importmap --json: writes an import map, which Cargohold does not use
+# cli/int.spec.ts > CLI > help --json: expects the commands above, covered by crates/cli/src/tests and .github/scripts/template.sh
+# cli/int.spec.ts > CLI > info --json: expects the versions of Node and npm packages, .github/scripts/template.sh checks those of Rust
+# cli/int.spec.ts > CLI > migrate:create cli-test --force-accept-warning --json: expects migrations in TypeScript, covered by .github/scripts/template.sh and crates/migrate/tests/database.rs
+# cli/int.spec.ts > CLI > migrate:status --help: expects migrations in TypeScript, covered by .github/scripts/template.sh and crates/migrate/tests/database.rs
+# cli/int.spec.ts > CLI > migrate:status --json: expects migrations in TypeScript, covered by .github/scripts/template.sh and crates/migrate/tests/database.rs
+# cli/int.spec.ts > CLI > run --help: runs a TypeScript file, scripts of a Cargohold app are commands (`Config::command`)
+# config/int.spec.ts > Config > collection config > allows a custom field in blocks in collection fields: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > collection config > allows a custom field in collection endpoints: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > collection config > allows a custom field in collection fields: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > collection config > allows a custom field in collections: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > collection config > properly merges collection.labels with defaults: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > collection config > should generate the frontend URL of a document: calls a JavaScript function, covered by crates/cargohold/tests/frontend.rs
+# config/int.spec.ts > Config > global config > allows a custom field in global endpoints: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > global config > allows a custom field in global fields: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > global config > allows a custom field in globals: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > global config > should generate the frontend URL of a global: calls a JavaScript function, covered by crates/cargohold/tests/frontend.rs
+# config/int.spec.ts > Config > payload config > allows a custom field at the config root: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > payload config > allows a custom field in the root endpoints: reads the config in JavaScript, `bun compat/run.ts config` compares the finished config with it
+# config/int.spec.ts > Config > payload config > should allow multiple getPayload calls using different configs in same process: starts apps from JavaScript configs, `start` keeps nothing outside of the app it returns
+# plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should allow a plugin to mutate another plugin options via slug: reads the config in JavaScript, covered by crates/app/tests/finished.rs and the ported app, whose finished config is equal
+# plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should allow plugins to find each other by slug: reads the config in JavaScript, covered by crates/app/tests/finished.rs and the ported app, whose finished config is equal
+# plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should execute plugins sorted by order regardless of array position: reads the config in JavaScript, covered by crates/app/tests/finished.rs and the ported app, whose finished config is equal
+# plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should expose typed options on plugins found by slug: reads the config in JavaScript, covered by crates/app/tests/finished.rs and the ported app, whose finished config is equal
+# plugins/int.spec.ts > Collections - Plugins > plugin order, slug, and options > should let a plugin replace the options of a plugin registered without options: reads the config in JavaScript, covered by crates/app/tests/finished.rs and the ported app, whose finished config is equal
+# types/int.spec.ts > typescript.postProcess > should apply multiple postProcess functions in order: reads a file that Payload wrote, covered by crates/app/tests/finished.rs
+# types/int.spec.ts > typescript.postProcess > should apply postProcess functions to generated types: reads a file that Payload wrote, covered by crates/app/tests/finished.rs
+cli/int.spec.ts > CLI > --help (PAYLOAD_CLI_JSON=1)
+cli/int.spec.ts > CLI > countDocuments --help
+cli/int.spec.ts > CLI > countDocuments --input '{"slug":"pages","collection":"pages"}' --json
+cli/int.spec.ts > CLI > countDocuments --slug pages --json
+cli/int.spec.ts > CLI > countDocuments --slug pages --override-access false --json
+cli/int.spec.ts > CLI > countDocuments --slug pages --override-access yes
+cli/int.spec.ts > CLI > countDocuments --slug pages --unknown
+cli/int.spec.ts > CLI > countDocuments --slug pages --where @where.json
+cli/int.spec.ts > CLI > createDocuments --help
+cli/int.spec.ts > CLI > createDocuments --help --json
+cli/int.spec.ts > CLI > createDocuments --input @input.json --returning --json
+cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{"title":"created"}},{"data":{"title":null}}]' --json
+cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{"title":"not created"}}]' --select '{"title":true}' --json
+cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{"title":"one","location":{"longitude":1,"latitude":2}}},{"data":{"title":"two"}}]' --json
+cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{}}]' --draft --returning --json
+cli/int.spec.ts > CLI > createDocuments --slug pages --documents @documents.json --json
+cli/int.spec.ts > CLI > deleteDocuments --slug custom-ids --id 12345678901234567890 --json
+cli/int.spec.ts > CLI > deleteDocuments --slug pages --json
+cli/int.spec.ts > CLI > deleteDocuments refuses a page locked by another user unless --override-lock is passed
+cli/int.spec.ts > CLI > duplicateDocument --slug pages --id <seeded-page-id> --data '{"title":null}' --json
+cli/int.spec.ts > CLI > fail --json
+cli/int.spec.ts > CLI > fail --no-json
+cli/int.spec.ts > CLI > findDocuments --help --json
+cli/int.spec.ts > CLI > findDocuments --slug pages --draft --trash --no-pagination --json
+cli/int.spec.ts > CLI > generate:types --help
+cli/int.spec.ts > CLI > generate:types --json
+cli/int.spec.ts > CLI > hello --help
+cli/int.spec.ts > CLI > hello --name Payload
+cli/int.spec.ts > CLI > help --help
+cli/int.spec.ts > CLI > help --no-json
+cli/int.spec.ts > CLI > info (PAYLOAD_CLI_JSON=1)
+cli/int.spec.ts > CLI > info --help
+cli/int.spec.ts > CLI > info --help --json
+cli/int.spec.ts > CLI > info --help --no-json
+cli/int.spec.ts > CLI > info --no-json
+cli/int.spec.ts > CLI > jobs:handle-schedules --help
+cli/int.spec.ts > CLI > migrate:create --help
+cli/int.spec.ts > CLI > payload
+cli/int.spec.ts > CLI > payload (PAYLOAD_CLI_JSON=1)
+cli/int.spec.ts > CLI > updateDocument --help --json
+cli/int.spec.ts > CLI > updateDocument --input '{"slug":"custom-ids","id":123,"data":{"title":"Updated"},"overrideAccess":false}' --json
+cli/int.spec.ts > CLI > updateDocument --slug custom-ids --id 1e5 --data '{"title":"Updated"}' --json
+cli/int.spec.ts > CLI > updateDocument --slug media --id <seeded-media-id> --data '{"title":"Updated media"}' --file ./test/uploads/image.png
+cli/int.spec.ts > CLI > updateDocument --slug pages --id <page-id> --data '{"metadata":{"title":"Updated"}}' --json
+cli/int.spec.ts > CLI > updateDocument --slug pages --id <page-id> --data '{"title":"Updated"}' --override-access false --json
+cli/int.spec.ts > CLI > updateDocument --slug pages --where '{"title":{"equals":"Seeded page"}}' --data '{"title":"Updated page"}' --json
+cli/int.spec.ts > CLI > updateDocument --slug pages --where '{"title":{"equals":"Seeded page"}}' --data '{"title":"not updated"}' --select '{"title":true}' --json
+cli/int.spec.ts > CLI > updateDocument --slug pages --where '{"title":{"equals":"Seeded page"}}' --data '{"title":null}' --json
+cli/int.spec.ts > CLI > updateDocument refuses a page locked by another user unless --override-lock is passed
+cli/int.spec.ts > CLI > updateGlobal --slug settings --data '{"title":null}' --json
+config/int.spec.ts > Config > cors config > includes a custom header in Access-Control-Allow-Headers
+plugins/int.spec.ts > Collections - Plugins > created pages collection

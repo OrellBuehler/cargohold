@@ -17,8 +17,8 @@ use std::{
 };
 
 use cargohold::{
-    Config, Error, Result, Start, Value, db::PushSchema, json, log_to_stderr, postgres, serve,
-    start_with,
+    Config, Db, Error, Program, Result, SanitizedConfig, Start, Value, db::PushSchema, json,
+    log_to_stderr, postgres, run_command, serve, start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -35,6 +35,7 @@ const NOT_PORTED: u8 = 3;
 #[derive(Default)]
 struct Options {
     app: String,
+    command: Option<Vec<String>>,
     port: u16,
     is_definition: bool,
     print_config: bool,
@@ -72,8 +73,7 @@ fn run() -> Result<ExitCode> {
                 return Ok(ExitCode::SUCCESS);
             }
             "--cli" => {
-                eprintln!("The command line is not implemented yet");
-                return Ok(ExitCode::FAILURE);
+                options.command = Some(arguments.by_ref().skip(1).collect());
             }
             "--definition" => options.is_definition = true,
             "--replay" => options.recordings = Some(value()?.into()),
@@ -108,6 +108,20 @@ fn run() -> Result<ExitCode> {
         println!("{}", finish(with_defaults(&options.app, config))?);
         return Ok(ExitCode::SUCCESS);
     }
+    if let Some(arguments) = &options.command {
+        let url = env::var("DATABASE_URL").unwrap_or_default();
+        let config = app(Config::new("TEST_SECRET", postgres(url)));
+        let program = Program {
+            name: "payload".into(),
+            description: "Manage and operate a local Payload project.".into(),
+            commands: Default::default(),
+        };
+        return Ok(run_command(
+            program,
+            with_defaults(&options.app, config),
+            arguments,
+        ));
+    }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -141,15 +155,17 @@ fn finish(config: Config) -> Result<Value> {
         .build()?
         .block_on(cargohold::sanitize(config));
     Ok(match finished {
-        Ok((config, db)) => {
-            let (id_type, allow_id) = (db.default_id_type(), db.allow_id_on_create());
-            match cargohold_graphql::print_schema(&config, id_type, allow_id) {
-                Ok(schema) => json!({ "finished": config, "schema": schema }),
-                Err(error) => json!({ "finished": config, "schemaError": error.message }),
-            }
-        }
+        Ok((config, db)) => describe(&config, &db),
         Err(error) => json!({ "error": error.to_string() }),
     })
+}
+
+fn describe(config: &SanitizedConfig, db: &Db) -> Value {
+    let (id_type, allow_id) = (db.default_id_type(), db.allow_id_on_create());
+    match cargohold_graphql::print_schema(config, id_type, allow_id) {
+        Ok(schema) => json!({ "finished": config, "schema": schema }),
+        Err(error) => json!({ "finished": config, "schemaError": error.message }),
+    }
 }
 
 fn read_config() -> Result<Config> {

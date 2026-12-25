@@ -8,11 +8,13 @@ use async_trait::async_trait;
 use cargohold::{
     Component, Config, Editor, EditorComponents, EntityConfig, Error, Field, IdType, JsonSchemas,
     Result, RichTextEditor, SanitizedConfig, SchemaPurpose, ValidateArgs, Validity, Value,
-    generate_types, input_schema, json,
+    generate_rust_types, generate_types, input_schema, json,
 };
 use serde::Deserialize;
 
-#[derive(Deserialize)]
+use crate::describe;
+
+#[derive(Clone, Deserialize)]
 struct Call {
     definitions: Vec<(String, Value)>,
     field: String,
@@ -53,7 +55,11 @@ impl RichTextEditor for RecordedEditor {
         field: &Field,
         _is_required: bool,
     ) -> Result<Value> {
-        let call = self.0.lock().ok().and_then(|mut calls| calls.pop_front());
+        let call = self.0.lock().ok().and_then(|mut calls| {
+            let call = calls.pop_front()?;
+            calls.push_back(call.clone());
+            Some(call)
+        });
         let name = field.name().unwrap_or_default();
         let call = call.filter(|call| call.field == name).ok_or_else(|| {
             Error::internal(format!(
@@ -89,7 +95,9 @@ fn finish(input: Input) -> Result<Value> {
     } else {
         Value::Null
     };
-    Ok(json!({ "finished": config, "types": types }))
+    let mut answer = describe(&config, &db);
+    answer["types"] = types;
+    Ok(answer)
 }
 
 fn types(config: &Arc<SanitizedConfig>, id_type: IdType) -> Result<Value> {
@@ -107,7 +115,8 @@ fn types(config: &Arc<SanitizedConfig>, id_type: IdType) -> Result<Value> {
                 .collect::<Result<Value>>()
         })
         .collect::<Result<Value>>()?;
-    Ok(json!({ "inputs": inputs, "text": text }))
+    let rust = generate_rust_types(config, id_type)?;
+    Ok(json!({ "inputs": inputs, "rust": rust, "text": text }))
 }
 
 pub fn finish_recorded() -> Result<()> {

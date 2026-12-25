@@ -2,6 +2,7 @@ mod compile;
 mod doc;
 mod format;
 mod names;
+mod rust;
 mod schema;
 mod select;
 
@@ -12,6 +13,7 @@ use cargohold_contracts::{
     SchemaVariant, Toggle, TypesSchemaArgs, Value,
 };
 
+pub use self::rust::generate_rust_types;
 use self::schema::Schemas;
 
 const STACK: usize = 256 * 1024 * 1024;

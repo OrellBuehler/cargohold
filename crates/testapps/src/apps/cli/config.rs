@@ -1,10 +1,12 @@
+use std::env;
+
 use cargohold::{
-    Access, AccessArgs, AdminConfig, AllowedUrl, BeforeValidateArgs, Collection,
-    CollectionVersions, ConditionArgs, Config, Create, Document, Error, FieldAdmin, Global,
-    GlobalBeforeValidateArgs, Jobs, LocalApi, Result, Schedule, Task, TaskArgs, TaskOutput,
-    TypescriptConfig, Upload, checkbox, document, field, group,
+    AccessArgs, AdminConfig, AllowedUrl, BeforeValidateArgs, Collection, CollectionVersions,
+    Command, CommandArgs, ConditionArgs, Config, Create, Document, DocumentExt, Error, FieldAdmin,
+    Global, GlobalBeforeValidateArgs, Id, IdType, Jobs, LocalApi, Result, Schedule, Task, TaskArgs,
+    TaskOutput, TypescriptConfig, Upload, checkbox, document, field, group,
     js::{Js, Prop},
-    point, text,
+    json, point, text,
 };
 
 fn pages() -> Collection {
@@ -26,16 +28,21 @@ fn pages() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: cli/config.ts:34
-//
-// ({ id, req }) => {
-//   const idType =
-//     req.payload.collections.pages?.customIDType ?? req.payload.db.defaultIDType
-//
-//   return id === undefined || typeof id === (idType === 'number' ? 'number' : 'string')
-// }
-fn pages_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("cli/config.ts:34"))
+fn has_own_id_type(args: &AccessArgs, collection: &str) -> bool {
+    let cms = &args.req.cms;
+    let config = cms.config.collection(collection);
+    let id_type = config
+        .and_then(|config| config.custom_id_type)
+        .unwrap_or_else(|| cms.db.default_id_type());
+    match &args.id {
+        None => true,
+        Some(Id::Number(_)) => id_type == IdType::Number,
+        Some(Id::Text(_)) => id_type != IdType::Number,
+    }
+}
+
+fn pages_update_access(args: AccessArgs) -> bool {
+    has_own_id_type(&args, "pages")
 }
 
 fn pages_before_validate(args: BeforeValidateArgs) -> Result<Option<Document>> {
@@ -69,16 +76,8 @@ fn custom_ids() -> Collection {
         .lock_documents(false)
 }
 
-// Not ported yet: cli/config.ts:108
-//
-// ({ id, req }) => {
-//   const idType =
-//     req.payload.collections['custom-ids']?.customIDType ?? req.payload.db.defaultIDType
-//
-//   return id === undefined || typeof id === (idType === 'number' ? 'number' : 'string')
-// }
-fn custom_ids_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("cli/config.ts:108"))
+fn custom_ids_update_access(args: AccessArgs) -> bool {
+    has_own_id_type(&args, "custom-ids")
 }
 
 fn settings() -> Global {
@@ -104,10 +103,35 @@ async fn noop_handler(args: TaskArgs) -> Result<TaskOutput> {
     Ok(Document::new())
 }
 
-// Not ported yet: cli, cli/config.ts:23
+fn fail_command() -> Command {
+    Command::new("Log a diagnostic and fail.").handler(|args: CommandArgs| async move {
+        args.print("Preparing to fail.");
+        let code = json!({ "code": "EXPECTED_FAILURE" });
+        let error = Error::internal("Expected CLI failure.").with_data(code);
+        Err::<(), _>(error.with_name("Error"))
+    })
+}
+
+fn hello_command() -> Command {
+    Command::new("Return a greeting.")
+        .required("name", json!({ "type": "string" }))
+        .handler(|args: CommandArgs| async move {
+            let message = format!("Hello, {}!", args.args.text("name").unwrap_or_default());
+            if !args.is_json {
+                args.print(&message);
+            }
+            json!({ "message": message })
+        })
+}
+
 // Not ported yet: db, cli/config.ts:129
 pub fn config(config: Config) -> Config {
+    if env::var("PAYLOAD_TEST_CLI_CONFIG_LOG").as_deref() == Ok("true") {
+        eprintln!("Loading CLI config.");
+    }
     config
+        .command("fail", fail_command())
+        .command("hello", hello_command())
         .admin(AdminConfig::new().disable(true))
         .collection(pages())
         .collection(media())
