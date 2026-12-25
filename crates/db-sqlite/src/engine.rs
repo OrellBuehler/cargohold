@@ -423,7 +423,7 @@ fn open(path: &str, wait: Duration) -> Result<Arc<Database>> {
             }
             Err(LimboError::LockingError(_)) => {
                 return Err(Error::internal(format!(
-                    "Another process uses the SQLite database {path}. Only one process can open it at a time."
+                    "Another process uses the SQLite database {path}. Only one process can open it at a time, so stop the other one first."
                 )));
             }
             result => {
