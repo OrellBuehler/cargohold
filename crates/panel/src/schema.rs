@@ -134,7 +134,7 @@ pub(crate) fn find(
                 find(config, &block.fields, &Paths::root(&schema), target)
             }),
             FieldKind::RichText(kind) => {
-                let sub_fields = kind.editor.as_ref()?.sub_fields();
+                let sub_fields = kind.editor.as_ref()?.sub_fields(config);
                 sub_fields.into_iter().find_map(|(key, fields)| {
                     let schema = format!("{}.{key}", own.schema);
                     if target == schema {

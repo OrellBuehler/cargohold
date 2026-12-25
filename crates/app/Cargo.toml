@@ -21,6 +21,7 @@ cargohold-translations.workspace = true
 cargohold-versions.workspace = true
 getrandom.workspace = true
 http.workspace = true
+indexmap.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

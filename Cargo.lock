@@ -376,6 +376,7 @@ dependencies = [
  "cargohold-versions",
  "getrandom 0.4.4",
  "http",
+ "indexmap",
  "serde_json",
  "tokio",
 ]

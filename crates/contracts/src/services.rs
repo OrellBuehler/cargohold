@@ -8,12 +8,13 @@ use std::{
 use async_trait::async_trait;
 use bytes::Bytes;
 use http::HeaderMap;
+use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     Block, ByteStream, Collection, Component, Database, DatabaseAdapter, Document, DocumentRef,
     EntityConfig, Error, FallbackLocale, Field, FieldError, FieldOperation, FlattenedField,
-    Function, Locale, PathSegment, Populate, Req, Result, SanitizedConfig, SchemaPurpose,
+    Function, Label, Locale, PathSegment, Populate, Req, Result, SanitizedConfig, SchemaPurpose,
     SchemaVariant, User, ValidateArgs, Validity, Value, macros::model,
 };
 
@@ -231,8 +232,16 @@ pub trait RichTextEditor: Any + Send + Sync {
         None
     }
 
-    fn sub_fields(&self) -> Vec<(String, Vec<Field>)> {
+    fn sub_fields(&self, _config: &SanitizedConfig) -> Vec<(String, Vec<Field>)> {
         Vec::new()
+    }
+
+    fn panel(&self) -> Option<EditorPanel> {
+        None
+    }
+
+    fn translations(&self, _language: &str) -> Document {
+        Document::new()
     }
 
     fn llm_instructions(&self) -> Option<Editor> {
@@ -352,6 +361,32 @@ pub struct EditorComponents {
     pub cell: Component,
     pub diff: Option<Component>,
     pub field: Component,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditorPanel {
+    pub admin: EditorAdmin,
+    pub config: Option<Value>,
+    pub features: Vec<EditorFeature>,
+    pub views: Option<Component>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditorAdmin {
+    pub hide_add_block_button: bool,
+    pub hide_draggable_block_element: bool,
+    pub hide_gutter: bool,
+    pub hide_insert_paragraph_at_end: bool,
+    pub placeholder: Option<Label>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EditorFeature {
+    pub key: String,
+    pub client: Option<Component>,
+    pub client_props: Document,
+    pub imports: IndexMap<String, Component>,
+    pub schemas: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug)]
