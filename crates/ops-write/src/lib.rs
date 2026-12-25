@@ -6,6 +6,7 @@ mod delete;
 mod duplicate;
 mod locks;
 mod read;
+mod rename;
 mod reorder;
 mod rows;
 mod unique;
@@ -17,8 +18,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use cargohold_contracts::{
     Access, AccessArgs, BulkResult, Create, Delete, DeleteById, Document, Duplicate, File,
-    Function, Id, Req, Result, SanitizedCollection, Update, UpdateById, Validate, ValidationResult,
-    Where, WriteOperations, db::DbContext, execute_access,
+    Function, Id, RenameFile, Req, Result, SanitizedCollection, Update, UpdateById, Validate,
+    ValidationResult, Where, WriteOperations, db::DbContext, execute_access,
 };
 use cargohold_hooks::reject_write_in_validation;
 use cargohold_http::remove_temp_files;
@@ -92,6 +93,15 @@ impl WriteOperations for Writes {
         let collection = req.cms.collection(&args.collection)?.clone();
         in_transaction(req, args.disable_transaction, |req| {
             delete::delete_by_id(req, collection, args)
+        })
+        .await
+    }
+
+    async fn rename_file(&self, req: Req, args: RenameFile) -> Result<Document> {
+        reject_write_in_validation(&req)?;
+        let collection = req.cms.collection(&args.collection)?.clone();
+        in_transaction(req, args.disable_transaction, |req| {
+            rename::rename_file(req, collection, args)
         })
         .await
     }
