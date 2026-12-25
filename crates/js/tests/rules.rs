@@ -4,9 +4,12 @@ use cargohold_contracts::{
     Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Found, Header, Js, Pattern, Prop, add, entries, iso_date,
-    join_lists, keys, largest, parse_float, parse_int, pattern, random, random_uuid, run,
-    run_async, sleep, smallest, stringify, time_of, to_fixed, values,
+    Append, Assign, AssignShared, Found, Header, Js, Map, Pattern, Prop, Set, add, date_text,
+    entries, from_entries, get_date, get_day, get_full_year, get_hours, get_timezone_offset,
+    get_utc_hours, iso_date, join_lists, keys, largest, local_time, parse_float, parse_int,
+    pattern, random, random_uuid, recode, run, run_async, set_date, set_full_year, set_hours,
+    set_month, set_utc_hours, sleep, smallest, stringify, sum_of, time_of, to_fixed, utc_time,
+    values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -363,4 +366,135 @@ fn random_values_have_their_form() {
     assert!(form.test(&id), "{id}");
     assert_ne!(id, random_uuid());
     assert!((0..100).all(|_| (0.0..1.0).contains(&random())));
+}
+
+#[test]
+fn dates_follow_the_time_zone_of_the_server() {
+    let is_child = std::env::var("TZ").is_ok_and(|zone| zone == "Europe/Zurich");
+    if !is_child {
+        let own = std::env::current_exe().unwrap();
+        let name = "dates_follow_the_time_zone_of_the_server";
+        let mut child = std::process::Command::new(own);
+        let output = child.env("TZ", "Europe/Zurich").args(["--exact", name]);
+        assert!(output.output().unwrap().status.success());
+        return;
+    }
+    let time = time_of("2024-03-30T23:30:00Z");
+    assert_eq!(
+        [get_date(time), get_hours(time), get_day(time)],
+        [31.0, 0.0, 0.0]
+    );
+    assert_eq!(
+        [get_utc_hours(time), get_timezone_offset(time)],
+        [23.0, -60.0]
+    );
+    assert_eq!(date_text(time).as_deref(), Some("Sun Mar 31 2024"));
+    let iso = |time| iso_date(time).unwrap();
+    assert_eq!(
+        iso(set_hours(time, [2.0, 30.0])),
+        "2024-03-31T01:30:00.000Z"
+    );
+    assert_eq!(iso(set_date(time, [32.0])), "2024-03-31T22:30:00.000Z");
+    assert_eq!(
+        iso(set_month(time, [-1.0, 0.0])),
+        "2023-11-29T23:30:00.000Z"
+    );
+    assert_eq!(
+        iso(set_full_year(f64::NAN, [2024.0])),
+        "2023-12-31T23:00:00.000Z"
+    );
+    assert_eq!(iso(set_utc_hours(time, [24.0])), "2024-03-31T00:30:00.000Z");
+    assert_eq!(
+        iso(local_time([2024.0, 9.0, 27.0, 2.0, 30.0])),
+        "2024-10-27T00:30:00.000Z"
+    );
+    assert_eq!(iso(utc_time([99.0, 11.0])), "1999-12-01T00:00:00.000Z");
+    assert_eq!(iso(time_of("2024-07-01T10:00")), "2024-07-01T08:00:00.000Z");
+    assert_eq!(iso(time_of("2024-07-01")), "2024-07-01T00:00:00.000Z");
+    assert!(set_hours(f64::NAN, [1.0]).is_nan() && get_full_year(f64::NAN).is_nan());
+    assert_eq!(date_text(f64::NAN), None);
+}
+
+#[test]
+fn sets_and_maps_keep_the_order_of_their_items() {
+    let mut set = Set::new(json!(["b", 1, "a", 1.0, "b"]));
+    assert_eq!(set.values(), json!(["b", 1, "a"]));
+    assert!(set.contains(1) && set.contains("a") && !set.contains("1"));
+    set.add("c");
+    assert!(set.delete("b") && !set.delete("b") && set.len() == 3);
+    assert_eq!(set.values(), json!([1, "a", "c"]));
+    assert_eq!(Set::new("aba").values(), json!(["a", "b"]));
+    assert!(Set::new(None::<Value>).is_empty());
+
+    let mut map = Map::new(json!([["a", 1], [2, []]]));
+    map.set("a", 3);
+    map.set("b", json!({}));
+    map.get_mut(2).append("x");
+    map.get_mut("b").assign("c", true);
+    map.get_mut("missing").assign("c", true);
+    assert!(map.get("a").is(3) && map.contains(2) && map.get("2").is_undefined());
+    assert_eq!(
+        map.entries(),
+        json!([["a", 3], [2, ["x"]], ["b", { "c": true }]])
+    );
+    assert_eq!(from_entries(map.entries()).prop("2"), Some(&json!(["x"])));
+    assert!(map.delete(2) && map.len() == 2);
+    assert_eq!(
+        (map.keys(), map.values()),
+        (json!(["a", "b"]), json!([3, { "c": true }]))
+    );
+}
+
+#[test]
+fn lists_are_joined_and_taken_apart() {
+    let list = json!([1, [2, [3]], "a"]);
+    assert_eq!(list.flat(), Some(json!([1, 2, [3], "a"])));
+    assert_eq!(list.at(-1), Some("a".into()));
+    assert_eq!(
+        (list.at(0), list.at(3), list.at(-4)),
+        (Some(1.into()), None, None)
+    );
+    assert_eq!(
+        ("abc".at(-1), "abc".at(5), "abc".at(-4)),
+        (Some("c".into()), None, None)
+    );
+    assert_eq!(
+        json!([1]).concat(json!([2, 3])).concat(4),
+        Some(json!([1, 2, 3, 4]))
+    );
+    assert_eq!("a".concat(1), Some("a1".into()));
+    let rest = without(document! { "a": 1, "b": 2, "c": 3 }, &["a", "d"]);
+    assert_eq!(rest, document! { "b": 2, "c": 3 });
+}
+
+#[test]
+fn texts_are_encoded_like_node() {
+    assert_eq!(recode("héllo?>", "utf8", "base64"), "aMOpbGxvPz4=");
+    assert_eq!(recode("héllo?>", "utf8", "base64url"), "aMOpbGxvPz4");
+    assert_eq!(recode("aMOp bGxv", "base64", "utf8"), "héllo");
+    assert_eq!(recode("aMOpbGxvPz4", "base64", "utf8"), "héllo?>");
+    assert_eq!(recode("é", "latin1", "base64"), "6Q==");
+    assert_eq!(recode("é", "utf8", "hex"), "c3a9");
+    assert_eq!(recode("c3a9zz41", "hex", "utf8"), "é");
+}
+
+#[test]
+fn keys_that_are_numbers_come_first() {
+    let own = Document::new()
+        .with("b", 1)
+        .with("10", 2)
+        .with("a", 3)
+        .with("9", 4)
+        .with("09", 5)
+        .with("10", 6);
+    assert_eq!(keys(&own), json!(["9", "10", "b", "a", "09"]));
+    assert!(own.prop("10").is(6));
+    let pairs = json!([["z", 1], ["2", 2], ["1", 3]]);
+    assert_eq!(keys(from_entries(pairs)), json!(["1", "2", "z"]));
+}
+
+#[test]
+fn a_sum_with_a_missing_value_is_not_a_number() {
+    assert!(sum_of(1, None::<&Value>).is_nan() && add(1, None::<&Value>).is_null());
+    assert!(sum_of("1", 2).is(12) && sum_of(1, 2).is(3));
 }

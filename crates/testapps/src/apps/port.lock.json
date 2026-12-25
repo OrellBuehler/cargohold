@@ -2660,7 +2660,7 @@
     "pages": "6011cfdc"
   },
   "plugin_nested_docs/collections/populate_full_title.rs": {
-    "populate_full_title": "444e34eb"
+    "populate_full_title": "8db0566f"
   },
   "plugin_nested_docs/collections/users.rs": {
     "users": "e1b6970c"
@@ -3338,7 +3338,7 @@
   },
   "trash/collections/registrations.rs": {
     "registrations": "c404343f",
-    "registrations_after_change": "73f736e6"
+    "registrations_after_change": "a4a4e90d"
   },
   "trash/collections/restricted_collection.rs": {
     "restricted_collection": "d8212e45"

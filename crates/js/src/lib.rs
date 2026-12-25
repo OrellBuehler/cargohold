@@ -11,16 +11,18 @@ mod number;
 mod object;
 mod pattern;
 mod prop;
+mod recode;
 mod request;
 mod response;
 mod run;
+mod set;
 mod transaction;
 mod uri;
 mod view;
 
 pub use assign::{Append, Assign, AssignShared};
 pub use crypto::{hmac_sha256_hex, random_hex, sha256_hex};
-pub use date::{iso_date, time_of};
+pub use date::*;
 pub use email::addresses;
 pub use error::field_error;
 pub use fetch::{Fetch, Fetched, fetch};
@@ -30,12 +32,16 @@ pub use header::{
 };
 pub use next::{revalidate_path, revalidate_tag};
 pub use number::{largest, parse_float, parse_int, random, random_uuid, smallest, to_fixed};
-pub use object::{add, entries, join_lists, keys, parse_json, stringify, values};
+pub use object::{
+    add, entries, join_lists, keys, objects_mut, parse_json, stringify, sum_of, values, without,
+};
 pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};
+pub use recode::recode;
 pub use request::{read_json, read_text};
 pub use response::{WithHeader, empty_response, text_response};
-pub use run::{now_ms, run, run_async, sleep};
+pub use run::{in_background, now_ms, run, run_async, sleep};
+pub use set::{Map, Set, from_entries};
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, search_params};
 pub use view::{Js, View};

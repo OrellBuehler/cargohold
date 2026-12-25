@@ -10,8 +10,8 @@ use cargohold::{
 };
 
 use crate::apps::port_example::src::{
-    collections::{customers, orders, posts, users},
-    endpoints::{download_orders, import_orders, paid, search, small, subscribe},
+    collections::{customers, orders, posts, projects, users},
+    endpoints::{download_orders, import_orders, members, paid, revenue, search, small, subscribe},
 };
 
 fn settings() -> Global {
@@ -63,6 +63,7 @@ pub fn config(config: Config) -> Config {
         .collection(customers::customers())
         .collection(orders::orders())
         .collection(posts::posts())
+        .collection(projects::projects())
         .db(postgres(env::var("DATABASE_URL").unwrap_or_default()))
         .editor(lexical())
         .endpoint(small::contact())
@@ -70,9 +71,12 @@ pub fn config(config: Config) -> Config {
         .endpoint(small::echo())
         .endpoint(small::home())
         .endpoint(import_orders::import_orders())
+        .endpoint(members::invite_member())
         .endpoint(small::latest())
         .endpoint(paid::paid())
+        .endpoint(revenue::revenue())
         .endpoint(search::search())
+        .endpoint(members::show_member())
         .endpoint(subscribe::subscribe())
         .global(settings())
         .jobs(

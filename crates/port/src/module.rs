@@ -45,21 +45,43 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "add_response_headers",
     "addresses",
     "commit_transaction",
+    "date_text",
     "empty_response",
     "encode_uri_component",
     "entries",
     "fetch",
     "field_error",
+    "from_entries",
     "generate_cookie",
+    "get_date",
+    "get_day",
+    "get_full_year",
+    "get_hours",
+    "get_milliseconds",
+    "get_minutes",
+    "get_month",
+    "get_seconds",
+    "get_timezone_offset",
+    "get_utc_date",
+    "get_utc_day",
+    "get_utc_full_year",
+    "get_utc_hours",
+    "get_utc_milliseconds",
+    "get_utc_minutes",
+    "get_utc_month",
+    "get_utc_seconds",
     "headers",
     "hmac_sha256_hex",
+    "in_background",
     "init_transaction",
     "iso_date",
     "join_lists",
     "keys",
     "kill_transaction",
     "largest",
+    "local_time",
     "now_ms",
+    "objects_mut",
     "parse_float",
     "parse_int",
     "parse_json",
@@ -68,20 +90,38 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "random_uuid",
     "read_json",
     "read_text",
+    "recode",
     "revalidate_path",
     "revalidate_tag",
     "run",
     "run_async",
     "search_params",
+    "set_date",
+    "set_full_year",
+    "set_hours",
+    "set_milliseconds",
+    "set_minutes",
+    "set_month",
     "set_response_header",
+    "set_seconds",
+    "set_utc_date",
+    "set_utc_full_year",
+    "set_utc_hours",
+    "set_utc_milliseconds",
+    "set_utc_minutes",
+    "set_utc_month",
+    "set_utc_seconds",
     "sha256_hex",
     "sleep",
     "smallest",
     "stringify",
+    "sum_of",
     "text_response",
     "time_of",
     "to_fixed",
+    "utc_time",
     "values",
+    "without",
 ];
 
 const LOCAL_API: &[&str] = &[
@@ -94,18 +134,23 @@ const LOCAL_API: &[&str] = &[
     "duplicate",
     "find",
     "find_by_id",
+    "find_distinct",
     "find_global",
     "find_global_version_by_id",
     "find_global_versions",
     "find_version_by_id",
     "find_versions",
+    "forgot_password",
     "login",
     "queue",
+    "reset_password",
     "restore_global_version",
     "restore_version",
+    "unlock",
     "update",
     "update_by_id",
     "update_global",
+    "verify_email",
 ];
 
 const TRAITS: &[(&str, &[&str])] = &[
@@ -115,9 +160,12 @@ const TRAITS: &[(&str, &[&str])] = &[
     (
         "Js",
         &[
+            "at",
             "char_at",
+            "concat",
             "defined_or",
             "ends_with",
+            "flat",
             "found",
             "includes",
             "index_of",
@@ -169,8 +217,10 @@ const TRAITS: &[(&str, &[&str])] = &[
 ];
 
 fn calls_local_api(code: &str) -> bool {
-    code.split("cms.").skip(1).any(|rest| {
-        rest.split_once('(')
+    code.split("cms").skip(1).any(|rest| {
+        rest.trim_start()
+            .strip_prefix('.')
+            .and_then(|rest| rest.trim_start().split_once('('))
             .is_some_and(|(method, _)| LOCAL_API.contains(&method))
     })
 }
@@ -181,6 +231,10 @@ pub fn may_call_local_api(code: &str) -> bool {
     })
 }
 
+fn without_std(code: &str) -> String {
+    code.replace(".concat()", "")
+}
+
 pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
     if name == "LocalApi" {
         return Some(calls_local_api(code));
@@ -189,7 +243,7 @@ pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
         "AssignShared" => &["assign"],
         name => TRAITS.iter().find(|(own, _)| *own == name)?.1,
     };
-    Some(names(code).iter().any(|token| {
+    Some(names(&without_std(code)).iter().any(|token| {
         token.before == Before::Dot && token.after == Some('(') && methods.contains(&token.text)
     }))
 }
@@ -330,7 +384,8 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut http = BTreeSet::new();
     let mut richtext = BTreeSet::new();
     let mut uses_env = false;
-    for token in names(code) {
+    let code = without_std(code);
+    for token in names(&code) {
         let name = token.text;
         if token.before != Before::Other {
             let method = TRAITS
@@ -369,7 +424,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
-            Some(':') if matches!(name, "Fetch" | "Js" | "SearchParams") => {
+            Some(':') if matches!(name, "Fetch" | "Js" | "Map" | "SearchParams" | "Set") => {
                 traits.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
@@ -383,7 +438,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             _ => {}
         }
     }
-    if calls_local_api(code) {
+    if calls_local_api(&code) {
         library.insert("LocalApi");
     }
     let mut text = String::new();

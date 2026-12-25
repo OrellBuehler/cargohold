@@ -69,6 +69,11 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
+| `new Set(tags)`, `new Map(rows.map((row) => [row.id, row]))` | `Set::new(…)`, `Map::new(…)`, which keep the order like JavaScript |
+| `const { password, ...rest } = user` | `without(&user, &["password"])` |
+| `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
+| `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
+| `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(&mut items).zip(0i64..)` |
 
 [`example`](example/src) is a small shop with such functions, and [its port](../testapps/src/apps/port_example/src) is part of the test apps.
 

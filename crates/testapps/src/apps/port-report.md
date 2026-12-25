@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1165 of 1376 |
-| Others that are written by hand | 137 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1110 of 1243 |
+| Functions | 1167 of 1376 |
+| Others that are written by hand | 139 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1111 of 1243 |
 
 ## Left to do
 
@@ -20,7 +20,7 @@ Written by `cargohold-port`, do not edit.
 - 2 times: has an unknown form
 - 72 times: has no counterpart yet
 - 55 times: is not ported
-- 79 times: needs to be written by hand
+- 75 times: needs to be written by hand
 
 ### a11y/config
 
@@ -59,9 +59,7 @@ Written by `cargohold-port`, do not edit.
 ### cli/config
 
 - `cli` has no counterpart yet, `cli/config.ts:23`
-- `custom_ids_update_access` needs to be written by hand because it reads `collections`, `cli/config.ts:108`
 - `db` has no counterpart yet, `cli/config.ts:129`
-- `pages_update_access` needs to be written by hand because it reads `collections`, `cli/config.ts:34`
 
 ### collections_graphql/config
 
@@ -352,10 +350,6 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
 
-### plugin_nested_docs/collections/populate_full_title
-
-- `populate_full_title` needs to be written by hand because it calls `generateFullTitle`, which counts the items of a list, `plugin-nested-docs/collections/populateFullTitle.ts:16`
-
 ### plugin_nested_docs/config
 
 - `plugins (nestedDocsPlugin)` is not ported, `plugin-nested-docs/config.ts:29`
@@ -384,7 +378,6 @@ Written by `cargohold-port`, do not edit.
 
 ### plugins/config
 
-- `plugin` needs to be written by hand because it takes `Config`, `plugins/config.ts:102`
 - `plugins` is not ported, `plugins/config.ts:101`
 
 ### query_presets/config
@@ -420,7 +413,7 @@ Written by `cargohold-port`, do not edit.
 
 ### queues/workflows/parallel_task_workflow
 
-- `parallel_task_handler` needs to be written by hand because it calls `Array.from`, `queues/workflows/parallelTaskWorkflow.ts:12`
+- `parallel_task_handler` needs to be written by hand because it runs a task that waits for `req.payload.db.create({`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
 ### select/config_postgreslogs
 

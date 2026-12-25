@@ -21,7 +21,7 @@ Four of Payload's templates are ported next to them, in `templates`:
 | Ecommerce | 34 of 34 | MongoDB, three official plugins |
 | With Postgres | 1 of 1 | image sizes |
 
-The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 26 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies), and all of them convert.
+The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 33 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day), and all of them convert.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
@@ -62,7 +62,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A hook that changes `data` and returns nothing returns the changed document in Rust, because Payload goes on with the object that the hook changed.
 - A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
 - `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
-- A function that writes a date as text in the server's time zone is not converted, and neither is `localeCompare`. Both depend on the machine and its language, so a person should choose what the app needs.
+- Dates are read and changed in the time zone of the server, like in Node. A function that writes a date as text is not converted, and neither is `localeCompare` or `Intl`. They depend on the language of the machine, so a person should choose what the app needs.
+- Work that the original starts without waiting for it goes on in the background with `in_background`. An error in it is written to the log, because nobody else would see it.
 - Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.
 - `fetch` in `cargohold::js` is a small client on `hyper` and `rustls`, which the server uses anyway. It reads the whole answer at once, up to 64 MB, and does not ask for compressed answers.
 - `cargohold::js` works on Rust's own types and does not wrap them. `args.req.user.prop("role").is("admin")` reads a missing user like `req.user?.role === 'admin'`. Where the original would throw because it reads a property of `undefined`, the port sees a missing value.

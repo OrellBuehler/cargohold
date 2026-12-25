@@ -9,5 +9,6 @@ pub fn users() -> Collection {
         .field(select("roles", ["admin", "editor"]).has_many(true))
         .field(array("tenants").field(relationship("tenant", "customers")))
         .field(relationship("tenant", "customers"))
+        .field(relationship("projects", "projects").has_many(true))
         .after_login(remember_tenant::remember_tenant)
 }
