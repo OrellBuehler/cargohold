@@ -1,7 +1,4 @@
-use cargohold::{
-    Access, AccessArgs, Collection, Error, Function, Response, Result, Upload, UploadHandlerArgs,
-    text,
-};
+use cargohold::{AccessArgs, Collection, Function, Response, Upload, UploadHandlerArgs, text};
 
 pub fn dynamic_media() -> Collection {
     Collection::new("dynamic-media")
@@ -17,22 +14,10 @@ pub fn dynamic_media() -> Collection {
         )
 }
 
-// Not ported yet: upload-dynamic/collections/DynamicMedia.ts:13
-//
-// ({ req }) => (req.fileTransform ? Boolean(req.user) : true)
-pub fn dynamic_media_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "upload-dynamic/collections/DynamicMedia.ts:13",
-    ))
+pub fn dynamic_media_read_access(args: AccessArgs) -> bool {
+    !args.req.is_file_transform || args.req.user.is_some()
 }
 
-// Not ported yet: upload-dynamic/collections/DynamicMedia.ts:19
-//
-// (_req, { params }) => {
-//   sourceReadCalls.push(params.filename)
-// }
-pub fn dynamic_media_handlers(_: UploadHandlerArgs) -> Result<Option<Response>> {
-    Err(Error::not_implemented(
-        "upload-dynamic/collections/DynamicMedia.ts:19",
-    ))
+pub fn dynamic_media_handlers(_: UploadHandlerArgs) -> Option<Response> {
+    None
 }

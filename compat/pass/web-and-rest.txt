@@ -211,6 +211,7 @@ sdk/int.spec.ts > @payloadcms/sdk > should execute logout
 sdk/int.spec.ts > @payloadcms/sdk > should execute logout with allSessions
 sdk/int.spec.ts > @payloadcms/sdk > should execute me
 sdk/int.spec.ts > @payloadcms/sdk > should execute refreshToken
+sdk/int.spec.ts > @payloadcms/sdk > should execute renameFile
 sdk/int.spec.ts > @payloadcms/sdk > should execute restoreGlobalVersion
 sdk/int.spec.ts > @payloadcms/sdk > should execute restoreVersion
 sdk/int.spec.ts > @payloadcms/sdk > should execute unlock
