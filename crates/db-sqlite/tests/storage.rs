@@ -80,6 +80,18 @@ async fn undoes_everything_when_one_step_fails() {
     }
 }
 
+#[tokio::test]
+async fn keeps_a_database_in_memory() {
+    let ctx = DbContext::default();
+    for transactions in [false, true] {
+        let cms = app(sqlite(":memory:").transactions(transactions)).await;
+        let other = app(sqlite("file::memory:").transactions(transactions)).await;
+        create(&cms, &ctx, "posts", document! { "title": "one" }).await;
+        assert_eq!(all(&cms, "posts").await[0]["title"], "one");
+        assert!(all(&other, "posts").await.is_empty());
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn lets_many_requests_write_at_the_same_time() {
     for transactions in [false, true] {
