@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
