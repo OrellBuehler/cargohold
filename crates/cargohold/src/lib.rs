@@ -28,7 +28,8 @@ pub async fn start(config: Config) -> Result<Cms> {
         operations: Operations {
             read: Arc::new(cargohold_ops_read::Reads),
             write: Arc::new(cargohold_ops_write::Writes),
-            fields: Arc::new(cargohold_fields::Fields),
+            fields: Arc::new(cargohold_hooks::Fields),
+            data_loader: || Arc::new(cargohold_hooks::Loader::default()),
             ..Operations::default()
         },
     });

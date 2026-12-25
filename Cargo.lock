@@ -122,7 +122,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-contracts",
  "cargohold-db-postgres",
- "cargohold-fields",
+ "cargohold-hooks",
  "cargohold-http",
  "cargohold-local-api",
  "cargohold-ops-read",
@@ -218,7 +218,12 @@ version = "0.0.0"
 name = "cargohold-hooks"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "cargohold",
  "cargohold-contracts",
+ "cargohold-fields",
+ "indexmap",
+ "tokio",
 ]
 
 [[package]]
