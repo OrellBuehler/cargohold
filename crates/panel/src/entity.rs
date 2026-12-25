@@ -1,5 +1,5 @@
 use cargohold_contracts::{
-    EntityConfig, Error, Field, Req, Result, SanitizedCollection, SanitizedGlobal, Toggle,
+    Document, EntityConfig, Error, Field, Req, Result, SanitizedCollection, SanitizedGlobal, Toggle,
 };
 
 use crate::schema::collection_fields;
@@ -45,5 +45,12 @@ pub(crate) fn fields(req: &Req, entity: &EntityConfig) -> Vec<Field> {
     match entity {
         EntityConfig::Collection(collection) => collection_fields(req, collection),
         EntityConfig::Global(global) => global.fields.clone(),
+    }
+}
+
+pub(crate) fn components(entity: &EntityConfig) -> &Document {
+    match entity {
+        EntityConfig::Collection(collection) => &collection.admin.components,
+        EntityConfig::Global(global) => &global.admin.components,
     }
 }

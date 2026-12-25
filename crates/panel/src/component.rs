@@ -105,13 +105,20 @@ pub(crate) fn node(component: &Component, props: &Props) -> Node {
     element(component, props).map_or_else(Node::default, Node::from)
 }
 
+pub(crate) fn nodes(components: &[Component], props: &Props) -> Node {
+    let components = components.iter().enumerate();
+    components
+        .filter_map(|(index, component)| {
+            let mut element = element(component, props)?;
+            element.key = Some(index.to_string());
+            Some(element)
+        })
+        .collect()
+}
+
 pub(crate) fn render(value: Option<&Value>, props: &Props) -> Node {
     match value {
-        Some(Value::Array(components)) => components
-            .iter()
-            .filter_map(parse)
-            .map(|component| node(&component, props))
-            .collect(),
+        Some(Value::Array(_)) => nodes(&list(value), props),
         Some(component) => parse(component).map_or_else(Node::default, |one| node(&one, props)),
         None => Node::default(),
     }

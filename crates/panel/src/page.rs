@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Component, Document, Element, FallbackLocale, HasFirstUser, Hidden, HiddenArgs, Node,
-    PageAnswer, PageArgs, PageView, Req, Result, TemplateType, Value, VerifyEmail,
+    Component, Document, Element, EntityConfig, FallbackLocale, HasFirstUser, Hidden, HiddenArgs, Node,
+    PageAnswer, PageArgs, PageView, RenderDocument, Req, Result, TemplateType, Value, VerifyEmail,
     VisibleEntities, json,
 };
 
@@ -10,6 +10,7 @@ use crate::{
     client_config::ClientConfigs,
     component::{self, Props, panel, ui},
     context::{Context, chosen_locale},
+    document::{DocumentPage, Outcome},
     layout::filter_locales,
     meta, nav, preferences,
     route::{self, Route, View},
@@ -321,9 +322,36 @@ impl Page<'_> {
             }
             Some(View::Unauthorized) => panel("UnauthorizedView"),
             Some(View::Verify) => self.verify().await?,
+            Some(View::Document) => return self.document().await,
             _ => ui("NotFoundClient"),
         };
         Ok(Rendered::View(view.into()))
+    }
+
+    async fn document(&self) -> Result<Rendered> {
+        let route = &self.route;
+        let entity = match (&route.collection, &route.global) {
+            (Some(collection), _) => EntityConfig::Collection(collection.clone()),
+            (None, Some(global)) => EntityConfig::Global(global.clone()),
+            (None, None) => return Ok(Rendered::NotFound),
+        };
+        let page = DocumentPage {
+            req: self.context.req.clone(),
+            permissions: &self.context.permissions,
+            options: RenderDocument::new(entity.slug()),
+            entity,
+            id: route.id.clone(),
+            segments: &self.segments,
+            visible: Some(&self.visible),
+            view_type: &route.view_type,
+            sub_view: route.sub_view,
+            search_params: self.search_params,
+        };
+        Ok(match page.render().await? {
+            Outcome::View { node, .. } => Rendered::View(node),
+            Outcome::Redirect(url) => Rendered::Redirect(url),
+            Outcome::NotFound => Rendered::NotFound,
+        })
     }
 
     fn redirect_target(&self) -> String {

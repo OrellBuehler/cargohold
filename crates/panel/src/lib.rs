@@ -2,10 +2,13 @@ mod build_form_state;
 mod client_config;
 mod component;
 mod context;
+mod date;
+mod document;
 mod entity;
 mod files;
 mod form_data;
 mod form_state;
+mod join;
 mod layout;
 mod locking;
 mod meta;
@@ -73,6 +76,12 @@ impl Panel for AdminPanel {
             _ => return Err(Error::unauthorized(&req.i18n)),
         };
         match call {
+            ServerFunction::RenderDocument(args) => {
+                document::render_document(&context, *args).await
+            }
+            ServerFunction::RenderDocumentSlots(args) => {
+                document::render_slots(&context, args).await
+            }
             _ => Err(Error::not_implemented("this function of the panel")),
         }
     }
