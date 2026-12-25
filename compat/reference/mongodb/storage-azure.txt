@@ -1,0 +1,45 @@
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > creates a document from a client-uploaded image with no saved transforms via the real Azure handler, reading only its header
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > creates a document from a client-uploaded image with only a saved focal point via the real Azure handler, reading only its header
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > downloads a client upload once for a bulk update and removes its temp files
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > fetches the whole client-uploaded file for a transformer that handles its type
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > keeps req.file in sync with the checked file after the full download
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > should fetch the whole client-uploaded image when Sharp applies a saved crop
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > verifies a client-uploaded non-image with a bounded read
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should read only byte ranges of a client-uploaded video for its variant hook, with MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should read only byte ranges of a client-uploaded video for its variant hook, without MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should reject a client-uploaded video whose boxes do not fill the file, with MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should reject a client-uploaded video whose boxes do not fill the file, without MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should delete an existing upload at its pre-upgrade object key
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should ignore a foreign document prefix supplied without a file
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should issue a unique filename when a duplicate already exists
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should prefer the exact legacy object when both old and contained keys exist
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should preserve prefix.defaultValue while storing the file beneath the collection prefix
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should reject an unmatched query prefix for an existing legacy upload
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should replace a legacy upload inside the collection prefix and clean up its old object
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should reuse the access-checked document for an image-size filename without a second lookup
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should serve and transform only the access-checked document when another prefix has the same filename
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > variants with a large upload (real Azure handler) > creates a document and generates image sizes from a large client-uploaded image via the real Azure handler
+storage-azure/int.spec.ts > @payloadcms/storage-azure > can upload
+storage-azure/int.spec.ts > @payloadcms/storage-azure > can upload with prefix
+storage-azure/int.spec.ts > @payloadcms/storage-azure > has prefix field by default even when plugin is disabled
+storage-azure/int.spec.ts > @payloadcms/storage-azure > preserves mime type when uploaded via rest endpoint
+storage-azure/int.spec.ts > @payloadcms/storage-azure > returns 404 for non-existing file
+storage-azure/int.spec.ts > @payloadcms/storage-azure > should copy a private blob without replacing an existing destination
+storage-azure/int.spec.ts > @payloadcms/storage-azure > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-azure/publicAccess.int.spec.ts > storage-azure container access > should allow anonymous access when the container is created with an explicit public opt-in
+storage-azure/publicAccess.int.spec.ts > storage-azure container access > should reject anonymous access to a plugin-created private container while the Payload route still serves the file
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > can upload
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > can upload with prefix
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > preserves mime type when uploaded via rest endpoint
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > returns 404 for non-existing file
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should discard staged blocks when the session is cancelled
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should fail permanently when the container does not exist
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should finish a completion retried after the blob was copied
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should not let an unexpired block URL change the stored file
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should only return missing blocks after an interruption
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should replace the file of an existing document
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should resume a browser upload without resending confirmed blocks
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should return a file reference that a normal create request can claim
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should stage blocks away from the final path and remove them on completion
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should upload a file in blocks and create the document on completion

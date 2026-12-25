@@ -1,0 +1,15 @@
+# expected +0 to be 2 // Object.is equality
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure scheduler does not schedule more jobs than needed if executed sequentially - max. 2 jobs configured
+
+# expected +0 to be 20 // Object.is equality
+queues/postgres-logs.int.spec.ts > queues - postgres logs > ensure running jobs uses minimal db calls
+
+# expected 2 to be 6 // Object.is equality
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure job is scheduled every second - max. 2 jobs configured
+
+# expected false to be true // Object.is equality
+queues/int.spec.ts > Queues - Payload > when a queued task slug is no longer registered in config > should permanently fail the job after one attempt instead of retrying forever
+queues/int.spec.ts > Queues - Payload > when a queued task slug is no longer registered in config > should permanently fail when a workflow handler calls a task that has been removed
+
+# payload.crons is not available when testing Cargohold
+queues/int.spec.ts > Queues - Payload > cron recovery > should recover cron after a transient DB error in jobs.run

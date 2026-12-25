@@ -1,0 +1,16 @@
+field-access-context/int.spec.ts > field access collection context > should leave collectionSlug undefined and set globalSlug for global field access callbacks
+field-access-context/int.spec.ts > field access collection context > should make configured virtual input available to hooks without persisting it
+field-access-context/int.spec.ts > field access collection context > should pass child collectionSlug when reading a populated relationship child from a global
+field-access-context/int.spec.ts > field access collection context > should pass child collectionSlug when reading populated relationship children
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to GraphQL read field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to REST create field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to REST read field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to findDistinct field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to local create field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to local read field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to update field access callbacks
+field-access-context/int.spec.ts > field access collection context > should pass collectionSlug when building collection field permissions
+field-access-context/int.spec.ts > field access collection context > should preserve extra top-level data and configured field values
+field-access-context/int.spec.ts > field access collection context > should strip unsupported bulk update keys before persistence
+field-access-context/int.spec.ts > field access collection context > should strip unsupported collection update keys before persistence
+field-access-context/int.spec.ts > field access collection context > should strip unsupported global update keys before persistence

@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5423 |
 | Endpoints | 35 |
 | Functions | 1080 of 1377 |
-| Others that are written by hand | 80 |
+| Others that are written by hand | 139 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1066 of 1231 |
 
 ## Left to do
@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 2 times: has an unknown form
 - 176 times: has no counterpart yet
 - 57 times: is not ported
-- 217 times: needs to be written by hand
+- 158 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -184,19 +184,6 @@ Written by `cargohold-port`, do not edit.
 
 - `editor (lexicalEditor)` has no counterpart yet, `embed/config.ts:21`
 
-### field_access_context/collections/parents
-
-- `field_access_context_parents_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `field-access-context/collections/Parents/index.ts:9`
-- `save_instruction_before_change` needs to be written by hand because it sets `siblingData.title`, `field-access-context/collections/Parents/index.ts:42`
-
-### field_access_context/globals/access_context_global
-
-- `field_access_context_global_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `field-access-context/globals/AccessContextGlobal.ts:9`
-
-### field_access_context/shared
-
-- `access_create_probe_create_access` needs to be written by hand because it calls `pushAccessLog`, `field-access-context/shared.ts:45`
-
 ### field_error_states/collections/prev_value
 
 - `title_validate` needs to be written by hand because it uses `try {`, `field-error-states/collections/PrevValue/index.ts:17`
@@ -264,94 +251,9 @@ Written by `cargohold-port`, do not edit.
 - `get_config_marker_handler` needs to be written by hand because it reads `payload`, `hmr/config.ts:22`
 - `hooks.afterHotReload` has no counterpart yet, `hmr/config.ts:32`
 
-### hooks/collections/after_operation
-
-- `after_operation_after_operation` needs to be written by hand because it takes `AfterOperationArgs`, `hooks/collections/AfterOperation/index.ts:10`
-
-### hooks/collections/before_operation
-
-- `before_operation_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `hooks/collections/BeforeOperation/index.ts:15`
-
-### hooks/collections/context_hooks
-
-- `context_hooks_after_change` needs to be written by hand because it waits for `req.payload.update({`, `hooks/collections/ContextHooks/index.ts:45`
-- `context_hooks_before_change` needs to be written by hand because it uses `args.req.context` as a value, `hooks/collections/ContextHooks/index.ts:34`
-- `context_hooks_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `hooks/collections/ContextHooks/index.ts:14`
-
-### hooks/collections/data
-
-- `data_hooks_after_change` needs to be written by hand because it calls `JSON.stringify`, `hooks/collections/Data/index.ts:29`
-- `data_hooks_after_operation` needs to be written by hand because it takes `AfterOperationArgs`, `hooks/collections/Data/index.ts:46`
-- `data_hooks_after_read` needs to be written by hand because it calls `JSON.stringify`, `hooks/collections/Data/index.ts:39`
-- `data_hooks_before_change` needs to be written by hand because it calls `JSON.stringify`, `hooks/collections/Data/index.ts:22`
-- `data_hooks_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `hooks/collections/Data/index.ts:15`
-- `data_hooks_before_read` needs to be written by hand because it calls `JSON.stringify`, `hooks/collections/Data/index.ts:34`
-- `field_collection_and_field_after_read` needs to be written by hand because it calls `JSON.stringify`, `hooks/collections/Data/index.ts:76`
-- `field_collection_and_field_before_change` needs to be written by hand because it calls `JSON.stringify`, `hooks/collections/Data/index.ts:68`
-
-### hooks/collections/hook
-
-- `field_after_change_after_change` needs to be written by hand because it sets `data.fieldAfterChange`, `hooks/collections/Hook/index.ts:82`
-- `field_after_read_after_read` needs to be written by hand because it sets `data.fieldAfterRead`, `hooks/collections/Hook/index.ts:101`
-- `field_before_change_before_change` needs to be written by hand because it sets `data.fieldBeforeChange`, `hooks/collections/Hook/index.ts:61`
-- `field_before_validate_before_validate` needs to be written by hand because it sets `data.fieldBeforeValidate`, `hooks/collections/Hook/index.ts:48`
-- `hooks_after_change` needs to be written by hand because it calls `validateHookOrder`, `hooks/collections/Hook/index.ts:32`
-- `hooks_after_read` needs to be written by hand because it calls `validateHookOrder`, `hooks/collections/Hook/index.ts:40`
-- `hooks_before_change` needs to be written by hand because it calls `validateHookOrder`, `hooks/collections/Hook/index.ts:30`
-- `hooks_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `hooks/collections/Hook/index.ts:16`
-- `hooks_before_read` needs to be written by hand because it calls `validateHookOrder`, `hooks/collections/Hook/index.ts:39`
-- `hooks_before_validate` needs to be written by hand because it calls `validateHookOrder`, `hooks/collections/Hook/index.ts:29`
-
 ### hooks/collections/nested_after_change_hook
 
 - `lexical: editor (lexicalEditor)` has no counterpart yet, `hooks/collections/NestedAfterChangeHook/index.ts:41`
-
-### hooks/collections/transform
-
-- `localized_transform_after_change` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:39`
-- `localized_transform_after_read` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:40`
-- `localized_transform_before_change` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:38`
-- `localized_transform_before_validate` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:37`
-- `transform_after_change` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:28`
-- `transform_after_read` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:29`
-- `transform_before_change` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:27`
-- `transform_before_validate` needs to be written by hand because it calls `validateFieldTransformAction`, `hooks/collections/Transform/index.ts:26`
-
-### hooks/collections/users
-
-- `before_login_hook` needs to be written by hand because it throws an error with a computed message, `hooks/collections/Users/index.ts:10`
-- `hooks_users_before_validate` needs to be written by hand because it calls `context.resetPasswordDraftCalls.push`, `hooks/collections/Users/index.ts:53`
-
-### hooks/collections/users/after_login_hook
-
-- `after_login_hook` needs to be written by hand because it reads `payload`, `hooks/collections/Users/afterLoginHook.ts:3`
-
-### hooks/collections/users/me_hook
-
-- `me_hook` needs to be written by hand because it takes `MeHookArgs`, `hooks/collections/Users/meHook.ts:3`
-
-### hooks/collections/users/refresh_hook
-
-- `refresh_hook` needs to be written by hand because it takes `RefreshHookArgs`, `hooks/collections/Users/refreshHook.ts:3`
-
-### hooks/collections/value
-
-- `slug_before_change` needs to be written by hand because it sets `siblingData.beforeChange_value`, `hooks/collections/Value/index.ts:18`
-- `slug_before_validate` needs to be written by hand because it sets `siblingData.beforeValidate_value`, `hooks/collections/Value/index.ts:12`
-
-### hooks/config
-
-- `after_error` needs to be written by hand because it returns `Option<AfterErrorResult>`, `hooks/config.ts:71`
-- `after_init` needs to be written by hand because it takes `Cms`, `hooks/config.ts:73`
-
-### hooks/globals/data
-
-- `data_hooks_global_after_change` needs to be written by hand because it calls `JSON.stringify`, `hooks/globals/Data/index.ts:38`
-- `data_hooks_global_after_read` needs to be written by hand because it calls `JSON.stringify`, `hooks/globals/Data/index.ts:25`
-- `data_hooks_global_before_change` needs to be written by hand because it calls `JSON.stringify`, `hooks/globals/Data/index.ts:13`
-- `data_hooks_global_before_read` needs to be written by hand because it calls `JSON.stringify`, `hooks/globals/Data/index.ts:20`
-- `field_global_and_field_after_read` needs to be written by hand because it calls `JSON.stringify`, `hooks/globals/Data/index.ts:67`
-- `field_global_and_field_before_change` needs to be written by hand because it calls `JSON.stringify`, `hooks/globals/Data/index.ts:58`
 
 ### joins/collections/categories
 
@@ -556,15 +458,6 @@ Written by `cargohold-port`, do not edit.
 ### localization/collections/rich_text
 
 - `lexical: editor (lexicalEditor)` has no counterpart yet, `localization/collections/RichText/index.ts:14`
-
-### localization/config
-
-- `filter_available_locales` needs to be written by hand because it takes `FilterLocalesArgs`, `localization/config.ts:820`
-- `publication_async_field_hook_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `localization/config.ts:566`
-- `publication_before_operation_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `localization/config.ts:531`
-- `publication_before_operation_global_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `localization/config.ts:722`
-- `publication_sanitize_global_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `localization/config.ts:743`
-- `title_before_change` needs to be written by hand because it waits for `new Promise((resolve) => setTimeout(reso…`, `localization/config.ts:552`
 
 ### payload_cloud/config
 
@@ -916,10 +809,6 @@ Written by `cargohold-port`, do not edit.
 
 - `workflow_retries2_tasks_retries_undefined_handler` needs to be written by hand because it takes `WorkflowArgs`, `queues/workflows/workflowRetries2TasksRetriesUndefined.ts:14`
 
-### select/collections/force_select
-
-- `force_select_select` needs to be written by hand because it takes `SelectArgs`, `select/collections/ForceSelect/index.tsx:19`
-
 ### select/collections/pages
 
 - `rich_text_lexical: editor (lexicalEditor)` has no counterpart yet, `select/collections/Pages/index.ts:76`
@@ -933,10 +822,6 @@ Written by `cargohold-port`, do not edit.
 - `db (postgresAdapter)` has no counterpart yet, `select/config.postgreslogs.ts:21`
 - `editor (lexicalEditor)` has no counterpart yet, `select/config.postgreslogs.ts:19`
 
-### select/get_config
-
-- `force_select_global_select` needs to be written by hand because it takes `SelectArgs`, `select/getConfig.ts:149`
-
 ### server_url/config
 
 - `editor (lexicalEditor)` has no counterpart yet, `server-url/config.ts:20`
@@ -944,10 +829,6 @@ Written by `cargohold-port`, do not edit.
 ### sizes_to_variants/config
 
 - `upload.transformers` has no counterpart yet, `sizes-to-variants/config.ts:30`
-
-### sort/config
-
-- `post_seed_handler` needs to be written by hand because it waits for `seedSortable(req.payload)`, `sort/config.ts:37`
 
 ### storage_azure/client_uploads/collections/media_header_only
 

@@ -1,7 +1,4 @@
-use cargohold::{
-    Collection, Config, Endpoint, Global, Routes, TypescriptConfig, json, json_response, text,
-};
-use http::StatusCode;
+use cargohold::{Collection, Config, Endpoint, Global, Routes, TypescriptConfig, text};
 
 use crate::apps::endpoints::endpoints::{collections, globals, root};
 
@@ -11,9 +8,10 @@ fn endpoints() -> Collection {
         .delete_access(|_| true)
         .read_access(|_| true)
         .update_access(|_| true)
-        .endpoint(Endpoint::get("/say-hello/joe-bloggs", |_| {
-            json_response(StatusCode::OK, &json!({ "message": "Hey Joey!" }))
-        }))
+        .endpoint(Endpoint::get(
+            "/say-hello/joe-bloggs",
+            collections::get_say_hello_joe_bloggs_handler,
+        ))
         .endpoint(Endpoint::get(
             "/say-hello/:group/:name",
             collections::get_say_hello_group_name_handler,
@@ -58,13 +56,9 @@ pub fn config(config: Config) -> Config {
             Endpoint::get("/user/without-auth", root::get_user_without_auth_handler).without_auth(),
         )
         .endpoint(Endpoint::post("/path", root::post_path_handler))
-        .endpoint(Endpoint::get("/path", |_| {
-            json_response(StatusCode::OK, &json!({ "message": "Hello, world!" }))
-        }))
+        .endpoint(Endpoint::get("/path", root::get_path_handler))
         .endpoint(Endpoint::get("/path/i18n", root::get_path_i18n_handler))
-        .endpoint(Endpoint::get("/root", |_| {
-            json_response(StatusCode::OK, &json!({ "message": "Hello, world!" }))
-        }))
+        .endpoint(Endpoint::get("/root", root::get_root_handler))
         .endpoint(Endpoint::post("/root", root::post_root_handler))
         .endpoint(Endpoint::options(
             "/custom-cors",

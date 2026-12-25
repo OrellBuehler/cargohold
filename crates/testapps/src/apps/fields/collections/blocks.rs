@@ -594,20 +594,36 @@ fn relationships() -> Block {
 pub fn block_with_labels() -> Field {
     blocks("blockWithLabels")
         .labels(Labels::new(
-            Label::new(|i18n: I18n| i18n.t("authentication:account")),
-            Label::new(|i18n: I18n| i18n.t("authentication:generate")),
+            Label::new(block_with_labels_singular),
+            Label::new(block_with_labels_plural),
         ))
         .block(text_block())
         .into()
 }
 
+fn block_with_labels_singular(i18n: I18n) -> String {
+    i18n.t("authentication:account")
+}
+
+fn block_with_labels_plural(i18n: I18n) -> String {
+    i18n.t("authentication:generate")
+}
+
 fn text_block() -> Block {
     Block::new("text")
         .labels(Labels::new(
-            Label::new(|i18n: I18n| i18n.t("authentication:account")),
-            Label::new(|i18n: I18n| i18n.t("authentication:generate")),
+            Label::new(text_singular),
+            Label::new(text_plural),
         ))
         .field(text("text"))
+}
+
+fn text_singular(i18n: I18n) -> String {
+    i18n.t("authentication:account")
+}
+
+fn text_plural(i18n: I18n) -> String {
+    i18n.t("authentication:generate")
 }
 
 pub fn deduplicated_blocks() -> Field {

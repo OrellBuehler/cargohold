@@ -1,0 +1,8 @@
+# it starts no app from a config file
+admin-routing/int.spec.ts > Admin route cancellation > should forward router cancellation to a pending page load
+admin-routing/int.spec.ts > Admin route cancellation > should preserve a returned page payload when the router cancels its loader
+admin-routing/int.spec.ts > Admin route cancellation > should stop forwarding cancellation after a page load rejects
+admin-routing/int.spec.ts > Admin route search params > should fall back to the location search without a router instance
+admin-routing/int.spec.ts > Admin route search params > should keep a __proto__ query key as an own property
+admin-routing/int.spec.ts > Admin route search params > should read repeated query keys from the server router history
+admin-routing/int.spec.ts > Admin route search params > should use the location search for a preload, not the current history entry

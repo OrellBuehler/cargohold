@@ -1,0 +1,19 @@
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > can upload
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > can upload with prefix
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > has prefix field by default even when plugin is disabled
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > returns 404 for non-existing file
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > should copy a GCS object without replacing an existing destination
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should accept a segment sent again after its response was lost
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should compose more segments than one compose request takes
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should fail permanently when the bucket does not exist
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should finish a completion retried after the final object was composed
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should only return missing segments after an interruption
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should remove a segment that lands after cleanup once the segment URLs expire
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should remove staged segments when the session is cancelled
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should replace the file of an existing document
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should resume a browser upload without resending confirmed segments
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should return a file reference that a normal create request can claim
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should stage segments away from the final path and remove them on completion
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should upload a file in segments and create the document on completion

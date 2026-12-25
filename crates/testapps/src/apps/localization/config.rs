@@ -1,11 +1,12 @@
+use std::{sync::Arc, time::Duration};
+
 use cargohold::{
     AccessArgs, BeforeChangeArgs, BeforeOperationArgs, Block, Collection, CollectionAdmin,
     CollectionVersions, Config, Document, Drafts, Error, Field, FieldAccessArgs, FieldHookArgs,
     FieldHookOutput, FilterLocalesArgs, Global, GlobalBeforeValidateArgs, GlobalVersions, Label,
-    LocaleConfig, Localization, Operation, OperationArgs, Result, SelectOption, TypescriptConfig,
-    UrlArgs, ValidateArgs, Validity, Value, array, blocks, checkbox, date, group,
-    js::{Js, Prop},
-    json, number, relationship, select, tab, tabs, text, unnamed_tab,
+    LocaleConfig, Localization, Operation, OperationArgs, Req, Result, SelectOption,
+    TypescriptConfig, UrlArgs, Value, array, blocks, checkbox, date, group, json, number,
+    relationship, select, tab, tabs, text, unnamed_tab,
 };
 
 use crate::apps::localization::collections::{
@@ -16,7 +17,7 @@ use crate::apps::localization::collections::{
 };
 
 fn prevent_publication_status_change(args: AccessArgs) -> bool {
-    args.data.prop("_status").is_undefined()
+    args.data.is_none_or(|data| !data.contains_key("_status"))
 }
 
 fn localized_publication_fields() -> Vec<Field> {
@@ -42,13 +43,7 @@ fn localized_posts() -> Collection {
         .delete_access(|_| true)
         .read_access(|_| true)
         .update_access(|_| true)
-        .frontend_url(|args: UrlArgs| {
-            if args.data.prop("title").is_truthy() {
-                Some(format!("/posts/{}", args.data.prop("title").to_text()))
-            } else {
-                None
-            }
-        })
+        .frontend_url(localized_posts_frontend_url)
         .admin(CollectionAdmin::new().use_as_title("title"))
         .field(
             text("title")
@@ -63,6 +58,13 @@ fn localized_posts() -> Collection {
         .field(group("group").field(text("children")))
         .field(text("unique").localized().unique())
         .versions(false)
+}
+
+fn localized_posts_frontend_url(args: UrlArgs) -> Option<String> {
+    match args.data.get("title").and_then(Value::as_str) {
+        Some(title) if !title.is_empty() => Some(format!("/posts/{title}")),
+        _ => None,
+    }
 }
 
 fn localized_required() -> Collection {
@@ -162,7 +164,7 @@ fn relationship_localized() -> Collection {
 
 fn cannot_create_default_locale() -> Collection {
     Collection::new("cannot-create-default-locale")
-        .create_access(|args: AccessArgs| !args.req.locale.is("en"))
+        .create_access(cannot_create_default_locale_create_access)
         .delete_access(|_| true)
         .read_access(|_| true)
         .update_access(|_| true)
@@ -170,14 +172,28 @@ fn cannot_create_default_locale() -> Collection {
         .versions(false)
 }
 
+fn cannot_create_default_locale_create_access(args: AccessArgs) -> bool {
+    !has_locale(&args.req, "en")
+}
+
 fn locale_restricted() -> Collection {
     Collection::new("locale-restricted")
         .create_access(|_| true)
         .delete_access(|_| true)
         .read_access(|_| true)
-        .update_access(|args: AccessArgs| args.req.locale.is("es"))
+        .update_access(locale_restricted_update_access)
         .field(text("title").localized())
         .versions(false)
+}
+
+fn locale_restricted_update_access(args: AccessArgs) -> bool {
+    has_locale(&args.req, "es")
+}
+
+fn has_locale(req: &Req, code: &str) -> bool {
+    req.locale
+        .as_ref()
+        .is_some_and(|locale| locale.as_str() == code)
 }
 
 fn localized_sort() -> Collection {
@@ -226,10 +242,7 @@ fn publication_field_access() -> Collection {
                     text("sharedText").into(),
                     select("_status", Vec::<SelectOption>::new())
                         .create_access(|_| false)
-                        .update_access(|args: FieldAccessArgs| {
-                            args.req.context.get("comparePublicationStatus").is_truthy()
-                                && args.data.prop("_status").is(args.doc.prop("_status"))
-                        })
+                        .update_access(status_update_access)
                         .before_validate(status_before_validate)
                         .into(),
                 ],
@@ -239,17 +252,20 @@ fn publication_field_access() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
+fn status_update_access(args: FieldAccessArgs) -> bool {
+    let status = |doc: &Option<Arc<Document>>| doc.as_ref()?.get("_status").cloned();
+    is_set(&args.req, "comparePublicationStatus") && status(&args.data) == status(&args.doc)
+}
+
+fn is_set(req: &Req, key: &str) -> bool {
+    req.context.get(key) == Some(true.into())
+}
+
 fn status_before_validate(args: FieldHookArgs) -> Result<Option<Value>> {
-    if args
-        .req
-        .context
-        .get("validatePublicationStatus")
-        .is_truthy()
-        && !args.value.is(&args.previous_value)
-    {
-        return Err(
-            Error::internal("Publication status validation is not allowed").with_name("Error"),
-        );
+    if is_set(&args.req, "validatePublicationStatus") && args.value != args.previous_value {
+        return Err(Error::internal(
+            "Publication status validation is not allowed",
+        ));
     }
     Ok(args.value)
 }
@@ -265,19 +281,27 @@ fn publication_before_operation() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: localization/config.ts:531
-//
-// ({ args }) => {
-//   if (args.data?._status === 'published') {
-//     throw new Error('Publication is not allowed in beforeOperation')
-//   }
-//
-//   return args
-// }
-fn publication_before_operation_before_operation(
-    _: BeforeOperationArgs,
-) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("localization/config.ts:531"))
+fn publication_before_operation_before_operation(args: BeforeOperationArgs) -> Result<()> {
+    if operation_data(&args.args).is_some_and(is_published) {
+        return Err(Error::internal(
+            "Publication is not allowed in beforeOperation",
+        ));
+    }
+    Ok(())
+}
+
+fn operation_data(args: &OperationArgs) -> Option<&Document> {
+    match args {
+        OperationArgs::Create(args) => Some(&args.data),
+        OperationArgs::Update(args) => Some(&args.data),
+        OperationArgs::UpdateById(args) => Some(&args.data),
+        OperationArgs::UpdateGlobal(args) => Some(&args.data),
+        _ => None,
+    }
+}
+
+fn is_published(data: &Document) -> bool {
+    data.get("_status") == Some(&"published".into())
 }
 
 fn publication_async_field_hook() -> Collection {
@@ -291,32 +315,35 @@ fn publication_async_field_hook() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: localization/config.ts:552
-//
-// async ({ context, siblingData }) => {
-//   if (context.removePublicationIntent) {
-//     await new Promise((resolve) => setTimeout(resolve, 25))
-//     delete siblingData._status
-//   }
-// }
-fn title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("localization/config.ts:552"))
+async fn title_before_change(args: FieldHookArgs) -> FieldHookOutput {
+    let output = FieldHookOutput::default();
+    if !is_set(&args.req, "removePublicationIntent") {
+        return output;
+    }
+    tokio::time::sleep(Duration::from_millis(25)).await;
+    output.remove_sibling("_status")
 }
 
-// Not ported yet: localization/config.ts:566
-//
-// ({ args, context }) => {
-//   if (context.saveAsDraft) {
-//     args.draft = true
-//     args.publishAllLocales = false
-//   }
-//
-//   return args
-// }
-fn publication_async_field_hook_before_operation(
-    _: BeforeOperationArgs,
-) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("localization/config.ts:566"))
+fn publication_async_field_hook_before_operation(args: BeforeOperationArgs) -> OperationArgs {
+    let mut operation = args.args;
+    if is_set(&args.req, "saveAsDraft") {
+        match &mut operation {
+            OperationArgs::Create(args) => {
+                args.draft = true;
+                args.publish_all_locales = Some(false);
+            }
+            OperationArgs::Update(args) => {
+                args.draft = true;
+                args.publish_all_locales = Some(false);
+            }
+            OperationArgs::UpdateById(args) => {
+                args.draft = true;
+                args.publish_all_locales = Some(false);
+            }
+            _ => {}
+        }
+    }
+    operation
 }
 
 fn publication_hook() -> Collection {
@@ -330,20 +357,24 @@ fn publication_hook() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-fn publication_hook_before_change(args: BeforeChangeArgs) -> Result<Option<Document>> {
-    if !args.req.context.get("seedPublicationStatus").is_truthy()
-        && args.operation == Operation::Update
-        && args.data.prop("_status").is_truthy()
-        && !args
-            .data
-            .prop("_status")
-            .is(args.original_doc.prop("_status"))
-    {
-        return Err(
-            Error::internal("Publication status changes are not allowed").with_name("Error"),
-        );
+fn publication_hook_before_change(args: BeforeChangeArgs) -> Result<()> {
+    if args.operation == Operation::Update {
+        check_status_change(&args.req, &args.data, args.original_doc.as_deref())?;
     }
-    Ok(Some(args.data))
+    Ok(())
+}
+
+fn check_status_change(req: &Req, data: &Document, original: Option<&Document>) -> Result<()> {
+    let status = data.get("_status").filter(|status| !status.is_null());
+    if !is_set(req, "seedPublicationStatus")
+        && status.is_some()
+        && status != original.and_then(|doc| doc.get("_status"))
+    {
+        return Err(Error::internal(
+            "Publication status changes are not allowed",
+        ));
+    }
+    Ok(())
 }
 
 fn localized_status_shared_global() -> Global {
@@ -384,20 +415,7 @@ fn locale_validation_global() -> Global {
         .field(
             text("arrayText")
                 .localized()
-                .validate(|args: ValidateArgs| {
-                    if !args.value.is_truthy()
-                        || args.value.is(args
-                            .data
-                            .prop("settings")
-                            .prop("rows")
-                            .prop(0)
-                            .prop("confirmation"))
-                    {
-                        Validity::Valid
-                    } else {
-                        Validity::from("Array context does not match")
-                    }
-                }),
+                .validate(locale_validation::array_text_validate),
         )
         .field(
             tabs()
@@ -446,19 +464,8 @@ fn publication_before_operation_global() -> Global {
         .versions(GlobalVersions::new().drafts(true))
 }
 
-// Not ported yet: localization/config.ts:722
-//
-// ({ args }) => {
-//   if (args.data?._status === 'published') {
-//     throw new Error('Publication is not allowed in beforeOperation')
-//   }
-//
-//   return args
-// }
-fn publication_before_operation_global_before_operation(
-    _: BeforeOperationArgs,
-) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("localization/config.ts:722"))
+fn publication_before_operation_global_before_operation(args: BeforeOperationArgs) -> Result<()> {
+    publication_before_operation_before_operation(args)
 }
 
 fn publication_sanitize_global() -> Global {
@@ -469,20 +476,16 @@ fn publication_sanitize_global() -> Global {
         .versions(GlobalVersions::new().drafts(true))
 }
 
-// Not ported yet: localization/config.ts:743
-//
-// ({ args, context }) => {
-//   if (context.sanitizePublicationIntent && args.data?._status === 'published') {
-//     delete args.data._status
-//     args.publishAllLocales = false
-//   }
-//
-//   return args
-// }
-fn publication_sanitize_global_before_operation(
-    _: BeforeOperationArgs,
-) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("localization/config.ts:743"))
+fn publication_sanitize_global_before_operation(args: BeforeOperationArgs) -> OperationArgs {
+    let mut operation = args.args;
+    if let OperationArgs::UpdateGlobal(update) = &mut operation
+        && is_set(&args.req, "sanitizePublicationIntent")
+        && is_published(&update.data)
+    {
+        update.data.shift_remove("_status");
+        update.publish_all_locales = Some(false);
+    }
+    operation
 }
 
 fn publication_field_access_global() -> Global {
@@ -495,10 +498,7 @@ fn publication_field_access_global() -> Global {
                     text("sharedText").into(),
                     select("_status", Vec::<SelectOption>::new())
                         .create_access(|_| false)
-                        .update_access(|args: FieldAccessArgs| {
-                            args.req.context.get("comparePublicationStatus").is_truthy()
-                                && args.data.prop("_status").is(args.doc.prop("_status"))
-                        })
+                        .update_access(publication_field_access_global_status_update_access)
                         .before_validate(publication_field_access_global_status_before_validate)
                         .into(),
                 ],
@@ -508,21 +508,14 @@ fn publication_field_access_global() -> Global {
         .versions(GlobalVersions::new().drafts(true))
 }
 
+fn publication_field_access_global_status_update_access(args: FieldAccessArgs) -> bool {
+    status_update_access(args)
+}
+
 fn publication_field_access_global_status_before_validate(
     args: FieldHookArgs,
 ) -> Result<Option<Value>> {
-    if args
-        .req
-        .context
-        .get("validatePublicationStatus")
-        .is_truthy()
-        && !args.value.is(&args.previous_value)
-    {
-        return Err(
-            Error::internal("Publication status validation is not allowed").with_name("Error"),
-        );
-    }
-    Ok(args.value)
+    status_before_validate(args)
 }
 
 fn publication_hook_global() -> Global {
@@ -533,30 +526,15 @@ fn publication_hook_global() -> Global {
         .versions(GlobalVersions::new().drafts(true))
 }
 
-fn publication_hook_global_before_change(
-    args: GlobalBeforeValidateArgs,
-) -> Result<Option<Document>> {
-    if !args.req.context.get("seedPublicationStatus").is_truthy()
-        && args.data.prop("_status").is_truthy()
-        && !args
-            .data
-            .prop("_status")
-            .is(args.original_doc.prop("_status"))
-    {
-        return Err(
-            Error::internal("Publication status changes are not allowed").with_name("Error"),
-        );
-    }
-    Ok(Some(args.data))
+fn publication_hook_global_before_change(args: GlobalBeforeValidateArgs) -> Result<()> {
+    check_status_change(&args.req, &args.data, args.original_doc.as_deref())
 }
 
-// Not ported yet: localization/config.ts:820
-//
-// ({ locales }) => {
-//   return locales.filter((locale) => locale.code !== 'xx')
-// }
-fn filter_available_locales(_: FilterLocalesArgs) -> Result<Vec<LocaleConfig>> {
-    Err(Error::not_implemented("localization/config.ts:820"))
+fn filter_available_locales(args: FilterLocalesArgs) -> Vec<LocaleConfig> {
+    args.locales
+        .into_iter()
+        .filter(|locale| locale.code != "xx")
+        .collect()
 }
 
 pub fn config(config: Config) -> Config {

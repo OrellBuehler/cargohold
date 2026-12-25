@@ -1,18 +1,25 @@
 use cargohold::{
-    Block, Collection, ValidateArgs, Validity, array, blocks, group,
-    js::{Js, Prop},
-    json, tab, tabs, text,
+    Block, Collection, ValidateArgs, Validity, Value, array, blocks, group, json, tab, tabs, text,
 };
 
 pub fn validate_matching_text(args: ValidateArgs) -> Validity {
-    if !args.value.is_truthy()
-        || args.value.is(args.data.prop("confirmation"))
-            && args.value.is(args.sibling_data.prop("confirmation"))
-    {
+    let expected = [&*args.data, &*args.sibling_data].map(|doc| doc.get("confirmation"));
+    matches(&args, &expected, "Translations do not match")
+}
+
+fn matches(args: &ValidateArgs, expected: &[Option<&Value>], message: &str) -> Validity {
+    let Some(value) = args.value.as_ref().filter(|value| !is_empty(value)) else {
+        return Validity::Valid;
+    };
+    if expected.iter().all(|expected| *expected == Some(value)) {
         Validity::Valid
     } else {
-        Validity::from("Translations do not match")
+        message.into()
     }
+}
+
+fn is_empty(value: &Value) -> bool {
+    value.is_null() || value.as_str() == Some("")
 }
 
 pub fn locale_validation_block() -> Block {
@@ -30,26 +37,25 @@ pub fn locale_validation_block() -> Block {
 }
 
 fn matching_text_validate(args: ValidateArgs) -> Validity {
-    if !args.value.is_truthy()
-        || args.value.is(args.data.prop("confirmation"))
-            && args.value.is(args.block_data.prop("confirmation"))
-            && args.value.is(args.sibling_data.prop("confirmation"))
-    {
-        Validity::Valid
-    } else {
-        Validity::from("Block translations do not match")
-    }
+    let block = args.block_data.as_deref();
+    let expected = [Some(&*args.data), block, Some(&*args.sibling_data)]
+        .map(|doc| doc.and_then(|doc| doc.get("confirmation")));
+    matches(&args, &expected, "Block translations do not match")
 }
 
 pub fn json_text_validate(args: ValidateArgs) -> Validity {
-    if !args.value.is_truthy()
-        || args.value.is(args.data.prop("localizedJSON").prop("en"))
-            && args.data.prop("sharedJSON").prop("en").is("shared JSON")
-    {
-        Validity::Valid
-    } else {
-        Validity::from("JSON context does not match")
-    }
+    let english = |name: &str| args.data.get(name)?.get("en");
+    let shared = english("sharedJSON").and_then(Value::as_str) == Some("shared JSON");
+    let expected = english("localizedJSON").filter(|_| shared);
+    matches(&args, &[expected], "JSON context does not match")
+}
+
+pub fn array_text_validate(args: ValidateArgs) -> Validity {
+    let confirmation = args
+        .data
+        .get("settings")
+        .and_then(|settings| settings.get("rows")?.get(0)?.get("confirmation"));
+    matches(&args, &[confirmation], "Array context does not match")
 }
 
 pub fn locale_validation() -> Collection {
@@ -63,24 +69,7 @@ pub fn locale_validation() -> Collection {
         .field(json("sharedJSON"))
         .field(json("localizedJSON").localized())
         .field(text("jsonText").localized().validate(json_text_validate))
-        .field(
-            text("arrayText")
-                .localized()
-                .validate(|args: ValidateArgs| {
-                    if !args.value.is_truthy()
-                        || args.value.is(args
-                            .data
-                            .prop("settings")
-                            .prop("rows")
-                            .prop(0)
-                            .prop("confirmation"))
-                    {
-                        Validity::Valid
-                    } else {
-                        Validity::from("Array context does not match")
-                    }
-                }),
-        )
+        .field(text("arrayText").localized().validate(array_text_validate))
         .field(
             tabs()
                 .tab(tab("settings").field(array("rows").field(text("confirmation").localized()))),

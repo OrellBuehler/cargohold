@@ -1,0 +1,46 @@
+sort/int.spec.ts > Sort > Local API > Default sort > should sort posts by default definition in collection
+sort/int.spec.ts > Sort > Local API > Localized sort > should sort localized field
+sort/int.spec.ts > Sort > Local API > Non-unique sorting > should always be consistent when sorting
+sort/int.spec.ts > Sort > Local API > Non-unique sorting > should always be consistent when sorting - with limited pages
+sort/int.spec.ts > Sort > Local API > Non-unique sorting > should always be consistent without sort params in the query
+sort/int.spec.ts > Sort > Local API > Non-unique sorting > should always be consistent without sort params in the query - with limited pages
+sort/int.spec.ts > Sort > Local API > Non-unique sorting > should sort by createdAt as fallback
+sort/int.spec.ts > Sort > Local API > Orderable > should allow multiple reorders to absolute first position
+sort/int.spec.ts > Sort > Local API > Orderable > should allow reordering with REST API
+sort/int.spec.ts > Sort > Local API > Orderable > should allow reordering with REST API with drafts enabled
+sort/int.spec.ts > Sort > Local API > Orderable > should allow to duplicate with reordable
+sort/int.spec.ts > Sort > Local API > Orderable > should generate case-insensitive-safe keys when moving to first position
+sort/int.spec.ts > Sort > Local API > Orderable > should handle moving doc from first position and back
+sort/int.spec.ts > Sort > Local API > Orderable > should keep order initialization unchanged when one document is excluded
+sort/int.spec.ts > Sort > Local API > Orderable > should leave a batch unchanged when one document is excluded
+sort/int.spec.ts > Sort > Local API > Orderable > should leave a batch unchanged when proposed data is excluded
+sort/int.spec.ts > Sort > Local API > Orderable > should not break with existing base 62 digits
+sort/int.spec.ts > Sort > Local API > Orderable > should not unpublish a published document with a newer draft when reordering
+sort/int.spec.ts > Sort > Local API > Orderable > should reject fields that are not configured for ordering
+sort/int.spec.ts > Sort > Local API > Orderable > should reorder multiple documents in one request
+sort/int.spec.ts > Sort > Local API > Orderable > should respect document update constraints when reordering
+sort/int.spec.ts > Sort > Local API > Orderable > should set order by default
+sort/int.spec.ts > Sort > Local API > Orderable join > should allow setting the order with the local API
+sort/int.spec.ts > Sort > Local API > Orderable join > should scope join reorder keys to the same parent relation
+sort/int.spec.ts > Sort > Local API > Orderable join > should scope localized join reorder keys with request locale context
+sort/int.spec.ts > Sort > Local API > Orderable join > should set order by default
+sort/int.spec.ts > Sort > Local API > Orderable join > should sort join docs in the correct
+sort/int.spec.ts > Sort > Local API > Single sort field > should sort posts by number field
+sort/int.spec.ts > Sort > Local API > Single sort field > should sort posts by number field desc
+sort/int.spec.ts > Sort > Local API > Single sort field > should sort posts by text field
+sort/int.spec.ts > Sort > Local API > Single sort field > should sort posts by text field desc
+sort/int.spec.ts > Sort > Local API > Sort by multiple fields > should sort posts by multiple fields
+sort/int.spec.ts > Sort > Local API > Sort by multiple fields > should sort posts by multiple fields asc and desc
+sort/int.spec.ts > Sort > Local API > Sort by multiple fields > should sort posts by multiple fields with group
+sort/int.spec.ts > Sort > Local API > Sort with drafts > should sort latest with draft
+sort/int.spec.ts > Sort > Local API > Sort with drafts > should sort latest without draft
+sort/int.spec.ts > Sort > Local API > Sort with drafts > should sort versions
+sort/int.spec.ts > Sort > REST API > Single sort field > should sort posts by number field
+sort/int.spec.ts > Sort > REST API > Single sort field > should sort posts by number field desc
+sort/int.spec.ts > Sort > REST API > Single sort field > should sort posts by text field
+sort/int.spec.ts > Sort > REST API > Single sort field > should sort posts by text field desc
+sort/int.spec.ts > Sort > REST API > Sort by multiple fields > should sort posts by multiple fields
+sort/int.spec.ts > Sort > REST API > Sort by multiple fields > should sort posts by multiple fields asc and desc
+sort/int.spec.ts > Sort > REST API > Sort by multiple fields as array > should sort posts by multiple fields using qs-esm array params
+sort/orderable-locale.int.spec.ts > Orderable: localized join neighbors > should use the request locale when finding the greater join neighbor
+sort/orderable-locale.int.spec.ts > Orderable: localized join neighbors > should use the request locale when finding the less join neighbor

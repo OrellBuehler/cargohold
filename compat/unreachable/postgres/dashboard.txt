@@ -1,0 +1,10 @@
+# it never calls Cargohold, so it says nothing about it
+dashboard/pins.int.spec.ts > Pinned document preferences > should reject unauthenticated preference writes
+
+# it starts no app from a config file
+dashboard/int.spec.ts > Dashboard Widget Types > should add all widgets to Config
+dashboard/int.spec.ts > Dashboard Widget Types > should contain width and data on widget types
+dashboard/int.spec.ts > Dashboard Widget Types > should mark widget data fields as required or optional
+
+# promise resolved "{ …(10) }" instead of rejecting
+dashboard/documents.int.spec.ts > Dashboard document pagination > should ignore a default sort on a field the reader cannot access

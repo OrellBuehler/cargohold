@@ -5,7 +5,7 @@ use cargohold::{
 };
 
 fn default_access(args: AccessArgs) -> bool {
-    args.req.user.is_some()
+    args.user().is_some()
 }
 
 fn relation() -> Collection {

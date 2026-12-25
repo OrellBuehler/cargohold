@@ -1,4 +1,4 @@
-use cargohold::{BeforeChangeArgs, Collection, Document, Error, Result, text};
+use cargohold::{BeforeChangeArgs, Collection, Document, text};
 
 pub fn before_change_hooks() -> Collection {
     Collection::new("before-change-hooks")
@@ -7,15 +7,8 @@ pub fn before_change_hooks() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/BeforeChange/index.ts:7
-//
-// ({ data }) => {
-//   data.title = 'hi from hook'
-//
-//   return data
-// }
-fn before_change_hooks_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "hooks/collections/BeforeChange/index.ts:7",
-    ))
+fn before_change_hooks_before_change(args: BeforeChangeArgs) -> Document {
+    let mut data = args.data;
+    data.insert("title".into(), "hi from hook".into());
+    data
 }

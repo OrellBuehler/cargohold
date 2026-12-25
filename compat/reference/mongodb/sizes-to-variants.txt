@@ -1,0 +1,8 @@
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should migrate inside the transaction payload migrate runs it in
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should move a legacy sizes field to variants without losing data
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should re-key indexes on the legacy sizes field
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should re-key text indexes on the legacy sizes field
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should reject an incompatible destination index before removing the source index
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should reject documents with both source and destination fields before changing indexes
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should rewrite partial filters and preserve index options
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > should not return the legacy sizes field

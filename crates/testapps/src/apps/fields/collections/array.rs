@@ -109,8 +109,8 @@ pub fn array_fields() -> Collection {
         .field(
             array("arrayWithLabels")
                 .labels(Labels::new(
-                    Label::new(|i18n: I18n| i18n.t("authentication:account")),
-                    Label::new(|i18n: I18n| i18n.t("authentication:generate")),
+                    Label::new(array_with_labels_singular),
+                    Label::new(array_with_labels_plural),
                 ))
                 .field(text("text")),
         )
@@ -128,4 +128,12 @@ pub fn array_fields() -> Collection {
                 ..FieldComponents::default()
             })),
         )
+}
+
+fn array_with_labels_singular(i18n: I18n) -> String {
+    i18n.t("authentication:account")
+}
+
+fn array_with_labels_plural(i18n: I18n) -> String {
+    i18n.t("authentication:generate")
 }
