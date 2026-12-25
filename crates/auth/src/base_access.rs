@@ -1,6 +1,6 @@
 use cargohold_contracts::{
     Access, AccessArgs, AdminAccessArgs, BaseAccess, Clause, CollectionAccess, Condition, Error,
-    Function, GlobalAccess, Operator, Req, Result, SanitizedCollection, SanitizedGlobal, Where,
+    Function, GlobalAccess, Id, Operator, Req, Result, SanitizedCollection, SanitizedGlobal, Where,
     db::FindOne, execute_access,
 };
 
@@ -164,13 +164,23 @@ pub async fn read_collection_versions(
     collection: &SanitizedCollection,
     args: AccessArgs,
 ) -> Result<Access> {
+    let parent = args.id.clone();
+    read_collection_version(collection, args, parent).await
+}
+
+pub async fn read_collection_version(
+    collection: &SanitizedCollection,
+    args: AccessArgs,
+    parent: Option<Id>,
+) -> Result<Access> {
     let access = &collection.access;
     if let Some(own) = &access.read_versions {
         return own.call(args).await;
     }
     let base: BaseRule = |base| base.collections.read_versions.as_ref();
     let read = access.read.clone();
-    combined(args, base, true, |args| inherited(args, read, false)).await
+    let own = |args| inherited(AccessArgs { id: parent, ..args }, read, false);
+    combined(args, base, true, own).await
 }
 
 pub async fn read_global_versions(

@@ -1,4 +1,12 @@
 # collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold
+collections-rest/find-one.int.spec.ts > Local API - findOne > should apply field-level read access when overrideAccess is false
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return null when no document matches
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return only selected fields
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return the first document matching the where query in sort order
+collections-rest/find-one.int.spec.ts > Local API - findOne > should return the latest draft when draft is true
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should return null instead of throwing when disableErrors is true
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should return the document when exactly one matches
+collections-rest/find-one.int.spec.ts > Local API - findOne > unique > should throw when more than one document matches
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk delete
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk update
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk update with limit
@@ -139,3 +147,34 @@ endpoints/int.spec.ts > Endpoints > Open Graph image > should ignore description
 endpoints/int.spec.ts > Endpoints > Open Graph image > should render a description within the length limit intact
 endpoints/int.spec.ts > Endpoints > Root > should call custom OPTIONS endpoint with custom CORS headers
 endpoints/int.spec.ts > Endpoints > Root > should call custom root endpoint
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should have error data for ValidationError
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should return null with disableErrors: true on findByID not found
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on update with invalid data
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on validation error (duplicate unique field)
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep a document ID inside its own path segment
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep a verification token inside its own path segment
+sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep collection and global slugs inside their own path segment
+sdk/int.spec.ts > @payloadcms/sdk > should encode text IDs as one path segment
+sdk/int.spec.ts > @payloadcms/sdk > should execute access
+sdk/int.spec.ts > @payloadcms/sdk > should execute count with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute create
+sdk/int.spec.ts > @payloadcms/sdk > should execute delete (bulk) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute delete (by ID) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute docAccess
+sdk/int.spec.ts > @payloadcms/sdk > should execute docAccessGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with disableErrors: true
+sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute findGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute forgotPassword and resetPassword
+sdk/int.spec.ts > @payloadcms/sdk > should execute login
+sdk/int.spec.ts > @payloadcms/sdk > should execute logout
+sdk/int.spec.ts > @payloadcms/sdk > should execute logout with allSessions
+sdk/int.spec.ts > @payloadcms/sdk > should execute me
+sdk/int.spec.ts > @payloadcms/sdk > should execute refreshToken
+sdk/int.spec.ts > @payloadcms/sdk > should execute unlock
+sdk/int.spec.ts > @payloadcms/sdk > should execute update (bulk) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute update (by ID) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute updateGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute validate
+sdk/int.spec.ts > @payloadcms/sdk > should execute validate with several locales
+sdk/int.spec.ts > @payloadcms/sdk > should execute validateGlobal

@@ -23,7 +23,8 @@ What other areas call:
 | `endpoints(&auth)`, `root_endpoints()` | The routes for login, for each collection with login and for the app |
 | `fields(&auth, &own)`, `before_read(&auth)` | The login fields of a collection, without those it defines itself, and the hook that hides its API key |
 | `collection_access(slug, access)`, `global_access(slug, access)` | The access rules after base access and the defaults |
-| `read_collection_versions`, `read_global_versions` | Access to versions. `read_versions` stays `None` when the app sets no rule, and then these use the rule for reading. For one version, `args.id` has to be the ID of the document |
+| `read_collection_versions`, `read_global_versions` | Access to versions. `read_versions` stays `None` when the app sets no rule, and then these use the rule for reading |
+| `read_collection_version(collection, args, parent)` | The same for one version. `args.id` is the ID of the version, and the rule for reading gets the ID of its document |
 | `can_access_admin(&req)` | Whether the user may open the panel |
 | `register`, `ensure_username_or_email`, `change_password`, `send_verification_email` | Creating and updating users |
 | `without_cross_site_user(&req)` | For `GET` routes that change something. Drops the user when another site opened the address |
