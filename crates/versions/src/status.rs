@@ -76,6 +76,18 @@ pub fn has_status_by_locale(req: &Req, drafts: Option<&Drafts>) -> bool {
     req.cms.config.localization.is_some() && localizes_status(drafts)
 }
 
+pub(crate) fn set_status_by_locale(req: &Req, drafts: Option<&Drafts>, doc: &mut Document) {
+    if let Some(localization) = &req.cms.config.localization
+        && localizes_status(drafts)
+        && let Some(status) = doc.get("_status").filter(|status| status.is_string())
+    {
+        let locales = localization.locales.iter();
+        let statuses = locales.map(|locale| (locale.code.clone(), status.clone()));
+        let statuses: Document = statuses.collect();
+        doc.insert("_status".into(), statuses.into());
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct StatusIntent {
     previous: Option<Value>,

@@ -1,9 +1,10 @@
 use cargohold::{
-    Block, ConditionArgs, Field, FieldAdmin, array, checkbox, document, group, radio, relationship,
-    rich_text, row, select, text,
+    Block, ConditionArgs, Field, FieldAdmin, array, checkbox, document, group,
+    js::{Js, Prop},
+    radio, relationship, rich_text, row, select, text,
 };
 
-use crate::apps::live_preview::fields::{invert_background, link};
+use crate::apps::live_preview::fields::invert_background;
 
 // Not ported yet: rich_text: editor (lexicalEditor), live-preview/blocks/Content/index.ts:36
 fn column_fields() -> Vec<Field> {
@@ -25,7 +26,9 @@ fn column_fields() -> Vec<Field> {
             .admin(
                 FieldAdmin::new()
                     .hide_gutter(true)
-                    .condition(link_condition),
+                    .condition(|args: ConditionArgs| {
+                        args.sibling_data.prop("enableLink").is_truthy()
+                    }),
             )
             .field(
                 row()
@@ -52,14 +55,15 @@ fn column_fields() -> Vec<Field> {
                             .label("Document to link to")
                             .required()
                             .max_depth(1)
-                            .admin(FieldAdmin::new().condition(link::reference_condition)),
+                            .admin(FieldAdmin::new().condition(|args: ConditionArgs| {
+                                args.sibling_data.prop("type").is("reference")
+                            })),
                     )
-                    .field(
-                        text("url")
-                            .label("Custom URL")
-                            .required()
-                            .admin(FieldAdmin::new().condition(link::url_condition)),
-                    )
+                    .field(text("url").label("Custom URL").required().admin(
+                        FieldAdmin::new().condition(|args: ConditionArgs| {
+                            args.sibling_data.prop("type").is("custom")
+                        }),
+                    ))
                     .field(
                         text("label")
                             .label("Label")
@@ -81,13 +85,6 @@ fn column_fields() -> Vec<Field> {
             )
             .into(),
     ]
-}
-
-// Not ported yet: live-preview/blocks/Content/index.ts:45
-//
-// (_, { enableLink }) => Boolean(enableLink)
-fn link_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 pub fn content() -> Block {

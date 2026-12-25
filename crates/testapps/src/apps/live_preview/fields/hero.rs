@@ -1,4 +1,8 @@
-use cargohold::{ConditionArgs, Field, FieldAdmin, group, rich_text, select, upload};
+use cargohold::{
+    ConditionArgs, Field, FieldAdmin, group,
+    js::{Js, Prop},
+    rich_text, select, upload,
+};
 
 // Not ported yet: rich_text: editor (lexicalEditor), live-preview/fields/hero.ts:35
 pub fn hero() -> Field {
@@ -19,16 +23,11 @@ pub fn hero() -> Field {
         )
         .field(rich_text("richText").label("Rich Text"))
         .field(
-            upload("media", "media")
-                .required()
-                .admin(FieldAdmin::new().condition(media_condition)),
+            upload("media", "media").required().admin(
+                FieldAdmin::new().condition(|args: ConditionArgs| {
+                    args.sibling_data.prop("type").is("highImpact")
+                }),
+            ),
         )
         .into()
-}
-
-// Not ported yet: live-preview/fields/hero.ts:43
-//
-// (_, { type } = {}) => ['highImpact'].includes(type)
-fn media_condition(_: ConditionArgs) -> bool {
-    true
 }

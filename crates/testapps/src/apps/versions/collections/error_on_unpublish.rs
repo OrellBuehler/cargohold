@@ -1,18 +1,16 @@
 use cargohold::{
     BeforeValidateArgs, Collection, CollectionAdmin, CollectionVersions, Document, Error, Result,
-    ValidateArgs, Validity, group, text,
+    ValidateArgs, Validity, group, js::Js, text,
 };
 
-// Not ported yet: versions/collections/ErrorOnUnpublish.ts:5
-//
-// (value) =>
-// typeof value === 'undefined' || (typeof value === 'string' && value.length > 0)
-//   ? true
-//   : 'Enter a value'
-fn validate_submitted_nested_value(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "versions/collections/ErrorOnUnpublish.ts:5",
-    ))
+fn validate_submitted_nested_value(args: ValidateArgs) -> Validity {
+    if args.value.is_undefined()
+        || args.value.type_of() == "string" && args.value.length().to_number() > 0.0
+    {
+        Validity::Valid
+    } else {
+        Validity::from("Enter a value")
+    }
 }
 
 pub fn error_on_unpublish() -> Collection {

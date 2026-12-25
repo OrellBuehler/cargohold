@@ -1,6 +1,8 @@
 use cargohold::{
     Access, Block, BlockAdmin, ConditionArgs, Error, FieldAdmin, FieldHookArgs, FieldHookOutput,
-    FilterOptions, FilterOptionsArgs, Result, ValidateArgs, Validity, array, blocks, code, group,
+    FilterOptions, FilterOptionsArgs, Result, ValidateArgs, Validity, array, blocks, code, field,
+    group,
+    js::{Js, Prop},
     radio, relationship, rich_text, select, tab, tabs, text, textarea, upload,
 };
 
@@ -25,59 +27,25 @@ pub fn filter_options_block() -> Block {
     )
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:36
-//
-// ({ data }) => {
-//   if (!data.title) {
-//     return true
-//   }
-//   return {
-//     text: {
-//       equals: data.title,
-//     },
-//   }
-// }
-fn depends_on_doc_data_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:36",
-    ))
+fn depends_on_doc_data_filter_options(args: FilterOptionsArgs) -> Access {
+    if !args.data.prop("title").is_truthy() {
+        return Access::Allow;
+    }
+    Access::Where(field("text").equals(args.data.prop("title").cloned()))
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:51
-//
-// ({ siblingData }) => {
-//   // @ts-expect-error
-//   if (!siblingData?.groupText) {
-//     return true
-//   }
-//   return {
-//     text: {
-//       equals: (siblingData as any)?.groupText,
-//     },
-//   }
-// }
-fn depends_on_sibling_data_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:51",
-    ))
+fn depends_on_sibling_data_filter_options(args: FilterOptionsArgs) -> Access {
+    if !args.sibling_data.prop("groupText").is_truthy() {
+        return Access::Allow;
+    }
+    Access::Where(field("text").equals(args.sibling_data.prop("groupText").cloned()))
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:67
-//
-// ({ blockData }) => {
-//   if (!blockData?.text) {
-//     return true
-//   }
-//   return {
-//     text: {
-//       equals: blockData?.text,
-//     },
-//   }
-// }
-fn depends_on_block_data_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:67",
-    ))
+fn depends_on_block_data_filter_options(args: FilterOptionsArgs) -> Access {
+    if !args.block_data.prop("text").is_truthy() {
+        return Access::Allow;
+    }
+    Access::Where(field("text").equals(args.block_data.prop("text").cloned()))
 }
 
 pub fn validation_block() -> Block {
@@ -90,61 +58,35 @@ pub fn validation_block() -> Block {
     )
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:101
-//
-// (value, { data }) => {
-//   if ((data as any)?.title === 'invalid') {
-//     return 'doc title cannot be invalid'
-//   }
-//   return true
-// }
-fn text_depends_on_doc_data_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:101",
-    ))
+fn text_depends_on_doc_data_validate(args: ValidateArgs) -> Validity {
+    if args.data.prop("title").is("invalid") {
+        return Validity::from("doc title cannot be invalid");
+    }
+    Validity::Valid
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:111
-//
-// (value, { siblingData }) => {
-//   if ((siblingData as any)?.groupText === 'invalid') {
-//     return 'textDependsOnSiblingData sibling field cannot be invalid'
-//   }
-// }
-fn text_depends_on_sibling_data_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:111",
-    ))
+fn text_depends_on_sibling_data_validate(args: ValidateArgs) -> Validity {
+    if args.sibling_data.prop("groupText").is("invalid") {
+        return Validity::from("textDependsOnSiblingData sibling field cannot be invalid");
+    }
+    Validity::Valid
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:120
-//
-// (value, { blockData }) => {
-//   if ((blockData as any)?.text === 'invalid') {
-//     return 'textDependsOnBlockData sibling field cannot be invalid'
-//   }
-// }
-fn text_depends_on_block_data_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:120",
-    ))
+fn text_depends_on_block_data_validate(args: ValidateArgs) -> Validity {
+    if args.block_data.prop("text").is("invalid") {
+        return Validity::from("textDependsOnBlockData sibling field cannot be invalid");
+    }
+    Validity::Valid
 }
 
 pub fn async_hooks_block() -> Block {
     Block::new("asyncHooksBlock")
-        .field(text("test1").label("Text").after_read(test1_after_read))
+        .field(
+            text("test1")
+                .label("Text")
+                .after_read(|args: FieldHookArgs| args.value.upper_case().to_json()),
+        )
         .field(text("test2").label("Text").after_read(test2_after_read))
-}
-
-// Not ported yet: lexical/collections/Lexical/blocks.ts:140
-//
-// ({ value }) => {
-//   return value?.toUpperCase()
-// }
-fn test1_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:140",
-    ))
 }
 
 // Not ported yet: lexical/collections/Lexical/blocks.ts:152
@@ -170,7 +112,10 @@ pub fn conditional_layout_block() -> Block {
         .field(
             array("columns")
                 .interface_name("BlockColumns")
-                .admin(FieldAdmin::new().condition(columns_condition))
+                .admin(
+                    FieldAdmin::new()
+                        .condition(|args: ConditionArgs| args.sibling_data.prop("layout").is("1")),
+                )
                 .field(text("text"))
                 .field(array("subArray").field(text("requiredText").required()))
                 .min_rows(1)
@@ -179,7 +124,10 @@ pub fn conditional_layout_block() -> Block {
         .field(
             array("columns2")
                 .interface_name("BlockColumns")
-                .admin(FieldAdmin::new().condition(columns2_condition))
+                .admin(
+                    FieldAdmin::new()
+                        .condition(|args: ConditionArgs| args.sibling_data.prop("layout").is("2")),
+                )
                 .field(text("text"))
                 .field(array("subArray").field(text("requiredText").required()))
                 .min_rows(2)
@@ -188,39 +136,15 @@ pub fn conditional_layout_block() -> Block {
         .field(
             array("columns3")
                 .interface_name("BlockColumns")
-                .admin(FieldAdmin::new().condition(columns3_condition))
+                .admin(
+                    FieldAdmin::new()
+                        .condition(|args: ConditionArgs| args.sibling_data.prop("layout").is("3")),
+                )
                 .field(text("text"))
                 .field(array("subArray").field(text("requiredText").required()))
                 .min_rows(3)
                 .max_rows(3),
         )
-}
-
-// Not ported yet: lexical/collections/Lexical/blocks.ts:200
-//
-// (data, siblingData) => {
-//   return ['1'].includes(siblingData.layout)
-// }
-fn columns_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: lexical/collections/Lexical/blocks.ts:210
-//
-// (data, siblingData) => {
-//   return ['2'].includes(siblingData.layout)
-// }
-fn columns2_condition(_: ConditionArgs) -> bool {
-    true
-}
-
-// Not ported yet: lexical/collections/Lexical/blocks.ts:220
-//
-// (data, siblingData) => {
-//   return ['3'].includes(siblingData.layout)
-// }
-fn columns3_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 pub fn text_block() -> Block {

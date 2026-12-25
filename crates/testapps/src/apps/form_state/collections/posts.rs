@@ -1,7 +1,9 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, ConditionArgs, Error, FieldAdmin, FieldComponents,
     FieldHookArgs, FieldHookOutput, Result, SelectFilterOptionsArgs, SelectOption, ValidateArgs,
-    Validity, array, blocks, group, number, select, tab, tabs, text, unnamed_tab,
+    ValidateEvent, Validity, array, blocks, group,
+    js::{Js, Prop},
+    json, number, select, tab, tabs, text, unnamed_tab,
 };
 
 pub fn posts_collection() -> Collection {
@@ -10,7 +12,7 @@ pub fn posts_collection() -> Collection {
         .field(text("title"))
         .field(
             text("computedTitle")
-                .before_change(computed_title_before_change)
+                .before_change(|args: FieldHookArgs| args.data.prop("title").cloned())
                 .label("Computed Title"),
         )
         .field(
@@ -50,7 +52,13 @@ pub fn posts_collection() -> Collection {
                     "If there is no value, a default row will be added by a beforeChange \
         hook. Otherwise, modifies the rows on save.",
                 ))
-                .before_change(computed_array_before_change)
+                .before_change(|args: FieldHookArgs| {
+                    if !args.value.length().is_truthy() {
+                        Some(json!([{ "text": "This is a computed value." }]))
+                    } else {
+                        args.value
+                    }
+                })
                 .field(text("text")),
         )
         .field(
@@ -79,32 +87,14 @@ pub fn posts_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: form-state/collections/Posts/index.ts:19
-//
-// ({ data }) => data?.title
-fn computed_title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "form-state/collections/Posts/index.ts:19",
-    ))
-}
-
-// Not ported yet: form-state/collections/Posts/index.ts:39
-//
-// (value, { event }) => {
-//   if (event === 'onChange') {
-//     return true
-//   }
-//
-//   if (value === 'Not allowed') {
-//     return 'This field has been validated only on submit'
-//   }
-//
-//   return true
-// }
-fn validate_using_event_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "form-state/collections/Posts/index.ts:39",
-    ))
+fn validate_using_event_validate(args: ValidateArgs) -> Validity {
+    if args.event == Some(ValidateEvent::Change) {
+        return Validity::Valid;
+    }
+    if args.value.is("Not allowed") {
+        return Validity::from("This field has been validated only on submit");
+    }
+    Validity::Valid
 }
 
 fn text_block() -> Block {
@@ -113,22 +103,6 @@ fn text_block() -> Block {
 
 fn number_block() -> Block {
     Block::new("number").field(number("number"))
-}
-
-// Not ported yet: form-state/collections/Posts/index.ts:109
-//
-// ({ value }) =>
-// !value?.length
-//   ? [
-//       {
-//         text: 'This is a computed value.',
-//       },
-//     ]
-//   : value
-fn computed_array_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "form-state/collections/Posts/index.ts:109",
-    ))
 }
 
 // Not ported yet: form-state/collections/Posts/index.ts:159
@@ -149,14 +123,17 @@ fn select_with_async_filter_options_filter_options(
 fn one() -> Block {
     Block::new("one")
         .field(
-            text("title").admin(FieldAdmin::new().condition(title_condition).components(
-                FieldComponents {
-                    field: Some(
-                        "./collections/Posts/PathBoundTextField/index.js#PathBoundTextField".into(),
-                    ),
-                    ..FieldComponents::default()
-                },
-            )),
+            text("title").admin(
+                FieldAdmin::new()
+                    .condition(|args: ConditionArgs| !args.sibling_data.prop("order").is(-1))
+                    .components(FieldComponents {
+                        field: Some(
+                            "./collections/Posts/PathBoundTextField/index.js#PathBoundTextField"
+                                .into(),
+                        ),
+                        ..FieldComponents::default()
+                    }),
+            ),
         )
         .field(number("order"))
         .field(group("content").field(text("text")))
@@ -165,14 +142,17 @@ fn one() -> Block {
 fn two() -> Block {
     Block::new("two")
         .field(
-            text("title").admin(FieldAdmin::new().condition(title_condition).components(
-                FieldComponents {
-                    field: Some(
-                        "./collections/Posts/PathBoundTextField/index.js#PathBoundTextField".into(),
-                    ),
-                    ..FieldComponents::default()
-                },
-            )),
+            text("title").admin(
+                FieldAdmin::new()
+                    .condition(|args: ConditionArgs| !args.sibling_data.prop("order").is(-1))
+                    .components(FieldComponents {
+                        field: Some(
+                            "./collections/Posts/PathBoundTextField/index.js#PathBoundTextField"
+                                .into(),
+                        ),
+                        ..FieldComponents::default()
+                    }),
+            ),
         )
         .field(number("order"))
         .field(text("content"))
@@ -181,24 +161,20 @@ fn two() -> Block {
 fn three() -> Block {
     Block::new("three")
         .field(
-            text("title").admin(FieldAdmin::new().condition(title_condition).components(
-                FieldComponents {
-                    field: Some(
-                        "./collections/Posts/PathBoundTextField/index.js#PathBoundTextField".into(),
-                    ),
-                    ..FieldComponents::default()
-                },
-            )),
+            text("title").admin(
+                FieldAdmin::new()
+                    .condition(|args: ConditionArgs| !args.sibling_data.prop("order").is(-1))
+                    .components(FieldComponents {
+                        field: Some(
+                            "./collections/Posts/PathBoundTextField/index.js#PathBoundTextField"
+                                .into(),
+                        ),
+                        ..FieldComponents::default()
+                    }),
+            ),
         )
         .field(number("order"))
         .field(text("content"))
-}
-
-// Not ported yet: form-state/collections/Posts/index.ts:176
-//
-// (_, siblingData) => siblingData.order !== -1
-fn title_condition(_: ConditionArgs) -> bool {
-    true
 }
 
 // Not ported yet: form-state/collections/Posts/index.ts:190

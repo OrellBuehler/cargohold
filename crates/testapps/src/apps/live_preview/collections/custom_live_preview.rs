@@ -1,6 +1,7 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, FieldAdmin, Labels, Position, Result, UrlArgs, blocks,
-    document, group, relationship, tabs, text, textarea, unnamed_tab, upload,
+    Collection, CollectionAdmin, FieldAdmin, Labels, Position, UrlArgs, blocks, document, group,
+    js::{Js, Prop},
+    relationship, tabs, text, textarea, unnamed_tab, upload,
 };
 
 use crate::apps::live_preview::{
@@ -22,7 +23,12 @@ pub fn custom_live_preview() -> Collection {
             CollectionAdmin::new()
                 .use_as_title("title")
                 .default_columns(["id", "title", "slug", "createdAt"])
-                .preview(custom_live_preview_preview)
+                .preview(|args: UrlArgs| {
+                    Some(format!(
+                        "/live-preview/ssr/{}",
+                        args.data.prop("slug").to_text()
+                    ))
+                })
                 .components(document! {
                     "views": {
                         "edit": {
@@ -60,13 +66,4 @@ pub fn custom_live_preview() -> Collection {
                 .field(upload("image", "media")),
         )
         .versions(false)
-}
-
-// Not ported yet: live-preview/collections/CustomLivePreview.ts:25
-//
-// (doc) => `/live-preview/ssr/${doc?.slug}`
-fn custom_live_preview_preview(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "live-preview/collections/CustomLivePreview.ts:25",
-    ))
 }

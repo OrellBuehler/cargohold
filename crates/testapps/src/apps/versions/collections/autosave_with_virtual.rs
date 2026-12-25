@@ -1,19 +1,21 @@
 use cargohold::{
     Autosave, BeforeValidateArgs, Collection, CollectionAdmin, CollectionVersions, Document,
-    Drafts, Error, Field, FieldAdmin, FieldHookArgs, FieldHookOutput, Result, array, text,
+    Drafts, Field, FieldAdmin, FieldHookArgs, Value, array,
+    js::{Assign, Js, Prop},
+    text,
 };
 
-// Not ported yet: versions/collections/AutosaveWithVirtual.ts:5
-//
-// ({ siblingData }) => {
-//   const { title } = siblingData
-//
-//   return typeof title === 'string' && title ? `derived:${title}` : ''
-// }
-fn derive_from_title(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "versions/collections/AutosaveWithVirtual.ts:5",
-    ))
+fn derive_from_title(args: FieldHookArgs) -> Option<Value> {
+    if args.sibling_data.prop("title").type_of() == "string"
+        && args.sibling_data.prop("title").is_truthy()
+    {
+        Some(Value::from(format!(
+            "derived:{}",
+            args.sibling_data.prop("title").to_text()
+        )))
+    } else {
+        Some(Value::from(""))
+    }
 }
 
 fn virtual_derived_title() -> Field {
@@ -48,18 +50,11 @@ pub fn autosave_with_virtual() -> Collection {
         )
 }
 
-// Not ported yet: versions/collections/AutosaveWithVirtual.ts:57
-//
-// ({ data }) => {
-//   if (data?.editableTitle) {
-//     data.title = data.editableTitle
-//     delete data.editableTitle
-//   }
-//
-//   return data
-// }
-fn autosave_with_virtual_posts_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "versions/collections/AutosaveWithVirtual.ts:57",
-    ))
+fn autosave_with_virtual_posts_before_validate(mut args: BeforeValidateArgs) -> Option<Document> {
+    if args.data.prop("editableTitle").is_truthy() {
+        let value = args.data.prop("editableTitle").cloned();
+        args.data.assign("title", value);
+        args.data.shift_remove("editableTitle");
+    }
+    Some(args.data)
 }

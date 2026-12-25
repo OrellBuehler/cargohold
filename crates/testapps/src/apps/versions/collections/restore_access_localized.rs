@@ -1,4 +1,8 @@
-use cargohold::{Access, AccessArgs, Collection, CollectionVersions, Error, Result, text};
+use cargohold::{
+    AccessArgs, Collection, CollectionVersions,
+    js::{Js, Prop},
+    text,
+};
 
 pub fn restore_access_localized() -> Collection {
     Collection::new("restore-access-localized")
@@ -7,22 +11,17 @@ pub fn restore_access_localized() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: versions/collections/RestoreAccessLocalized.ts:15
-//
-// ({ data, req: { context } }) => {
-//   if (context?.restoreAccessMode === 'allow') {
-//     return true
-//   }
-//
-//   // Unpublish gate: a non-publisher may not take any locale offline.
-//   if (context?.restoreAccessMode === 'unpublishGate') {
-//     return data?._status !== 'draft'
-//   }
-//
-//   return true
-// }
-fn restore_access_localized_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "versions/collections/RestoreAccessLocalized.ts:15",
-    ))
+fn restore_access_localized_update_access(args: AccessArgs) -> bool {
+    if args.req.context.get("restoreAccessMode").is("allow") {
+        return true;
+    }
+    if args
+        .req
+        .context
+        .get("restoreAccessMode")
+        .is("unpublishGate")
+    {
+        return !args.data.prop("_status").is("draft");
+    }
+    true
 }

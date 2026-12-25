@@ -86,7 +86,7 @@ fn global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db (postgresAdapter), database/migrate-to-blocks-as-json/GENERATED_after_migration.config.ts:22
+// Not ported yet: db (postgresAdapter), database/migrate-to-blocks-as-json/GENERATED_after_migration.config.ts:21
 pub fn config(config: Config) -> Config {
     config
         .secret("__")

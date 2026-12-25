@@ -1,5 +1,7 @@
 use cargohold::{
-    AfterChangeArgs, Collection, Document, Error, FieldAdmin, Result, Upload, checkbox, text,
+    AfterChangeArgs, Collection, Document, Error, FieldAdmin, Operation, Result, Upload, checkbox,
+    js::{Js, Prop},
+    text,
 };
 
 pub fn media_with_throwing_hook() -> Collection {
@@ -22,17 +24,9 @@ pub fn media_with_throwing_hook() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: plugin-cloud-storage/collections/MediaWithThrowingHook.ts:32
-//
-// ({ doc, operation }) => {
-//   if (operation === 'update' && doc.shouldThrow) {
-//     throw new APIError(throwingHookError, 500, null, true)
-//   }
-//
-//   return doc
-// }
-fn media_with_throwing_hook_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "plugin-cloud-storage/collections/MediaWithThrowingHook.ts:32",
-    ))
+fn media_with_throwing_hook_after_change(args: AfterChangeArgs) -> Result<Option<Document>> {
+    if args.operation == Operation::Update && args.doc.prop("shouldThrow").is_truthy() {
+        return Err(Error::internal("User afterChange hook throws error").public(true));
+    }
+    Ok(Some(args.doc))
 }

@@ -1,24 +1,25 @@
 use cargohold::{
-    Access, AccessArgs, Collection, Error, Result, document, join, relationship, text,
+    Access, AccessArgs, Collection, document, field, join, js::Js, relationship, text,
 };
 
-// Not ported yet: joins/collections/OperatorHandlerJoins.ts:12
-//
-// ({ req }) => {
-//   if (req.context.useOperatorHandlerIDAccessConstraint) {
-//     return { id: { not_like: req.context.excludedChildID } }
-//   }
-//
-//   if (req.context.useFieldSpecificOperatorHandlerAccessConstraint) {
-//     return { title: { not_equals: 'blocked' } }
-//   }
-//
-//   return true
-// }
-fn operator_handler_join_articles_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "joins/collections/OperatorHandlerJoins.ts:12",
-    ))
+fn operator_handler_join_articles_read_access(args: AccessArgs) -> Access {
+    if args
+        .req
+        .context
+        .get("useOperatorHandlerIDAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("id").not_like(args.req.context.get("excludedChildID")));
+    }
+    if args
+        .req
+        .context
+        .get("useFieldSpecificOperatorHandlerAccessConstraint")
+        .is_truthy()
+    {
+        return Access::Where(field("title").not_equals("blocked"));
+    }
+    Access::Allow
 }
 
 // Not ported yet: title: a function in data, joins/collections/OperatorHandlerJoins.ts:41

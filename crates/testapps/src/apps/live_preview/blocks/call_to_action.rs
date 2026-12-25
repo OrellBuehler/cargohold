@@ -1,9 +1,10 @@
 use cargohold::{
-    Block, FieldAdmin, Labels, array, checkbox, document, group, radio, relationship, rich_text,
-    row, select, text,
+    Block, ConditionArgs, FieldAdmin, Labels, array, checkbox, document, group,
+    js::{Js, Prop},
+    radio, relationship, rich_text, row, select, text,
 };
 
-use crate::apps::live_preview::fields::{invert_background, link};
+use crate::apps::live_preview::fields::invert_background;
 
 // Not ported yet: rich_text: editor (lexicalEditor), live-preview/blocks/CallToAction/index.ts:20
 pub fn call_to_action() -> Block {
@@ -41,16 +42,17 @@ pub fn call_to_action() -> Block {
                                         .label("Document to link to")
                                         .required()
                                         .max_depth(1)
-                                        .admin(
-                                            FieldAdmin::new().condition(link::reference_condition),
-                                        ),
+                                        .admin(FieldAdmin::new().condition(
+                                            |args: ConditionArgs| {
+                                                args.sibling_data.prop("type").is("reference")
+                                            },
+                                        )),
                                 )
-                                .field(
-                                    text("url")
-                                        .label("Custom URL")
-                                        .required()
-                                        .admin(FieldAdmin::new().condition(link::url_condition)),
-                                )
+                                .field(text("url").label("Custom URL").required().admin(
+                                    FieldAdmin::new().condition(|args: ConditionArgs| {
+                                        args.sibling_data.prop("type").is("custom")
+                                    }),
+                                ))
                                 .field(
                                     text("label")
                                         .label("Label")
