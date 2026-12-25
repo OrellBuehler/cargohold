@@ -10,6 +10,11 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage), [5. Operations](../contracts.md#5-operations) |
 | Needed by | [Official plugins](official-plugins.md) |
 
+## State
+
+- **There:** `crates/versions` saves a version on every write, with drafts, autosave, unpublish and the limit per document, and reads the latest version of a document. [Write path](write-path.md) wrote this, because Payload turns versions on for every collection.
+- If old versions cannot be deleted, the write fails. Payload logs the error and keeps the write.
+
 ## Work, in this order
 
 1. Globals: read, update, access and hooks.
