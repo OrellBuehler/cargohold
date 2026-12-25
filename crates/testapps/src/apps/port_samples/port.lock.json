@@ -13,8 +13,9 @@
   },
   "src/collections.rs": {
     "changes": "5dc159d6",
-    "collections": "7d5f00c5",
+    "collections": "93884798",
     "everyday": "e68b3979",
+    "order": "faa72217",
     "recursion": "ef331f5a",
     "values_collection": "e0ed41f1"
   },
@@ -84,6 +85,12 @@
     "everyday_before_change_9": "cf80f20a"
   },
   "src/mod.rs": {},
+  "src/order.rs": {
+    "order_before_change": "4a0930de",
+    "order_before_change_2": "29f00380",
+    "order_before_change_3": "e819edcb",
+    "order_before_change_4": "4c9686f1"
+  },
   "src/payload_config.rs": {
     "config": "286bff40"
   },

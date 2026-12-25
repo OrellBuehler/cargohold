@@ -190,6 +190,16 @@ impl<'a> Translator<'_, 'a> {
         let one = self.name(parameter_name(source.as_ref(), 0, "one"));
         let two = self.name(parameter_name(source.as_ref(), 1, "two"));
         let given = [Term::place(&*one, kind), Term::place(&*two, kind)];
+        if let Expression::StaticMemberExpression(member) = order.get_inner_expression()
+            && member.property.name == "compare"
+            && let Ok(collator) = self.value(&member.object)
+            && collator.kind == Kind::Collator
+        {
+            return Ok(format!(
+                "|{one}, {two}| {}.compare({one}, {two})",
+                collator.code
+            ));
+        }
         let code = self.inside_callback(|own| {
             own.called(order, &given, |own, source| {
                 if single(source.body).is_none() {
@@ -203,7 +213,8 @@ impl<'a> Translator<'_, 'a> {
         });
         self.names.remove(&one);
         self.names.remove(&two);
-        Ok(format!("|{one}, {two}| {}", bare(&code?)))
+        let code = passed(&passed(bare(&code?), &one), &two);
+        Ok(format!("|{one}, {two}| {code}"))
     }
 
     pub fn any_or_all(

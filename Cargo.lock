@@ -633,6 +633,8 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "icu_collator",
+ "icu_locale_core",
  "indexmap",
  "jiff",
  "percent-encoding",

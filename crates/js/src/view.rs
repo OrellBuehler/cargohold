@@ -7,7 +7,10 @@ use cargohold_contracts::{
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
 
-use crate::pattern::{self, Found, Pattern, Search};
+use crate::{
+    Collator,
+    pattern::{self, Found, Pattern, Search},
+};
 
 #[derive(Clone, Debug)]
 pub enum View<'a> {
@@ -269,6 +272,10 @@ pub trait Js {
     fn char_at(&self, place: impl Js) -> Option<String> {
         let place = whole(place.to_number());
         self.substring(place, place + 1.0)
+    }
+
+    fn locale_compare(&self, other: impl Js) -> f64 {
+        Collator::default().compare(self, other)
     }
 
     fn index_of(&self, item: impl Js) -> f64 {

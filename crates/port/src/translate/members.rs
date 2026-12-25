@@ -6,6 +6,7 @@ pub enum Kind {
     Bool,
     Bytes,
     Cms,
+    Collator,
     Context,
     Cookies,
     Data,

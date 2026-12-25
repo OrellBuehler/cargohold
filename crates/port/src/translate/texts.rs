@@ -8,9 +8,9 @@ use super::{
     calls::single,
     conditions::Condition,
     stop,
-    values::{bare, boolean},
+    values::{bare, boolean, constant_text},
 };
-use crate::rust::raw;
+use crate::rust::{quote, raw};
 
 pub const NOW: &str = "now_ms()";
 
@@ -101,6 +101,46 @@ impl<'a> Translator<'_, 'a> {
             [Value::String(source), Value::String(flags)] => pattern(source, flags),
             _ => stop("creates a pattern from a computed text"),
         }
+    }
+
+    pub fn collator(&mut self, arguments: &[Argument<'a>]) -> Result<Term> {
+        let Some(arguments) = only_expressions(arguments) else {
+            return stop("spreads a list");
+        };
+        let mut code = String::from("Collator::default()");
+        if let Some(locale) = arguments.first() {
+            let locale = self.value(locale)?;
+            code = match (&locale.constant, locale.kind) {
+                (_, Kind::Undefined) => code,
+                (Value::Array(locales), Kind::Constant) => match locales.first() {
+                    Some(locale) => format!("Collator::new({})", quote(&constant_text(locale))),
+                    None => code,
+                },
+                (Value::String(locale), _) => format!("Collator::new({})", quote(locale)),
+                _ => format!("Collator::new(&{})", self.text(&locale)?),
+            };
+        }
+        let options = match arguments.get(1) {
+            Some(options) => self.value(options)?.constant,
+            None => Value::Null,
+        };
+        let options = match (arguments.len(), &options) {
+            (0 | 1, _) => None,
+            (2, Value::Object(options)) => Some(options),
+            _ => return stop("compares texts with computed options"),
+        };
+        for (key, value) in options.into_iter().flatten() {
+            match (key.as_str(), value) {
+                ("numeric", Value::Bool(true)) => code.push_str(".numeric()"),
+                ("numeric", Value::Bool(false)) => {}
+                ("sensitivity", Value::String(level)) => {
+                    code.push_str(&format!(".sensitivity({})", quote(level)));
+                }
+                ("usage", Value::String(usage)) if usage == "sort" => {}
+                _ => return stop(format!("compares texts with `{key}`")),
+            }
+        }
+        Ok(Term::new(code, Kind::Collator))
     }
 
     pub fn tested(&mut self, pattern: &Term, call: &CallExpression<'a>) -> Result<Condition> {
@@ -266,6 +306,29 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         match (object.kind, method, arguments.as_slice()) {
+            (Kind::Collator, "compare", [one, two]) => {
+                let (one, two) = (self.value(one)?, self.value(two)?);
+                let (one, two) = (self.by_reference(&one)?, self.by_reference(&two)?);
+                let code = format!("{}.compare({one}, {two})", object.code);
+                return Ok(Some(Term::new(code, Kind::Number)));
+            }
+            (kind, "localeCompare", [other, ..])
+                if is_text(kind) || object.constant.is_string() =>
+            {
+                let other = self.value(other)?;
+                let other = self.by_reference(&other)?;
+                let collator = self.collator(&call.arguments[1..])?.code;
+                let code = match collator.as_str() {
+                    "Collator::default()" => {
+                        format!("{}.locale_compare({other})", self.reference(object)?)
+                    }
+                    _ => format!(
+                        "{collator}.compare({}, {other})",
+                        self.by_reference(object)?
+                    ),
+                };
+                return Ok(Some(Term::new(code, Kind::Number)));
+            }
             (Kind::Date, "getTime" | "valueOf", []) => {
                 return Ok(Some(Term::new(&*object.code, Kind::Number)));
             }

@@ -247,6 +247,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
+            | Kind::Collator
             | Kind::Error
             | Kind::Fetched
             | Kind::Fields(_)

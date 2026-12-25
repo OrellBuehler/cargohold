@@ -21,7 +21,7 @@ Four of Payload's templates are ported next to them, in `templates`:
 | Ecommerce | 34 of 34 | MongoDB, three official plugins |
 | With Postgres | 1 of 1 | image sizes |
 
-The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 36 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), and all of them convert. `crates/port/samples` holds 141 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
+The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 36 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), and all of them convert. `crates/port/samples` holds 145 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
@@ -62,7 +62,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A hook that changes `data` and returns nothing returns the changed document in Rust, because Payload goes on with the object that the hook changed.
 - A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
 - `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
-- Dates are read and changed in the time zone of the server, like in Node. A function that writes a date as text is not converted, and neither is `localeCompare` or `Intl`. They depend on the language of the machine, so a person should choose what the app needs.
+- Dates are read and changed in the time zone of the server, like in Node. A function that writes a date or a number as text for a language (`toLocaleDateString`, `Intl.NumberFormat`) is not converted.
+- `localeCompare` and `Intl.Collator` sort with the same tables from Unicode as Node, from the crate `icu_collator`. Without a language they sort like English, whatever the language of the server is.
 - A function that calls itself becomes a function inside of the one that uses it, and gets the variables around it as parameters. It cannot change its own parameters in place, such a function stays a stub.
 - Work that the original starts without waiting for it goes on in the background with `in_background`. An error in it is written to the log, because nobody else would see it.
 - Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.

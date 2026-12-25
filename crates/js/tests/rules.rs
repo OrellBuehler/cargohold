@@ -4,12 +4,12 @@ use cargohold_contracts::{
     Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Found, Header, Js, Map, Pattern, Prop, Set, Take, add, date_text,
-    entries, from_entries, get_date, get_day, get_full_year, get_hours, get_timezone_offset,
-    get_utc_hours, iso_date, join_lists, keys, largest, local_time, numbers, parse_float,
-    parse_int, pattern, random, random_uuid, recode, run, run_async, set_date, set_full_year,
-    set_hours, set_month, set_utc_hours, sleep, smallest, stringify, sum_of, time_of, to_fixed,
-    to_int32, utc_time, values, without,
+    Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Set, Take, add,
+    date_text, entries, from_entries, get_date, get_day, get_full_year, get_hours,
+    get_timezone_offset, get_utc_hours, iso_date, join_lists, keys, largest, local_time, numbers,
+    parse_float, parse_int, pattern, random, random_uuid, recode, run, run_async, set_date,
+    set_full_year, set_hours, set_month, set_utc_hours, sleep, smallest, stringify, sum_of,
+    time_of, to_fixed, to_int32, utc_time, values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -557,4 +557,36 @@ fn keys_that_are_indexes_come_first() {
         stringify(&object),
         r#"{"2":{"0":1,"x":0},"10":2,"b":1,"01":3,"a":4}"#
     );
+}
+
+#[test]
+fn texts_are_ordered_like_in_a_dictionary() {
+    let sorted = |collator: Collator, texts: &[&str]| {
+        let list = json!(texts);
+        list.sorted(|one, two| collator.compare(one, two))
+    };
+    assert_eq!(
+        sorted(
+            Collator::default(),
+            &["z", "B", "ä", "a", "É", "e", "A", "b"]
+        ),
+        Some(json!(["a", "A", "ä", "b", "B", "e", "É", "z"]))
+    );
+    assert_eq!(
+        sorted(Collator::new("sv"), &["z", "ä", "a"]),
+        Some(json!(["a", "z", "ä"]))
+    );
+    let numeric = Collator::new("en").numeric();
+    assert_eq!(
+        sorted(numeric, &["item 10", "item 2", "Item 1"]),
+        Some(json!(["Item 1", "item 2", "item 10"]))
+    );
+    let base = Collator::new("de").sensitivity("base");
+    assert!(base.compare("Ä", "a") == 0.0);
+    let accent = Collator::new("de").sensitivity("accent");
+    assert!(accent.compare("A", "a") == 0.0 && accent.compare("ä", "a") > 0.0);
+    let case = Collator::new("de").sensitivity("case");
+    assert!(case.compare("ä", "a") == 0.0 && case.compare("A", "a") > 0.0);
+    assert!("a".locale_compare("B") < 0.0);
+    assert!(None::<Value>.locale_compare("B").is_nan());
 }

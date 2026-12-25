@@ -96,6 +96,7 @@ impl<'a> Translator<'_, 'a> {
                     }
                     ("`Date`", _) => self.date(new),
                     ("`RegExp`", _) => self.new_pattern(new),
+                    ("`Intl.Collator`", _) => self.collator(&new.arguments),
                     ("`URLSearchParams`", None) if new.arguments.is_empty() => {
                         Ok(Term::new("SearchParams::default()", Kind::Params))
                     }
@@ -624,6 +625,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Date => stop("uses a date as a value"),
             Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
+            Kind::Collator => stop("uses an order as a value"),
             Kind::Documents => Ok(match term.is_place {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
                 false => format!("{}.into_iter().collect::<Value>()", term.code),

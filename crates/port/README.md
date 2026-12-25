@@ -185,7 +185,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the example, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
-[`samples`](samples/src) holds 141 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. After changing a sample, run `bun crates/port/samples/record.ts` and `crates/port/testapps.sh`.
+[`samples`](samples/src) holds 145 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. After changing a sample, run `bun crates/port/samples/record.ts` and `crates/port/testapps.sh`.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

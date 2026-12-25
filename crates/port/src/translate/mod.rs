@@ -891,6 +891,11 @@ impl<'a> Translator<'_, 'a> {
                 return stop(format!("uses the variable `{name}`, which changes"));
             }
             if let Some(initializer) = own.initializer(symbol) {
+                if let Expression::NewExpression(new) = initializer.get_inner_expression()
+                    && self.snippet(&new.callee) == "`Intl.Collator`"
+                {
+                    return self.collator(&new.arguments);
+                }
                 match closure::environment(self.project, file, initializer) {
                     Environment::Unused => {}
                     Environment::Variable(code) => return Ok(Term::new(code, Kind::Text)),

@@ -334,7 +334,12 @@ impl<'a> Translator<'_, 'a> {
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
             || matches!(
                 term.kind,
-                Kind::Constant | Kind::Undefined | Kind::Data | Kind::Pattern | Kind::Translate
+                Kind::Collator
+                    | Kind::Constant
+                    | Kind::Data
+                    | Kind::Pattern
+                    | Kind::Translate
+                    | Kind::Undefined
             );
         if is_free {
             return term;

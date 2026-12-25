@@ -1,4 +1,5 @@
 mod assign;
+mod collator;
 mod crypto;
 mod date;
 mod email;
@@ -22,6 +23,7 @@ mod uri;
 mod view;
 
 pub use assign::{Append, Assign, AssignShared, Take};
+pub use collator::Collator;
 pub use crypto::{hmac_sha256_hex, random_hex, sha256_hex};
 pub use date::*;
 pub use email::addresses;

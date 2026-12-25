@@ -194,6 +194,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "last_index_of",
             "length",
             "list",
+            "locale_compare",
             "lower_case",
             "normalized",
             "numbered",
@@ -466,7 +467,12 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
-            Some(':') if matches!(name, "Fetch" | "Js" | "Map" | "SearchParams" | "Set") => {
+            Some(':')
+                if matches!(
+                    name,
+                    "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set"
+                ) =>
+            {
                 traits.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
