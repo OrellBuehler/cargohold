@@ -1,75 +1,16 @@
-import type { SanitizedConfig } from 'payload'
-
-import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { parseArgs } from 'node:util'
 
-import { appComponents, setAppNames } from './names.ts'
+import { app, config, dist, importMap, port } from './start.ts'
+
 import { type App, callServerFunction, getLayout, getPage } from './page.ts'
 import { notes } from './serialize.ts'
 
-const { positionals, values: options } = parseArgs({
-  allowPositionals: true,
-  options: {
-    build: { type: 'string' },
-    port: { default: '3000', type: 'string' },
-    work: { type: 'string' },
-  },
-})
-
-const testDir = path.resolve(import.meta.dirname, '..')
-const [app = '_community'] = positionals
-const [suite, configFile = 'config.ts'] = app.split('#') as [string, string?]
-const suiteDir = path.join(testDir, suite)
-const configPath = path.join(suiteDir, configFile)
-const workDir = path.resolve(options.work!)
-
-process.env.PORT = options.port
-process.env.PAYLOAD_CONFIG_PATH = configPath
-process.env.PAYLOAD_FRAMEWORK = 'tanstack-start'
-process.env.PAYLOAD_DROP_DATABASE ??= 'true'
-process.chdir(workDir)
-
-const { generateImportMap, getPayload } = await import('payload')
+const { getPayload } = await import('payload')
 const { handleAPIRoute } = await import(
   '../../packages/tanstack-start/src/routes/rest/handler.server.ts'
 )
-
-const config: SanitizedConfig = await (await import(pathToFileURL(configPath).href)).default
-
-const importMapFile = path.join(suiteDir, `.panel-import-map-${options.port}.js`)
-config.admin.importMap.importMapFile = importMapFile
-await generateImportMap(config, { force: true, log: false })
-const { importMap } = await import(pathToFileURL(importMapFile).href)
-rmSync(importMapFile)
-setAppNames(importMap)
-
-const componentsFile = path.join(workDir, 'components.json')
-writeFileSync(componentsFile, JSON.stringify(appComponents(), null, 2))
-const dist = path.join(workDir, 'dist')
-const built = spawnSync(
-  'bun',
-  [
-    options.build!,
-    '--components',
-    componentsFile,
-    '--out',
-    dist,
-    ...[suiteDir, testDir]
-      .map((folder) => path.join(folder, 'app/(payload)/custom.css'))
-      .filter(existsSync)
-      .slice(0, 1)
-      .flatMap((file) => ['--styles', file]),
-    ...(process.env.PANEL_PRODUCTION ? [] : ['--development']),
-  ],
-  { stdio: 'inherit' },
-)
-if (built.status !== 0) {
-  process.exit(1)
-}
 
 await getPayload({ config, cron: true, importMap })
 
@@ -218,8 +159,8 @@ http
       outgoing.writeHead(500).end(String(error))
     }
   })
-  .listen(Number(options.port), async () => {
-    const seed = `http://localhost:${options.port}${basePath}${api}/re-initialize`
+  .listen(Number(port), async () => {
+    const seed = `http://localhost:${port}${basePath}${api}/re-initialize`
     await answer(new Request(seed, { method: 'POST' }))
-    console.log(`${app} is ready on port ${options.port}`)
+    console.log(`${app} is ready on port ${port}`)
   })

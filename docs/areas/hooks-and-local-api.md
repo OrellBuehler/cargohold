@@ -17,8 +17,6 @@ Runs app code at the right moments, and lets app code call every operation.
 - **Payload's tests:** `compat/pass/hooks-and-local-api.txt` lists what passes and which tests can't reach Cargohold, with the Rust test that covers them. Not listed yet, because they wait for another area:
   - GraphQL: two tests of `dataloader`, one of `field-access-context`.
   - Rich text: "should avoid infinite loops" of `dataloader`.
-  - Versions and globals: the names of the four version operations in `beforeOperation`.
-  - App definition: the four "hook parameter data" tests, which compare the finished config.
 - A transaction whose local call is cancelled half way stays open until the connection is dropped.
 
 Different from Payload, on purpose:

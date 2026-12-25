@@ -3,13 +3,16 @@ use std::{fmt, ops::Deref, sync::Arc};
 use http::{HeaderMap, Method, StatusCode};
 
 use crate::{
-    Api, Context, Database, Email, Error, FallbackLocale, KvStore, Locale, Localization,
-    Operations, Req, ReqParts, RequestBody, RequestOptions, ResponseHeaders, Result,
-    SanitizedCollection, SanitizedConfig, SanitizedGlobal, User, Value,
+    Api, Context, Database, Email, Error, FallbackLocale, FollowUps, KvStore, Locale, Localization,
+    Operations, Outcome, Req, ReqParts, RequestBody, RequestOptions, ResponseHeaders, Result,
+    SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User, Value,
 };
 
 #[derive(Clone)]
-pub struct Cms(Arc<CmsParts>);
+pub struct Cms {
+    parts: Arc<CmsParts>,
+    follow_ups: FollowUps,
+}
 
 pub struct CmsParts {
     pub config: Arc<SanitizedConfig>,
@@ -21,7 +24,30 @@ pub struct CmsParts {
 
 impl Cms {
     pub fn new(parts: CmsParts) -> Self {
-        Self(Arc::new(parts))
+        Self {
+            parts: Arc::new(parts),
+            follow_ups: FollowUps::default(),
+        }
+    }
+
+    pub async fn commit_transaction(&self, id: &TransactionId) -> Result<()> {
+        let result = self.db.commit_transaction(id).await;
+        let outcome = match result {
+            Ok(()) => Outcome::Saved,
+            Err(_) => Outcome::Unknown,
+        };
+        self.follow_ups.run(Some(id), outcome).await;
+        result
+    }
+
+    pub async fn rollback_transaction(&self, id: &TransactionId) -> Result<()> {
+        let result = self.db.rollback_transaction(id).await;
+        self.follow_ups.run(Some(id), Outcome::RolledBack).await;
+        result
+    }
+
+    pub(crate) fn follow_ups(&self) -> &FollowUps {
+        &self.follow_ups
     }
 
     pub fn collection(&self, slug: &str) -> Result<&Arc<SanitizedCollection>> {
@@ -94,6 +120,7 @@ impl Cms {
                 .language(&self.config.i18n.fallback_language),
             operation: None,
             transaction: None,
+            follow_ups: FollowUps::default(),
             context: Context::default(),
             response_headers: ResponseHeaders::default(),
             data: None,
@@ -109,7 +136,7 @@ impl Deref for Cms {
     type Target = CmsParts;
 
     fn deref(&self) -> &CmsParts {
-        &self.0
+        &self.parts
     }
 }
 
