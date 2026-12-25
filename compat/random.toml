@@ -1,4 +1,4 @@
-# Test apps that `bun compat/run.ts random` leaves out.
+# Test apps that `bun compat/run.ts random` and `writes` leave out.
 
 [[excluded]]
 reason = "Payload itself cannot create the tables of this app on Postgres"
@@ -26,7 +26,11 @@ apps = ["plugin-stripe"]
 
 [[excluded]]
 reason = "A template of Payload and not a test app, so `loopback.sh` cannot start it"
-apps = ["templates/blank", "templates/ecommerce", "templates/website"]
+apps = ["templates/blank", "templates/ecommerce", "templates/website", "templates/with-postgres"]
+
+[[excluded]]
+reason = "Our own example for the port tool, Payload has no test app of this name"
+apps = ["port-example"]
 
 # Differences that an area has decided on and written down on its page. The area adds them here.
 # `request` is matched against the decoded request, followed by one line for each part of it, such as
@@ -64,6 +68,18 @@ request = 'where\S*\[(and|or)\]'
 difference = '^body\.errors\.0\.data: Payload \d+ items, Cargohold \d+ items$'
 
 [[on_purpose]]
+area = "read-path"
+reason = "`all` with IDs works on a join field over a has-many relationship, the SQL adapter of Payload refuses it"
+request = '^join all'
+difference = '^status: Payload 400, Cargohold 200 '
+
+[[on_purpose]]
+area = "read-path"
+reason = "Conditions reach a localized field inside another localized one"
+request = '\[localizedBlocks\.nestedArray\.'
+difference = '^status: Payload 400, Cargohold 200 '
+
+[[on_purpose]]
 area = "postgres"
 reason = "All operators on one path count, Payload skips some of them"
 request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]'
@@ -95,6 +111,12 @@ request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
 difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
 
 [[on_purpose]]
+area = "files"
+reason = "Images have the size and format that Payload gives them, but not the same bytes"
+request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)'
+difference = '\.filesize: Payload \d+, Cargohold \d+$'
+
+[[on_purpose]]
 area = "hooks-and-local-api"
 reason = "Hooks get `override_access` as false over REST and GraphQL, Payload leaves it undefined there"
 difference = 'OverrideAccess: Payload nothing, Cargohold false$'
@@ -102,12 +124,12 @@ difference = 'OverrideAccess: Payload nothing, Cargohold false$'
 [[on_purpose]]
 area = "test-harness"
 reason = "Cargohold has no JavaScript stack to show"
-difference = '^body\.stack: Payload .*, Cargohold nothing$'
+difference = '^([\w ]+: )?body\.stack: Payload .*, Cargohold nothing$'
 
 [[on_purpose]]
 area = "test-harness"
 reason = "The hooks of this collection answer with the whole config as text, which `config` compares"
-request = '^/data-hooks'
+request = '^(/|[\w ]+ )data-hooks\b'
 difference = 'ollection'
 
 [[on_purpose]]

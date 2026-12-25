@@ -25,11 +25,11 @@ export class Server {
     this.child?.kill()
   }
 
-  async get(path: string, headers: Headers): Promise<Answer> {
+  async send(path: string, init: RequestInit): Promise<Answer> {
     await this.starting
     const { child, url } = this
     try {
-      const response = await fetch(`${url}${path}`, { headers, signal: AbortSignal.timeout(20_000) })
+      const response = await fetch(`${url}${path}`, { ...init, signal: AbortSignal.timeout(20_000) })
       const text = (await response.text()).replaceAll(url, 'http://server')
       try {
         return { body: JSON.parse(text), status: response.status }

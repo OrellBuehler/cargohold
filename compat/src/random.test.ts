@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { readRandomRules } from './lists.ts'
-import { ask, differences, generator, purposeOf, readConfig, write } from './random.ts'
+import { ask, compareAnswers, differences, generator, purposeOf, readConfig, write } from './random.ts'
 
 const collections = [
   {
@@ -49,6 +49,23 @@ test('names every difference', () => {
   expect(differences({ a: null }, {}, 'body')).toEqual(['body.a: Payload null, Cargohold nothing'])
   expect(differences([1], [1, 2], 'body')).toEqual(['body: Payload 1 items, Cargohold 2 items'])
   expect(differences([1, 2, 1], [1, 2], 'body')).toEqual(['body: Payload 3 items, some twice, Cargohold 2 items'])
+})
+
+test('ignores the order of invalid fields', () => {
+  const answer = (...names: string[]) => ({
+    body: {
+      errors: [
+        {
+          data: { errors: names.map((path) => ({ message: 'Required', path })) },
+          message: `The following fields are invalid: ${names.join(', ')}`,
+          name: 'ValidationError',
+        },
+      ],
+    },
+    status: 400,
+  })
+  expect(compareAnswers(answer('a', 'b'), answer('b', 'a'))).toEqual([])
+  expect(compareAnswers(answer('a', 'b'), answer('a', 'c'))).toHaveLength(2)
 })
 
 test('finds a difference that is on purpose', async () => {

@@ -72,4 +72,19 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
 - **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.
-- **Left out so far:** collections with login or uploads, writes, GraphQL, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
+- **Left out so far:** collections with login or uploads, GraphQL, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
+
+## Random writes
+
+`writes` gives each server a database of its own and sends the same random writes to both. Each round creates a document, some of them with a file, rich text or a value of the wrong type, then updates, duplicates, restores, reads or deletes it a few times. After each write the document is read back, at the end also its versions. Then it is deleted, so rounds do not depend on each other.
+
+- **Report:** each kind of difference once, with the shortest list of writes that still shows it: steps, options, files and fields are taken away as long as the answers differ.
+- **Repeat:** `--seed`, as for `random`. `--ask` sends the writes it is given, one for each line of the report, and shows every answer:
+
+  ```sh
+  bun compat/run.ts writes fields --seed 7 --ask 'create group-fields {}' --ask 'update group-fields {"group":{"text":"a"}}'
+  ```
+
+- **On purpose:** the differences in `random.toml` count here too, matched against the writes as the report shows them.
+- **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows.
+- **Left out so far:** collections with login, and globals.
