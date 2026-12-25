@@ -26,6 +26,7 @@ use cargohold_contracts::{
     Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, Result,
     SanitizedConfig, Settings, Toggle, Widget,
 };
+use cargohold_files::{init_transformers, transform_schema};
 
 use crate::{
     editors::{Editors, has_rich_text},
@@ -70,6 +71,7 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
     for plugin in plugins {
         config = plugin.apply.call(config).await?;
     }
+    config = init_transformers(config).await?;
     let Config {
         mut settings,
         db,
@@ -185,6 +187,7 @@ fn shared(settings: &Settings, collections: &[Collection]) -> Shared {
         is_localized: settings.localization.is_some(),
         relationships,
         timezones: settings.admin.timezones.supported_timezones.clone(),
+        upload_transforms: transform_schema(&settings.upload.transformers),
         users: login_collections(collections),
     }
 }

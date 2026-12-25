@@ -1,30 +1,14 @@
 use cargohold::{
-    BeforeChangeArgs, BeforeValidateArgs, Collection, CollectionVersions, Document, Error, Result,
-    Upload, group, text,
+    BeforeChangeArgs, BeforeValidateArgs, Collection, CollectionVersions, Document, Upload, group,
+    text,
 };
 
-// Not ported yet: upload-transformers/collections/ContractMedia/index.ts:8
-//
-// ({ data }) => {
-//   contractHookCalls.push({ _transforms: data?._transforms, hook })
-//   return data
-// }
-fn contract_media_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "upload-transformers/collections/ContractMedia/index.ts:8",
-    ))
+fn contract_media_before_change(args: BeforeChangeArgs) -> Option<Document> {
+    Some(args.data)
 }
 
-// Not ported yet: upload-transformers/collections/ContractMedia/index.ts:8
-//
-// ({ data }) => {
-//   contractHookCalls.push({ _transforms: data?._transforms, hook })
-//   return data
-// }
-fn contract_media_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "upload-transformers/collections/ContractMedia/index.ts:8",
-    ))
+fn contract_media_before_validate(args: BeforeValidateArgs) -> Option<Document> {
+    Some(args.data)
 }
 
 pub fn contract_media() -> Collection {

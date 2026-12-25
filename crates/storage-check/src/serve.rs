@@ -123,6 +123,9 @@ async fn connect(first: &str) -> Result<Arc<dyn Database>> {
         .locales_suffix(options.locales_suffix)
         .relationships_suffix(options.relations_suffix)
         .versions_suffix(options.versions_suffix);
+    if let Some(name) = options.schema_name {
+        adapter = adapter.schema_name(name);
+    }
     for extension in texts(&app["adapter"]["extensions"]) {
         adapter = adapter.extension(extension);
     }

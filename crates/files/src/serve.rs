@@ -1,13 +1,5 @@
-use std::{
-    fs, io,
-    ops::RangeInclusive,
-    path::{Path, PathBuf},
-    pin::Pin,
-    sync::Arc,
-    task::{Context, Poll, ready},
-};
+use std::{fs, io, ops::RangeInclusive, path::PathBuf, sync::Arc};
 
-use bytes::Bytes;
 use cargohold_contracts::{
     AccessArgs, Body, Document, DocumentExt, Endpoint, Error, FindVersionById, Id, Req, Response,
     Result, SanitizedCollection, Upload, UploadHandlerArgs, Value, Where, db, document,
@@ -15,14 +7,12 @@ use cargohold_contracts::{
 };
 use cargohold_query::{append_version, resolve_virtual_fields};
 use cargohold_versions::{check_file_access, has_drafts};
-use futures_core::Stream;
 use http::{
     HeaderMap, HeaderValue, StatusCode,
     header::{
         ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_SECURITY_POLICY, CONTENT_TYPE, RANGE,
     },
 };
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, ReadBuf, Take};
 use tracing::error;
 
 use crate::{
@@ -32,11 +22,11 @@ use crate::{
     local::path_in,
     names::{extension, is_xml_type, type_of_extension},
     paste::paste_url,
-    stored::{Role, Status, entry_at, requested, status, with_original},
+    source::read_file,
+    stored::{Role, Status, entry_at, is_built_on_request, requested, status, with_original},
 };
 
-const CHUNK: usize = 64 * 1024;
-const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
+pub const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
 
 pub fn endpoints() -> Vec<Endpoint> {
     vec![
@@ -45,12 +35,21 @@ pub fn endpoints() -> Vec<Endpoint> {
     ]
 }
 
-struct Request {
-    req: Req,
-    collection: Arc<SanitizedCollection>,
-    filename: String,
-    prefix: Option<String>,
-    is_original: bool,
+#[derive(Clone)]
+pub struct Request {
+    pub req: Req,
+    pub collection: Arc<SanitizedCollection>,
+    pub filename: String,
+    pub prefix: Option<String>,
+    pub is_original: bool,
+}
+
+#[derive(Clone, Copy)]
+pub struct Served<'a> {
+    pub doc: &'a Document,
+    pub filename: &'a str,
+    pub is_original: bool,
+    pub is_source: bool,
 }
 
 async fn get_file(req: Req) -> Result<Response> {
@@ -73,18 +72,35 @@ async fn get_file(req: Req) -> Result<Response> {
     let has_versions = collection.versions.is_enabled();
     if let Some(version) = version.filter(|_| has_versions) {
         let doc = request.file_of_version(version).await?;
-        return request.respond(upload, doc).await;
+        let found = requested(&doc, &request.filename, request.is_original);
+        if found.is_some_and(|(_, entry)| is_built_on_request(entry)) {
+            return request.build(upload, Some(doc)).await;
+        }
+        return request.respond(upload, request.served(&doc)).await;
+    }
+    if !req.cms.config.upload.transformers.is_empty() {
+        return request.build(upload, None).await;
     }
     let mut doc = request.check_access(None).await?;
     if doc.is_none() && has_versions {
         let found = request.find(None).await?;
         doc = Some(found.ok_or_else(|| Error::not_found(&req.i18n))?);
     }
-    request.respond(upload, doc.unwrap_or_default()).await
+    let doc = doc.unwrap_or_default();
+    request.respond(upload, request.served(&doc)).await
 }
 
 impl Request {
-    async fn check_access(&self, id: Option<Id>) -> Result<Option<Document>> {
+    pub fn served<'a>(&'a self, doc: &'a Document) -> Served<'a> {
+        Served {
+            doc,
+            filename: &self.filename,
+            is_original: self.is_original,
+            is_source: false,
+        }
+    }
+
+    pub async fn check_access(&self, id: Option<Id>) -> Result<Option<Document>> {
         let Self {
             req, collection, ..
         } = self;
@@ -111,7 +127,7 @@ impl Request {
         found.map(Some).ok_or_else(|| Error::forbidden(&req.i18n))
     }
 
-    async fn find(&self, access: Option<Where>) -> Result<Option<Document>> {
+    pub async fn find(&self, access: Option<Where>) -> Result<Option<Document>> {
         let Self {
             req, collection, ..
         } = self;
@@ -185,27 +201,30 @@ impl Request {
             Some(Status::BuiltOnRequest) => {
                 let original = entry_at(&doc, &Role::Original);
                 let original = original.map(|entry| status_of(&Role::Original, entry));
-                match original.transpose()?.flatten() {
-                    Some(Status::Stored(_)) => {
-                        Err(Error::not_implemented("building files on request"))
-                    }
-                    _ => Ok(None),
-                }
+                let original = original.transpose()?.flatten();
+                let is_stored = matches!(original, Some(Status::Stored(_)));
+                Ok(is_stored.then_some(doc))
             }
             _ => Ok(None),
         }
     }
 
-    async fn respond(&self, upload: &Upload, doc: Document) -> Result<Response> {
+    pub async fn respond(&self, upload: &Upload, served: Served<'_>) -> Result<Response> {
+        let Served {
+            doc,
+            filename,
+            is_original,
+            is_source,
+        } = served;
         for handler in &upload.handlers {
             let args = UploadHandlerArgs {
                 req: self.req.clone(),
                 doc: doc.clone(),
                 collection: self.collection.slug.clone(),
-                filename: self.filename.clone(),
+                filename: filename.into(),
                 prefix: self.prefix.clone(),
-                is_original: self.is_original,
-                transform: false,
+                is_original,
+                transform: is_source,
                 upload_reference: None,
             };
             if let Some(response) = handler.call(args).await? {
@@ -214,11 +233,10 @@ impl Request {
         }
         let directory = upload.static_dir.as_deref().filter(|path| !path.is_empty());
         let directory = std::path::absolute(directory.unwrap_or(&self.collection.slug))?;
-        let path = path_in(&directory, &self.filename)?;
+        let path = path_in(&directory, filename)?;
         let Some((mime_type, size)) = describe(path.clone()).await? else {
             error!(
-                "File {} for collection {} is missing on the disk. Expected path: {}",
-                self.filename,
+                "File {filename} for collection {} is missing on the disk. Expected path: {}",
                 self.collection.slug,
                 path.display()
             );
@@ -228,7 +246,7 @@ impl Request {
             );
         };
 
-        let header = self.req.headers.get(RANGE);
+        let header = self.req.headers.get(RANGE).filter(|_| !is_source);
         let range = match header.filter(|header| !header.is_empty()) {
             None => None,
             Some(header) => match parse_range(size, header.to_str().unwrap_or_default()) {
@@ -258,14 +276,17 @@ impl Request {
             headers.insert(CONTENT_RANGE, range.try_into()?);
         }
         headers.insert(CONTENT_LENGTH, length.into());
-        let mut response = Response::new(read_file(&path, start, length).await?);
+        let mut response = Response::new(Body::Stream(read_file(&path, start, length).await?));
         *response.status_mut() = status;
-        *response.headers_mut() = change_headers(upload, headers);
+        *response.headers_mut() = match is_source {
+            true => headers,
+            false => change_headers(upload, headers),
+        };
         Ok(response)
     }
 }
 
-fn change_headers(upload: &Upload, headers: HeaderMap) -> HeaderMap {
+pub fn change_headers(upload: &Upload, headers: HeaderMap) -> HeaderMap {
     match &upload.modify_response_headers {
         Some(change) => change.call(headers),
         None => headers,
@@ -331,38 +352,6 @@ fn parse_range(size: u64, header: &str) -> Option<RangeInclusive<u64>> {
         let end = u64::try_from(end).ok()?;
         (start <= end).then_some(start..=end)
     })
-}
-
-struct FileStream {
-    file: Take<tokio::fs::File>,
-    chunk: Box<[u8]>,
-}
-
-impl Stream for FileStream {
-    type Item = Result<Bytes>;
-
-    fn poll_next(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        if self.file.limit() == 0 {
-            return Poll::Ready(None);
-        }
-        let Self { file, chunk } = &mut *self;
-        let mut buffer = ReadBuf::new(chunk);
-        ready!(Pin::new(file).poll_read(context, &mut buffer))?;
-        Poll::Ready(Some(if buffer.filled().is_empty() {
-            Err(io::Error::from(io::ErrorKind::UnexpectedEof).into())
-        } else {
-            Ok(Bytes::copy_from_slice(buffer.filled()))
-        }))
-    }
-}
-
-async fn read_file(path: &Path, start: u64, length: u64) -> Result<Body> {
-    let mut file = tokio::fs::File::open(path).await?;
-    file.seek(io::SeekFrom::Start(start)).await?;
-    Ok(Body::Stream(Box::pin(FileStream {
-        file: file.take(length),
-        chunk: vec![0; CHUNK].into(),
-    })))
 }
 
 #[cfg(test)]

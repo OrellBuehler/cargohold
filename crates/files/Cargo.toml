@@ -16,6 +16,7 @@ async-trait.workspace = true
 bytes.workspace = true
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-query.workspace = true
 cargohold-versions.workspace = true
@@ -25,6 +26,7 @@ http.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["client"] }
 hyper-util.workspace = true
+indexmap.workspace = true
 miniz_oxide.workspace = true
 percent-encoding.workspace = true
 rustls.workspace = true
@@ -39,3 +41,4 @@ webpki-roots.workspace = true
 [dev-dependencies]
 cargohold.workspace = true
 tokio-postgres.workspace = true
+tokio = { workspace = true, features = ["macros"] }
