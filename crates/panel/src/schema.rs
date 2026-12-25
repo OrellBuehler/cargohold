@@ -23,6 +23,10 @@ fn split_last(path: &str) -> (&str, &str) {
     path.rsplit_once('.').unwrap_or(("", path))
 }
 
+pub(crate) fn feature_path(field: &str, name: &str) -> String {
+    format!("{field}.lexical_internal_feature.{name}")
+}
+
 impl Paths {
     pub(crate) fn root(schema: &str) -> Self {
         Self {
@@ -136,7 +140,7 @@ pub(crate) fn find(
             FieldKind::RichText(kind) => {
                 let sub_fields = kind.editor.as_ref()?.sub_fields(config);
                 sub_fields.into_iter().find_map(|(key, fields)| {
-                    let schema = format!("{}.{key}", own.schema);
+                    let schema = feature_path(&own.schema, &key);
                     if target == schema {
                         return Some(Schema::Fields(fields));
                     }
