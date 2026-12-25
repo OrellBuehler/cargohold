@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cargohold::{
     Cms, Collection, Config, Document, Error, Req, RequestOptions, TransactionId, Value,
-    db::{Create, DbContext, Execute, Find, UpdateOne},
+    db::{Count, Create, DbContext, Execute, Find, UpdateOne},
     document, field, relationship, text,
 };
 use cargohold_db_postgres::Postgres;
@@ -202,8 +202,7 @@ fn says_when_nothing_was_saved() {
             create(&cms, &inner, "posts", document! { "title": "lost" }).await;
             let failed = cms.db.execute(&inner, Execute::new(statement)).await;
             let reason = failed.unwrap_err().message.clone();
-            let later = cms.db.find(&inner, Find::new("posts")).await;
-            assert!(later.is_err());
+            assert!(cms.db.count(&inner, Count::new("posts")).await.is_err());
             let error = cms.db.commit_transaction(&id).await.unwrap_err();
             assert_eq!(
                 error.message,

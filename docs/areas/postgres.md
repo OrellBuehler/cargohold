@@ -31,6 +31,7 @@ The work below is written. Migrations and changes to existing tables are an area
 ### What differs from Payload on purpose
 
 - A write that needs several statements runs in its own transaction when the request has none. A bulk update is one transaction.
+- Committing a transaction in which a statement failed is an error. Postgres saves nothing then, and Payload does not say so.
 - Updating a document that does not exist returns nothing. Payload inserts it.
 - All operators on one path count. Payload skips the later ones in some cases.
 - A value that cannot be stored in the column, such as an unknown option of a select field, matches nothing. Payload answers with a database error.
