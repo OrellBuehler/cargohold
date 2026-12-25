@@ -18,6 +18,9 @@ use cargohold::{
 };
 use tokio_postgres::NoTls;
 
+#[path = "migrations/mod.rs"]
+mod migrations;
+
 #[derive(Debug, Default)]
 struct Answers {
     refuses: AtomicBool,
@@ -343,4 +346,33 @@ async fn development_leaves_tables_of_extensions_alone() {
     let cms = develop(&url, posts(), None).await.unwrap();
     run(&cms, "create extension if not exists pg_stat_statements").await;
     assert_eq!(push(&cms).await, Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn created_files_are_rust_modules() {
+    let url = database("files").await;
+    let directory = directory("files");
+    let created = create(&url, &directory, posts(), "first").await;
+    let known = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/migrations");
+    let name = Path::new(created.path.as_ref().unwrap())
+        .file_stem()
+        .unwrap();
+    let name = name.to_str().unwrap();
+    if std::env::var("UPDATE_MIGRATIONS").is_ok() {
+        for (from, to) in [("mod", "mod"), (name, "20251225_120000_first")] {
+            let source = fs::read_to_string(directory.join(format!("{from}.rs"))).unwrap();
+            let source = source.replace(name, "20251225_120000_first");
+            fs::write(known.join(format!("{to}.rs")), source).unwrap();
+        }
+    }
+    for (file, known_file) in [("mod", "mod"), (name, "20251225_120000_first")] {
+        let source = fs::read_to_string(directory.join(format!("{file}.rs"))).unwrap();
+        let known = fs::read_to_string(known.join(format!("{known_file}.rs"))).unwrap();
+        assert_eq!(source.replace(name, "20251225_120000_first"), known);
+    }
+    let cms = command(&url, posts(), migrations::all()).await;
+    let result = migrate(&cms, Migrate::default()).await.unwrap();
+    assert_eq!(result.migrated, ["20251225_120000_first"]);
+    assert_eq!(push(&cms).await, Vec::<String>::new());
+    fs::remove_dir_all(directory).unwrap();
 }

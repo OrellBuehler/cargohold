@@ -80,7 +80,7 @@ fn write_index(directory: &Path) -> Result<()> {
     for name in &names {
         let _ = write!(index, "\n#[path = \"{name}.rs\"]\nmod m{name};");
     }
-    index += "\n\npub fn all() -> Vec<Migration> {\n    vec![\n";
+    index += "\n\n#[rustfmt::skip]\npub fn all() -> Vec<Migration> {\n    vec![\n";
     for name in &names {
         let _ = write!(
             index,
@@ -149,8 +149,12 @@ pub fn create(
         function("down", &code.down),
     );
     fs::write(&path, source).map_err(failed(&path))?;
+    let is_first = !directory.join("mod.rs").exists();
     write_index(directory)?;
     info!("Migration created at {}", path.display());
+    if is_first {
+        info!("Add .migrations(migrations::all()) to the database in your config to run it.");
+    }
     Ok(CreatedMigration {
         created: true,
         path: Some(path.display().to_string()),
