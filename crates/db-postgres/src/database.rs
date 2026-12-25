@@ -11,18 +11,19 @@ use cargohold_contracts::{
     Database, DistinctPage, Document, IdType, Page, Result, TotalDocs, TransactionId, Value,
     db::{self, DbContext, Migrations},
 };
+use cargohold_migrate::{TablesFilter, push, quote};
 use cargohold_sql::{Context, Failure, Rows, Sql, Store, value_text};
 
 use crate::{
     id_type,
-    pool::{Connection, Pool, lock},
-    schema::{create_missing, quote},
+    pool::{Connection, Pool, failure, lock},
 };
 
 pub(crate) struct PostgresDatabase {
     pool: Pool,
     store: Store,
     migrations: Migrations,
+    tables_filter: TablesFilter,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
 }
@@ -44,11 +45,17 @@ impl cargohold_sql::Connection for Session {
 }
 
 impl PostgresDatabase {
-    pub fn new(pool: Pool, store: Store, migrations: Migrations) -> Self {
+    pub fn new(
+        pool: Pool,
+        store: Store,
+        migrations: Migrations,
+        tables_filter: TablesFilter,
+    ) -> Self {
         Self {
             pool,
             store,
             migrations,
+            tables_filter,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
         }
@@ -179,9 +186,10 @@ macro_rules! stored {
             }
 
             async fn push_schema(&self, ctx: &DbContext, args: db::PushSchema) -> Result<db::PushedSchema> {
-                let session = self.session(ctx).await?;
-                create_missing(&session.connection, &self.store.schema, args.drop_database).await?;
-                Ok(db::PushedSchema::default())
+                if args.drop_database {
+                    self.drop_database(ctx, db::DropDatabase).await?;
+                }
+                push(self, ctx, &self.store.schema, &self.tables_filter, &args).await
             }
         }
     };
@@ -219,7 +227,8 @@ stored! {
 async fn script(session: &Session, sql: &str) -> Result<()> {
     let connection = &session.connection;
     connection.run(Vec::new(), session.in_transaction).await?;
-    Ok(connection.batch_execute(sql).await?)
+    let result = connection.batch_execute(sql).await;
+    result.map_err(|error| failure(error).error)
 }
 
 async fn execute(session: &Session, args: db::Execute) -> Result<Vec<Document>> {

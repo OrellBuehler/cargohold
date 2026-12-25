@@ -8,7 +8,7 @@ use crate::snapshot::{
     View,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Name {
     pub schema: String,
     pub name: String,
