@@ -225,12 +225,16 @@ const tryOut = async (target: Target = 'cargohold') => {
     target,
   })
   const known = await readReference(database)
+  const unreachable = await readUnreachable(database)
   for (const [file, reason] of results.notRun) {
     console.log(`not run  ${file}: ${reason}`)
   }
   for (const test of results.tests.values()) {
     if (test.state === 'failed' && known.has(test.id)) {
       console.log(`failed   ${test.id}\n         ${firstLine(test.error)}`)
+    }
+    if (test.state === 'untouched' && known.has(test.id) && !unreachable.has(test.id)) {
+      console.log(`failed   ${test.id}\n         ${untouched}`)
     }
   }
   for (const [file, error] of results.fileErrors) {
@@ -242,7 +246,6 @@ const tryOut = async (target: Target = 'cargohold') => {
     .map(({ id }) => id)
   const ran = files.filter((file) => !results.notRun.has(file))
   const total = [...known].filter((id) => ran.includes(id.split(' > ')[0]!))
-  const unreachable = await readUnreachable(database)
   const missing = total.filter((id) => !passed.includes(id))
   console.log(`\n${passed.length} of ${total.length} tests that pass on real Payload pass here too`)
   console.log(

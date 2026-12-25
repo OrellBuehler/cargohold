@@ -239,7 +239,7 @@ export const runSuites = async ({
           if (test.state === 'passed' && missing.has(id)) {
             test.state = 'failed'
             test.error = 'Cargohold answered "is not implemented yet" during this test'
-          } else if (test.state === 'passed' && !touched.has(id)) {
+          } else if (target === 'cargohold' && test.state === 'passed' && !touched.has(id)) {
             test.state = 'untouched'
           }
         }

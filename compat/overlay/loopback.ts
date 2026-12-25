@@ -48,7 +48,7 @@ process.chdir(testDir)
 
 const { createPayloadRequest, getPayload } = await import('payload')
 const { createTestRequestHandler } = await import('../__helpers/shared/createTestRequestHandler.ts')
-const { resetAndSeed } = await import('../__helpers/shared/clearAndSeed/resetAndSeed.ts')
+const { empty } = await import('./empty.ts')
 const config: SanitizedConfig = await (await import(pathToFileURL(configPath).href)).default
 const payload: any = await getPayload({ config, cron: true })
 const handle = createTestRequestHandler({ config })
@@ -107,14 +107,7 @@ const answer = async (request: Request): Promise<Response> => {
     return new Response(null, { status: 204 })
   }
   if (pathname === '/__test/reset') {
-    await resetAndSeed({ alwaysSeed: true, payload, suite: app })
-    if (payload.db.name === 'postgres') {
-      const tables = Object.keys(payload.db.tables).map((name) => `"${name.replaceAll('"', '""')}"`)
-      await payload.db.execute({
-        drizzle: payload.db.drizzle,
-        raw: `TRUNCATE TABLE ${tables.join(', ')} RESTART IDENTITY CASCADE`,
-      })
-    }
+    await empty(payload, app)
     return new Response(null, { status: 204 })
   }
   const slug = pathname.slice(config.routes.api.length + 1).split('/')
