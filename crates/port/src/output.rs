@@ -155,7 +155,7 @@ fn write_all(
         let folder = target.folder.canonicalize()?;
         let components = Components::read(project, &emitted.apps, &folder);
         components.write(&folder)?;
-        report += &components.report(&project.root, &folder, target.panel.as_deref())?;
+        report += &components.report(&project.root, target.panel.as_deref())?;
     }
     write(&target.folder.join(REPORT), &report)?;
     Ok(Written {

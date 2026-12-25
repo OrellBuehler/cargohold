@@ -257,7 +257,7 @@ impl Components {
         write(&path, &format!("{}\n", serde_json::to_string_pretty(&own)?))
     }
 
-    pub fn report(&self, root: &Path, out: &Path, panel: Option<&Path>) -> Result<String> {
+    pub fn report(&self, root: &Path, panel: Option<&Path>) -> Result<String> {
         let mut text = String::new();
         if !self.targets.is_empty() {
             text.push_str(&format!(
