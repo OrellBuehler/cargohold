@@ -925,6 +925,25 @@
     "shops": "6236a592"
   },
   "dataloader/mod.rs": {},
+  "email/collections/media.rs": {
+    "media_collection": "743cf97b"
+  },
+  "email/collections/mod.rs": {},
+  "email/collections/posts.rs": {
+    "posts_collection": "e4adbc84"
+  },
+  "email/config.rs": {
+    "config": "ff2cf9c7"
+  },
+  "email/globals/menu.rs": {
+    "menu_global": "0b40be43"
+  },
+  "email/globals/mod.rs": {},
+  "email/mod.rs": {},
+  "email_nodemailer/config.rs": {
+    "config": "ff77ef7e"
+  },
+  "email_nodemailer/mod.rs": {},
   "email_resend/config.rs": {
     "config": "abad56df"
   },
@@ -2442,6 +2461,24 @@
     "config": "5a8914ce"
   },
   "plugin_ecommerce/mod.rs": {},
+  "plugin_form_builder/collections/documents.rs": {
+    "documents": "9db1775c"
+  },
+  "plugin_form_builder/collections/media.rs": {
+    "media": "7647b919"
+  },
+  "plugin_form_builder/collections/mod.rs": {},
+  "plugin_form_builder/collections/pages.rs": {
+    "pages": "34262399",
+    "pages_frontend_url": "08933b9f"
+  },
+  "plugin_form_builder/collections/users.rs": {
+    "users": "b5285551"
+  },
+  "plugin_form_builder/config.rs": {
+    "config": "7c5c4218"
+  },
+  "plugin_form_builder/mod.rs": {},
   "plugin_import_export/collections/custom_id_pages.rs": {
     "custom_id_pages": "521edd2e"
   },

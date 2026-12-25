@@ -4,20 +4,20 @@ Written by `cargohold-port`, do not edit.
 
 | | Converted |
 | --- | --- |
-| Apps | 133 |
-| Collections | 982 |
-| Globals | 123 |
+| Apps | 136 |
+| Collections | 988 |
+| Globals | 124 |
 | Blocks | 314 |
-| Fields | 5409 |
+| Fields | 5418 |
 | Endpoints | 34 |
-| Functions | 716 of 1362 |
+| Functions | 722 of 1369 |
 
 ## Left to do
 
 - 2 times: has an unknown form
-- 167 times: has no counterpart yet
-- 55 times: is not ported
-- 646 times: needs to be written by hand
+- 171 times: has no counterpart yet
+- 56 times: is not ported
+- 647 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -321,6 +321,15 @@ Written by `cargohold-port`, do not edit.
 - `owner_before_change` needs to be written by hand, `dataloader/config.ts:33`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `dataloader/config.ts:51`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `dataloader/config.ts:71`
+
+### email/config
+
+- `email (nodemailerAdapter)` has no counterpart yet, `email/config.ts:25`
+- `upload.transformers` has no counterpart yet, `email/config.ts:31`
+
+### email_nodemailer/config
+
+- `email (nodemailerAdapter)` has no counterpart yet, `email-nodemailer/config.ts:21`
 
 ### email_resend/config
 
@@ -1096,6 +1105,15 @@ Written by `cargohold-port`, do not edit.
 ### plugin_ecommerce/config
 
 - `plugins (ecommercePlugin)` is not ported, `plugin-ecommerce/config.ts:45`
+
+### plugin_form_builder/collections/pages
+
+- `pages_frontend_url` needs to be written by hand, `plugin-form-builder/collections/Pages.ts:36`
+
+### plugin_form_builder/config
+
+- `editor (lexicalEditor)` has no counterpart yet, `plugin-form-builder/config.ts:59`
+- `plugins (formBuilderPlugin)` is not ported, `plugin-form-builder/config.ts:67`
 
 ### plugin_import_export/collections/pages
 

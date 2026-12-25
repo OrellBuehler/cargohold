@@ -24,6 +24,8 @@ mod custom_graphql;
 mod dashboard;
 mod database;
 mod dataloader;
+mod email;
+mod email_nodemailer;
 mod email_resend;
 mod embed;
 mod endpoints;
@@ -60,6 +62,7 @@ mod mongodb_schema_build_cache;
 mod nested_fields;
 mod plugin_cloud_storage;
 mod plugin_ecommerce;
+mod plugin_form_builder;
 mod plugin_import_export;
 mod plugin_mcp;
 mod plugin_multi_tenant;
@@ -172,6 +175,8 @@ pub const APPS: &[(&str, App)] = &[
         database::row_id_migration::config::config,
     ),
     ("dataloader", dataloader::config::config),
+    ("email", email::config::config),
+    ("email-nodemailer", email_nodemailer::config::config),
     ("email-resend", email_resend::config::config),
     ("embed", embed::config::config),
     ("endpoints", endpoints::config::config),
@@ -239,6 +244,7 @@ pub const APPS: &[(&str, App)] = &[
         plugin_cloud_storage::config_composite_prefixes::config,
     ),
     ("plugin-ecommerce", plugin_ecommerce::config::config),
+    ("plugin-form-builder", plugin_form_builder::config::config),
     ("plugin-import-export", plugin_import_export::config::config),
     ("plugin-mcp", plugin_mcp::config::config),
     ("plugin-multi-tenant", plugin_multi_tenant::config::config),

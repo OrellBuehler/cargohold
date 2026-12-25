@@ -48,7 +48,23 @@ globalThis.__cargohold = {
   },
 }
 
+const OFFLINE_MAIL = `
+const account = { pass: '', smtp: {}, user: '', web: '' }
+const createTestAccount = async () => account
+const createTransport = (options) => ({ options, sendMail: async () => ({}), verify: async () => true })
+const getTestMessageUrl = () => false
+export { createTestAccount, createTransport, getTestMessageUrl }
+export default { createTestAccount, createTransport, getTestMessageUrl }
+`
+
 module.registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'nodemailer') {
+      const url = `data:text/javascript,${encodeURIComponent(OFFLINE_MAIL)}`
+      return { format: 'module', shortCircuit: true, url }
+    }
+    return next(specifier, context)
+  },
   load(url, context, next) {
     if (!url.startsWith('file:')) {
       return next(url, context)
