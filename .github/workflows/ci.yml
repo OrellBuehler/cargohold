@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: contents
-        run: .github/scripts/contents.sh | tee -a "$GITHUB_OUTPUT"
+        run: .github/scripts/contents.sh >> "$GITHUB_OUTPUT"
       - run: .github/scripts/pinned.sh
       - run: .github/scripts/test_dependencies.py
       - run: .github/scripts/test_pass_lists.py
