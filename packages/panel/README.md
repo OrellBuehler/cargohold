@@ -62,9 +62,10 @@ bun build.ts --components components.json --styles custom.css --out dist
 
 ```sh
 bun compat/run.ts services
+bun packages/panel/e2e.ts                               # all suites
 bun packages/panel/e2e.ts i18n admin/e2e/list-view:4    # the second suite in four parts at the same time
 bun packages/panel/e2e.ts --grep "custom css" admin/e2e/general
 packages/panel/reference.sh fields --port 3000          # only the server
 ```
 
-Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise.
+Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.

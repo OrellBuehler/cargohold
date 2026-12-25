@@ -152,7 +152,28 @@ const run = async (target: string, index: number): Promise<Result[]> => {
   }
 }
 
-const included = positionals.filter((target) => {
+const suites = [
+  'versions',
+  'dashboard',
+  'admin/e2e/list-view:4',
+  'admin/e2e/general:3',
+  'a11y:3',
+  'admin/e2e/document-view:2',
+  'group-by:2',
+  'bulk-edit',
+  'admin/e2e/drawer',
+  'admin/e2e/sidebar-tabs',
+  'admin/e2e/tooltip',
+  'admin-root',
+  'admin-routing',
+  'base-path',
+  'embed',
+  'field-error-states',
+  'i18n',
+  'server-url',
+]
+
+const included = (positionals.length ? positionals : suites).filter((target) => {
   if (patterns.includes(target.split(/[:#]/)[0]!)) {
     console.log(`${target}: excluded`)
     return false
