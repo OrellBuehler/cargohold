@@ -28,6 +28,7 @@ What a duplicate does differently from Payload:
 What moving documents does differently from Payload:
 
 - A request without a target is refused with 400. Payload fails with 500.
+- A document that moves before all others, where the first one still has a key of the old format such as `aA`, gets the key `a0`. Payload makes a key out of it that it then refuses to read.
 
 What an update of many documents does differently from Payload:
 
@@ -38,6 +39,26 @@ What validation does differently from Payload:
 - A date without a time zone, such as `12/31/2024`, is read as UTC. Payload uses the time zone of the server.
 - JSON schemas support the keywords that Payload's tests and types use. `pattern`, `patternProperties`, `format` and schemas that are only given as an address are refused with 501 instead of being ignored.
 - A related document that cannot be checked because a part of Cargohold is missing is answered with 501. Payload logs every error of that check and calls the value invalid.
+
+### Tests that cannot pass as they are
+
+They look at lists that hooks fill inside Payload's own process, replace a function while they run, or never reach the server. These Rust tests check the same in their place. All files are in `crates/ops-write/tests` unless a path says otherwise.
+
+| Payload's test | Rust test |
+| --- | --- |
+| `validate`, all locales through the locale filter, explicit locales in order, three passes at once, isolated state | `each_language_is_checked_on_its_own` in `validate.rs`, `hooks_of_a_validation_cannot_write_or_change_the_request` in `crates/hooks/tests/validation.rs` |
+| `validate`, validate access and update access as its fallback | `access_rules_choose_the_document` in `validate.rs` |
+| `validate`, order of the hooks | `hooks_run_as_validation` in `validate.rs` |
+| `validate`, defaults before required fields | `invalid_data_gives_errors_and_saves_nothing` in `validate.rs` |
+| `validate`, no second run of `beforeChange` and `afterRead` on publish | `publishing_all_languages_checks_each_one` in `validate.rs` |
+| `validate`, input schema of a collection and a global | None yet. They come with the JSON schemas of the config in [App definition](app-definition.md). |
+| `sort`, a batch with a refused document stays unchanged | `a_refused_move_changes_no_document` in `reorder.rs` |
+| `collections-rest`, bulk delete rollback | `a_refused_bulk_delete_is_rolled_back` in `delete.rs` |
+| `fields`, date titles | None. They check a function of the admin panel, which is Payload's own code. |
+| `fields`, limits of a calendar day | None here. The query for a date belongs to [Read path](read-path.md). |
+| `fields`, equality of a list of relationships | None. They do nothing on SQL databases. |
+| `fields`, hot module reload | None. There is no reload of a running server. |
+| `fields`, label of a time zone field, `authorship`, which fields are added | None here. [App definition](app-definition.md) compares the finished configs with Payload's. |
 
 ## Work, in this order
 

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DatabaseAdapter, IdType, Result, SanitizedConfig,
-    db::{DbContext, PushSchema},
+    db::{Migration, Migrations},
 };
 use cargohold_sql::{Dialect, IdColumn, Options, Store};
 
@@ -17,7 +17,7 @@ use crate::{database::PostgresDatabase, pool::Pool};
 pub struct Postgres {
     url: Url,
     max_connections: usize,
-    push: Option<PushSchema>,
+    migrations: Migrations,
     allow_id_on_create: bool,
     options: Options,
 }
@@ -35,7 +35,11 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
     Postgres {
         url: Url(url.into()),
         max_connections: 10,
-        push: None,
+        migrations: Migrations {
+            list: Vec::new(),
+            run_on_start: false,
+            push_in_development: true,
+        },
         allow_id_on_create: false,
         options: Options::new(Dialect::Postgres),
     }
@@ -47,8 +51,18 @@ impl Postgres {
         self
     }
 
-    pub fn push(mut self, push: PushSchema) -> Self {
-        self.push = Some(push);
+    pub fn push(mut self, push: bool) -> Self {
+        self.migrations.push_in_development = push;
+        self
+    }
+
+    pub fn migrations(mut self, list: Vec<Migration>) -> Self {
+        self.migrations.list = list;
+        self
+    }
+
+    pub fn migrate_on_start(mut self, migrate: bool) -> Self {
+        self.migrations.run_on_start = migrate;
         self
     }
 
@@ -101,11 +115,8 @@ impl DatabaseAdapter for Postgres {
         let mut store = Store::new(config, self.options.clone())?;
         store.allow_id_on_create = self.allow_id_on_create;
         let pool = Pool::connect(&self.url.0, self.max_connections).await?;
-        let database = PostgresDatabase::new(pool, store);
-        if let Some(push) = self.push {
-            database.push_schema(&DbContext::default(), push).await?;
-        }
-        Ok(Arc::new(database))
+        let migrations = self.migrations.clone();
+        Ok(Arc::new(PostgresDatabase::new(pool, store, migrations)))
     }
 }
 

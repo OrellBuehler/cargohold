@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use cargohold::{
-    Body, Cms, Collection, Config, Create, LocalApi, Memory, UpdateById, Value, db, document,
-    handle, json, start, text,
+    AccessArgs, Body, Cms, Collection, Config, Create, LocalApi, Memory, UpdateById, Value, db,
+    document, handle, json, start, text,
 };
 use cargohold_fields::{order_field, set_order};
 use cargohold_ops_write::reorder_endpoint;
@@ -77,5 +77,44 @@ fn documents_can_be_moved() {
         let (status, answer) = post(&cms, body).await;
         assert_eq!(status, 400);
         assert_eq!(answer["error"], "title is not configured for ordering");
+    });
+}
+
+#[test]
+fn a_refused_move_changes_no_document() {
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let fields = vec![("_order".to_string(), None)];
+        let may_move = |args: AccessArgs| {
+            let data = args.data.unwrap_or_default();
+            args.id != Some(2.into()) || !data.contains_key("_order")
+        };
+        let tasks = Collection::new("tasks")
+            .field(order_field("_order"))
+            .field(text("title"))
+            .update_access(may_move)
+            .before_change(set_order(fields.clone()));
+        let endpoint = reorder_endpoint(BTreeMap::from([("tasks".into(), fields)]));
+        let config = Config::new("secret", Memory)
+            .collection(tasks)
+            .endpoint(endpoint);
+        let cms = start(config).await.unwrap();
+        for title in ["a", "b", "c"] {
+            let data = document! { "title": title };
+            let create = Create::new("tasks", data).override_access(true);
+            cms.create(create).await.unwrap();
+        }
+
+        let mut body = json!({
+            "collectionSlug": "tasks",
+            "docsToMove": [1, 2],
+            "newKeyWillBe": "greater",
+            "orderableFieldName": "_order",
+            "target": { "id": 3, "key": "a2" },
+        });
+        assert_eq!(post(&cms, body.clone()).await.0, 403);
+        assert_eq!(order(&cms, "_order").await, "a b c");
+        body["docsToMove"] = json!([1]);
+        assert_eq!(post(&cms, body).await.0, 200);
+        assert_eq!(order(&cms, "_order").await, "b c a");
     });
 }

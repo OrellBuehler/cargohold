@@ -1,7 +1,17 @@
-import { defineConfig } from '@playwright/test'
+import { type BrowserType, chromium, defineConfig } from '@playwright/test'
 import path from 'node:path'
 
 import base from '../playwright.config.ts'
+
+const launch = chromium.launch.bind(chromium)
+
+chromium.launch = async (...args: Parameters<BrowserType['launch']>) => {
+  const browser = await launch(...args)
+  browser.on('context', (context) =>
+    context.on('page', (page) => page.on('filechooser', () => undefined)),
+  )
+  return browser
+}
 
 export default defineConfig({
   ...base,
