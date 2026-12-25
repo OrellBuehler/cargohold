@@ -190,7 +190,7 @@ args! {
         trash: bool,
         unpublish_all_locales: bool,
         #[serde(rename = "where")]
-        filter: Where,
+        filter: Option<Where>,
     }
 
     pub struct UpdateById(collection: String, id: Id, data: Document) {
@@ -222,7 +222,7 @@ args! {
         show_hidden_fields: bool,
         trash: bool,
         #[serde(rename = "where")]
-        filter: Where,
+        filter: Option<Where>,
     }
 
     pub struct DeleteById(collection: String, id: Id) {
