@@ -150,15 +150,18 @@ impl<'a> Plan<'a> {
                 true => "item.\"locale\"",
                 false => "null",
             };
-            let mut row = Sql::from("(select json_agg(json_build_array(item.\"path\", ");
-            row.push(locale)
+            let mut row = Sql::default();
+            row.rows()
+                .array()
+                .push("item.\"path\", ")
+                .push(locale)
                 .push(", ")
                 .append(value)
                 .push(") order by ");
             row.push(order).push(") from ").table(table);
             row.push(" item where item.\"parent_id\"");
             parent(&mut row);
-            row.push(")");
+            row.end_rows();
             root.columns.push(row);
             Some(root.columns.len() - 1)
         };
@@ -180,7 +183,8 @@ impl<'a> Plan<'a> {
             let mut target = Sql::from("case");
             for (index, column) in relations.targets.values().enumerate() {
                 target.push(" when ").column("item", &column.name);
-                target.push(&format!(" is not null then json_build_array({index}, "));
+                target.push(" is not null then ").array();
+                target.push(&format!("{index}, "));
                 target.column("item", &column.name).push(")");
             }
             target.push(" end");
@@ -190,7 +194,7 @@ impl<'a> Plan<'a> {
             let mut sql = plan.list("block", rows);
             sql.push(" where ").column("block", "_parent_id");
             parent(&mut sql);
-            sql.push(")");
+            sql.end_rows();
             root.columns.push(sql);
             (root.columns.len() - 1, rows, plan)
         });
@@ -258,8 +262,9 @@ impl<'a> Plan<'a> {
 
 fn row_of(columns: &[Sql]) -> Sql {
     let build = |columns: &[Sql]| {
-        let mut sql = Sql::from("json_build_array(");
-        sql.append(Sql::joined(", ", columns.iter().cloned()))
+        let mut sql = Sql::default();
+        sql.array()
+            .append(Sql::joined(", ", columns.iter().cloned()))
             .push(")");
         sql
     };
@@ -325,6 +330,8 @@ fn number(value: Value) -> Value {
 pub(crate) fn convert(kind: &ColumnKind, value: Value) -> Value {
     match (kind, value) {
         (ColumnKind::Numeric, value) => number(value),
+        (ColumnKind::Boolean, Value::Number(number)) => (number.as_i64() != Some(0)).into(),
+        (ColumnKind::Timestamp, Value::String(text)) if text.ends_with('Z') => text.into(),
         (ColumnKind::Timestamp, Value::String(text)) => {
             let (seconds, fraction) = text.split_once('.').unwrap_or((&text, ""));
             if !seconds.contains('T') {
@@ -408,12 +415,13 @@ impl<'a, 's> Builder<'a, 's> {
         if let Some(locales) = &rows.locales
             && plan.locale_columns.len() > 1
         {
-            let mut sql = Sql::from("(select json_agg(");
+            let mut sql = Sql::default();
+            sql.rows();
             sql.append(row_of(&plan.locale_columns)).push(") from ");
             sql.table(locales)
                 .push(" loc where loc.\"_parent_id\" = ")
                 .column(alias, "id")
-                .push(")");
+                .end_rows();
             plan.locales = Some(plan.columns.len());
             plan.columns.push(sql);
         }
@@ -443,7 +451,7 @@ impl<'a, 's> Builder<'a, 's> {
                     let row = self.row(rows, selection, &nested, depth + 1, &ROW_COLUMNS[..4])?;
                     let mut sql = row.list(&nested, &rows.table);
                     sql.push(" where ").column(&nested, "_parent_id");
-                    sql.push(" = ").column(alias, "id").push(")");
+                    sql.push(" = ").column(alias, "id").end_rows();
                     ReadKind::Array(add(sql), row)
                 }
                 NodeKind::Blocks(_) if is_selected => ReadKind::Blocks,
@@ -458,11 +466,11 @@ impl<'a, 's> Builder<'a, 's> {
                     } else {
                         "null"
                     };
-                    let mut sql = Sql::from("(select json_agg(json_build_array(");
-                    sql.push(locale);
+                    let mut sql = Sql::default();
+                    sql.rows().array().push(locale);
                     sql.push(", item.\"value\") order by item.\"order\") from ");
                     sql.table(table).push(" item where item.\"parent_id\" = ");
-                    sql.column(alias, "id").push(")");
+                    sql.column(alias, "id").end_rows();
                     ReadKind::Choices(add(sql))
                 }
                 NodeKind::Column(column) if is_selected => {
@@ -527,12 +535,18 @@ fn read_column(alias: &str, column: &Column) -> Sql {
 pub(crate) fn output(kind: &ColumnKind, mut name: Sql) -> Sql {
     match kind {
         ColumnKind::Geometry => {
-            let mut sql = Sql::from("ST_AsGeoJSON(");
-            sql.append(name).push(")::json");
+            let mut sql = Sql::default();
+            sql.either("ST_AsGeoJSON(", "json(").append(name);
+            sql.push(")").either("::json", "");
+            sql
+        }
+        ColumnKind::Json => {
+            let mut sql = Sql::default();
+            sql.either("", "json(").append(name).either("", ")");
             sql
         }
         ColumnKind::Timestamp => {
-            name.push(" at time zone 'UTC'");
+            name.either(" at time zone 'UTC'", "");
             name
         }
         kind if kind.is_vector() => {
@@ -545,7 +559,8 @@ pub(crate) fn output(kind: &ColumnKind, mut name: Sql) -> Sql {
 
 impl RowPlan<'_> {
     fn list(&self, alias: &str, table: &str) -> Sql {
-        let mut sql = Sql::from("(select json_agg(");
+        let mut sql = Sql::default();
+        sql.rows();
         sql.append(row_of(&self.columns)).push(" order by ");
         sql.column(alias, "_order").push(") from ").table(table);
         sql.push(" ").push(alias);

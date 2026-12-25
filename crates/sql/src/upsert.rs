@@ -9,7 +9,8 @@ use crate::{
     layout::{Entity, Relations},
     read::{Plan, Reading},
     schema::{Column, ColumnKind, IdColumn, Table},
-    sql::{Sql, array_literal, bind_column, value_text},
+    sql::{Sql, bind_column, value_text},
+    sqlite,
     store::{Batch, Context, Failure, Store},
     write::{Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, writes},
 };
@@ -71,20 +72,22 @@ fn path_pattern(prefix: &str) -> String {
 }
 
 fn starts_with(column: &str, prefix: &str) -> Sql {
+    let mut pattern = Sql::from(" like ");
+    pattern.bind(Some(path_pattern(prefix)));
+    let length = prefix.chars().count();
+    let mut start = Sql::from(format!(", 1, {length}) = ").as_str());
+    start.bind(Some(prefix.into()));
     let mut sql = Sql::default();
-    sql.name(column)
-        .push(" like ")
-        .bind(Some(path_pattern(prefix)));
+    sql.either("", "substr(")
+        .name(column)
+        .either(pattern, start);
     sql
 }
 
 fn any_locale(column: &str, locales: &[&str]) -> Sql {
     let locales = locales.iter().map(|&locale| Some(locale.to_string()));
     let mut sql = Sql::default();
-    sql.name(column)
-        .push(" = any(")
-        .bind(Some(array_literal(locales)))
-        .push(")");
+    sql.name(column).is_any(locales);
     sql
 }
 
@@ -130,7 +133,7 @@ impl Store {
 
     pub(crate) async fn save(&self, ctx: Context<'_>, save: Save<'_>) -> Result<Option<Saved>> {
         let (entity, owner, id) = (save.entity, save.owner, save.id.clone());
-        let mut batch = Batch::new(ctx.connection);
+        let mut batch = self.new_batch(ctx);
         match self.save_rows(&mut batch, save).await {
             Ok(saved) => Ok(saved),
             Err(failure) => {
@@ -219,7 +222,7 @@ impl Store {
             true => Some(Plan::new(self, entity, Reading::new(select))?),
             false => None,
         };
-        let is_simple = writes.is_simple();
+        let is_simple = writes.is_simple() && !(self.is_sqlite() && plan.is_some());
         if !is_simple || !before.is_empty() {
             batch.begin();
         }
@@ -227,15 +230,15 @@ impl Store {
         let output = match &plan {
             Some(plan) if is_simple => plan.expression(),
             _ => {
-                let mut id = Sql::from("json_build_array(");
-                id.column("doc", "id").push(")");
+                let mut id = Sql::default();
+                id.array().either("\"doc\".", "").push("\"id\")");
                 id
             }
         };
         let row = std::mem::take(&mut writes.main.row);
         let statement = match target {
             None => {
-                let mut sql = self.insert(table, &[&row], " as doc").remove(0);
+                let mut sql = self.insert(table, &[&row], " as doc")?.remove(0);
                 sql.push(" returning ").append(output);
                 Some(sql)
             }
@@ -259,7 +262,7 @@ impl Store {
                         let mut select = Sql::from("select ");
                         select.append(output).append(sql);
                         if !is_simple {
-                            select.push(" for no key update");
+                            select.either(" for no key update", "");
                         }
                         Some(select)
                     }
@@ -438,9 +441,7 @@ impl Store {
             for (locale, paths) in paths {
                 let paths = paths.into_iter().map(|path| Some(path.to_string()));
                 let mut sql = delete_children(&table.name, "parent_id", id);
-                sql.push(" and \"path\" = any(")
-                    .bind(Some(array_literal(paths)))
-                    .push(")");
+                sql.push(" and \"path\"").is_any(paths);
                 if table.columns.contains_key("locale") {
                     match locale {
                         Some(locale) => {
@@ -542,7 +543,10 @@ impl Store {
                 sql.push(", \"locale\"");
             }
             sql.push(") select ").bind(value_text(id));
-            sql.push("::").push(&self.id_type(&target.table, "parent")?);
+            sql.either(
+                format!("::{}", self.id_type(&target.table, "parent")?).as_str(),
+                "",
+            );
             sql.push(", ").bind(Some(relation.spot.path.clone()));
             sql.push(", (select coalesce(max(\"order\"), 0) + 1 from ");
             sql.table(&target.table).push(" where ");
@@ -589,8 +593,8 @@ impl Store {
                 .table(table)
                 .is_some_and(|table| table.columns.contains_key("_locale"));
             let locale = if has_locale { "\"_locale\"" } else { "null" };
-            let mut sql = Sql::from("select json_build_array(");
-            sql.push(locale);
+            let mut sql = Sql::from("select ");
+            sql.array().push(locale);
             sql.push(", max(\"_order\"), count(*)) from ").table(table);
             sql.push(" where ");
             equals(&mut sql, "_parent_id", id);
@@ -650,7 +654,7 @@ impl Store {
                 }
                 let definition = self.table(table)?;
                 let rows: Vec<_> = targets.iter().map(|(_, target)| &target.row).collect();
-                let inserts = self.insert(definition, &rows, "");
+                let inserts = self.insert(definition, &rows, "")?;
                 if !has_children {
                     inserts.into_iter().for_each(|sql| batch.add(sql));
                     continue;
@@ -661,7 +665,7 @@ impl Store {
                     .collect();
                 let count = inserts.len();
                 statements.extend(inserts.into_iter().map(|mut sql| {
-                    sql.push(" returning json_build_array(\"id\"");
+                    sql.push(" returning ").array().push("\"id\"");
                     for key in &keys {
                         sql.push(", ").name(&definition.columns[*key].name);
                     }
@@ -720,19 +724,26 @@ impl Store {
     fn insert_all(&self, batch: &mut Batch<'_>, table: &str, rows: &[Row<'_>]) -> Result<()> {
         if !rows.is_empty() {
             let rows: Vec<_> = rows.iter().collect();
-            let inserts = self.insert(self.table(table)?, &rows, "");
+            let inserts = self.insert(self.table(table)?, &rows, "")?;
             inserts.into_iter().for_each(|sql| batch.add(sql));
         }
         Ok(())
     }
 
-    fn insert(&self, table: &Table, rows: &[&Row<'_>], alias: &str) -> Vec<Sql> {
+    fn insert(&self, table: &Table, rows: &[&Row<'_>], alias: &str) -> Result<Vec<Sql>> {
         let is_v7 = self.schema.options.id == IdColumn::UuidV7;
+        let is_sqlite = self.is_sqlite();
+        let max_binds = if is_sqlite {
+            sqlite::MAX_BINDS
+        } else {
+            MAX_BINDS
+        };
         let columns: Vec<_> = table
             .columns
             .iter()
             .filter(|(key, column)| {
-                let is_generated = is_v7 && column.primary_key && column.kind == ColumnKind::Uuid;
+                let is_generated =
+                    (is_v7 || is_sqlite) && column.primary_key && column.kind == ColumnKind::Uuid;
                 is_generated || rows.iter().any(|row| row.contains_key(key.as_str()))
             })
             .collect();
@@ -740,7 +751,7 @@ impl Store {
         head.table(&table.name).push(alias);
         if columns.is_empty() {
             head.push(" default values");
-            return vec![head];
+            return Ok(vec![head]);
         }
         let names = columns.iter().map(|(_, column)| {
             let mut name = Sql::default();
@@ -750,7 +761,7 @@ impl Store {
         head.push(" (")
             .append(Sql::joined(", ", names))
             .push(") values ");
-        rows.chunks(MAX_BINDS / columns.len())
+        rows.chunks((max_binds / columns.len()).max(1))
             .map(|rows| {
                 let mut sql = head.clone();
                 for (index, row) in rows.iter().enumerate() {
@@ -761,6 +772,9 @@ impl Store {
                         }
                         match row.get(key.as_str()) {
                             Some(Cell::Value(value)) => bind_column(&mut sql, column, value),
+                            _ if is_sqlite => {
+                                sql.append(sqlite::default_value(column, is_v7)?);
+                            }
                             Some(Cell::Add(_)) => {
                                 sql.push("default");
                             }
@@ -774,7 +788,7 @@ impl Store {
                     }
                     sql.push(")");
                 }
-                sql
+                Ok(sql)
             })
             .collect()
     }

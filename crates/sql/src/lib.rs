@@ -8,6 +8,7 @@ mod query;
 mod read;
 mod schema;
 mod sql;
+mod sqlite;
 mod store;
 mod upsert;
 mod versions;
