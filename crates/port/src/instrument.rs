@@ -1,0 +1,269 @@
+use std::collections::BTreeMap;
+
+use oxc::{
+    ast::{
+        AstKind,
+        ast::{Expression, FormalParameterKind, ObjectPropertyKind},
+    },
+    semantic::NodeId,
+    span::GetSpan,
+};
+
+use crate::{
+    json,
+    project::{FileId, Project, SiteId, SiteKind, Source},
+};
+
+pub struct Captures(pub Vec<String>);
+
+struct Edits(Vec<Edit>);
+
+struct Edit {
+    at: u32,
+    until: u32,
+    order: (u8, i64),
+    text: String,
+}
+
+impl Edits {
+    fn wrap(&mut self, start: u32, end: u32, before: String, after: String) {
+        self.0.push(Edit {
+            at: start,
+            until: start,
+            order: (1, -i64::from(end)),
+            text: before,
+        });
+        self.0.push(Edit {
+            at: end,
+            until: end,
+            order: (0, -i64::from(start)),
+            text: after,
+        });
+    }
+
+    fn replace(&mut self, start: u32, end: u32, text: &str) {
+        self.0.push(Edit {
+            at: start,
+            until: end,
+            order: (2, 0),
+            text: text.into(),
+        });
+    }
+
+    fn insert(&mut self, at: u32, text: String) {
+        self.0.push(Edit {
+            at,
+            until: at,
+            order: (1, i64::MIN),
+            text,
+        });
+    }
+
+    fn apply(mut self, source: &str) -> String {
+        self.0.sort_by_key(|edit| (edit.at, edit.order));
+        let mut output = String::with_capacity(source.len() * 2);
+        let mut position = 0;
+        for edit in self.0 {
+            output.push_str(&source[position..edit.at as usize]);
+            output.push_str(&edit.text);
+            position = edit.until as usize;
+        }
+        output.push_str(&source[position..]);
+        output
+    }
+}
+
+pub fn instrument(project: &Project<'_>, captures: &Captures) -> BTreeMap<String, String> {
+    (0..project.files.len())
+        .filter(|id| !project.files[*id].is_client())
+        .map(|id| {
+            let file = &project.files[id];
+            let path = file.path.to_string_lossy().into_owned();
+            (path, instrument_file(project, id, captures))
+        })
+        .collect()
+}
+
+fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> String {
+    let file = &project.files[id];
+    let mut edits = Edits(Vec::new());
+    let mut sites: Vec<SiteId> = file.sites.values().flatten().copied().collect();
+    sites.sort_unstable();
+    for site in sites {
+        let span = project.sites[site].span;
+        match project.sites[site].kind {
+            SiteKind::Array => edits.wrap(
+                span.start,
+                span.end,
+                format!("__cargohold.value({site}, "),
+                ")".into(),
+            ),
+            SiteKind::Object => {
+                let own = own_methods(project, id, site);
+                let after = if own.is_empty() {
+                    ")".into()
+                } else {
+                    format!(", {{{own}}})")
+                };
+                edits.wrap(
+                    span.start,
+                    span.end,
+                    format!("__cargohold.value({site}, "),
+                    after,
+                );
+            }
+            SiteKind::Function => instrument_function(project, id, site, &mut edits),
+            SiteKind::Call => instrument_call(project, id, site, captures, &mut edits),
+        }
+    }
+    edits.apply(file.source)
+}
+
+fn environment(project: &Project<'_>, id: FileId, site: SiteId) -> String {
+    let file = &project.files[id];
+    let scoping = file.semantic.scoping();
+    let getters: Vec<String> = project
+        .free_variables(site)
+        .into_iter()
+        .filter(|symbol| {
+            !matches!(
+                file.imports.get(symbol),
+                Some(import) if matches!(import.from, Source::Package(_)) || import.name == "*"
+            )
+        })
+        .map(|symbol| {
+            let name = scoping.symbol_name(symbol);
+            format!("get {name}() {{ return {name} }}")
+        })
+        .collect();
+    format!("() => ({{{}}})", getters.join(", "))
+}
+
+fn own_methods(project: &Project<'_>, id: FileId, site: SiteId) -> String {
+    let AstKind::ObjectExpression(object) = project.kind(site) else {
+        return String::new();
+    };
+    let methods: Vec<String> = object
+        .properties
+        .iter()
+        .filter_map(|property| {
+            let ObjectPropertyKind::MethodProperty(method) = property else {
+                return None;
+            };
+            let name = json::key(&method.key)?;
+            let site = project.site_of(id, method.value.span)?;
+            Some(format!(
+                "{}: [{site}, {}]",
+                serde_json::Value::from(name),
+                environment(project, id, site)
+            ))
+        })
+        .collect();
+    methods.join(", ")
+}
+
+fn instrument_function(project: &Project<'_>, id: FileId, site: SiteId, edits: &mut Edits) {
+    let file = &project.files[id];
+    let nodes = file.semantic.nodes();
+    let node = project.sites[site].node;
+    let span = project.sites[site].span;
+    if let AstKind::Function(function) = nodes.kind(node) {
+        if function.is_declaration() {
+            if let (Some(name), Some(at)) = (&function.id, body_start(project, id, node)) {
+                let environment = environment(project, id, site);
+                edits.insert(
+                    at,
+                    format!(
+                        "__cargohold.function({site}, {}, {environment});",
+                        name.name
+                    ),
+                );
+            }
+            return;
+        }
+        let is_method = matches!(
+            nodes.parent_kind(node),
+            AstKind::ObjectMethodProperty(_) | AstKind::MethodDefinition(_)
+        );
+        if is_method || function.params.kind == FormalParameterKind::Signature {
+            return;
+        }
+    }
+    let name = match nodes.parent_kind(node) {
+        AstKind::VariableDeclarator(declarator) => declarator
+            .id
+            .get_binding_identifier()
+            .map(|name| name.name.to_string()),
+        AstKind::ObjectProperty(property) => json::key(&property.key),
+        _ => None,
+    };
+    let after = format!(
+        ", {}{})",
+        environment(project, id, site),
+        name.map(|name| format!(", {}", serde_json::Value::from(name)))
+            .unwrap_or_default()
+    );
+    edits.wrap(
+        span.start,
+        span.end,
+        format!("__cargohold.function({site}, "),
+        after,
+    );
+}
+
+fn body_start(project: &Project<'_>, id: FileId, node: NodeId) -> Option<u32> {
+    let nodes = project.files[id].semantic.nodes();
+    nodes.ancestors(node).find_map(|ancestor| {
+        let statements = match ancestor.kind() {
+            AstKind::Program(program) => &program.body,
+            AstKind::FunctionBody(body) => &body.statements,
+            AstKind::BlockStatement(block) => &block.body,
+            _ => return None,
+        };
+        statements.first().map(|first| first.span().start)
+    })
+}
+
+fn instrument_call(
+    project: &Project<'_>,
+    id: FileId,
+    site: SiteId,
+    captures: &Captures,
+    edits: &mut Edits,
+) {
+    let file = &project.files[id];
+    let AstKind::CallExpression(call) = project.kind(site) else {
+        return;
+    };
+    let Expression::Identifier(callee) = &call.callee else {
+        return;
+    };
+    let scoping = file.semantic.scoping();
+    let symbol = callee
+        .reference_id
+        .get()
+        .and_then(|reference| scoping.get_reference(reference).symbol_id());
+    let import = symbol.and_then(|symbol| file.imports.get(&symbol));
+    let is_captured =
+        import.is_some() && captures.0.iter().any(|name| name == callee.name.as_str());
+    let is_package = matches!(import, Some(import) if matches!(import.from, Source::Package(_)));
+    if call.optional || !(is_captured || is_package) {
+        return;
+    }
+    let after_types = call
+        .type_arguments
+        .as_ref()
+        .map_or(callee.span.end, |types| types.span.end);
+    let Some(parenthesis) = file.source[after_types as usize..].find('(') else {
+        return;
+    };
+    let parenthesis = after_types + parenthesis as u32;
+    let start = if is_captured {
+        format!("__cargohold.build({site}")
+    } else {
+        format!("__cargohold.call({site}, {}", callee.name)
+    };
+    edits.wrap(call.span.start, call.span.end, start, "])".into());
+    edits.replace(callee.span.start, parenthesis + 1, ", [");
+    edits.replace(call.span.end - 1, call.span.end, "");
+}

@@ -402,3 +402,23 @@ fn selected_fields_are_returned_with_the_id() {
         assert!(doc.contains_key("role") && !doc.contains_key("name"));
     });
 }
+
+#[test]
+fn the_later_of_two_versions_with_the_same_time_wins() {
+    run(async {
+        let cms = drafts().await;
+        for title in ["x", "y"] {
+            let data = document! { "title": title, "_status": "draft" };
+            let version = db::CreateVersion::new("posts", 2, data)
+                .created_at("2030-01-01T00:00:00.000Z")
+                .updated_at("2030-01-01T00:00:00.000Z");
+            let context = DbContext::default();
+            cms.db.create_version(&context, version).await.unwrap();
+        }
+        let doc = document! { "id": 2, "title": "b" };
+        let args = FindById::new("posts", 2).data(doc).draft(true);
+        let args = args.override_access(true);
+        let doc = cms.find_by_id(args).await.unwrap().unwrap();
+        assert_eq!(doc["title"], "y");
+    });
+}

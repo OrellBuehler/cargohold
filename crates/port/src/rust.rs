@@ -1,0 +1,343 @@
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use serde_json::Value;
+
+use crate::Result;
+
+const LINE: usize = 72;
+
+const KEYWORDS: &[&str] = &[
+    "Self", "abstract", "as", "async", "await", "become", "box", "break", "const", "continue",
+    "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
+    "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub",
+    "ref", "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
+    "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
+];
+
+pub fn is_keyword(name: &str) -> bool {
+    KEYWORDS.contains(&name)
+}
+
+pub fn snake(text: &str) -> String {
+    let mut name = String::with_capacity(text.len() + 4);
+    let mut previous = '_';
+    let mut letters = text.chars().peekable();
+    while let Some(letter) = letters.next() {
+        if !letter.is_ascii_alphanumeric() {
+            if !name.ends_with('_') && !name.is_empty() {
+                name.push('_');
+            }
+        } else {
+            let starts_word = letter.is_ascii_uppercase()
+                && (previous.is_ascii_lowercase()
+                    || previous.is_ascii_digit()
+                    || (previous.is_ascii_uppercase()
+                        && letters.peek().is_some_and(char::is_ascii_lowercase)));
+            if starts_word && !name.ends_with('_') && !name.is_empty() {
+                name.push('_');
+            }
+            name.push(letter.to_ascii_lowercase());
+        }
+        previous = letter;
+    }
+    let name = name.trim_end_matches('_');
+    if name.is_empty() || name.starts_with(|first: char| first.is_ascii_digit()) {
+        format!("n{name}")
+    } else {
+        name.into()
+    }
+}
+
+pub fn quote(text: &str) -> String {
+    let mut output = String::from("\"");
+    let mut width = 0;
+    let is_long = text.chars().count() > LINE;
+    let mut letters = text.chars().peekable();
+    while let Some(letter) = letters.next() {
+        match letter {
+            '"' => output.push_str("\\\""),
+            '\\' => output.push_str("\\\\"),
+            '\n' => output.push_str("\\n"),
+            '\r' => output.push_str("\\r"),
+            '\t' => output.push_str("\\t"),
+            letter if letter.is_control() || is_invisible(letter) => {
+                output.push_str(&format!("\\u{{{:x}}}", u32::from(letter)));
+            }
+            letter => output.push(letter),
+        }
+        width += 1;
+        let can_break = letter == ' ' || letter == '\n';
+        if is_long && can_break && width > LINE - 12 {
+            match letters.peek() {
+                Some(' ' | '\n' | '\t' | '\r') | None => {}
+                Some(_) => {
+                    output.push_str("\\\n");
+                    width = 0;
+                }
+            }
+        }
+    }
+    output.push('"');
+    output
+}
+
+fn is_invisible(letter: char) -> bool {
+    matches!(
+        letter,
+        '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'
+    )
+}
+
+pub fn json(value: &Value) -> String {
+    pretty(value, 0)
+}
+
+fn pretty(value: &Value, depth: usize) -> String {
+    let short = compact(value);
+    if short.len() + depth * 4 <= LINE && !short.contains('\n') {
+        return short;
+    }
+    let indent = "    ".repeat(depth + 1);
+    let end = "    ".repeat(depth);
+    match value {
+        Value::Array(items) if !items.is_empty() => {
+            let items: String = items
+                .iter()
+                .map(|item| format!("{indent}{},\n", pretty(item, depth + 1)))
+                .collect();
+            format!("[\n{items}{end}]")
+        }
+        Value::Object(object) if !object.is_empty() => {
+            let entries: String = object
+                .iter()
+                .map(|(key, value)| {
+                    format!("{indent}{}: {},\n", quote(key), pretty(value, depth + 1))
+                })
+                .collect();
+            format!("{{\n{entries}{end}}}")
+        }
+        _ => short,
+    }
+}
+
+fn compact(value: &Value) -> String {
+    match value {
+        Value::Null => "null".into(),
+        Value::Bool(boolean) => boolean.to_string(),
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => quote(text),
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(compact).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Object(object) if object.is_empty() => "{}".into(),
+        Value::Object(object) => {
+            let entries: Vec<String> = object
+                .iter()
+                .map(|(key, value)| format!("{}: {}", quote(key), compact(value)))
+                .collect();
+            format!("{{ {} }}", entries.join(", "))
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Token<'t> {
+    pub text: &'t str,
+    pub start: usize,
+    pub before: Before,
+    pub after: Option<char>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Before {
+    Dot,
+    Path,
+    Function,
+    Other,
+}
+
+pub fn names(code: &str) -> Vec<Token<'_>> {
+    let bytes = code.as_bytes();
+    let mut tokens: Vec<Token<'_>> = Vec::new();
+    let mut at = 0;
+    let mut before = Before::Other;
+    while at < bytes.len() {
+        let rest = &code[at..];
+        if rest.starts_with("//") {
+            at += rest.find('\n').unwrap_or(rest.len());
+            continue;
+        }
+        let letter = bytes[at];
+        match letter {
+            b'"' => {
+                at += 1;
+                while at < bytes.len() && bytes[at] != b'"' {
+                    at += if bytes[at] == b'\\' { 2 } else { 1 };
+                }
+                at += 1;
+                before = Before::Other;
+            }
+            b'\'' => {
+                let is_letter =
+                    bytes.get(at + 1) == Some(&b'\\') || bytes.get(at + 2) == Some(&b'\'');
+                at += if is_letter {
+                    1 + rest[1..].find('\'').map_or(1, |end| end + 1)
+                } else {
+                    1
+                };
+                before = Before::Other;
+            }
+            b'.' => {
+                before = Before::Dot;
+                at += 1;
+            }
+            b':' if rest.starts_with("::") => {
+                before = Before::Path;
+                at += 2;
+            }
+            letter if letter.is_ascii_alphabetic() || letter == b'_' => {
+                let length = rest
+                    .find(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_')
+                    .unwrap_or(rest.len());
+                let text = &rest[..length];
+                tokens.push(Token {
+                    text,
+                    start: at,
+                    before,
+                    after: rest[length..].trim_start().chars().next(),
+                });
+                before = if text == "fn" {
+                    Before::Function
+                } else {
+                    Before::Other
+                };
+                at += length;
+            }
+            letter if letter.is_ascii_digit() => {
+                at += rest
+                    .find(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_')
+                    .unwrap_or(rest.len());
+                before = Before::Other;
+            }
+            letter => {
+                if !letter.is_ascii_whitespace() {
+                    before = Before::Other;
+                }
+                at += rest.chars().next().map_or(1, char::len_utf8);
+            }
+        }
+    }
+    tokens
+}
+
+pub fn format(root: &Path) -> Result<()> {
+    let output = Command::new("rustfmt")
+        .args(["--edition", "2024"])
+        .arg(root)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("rustfmt could not be started: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "rustfmt failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    Ok(())
+}
+
+pub fn align(code: &str) -> String {
+    let mut output = String::with_capacity(code.len());
+    let mut data: Vec<usize> = Vec::new();
+    let mut is_string = false;
+    for line in code.lines() {
+        let trimmed = line.trim_start();
+        let mut indent = line.len() - trimmed.len();
+        if is_string {
+            indent = data.last().map_or(8, |base| base + 4).max(8);
+        } else if let Some(base) = data.last().copied() {
+            let closes = trimmed.starts_with([']', '}']);
+            indent = if closes { base } else { base + 4 };
+            if closes {
+                data.pop();
+            }
+        }
+        if !trimmed.is_empty() {
+            output.push_str(&" ".repeat(indent));
+            output.push_str(trimmed);
+        }
+        output.push('\n');
+        is_string = trimmed.ends_with('\\') && !trimmed.starts_with("//");
+        let opens_data = (trimmed.contains("json!(") || trimmed.contains("document! "))
+            && trimmed.ends_with(['{', '[']);
+        let is_nested = !data.is_empty() && trimmed.ends_with(['{', '[']);
+        if opens_data || is_nested {
+            data.push(indent);
+        }
+    }
+    output
+}
+
+pub fn write(path: &Path, text: &str) -> Result<()> {
+    if fs::read_to_string(path).is_ok_and(|existing| existing == text) {
+        return Ok(());
+    }
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    Ok(fs::write(path, text)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn names_become_snake_case() {
+        for (name, expected) in [
+            ("AfterRead", "after_read"),
+            ("posts-with-fields", "posts_with_fields"),
+            ("APIKeys", "api_keys"),
+            ("customIDNumber", "custom_id_number"),
+            ("_slug", "slug"),
+            ("2fa", "n2fa"),
+            ("group2Field", "group2_field"),
+            ("--", "n"),
+        ] {
+            assert_eq!(snake(name), expected);
+        }
+    }
+
+    #[test]
+    fn strings_are_escaped_and_broken() {
+        assert_eq!(quote("a \"b\"\n\\"), r#""a \"b\"\n\\""#);
+        let long = "word ".repeat(40);
+        let quoted = quote(&long);
+        assert!(quoted.lines().all(|line| line.len() < 90));
+        assert_eq!(quoted.replace("\\\n", "").trim_matches('"'), long);
+    }
+
+    #[test]
+    fn json_is_broken_when_long() {
+        assert_eq!(json(&json!({"a": [1, null]})), r#"{ "a": [1, null] }"#);
+        let long = json(&json!({"a": "x".repeat(50), "b": "y".repeat(50)}));
+        assert_eq!(long.lines().count(), 4);
+    }
+
+    #[test]
+    fn names_skip_strings_and_comments() {
+        let found: Vec<_> = names("// Foo\nfn text() -> Bar { \"Baz\"; a.b(); C::D('x', &'a e) }")
+            .into_iter()
+            .filter(|token| token.before == Before::Other)
+            .map(|token| token.text)
+            .collect();
+        assert_eq!(found, ["fn", "Bar", "a", "C", "a", "e"]);
+    }
+}

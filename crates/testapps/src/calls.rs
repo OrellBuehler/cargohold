@@ -188,6 +188,7 @@ async fn call_database(req: &Req, method: &str, args: Value) -> Result<Value> {
         "createVersion" => create_version,
         "deleteMany" => delete_many,
         "deleteOne" => delete_one,
+        "deleteVersions" if args.get("globalSlug").is_some() => delete_global_versions,
         "deleteVersions" => delete_versions,
         "find" => find,
         "findDistinct" => find_distinct,

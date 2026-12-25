@@ -1,20 +1,29 @@
 mod apps;
 mod calls;
 mod control;
+mod database;
+mod defaults;
 mod wire;
 
 use std::{
     env,
     io::{Read, Write},
     process::ExitCode,
+    sync::Arc,
     thread,
     time::Instant,
 };
 
-use cargohold::{Config, Error, Result, db::PushSchema, json, postgres, serve, start};
+use cargohold::{
+    Config, Error, Result, db::PushSchema, json, log_to_stderr, postgres, serve, start,
+};
 use tokio::{net::TcpListener, sync::oneshot};
 
-use crate::{apps::App, control::control};
+use crate::{
+    apps::App,
+    control::{Running, control},
+    defaults::with_defaults,
+};
 
 const NOT_PORTED: u8 = 3;
 
@@ -22,6 +31,7 @@ const NOT_PORTED: u8 = 3;
 struct Options {
     app: String,
     port: u16,
+    is_definition: bool,
     stop_with_stdin: bool,
 }
 
@@ -58,6 +68,7 @@ fn run() -> Result<ExitCode> {
                 eprintln!("The command line is not implemented yet");
                 return Ok(ExitCode::FAILURE);
             }
+            "--definition" => options.is_definition = true,
             "--port" => options.port = value()?.parse()?,
             "--dir" => {
                 value()?;
@@ -71,6 +82,10 @@ fn run() -> Result<ExitCode> {
         eprintln!("The app {:?} is not ported yet", options.app);
         return Ok(ExitCode::from(NOT_PORTED));
     };
+    if options.is_definition {
+        println!("{}", json!(app(Config::new("TEST_SECRET", postgres("")))));
+        return Ok(ExitCode::SUCCESS);
+    }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -95,6 +110,7 @@ fn sanitize() -> Result<()> {
 }
 
 async fn serve_app(options: &Options, app: App) -> Result<()> {
+    log_to_stderr();
     let started = Instant::now();
     let variable = |name: &str| env::var(name).unwrap_or_default();
     let database = variable("PAYLOAD_DATABASE");
@@ -108,7 +124,11 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
             drop_database: true,
         });
     }
-    let cms = start(app(Config::new("TEST_SECRET", db))).await?;
+    let cms = start(with_defaults(
+        &options.app,
+        app(Config::new("TEST_SECRET", db)),
+    ))
+    .await?;
 
     let listener = TcpListener::bind(("127.0.0.1", options.port)).await?;
     let ready = json!({
@@ -131,10 +151,10 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         keep_running = Some(stop);
     }
     let handler = {
-        let cms = cms.clone();
+        let running = Arc::new(Running::new(cms.clone()));
         move |request| {
-            let cms = cms.clone();
-            async move { control(&cms, request).await }
+            let running = running.clone();
+            async move { control(&running, request).await }
         }
     };
     serve(listener, handler, async {

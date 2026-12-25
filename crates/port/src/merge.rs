@@ -1,0 +1,344 @@
+use std::collections::{BTreeMap, HashSet};
+
+use crate::rust::{Before, names};
+
+#[derive(Default)]
+pub struct Source {
+    pub modules: Vec<String>,
+    pub uses: Uses,
+    pub items: Vec<CodeItem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodeItem {
+    pub name: String,
+    pub text: String,
+}
+
+#[derive(Default)]
+pub struct Uses(BTreeMap<String, Uses>, bool);
+
+pub type Hashes = BTreeMap<String, String>;
+
+pub fn read(text: &str) -> Source {
+    let mut source = Source::default();
+    let mut lines = text.lines();
+    let mut pending: Vec<&str> = Vec::new();
+    while let Some(line) = lines.next() {
+        if line.trim().is_empty() {
+            if !pending.is_empty() {
+                pending.push(line);
+            }
+            continue;
+        }
+        if line.starts_with("//") || line.starts_with("#[") {
+            pending.push(line);
+            continue;
+        }
+        let mut whole = vec![line];
+        while !ends(whole[0], whole[whole.len() - 1], whole.len()) {
+            match lines.next() {
+                Some(line) => whole.push(line),
+                None => break,
+            }
+        }
+        let code = whole.join("\n");
+        let words = line.strip_prefix("pub ").unwrap_or(line);
+        if let Some(path) = words.strip_prefix("use ")
+            && pending.is_empty()
+            && words == line
+        {
+            let _ = path;
+            source.uses.add(code["use ".len()..].trim_end_matches(';'));
+            continue;
+        }
+        if let Some(name) = words
+            .strip_prefix("mod ")
+            .and_then(|name| name.strip_suffix(';'))
+        {
+            source.modules.push(name.into());
+            pending.clear();
+            continue;
+        }
+        let comments = pending.join("\n");
+        pending.clear();
+        let text = match comments.trim_end() {
+            "" => code,
+            comments => format!("{comments}\n{code}"),
+        };
+        source.items.push(CodeItem {
+            name: item_name(line),
+            text,
+        });
+    }
+    source
+}
+
+fn ends(first: &str, last: &str, length: usize) -> bool {
+    if length == 1 {
+        return first.ends_with(';') || first.ends_with('}');
+    }
+    last.starts_with('}') || (last.ends_with(';') && !last.starts_with(' '))
+}
+
+fn item_name(line: &str) -> String {
+    let words: Vec<&str> = line
+        .split(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_')
+        .collect();
+    let keyword = words.iter().position(|word| {
+        matches!(
+            *word,
+            "fn" | "const" | "static" | "struct" | "enum" | "type" | "trait" | "macro_rules"
+        )
+    });
+    match keyword {
+        Some(at) => words[at + 1..]
+            .iter()
+            .find(|word| !word.is_empty())
+            .map_or_else(|| line.into(), ToString::to_string),
+        None => line.into(),
+    }
+}
+
+impl Uses {
+    pub fn add(&mut self, path: &str) {
+        let path = path.trim();
+        let (first, rest) = match path.find("::") {
+            Some(at) if !path[..at].contains('{') => (&path[..at], &path[at + 2..]),
+            _ => {
+                if let Some(list) = path
+                    .strip_prefix('{')
+                    .and_then(|list| list.strip_suffix('}'))
+                {
+                    for part in split(list) {
+                        self.add(part);
+                    }
+                } else if !path.is_empty() {
+                    self.0.entry(path.into()).or_default().1 = true;
+                }
+                return;
+            }
+        };
+        self.0.entry(first.into()).or_default().add(rest);
+    }
+
+    fn merge(&mut self, other: Self, keep: &dyn Fn(&str) -> bool) {
+        for (name, child) in other.0 {
+            if child.1 && !keep(name.rsplit(' ').next().unwrap_or(&name)) {
+                continue;
+            }
+            let entry = self.0.entry(name).or_default();
+            entry.1 |= child.1;
+            entry.merge(child, keep);
+        }
+        self.0.retain(|_, child| child.1 || !child.0.is_empty());
+    }
+
+    fn retain(&mut self, keep: &dyn Fn(&str) -> bool) {
+        for (name, child) in &mut self.0 {
+            child.retain(keep);
+            child.1 &= keep(name.rsplit(' ').next().unwrap_or(name));
+        }
+        self.0.retain(|_, child| child.1 || !child.0.is_empty());
+    }
+
+    fn print(&self) -> Vec<String> {
+        self.0
+            .iter()
+            .flat_map(|(name, child)| {
+                let mut paths = Vec::new();
+                if child.1 {
+                    paths.push(name.clone());
+                }
+                match child.print().as_slice() {
+                    [] => {}
+                    [only] => paths.push(format!("{name}::{only}")),
+                    many => paths.push(format!("{name}::{{{}}}", many.join(", "))),
+                }
+                paths
+            })
+            .collect()
+    }
+
+    fn sections(&self) -> String {
+        let mut sections = [String::new(), String::new(), String::new()];
+        for path in self.print() {
+            let section = match path.split("::").next() {
+                Some("std" | "core") => 0,
+                Some("crate" | "super" | "self") => 2,
+                _ => 1,
+            };
+            sections[section].push_str(&format!("use {path};\n"));
+        }
+        let sections: Vec<String> = sections
+            .into_iter()
+            .filter(|section| !section.is_empty())
+            .collect();
+        sections.join("\n")
+    }
+}
+
+fn split(list: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut depth = 0;
+    let mut start = 0;
+    for (at, letter) in list.char_indices() {
+        match letter {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            ',' if depth == 0 => {
+                parts.push(&list[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&list[start..]);
+    parts
+}
+
+pub fn hash(text: &str) -> String {
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{:08x}", hash >> 32 ^ hash & 0xffff_ffff)
+}
+
+pub struct Merged {
+    pub text: String,
+    pub hashes: Hashes,
+    pub kept: Vec<String>,
+}
+
+pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]) -> Merged {
+    let mut new = read(new);
+    let old = old.map(read).unwrap_or_default();
+    let hashes: Hashes = new
+        .items
+        .iter()
+        .map(|item| (item.name.clone(), hash(&item.text)))
+        .collect();
+    let mut kept = Vec::new();
+    let mut previous: Option<&str> = None;
+    for item in &old.items {
+        let is_generated = lock.get(&item.name) == Some(&hash(&item.text));
+        if !is_generated {
+            match new.items.iter_mut().find(|own| own.name == item.name) {
+                Some(own) if own.text == item.text => {}
+                Some(own) => {
+                    own.text.clone_from(&item.text);
+                    kept.push(item.name.clone());
+                }
+                None => {
+                    let at = previous
+                        .and_then(|name| new.items.iter().position(|own| own.name == name))
+                        .map_or(new.items.len(), |at| at + 1);
+                    new.items.insert(at, item.clone());
+                    kept.push(item.name.clone());
+                }
+            }
+        }
+        previous = Some(&item.name);
+    }
+    let code: Vec<&str> = new.items.iter().map(|item| item.text.as_str()).collect();
+    let code = code.join("\n\n");
+    let used: HashSet<&str> = names(&code)
+        .into_iter()
+        .filter(|token| matches!(token.before, Before::Other))
+        .map(|token| token.text)
+        .collect();
+    if !kept.is_empty() {
+        let keep = |name: &str| used.contains(name) || name.ends_with("Ext") || name == "_";
+        new.uses.merge(old.uses, &keep);
+        new.uses.retain(&keep);
+    }
+    for module in own_modules {
+        if !new.modules.contains(module) {
+            new.modules.push(module.clone());
+        }
+    }
+    new.modules.sort();
+    let modules: String = new
+        .modules
+        .iter()
+        .map(|module| format!("pub mod {module};\n"))
+        .collect();
+    let parts: Vec<String> = [modules, new.uses.sections(), format!("{code}\n")]
+        .into_iter()
+        .filter(|part| !part.trim().is_empty())
+        .collect();
+    Merged {
+        text: parts.join("\n"),
+        hashes,
+        kept,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GENERATED: &str = "use cargohold::{Collection, Error, text};
+
+pub fn posts() -> Collection {
+    Collection::new(\"posts\").field(text(\"title\"))
+}
+
+// Not ported yet: a.ts:1
+fn read() -> Result<bool> {
+    Err(Error::not_implemented(\"a.ts:1\"))
+}
+";
+
+    #[test]
+    fn files_are_read_back() {
+        let source = read(GENERATED);
+        let names: Vec<_> = source.items.iter().map(|item| item.name.as_str()).collect();
+        assert_eq!(names, ["posts", "read"]);
+        let merged = merge(GENERATED, Some(GENERATED), &Hashes::new(), &[]);
+        assert_eq!(merged.text, GENERATED);
+        assert!(merged.kept.is_empty());
+    }
+
+    #[test]
+    fn functions_written_by_hand_survive() {
+        let lock = merge(GENERATED, None, &Hashes::new(), &[]).hashes;
+        let edited = "use cargohold::{Collection, DocumentExt, text};
+use std::env;
+
+pub fn posts() -> Collection {
+    Collection::new(\"posts\").field(text(\"title\"))
+}
+
+fn helper() -> String {
+    env::var(\"A\").unwrap_or_default()
+}
+
+fn read() -> bool {
+    helper().is_empty()
+}
+";
+        let new = GENERATED.replace("title", "name");
+        let merged = merge(&new, Some(edited), &lock, &[]);
+        assert_eq!(merged.kept, ["helper", "read"]);
+        assert_eq!(
+            merged.text,
+            "use std::env;
+
+use cargohold::{Collection, DocumentExt, text};
+
+pub fn posts() -> Collection {
+    Collection::new(\"posts\").field(text(\"name\"))
+}
+
+fn helper() -> String {
+    env::var(\"A\").unwrap_or_default()
+}
+
+fn read() -> bool {
+    helper().is_empty()
+}
+"
+        );
+    }
+}

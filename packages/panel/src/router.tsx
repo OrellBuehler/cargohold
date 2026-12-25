@@ -1,0 +1,302 @@
+import type { LinkAdapterProps, RouterAdapterComponent } from 'payload'
+
+import { RouterAdapterContext, useRouteTransition } from '@payloadcms/ui'
+import {
+  createContext,
+  startTransition,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+
+import { boot, getLayout, getPage, type Layout, type PageView, toLayout, toPage } from './api.ts'
+
+export type State = {
+  layout: Layout
+  page: PageView
+  pathname: string
+  scroll?: number
+  search: string
+}
+
+type Mode = 'pop' | 'push' | 'refresh' | 'replace'
+
+type Navigation = {
+  hold: { current: () => () => void }
+  load: (target: URL, mode: Mode, scroll?: boolean) => Promise<void>
+  setURL: (url: URL) => void
+  state: State
+}
+
+const NavigationContext = createContext<Navigation | null>(null)
+
+const { basePath } = boot
+const adminRoute = boot.routes.admin.replace(/\/$/, '')
+
+const withoutBasePath = (pathname: string) =>
+  basePath && (pathname === basePath || pathname.startsWith(`${basePath}/`))
+    ? pathname.slice(basePath.length) || '/'
+    : pathname
+
+const withBasePath = (href: string) =>
+  basePath && href.startsWith('/') && href !== basePath && !href.startsWith(`${basePath}/`)
+    ? `${basePath}${href}`
+    : href
+
+const toURL = (href: string) => new URL(withBasePath(href), window.location.href)
+
+const isAdmin = (url: URL) => {
+  const pathname = withoutBasePath(url.pathname)
+  const isAPI = pathname === boot.routes.api || pathname.startsWith(`${boot.routes.api}/`)
+  return (
+    url.origin === window.location.origin &&
+    !isAPI &&
+    (pathname === (adminRoute || '/') || pathname.startsWith(`${adminRoute}/`))
+  )
+}
+
+export const segmentsOf = (pathname: string) =>
+  pathname.slice(adminRoute.length).split('/').filter(Boolean).map(decodeURIComponent)
+
+const searchParamsOf = ({ searchParams }: URL) =>
+  Object.fromEntries(
+    [...new Set(searchParams.keys())].map((key) => {
+      const values = searchParams.getAll(key)
+      return [key, values.length > 1 ? values : values[0]!]
+    }),
+  )
+
+const loadPage = (url: URL, signal?: AbortSignal) =>
+  getPage(segmentsOf(withoutBasePath(url.pathname)), searchParamsOf(url), signal)
+
+const locationOf = (url: URL) => ({
+  pathname: withoutBasePath(url.pathname),
+  search: url.search,
+})
+
+const scrollKey = () => `cargohold-scroll-${window.history.state?.entry ?? 0}`
+
+const saveScroll = () => {
+  try {
+    sessionStorage.setItem(scrollKey(), String(window.scrollY))
+  } catch {
+    return
+  }
+}
+
+const savedScroll = () => Number(sessionStorage.getItem(scrollKey()) ?? 0)
+
+const newEntry = () => ({ entry: crypto.randomUUID() })
+
+const maxRedirects = 10
+
+const resolve = async (target: URL, signal?: AbortSignal) => {
+  let url = target
+  for (let count = 0; count < maxRedirects; count++) {
+    if (!isAdmin(url)) {
+      return { page: undefined, url }
+    }
+    const answer = await loadPage(url, signal)
+    if (answer.type !== 'redirect') {
+      return { page: answer, url }
+    }
+    url = toURL(answer.url)
+  }
+  throw new Error(`Too many redirects from ${target.pathname}`)
+}
+
+const resolveFirst = async (url: URL) => {
+  if (!boot.page) {
+    return resolve(url)
+  }
+  const page = await toPage(boot.page)
+  return page.type === 'view' ? { page, url } : resolve(url)
+}
+
+export const loadInitialState = async (): Promise<State | undefined> => {
+  const [layout, { page, url }] = await Promise.all([
+    boot.layout ? toLayout(boot.layout) : getLayout(),
+    resolveFirst(new URL(window.location.href)),
+  ])
+  if (!page) {
+    window.location.replace(url)
+    return
+  }
+  if (url.href !== window.location.href) {
+    window.history.replaceState(window.history.state, '', url)
+  }
+  return { layout, page, ...locationOf(url), scroll: savedScroll() }
+}
+
+export const Navigator = ({
+  children,
+  initial,
+}: {
+  children: (state: State) => React.ReactNode
+  initial: State
+}) => {
+  const [state, setState] = useState(initial)
+  const controller = useRef<AbortController>(undefined)
+  const popping = useRef<string>(undefined)
+  const current = useRef<Pick<State, 'pathname' | 'search'>>(initial)
+  const hold = useRef<() => () => void>(() => () => undefined)
+
+  const load = useCallback(async (target: URL, mode: Mode, scroll = true) => {
+    if (!isAdmin(target)) {
+      window.location[mode === 'replace' ? 'replace' : 'assign'](target)
+      return
+    }
+    if (mode === 'refresh' && popping.current === target.href) {
+      return
+    }
+    controller.current?.abort()
+    const { signal } = (controller.current = new AbortController())
+    popping.current = mode === 'pop' ? target.href : undefined
+    const release = hold.current()
+    try {
+      const [layout, { page, url }] = await Promise.all([
+        mode === 'refresh' ? getLayout(signal) : undefined,
+        resolve(target, signal),
+      ])
+      if (signal.aborted) {
+        return
+      }
+      if (!page) {
+        window.location.assign(url)
+        return
+      }
+      if (mode === 'push' && url.href !== window.location.href) {
+        saveScroll()
+        window.history.pushState(newEntry(), '', url)
+      } else {
+        window.history.replaceState(window.history.state ?? newEntry(), '', url)
+      }
+      const location = locationOf(url)
+      current.current = location
+      const position =
+        mode === 'pop' ? savedScroll() : mode === 'refresh' || !scroll ? undefined : 0
+      startTransition(() =>
+        setState((previous) => ({
+          layout: layout ?? previous.layout,
+          page,
+          ...location,
+          scroll: position,
+        })),
+      )
+    } catch (error) {
+      if (!signal.aborted) {
+        console.error(error)
+        if (mode !== 'refresh') {
+          window.location.assign(target)
+        }
+      }
+    } finally {
+      if (controller.current?.signal === signal) {
+        popping.current = undefined
+      }
+      release()
+    }
+  }, [])
+
+  const setURL = useCallback((url: URL) => {
+    window.history.replaceState(window.history.state, '', url)
+    const location = locationOf(url)
+    current.current = location
+    startTransition(() => setState((previous) => ({ ...previous, ...location, scroll: undefined })))
+  }, [])
+
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual'
+    const onPop = () => {
+      const url = new URL(window.location.href)
+      const { pathname, search } = locationOf(url)
+      if (pathname !== current.current.pathname || search !== current.current.search) {
+        void load(url, 'pop')
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    window.addEventListener('pagehide', saveScroll)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener('pagehide', saveScroll)
+    }
+  }, [load])
+
+  useLayoutEffect(() => {
+    if (state.scroll !== undefined) {
+      window.scrollTo(0, state.scroll)
+    }
+  }, [state])
+
+  const value = useMemo(() => ({ hold, load, setURL, state }), [load, setURL, state])
+
+  return <NavigationContext value={value}>{children(state)}</NavigationContext>
+}
+
+const Link = ({ children, href, prefetch, replace, scroll, ...rest }: LinkAdapterProps) => {
+  const { load } = use(NavigationContext)!
+  const { onClick, target } = rest
+  return (
+    <a
+      {...rest}
+      href={withBasePath(href)}
+      onClick={(event) => {
+        onClick?.(event)
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          (target && target !== '_self') ||
+          rest.download !== undefined ||
+          !isAdmin(toURL(href))
+        ) {
+          return
+        }
+        event.preventDefault()
+        void load(toURL(href), replace ? 'replace' : 'push', scroll)
+      }}
+    >
+      {children}
+    </a>
+  )
+}
+
+export const RouterAdapter: RouterAdapterComponent = ({ children }) => {
+  const { hold, load, setURL, state } = use(NavigationContext)!
+  const { holdRouteTransition } = useRouteTransition()
+  hold.current = holdRouteTransition
+
+  const router = useMemo(
+    () => ({
+      back: () => window.history.back(),
+      push: (href: string, options?: { scroll?: boolean }) => {
+        void load(toURL(href), 'push', options?.scroll)
+      },
+      refresh: () => void load(new URL(window.location.href), 'refresh'),
+      replace: (href: string, options?: { scroll?: boolean }) =>
+        load(toURL(href), 'replace', options?.scroll),
+      replaceState: (href: string) => setURL(toURL(href)),
+    }),
+    [load, setURL],
+  )
+
+  const value = useMemo(
+    () => ({
+      Link,
+      params: { segments: segmentsOf(state.pathname) },
+      pathname: state.pathname,
+      router,
+      searchParams: new URLSearchParams(state.search),
+    }),
+    [router, state.pathname, state.search],
+  )
+
+  return <RouterAdapterContext value={value}>{children}</RouterAdapterContext>
+}

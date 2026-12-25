@@ -12,6 +12,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
+cargohold-query.workspace = true
+getrandom.workspace = true
+http.workspace = true
 indexmap.workspace = true
 serde_json.workspace = true

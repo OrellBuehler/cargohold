@@ -1,6 +1,6 @@
 # Work areas
 
-The work is split into 22 areas. Each has one owner at a time and its own folders, so that work on several areas does not collide. Each page says what the area owns, which [contracts](../contracts.md) it uses, what to do in which order, and how it is proven done.
+The work is split into 23 areas. Each has one owner at a time and its own folders, so that work on several areas does not collide. Each page says what the area owns, which [contracts](../contracts.md) it uses, what to do in which order, and how it is proven done.
 
 | Stage | Area | Owns | Starts after |
 | --- | --- | --- | --- |
@@ -8,12 +8,13 @@ The work is split into 22 areas. Each has one owner at a time and its own folder
 | 0 Foundation | [Test harness and CI](test-harness.md) | `compat/`, `.github/`, `deny.toml` | Can start now |
 | 1 First slice | [First slice](first-slice.md) | A thin path through nine crates | Contracts, Test harness and CI |
 | 2 Core | [App definition](app-definition.md) | `crates/cargohold`, `crates/app`, `crates/cli`, `crates/translations` | First slice |
-| 2 Core | [Port tool](port-tool.md) | `crates/port`, `packages/recorder` | First slice |
+| 2 Core | [Port tool](port-tool.md) | `crates/port`, `crates/js`, `packages/recorder` | First slice |
 | 2 Core | [Web and REST](web-and-rest.md) | `crates/http` | First slice |
 | 2 Core | [Hooks and Local API](hooks-and-local-api.md) | `crates/hooks`, `crates/local-api` | First slice |
 | 2 Core | [Write path](write-path.md) | `crates/fields`, `crates/ops-write` | First slice |
 | 2 Core | [Read path](read-path.md) | `crates/query`, `crates/ops-read` | First slice |
 | 2 Core | [Postgres](postgres.md) | `crates/sql`, `crates/db-postgres` | First slice |
+| 2 Core | [Migrations](migrations.md) | `crates/migrate`, `crates/db-postgres/src/schema.rs` | Tables from Postgres |
 | 2 Core | [Login and access](login-and-access.md) | `crates/auth` | First slice |
 | 3 Breadth | [Versions and globals](versions-and-globals.md) | `crates/versions` | Write path, Read path |
 | 3 Breadth | [GraphQL](graphql.md) | `crates/graphql` | Read path |

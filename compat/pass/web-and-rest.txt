@@ -1,11 +1,17 @@
 # collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk delete
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a bad query
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a bad relationship query
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should not bulk update with a read restricted field query
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should return formatted errors for bulk deletes
 collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should use the configured bulk delete strategy
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should allow querying by in
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should find
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should find
 collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should query - equals
+collections-rest/int.spec.ts > collections-rest > CRUD > should count
 collections-rest/int.spec.ts > collections-rest > CRUD > should create
 collections-rest/int.spec.ts > collections-rest > CRUD > should delete
 collections-rest/int.spec.ts > collections-rest > CRUD > should find
@@ -17,6 +23,7 @@ collections-rest/int.spec.ts > collections-rest > Custom endpoints > should exec
 collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom root endpoints
 collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should parse a general API failure without inventing field errors
 collections-rest/int.spec.ts > collections-rest > Error Handler > should return the minimum allowed information about internal errors
+collections-rest/int.spec.ts > collections-rest > Local > findByID should throw NotFound if the doc was not found, if disableErrors: true then return null
 collections-rest/int.spec.ts > collections-rest > Querying > Edge cases > should not error when attempting to sort on a field that does not exist
 collections-rest/int.spec.ts > collections-rest > Querying > Edge cases > should query a localized field without localization configured
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > and
@@ -38,8 +45,26 @@ collections-rest/int.spec.ts > collections-rest > Querying > Operators > paginat
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > limit > should query all docs when limit=0
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > should paginate with where query
 collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > should paginate with where query on relationships
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects arrays containing object values
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for contains
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for like
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > text matching values > rejects object values for not_like
 collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by id
 collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by property value
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > should count query by property value
 collections-rest/int.spec.ts > collections-rest > should disable bulk delete for the collection with disableBulkDelete: true
+collections-rest/int.spec.ts > collections-rest > should disable bulk edit for the collection with disableBulkEdit: true
 collections-rest/int.spec.ts > collections-rest > should not mount auth endpoints for collection without auth
 collections-rest/int.spec.ts > collections-rest > should not mount upload endpoints for collection without auth
+endpoints/int.spec.ts > Endpoints > API > should call custom endpoint
+endpoints/int.spec.ts > Endpoints > API > should have i18n on req
+endpoints/int.spec.ts > Endpoints > Collections > should GET a static endpoint
+endpoints/int.spec.ts > Endpoints > Collections > should GET an endpoint with a parameter
+endpoints/int.spec.ts > Endpoints > Collections > should POST an endpoint with data
+endpoints/int.spec.ts > Endpoints > Collections > should disable built-in endpoints when false
+endpoints/int.spec.ts > Endpoints > Globals > should call custom endpoint
+endpoints/int.spec.ts > Endpoints > Globals > should disable built-in endpoints when false
+endpoints/int.spec.ts > Endpoints > Open Graph image > should ignore description characters beyond the length limit
+endpoints/int.spec.ts > Endpoints > Open Graph image > should render a description within the length limit intact
+endpoints/int.spec.ts > Endpoints > Root > should call custom OPTIONS endpoint with custom CORS headers
+endpoints/int.spec.ts > Endpoints > Root > should call custom root endpoint

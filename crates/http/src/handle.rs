@@ -13,11 +13,13 @@ use http::{
     },
     request::Parts,
 };
+use tracing::error;
 
 use crate::{
-    body::{BODY_LIMIT, content_type, parse_json, read_data},
+    body::{content_type, parse_json, read_all, read_data},
     collection, global,
     language::request_language,
+    log::log_error,
     panel,
     query::parse_query,
     route,
@@ -107,13 +109,13 @@ async fn override_method(req: &Req) -> Result<Req> {
     let req = req.with(|parts| parts.method = Method::GET);
     match content_type(&req.headers) {
         "application/x-www-form-urlencoded" => {
-            let form = req.body.take().collect(BODY_LIMIT).await?;
+            let form = read_all(&req, req.body.take()).await?;
             let form = String::from_utf8_lossy(&form);
             let query = [req.uri.query().unwrap_or_default(), &form].join("&");
             Ok(with_query(&req, parse_query(&query)))
         }
         "application/json" => {
-            let data = parse_json(&req.body.take().collect(BODY_LIMIT).await?)?;
+            let data = parse_json(&read_all(&req, req.body.take()).await?)?;
             let mut query = Document::clone(&req.query);
             for name in ["locale", "fallbackLocale"] {
                 if let Some(value) = data.get(name).filter(|value| !value.is_null()) {
@@ -135,8 +137,10 @@ fn absolute(uri: Uri, headers: &HeaderMap) -> Uri {
         .and_then(|host| host.to_str().ok())
         .unwrap_or("localhost");
     let path = uri.path_and_query().map_or("/", |path| path.as_str());
+    let forwarded = headers.get("x-forwarded-proto");
+    let is_secure = forwarded.is_some_and(|scheme| scheme.as_bytes().starts_with(b"https"));
     Uri::builder()
-        .scheme("http")
+        .scheme(if is_secure { "https" } else { "http" })
         .authority(host)
         .path_and_query(path)
         .build()
@@ -184,7 +188,7 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     }
 
     let path = if path.is_empty() { "/" } else { path };
-    let has_duplicate = current.is_none_or(|collection| !collection.disable_duplicate);
+    let has_duplicate = current.is_none_or(|collection| collection.disable_duplicate != Some(true));
     let custom = own.map_or(Some(&config.endpoints), Toggle::get);
     let custom = custom.into_iter().flatten();
     let builtin = builtin
@@ -296,9 +300,7 @@ async fn error_response(
     error: Error,
 ) -> Response {
     let config = &req.cms.config;
-    if error.status == StatusCode::INTERNAL_SERVER_ERROR {
-        eprintln!("{} {} failed with {error}", req.method, req.uri.path());
-    }
+    log_error(req, &error);
     let mut status = error.status;
     let mut body = if config.debug || error.is_public {
         format_error(&error)
@@ -325,7 +327,7 @@ async fn error_response(
             }
             Ok(None) => {}
             Err(error) => {
-                eprintln!("An afterError hook failed with {error}");
+                error!("an afterError hook failed: {error}");
                 break;
             }
         }

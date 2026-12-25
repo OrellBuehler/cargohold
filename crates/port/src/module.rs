@@ -1,0 +1,300 @@
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use crate::{
+    emit::ModuleId,
+    rust::{Before, is_keyword, names},
+};
+
+const BUILDERS: &[&str] = &[
+    "array",
+    "blocks",
+    "checkbox",
+    "code",
+    "collapsible",
+    "date",
+    "email",
+    "field",
+    "group",
+    "join",
+    "json",
+    "number",
+    "point",
+    "radio",
+    "relationship",
+    "rich_text",
+    "row",
+    "select",
+    "slug",
+    "tab",
+    "tabs",
+    "text",
+    "textarea",
+    "ui",
+    "unlabeled_collapsible",
+    "unnamed_group",
+    "unnamed_tab",
+    "upload",
+];
+
+const PRELUDE: &[&str] = &[
+    "Box", "Default", "Err", "From", "Into", "None", "Ok", "Option", "Self", "Some", "String",
+    "Vec",
+];
+
+const TAKEN: &[&str] = &["cargohold", "core", "env", "http", "languages", "std"];
+
+pub struct Definition {
+    pub name: String,
+    pub at: u32,
+    pub notes: Vec<String>,
+    pub original: Option<String>,
+    pub signature: String,
+    pub body: String,
+    pub is_async: bool,
+    pub is_public: bool,
+}
+
+pub struct Module {
+    pub path: Vec<String>,
+    pub definitions: Vec<Definition>,
+    names: HashSet<String>,
+}
+
+impl Module {
+    pub fn new(path: Vec<String>) -> Self {
+        Self {
+            path,
+            definitions: Vec::new(),
+            names: HashSet::new(),
+        }
+    }
+
+    pub fn reserve(&mut self, name: &str) {
+        self.names.insert(name.into());
+    }
+
+    pub fn name(&mut self, candidates: &[String]) -> String {
+        let is_free = |name: &str| {
+            !self.names.contains(name) && !BUILDERS.contains(&name) && !is_keyword(name)
+        };
+        let found = candidates.iter().find(|name| is_free(name)).cloned();
+        let name = found.unwrap_or_else(|| {
+            let base = candidates.last().map_or("item", String::as_str);
+            (2..)
+                .map(|number| format!("{base}_{number}"))
+                .find(|name| is_free(name))
+                .unwrap_or_default()
+        });
+        self.names.insert(name.clone());
+        name
+    }
+
+    pub fn add(&mut self, definition: Definition) {
+        self.definitions.push(definition);
+    }
+
+    pub fn render(&self, id: ModuleId, modules: &[Module], base: &str) -> String {
+        let children: BTreeSet<&str> = modules
+            .iter()
+            .filter(|module| {
+                module
+                    .path
+                    .split_last()
+                    .is_some_and(|(_, up)| up == self.path)
+            })
+            .filter_map(|module| module.path.last())
+            .map(String::as_str)
+            .collect();
+        let mut definitions: Vec<&Definition> = self.definitions.iter().collect();
+        definitions.sort_by_key(|definition| definition.at);
+        let mut aliases: BTreeMap<ModuleId, String> = BTreeMap::new();
+        let mut uses = BTreeSet::new();
+        for target in definitions
+            .iter()
+            .flat_map(|definition| references(&definition.body))
+        {
+            if target == id || aliases.contains_key(&target) {
+                continue;
+            }
+            let path = &modules[target].path;
+            let own = path.last().map(String::as_str).unwrap_or_default();
+            if path.split_last().is_some_and(|(_, up)| up == self.path) {
+                aliases.insert(target, own.into());
+                continue;
+            }
+            let is_taken = |name: &str| {
+                children.contains(name)
+                    || TAKEN.contains(&name)
+                    || aliases.values().any(|alias| alias == name)
+            };
+            let alias = (1..=path.len())
+                .map(|length| path[path.len() - length..].join("_"))
+                .find(|name| !is_taken(name))
+                .unwrap_or_else(|| format!("module_{target}"));
+            let full = format!("{base}::{}", path.join("::"));
+            uses.insert(match alias == own {
+                true => format!("use {full};\n"),
+                false => format!("use {full} as {alias};\n"),
+            });
+            aliases.insert(target, alias);
+        }
+        let code: Vec<String> = definitions
+            .iter()
+            .map(|definition| definition.render(id, &aliases))
+            .collect();
+        let code = code.join("\n");
+        let own: HashSet<&str> = definitions
+            .iter()
+            .map(|definition| definition.name.as_str())
+            .collect();
+        let mut text = String::new();
+        for child in &children {
+            text.push_str(&format!("pub mod {child};\n"));
+        }
+        text.push('\n');
+        text.push_str(&imports(&code, &own));
+        for line in uses {
+            text.push_str(&line);
+        }
+        text.push('\n');
+        text.push_str(&code);
+        text
+    }
+}
+
+pub fn imports(code: &str, own: &HashSet<&str>) -> String {
+    let mut library = BTreeSet::new();
+    let mut http = BTreeSet::new();
+    let mut uses_env = false;
+    for token in names(code) {
+        if token.before != Before::Other {
+            continue;
+        }
+        let name = token.text;
+        match token.after {
+            Some('!') if matches!(name, "json" | "document") => {
+                library.insert(name);
+            }
+            Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {
+                library.insert(name);
+            }
+            Some(':') if name == "env" => uses_env = true,
+            Some(':') if name == "languages" => {
+                library.insert(name);
+            }
+            _ if name == "HeaderMap" => {
+                http.insert(name);
+            }
+            _ if name.starts_with(|first: char| first.is_ascii_uppercase())
+                && !PRELUDE.contains(&name) =>
+            {
+                library.insert(name);
+            }
+            _ => {}
+        }
+    }
+    let mut text = String::new();
+    if uses_env {
+        text.push_str("use std::env;\n\n");
+    }
+    for (package, names) in [("cargohold", library), ("http", http)] {
+        let names: Vec<&str> = names.into_iter().collect();
+        match names.as_slice() {
+            [] => {}
+            [name] => text.push_str(&format!("use {package}::{name};\n")),
+            _ => text.push_str(&format!("use {package}::{{{}}};\n", names.join(", "))),
+        }
+    }
+    text
+}
+
+pub fn references(text: &str) -> impl Iterator<Item = ModuleId> {
+    text.split('\u{e000}')
+        .skip(1)
+        .filter_map(|part| part.split_once('\u{e001}')?.0.parse().ok())
+}
+
+pub fn publish(modules: &mut [Module]) {
+    let mut used: HashSet<(ModuleId, String)> = HashSet::new();
+    for (id, module) in modules.iter().enumerate() {
+        for definition in &module.definitions {
+            for part in definition.body.split('\u{e000}').skip(1) {
+                let Some((target, rest)) = part.split_once('\u{e001}') else {
+                    continue;
+                };
+                let end = rest
+                    .find(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_')
+                    .unwrap_or(rest.len());
+                if let Ok(target) = target.parse::<ModuleId>()
+                    && target != id
+                {
+                    used.insert((target, rest[..end].into()));
+                }
+            }
+        }
+    }
+    for (id, module) in modules.iter_mut().enumerate() {
+        for definition in &mut module.definitions {
+            definition.is_public |= used.contains(&(id, definition.name.clone()));
+        }
+    }
+}
+
+impl Definition {
+    fn render(&self, own: ModuleId, aliases: &BTreeMap<ModuleId, String>) -> String {
+        let mut text = String::new();
+        for note in &self.notes {
+            text.push_str(&format!("// Not ported yet: {note}\n"));
+        }
+        if let Some(original) = &self.original {
+            text.push_str("//\n");
+            for line in dedent(original) {
+                text.push_str(format!("// {line}").trim_end());
+                text.push('\n');
+            }
+        }
+        let body = resolve(&self.body, own, aliases);
+        text.push_str(&format!(
+            "{}{}fn {}{} {{\n{body}\n}}\n",
+            if self.is_public { "pub " } else { "" },
+            if self.is_async { "async " } else { "" },
+            self.name,
+            self.signature,
+        ));
+        text
+    }
+}
+
+fn resolve(body: &str, own: ModuleId, aliases: &BTreeMap<ModuleId, String>) -> String {
+    let mut parts = body.split('\u{e000}');
+    let mut text = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let (target, rest) = part.split_once('\u{e001}').unwrap_or(("", part));
+        let target = target.parse().unwrap_or(own);
+        if target != own
+            && let Some(alias) = aliases.get(&target)
+        {
+            text.push_str(alias);
+            text.push_str("::");
+        }
+        text.push_str(rest);
+    }
+    text
+}
+
+fn dedent(text: &str) -> Vec<String> {
+    let indent = text
+        .lines()
+        .skip(1)
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.len() - line.trim_start().len())
+        .min()
+        .unwrap_or(0);
+    text.lines()
+        .enumerate()
+        .map(|(number, line)| match number {
+            0 => line.to_string(),
+            _ => line.get(indent..).unwrap_or_default().to_string(),
+        })
+        .collect()
+}

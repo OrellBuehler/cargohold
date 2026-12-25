@@ -1,0 +1,345 @@
+use std::{borrow::Cow, sync::Arc};
+
+use cargohold_contracts::{
+    Api, Document, DocumentRef, FieldOperation, HookOperation, Id, Locale, Operation, PathSegment,
+    User, Value, js_number, js_number_to_string,
+};
+use serde::Serialize;
+
+#[derive(Clone, Debug)]
+pub enum View<'a> {
+    Undefined,
+    Null,
+    Bool(bool),
+    Number(f64),
+    Text(Cow<'a, str>),
+    Array(&'a Vec<Value>),
+    Object(&'a Document),
+}
+
+pub trait Js {
+    fn view(&self) -> View<'_>;
+
+    fn is_truthy(&self) -> bool {
+        match self.view() {
+            View::Undefined | View::Null => false,
+            View::Bool(value) => value,
+            View::Number(number) => number != 0.0 && !number.is_nan(),
+            View::Text(text) => !text.is_empty(),
+            View::Array(_) | View::Object(_) => true,
+        }
+    }
+
+    fn is(&self, other: impl Js) -> bool {
+        match (self.view(), other.view()) {
+            (View::Undefined, View::Undefined) | (View::Null, View::Null) => true,
+            (View::Bool(one), View::Bool(two)) => one == two,
+            (View::Number(one), View::Number(two)) => one == two,
+            (View::Text(one), View::Text(two)) => one == two,
+            (View::Array(one), View::Array(two)) => std::ptr::eq(one, two),
+            (View::Object(one), View::Object(two)) => std::ptr::eq(one, two),
+            _ => false,
+        }
+    }
+
+    fn is_undefined(&self) -> bool {
+        matches!(self.view(), View::Undefined)
+    }
+
+    fn is_null(&self) -> bool {
+        matches!(self.view(), View::Null)
+    }
+
+    fn is_nullish(&self) -> bool {
+        matches!(self.view(), View::Undefined | View::Null)
+    }
+
+    fn is_array(&self) -> bool {
+        matches!(self.view(), View::Array(_))
+    }
+
+    fn type_of(&self) -> &'static str {
+        match self.view() {
+            View::Undefined => "undefined",
+            View::Bool(_) => "boolean",
+            View::Number(_) => "number",
+            View::Text(_) => "string",
+            View::Null | View::Array(_) | View::Object(_) => "object",
+        }
+    }
+
+    fn to_text(&self) -> String {
+        match self.view() {
+            View::Undefined => "undefined".into(),
+            View::Null => "null".into(),
+            View::Bool(value) => value.to_string(),
+            View::Number(number) => js_number_to_string(number),
+            View::Text(text) => text.into_owned(),
+            View::Array(items) => {
+                let items: Vec<String> = items
+                    .iter()
+                    .map(|item| match item {
+                        Value::Null => String::new(),
+                        item => item.to_text(),
+                    })
+                    .collect();
+                items.join(",")
+            }
+            View::Object(_) => "[object Object]".into(),
+        }
+    }
+
+    fn to_number(&self) -> f64 {
+        match self.view() {
+            View::Undefined | View::Object(_) => f64::NAN,
+            View::Null => 0.0,
+            View::Bool(value) => f64::from(u8::from(value)),
+            View::Number(number) => number,
+            View::Text(text) => parse_number(&text),
+            View::Array(_) => parse_number(&self.to_text()),
+        }
+    }
+
+    fn to_json(&self) -> Option<Value> {
+        Some(match self.view() {
+            View::Undefined => return None,
+            View::Null => Value::Null,
+            View::Bool(value) => value.into(),
+            View::Number(number) => js_number(number),
+            View::Text(text) => text.into_owned().into(),
+            View::Array(items) => items.clone().into(),
+            View::Object(document) => document.clone().into(),
+        })
+    }
+
+    fn length(&self) -> Option<usize> {
+        match self.view() {
+            View::Text(text) => Some(text.encode_utf16().count()),
+            View::Array(items) => Some(items.len()),
+            View::Object(document) => document.get("length")?.as_u64()?.try_into().ok(),
+            _ => None,
+        }
+    }
+
+    fn includes(&self, item: impl Js) -> bool {
+        match (self.view(), item.view()) {
+            (View::Text(text), item) => text.contains(item.to_text().as_str()),
+            (View::Array(items), item) => items.iter().any(|own| own.is(&item)),
+            _ => false,
+        }
+    }
+
+    fn starts_with(&self, start: impl Js) -> bool {
+        matches!(self.view(), View::Text(text) if text.starts_with(&start.to_text()))
+    }
+
+    fn ends_with(&self, end: impl Js) -> bool {
+        matches!(self.view(), View::Text(text) if text.ends_with(&end.to_text()))
+    }
+
+    fn upper_case(&self) -> Option<String> {
+        self.text().map(|text| text.to_uppercase())
+    }
+
+    fn lower_case(&self) -> Option<String> {
+        self.text().map(|text| text.to_lowercase())
+    }
+
+    fn trimmed(&self) -> Option<String> {
+        self.text().map(|text| text.trim_matches(is_space).into())
+    }
+
+    fn string(&self) -> Option<String> {
+        self.text().map(Cow::into_owned)
+    }
+
+    fn truthy_or(&self, other: impl Js) -> Option<Value> {
+        match self.is_truthy() {
+            true => self.to_json(),
+            false => other.to_json(),
+        }
+    }
+
+    fn truthy_and(&self, other: impl Js) -> Option<Value> {
+        match self.is_truthy() {
+            true => other.to_json(),
+            false => self.to_json(),
+        }
+    }
+
+    fn defined_or(&self, other: impl Js) -> Option<Value> {
+        match self.is_nullish() {
+            true => other.to_json(),
+            false => self.to_json(),
+        }
+    }
+
+    fn text(&self) -> Option<Cow<'_, str>> {
+        match self.view() {
+            View::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    fn items(&self) -> &[Value] {
+        match self.view() {
+            View::Array(items) => items,
+            _ => &[],
+        }
+    }
+}
+
+fn is_space(letter: char) -> bool {
+    letter.is_whitespace() && letter != '\u{85}' || letter == '\u{feff}'
+}
+
+fn parse_number(text: &str) -> f64 {
+    let text = text.trim_matches(is_space);
+    let radix = |digits: &str, radix| {
+        digits.chars().try_fold(0.0, |total, digit| {
+            let digit = digit.to_digit(radix)?;
+            Some(total * f64::from(radix) + f64::from(digit))
+        })
+    };
+    let prefix = text.get(..2).unwrap_or_default().to_ascii_lowercase();
+    match (prefix.as_str(), text) {
+        (_, "") => 0.0,
+        ("0x", _) if text.len() > 2 => radix(&text[2..], 16).unwrap_or(f64::NAN),
+        ("0o", _) if text.len() > 2 => radix(&text[2..], 8).unwrap_or(f64::NAN),
+        ("0b", _) if text.len() > 2 => radix(&text[2..], 2).unwrap_or(f64::NAN),
+        (_, "Infinity" | "+Infinity") => f64::INFINITY,
+        (_, "-Infinity") => f64::NEG_INFINITY,
+        _ if text.contains(|letter: char| {
+            letter.is_ascii_alphabetic() && letter != 'e' && letter != 'E'
+        }) =>
+        {
+            f64::NAN
+        }
+        _ => text.parse().unwrap_or(f64::NAN),
+    }
+}
+
+impl Js for View<'_> {
+    fn view(&self) -> View<'_> {
+        match self {
+            Self::Text(text) => View::Text(Cow::Borrowed(text)),
+            other => other.clone(),
+        }
+    }
+}
+
+impl Js for Value {
+    fn view(&self) -> View<'_> {
+        match self {
+            Self::Null => View::Null,
+            Self::Bool(value) => View::Bool(*value),
+            Self::Number(number) => View::Number(number.as_f64().unwrap_or(f64::NAN)),
+            Self::String(text) => View::Text(text.into()),
+            Self::Array(items) => View::Array(items),
+            Self::Object(document) => View::Object(document),
+        }
+    }
+}
+
+impl Js for str {
+    fn view(&self) -> View<'_> {
+        View::Text(self.into())
+    }
+}
+
+impl Js for String {
+    fn view(&self) -> View<'_> {
+        View::Text(self.into())
+    }
+}
+
+impl Js for bool {
+    fn view(&self) -> View<'_> {
+        View::Bool(*self)
+    }
+}
+
+impl Js for Id {
+    fn view(&self) -> View<'_> {
+        match self {
+            Self::Number(number) => View::Number(*number as f64),
+            Self::Text(text) => View::Text(text.into()),
+        }
+    }
+}
+
+impl Js for PathSegment {
+    fn view(&self) -> View<'_> {
+        match self {
+            Self::Index(index) => View::Number(*index as f64),
+            Self::Key(key) => View::Text(key.into()),
+        }
+    }
+}
+
+impl Js for Locale {
+    fn view(&self) -> View<'_> {
+        View::Text(self.as_str().into())
+    }
+}
+
+impl<T: Js> Js for Option<T> {
+    fn view(&self) -> View<'_> {
+        self.as_ref().map_or(View::Undefined, Js::view)
+    }
+}
+
+impl<T: Js + ?Sized> Js for &T {
+    fn view(&self) -> View<'_> {
+        T::view(self)
+    }
+}
+
+impl<T: Js + ?Sized> Js for Arc<T> {
+    fn view(&self) -> View<'_> {
+        T::view(self)
+    }
+}
+
+macro_rules! numbers {
+    ($($number:ty)+) => {
+        $(impl Js for $number {
+            fn view(&self) -> View<'_> {
+                View::Number(*self as f64)
+            }
+        })+
+    };
+}
+
+numbers!(f64 i32 i64 u32 u64 usize);
+
+macro_rules! objects {
+    ($($object:ty)+) => {
+        $(impl Js for $object {
+            fn view(&self) -> View<'_> {
+                View::Object(self)
+            }
+        })+
+    };
+}
+
+objects!(Document DocumentRef User);
+
+fn name(variant: &impl Serialize) -> View<'static> {
+    match serde_json::to_value(variant) {
+        Ok(Value::String(name)) => View::Text(name.into()),
+        _ => View::Undefined,
+    }
+}
+
+macro_rules! names {
+    ($($variants:ty)+) => {
+        $(impl Js for $variants {
+            fn view(&self) -> View<'_> {
+                name(self)
+            }
+        })+
+    };
+}
+
+names!(Api FieldOperation HookOperation Operation);

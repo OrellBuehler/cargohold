@@ -163,6 +163,7 @@ dependencies = [
  "cargohold-db-postgres",
  "cargohold-hooks",
  "cargohold-http",
+ "cargohold-js",
  "cargohold-local-api",
  "cargohold-ops-read",
  "cargohold-ops-write",
@@ -236,8 +237,10 @@ dependencies = [
  "async-trait",
  "cargohold-contracts",
  "cargohold-sql",
+ "serde_json",
  "tokio",
  "tokio-postgres",
+ "tracing",
 ]
 
 [[package]]
@@ -308,6 +311,16 @@ name = "cargohold-images"
 version = "0.0.0"
 
 [[package]]
+name = "cargohold-js"
+version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cargohold-local-api"
 version = "0.0.0"
 dependencies = [
@@ -315,6 +328,10 @@ dependencies = [
  "cargohold-contracts",
  "http",
 ]
+
+[[package]]
+name = "cargohold-migrate"
+version = "0.0.0"
 
 [[package]]
 name = "cargohold-ops-read"
@@ -358,7 +375,10 @@ version = "0.0.0"
 name = "cargohold-port"
 version = "0.0.0"
 dependencies = [
+ "indexmap",
  "oxc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -385,16 +405,37 @@ version = "0.0.0"
 name = "cargohold-sql"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-query",
+ "getrandom 0.4.4",
+ "http",
  "indexmap",
  "serde_json",
+]
+
+[[package]]
+name = "cargohold-storage-check"
+version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "cargohold-db-postgres",
+ "cargohold-sql",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing-subscriber",
 ]
 
 [[package]]
 name = "cargohold-testapps"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "cargohold",
+ "cargohold-fields",
+ "cargohold-versions",
  "http",
  "serde",
  "serde_json",
@@ -415,6 +456,7 @@ version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-fields",
+ "cargohold-hooks",
  "cargohold-query",
  "http",
 ]

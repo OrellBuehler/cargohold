@@ -19,7 +19,9 @@ cargohold-db-postgres = { path = "crates/db-postgres" }
 cargohold-fields = { path = "crates/fields" }
 cargohold-hooks = { path = "crates/hooks" }
 cargohold-http = { path = "crates/http" }
+cargohold-js = { path = "crates/js" }
 cargohold-local-api = { path = "crates/local-api" }
+cargohold-migrate = { path = "crates/migrate" }
 cargohold-ops-read = { path = "crates/ops-read" }
 cargohold-ops-write = { path = "crates/ops-write" }
 cargohold-query = { path = "crates/query" }

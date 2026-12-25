@@ -14,5 +14,6 @@ workspace = true
 [dependencies]
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
+cargohold-hooks.workspace = true
 cargohold-query.workspace = true
 http.workspace = true
