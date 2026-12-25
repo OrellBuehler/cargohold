@@ -1,8 +1,9 @@
 mod common;
 
 use cargohold::{
-    Cms, Collection, CollectionVersions, Create, Document, Drafts, LocalApi, Toggle, Update,
-    UpdateById, db, db::DbContext, document, field, text,
+    Cms, Collection, CollectionVersions, Config, Create, Document, Drafts, LocalApi, Locale,
+    Localization, Memory, Toggle, Update, UpdateById, Value, db, db::DbContext, document, field,
+    json, select, start, text,
 };
 use common::{cms, create, run};
 
@@ -146,4 +147,69 @@ fn collections_without_versions_ignore_drafts() {
         assert_eq!(stored(&cms).await["title"], "b");
         assert!(versions(&cms).await.is_empty());
     });
+}
+
+#[test]
+fn each_language_has_its_own_status() {
+    run(async {
+        let status = select("_status", ["draft", "published"]).localized();
+        let versions = CollectionVersions::new().drafts(Drafts::new().localize_status(true));
+        let posts = Collection::new("posts")
+            .field(text("title").localized())
+            .field(text("code"))
+            .field(status)
+            .versions(versions);
+        let locales = ["en", "de"].map(Into::into).to_vec();
+        let config = Config::new("secret", Memory)
+            .localization(Localization::new(locales, "en"))
+            .collection(posts);
+        let cms = start(config).await.unwrap();
+        let newest = async || versions_status(&cms).await;
+        let german = |data: Document| {
+            let update = UpdateById::new("posts", 1, data).override_access(true);
+            update.locale(Locale::Code("de".into()))
+        };
+
+        let data = document! { "title": "one", "_status": "published" };
+        create(&cms, "posts", data).await;
+        assert_eq!(newest().await, json!({ "en": "published" }));
+
+        let draft = german(document! { "title": "eins" }).draft(true);
+        cms.update_by_id(draft).await.unwrap();
+        assert_eq!(newest().await, json!({ "en": "published", "de": "draft" }));
+        assert_eq!(stored(&cms).await["title"], json!({ "en": "one" }));
+
+        let publish = german(document! { "_status": "published" });
+        cms.update_by_id(publish).await.unwrap();
+        let doc = stored(&cms).await;
+        assert_eq!(doc["title"], json!({ "en": "one", "de": "eins" }));
+        assert_eq!(
+            doc["_status"],
+            json!({ "en": "published", "de": "published" })
+        );
+
+        let shared = german(document! { "code": "x" }).draft(true);
+        cms.update_by_id(shared).await.unwrap();
+        assert_eq!(newest().await, json!({ "en": "draft", "de": "draft" }));
+        assert_eq!(
+            stored(&cms).await.get("code").cloned().unwrap_or_default(),
+            Value::Null
+        );
+
+        let publish = german(document! {}).publish_all_locales(true);
+        cms.update_by_id(publish).await.unwrap();
+        let all = json!({ "en": "published", "de": "published" });
+        assert_eq!(stored(&cms).await["_status"], all);
+        assert_eq!(newest().await, all);
+
+        let unpublish = german(document! {}).unpublish_all_locales(true);
+        cms.update_by_id(unpublish).await.unwrap();
+        let none = json!({ "en": "draft", "de": "draft" });
+        assert_eq!(stored(&cms).await["_status"], none);
+        assert_eq!(newest().await, none);
+    });
+}
+
+async fn versions_status(cms: &Cms) -> Value {
+    versions(cms).await.last().unwrap()["version"]["_status"].clone()
 }

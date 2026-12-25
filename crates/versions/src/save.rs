@@ -87,7 +87,7 @@ pub async fn save_version(
         ..CreateVersion::new(collection.slug.as_str(), id.clone(), doc_with_locales)
     };
     let version = req.cms.db.create_version(&db_context(req), create).await?;
-    delete_oldest(req, collection, &id).await?;
+    delete_oldest(req, collection, &id, version.id()).await?;
     saved_doc(version, id)
 }
 
@@ -112,23 +112,34 @@ async fn nth_newest(
         .limit(1)
         .page(page)
         .pagination(false)
-        .sort("-updatedAt");
+        .sort(["-updatedAt", "-id"]);
     let found = req.cms.db.find_versions(&db_context(req), find).await?;
     Ok(found.docs.into_iter().next())
 }
 
-async fn delete_oldest(req: &Req, collection: &SanitizedCollection, id: &Id) -> Result<()> {
+async fn delete_oldest(
+    req: &Req,
+    collection: &SanitizedCollection,
+    id: &Id,
+    saved: Option<Id>,
+) -> Result<()> {
     let max = match collection.versions.get() {
         Some(versions) if versions.max_per_doc > 0 => versions.max_per_doc,
         _ => return Ok(()),
     };
-    let oldest = nth_newest(req, collection, id, max + 1).await?;
-    let Some(updated_at) = oldest.as_ref().and_then(|version| version.get("updatedAt")) else {
+    let Some(oldest) = nth_newest(req, collection, id, max + 1).await? else {
         return Ok(());
     };
-    let filter = field("parent")
-        .equals(id.clone())
-        .and(field("updatedAt").less_than_equal(updated_at.clone()));
+    let (Some(updated_at), Some(oldest_id)) = (oldest.get("updatedAt"), oldest.id()) else {
+        return Ok(());
+    };
+    let is_old = field("updatedAt")
+        .less_than(updated_at.clone())
+        .or(field("id").equals(oldest_id));
+    let mut filter = field("parent").equals(id.clone()).and(is_old);
+    if let Some(saved) = saved {
+        filter = filter.and(field("id").not_equals(saved));
+    }
     let delete = DeleteVersions::new(collection.slug.as_str()).filter(filter);
     req.cms.db.delete_versions(&db_context(req), delete).await
 }

@@ -2,8 +2,10 @@ mod change;
 mod cleanup;
 mod create;
 mod delete;
+mod duplicate;
 mod locks;
 mod read;
+mod reorder;
 mod rows;
 mod update;
 
@@ -11,11 +13,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Access, AccessArgs, BulkResult, Create, Delete, DeleteById, Document, Error, Function, Id, Req,
-    Result, SanitizedCollection, Update, UpdateById, Where, WriteOperations, db::DbContext,
-    execute_access,
+    Access, AccessArgs, BulkResult, Create, Delete, DeleteById, Document, Duplicate, Error,
+    Function, Id, Req, Result, SanitizedCollection, Update, UpdateById, Where, WriteOperations,
+    db::DbContext, execute_access,
 };
 use cargohold_query::{QueryCheck, resolve_virtual_fields};
+
+pub use reorder::reorder_endpoint;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Writes;
@@ -28,6 +32,23 @@ impl WriteOperations for Writes {
             create::create(req, collection, args)
         })
         .await
+    }
+
+    async fn duplicate(&self, req: Req, args: Duplicate) -> Result<Document> {
+        let args = Create {
+            autosave: args.autosave,
+            depth: args.depth,
+            disable_transaction: args.disable_transaction,
+            draft: args.draft,
+            duplicate_from_id: Some(args.id),
+            override_access: args.override_access,
+            populate: args.populate,
+            select: args.select,
+            selected_locales: args.selected_locales,
+            show_hidden_fields: args.show_hidden_fields,
+            ..Create::new(args.collection, args.data)
+        };
+        self.create(req, args).await
     }
 
     async fn update(&self, req: Req, args: Update) -> Result<BulkResult> {
@@ -97,12 +118,9 @@ async fn check_filter(
         .await
 }
 
-fn reject_missing(collection: &SanitizedCollection, options: &[(bool, &str)]) -> Result<()> {
-    let upload = (collection.upload.is_enabled(), "writing uploads");
-    for (is_used, what) in options.iter().copied().chain([upload]) {
-        if is_used {
-            return Err(Error::not_implemented(what));
-        }
+fn reject_uploads(collection: &SanitizedCollection) -> Result<()> {
+    if collection.upload.is_enabled() {
+        return Err(Error::not_implemented("writing uploads"));
     }
     Ok(())
 }

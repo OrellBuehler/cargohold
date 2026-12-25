@@ -1,9 +1,17 @@
+mod authorship;
 mod date;
 pub mod js;
 mod json_schema;
+mod locales;
+mod order;
+mod slug;
 mod validate;
 
+pub use authorship::{created_by, updated_by};
 pub use date::parse_date;
+pub use locales::{MergeLocales, find_block, has_shared_change, select_locales};
+pub use order::{OrderFields, join_scope, keys_between, order_field, set_order};
+pub use slug::{clear_duplicated_slug, fill_empty_slugs, generate_slug, slugify};
 pub use validate::{
     invalid_blocks, validate, validate_default, validate_password, validate_username,
 };
