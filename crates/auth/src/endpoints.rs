@@ -1,9 +1,9 @@
 use cargohold_contracts::{
-    Auth, Document, DocumentExt, Endpoint, Error, ForgotPassword, HasFirstUser, Id, IdType, Login,
+    Auth, Document, DocumentExt, Endpoint, ForgotPassword, HasFirstUser, Id, IdType, Login,
     LoginResult, Logout, Me, Permission, Refresh, RegisterFirstUser, Req, ResetPassword, Response,
     Result, SanitizedCollection, Unlock, Value, VerifyEmail, document, json, json_response,
 };
-use cargohold_http::read_data;
+use cargohold_http::{pick, read_data};
 use http::{
     HeaderValue, StatusCode,
     header::{CACHE_CONTROL, SET_COOKIE},
@@ -151,18 +151,11 @@ async fn logout(req: Req) -> Result<Response> {
 
 async fn me(req: Req) -> Result<Response> {
     let collection = collection_of(&req)?;
-    for name in ["joins", "populate", "select"] {
-        if req.query.contains_key(name) {
-            return Err(Error::not_implemented(&format!(
-                "{name} for the current user"
-            )));
-        }
-    }
+    let names = ["depth", "draft", "joins", "populate", "select"];
+    let target = document! { "collection": collection.slug.as_str() };
     let args = Me {
         current_token: extract_token(&req),
-        depth: number(&req, "depth"),
-        draft: req.query.text("draft") == Some("true"),
-        ..Me::new(collection.slug.as_str())
+        ..pick(&req.query, &names, target)?
     };
     let mut result = req.cms.operations.auth.me(req.clone(), args).await?;
     if auth_of(&collection)?.remove_token_from_responses {

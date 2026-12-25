@@ -45,7 +45,10 @@ Ships Payload's React panel as plain browser files that talk to the Rust API.
 ## Watch out
 
 - Every rendered component arrives as an `Element`, described in [contract 6](../contracts.md#6-panel-data). One function that looks up the component and turns nested elements into React covers all answers.
-- This area can start during the core stage. Until the server side is ready, a real Payload app with two extra JSON endpoints can stand in for it. A trial of this worked for login and for editing a document with rich text.
+- Until the server side is ready, real Payload stands in for it. `packages/panel/reference` starts a config of Payload's `test` folder and answers in the form of contract 6, and `packages/panel/e2e.ts` runs Payload's browser tests against that.
+- The server sends data, and the browser runs Payload's own code on it: texts, dates, headings, tables and the comparison of versions. Only what the app defines itself comes as an element.
+- Payload runs its browser tests on MongoDB, and many of them need it. They also need the full Chromium. The headless shell fails tests for focus and file choosers.
+- The published 4.0.0-beta.15 is slightly older than the pinned commit. `packages/panel/excluded.toml` names the tests that need the newer code, and all other tests that are left out.
 - `@payloadcms/ui` needs React 19.3.1 or later. Bun installs older versions without an error.
 - The build must replace `process.env`, and the views need `EntityVisibilityProvider` and `ActionsProvider` around them.
 - Reuse Payload's published packages. Copy a component only when it has to change, and keep the licence notice.

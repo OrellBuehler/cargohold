@@ -13,8 +13,7 @@ Signs users in with their existing passwords and decides what they may do.
 ## State
 
 - **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, the current user, reading the user from a token, a cookie, an API key or an own strategy, forgot and reset password, unlock, verify by email, showing an API key, moving API keys to a new secret, base access, permissions, and encryption that reads Payload's values in both directions.
-- **Missing:** `select`, `populate` and `joins` for the current user. They answer 501.
-- **Not checked yet:** Payload's suites, because their test apps are not ported.
+- **Not finished:** running Payload's suites. They wait for versions, preferences, GraphQL and the duplicate rules of other areas. `mixed` shows that tokens and sessions of Payload work in Cargohold and the other way round.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
 
 What other areas call:
@@ -35,6 +34,33 @@ What differs from Payload:
 - Only tokens signed with HS256 are accepted, the only kind that Payload creates.
 - A login, logout or refresh writes only the sessions of the user, and a password reset only the fields it changes. Payload writes the whole user back, which can undo a change made at the same time.
 - Forgot password with only a username, in a collection without usernames, answers "Missing email." Payload drops the filter and mails any one user.
+
+### Tests that cannot pass as they are
+
+They replace a hook, the clock, the email or the database in JavaScript while they run, or never reach the server. These Rust tests in `crates/auth` check the same in their place.
+
+| Payload's test | Rust test |
+| --- | --- |
+| `auth`, should not lose data if login throws | `a_failing_hook_ends_the_new_session` |
+| `auth`, should preserve a password changed during login | `a_password_changed_during_login_stays` |
+| `auth`, should serialize concurrent reset email requests, minimum request interval | `simultaneous_requests_send_one_email`, `forgotten_passwords_are_reset_by_email` |
+| `auth`, should release the request interval after an email error | `a_failed_email_can_be_repeated_at_once` |
+| `auth` and `access-control`, reset password with an expired token | `expired_reset_tokens_are_refused` |
+| `auth`, the two refresh token tests that move the clock | `a_refresh_token_outlives_the_token`, `a_used_refresh_token_ends_the_session` |
+| `auth`, should return a user with read access from the refresh operation | `a_refresh_returns_only_readable_fields` |
+| `auth`, should run afterRead hooks and populate req.user at the configured auth depth | `the_user_of_a_request_is_read_like_a_document` |
+| `auth`, trusted iframe with the method `HEAD` or none | `cookies_need_a_trusted_origin`. A request in Rust always has a method. |
+| `auth`, should restrict API key management to accepted admin users by default | `only_admins_change_keys` |
+| `auth`, the four about the encryption envelope, and `reencrypt` | `values_encrypted_by_payload_are_read`, `changed_values_are_rejected`, `secrets_can_be_changed`, `keys_move_to_a_new_secret` |
+| `auth`, email format validation | The write path, `crates/fields/tests/validate.rs` |
+| `auth`, fields saved to JWT | `claims_follow_save_to_jwt` |
+| `auth`, framework server login result | None. There is no login function for a framework server in Rust. |
+| `auth`, should handle constrained dotted data | None. It checks the prototypes of JavaScript objects. |
+| `auth-api-key`, should not backfill recognizable characters from short API keys | `updates_keep_or_remove_the_key` |
+| `access-control`, the four that count database queries | `equal_queries_run_once` |
+| `access-control`, `beforeDelete` hooks within delete access | The write path, `crates/ops-write/tests/delete.rs` |
+| `access-control`, the five for `findVersionByID` | Versions and globals |
+| `base-access`, base admin access in access results | `base_access_closes_the_panel` |
 
 ## Work, in this order
 
