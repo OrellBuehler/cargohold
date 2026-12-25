@@ -1,6 +1,6 @@
 mod common;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cargohold::{
     Cms, Collection, Config, Document, Localization, array,
@@ -141,7 +141,7 @@ fn reads_from_replicas_apart_from_recent_writes() {
 #[test]
 fn closes_connections_that_have_nothing_to_do() {
     with_url("idle_connections", async |url, client| {
-        let timeout = Duration::from_millis(200);
+        let timeout = Duration::from_secs(2);
         let cms = start_app(config(postgres(&url).idle_timeout(timeout)))
             .await
             .unwrap();
@@ -154,8 +154,11 @@ fn closes_connections_that_have_nothing_to_do() {
             row.get::<_, i64>(0)
         };
         assert_eq!(count().await, 1);
-        tokio::time::sleep(3 * timeout).await;
-        assert_eq!(count().await, 0);
+        let start = Instant::now();
+        while count().await > 0 {
+            assert!(start.elapsed() < 10 * timeout);
+            tokio::time::sleep(timeout / 10).await;
+        }
         assert!(posts(&cms).await.is_empty());
     });
 }

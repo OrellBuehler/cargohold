@@ -373,6 +373,13 @@ impl<'a, 's> Builder<'a, 's> {
             .iter_mut()
             .find(|(known, _)| known.table == rows.table);
         let selection = match known {
+            Some((known, selected)) if !known.fits_table && rows.fits_table => {
+                *known = rows;
+                if *selected != selection {
+                    *selected = Selection::All;
+                }
+                *selected
+            }
             Some((_, known)) if *known == Selection::All || *known == selection => return,
             Some((_, known)) => {
                 *known = Selection::All;

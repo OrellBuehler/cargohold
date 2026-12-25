@@ -11,14 +11,19 @@ const usage = `bun crates/storage-check/run.ts <command>
 
   schema [config...]   compare the tables Payload and Cargohold build for Payload's test configs,
                        PAYLOAD_DATABASE can name any entry of test/dbAdapters.ts
+  writes [config...]   make the same random writes with Payload's storage and with Cargohold's and
+                       compare every answer and every stored row, PAYLOAD_DATABASE as above
   tests [suite...]     run Payload's suites with Payload working on Cargohold's storage
 
 PAYLOAD_DATABASE     sqlite instead of postgres
+STORAGE_CHECK_SEED   other random writes, STORAGE_CHECK_STEPS sets how many per config (80),
+                     STORAGE_CHECK_BLOCKS_AS_JSON keeps the blocks in one column
 STORAGE_CHECK_TEST   only run the tests whose name matches
 STORAGE_CHECK_LOG    write every call of the storage and its answer to this file
 STORAGE_CHECK_SQL    write every SQL statement to compat/.payload/.storage-check/tests-<n>.log`
 
 const kind = process.env.PAYLOAD_DATABASE ?? 'postgres'
+const database = kind.startsWith('sqlite') ? 'sqlite' : 'postgres'
 const [command, ...names] = process.argv.slice(2)
 const testDir = path.join(payloadDir, 'test')
 const outputDir = path.join(payloadDir, '.storage-check')
@@ -114,6 +119,50 @@ const compareSchemas = async () => {
   process.exit(exitCode)
 }
 
+const compareWrites = async () => {
+  await prepare()
+  const configs = await findConfigs()
+  const jobs = Math.min(3, configs.length)
+  const output = path.join(outputDir, 'writes.jsonl')
+  await rm(output, { force: true })
+  const results = await Promise.all(
+    Array.from({ length: jobs }, async (_, job) => {
+      const [own, other] = await Promise.all(
+        ['own', 'other'].map((name) =>
+          createDatabase(database, `storage_check_${name}_${job}`, outputDir),
+        ),
+      )
+      return vitest(['__storage_check/writes.int.spec.ts'], `writes-${job}`, {
+        ...own,
+        PAYLOAD_FORCE_DRIZZLE_PUSH: 'true',
+        STORAGE_CHECK_CONFIGS: configs.filter((_, index) => index % jobs === job).join(','),
+        STORAGE_CHECK_OTHER_URL: Object.values(other!)[0]!,
+        STORAGE_CHECK_OUTPUT: output,
+        STORAGE_CHECK_PROGRAM: program,
+      })
+    }),
+  )
+  const lines = results.flat()
+  const failed = lines.filter(({ error }) => error)
+  for (const { error, file, id } of failed) {
+    console.log(`differs  ${id?.split(' > ')[1] ?? file}\n${error}\n`)
+  }
+  const reports = (await readFile(output, 'utf8').catch(() => ''))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+  for (const { file, skipped } of reports.filter(({ skipped }) => skipped)) {
+    console.log(`skipped  ${file}: ${skipped}`)
+  }
+  const same = reports.filter(({ writes }) => writes)
+  const sum = (key: string) => same.reduce((total, report) => total + report[key], 0)
+  console.log(
+    `${same.length} of ${lines.filter(({ type }) => type === 'test').length} configs store the same, ` +
+      `${sum('writes')} writes, ${sum('refused')} of them refused by both`,
+  )
+  process.exit(failed.length ? 1 : 0)
+}
+
 const runTests = async () => {
   await prepare()
   const files = (await findFiles()).filter(
@@ -122,15 +171,15 @@ const runTests = async () => {
   const parts = (await split(files, 4)).filter((part) => part.length)
   const lines = await Promise.all(
     parts.map(async (part, index) => {
-      const database = await createDatabase(kind, `storage_check_${index}`, outputDir)
+      const url = await createDatabase(database, `storage_check_${index}`, outputDir)
       return vitest(part, `tests-${index}`, {
-        ...database,
+        ...url,
         PAYLOAD_DROP_DATABASE: 'true',
         STORAGE_CHECK_PROGRAM: program,
       })
     }),
   )
-  const reference = await readReference(kind)
+  const reference = await readReference(database)
   const tests = lines.flat().filter(({ type }) => type === 'test')
   const passed = new Set(tests.filter(({ state }) => state === 'passed').map(({ id }) => id))
   const errors = new Map(lines.flat().map(({ id, error, file }) => [id ?? file, error]))
@@ -157,6 +206,9 @@ switch (command) {
     break
   case 'schema':
     await compareSchemas()
+    break
+  case 'writes':
+    await compareWrites()
     break
   default:
     console.log(usage)

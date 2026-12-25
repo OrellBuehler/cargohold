@@ -174,6 +174,8 @@ export const onStorage = (outer: any, url: string, hasTransactions: boolean) => 
   const isFile = outer.name === 'sqlite'
   return {
     ...outer,
+    fromPayload: (connectionString: string) =>
+      payloadPostgres.postgresAdapter({ ...args, pool: { ...args.pool, connectionString } }),
     init({ payload }: any) {
       const adapter = outer.init({ payload })
       const { connect, destroy } = adapter

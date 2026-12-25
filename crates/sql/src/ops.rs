@@ -87,6 +87,21 @@ impl Store {
         Ok(builder.finish(&at, condition, order))
     }
 
+    fn condition(
+        &self,
+        entity: &Entity,
+        filter: &Where,
+        locale: Option<&str>,
+    ) -> Result<Option<Sql>> {
+        let filter = self.matching(entity, filter, None, locale)?;
+        if !filter.has_joins() {
+            return Ok(filter.condition);
+        }
+        let mut sql = Sql::from("doc.\"id\" in (select doc.\"id\"");
+        sql.append(filter.source()).push(")");
+        Ok(Some(sql))
+    }
+
     fn one_match(&self, entity: &Entity, filter: &Where, locale: Option<&str>) -> Result<Sql> {
         let filter = self.matching(entity, filter, None, locale)?;
         let mut sql = Sql::from("(select doc.\"id\"");
@@ -674,6 +689,9 @@ impl Store {
             let mut guard = Sql::from("(doc.\"processing_until\" is null");
             guard.push(" or doc.\"processing_until\" <= ");
             guard.bind(Some(now_iso())).push(")");
+            if let Some(condition) = self.condition(entity, &filter, None)? {
+                guard.push(" and (").append(condition).push(")");
+            }
             let claimed = self
                 .update_rows(ctx, JOBS, &ids, data.clone(), None, Some(guard))
                 .await?;
@@ -775,13 +793,9 @@ impl Store {
         filter: &Where,
         locale: Option<&str>,
     ) -> Result<()> {
-        let filter = self.matching(entity, filter, None, locale)?;
         let mut sql = Sql::from("delete from ");
         sql.table(&entity.rows.table).push(" as doc");
-        if filter.has_joins() {
-            sql.push(" where doc.\"id\" in (select doc.\"id\"");
-            sql.append(filter.source()).push(")");
-        } else if let Some(condition) = filter.condition {
+        if let Some(condition) = self.condition(entity, filter, locale)? {
             sql.push(" where ").append(condition);
         }
         ctx.connection.run(vec![sql]).await?;
