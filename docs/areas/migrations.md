@@ -12,24 +12,44 @@ Changes the tables of an existing database, with migrations or directly in devel
 
 ## State
 
-`crates/migrate` has step 1:
+Steps 1 to 3 are written in `crates/migrate`:
 
-- `Snapshot::of` writes the wanted tables in drizzle-kit's snapshot format, `Snapshot::from_json` reads the files of an existing app (versions 5 to 7).
-- `changes` compares two snapshots, `sql` writes the statements. Both equal drizzle-kit 0.31.7, except that names and enum values with quotes in them are escaped and types of enum columns are always quoted.
-- Where drizzle-kit asks whether a table, column or type was renamed, the caller answers through `Prompt`. Without one the change is refused.
-- Roles and policies that do not belong to a table are ignored.
-
-Still from the first slice: `crates/db-postgres/src/schema.rs` creates missing tables and does not change existing ones.
+- `Snapshot::of` writes the wanted tables in drizzle-kit's snapshot format, `Snapshot::from_json` reads the files of an existing app (versions 5 to 7). `changes` compares two snapshots, `sql` writes the statements.
+- `create` writes `<time>_<name>.json` (the snapshot), `<time>_<name>.rs` with the functions `up` and `down`, and `mod.rs` with the list of all migrations. The app passes that list on with `.migrations(migrations::all())`.
+- `migrate`, `migrate_down`, `migrate_refresh`, `migrate_reset`, `migrate_fresh` and `migrate_status` take a `Cms`. They keep their rows in `payload_migrations` like Payload, so an existing database knows which of its migrations ran.
+- `push` reads the tables of the database, compares them with the wanted ones and changes them. It runs when an app starts with `Start::Development`.
 
 Checks against drizzle-kit, after `bun compat/run.ts services`:
 
 ```sh
-bun crates/migrate/check/run.ts changes 3000
-bun crates/migrate/check/run.ts configs
-bun crates/migrate/check/run.ts fixture
+bun crates/migrate/check/run.ts changes 3000    # random changes between two snapshots
+bun crates/migrate/check/run.ts configs         # the same from the tables of Payload's test configs
+bun crates/migrate/check/run.ts push 200        # random changes to a real database
+bun crates/migrate/check/run.ts push-configs    # the same from the tables of Payload's test configs, 5 minutes
+bun crates/migrate/check/run.ts fixture         # writes the cases of cargo test -p cargohold-migrate
 ```
 
-The first compares random changes, the second the tables of Payload's own test configs (`crates/storage-check` writes them), the third writes the cases that `cargo test -p cargohold-migrate` runs.
+`crates/storage-check` saves the tables of Payload's test configs.
+
+### Differences from Payload
+
+Where a question is needed and there is no terminal, nothing is changed and the app does not start. That covers lost data and tables, columns or types that may have been renamed.
+
+| Payload | Cargohold |
+| --- | --- |
+| Changes a renamed column with a new type only in name. In a migration the snapshot then no longer fits the database | Changes the type, default and `NOT NULL` as well |
+| Names over 63 bytes, which Postgres cuts off, look changed at every start in development. Columns with such a name are dropped and added again | Compares the names as Postgres stores them |
+| In development, drops views, sequences, policies and row level security without a question | Asks first |
+| In development, tries to drop tables of extensions such as PostGIS, unless the extension is listed | Leaves everything of an extension alone |
+| In development, sets defaults of numbers, JSON, dates and points again at every start | Only when they differ |
+| In development, runs statement by statement, so an error leaves half of them | All or nothing, apart from new values of an enum, which come first |
+| Asks whether to empty a table before it gets a unique constraint | Not asked, because Payload's tables have unique indexes instead |
+| `migrate:refresh` and `migrate:reset` roll back the oldest migration first, which fails with more than one | Newest first |
+| `migrate:refresh` saves no batch, so `migrate:down` finds nothing afterwards | Saves batch 1 |
+| Rolls back until it meets a migration without a file | Looks for all files first |
+| Names in SQL are not escaped | Escaped |
+
+Roles, and policies that do not belong to a table, are ignored.
 
 ## Work, in this order
 

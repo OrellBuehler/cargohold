@@ -6,13 +6,14 @@ use cargohold_contracts::{
     document,
 };
 use cargohold_sql::{ColumnKind, Schema, value_text};
+use indexmap::IndexMap;
 use tracing::debug;
 
 use crate::{
     database,
     diff::{Mode, changes},
     filter::TablesFilter,
-    snapshot::{Column, Snapshot, Table},
+    snapshot::{Column, Snapshot, key},
     statement::{ColumnChange, Name, Statement, literal},
 };
 
@@ -35,8 +36,9 @@ pub async fn push(
     let mut before = database::read(db, ctx, "public").await?;
     before.tables.retain(|_, table| filter.matches(&table.name));
     before.views.retain(|_, view| filter.matches(&view.name));
-    check_row_ids(&before, schema)?;
-    let after = Snapshot::of(schema, &before)?;
+    let mut after = Snapshot::of(schema, &before)?;
+    shorten_names(&mut after);
+    check_row_ids(&before, &after)?;
     let plan = Plan::new(db, ctx, before, after, args.prompt.as_deref()).await?;
     let is_accepted = ask(&plan, args)?;
     if is_accepted {
@@ -79,9 +81,7 @@ impl Plan {
         mut after: Snapshot,
         prompt: Option<&dyn Prompt>,
     ) -> Result<Self> {
-        for table in after.tables.values_mut() {
-            shorten_names(table);
-        }
+        shorten_names(&mut after);
         keep_equal_defaults(db, ctx, &mut before, &after).await?;
         let statements = changes(&before, &after, Mode::Push, prompt)?;
         let mut plan = Self::default();
@@ -111,15 +111,11 @@ async fn run(db: &dyn Database, ctx: &DbContext, sql: &str) -> Result<()> {
     db.execute_script(ctx, ExecuteScript::new(sql)).await
 }
 
-fn check_row_ids(before: &Snapshot, schema: &Schema) -> Result<()> {
-    for table in schema.tables.values() {
-        let has = |name: &str| table.columns.values().any(|column| column.name == name);
-        let is_row = has("_uuid") && has("_order") && has("_parent_id") && has("id");
-        let Some(existing) = before
-            .tables
-            .values()
-            .find(|existing| is_row && existing.name == table.name)
-        else {
+fn check_row_ids(before: &Snapshot, after: &Snapshot) -> Result<()> {
+    for (key, table) in &after.tables {
+        let has = |name: &&str| table.columns.contains_key(*name);
+        let is_row = ["_uuid", "_order", "_parent_id", "id"].iter().all(has);
+        let Some(existing) = before.tables.get(key).filter(|_| is_row) else {
             continue;
         };
         if existing.columns.contains_key("id") && !existing.columns.contains_key("_uuid") {
@@ -134,22 +130,53 @@ fn check_row_ids(before: &Snapshot, schema: &Schema) -> Result<()> {
     Ok(())
 }
 
-fn shorten_names(table: &mut Table) {
-    let short = |name: &str| name[..name.floor_char_boundary(MAX_NAME)].to_string();
-    let keys = std::mem::take(&mut table.foreign_keys).into_values();
-    table.foreign_keys = keys
-        .map(|mut key| {
-            key.name = short(&key.name);
-            (key.name.clone(), key)
-        })
-        .collect();
-    let indexes = std::mem::take(&mut table.indexes).into_values();
-    table.indexes = indexes
-        .map(|mut index| {
-            index.name = short(&index.name);
-            (index.name.clone(), index)
-        })
-        .collect();
+fn shorten(name: &mut String) {
+    name.truncate(name.floor_char_boundary(MAX_NAME));
+}
+
+fn shorten_names(snapshot: &mut Snapshot) {
+    for values in snapshot.enums.values_mut() {
+        shorten(&mut values.name);
+    }
+    for table in snapshot.tables.values_mut() {
+        shorten(&mut table.name);
+        for column in table.columns.values_mut() {
+            shorten(&mut column.name);
+            if column.type_schema.is_some() {
+                shorten(&mut column.kind);
+            }
+        }
+        for index in table.indexes.values_mut() {
+            shorten(&mut index.name);
+            let columns = index.columns.iter_mut();
+            columns
+                .filter(|column| !column.is_expression)
+                .for_each(|column| shorten(&mut column.expression));
+        }
+        for foreign_key in table.foreign_keys.values_mut() {
+            shorten(&mut foreign_key.name);
+            shorten(&mut foreign_key.table_from);
+            shorten(&mut foreign_key.table_to);
+            foreign_key.columns_from.iter_mut().for_each(shorten);
+            foreign_key.columns_to.iter_mut().for_each(shorten);
+        }
+        by_key(&mut table.columns, |column| column.name.clone());
+        by_key(&mut table.indexes, |index| index.name.clone());
+        by_key(&mut table.foreign_keys, |foreign_key| {
+            foreign_key.name.clone()
+        });
+    }
+    by_key(&mut snapshot.enums, |values| {
+        key(&values.schema, &values.name)
+    });
+    by_key(&mut snapshot.tables, |table| {
+        key(&table.schema, &table.name)
+    });
+}
+
+fn by_key<T>(entries: &mut IndexMap<String, T>, key: impl Fn(&T) -> String) {
+    let values = std::mem::take(entries).into_values();
+    *entries = values.map(|value| (key(&value), value)).collect();
 }
 
 fn without_cast(sql: &str) -> &str {
