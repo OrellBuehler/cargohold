@@ -1,14 +1,12 @@
-use cargohold::{Error, Result, TaskArgs, TaskOutput};
+use cargohold::{
+    Error, Result, TaskArgs, TaskOutput,
+    js::{Js, Prop, log},
+};
 
-// Not ported yet: queues/tasks/SelfCancelTask.ts:15
-//
-// ({ input }) => {
-//   if (input.shouldCancel) {
-//     console.log('222throwing error')
-//     throw new JobCancelledError('Task was cancelled')
-//   }
-//   throw new Error('Failed, not cancelled')
-// }
-pub fn self_cancel_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("queues/tasks/SelfCancelTask.ts:15"))
+pub fn self_cancel_handler(args: TaskArgs) -> Result<TaskOutput> {
+    if args.input.prop("shouldCancel").is_truthy() {
+        log::info("222throwing error");
+        return Err(Error::job_cancelled("Task was cancelled"));
+    }
+    Err(Error::internal("Failed, not cancelled").with_name("Error"))
 }

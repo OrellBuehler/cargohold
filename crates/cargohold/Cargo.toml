@@ -25,6 +25,7 @@ cargohold-local-api.workspace = true
 cargohold-migrate.workspace = true
 cargohold-ops-read.workspace = true
 cargohold-ops-write.workspace = true
+cargohold-panel.workspace = true
 cargohold-translations.workspace = true
 cargohold-versions.workspace = true
 

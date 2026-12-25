@@ -450,6 +450,15 @@ pub struct UrlArgs {
 }
 
 #[derive(Clone, Debug)]
+pub struct DocUrlArgs {
+    pub req: Req,
+    pub doc: Document,
+    pub collection_slug: String,
+    pub default_url: String,
+    pub view_type: Option<String>,
+}
+
+#[derive(Clone, Debug)]
 pub struct BaseFilterArgs {
     pub req: Req,
     pub limit: i64,

@@ -1,24 +1,18 @@
-use cargohold::{Cms, Result};
+use cargohold::{Cms, Create, LocalApi, Result, document};
 
-// Not ported yet: trailing-slash/seed/index.ts:5
-//
-// async (payload) => {
-//   await payload.create({
-//     collection: 'users',
-//     data: {
-//       email: devUser.email,
-//       password: devUser.password,
-//     },
-//   })
-//
-//   await payload.create({
-//     collection: 'posts',
-//     data: {
-//       content: 'This is the content of the first post.',
-//       title: 'First Post',
-//     },
-//   })
-// }
-pub fn seed(_: Cms) -> Result<()> {
+pub async fn seed(cms: Cms) -> Result<()> {
+    cms.create(Create::new(
+        "users",
+        document! { "email": "dev@payloadcms.com", "password": "test" },
+    ))
+    .await?;
+    cms.create(Create::new(
+        "posts",
+        document! {
+            "content": "This is the content of the first post.",
+            "title": "First Post",
+        },
+    ))
+    .await?;
     Ok(())
 }

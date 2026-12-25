@@ -30,21 +30,49 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A function that waits for something, calls a package or the Local API, or changes a variable outside of it stays a stub. The report says for each one what stopped it.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value.
+
+Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
+
+```ts
+async ({ data, req }) => {
+  const { docs } = await req.payload.find({ collection: 'tenants', limit: 1, req })
+  if (!data.tenant) {
+    data.tenant = docs[0]?.id
+  }
+}
+```
+
+```rust
+pub async fn posts_before_change(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let source = args
+        .req
+        .cms
+        .find(Find::new("tenants").limit(1).req(&args.req))
+        .await?;
+    if !args.data.prop("tenant").is_truthy() {
+        args.data
+            .assign("tenant", source.docs.first().prop("id"));
+    }
+    Ok(Some(args.data))
+}
+```
+
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
 
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
 
 ```rust
-// Not ported yet: cli/config.ts:166
+// Not ported yet: src/hooks/setPrefix.ts:4
 //
-// async ({ req }) => {
-//   await req.payload.create({ collection: 'pages', data: { title: 'CLI job ran' } })
-//   return { output: {} }
+// ({ data }) => {
+//   data.prefix = nanoid()
+//   return data
 // }
-fn noop_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("cli/config.ts:166"))
+fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
+    Err(Error::not_implemented("src/hooks/setPrefix.ts:4"))
 }
 ```
 

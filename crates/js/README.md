@@ -16,9 +16,18 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `a \|\| b`, `a && b`, `a ?? b` as a value | `a.truthy_or(b)`, `a.truthy_and(b)`, `a.defined_or(b)` |
 | `roles.includes('admin')`, `title.startsWith('a')` | `roles.includes("admin")`, `title.starts_with("a")` |
 | `{ ...doc, title: 'a' }` | `doc.with("title", "a")` |
-| `context.count = 1` | `context.assign("count", 1)` |
+| `context.count = 1`, `data.meta.title = 'a'` | `context.assign("count", 1)`, `data.assign_at(&["meta", "title"], "a")` |
+| `tags.push('a')`, `data.tags.push('a')` | `tags.append("a")`, `data.append_at(&["tags"], "a")` |
+| `[...tags, 'a']` | `join_lists([tags, Some(json!(["a"]))])` |
+| `a + b` when either can be a text | `add(a, b)` |
 | `headers.get('x-tenant')` | `headers.header("x-tenant")` |
 | `tags.map(…)`, `tags.filter(…)`, `tags.some(…)` | `tags.list().map(|items| items.iter().map(…))` and so on |
+| `Object.keys(doc)`, `JSON.stringify(doc)` | `keys(doc)`, `stringify(doc)` |
+| `payload.logger.info('saved')`, `console.log('saved')` | `log::info("saved")` |
+| `await new Promise((resolve) => setTimeout(resolve, 50))` | `sleep(50).await` |
+| `await req.json()` | `read_json(&req).await?` |
+| `try { … } catch (error) { … }` around calls that wait | `if let Err(error) = run_async(async { …; Ok(()) }).await { … }` |
+| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])` |
 | `encodeURIComponent(slug)`, `new URLSearchParams({ slug })` | `encode_uri_component(slug)`, `search_params(…)` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
@@ -27,3 +36,5 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
+- Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
+- `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.
