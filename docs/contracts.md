@@ -105,6 +105,7 @@ How the test harness runs Cargohold in place of Payload. Test apps are Rust port
 ```sh
 cargo build -p cargohold-testapps
 cargohold-testapp <app> [--port N] [--dir PATH] [--stop-with-stdin]
+cargohold-testapp <app> --cli -- <arguments>
 cargohold-testapp --list
 ```
 
@@ -112,6 +113,7 @@ cargohold-testapp --list
 - **Start:** `--port 0`, the default, takes a free port. `--dir` is the base of relative upload folders. `DATABASE_URL` and `PAYLOAD_DATABASE` (`postgres`, `sqlite` or `mongodb`) choose the database. `PAYLOAD_DROP_DATABASE=true` empties it first. Without it, the program starts on the tables it finds and does not change them.
 - **Ready:** one line on stdout within 30 seconds, `{"event":"ready","app":"collections-rest","url":"http://127.0.0.1:41233","startupMs":52}`. Logs go to stderr.
 - **Stop:** on SIGTERM, or when stdin closes with `--stop-with-stdin`.
+- **Command line:** `--cli` runs the app's own command line in the current folder, on the database that is there. It starts no server, prints no ready line and ends with the exit code of the command.
 
 These paths exist only in this program, which listens only on 127.0.0.1.
 
@@ -120,10 +122,12 @@ These paths exist only in this program, which listens only on 127.0.0.1.
 | `POST /__test/call` with `{"target": "payload", "method": "find", "args": {}}` | `{"ok": true, "result": {}}`, or `{"ok": false, "error": {"name", "message", "status", "data", "isPublic"}}` |
 | `POST /__test/reset` | Empties all tables, the app's upload folders, the key-value store, jobs and sent email |
 | `GET /__test/config` | The finished config as JSON |
+| `POST /__test/config` with `{"jobs.deleteJobOnComplete": false}` | 204 after changing these values of the finished config, or 400 for a path the server cannot change |
 
 - **Targets:** `payload` is the Local API, also with `jobs.queue`, `jobs.run`, `jobs.runByID`, `jobs.cancel`, `jobs.cancelByID`, `jobs.handleSchedules` and `kv.get`, `kv.set`, `kv.has`, `kv.delete`, `kv.keys`, `kv.clear`. `db` is the storage trait, where `commitTransaction` and `rollbackTransaction` take the bare ID.
 - **Request:** `args.req` can hold `transactionID`, `user`, `locale`, `fallbackLocale`, `context`, `query` and `headers`.
-- **Values JSON does not have:** `{"$bytes": "<base64>"}` for bytes, `{"$date": "<ISO>"}` for a date object, and `{"$undefined": true}` for a whole argument, a result or an item of a list. Keys with an undefined value are left out.
+- **Config changes:** a key is a path in the finished config, and `{"$undefined": true}` removes the value. A change stays until the next one, also after a reset. The harness sends `cors`, `csrf`, `defaultDepth`, `graphQL.disable`, `jobs.deleteJobOnComplete`, `jobs.processingLease.duration`, `jobs.processingLease.safetyBuffer`, `localization.fallback`, `serverURL`, `upload.useTempFiles`, `db.allowAdditionalKeys`, `db.allowIDOnCreate` and `db.bulkOperationsSingleTransaction`.
+- **Values JSON does not have:** `{"$bytes": "<base64>"}` for bytes, `{"$date": "<ISO>"}` for a date object, `{"$number": "NaN"}` (also `Infinity` and `-Infinity`), and `{"$undefined": true}` for a whole argument, a result or an item of a list. Keys with an undefined value are left out.
 
 The pass list is `compat/pass/<area>.txt`: one test per line, as the path of the test file and the full test name. `<area>` is the file name of the area's page, for example `postgres.txt`. A list belongs to one database, which is Postgres unless its first line says otherwise. An excluded test is listed with `#` and the reason.
 
