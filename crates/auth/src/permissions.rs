@@ -431,7 +431,7 @@ async fn all_global_permissions(
                 ..FindGlobal::new(slug)
             };
             let globals = &req.cms.operations.globals;
-            Some(globals.find_global(plain(req), find).await?)
+            globals.find_global(plain(req), find).await?
         }
         data => data,
     };
