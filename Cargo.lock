@@ -415,6 +415,7 @@ version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-fields",
+ "cargohold-hooks",
  "cargohold-query",
  "http",
 ]

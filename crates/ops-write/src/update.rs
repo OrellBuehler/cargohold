@@ -25,6 +25,7 @@ use crate::{
     read::{ReadOptions, with_collection},
     reject_uploads,
     rows::with_fresh_row_ids,
+    validate::{Stored, check_all_locales},
 };
 
 fn prepare(
@@ -353,6 +354,7 @@ async fn update_document(
     };
     let Changed {
         mut data,
+        original_doc,
         with_locales: mut doc,
         status: changed,
     } = change.before(data).await?;
@@ -379,6 +381,23 @@ async fn update_document(
             Some(status) => doc.insert("_status".into(), status),
             None => doc.shift_remove("_status"),
         };
+    }
+    let applies_to_all = changed.applies_to_all;
+    if request.validates_all(req, drafts(collection), req.locale.as_ref(), applies_to_all) {
+        let stored = Stored {
+            doc_with_locales: stored.clone(),
+            original_doc,
+            locale: req.locale.clone(),
+        };
+        check_all_locales(
+            req,
+            collection,
+            Some(&id),
+            &doc,
+            stored,
+            args.override_access,
+        )
+        .await?;
     }
     let password = has_password(collection)
         .then(|| doc.shift_remove("password"))

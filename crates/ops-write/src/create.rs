@@ -20,6 +20,7 @@ use crate::{
     duplicate::{Source, duplicate_source},
     read::{ReadOptions, with_collection},
     reject_uploads,
+    validate::{Stored, check_all_locales},
 };
 
 fn status_for_all(req: &Req, collection: &Collection, args: &Create) -> Option<&'static str> {
@@ -83,6 +84,7 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         data,
         mut with_locales,
         status: changed,
+        ..
     } = change.before(args.data).await?;
     let copied = source_with_locales.get("_status");
     let copied = copied.filter(|status| status.is_object());
@@ -93,6 +95,19 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         set_statuses(&req, &mut with_locales, copied, changed.applies_to_all).await?;
     }
     fill_empty_slugs(&req, &collection, &mut with_locales, override_access).await?;
+
+    let request = StatusRequest::new(args.draft, args.publish_all_locales, false);
+    if request.validates_all(&req, drafts(&collection), None, changed.applies_to_all) {
+        check_all_locales(
+            &req,
+            &collection,
+            None,
+            &with_locales,
+            Stored::default(),
+            override_access,
+        )
+        .await?;
+    }
 
     let doc = if collection.auth.is_enabled() {
         register(&req, &collection, with_locales).await?
