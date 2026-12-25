@@ -2,15 +2,15 @@ use std::sync::{Arc, Mutex};
 
 use cargohold_contracts::{
     BeforeChangeFields, BlockRef, BoxFuture, ChangedFields, ConditionArgs, Document, DocumentRef,
-    Error, Field, FieldError, FieldHookArgs, FieldKind, FieldOperation, Label, Locale,
-    LocaleConfig, Localization, Req, Result, RichTextArgs, ValidateArgs, ValidateEvent, Validity,
-    Value, document, json,
+    Editor, Error, Field, FieldError, FieldHookArgs, FieldKind, FieldOperation, Label, Locale,
+    LocaleConfig, Localization, NodeHookArgs, NodeStage, Req, Result, RichTextArgs, ValidateArgs,
+    ValidateEvent, Validity, Value, document, json,
 };
 use cargohold_fields::{invalid_blocks, validate};
 
 use super::{
     before_validate::{block_type, entity_name, invalid_block},
-    hook_args,
+    hook_args, nodes,
     paths::Paths,
     rich_text_args,
     state::{Place, Shared, child_ref, lock, rows, stored_block, stored_row},
@@ -71,6 +71,7 @@ struct Level<'a> {
     block: Option<(Place, &'a [Field])>,
     label: String,
     is_localized: bool,
+    skips_nodes: bool,
     skips_validation: bool,
 }
 
@@ -98,6 +99,7 @@ pub(super) async fn run(req: &Req, mut args: BeforeChangeFields) -> Result<Chang
         block: None,
         label: String::new(),
         is_localized: false,
+        skips_nodes: false,
         skips_validation: args.skip_validation,
     })
     .await?;
@@ -281,6 +283,7 @@ impl Walk<'_> {
                         block: level.block.clone(),
                         label: label_below(&format!("{label} {}", index + 1)),
                         is_localized,
+                        skips_nodes: level.skips_nodes,
                         skips_validation,
                     })
                 }))
@@ -311,6 +314,7 @@ impl Walk<'_> {
                         stored,
                         label: label_below(&self.block_label(field, &blocks.blocks, index, &kind)),
                         is_localized,
+                        skips_nodes: level.skips_nodes,
                         skips_validation,
                     }));
                 }
@@ -352,10 +356,16 @@ impl Walk<'_> {
                     field_label_path: label_below(&own_label(Some(name))),
                     ..rich_text_args(self.req, &self.args.entity, field, &paths)
                 };
+                let label = args.field_label_path.clone();
+                let node_args = nodes::hook_args(self.req, &args);
                 let change = editor.before_change(args).await?;
                 lock(&self.errors).extend(change.errors);
                 if let Some(value) = change.value {
                     level.data.set(name, value);
+                }
+                if !level.skips_nodes {
+                    self.nodes(level, field, &paths, editor, label, node_args)
+                        .await?;
                 }
             }
             (FieldKind::Group(_) | FieldKind::Tab(_), Some(name)) => {
@@ -372,6 +382,7 @@ impl Walk<'_> {
                     block: level.block.clone(),
                     label: label_below(&own_label(Some(name))),
                     is_localized,
+                    skips_nodes: level.skips_nodes,
                     skips_validation,
                 })
                 .await?;
@@ -394,11 +405,62 @@ impl Walk<'_> {
                     block: level.block.clone(),
                     label,
                     is_localized,
+                    skips_nodes: level.skips_nodes,
                     skips_validation,
                 })
                 .await?;
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    async fn nodes(
+        &self,
+        level: &Level<'_>,
+        field: &Field,
+        paths: &Paths,
+        editor: &Editor,
+        label: String,
+        args: NodeHookArgs,
+    ) -> Result<()> {
+        let name = field.name().unwrap_or_default();
+        let hooks = editor.node_hooks(NodeStage::BeforeChange);
+        let previous = nodes::Known::new(level.doc.get(name));
+        let stored = nodes::Known::new(level.stored.get(name));
+        let value = level.data.child(name);
+        for (id, path) in value.read(|value| nodes::ids(Some(value))) {
+            let node = value.below(nodes::segments(&path));
+            let own_hooks = node.read(|node| nodes::hooks_of(hooks, node));
+            if !own_hooks.is_empty() {
+                let args = NodeHookArgs {
+                    original_node: Some(node.read(Document::clone)),
+                    previous_node: previous.node(&id).cloned(),
+                    node_with_locales: stored.node(&id).cloned(),
+                    ..args.clone()
+                };
+                nodes::run(own_hooks, &node, args).await?;
+            }
+            let config = &self.req.cms.config;
+            let Some(fields) = node.read(|node| editor.node_fields(node, config)) else {
+                continue;
+            };
+            let data = node.child("fields");
+            let doc = previous.fields(&id);
+            self.level(Level {
+                fields,
+                paths: paths.clone(),
+                merged: Arc::new(Merged::new(data.clone(), doc.clone())),
+                block: Some((data.clone(), fields)),
+                data,
+                doc,
+                stored: stored.fields(&id),
+                label: label.clone(),
+                is_localized: level.is_localized || field.localized,
+                skips_nodes: nodes::skips_nested(editor),
+                skips_validation: args.skip_validation,
+            })
+            .await?;
         }
         Ok(())
     }

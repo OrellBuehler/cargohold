@@ -1,14 +1,14 @@
 use std::sync::{Arc, Mutex};
 
 use cargohold_contracts::{
-    AfterReadFields, Block, BoxFuture, Document, DocumentExt, Field, FieldAccessArgs,
-    FieldHookArgs, FieldKind, FieldOperation, Id, Locale, Req, Result, RichTextArgs, Select,
-    SelectMode, Value, Virtual,
+    AfterReadFields, Block, BoxFuture, Document, DocumentExt, Editor, Field, FieldAccessArgs,
+    FieldHookArgs, FieldKind, FieldOperation, Id, Locale, NodeHook, NodeHookArgs, NodeStage, Req,
+    Result, RichTextArgs, Select, SelectMode, Value, Virtual,
 };
 use cargohold_fields::js::is_truthy;
 
 use super::{
-    access_args, hook_args,
+    access_args, hook_args, nodes,
     paths::Paths,
     populate::{Population, Populations},
     rich_text_args,
@@ -24,6 +24,13 @@ struct Walk<'a> {
     depth: i64,
     current_depth: i64,
     populations: Mutex<Vec<Population>>,
+    populated: Mutex<Vec<Populated>>,
+}
+
+struct Populated {
+    node: Place,
+    hooks: Vec<NodeHook>,
+    args: NodeHookArgs,
 }
 
 #[derive(Clone)]
@@ -40,6 +47,7 @@ struct Level<'a> {
     selected: Selected,
     is_localized: bool,
     is_nested: bool,
+    locale: Option<Locale>,
 }
 
 pub(super) async fn run(req: &Req, mut args: AfterReadFields) -> Result<Document> {
@@ -52,6 +60,7 @@ pub(super) async fn run(req: &Req, mut args: AfterReadFields) -> Result<Document
         current_depth: args.current_depth.max(1),
         args: &args,
         populations: Mutex::default(),
+        populated: Mutex::default(),
     };
     let select = args.select.clone();
     walk.level(Level {
@@ -65,6 +74,7 @@ pub(super) async fn run(req: &Req, mut args: AfterReadFields) -> Result<Document
         },
         is_localized: false,
         is_nested: false,
+        locale: args.locale.clone(),
     })
     .await?;
     let populations = std::mem::take(&mut *lock(&walk.populations));
@@ -73,6 +83,11 @@ pub(super) async fn run(req: &Req, mut args: AfterReadFields) -> Result<Document
         Populations::new(req, &args, depth, current_depth, place)
             .run(populations)
             .await?;
+        let populated = std::mem::take(&mut *lock(&walk.populated));
+        join_all(populated.iter().map(|one| -> BoxFuture<'_, _> {
+            Box::pin(nodes::run(&one.hooks, &one.node, one.args.clone()))
+        }))
+        .await?;
     }
     Ok(doc.take())
 }
@@ -189,6 +204,7 @@ impl Walk<'_> {
                     selected: level.selected.clone(),
                     is_localized: level.is_localized,
                     is_nested: level.is_nested,
+                    locale: level.locale.clone(),
                 })
                 .await?;
             }
@@ -206,7 +222,7 @@ impl Walk<'_> {
         }
 
         let is_localized = field.localized && !level.is_localized;
-        let is_hoisted = is_localized && self.hoist(field, name, doc);
+        let is_hoisted = is_localized && self.hoist(level, field, name);
         if matches!(field.kind, FieldKind::Group(_)) && !doc.has(name) {
             doc.set(name, Document::new());
         }
@@ -223,7 +239,7 @@ impl Walk<'_> {
 
         let has_locales = is_localized
             && !is_hoisted
-            && self.args.locale == Some(Locale::All)
+            && level.locale == Some(Locale::All)
             && doc.with(name, |value| value.is_some_and(Value::is_object));
         if self.args.trigger_hooks {
             self.run_hooks(level, field, name, &paths, has_locales)
@@ -232,7 +248,7 @@ impl Walk<'_> {
         if let Some(Virtual::Path(path)) = &field.virtual_field
             && !is_hidden
         {
-            lock(&self.populations).push(Population::path(name, path, doc));
+            lock(&self.populations).push(Population::path(name, path, doc, &level.locale));
         }
 
         let is_allowed = self.is_readable(level, field).await?;
@@ -252,7 +268,12 @@ impl Walk<'_> {
                     .await
             }
             FieldKind::Relationship(_) | FieldKind::Upload(_) | FieldKind::Join(_) => {
-                lock(&self.populations).push(Population::relation(field, doc, is_localized));
+                lock(&self.populations).push(Population::relation(
+                    field,
+                    doc,
+                    is_localized,
+                    &level.locale,
+                ));
                 Ok(())
             }
             FieldKind::RichText(_) => {
@@ -276,6 +297,7 @@ impl Walk<'_> {
                         selected: level.selected.child(name),
                         is_localized: level.is_localized || field.localized,
                         is_nested: true,
+                        locale: level.locale.clone(),
                     })
                 }))
                 .await?;
@@ -285,8 +307,9 @@ impl Walk<'_> {
         }
     }
 
-    fn hoist(&self, field: &Field, name: &str, doc: &Place) -> bool {
-        let locale = self.args.locale.as_ref();
+    fn hoist(&self, level: &Level<'_>, field: &Field, name: &str) -> bool {
+        let doc = &level.doc;
+        let locale = level.locale.as_ref();
         if !self.args.flatten_locales
             || locale == Some(&Locale::All)
             || self.req.cms.config.localization.is_none()
@@ -451,6 +474,7 @@ impl Walk<'_> {
                 },
                 is_localized: level.is_localized || field.localized,
                 is_nested: true,
+                locale: level.locale.clone(),
             }));
         }
         join_all(levels).await?;
@@ -492,24 +516,87 @@ impl Walk<'_> {
             ..rich_text_args(self.req, &self.args.entity, field, paths)
         };
         if !has_locales {
-            let args = args(level.doc.get(name), self.args.locale.clone());
+            let args = args(level.doc.get(name), level.locale.clone());
+            let node_args = nodes::hook_args(self.req, &args);
             if let Some(value) = editor.after_read(args).await? {
                 level.doc.set(name, value);
             }
-            return Ok(());
+            let value = level.doc.child(name);
+            return self
+                .nodes(level, field, paths, editor, &value, node_args)
+                .await;
         }
         let values = level.doc.child(name);
         let locales: Vec<_> = values.read(|values| values.keys().cloned().collect());
         join_all(locales.iter().map(|locale| -> BoxFuture<'_, Result<()>> {
             Box::pin(async {
                 let args = args(values.get(locale), Some(Locale::Code(locale.clone())));
+                let node_args = nodes::hook_args(self.req, &args);
                 if let Some(value) = editor.after_read(args).await? {
                     values.set(locale, value);
                 }
-                Ok(())
+                let value = values.child(locale);
+                self.nodes(level, field, paths, editor, &value, node_args)
+                    .await
             })
         }))
         .await?;
+        Ok(())
+    }
+
+    async fn nodes(
+        &self,
+        level: &Level<'_>,
+        field: &Field,
+        paths: &Paths,
+        editor: &Editor,
+        value: &Place,
+        args: NodeHookArgs,
+    ) -> Result<()> {
+        let config = &self.req.cms.config;
+        let after_read = editor.node_hooks(NodeStage::AfterRead);
+        let after_populate = editor.node_hooks(NodeStage::AfterPopulate);
+        let mut found = Vec::new();
+        value.each_node(|node, path| {
+            if !nodes::hooks_of(after_read, node).is_empty()
+                || editor.node_relation(node).is_some()
+                || editor.node_fields(node, config).is_some()
+            {
+                found.push(path.to_vec());
+            }
+        });
+        let mut levels = Vec::with_capacity(found.len());
+        for path in found {
+            let node = value.below(nodes::segments(&path));
+            let hooks = node.read(|node| nodes::hooks_of(after_read, node));
+            nodes::run(hooks, &node, args.clone()).await?;
+            if let Some(relation) = node.read(|node| editor.node_relation(node)) {
+                lock(&self.populations).push(Population::node(&node, relation));
+            }
+            let Some(fields) = node.read(|node| editor.node_fields(node, config)) else {
+                continue;
+            };
+            let hooks = node.read(|node| nodes::hooks_of(after_populate, node));
+            if !hooks.is_empty() {
+                lock(&self.populated).push(Populated {
+                    node: node.clone(),
+                    hooks: hooks.to_vec(),
+                    args: args.clone(),
+                });
+            }
+            let doc = node.child("fields");
+            levels.push(self.level(Level {
+                fields,
+                paths: paths.clone(),
+                block: Some(doc.clone()),
+                doc,
+                selected: Selected::all(),
+                is_localized: level.is_localized || field.localized,
+                is_nested: true,
+                locale: args.locale.clone(),
+            }));
+        }
+        join_all(levels).await?;
         Ok(())
     }
 }

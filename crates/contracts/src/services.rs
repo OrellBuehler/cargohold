@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, fmt, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt,
+    sync::Arc,
+};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -225,8 +229,24 @@ pub trait RichTextEditor: Send + Sync {
     fn name(&self) -> &str;
     fn components(&self) -> EditorComponents;
 
-    fn prepare(&self, _config: &SanitizedConfig, _field: &Field) -> Result<Option<Editor>> {
+    fn prepare(&self, _: PrepareEditor<'_>) -> Result<Option<Editor>> {
         Ok(None)
+    }
+
+    fn node_fields<'a>(
+        &'a self,
+        _node: &Document,
+        _config: &'a SanitizedConfig,
+    ) -> Option<&'a [Field]> {
+        None
+    }
+
+    fn node_relation(&self, _node: &Document) -> Option<NodeRelation> {
+        None
+    }
+
+    fn node_hooks(&self, _stage: NodeStage) -> Option<&NodeHooks> {
+        None
     }
 
     fn sub_fields(&self) -> Vec<(String, Vec<Field>)> {
@@ -288,6 +308,55 @@ pub struct RichTextPopulationArgs {
     pub sibling_data: Document,
     pub depth: i64,
     pub draft: bool,
+}
+
+pub struct PrepareEditor<'a> {
+    pub config: &'a SanitizedConfig,
+    pub is_root: bool,
+    pub parent_is_localized: bool,
+    pub finish_fields: &'a dyn Fn(Vec<Field>) -> Result<Vec<Field>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NodeRelation {
+    pub collection: String,
+    pub max_depth: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NodeStage {
+    BeforeValidate,
+    BeforeChange,
+    AfterChange,
+    AfterRead,
+    AfterPopulate,
+}
+
+pub type NodeHook = Function<NodeHookArgs, Option<Document>>;
+pub type NodeHooks = HashMap<String, Vec<NodeHook>>;
+
+#[derive(Clone, Debug)]
+pub struct NodeHookArgs {
+    pub node: Document,
+    pub req: Req,
+    pub operation: Option<FieldOperation>,
+    pub path: Vec<PathSegment>,
+    pub schema_path: Vec<String>,
+    pub original_node: Option<Document>,
+    pub previous_node: Option<Document>,
+    pub node_with_locales: Option<Document>,
+    pub current_depth: i64,
+    pub depth: i64,
+    pub draft: bool,
+    pub find_many: bool,
+    pub flatten_locales: bool,
+    pub locale: Option<Locale>,
+    pub fallback_locale: Option<FallbackLocale>,
+    pub populate: Option<Arc<Populate>>,
+    pub override_access: bool,
+    pub show_hidden_fields: bool,
+    pub skip_validation: bool,
+    pub trigger_hooks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
