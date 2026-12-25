@@ -25,7 +25,8 @@ What a query does differently from Payload:
 - `findDistinct` also works on a virtual field inside a group. Payload fails there.
 - A filter also reaches a localized field inside another localized field. Payload rejects such a path.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload on SQL returns fewer documents than the limit.
-- When a `select` has both `true` and `false`, only the fields with `false` are left out, as in Payload on MongoDB. On SQL, Payload leaves out both.
+- When a `select` has a field with `false`, only the fields with `false` are left out, whatever the others have, as in Payload on MongoDB. On SQL, Payload leaves out the others too.
+- The error for a query with paths that are not allowed lists all of them. Payload sometimes answers before its checks inside `and` and `or` are done, and lists fewer.
 - When two versions of a document were saved in the same millisecond, the one with the higher ID is the newest draft. Payload leaves the choice to the database.
 
 `crates/query/tests/payload` holds about 1,200 filters, sort keys and joins with the answers of Payload's own checks, and a test compares Cargohold with them. To write the answers again after a change in `answers.ts` (needs the checkout that `bun compat/run.ts services` downloads):
