@@ -109,7 +109,7 @@ Everything here except MongoDB and GraphQL was built together with the C compile
 
 | Need | Choice | State |
 | --- | --- | --- |
-| Web server | `axum` | Mature, no C |
+| Web server | `hyper` | Mature, no C. Routes come from the config in Payload's order, so a router such as `axum` adds nothing |
 | Postgres | `tokio-postgres` | Mature, no C |
 | SQLite | [Turso](https://github.com/tursodatabase/turso), SQLite rewritten in Rust | Young. Some SQL features are missing |
 | MongoDB | The official driver | Does not build without an encryption library that contains C. Needs a change or a fork |
