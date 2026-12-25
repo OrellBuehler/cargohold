@@ -28,7 +28,7 @@ Used by all areas and every ported app.
 The values that move through the system, and the questions asked about them.
 
 - **Document:** a JSON object that keeps key order and keeps missing apart from `null`. Numbers and dates print exactly as JavaScript prints them.
-- **Query:** `where` with `and`, `or` and the operators `equals`, `not_equals`, `in`, `not_in`, `all`, `exists`, `greater_than`, `greater_than_equal`, `less_than`, `less_than_equal`, `like`, `not_like`, `contains`, `near`, `within`, `intersects`.
+- **Query:** `where` with `and`, `or` and the operators `equals`, `not_equals`, `in`, `not_in`, `all`, `exists`, `greater_than`, `greater_than_equal`, `less_than`, `less_than_equal`, `like`, `not_like`, `contains`, `near`, `within`, `intersects`. `related_access` on a condition holds the read rule of the related collection, for a query nested in a relationship to many. `equals` then ignores related documents that the user cannot read.
 - **Shape of the answer:** `select`, `populate`, `depth`, `joins`, `sort`, `limit`, `page`, `locale`, `fallbackLocale`, `draft`.
 - **Page of results:** the same fields as Payload's, such as `docs`, `totalDocs` and `hasNextPage`.
 
@@ -40,7 +40,7 @@ The trait `Database`, which each database implements. An app names a `DatabaseAd
 
 - **Documents:** `create`, `find`, `findOne`, `findDistinct`, `count`, `updateOne`, `updateMany`, `upsert`, `deleteOne`, `deleteMany`, `copy`, and work in batches.
 - **Globals:** create, find, update.
-- **Versions:** create, find, count, update, delete and `queryDrafts`, for collections and globals.
+- **Versions:** create, find, count, update, delete and `queryDrafts`, for collections and globals. The filter, sort and select of `queryDrafts` name the fields of the version, such as `version.title` and `parent`.
 - **Jobs and locks:** `updateJobs`, `findDocumentLocks`.
 - **Transactions:** begin, commit, roll back. Every method takes an optional transaction.
 - **Migrations:** create, run, roll back, reset and status.
