@@ -1,0 +1,612 @@
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the account at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the dashboard at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in dark theme
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in light theme
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should keep collection list controls within a 320px viewport
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should retain form content and keyboard operation with increased text spacing
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should add, reorder and remove array rows using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should add, reorder and remove blocks rows using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should navigate tabs and reveal conditional content without losing focus
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should create a draft through the keyboard and retain it after reload
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should identify invalid fields after a keyboard save without discarding valid input
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should keep unsaved input when keyboard navigation is cancelled
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should only offer to close a save notification once it can be closed
+a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > should clear a selected timezone with touch and keyboard and retain input focus
+a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > should clear a selected value by tapping the shared clear button
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should apply and dismiss collection filters using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should recover from empty search results and open the matching document
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should sort and paginate collection results using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Media management > should expose the uploading file to assistive technology without each percent sent
+a11y/e2e.spec.ts > Admin accessibility > Media management > should open bulk upload and restore focus after cancelling
+a11y/e2e.spec.ts > Admin accessibility > Media management > should recover from required alternative text and save an image using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Media management > should replace a renamed local image without retaining its previous name
+a11y/e2e.spec.ts > Admin accessibility > Media management > should select and remove an existing image using the keyboard and persist both changes
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should cycle keyboard focus within a confirmation dialog until it is dismissed
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should publish a draft and inspect its version history using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should trash and restore a post using only the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should isolate nested relationship drawers and restore focus on dismissal
+a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should select and remove a related post using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should bypass repeated navigation and open a collection using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should expose full truncated breadcrumb labels without changing their accessible names
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should recover from rejected credentials and sign in using the keyboard
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Full Page Scan > should detect all focusable elements on the page
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Performance & Limits > should handle scanning large sections efficiently
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 1: Good Payload Components > should pass for all Payload buttons
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 2: Good HTML Elements > should detect specific good buttons by ID
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 2: Good HTML Elements > should pass for standard HTML with good focus styles
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 3: Pseudo-element Focus Indicators > should detect focus indicators on ::after and ::before pseudo-elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should fail for elements without focus indicators
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should identify specific bad elements by ID
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should provide useful selectors for violations
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 5: Mixed Focus Indicators > should correctly categorize good vs bad in mixed section
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 5: Mixed Focus Indicators > should correctly identify mix of good and bad elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect transparent outlines as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect zero-opacity shadows as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect zero-width borders as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should fail for edge cases with non-visible focus indicators
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should pass for focusable div with good focus indicator
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 7: Disabled Elements > should not include disabled elements in tab order
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should attach results to test info
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should detect axe violations on specific elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should limit focusable elements count with maxFocusableElements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should provide detailed violation information
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should reject invisible shadow changes and accept painted shadows
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should run axe scans on each focused element when runAxeOnElements is true
+admin-root/e2e.spec.ts > Admin Panel (Root) > collection - should hide Copy To Locale button when localization is false
+admin-root/e2e.spec.ts > Admin Panel (Root) > collection — navigates to list view
+admin-root/e2e.spec.ts > Admin Panel (Root) > collection — renders versions list
+admin-root/e2e.spec.ts > Admin Panel (Root) > config.admin.theme should restrict the theme
+admin-root/e2e.spec.ts > Admin Panel (Root) > global — navigates to edit view
+admin-root/e2e.spec.ts > Admin Panel (Root) > global — renders versions list
+admin-root/e2e.spec.ts > Admin Panel (Root) > ignores the ?theme= param when config.admin.theme restricts the theme
+admin-root/e2e.spec.ts > Admin Panel (Root) > renders admin panel at root
+admin-root/e2e.spec.ts > Admin Panel (Root) > should close modal on route change
+admin-root/e2e.spec.ts > Admin Panel (Root) > should mount custom root views
+admin-root/e2e.spec.ts > Admin Panel (Root) > should redirect `${adminRoute}/collections` to `${adminRoute}
+admin-root/e2e.spec.ts > Admin Panel (Root) > ui - should render default payload favicons
+admin-routing/e2e.spec.ts > Admin routing > API routes > should serve GraphQL queries
+admin-routing/e2e.spec.ts > Admin routing > API routes > should serve the GraphQL Playground
+admin-routing/e2e.spec.ts > Admin routing > Route transitions > should return a completion promise for synchronous transition callbacks
+admin-routing/e2e.spec.ts > Admin routing > Route transitions > should show route progress during navigation
+admin/e2e/document-view/e2e.spec.ts > Document View > API view > collection — depth field should have value 0 when empty
+admin/e2e/document-view/e2e.spec.ts > Document View > API view > collection — sidebar fields should respond to permission
+admin/e2e/document-view/e2e.spec.ts > Document View > API view > should not render API tab when disabled in config > collections
+admin/e2e/document-view/e2e.spec.ts > Document View > API view > should not render API tab when disabled in config > globals
+admin/e2e/document-view/e2e.spec.ts > Document View > breadcrumbs > List drawer should not effect underlying breadcrumbs
+admin/e2e/document-view/e2e.spec.ts > Document View > collection — custom document controls > should render custom status component
+admin/e2e/document-view/e2e.spec.ts > Document View > collection — custom document controls > should render status component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document controls > should show custom elements in document controls in collection
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document controls > should show custom elements in document controls in global
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > collection - should allow to override the tab for the default view
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > collection — should render custom nested tab view
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > collection — should render custom tab component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > collection — should render custom tab label
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > collection — should render custom tab view
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > global — should allow to override the tab for the default view
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > global — should render custom tab component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom document views > global — should render custom tab label
+admin/e2e/document-view/e2e.spec.ts > Document View > custom editMenuItem components > should render custom editMenuItems client component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom editMenuItem components > should render custom editMenuItems server component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom editMenuItem components > should render doc id in href of custom editMenuItems server component link
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > custom client components should receive field props
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > custom select input can have its value cleared
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > custom server components should receive field props
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > field descriptions > should render functional field description
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > field descriptions > should render static field description
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > renders custom client field description text
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > renders custom client label component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > renders custom server field description text
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > renders custom server label component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > select field > should allow selecting multiple values in custom multi select
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > select field > should render custom multi select options
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > select field > should render custom select options
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > should render beforeInput and afterInput
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > should render component field description
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > should render custom error component
+admin/e2e/document-view/e2e.spec.ts > Document View > custom fields > should render custom field component
+admin/e2e/document-view/e2e.spec.ts > Document View > descriptions > should render tab admin description
+admin/e2e/document-view/e2e.spec.ts > Document View > descriptions > should render tab admin description as a translation function
+admin/e2e/document-view/e2e.spec.ts > Document View > document titles > collection — should render `useAsTitle` field
+admin/e2e/document-view/e2e.spec.ts > Document View > document titles > collection — should render fallback titles when creating new
+admin/e2e/document-view/e2e.spec.ts > Document View > document titles > global — should render custom, localized label
+admin/e2e/document-view/e2e.spec.ts > Document View > document titles > global — should render simple label strings
+admin/e2e/document-view/e2e.spec.ts > Document View > document titles > global — should render slug in sentence case as fallback
+admin/e2e/document-view/e2e.spec.ts > Document View > drawers > document can be opened in a new tab from within the drawer
+admin/e2e/document-view/e2e.spec.ts > Document View > drawers > document drawer displays AfterHeader components
+admin/e2e/document-view/e2e.spec.ts > Document View > drawers > document drawer displays a link to document
+admin/e2e/document-view/e2e.spec.ts > Document View > drawers > document drawers are visually stacking
+admin/e2e/document-view/e2e.spec.ts > Document View > drawers > document drawers do not unmount across save events
+admin/e2e/document-view/e2e.spec.ts > Document View > global — custom document controls > should render custom status component
+admin/e2e/document-view/e2e.spec.ts > Document View > global — custom document controls > should render status component
+admin/e2e/document-view/e2e.spec.ts > Document View > preview button > collection — should not render preview button when `admin.preview` is not set
+admin/e2e/document-view/e2e.spec.ts > Document View > preview button > collection — should render preview button when `admin.preview` is set
+admin/e2e/document-view/e2e.spec.ts > Document View > preview button > global — should not render preview button when `admin.preview` is not set
+admin/e2e/document-view/e2e.spec.ts > Document View > preview button > global — should render preview button when `admin.preview` is set
+admin/e2e/document-view/e2e.spec.ts > Document View > publish button > should not show publish active locale button when no localized fields exist
+admin/e2e/document-view/e2e.spec.ts > Document View > publish button > should publish all locales from the secondary option
+admin/e2e/document-view/e2e.spec.ts > Document View > publish button > should show publish active locale button by default when localized fields exist
+admin/e2e/document-view/e2e.spec.ts > Document View > publish button > should show published status after publishing specific locale
+admin/e2e/document-view/e2e.spec.ts > Document View > reordering tabs > collection — should show api as first tab
+admin/e2e/document-view/e2e.spec.ts > Document View > reordering tabs > collection — should show edit as third tab
+admin/e2e/document-view/e2e.spec.ts > Document View > reserved field names > should allow creation of field named file in non-upload enabled collection
+admin/e2e/document-view/e2e.spec.ts > Document View > save before leaving modal > should prompt in drawer with edits
+admin/e2e/drawer/e2e.spec.ts > Drawer > should inset the drawer from the left edge on mobile viewports
+admin/e2e/general/e2e.spec.ts > General > CRUD > should create
+admin/e2e/general/e2e.spec.ts > General > CRUD > should delete existing
+admin/e2e/general/e2e.spec.ts > General > CRUD > should hide duplicate when disableDuplicate: true
+admin/e2e/general/e2e.spec.ts > General > CRUD > should properly close leave-without-saving modal after clicking leave-anyway button
+admin/e2e/general/e2e.spec.ts > General > CRUD > should read existing
+admin/e2e/general/e2e.spec.ts > General > CRUD > should save globals
+admin/e2e/general/e2e.spec.ts > General > CRUD > should save using hotkey
+admin/e2e/general/e2e.spec.ts > General > CRUD > should update existing
+admin/e2e/general/e2e.spec.ts > General > custom CSS > should see custom css in admin UI
+admin/e2e/general/e2e.spec.ts > General > custom collection views > should render custom collection view as a client component
+admin/e2e/general/e2e.spec.ts > General > custom collection views > should render custom collection view at custom path
+admin/e2e/general/e2e.spec.ts > General > custom components > should render afterNav component
+admin/e2e/general/e2e.spec.ts > General > custom components > should render afterNavLinks inside nav element
+admin/e2e/general/e2e.spec.ts > General > custom components > should render beforeNav and afterNav outside nav element
+admin/e2e/general/e2e.spec.ts > General > custom components > should render beforeNav component
+admin/e2e/general/e2e.spec.ts > General > custom components > should render beforeNavLinks inside nav element
+admin/e2e/general/e2e.spec.ts > General > custom components > should render custom header
+admin/e2e/general/e2e.spec.ts > General > custom providers > should render custom provider server components with props
+admin/e2e/general/e2e.spec.ts > General > custom providers > should render custom providers
+admin/e2e/general/e2e.spec.ts > General > custom root views > should pass a repeated query key to a custom view as an array
+admin/e2e/general/e2e.spec.ts > General > custom root views > should pass a single query value to a custom view as a string
+admin/e2e/general/e2e.spec.ts > General > custom root views > should pass bracketed query keys to a custom view as flat keys
+admin/e2e/general/e2e.spec.ts > General > custom root views > should pass indexed query keys to a custom view as written
+admin/e2e/general/e2e.spec.ts > General > custom root views > should render custom nested view
+admin/e2e/general/e2e.spec.ts > General > custom root views > should render custom view
+admin/e2e/general/e2e.spec.ts > General > custom root views > should render protected nested custom view
+admin/e2e/general/e2e.spec.ts > General > custom root views > should render public custom view
+admin/e2e/general/e2e.spec.ts > General > enhanced contrast mode > should add data-enhanced-contrast when enabled and persist after reload
+admin/e2e/general/e2e.spec.ts > General > enhanced contrast mode > should not have data-enhanced-contrast attribute after reload when off
+admin/e2e/general/e2e.spec.ts > General > enhanced contrast mode > should not have data-enhanced-contrast attribute by default
+admin/e2e/general/e2e.spec.ts > General > header actions > should reset actions array when navigating from view with actions to view without actions
+admin/e2e/general/e2e.spec.ts > General > header actions > should show admin level action in admin panel
+admin/e2e/general/e2e.spec.ts > General > header actions > should show admin level action in collection edit view
+admin/e2e/general/e2e.spec.ts > General > header actions > should show admin level action in collection list view
+admin/e2e/general/e2e.spec.ts > General > header actions > should show collection api view level action in collection api view
+admin/e2e/general/e2e.spec.ts > General > header actions > should show collection edit view level action in collection edit view
+admin/e2e/general/e2e.spec.ts > General > header actions > should show collection list view level action in collection list view
+admin/e2e/general/e2e.spec.ts > General > header actions > should show global api view level action in globals api view
+admin/e2e/general/e2e.spec.ts > General > header actions > should show global edit view level action in globals edit view
+admin/e2e/general/e2e.spec.ts > General > hidden entities > dashboard — should not show group: false collections and globals
+admin/e2e/general/e2e.spec.ts > General > hidden entities > dashboard — should not show hidden collections and globals
+admin/e2e/general/e2e.spec.ts > General > hidden entities > nav — should not show group: false collections and globals
+admin/e2e/general/e2e.spec.ts > General > hidden entities > nav — should not show hidden collections and globals
+admin/e2e/general/e2e.spec.ts > General > hidden entities > routing — should 404 on hidden collections and globals
+admin/e2e/general/e2e.spec.ts > General > hidden entities > routing — should not 404 on group: false collections and globals
+admin/e2e/general/e2e.spec.ts > General > hidden entities > should hide Copy To Locale button when disableCopyToLocale: true
+admin/e2e/general/e2e.spec.ts > General > i18n > should allow changing language
+admin/e2e/general/e2e.spec.ts > General > i18n > should allow custom translation
+admin/e2e/general/e2e.spec.ts > General > i18n > should allow custom translation of locale labels
+admin/e2e/general/e2e.spec.ts > General > inactivity route > should redirect to admin when reaching the inactivity route while still authenticated
+admin/e2e/general/e2e.spec.ts > General > metadata > document meta > should render custom meta title from collection config
+admin/e2e/general/e2e.spec.ts > General > metadata > document meta > should render custom meta title from default edit view
+admin/e2e/general/e2e.spec.ts > General > metadata > document meta > should render custom meta title from nested custom view
+admin/e2e/general/e2e.spec.ts > General > metadata > document meta > should render custom meta title from nested edit view
+admin/e2e/general/e2e.spec.ts > General > metadata > document meta > should render fallback meta title from nested custom view
+admin/e2e/general/e2e.spec.ts > General > metadata > favicons > should render custom favicons
+admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should render custom og:description from collection config
+admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should render custom og:description from root config
+admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should render custom og:title from collection config
+admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should render custom og:title from root config
+admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should serve the og:image
+admin/e2e/general/e2e.spec.ts > General > metadata > robots > should apply default robots meta tag
+admin/e2e/general/e2e.spec.ts > General > metadata > root title and description > should fallback to root meta for custom root views
+admin/e2e/general/e2e.spec.ts > General > metadata > root title and description > should render custom meta description from collection config
+admin/e2e/general/e2e.spec.ts > General > metadata > root title and description > should render custom meta description from root config
+admin/e2e/general/e2e.spec.ts > General > metadata > root title and description > should render custom meta title from custom root views
+admin/e2e/general/e2e.spec.ts > General > metadata > root title and description > should render custom page title suffix
+admin/e2e/general/e2e.spec.ts > General > navigation > breadcrumbs — should navigate from document to collection
+admin/e2e/general/e2e.spec.ts > General > navigation > breadcrumbs — should navigate from list to dashboard
+admin/e2e/general/e2e.spec.ts > General > navigation > dashboard — should navigate to collection
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should collapse and expand collection groups
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should collapse and expand globals groups
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should navigate to a global
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should navigate to collection
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should not persist an automatic responsive close
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should not show a blank page when navigating to a recently visited view
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should persist explicit open and close preferences without overwriting group preferences
+admin/e2e/general/e2e.spec.ts > General > navigation > nav — should save group collapse preferences
+admin/e2e/general/e2e.spec.ts > General > navigation > settings menu — should open popup when gear icon is clicked
+admin/e2e/general/e2e.spec.ts > General > navigation > settings menu — should render custom settingsMenu components
+admin/e2e/general/e2e.spec.ts > General > navigation > settings menu — should show gear icon when settingsMenu is configured
+admin/e2e/general/e2e.spec.ts > General > navigation > should keep active nav item enabled in the edit view
+admin/e2e/general/e2e.spec.ts > General > navigation > should keep the active nav item keyboard-accessible in the list view
+admin/e2e/general/e2e.spec.ts > General > navigation > should only have one nav item active at a time
+admin/e2e/general/e2e.spec.ts > General > navigation > should replace history when adding query params to the URL and not push a new entry
+admin/e2e/general/e2e.spec.ts > General > preferences > should successfully reset prefs after clicking reset button
+admin/e2e/general/e2e.spec.ts > General > routing > should 404 not found root pages
+admin/e2e/general/e2e.spec.ts > General > routing > should clear the router's bfcache when navigating via the forward/back browser controls
+admin/e2e/general/e2e.spec.ts > General > routing > should not redirect `${adminRoute}/collections` to `${adminRoute} if there is a custom view
+admin/e2e/general/e2e.spec.ts > General > routing > should redirect `${adminRoute}/globals` to `${adminRoute}
+admin/e2e/general/e2e.spec.ts > General > routing > should redirect from non-existent document ID to collection list
+admin/e2e/general/e2e.spec.ts > General > routing > should use custom logout route
+admin/e2e/general/e2e.spec.ts > General > should not open leave-without-saving modal if opening a new tab
+admin/e2e/general/e2e.spec.ts > General > theme > should default to automatic theme mode
+admin/e2e/general/e2e.spec.ts > General > theme > should explicitly change to dark theme
+admin/e2e/general/e2e.spec.ts > General > theme > should explicitly change to light theme
+admin/e2e/general/e2e.spec.ts > General > theme > should resolve the automatic dark theme before hydration without a usable client hint
+admin/e2e/general/e2e.spec.ts > General > theme > user menu > should keep the open submenu parent highlighted while hovering a child item
+admin/e2e/general/e2e.spec.ts > General > theme > user menu > should render custom logout button from admin.components.logout.Button
+admin/e2e/general/e2e.spec.ts > General > theme > user menu > should switch to dark theme via user menu and reflect correct active state
+admin/e2e/general/e2e.spec.ts > General > theme > user menu > should switch to light theme via user menu and reflect active state
+admin/e2e/list-view/e2e.spec.ts > List View > default layout > should default other collections to table layout
+admin/e2e/list-view/e2e.spec.ts > List View > default layout > should default upload collections to grid layout
+admin/e2e/list-view/e2e.spec.ts > List View > default layout > should keep a saved table layout for upload collections
+admin/e2e/list-view/e2e.spec.ts > List View > default layout > should use the collection defaultDocumentLayout instead of the upload default
+admin/e2e/list-view/e2e.spec.ts > List View > default layout > should use the media icon for upload cards without a thumbnail
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should accept transformed where query from complex, invalid URL where parameter using the near operator
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should accept transformed where query from invalid URL where parameter
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should accept where query from complex, valid URL where parameter using the near operator
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should accept where query from complex, valid URL where parameter using the within operator
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should accept where query from valid URL where parameter
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should allow to filter by virtual relationship field
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should allow to filter in array field
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should close where builder when clearing final condition
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should filter rows
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should filter rows using contains with accented characters
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should hide field filter when admin.disableListFilter is true
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should not allow search by virtual: true field in field dropdown
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should not re-render page upon typing in a value in the filter value field
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should properly paginate many documents
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should refresh relationship values when a different field is selected
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should reload relationship filter options when the content locale changes
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should remove condition from URL when value is cleared
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should render the ID cell as a pill with a hover background instead of an underline
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should reset filter value when a different field is selected
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should reset filter values for every additional filter
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should reset page when filters are applied
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should respect base list filters
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should retain the selected relationship filter label throughout the filtered load
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should search for nested fields in field dropdown
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should show all documents when equals filter value is cleared
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should simply disable field filter when admin.disableListFilter is true but still exists in the query
+admin/e2e/list-view/e2e.spec.ts > List View > filters > should still show second filter if two filters exist and first filter is removed
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should add admin query param for dev@payloadcms.com user
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should add published query param for published documents
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should choose a document with the keyboard in a drawer after saving grid layout
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should disable linking for documents with title "no-link"
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should disable linking in ListDrawer for documents with formatDocURL returning null
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should honor formatDocURL destinations and disabled links in grid layout
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should use custom destination for documents with title "custom-link"
+admin/e2e/list-view/e2e.spec.ts > List View > formatDocURL > should use different URL for trash view
+admin/e2e/list-view/e2e.spec.ts > List View > list view custom components > should render custom Cell component in table
+admin/e2e/list-view/e2e.spec.ts > List View > list view custom components > should render custom afterListTable component
+admin/e2e/list-view/e2e.spec.ts > List View > list view custom components > should render custom beforeList component
+admin/e2e/list-view/e2e.spec.ts > List View > list view custom components > should render custom beforeListTable component
+admin/e2e/list-view/e2e.spec.ts > List View > list view custom components > should render custom listMenuItems component
+admin/e2e/list-view/e2e.spec.ts > List View > list view descriptions > should render dynamic collection description components
+admin/e2e/list-view/e2e.spec.ts > List View > list view descriptions > should render static collection descriptions
+admin/e2e/list-view/e2e.spec.ts > List View > list view table > should hide create new button when allowCreate is false
+admin/e2e/list-view/e2e.spec.ts > List View > list view table > should label grid row checkboxes with the document ID and row number when useAsTitle is not configured
+admin/e2e/list-view/e2e.spec.ts > List View > list view table > should link second cell
+admin/e2e/list-view/e2e.spec.ts > List View > list view table > should render row select checkboxes with accessible names
+admin/e2e/list-view/e2e.spec.ts > List View > list view table > should render when a field has admin.components explicitly set to undefined
+admin/e2e/list-view/e2e.spec.ts > List View > list view table > should retain grid row checkbox titles and numbers when the title column is hidden
+admin/e2e/list-view/e2e.spec.ts > List View > multi-select > should delete many
+admin/e2e/list-view/e2e.spec.ts > List View > multi-select > should hide edit many from collection with disableBulkEdit: true
+admin/e2e/list-view/e2e.spec.ts > List View > multi-select > should select multiple rows
+admin/e2e/list-view/e2e.spec.ts > List View > pagination > should paginate
+admin/e2e/list-view/e2e.spec.ts > List View > pagination > should paginate when timestamps are disabled
+admin/e2e/list-view/e2e.spec.ts > List View > pagination > should paginate without resetting selected limit
+admin/e2e/list-view/e2e.spec.ts > List View > pagination > should persist per-page limit in list drawer
+admin/e2e/list-view/e2e.spec.ts > List View > pagination > should use custom admin.pagination.defaultLimit
+admin/e2e/list-view/e2e.spec.ts > List View > pagination > should use custom admin.pagination.limits
+admin/e2e/list-view/e2e.spec.ts > List View > placeholder > should display placeholder in filter options
+admin/e2e/list-view/e2e.spec.ts > List View > search > search should not persist between navigation
+admin/e2e/list-view/e2e.spec.ts > List View > search > search should persist through browser back button
+admin/e2e/list-view/e2e.spec.ts > List View > search > should prefill search input from a query param containing accented characters
+admin/e2e/list-view/e2e.spec.ts > List View > search > should prefill search input from query param
+admin/e2e/list-view/e2e.spec.ts > List View > search > should remain accent-sensitive when the search term omits the accent
+admin/e2e/list-view/e2e.spec.ts > List View > search > should search by id with listSearchableFields
+admin/e2e/list-view/e2e.spec.ts > List View > search > should search by id without listSearchableFields
+admin/e2e/list-view/e2e.spec.ts > List View > search > should search by title containing accented characters
+admin/e2e/list-view/e2e.spec.ts > List View > search > should search by title or description
+admin/e2e/list-view/e2e.spec.ts > List View > should display placeholder in edit view
+admin/e2e/list-view/e2e.spec.ts > List View > should refresh custom list drawer using the refresh method from context
+admin/e2e/list-view/e2e.spec.ts > List View > should reset list selection when query params change
+admin/e2e/list-view/e2e.spec.ts > List View > sorting > should not show sort chevrons for virtual: true fields
+admin/e2e/list-view/e2e.spec.ts > List View > sorting > should sort
+admin/e2e/list-view/e2e.spec.ts > List View > sorting > should sort with existing filters
+admin/e2e/list-view/e2e.spec.ts > List View > sorting > should sort without resetting column preferences
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > list view select API > `id` should always be selected even when toggled off
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > list view select API > group fields should populate with the select API
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should display field in column selector despite admin.disableListFilter
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should drag to reorder columns and save to preferences
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should hide field column when field.hidden is true
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should hide field in column selector when admin.disableListColumn is true
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should hide nested field in group in list table column when admin.disableListColumn is true
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should hide nested field in row in list table columns when admin.disableListColumn is true
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should inject preferred columns into URL search params on load
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should not inject default columns into URL search params on load
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should not render group field as top level column when custom cell is not defined
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render custom table cell component
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render group field as top level column when custom cell is defined
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in named group as separate column
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in named tab as separate column
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in unnamed group as separate column
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render nested field in unnamed tab as separate column
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should render top-level field and group field with same name in separate columns
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should reset default columns
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should show field column despite admin.hidden being true
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should still show field in filter when admin.disableListColumn is true
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should toggle columns and affect table
+admin/e2e/list-view/e2e.spec.ts > List View > table columns > should toggle columns and save to preferences
+admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should persist active tab in preferences
+admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should render custom sidebar tabs
+admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should render default nav tab
+admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should render tabs in the configured order
+admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should show collections when default nav tab is active
+admin/e2e/sidebar-tabs/e2e.spec.ts > Sidebar Tabs > Custom Tabs > should switch to custom tab when clicked
+admin/e2e/tooltip/e2e.spec.ts > Tooltip > appears once a trigger that was initially hidden becomes visible
+admin/e2e/tooltip/e2e.spec.ts > Tooltip > escapes an overflow: hidden container
+admin/e2e/tooltip/e2e.spec.ts > Tooltip > staticPositioning tooltips still portal to the body without adaptive placement
+admin/e2e/tooltip/e2e.spec.ts > Tooltip > updates its position when the trigger moves or resizes
+base-path/e2e.spec.ts > Base Path > should navigate to create new post by clicking button
+base-path/e2e.spec.ts > Base Path > should navigate to posts collection by clicking nav link
+base-path/e2e.spec.ts > Base Path > should navigate to the account from the avatar with the base path
+base-path/e2e.spec.ts > Base Path > should submit forgot-password form with correct basePath in action
+bulk-edit/e2e.spec.ts > Bulk Edit > should bulk edit fields with subfields
+bulk-edit/e2e.spec.ts > Bulk Edit > should delete all on page
+bulk-edit/e2e.spec.ts > Bulk Edit > should delete all with filters and across pages
+bulk-edit/e2e.spec.ts > Bulk Edit > should draft many from drawer
+bulk-edit/e2e.spec.ts > Bulk Edit > should not display fields options lacking read and update permissions
+bulk-edit/e2e.spec.ts > Bulk Edit > should not override un-edited values if it has a defaultValue
+bulk-edit/e2e.spec.ts > Bulk Edit > should not show "select all across pages" button if already selected all
+bulk-edit/e2e.spec.ts > Bulk Edit > should preserve beforeInput components when selecting multiple fields
+bulk-edit/e2e.spec.ts > Bulk Edit > should preserve custom Field and Label components of previously selected fields
+bulk-edit/e2e.spec.ts > Bulk Edit > should preserve values of previously selected fields when selecting another field
+bulk-edit/e2e.spec.ts > Bulk Edit > should publish many
+bulk-edit/e2e.spec.ts > Bulk Edit > should publish many from drawer
+bulk-edit/e2e.spec.ts > Bulk Edit > should thread field permissions through subfields
+bulk-edit/e2e.spec.ts > Bulk Edit > should toggle list selections off on successful edit
+bulk-edit/e2e.spec.ts > Bulk Edit > should toggle list selections off on successful publish
+bulk-edit/e2e.spec.ts > Bulk Edit > should toggle list selections off on successful unpublish
+bulk-edit/e2e.spec.ts > Bulk Edit > should unpublish many
+bulk-edit/e2e.spec.ts > Bulk Edit > should update all with filters and across pages
+bulk-edit/e2e.spec.ts > Bulk Edit > should update many
+bulk-edit/e2e.spec.ts > Bulk Edit > should update selection state after deselecting item following select all
+dashboard/e2e.spec.ts > Dashboard > Responsiveness - all widgets have a 100% width on mobile
+dashboard/e2e.spec.ts > Dashboard > Widgets should expand to the height of the tallest widget in the row
+dashboard/e2e.spec.ts > Dashboard > activity widget collections filter shows inclusion checkboxes and excludes unchecked
+dashboard/e2e.spec.ts > Dashboard > activity widget lists recently viewed documents, most recent first
+dashboard/e2e.spec.ts > Dashboard > activity widget paginates responsive grid rows and resets the page when changing tabs
+dashboard/e2e.spec.ts > Dashboard > activity widget persists pin and unpin actions in preferences
+dashboard/e2e.spec.ts > Dashboard > activity widget retains pinned draft documents without a separate drafts tab
+dashboard/e2e.spec.ts > Dashboard > add widget
+dashboard/e2e.spec.ts > Dashboard > cancel editing
+dashboard/e2e.spec.ts > Dashboard > cannot move or edit widgets when not editing
+dashboard/e2e.spec.ts > Dashboard > collection cards match the dashboard tile layout and reveal create on hover or focus
+dashboard/e2e.spec.ts > Dashboard > collection-query default layout includes valid and stale config examples
+dashboard/e2e.spec.ts > Dashboard > collection-query long widget shows five rows at a time and scrolls
+dashboard/e2e.spec.ts > Dashboard > collection-query renders relative dates in the active admin language
+dashboard/e2e.spec.ts > Dashboard > collection-query row metadata shows configured sort values
+dashboard/e2e.spec.ts > Dashboard > collection-query short widget grows to its row height
+dashboard/e2e.spec.ts > Dashboard > collection-query sorts and renders a nested (dot-path) field
+dashboard/e2e.spec.ts > Dashboard > collection-query stale config widgets show parameter errors
+dashboard/e2e.spec.ts > Dashboard > delete widget
+dashboard/e2e.spec.ts > Dashboard > edit widget data is reverted when dashboard editing is canceled
+dashboard/e2e.spec.ts > Dashboard > edit widget data persists after dashboard save and reload
+dashboard/e2e.spec.ts > Dashboard > empty dashboard - delete all widgets
+dashboard/e2e.spec.ts > Dashboard > initial dashboard
+dashboard/e2e.spec.ts > Dashboard > localized widget fields persist data per locale
+dashboard/e2e.spec.ts > Dashboard > move widgets
+dashboard/e2e.spec.ts > Dashboard > reset layout
+dashboard/e2e.spec.ts > Dashboard > resize widget
+dashboard/e2e.spec.ts > Dashboard > respects min and max width
+dashboard/e2e.spec.ts > Dashboard > should exclude an upload collection and preserve the choice after reload
+dashboard/e2e.spec.ts > Dashboard > should include every upload collection by default and use the selected destination
+dashboard/e2e.spec.ts > Dashboard > should keep dashboard height stable and delay loading feedback
+dashboard/e2e.spec.ts > Dashboard > should only reserve one row when every pinned card fits in it
+dashboard/e2e.spec.ts > Dashboard > should open the pinned tab by default only when documents are pinned
+dashboard/e2e.spec.ts > Dashboard > should preserve concurrent unpin changes from two dashboard tabs
+dashboard/e2e.spec.ts > Dashboard > should replace cached documents when the server re-renders the widget
+dashboard/e2e.spec.ts > Dashboard > should reserve a placeholder page for four pins and report failed pin saves
+dashboard/e2e.spec.ts > Dashboard > should select documents from different collections through the activity widget pin placeholder
+dashboard/e2e.spec.ts > Dashboard > widget config drawer supports relationship fields
+dashboard/e2e.spec.ts > Dashboard > widget config drawer validates custom validate function
+dashboard/e2e.spec.ts > Dashboard > widget config drawer validates required fields on submit
+dashboard/e2e.spec.ts > Dashboard > widget labels are displayed correctly in the add widget drawer
+dashboard/e2e.spec.ts > Dashboard > widget re-renders when query params change (= modular dashboard RSC rerenders)
+embed/e2e.spec.ts > embed mode > applies the ?theme= param and persists it in a cookie
+embed/e2e.spec.ts > embed mode > toggles embed mode via the ?embed param and persists it in a cookie
+field-error-states/e2e.spec.ts > Field Error States > Remove row should remove error states from parent fields
+field-error-states/e2e.spec.ts > Field Error States > draft validations > should keep save draft button enabled after successful save when form is modified again
+field-error-states/e2e.spec.ts > Field Error States > draft validations > should keep save draft button enabled after validation failure on update
+field-error-states/e2e.spec.ts > Field Error States > draft validations > should not validate drafts by default
+field-error-states/e2e.spec.ts > Field Error States > draft validations > should show validation errors when validate and autosave are enabled
+field-error-states/e2e.spec.ts > Field Error States > draft validations > should validate drafts when enabled
+field-error-states/e2e.spec.ts > Field Error States > error field types > array error pill should show for minRows errors before child edits
+field-error-states/e2e.spec.ts > Field Error States > error field types > blocks error pill should show for minRows errors before child edits
+field-error-states/e2e.spec.ts > Field Error States > error field types > group errors
+field-error-states/e2e.spec.ts > Field Error States > error field types > tab error badge with required array field
+field-error-states/e2e.spec.ts > Field Error States > error field types > tab error badge with unnamed tab and required array field
+field-error-states/e2e.spec.ts > Field Error States > previous values > should pass previous value into validate function
+field-error-states/e2e.spec.ts > Field Error States > tab error badge reset > should clear tab error badge after fixing a child field and re-saving
+group-by/e2e.spec.ts > Group By > Query Presets with Virtual Fields > should display virtual field label in preset drawer when groupBy is saved
+group-by/e2e.spec.ts > Group By > Query Presets with Virtual Fields > should display virtual field label in preset list cell
+group-by/e2e.spec.ts > Group By > Query Presets with Virtual Fields > should display virtual field label when editing a preset
+group-by/e2e.spec.ts > Group By > Trash > should properly clear group-by in trash view
+group-by/e2e.spec.ts > Group By > Trash > should properly navigate to trashed doc edit view from group-by in trash view
+group-by/e2e.spec.ts > Group By > Trash > should show trashed docs in trash view when group-by is active
+group-by/e2e.spec.ts > Group By > can bulk delete within a single table without affecting the others
+group-by/e2e.spec.ts > Group By > can bulk edit across pages within a single table without affecting the others
+group-by/e2e.spec.ts > Group By > can bulk edit within a single table without affecting the others
+group-by/e2e.spec.ts > Group By > can select all rows within a single table as expected
+group-by/e2e.spec.ts > Group By > should apply columns to all tables
+group-by/e2e.spec.ts > Group By > should apply filters to all tables
+group-by/e2e.spec.ts > Group By > should apply filters to the distinct results of the group-by field
+group-by/e2e.spec.ts > Group By > should apply group header spacing only in grid layout
+group-by/e2e.spec.ts > Group By > should display field options in group-by popup
+group-by/e2e.spec.ts > Group By > should fall back to the field name in the group-by button when a nested field has no label
+group-by/e2e.spec.ts > Group By > should group by boolean values
+group-by/e2e.spec.ts > Group By > should group by date fields even when their values are null
+group-by/e2e.spec.ts > Group By > should group by monomorphic has many relationship field
+group-by/e2e.spec.ts > Group By > should group by monomorphic has one relationship field
+group-by/e2e.spec.ts > Group By > should group by polymorphic has many relationship field
+group-by/e2e.spec.ts > Group By > should group by polymorphic has one relationship field
+group-by/e2e.spec.ts > Group By > should group by relationships even when their values are null
+group-by/e2e.spec.ts > Group By > should hide field from groupBy options when admin.disableGroupBy is true
+group-by/e2e.spec.ts > Group By > should hide the group by control for collections with no groupable fields
+group-by/e2e.spec.ts > Group By > should load group-by from user preferences
+group-by/e2e.spec.ts > Group By > should not render per table pagination controls when group-by is not active
+group-by/e2e.spec.ts > Group By > should omit unsupported fields from appearing as options in the group-by popup
+group-by/e2e.spec.ts > Group By > should open and close group-by popup
+group-by/e2e.spec.ts > Group By > should paginate globally (all tables)
+group-by/e2e.spec.ts > Group By > should paginate per table
+group-by/e2e.spec.ts > Group By > should preserve unrelated URL parameters when changing group-by
+group-by/e2e.spec.ts > Group By > should properly group by field
+group-by/e2e.spec.ts > Group By > should render date fields in proper format when displayed as table headers
+group-by/e2e.spec.ts > Group By > should render grouped document cards and preserve group pagination in grid layout
+group-by/e2e.spec.ts > Group By > should render the label of a nested field as text in the group-by button
+group-by/e2e.spec.ts > Group By > should reset ?queryByGroup= param when other params change
+group-by/e2e.spec.ts > Group By > should reset group-by using the global "clear" button
+group-by/e2e.spec.ts > Group By > should reset group-by via clear button in popup header
+group-by/e2e.spec.ts > Group By > should show the group by control for collections with groupable fields
+i18n/e2e.spec.ts > i18n > ensure i18n labels and useTranslation hooks display correct translation
+i18n/e2e.spec.ts > i18n > ensure translations update correctly when switching language
+i18n/e2e.spec.ts > i18n > i18n labels > should display translated collections and globals config options
+i18n/e2e.spec.ts > i18n > i18n labels > should show fallback pill field label
+i18n/e2e.spec.ts > i18n > i18n labels > should show translated document field label
+i18n/e2e.spec.ts > i18n > i18n labels > should show translated field label in the sort button labels
+i18n/e2e.spec.ts > i18n > i18n labels > should show translated field label in where builder
+i18n/e2e.spec.ts > i18n > i18n labels > should show translated pill field label
+server-url/e2e.spec.ts > serverURL > can load admin panel
+server-url/e2e.spec.ts > serverURL > can log out
+versions/e2e.spec.ts > Versions > Collections - publish specific locale > should preserve block metadata when publishing specific locale after initial save without blocks
+versions/e2e.spec.ts > Versions > Collections - publish specific locale > should publish specific locale
+versions/e2e.spec.ts > Versions > Collections - publish specific locale > should show option to publish current locale
+versions/e2e.spec.ts > Versions > Collections - publish specific locale > should show publish all locales dropdown
+versions/e2e.spec.ts > Versions > Collections with draft validation > - can safely trigger validation errors and then continue editing
+versions/e2e.spec.ts > Versions > Collections with draft validation > - can save
+versions/e2e.spec.ts > Versions > Collections with draft validation > - shows a prevent leave alert when form is submitted but invalid
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - applies field hooks to form state after autosave runs
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - can safely trigger validation errors and then continue editing
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - can save
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - does not display success toast after autosave complete
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - does not override local changes to form state after autosave runs
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - does not override local changes to form state after autosave runs within document drawer
+versions/e2e.spec.ts > Versions > Collections with draft validation > - with autosave - shows a prevent leave alert when form is submitted but invalid
+versions/e2e.spec.ts > Versions > Globals - publish individual locale > should show option to publish current locale
+versions/e2e.spec.ts > Versions > Globals - publish individual locale > should show publish all locales dropdown
+versions/e2e.spec.ts > Versions > Restore historical content > should directly restore a version when drafts are disabled
+versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical draft localized collection as drafts without changing live content
+versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical draft scalar global as a draft
+versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical mixed localized collection as drafts without changing live content
+versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical published localized collection as drafts without changing live content
+versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical published scalar collection as a draft
+versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical published scalar global as a draft
+versions/e2e.spec.ts > Versions > Scheduled publish > can still schedule publish once autosave is triggered
+versions/e2e.spec.ts > Versions > Scheduled publish > greys out past times in the date picker
+versions/e2e.spec.ts > Versions > Scheduled publish > schedule publish config is respected
+versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should reopen the calendar at the selected scheduling month
+versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should use Eastern Time at 2030-01-15T12:02:00Z for empty and selected-date time bounds
+versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should use Eastern Time at 2030-01-16T00:02:00Z for empty and selected-date time bounds
+versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should use Paris at 2030-01-15T12:02:00Z for empty and selected-date time bounds
+versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should use Tokyo at 2030-01-15T20:02:00Z for empty and selected-date time bounds
+versions/e2e.spec.ts > Versions > Scheduled publish > should default to publish when scheduling a published document
+versions/e2e.spec.ts > Versions > Scheduled publish > should not clip the calendar popup inside the schedule publish drawer
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders JSON fields containing HTML special characters
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for array fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for block fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for checkbox fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for code fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for collapsible fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for collapsibles within block fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for date fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for email fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for localized array fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for named group fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for named tabs
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for named tabs within block fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for number fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for point fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for radio fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for relationship fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for relationship fields with maxDepth: 0
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for richtext fields with custom Diff component
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for row fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for rows within block fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for select fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for text fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for text within rows within unnamed tabs within block fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for textArea fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for unnamed tabs
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for unnamed tabs within block fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for unnamed, labeled group fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for unnamed, unlabeled group fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for upload fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders modified-only diff for localized array fields
+versions/e2e.spec.ts > Versions > Versions diff view > correctly renders text fields containing HTML special characters
+versions/e2e.spec.ts > Versions > Versions diff view > diff is displayed correctly when editing 2nd array in a arrays field with 3 arrays
+versions/e2e.spec.ts > Versions > Versions diff view > diff is displayed correctly when editing 2nd block in a blocks field with 3 blocks
+versions/e2e.spec.ts > Versions > Versions diff view > does not render diff for fields with read access control false
+versions/e2e.spec.ts > Versions > Versions diff view > should handle swapping blocks with polymorphic relationships (single vs hasMany)
+versions/e2e.spec.ts > Versions > Versions diff view > should render diff
+versions/e2e.spec.ts > Versions > Versions diff view > should render diff collapser for nested fields
+versions/e2e.spec.ts > Versions > Versions diff view > should render diff for nested fields
+versions/e2e.spec.ts > Versions > Versions diff view > should respect read access for relationship labels
+versions/e2e.spec.ts > Versions > Versions diff view > should show the current version title in step nav for all versions
+versions/e2e.spec.ts > Versions > draft collections > autosave relationships - should select doc after creating from relationship field
+versions/e2e.spec.ts > Versions > draft collections > collection - autosave - should not create duplicates when clicking Create new
+versions/e2e.spec.ts > Versions > draft collections > collection - autosave - should not re-autosave when nested virtual fields change in the response
+versions/e2e.spec.ts > Versions > draft collections > collection - autosave - should not re-autosave when virtual fields change in the response
+versions/e2e.spec.ts > Versions > draft collections > collection - autosave - should redirect from create to edit URL after first save
+versions/e2e.spec.ts > Versions > draft collections > collection - autosave - should save edits to writable virtual fields
+versions/e2e.spec.ts > Versions > draft collections > collection - should autosave
+versions/e2e.spec.ts > Versions > draft collections > collection - should autosave using proper depth
+versions/e2e.spec.ts > Versions > draft collections > collection - should not show "save as draft" button when showSaveDraftButton is false
+versions/e2e.spec.ts > Versions > draft collections > collection - should show "save as draft" button when showSaveDraftButton is true
+versions/e2e.spec.ts > Versions > draft collections > collection - should update updatedAt
+versions/e2e.spec.ts > Versions > draft collections > collection - should update updatedAt on autosave
+versions/e2e.spec.ts > Versions > draft collections > collection — autosave should only update the current document
+versions/e2e.spec.ts > Versions > draft collections > collection — has versions route
+versions/e2e.spec.ts > Versions > draft collections > collection — has versions tab
+versions/e2e.spec.ts > Versions > draft collections > collection — respects max number of versions
+versions/e2e.spec.ts > Versions > draft collections > collection — should show "has published version" status in list view when draft is saved after publish
+versions/e2e.spec.ts > Versions > draft collections > collection — tab displays proper number of versions
+versions/e2e.spec.ts > Versions > draft collections > collections — should hide publish button when access control prevents create
+versions/e2e.spec.ts > Versions > draft collections > collections — should hide publish button when access control prevents update
+versions/e2e.spec.ts > Versions > draft collections > collections — should hide unpublish button when access control prevents update
+versions/e2e.spec.ts > Versions > draft collections > collections — should keep publish button hidden after saving draft when access control prevents update
+versions/e2e.spec.ts > Versions > draft collections > collections — should not increment version count when unpublishing
+versions/e2e.spec.ts > Versions > draft collections > collections — should not show unpublish button when drafts are not enabled
+versions/e2e.spec.ts > Versions > draft collections > collections — should render custom unpublish button
+versions/e2e.spec.ts > Versions > draft collections > collections — should show custom error message when unpublishing fails
+versions/e2e.spec.ts > Versions > draft collections > correctly increments version count
+versions/e2e.spec.ts > Versions > draft collections > global — has versions route
+versions/e2e.spec.ts > Versions > draft collections > global — has versions tab
+versions/e2e.spec.ts > Versions > draft collections > global — respects max number of versions
+versions/e2e.spec.ts > Versions > draft collections > should restore a draft without changing the published document
+versions/e2e.spec.ts > Versions > draft collections > should restore localized docs correctly
+versions/e2e.spec.ts > Versions > draft collections > should restore version as draft
+versions/e2e.spec.ts > Versions > draft collections > should restore version with correct data
+versions/e2e.spec.ts > Versions > draft collections > should retain localized data during autosave
+versions/e2e.spec.ts > Versions > draft collections > should save versions with custom IDs
+versions/e2e.spec.ts > Versions > draft collections > should show collection versions view level action in collection versions view
+versions/e2e.spec.ts > Versions > draft collections > should show currently published version status in versions view
+versions/e2e.spec.ts > Versions > draft collections > should show documents title in relationship even if draft document
+versions/e2e.spec.ts > Versions > draft collections > should show global versions view level action in globals versions view
+versions/e2e.spec.ts > Versions > draft collections > should show unpublished version status in versions view
+versions/e2e.spec.ts > Versions > draft collections > without readVersions permission > should maintain Draft status when saving draft multiple times
+versions/e2e.spec.ts > Versions > draft collections > without readVersions permission > should show Draft status when creating and saving a new draft document
+versions/e2e.spec.ts > Versions > draft collections > without readVersions permission > should show Published status after publishing a draft document
+versions/e2e.spec.ts > Versions > draft globals > global - should autosave
+versions/e2e.spec.ts > Versions > draft globals > global - should not show "save as draft" button when showSaveDraftButton is false
+versions/e2e.spec.ts > Versions > draft globals > global - should show "save as draft" button when showSaveDraftButton is true
+versions/e2e.spec.ts > Versions > draft globals > global — has versions route
+versions/e2e.spec.ts > Versions > draft globals > global — has versions tab
+versions/e2e.spec.ts > Versions > draft globals > global — respects max number of versions
+versions/e2e.spec.ts > Versions > draft globals > global — should show versions drawer when SelectComparison more option is clicked
+versions/e2e.spec.ts > Versions > draft globals > globals — dot menu should only contain unpublish and copy to locale options
+versions/e2e.spec.ts > Versions > draft globals > globals — should hide publish button when access control prevents update
+versions/e2e.spec.ts > Versions > draft globals > globals — should hide unpublish button when access control prevents update
+versions/e2e.spec.ts > Versions > draft globals > globals — should keep publish button hidden after saving draft when access control prevents update
+versions/e2e.spec.ts > Versions > draft globals > globals — should not increment version count when unpublishing
+versions/e2e.spec.ts > Versions > draft globals > globals — should show unpublish button after publishing
+versions/e2e.spec.ts > Versions > draft globals > should show changed status and published actions after autosaving and reloading a global
+versions/e2e.spec.ts > Versions > draft globals > should show global versions view level action in globals versions view
+versions/e2e.spec.ts > Versions > draft upload collections > should create a draft version with the new file without altering the published doc
+versions/e2e.spec.ts > Versions > draft upload collections > should keep published status after reuploading a file and saving as draft
