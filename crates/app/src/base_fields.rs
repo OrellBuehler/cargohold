@@ -1,102 +1,91 @@
-use cargohold_contracts::{
-    Auth, DefaultValue, DefaultValueArgs, Field, FieldAccessArgs, FieldAdmin, FieldHookArgs,
-    FieldHookOutput, Function, I18n, IntoFunction, Label, SyncFunction, Value, array, date, email,
-    json, now_iso, number, relationship, text,
+use std::{
+    sync::{
+        OnceLock,
+        atomic::{AtomicU32, Ordering},
+    },
+    time::SystemTime,
 };
 
-fn never() -> Option<Function<FieldAccessArgs, bool>> {
-    Some((|_: FieldAccessArgs| async { false }).into_function())
-}
+use cargohold_contracts::{
+    Component, DefaultValue, DefaultValueArgs, Field, FieldAdmin, FieldHookArgs, FieldHookOutput,
+    I18n, Label, SyncFunction, Value, date, select, text,
+};
+
+use crate::fields::disabled_in_bulk_edit;
 
 pub(crate) fn translated(key: &'static str) -> Label {
     Label::Function(SyncFunction::new(move |i18n: I18n| i18n.t(key)))
 }
 
-pub(crate) fn authorship_field(name: &str, users: &[String]) -> Field {
-    let label = match name {
-        "createdBy" => "general:createdBy",
-        _ => "general:updatedBy",
-    };
-    let mut field: Field = relationship(name, users.to_vec())
-        .label(translated(label))
-        .max_depth(1)
-        .admin(FieldAdmin::new().hidden(true))
-        .into();
-    field.access.create = never();
-    field.access.update = never();
-    field
+fn hidden() -> FieldAdmin {
+    FieldAdmin::new()
+        .disabled(disabled_in_bulk_edit())
+        .hidden(true)
 }
 
-pub(crate) fn timestamp_field(name: &str) -> Field {
-    let label = match name {
-        "createdAt" => "general:createdAt",
-        _ => "general:updatedAt",
-    };
+pub(crate) fn timestamp_field(name: &str, label: &'static str) -> Field {
     date(name)
         .index()
         .label(translated(label))
-        .admin(FieldAdmin::new().hidden(true))
+        .admin(hidden())
         .into()
 }
 
-fn internal(mut field: Field) -> Field {
-    field.hidden = true;
-    field.access.create = never();
-    field.access.update = never();
-    field
-}
-
-pub(crate) fn auth_fields(auth: &Auth) -> Vec<Field> {
-    let mut fields: Vec<Field> = vec![
-        email("email")
-            .label(translated("general:email"))
-            .before_change(|args: FieldHookArgs| {
-                match args.value.as_ref().and_then(Value::as_str) {
-                    Some(email) => FieldHookOutput::value(email.to_lowercase().trim()),
-                    None => FieldHookOutput::default(),
-                }
-            })
-            .required()
-            .unique()
-            .into(),
-        internal(text("resetPasswordToken").into()),
-        internal(date("resetPasswordExpiration").into()),
-        internal(text("salt").into()),
-        internal(text("hash").into()),
-    ];
-    if auth.forgot_password.min_request_interval > 0 {
-        fields.push(internal(date("resetPasswordRequestedAt").into()));
-    }
-    if auth.max_login_attempts > 0 {
-        fields.push(internal(number("loginAttempts").default_value(0).into()));
-        fields.push(internal(date("lockUntil").into()));
-    }
-    if auth.use_sessions {
-        fields.push(sessions());
-    }
-    fields
-}
-
-fn sessions() -> Field {
-    let mut field: Field = array("sessions")
-        .read_access(async |args: FieldAccessArgs| {
-            let user = args.req.user.as_ref().and_then(|user| user.get("id"));
-            let own = args.doc.as_ref().and_then(|doc| doc.get("id"));
-            user.is_some_and(|id| !id.is_null() && own == Some(id))
+pub(crate) fn id_field() -> Field {
+    text("id")
+        .label("ID")
+        .default_value(DefaultValue::function(|_: DefaultValueArgs| object_id()))
+        .admin(FieldAdmin::new().hidden(true))
+        .before_change(|args: FieldHookArgs| {
+            let own = args.value.filter(|value| {
+                !matches!(value, Value::Null | Value::Bool(false)) && value.as_str() != Some("")
+            });
+            FieldHookOutput::value(own.unwrap_or_else(|| object_id().into()))
         })
+        .before_duplicate(|_: FieldHookArgs| FieldHookOutput::value(object_id()))
+        .into()
+}
+
+pub(crate) fn block_name_field() -> Field {
+    text("blockName")
+        .label("Block Name")
         .admin(FieldAdmin::new().disabled(true))
-        .field(text("id").required())
-        .field(
-            date("createdAt")
-                .default_value(DefaultValue::function(|_: DefaultValueArgs| now_iso())),
-        )
-        .field(date("expiresAt").required())
-        .field(number("refreshCount"))
-        .field(date("refreshedAt"))
-        .field(text("label"))
-        .field(text("type"))
-        .field(json("metadata"))
-        .into();
-    field.access.update = never();
+        .into()
+}
+
+pub(crate) fn status_field(is_localized: bool) -> Field {
+    let mut field: Field = select(
+        "_status",
+        [
+            ("draft", translated("version:draft")),
+            ("published", translated("version:published")),
+        ],
+    )
+    .default_value("draft")
+    .index()
+    .label(translated("version:status"))
+    .admin(FieldAdmin::new().disabled(disabled_in_bulk_edit()))
+    .into();
+    field.admin.components.field = Some(Component::Disabled);
+    field.localized = is_localized;
     field
+}
+
+pub fn object_id() -> String {
+    static PROCESS: OnceLock<[u8; 5]> = OnceLock::new();
+    static COUNTER: OnceLock<AtomicU32> = OnceLock::new();
+    let process = PROCESS.get_or_init(random);
+    let counter = COUNTER.get_or_init(|| AtomicU32::new(u32::from_be_bytes(random())));
+    let seconds = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs() & 0xffff_ffff);
+    let count = counter.fetch_add(1, Ordering::Relaxed) & 0xff_ffff;
+    let process: String = process.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("{seconds:08x}{process}{count:06x}")
+}
+
+fn random<const N: usize>() -> [u8; N] {
+    let mut bytes = [0; N];
+    let _ = getrandom::fill(&mut bytes);
+    bytes
 }

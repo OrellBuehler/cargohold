@@ -13,7 +13,7 @@ use std::{
 };
 
 use cargohold::{
-    Config, Error, Result, db::PushSchema, json, log_to_stderr, postgres, serve, start,
+    Config, Error, Result, Value, db::PushSchema, json, log_to_stderr, postgres, serve, start,
 };
 use tokio::{net::TcpListener, sync::oneshot};
 
@@ -26,6 +26,7 @@ struct Options {
     app: String,
     port: u16,
     is_definition: bool,
+    print_config: bool,
     stop_with_stdin: bool,
 }
 
@@ -67,6 +68,7 @@ fn run() -> Result<ExitCode> {
             "--dir" => {
                 value()?;
             }
+            "--config" => options.print_config = true,
             "--stop-with-stdin" => options.stop_with_stdin = true,
             name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
             unknown => return Err(Error::internal(format!("Unknown argument {unknown}"))),
@@ -80,6 +82,11 @@ fn run() -> Result<ExitCode> {
         println!("{}", json!(app(Config::new("TEST_SECRET", postgres("")))));
         return Ok(ExitCode::SUCCESS);
     }
+    if options.print_config {
+        let config = app(Config::new("TEST_SECRET", postgres("")));
+        println!("{}", finish(with_defaults(&options.app, config))?);
+        return Ok(ExitCode::SUCCESS);
+    }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -87,19 +94,20 @@ fn run() -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn sanitize() -> Result<()> {
-    let mut json = String::new();
-    std::io::stdin().read_to_string(&mut json)?;
-    let config: Config = serde_json::from_str(&json)?;
-    let input = serde_json::to_value(&config)?;
+fn finish(config: Config) -> Result<Value> {
     let finished = tokio::runtime::Builder::new_current_thread()
         .build()?
         .block_on(cargohold::sanitize(config));
-    let answer = match finished {
-        Ok((config, _)) => json!({ "input": input, "finished": config }),
-        Err(error) => json!({ "input": input, "error": error.to_string() }),
-    };
-    println!("{answer}");
+    Ok(match finished {
+        Ok((config, _)) => json!({ "finished": config }),
+        Err(error) => json!({ "error": error.to_string() }),
+    })
+}
+
+fn sanitize() -> Result<()> {
+    let mut data = String::new();
+    std::io::stdin().read_to_string(&mut data)?;
+    println!("{}", finish(serde_json::from_str(&data)?)?);
     Ok(())
 }
 
