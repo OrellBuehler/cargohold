@@ -1,10 +1,11 @@
 use cargohold::{
     Collection, CollectionAdmin, CollectionVersions, DisabledIn, FieldAdmin, FieldComponents,
     Label, Labels, Pagination, Position, document, group, json, number, radio, relationship,
-    rich_text, row, select, tab, tabs, text, ui, unnamed_group, unnamed_tab, upload,
+    rich_text,
+    richtext::{fixed_toolbar_feature, lexical, relationship_feature},
+    row, select, tab, tabs, text, ui, unnamed_group, unnamed_tab, upload,
 };
 
-// Not ported yet: rich_text: editor (lexicalEditor), admin/collections/Posts.ts:111
 pub fn posts() -> Collection {
     Collection::new("posts")
         .admin(
@@ -81,7 +82,13 @@ pub fn posts() -> Collection {
                         .field(text("title"))
                         .field(text("description"))
                         .field(number("number"))
-                        .field(rich_text("richText"))
+                        .field(
+                            rich_text("richText").editor(
+                                lexical()
+                                    .feature(fixed_toolbar_feature())
+                                    .feature(relationship_feature()),
+                            ),
+                        )
                         .field(
                             ui("demoUIField")
                                 .admin(FieldAdmin::new().components(FieldComponents {

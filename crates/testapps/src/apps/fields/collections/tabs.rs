@@ -1,11 +1,10 @@
 use cargohold::{
     Block, BlockAdmin, Collection, Component, ConditionArgs, Field, FieldAdmin, FieldComponents,
     FieldHookArgs, FieldHookOutput, Label, Labels, Position, Value, array, blocks, checkbox,
-    collapsible, document, group, json, number, rich_text, row, tab, tabs, text, textarea, ui,
-    unnamed_tab,
+    collapsible, document, group, json, number, rich_text, richtext::lexical, row, tab, tabs, text,
+    textarea, ui, unnamed_tab,
 };
 
-// Not ported yet: rich_text: editor (lexicalEditor), fields/collections/Blocks/index.ts:30
 fn content() -> Block {
     Block::new("content")
         .image_url("/api/uploads/file/payload480x320.jpg")
@@ -15,7 +14,7 @@ fn content() -> Block {
             Component::from("./collections/Blocks/components/CustomBlockLabel.tsx"),
         )]))
         .field(text("text").required())
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical()))
 }
 
 fn with_icon() -> Block {

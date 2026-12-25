@@ -1,6 +1,6 @@
 use cargohold::{
     Collection, Config, DocumentExt, FieldHookArgs, Labels, TypescriptConfig, Value, relationship,
-    rich_text, text,
+    rich_text, richtext::lexical, text,
 };
 
 fn posts() -> Collection {
@@ -14,20 +14,18 @@ fn owner_before_change(args: FieldHookArgs) -> Option<Value> {
     args.req.user.as_ref()?.id().map(Value::from)
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), dataloader/config.ts:51
 fn relation_a() -> Collection {
     Collection::new("relation-a")
         .field(relationship("relationship", "relation-b"))
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical()))
         .labels(Labels::new("Relation A", "Relation As"))
         .versions(false)
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), dataloader/config.ts:71
 fn relation_b() -> Collection {
     Collection::new("relation-b")
         .field(relationship("relationship", "relation-a"))
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical()))
         .labels(Labels::new("Relation B", "Relation Bs"))
         .versions(false)
 }

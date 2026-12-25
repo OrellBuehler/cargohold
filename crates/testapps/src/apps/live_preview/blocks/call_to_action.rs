@@ -1,17 +1,18 @@
 use cargohold::{
     Block, ConditionArgs, FieldAdmin, Labels, array, checkbox, document, group,
     js::{Js, Prop},
-    radio, relationship, rich_text, row, select, text,
+    radio, relationship, rich_text,
+    richtext::lexical,
+    row, select, text,
 };
 
 use crate::apps::live_preview::fields::invert_background;
 
-// Not ported yet: rich_text: editor (lexicalEditor), live-preview/blocks/CallToAction/index.ts:20
 pub fn call_to_action() -> Block {
     Block::new("cta")
         .labels(Labels::new("Call to Action", "Calls to Action"))
         .field(invert_background::invert_background())
-        .field(rich_text("richText").label("Rich Text"))
+        .field(rich_text("richText").label("Rich Text").editor(lexical()))
         .field(
             array("links")
                 .field(

@@ -3,16 +3,55 @@ pub mod input_schema;
 use cargohold::{
     Access, AccessArgs, Api, Auth, BeforeChangeArgs, BeforeValidateArgs, Block, Collection,
     CollectionVersions, CompoundIndex, Document, Drafts, Error, FieldAccessArgs, FieldHookArgs,
-    FieldOperation, GraphqlCollection, Locale, LoginWithUsername, Operation, Result, Upload,
-    ValidateArgs, Validity, Value, array, blocks, checkbox, field, join, json, point, relationship,
-    rich_text, select, text,
+    FieldHookOutput, FieldOperation, GraphqlCollection, Locale, LoginWithUsername, Operation,
+    Result, Upload, ValidateArgs, Validity, Value, array, blocks, checkbox, field, join, json,
+    point, relationship, rich_text,
+    richtext::{blocks_feature, lexical},
+    select, text,
 };
 use cargohold_fields::created_by;
 use http::Method;
 
 use crate::apps::validate::{shared, shared::is_on, write_safety};
 
-// Not ported yet: block_rich_text: editor (lexicalEditor), validate/collections.ts:158
+fn nested_field_validate_block() -> Block {
+    Block::new("nestedFieldValidateBlock").field(
+        text("value")
+            .before_change(value_before_change)
+            .validate(value_validate),
+    )
+}
+
+// Not ported yet: validate/collections.ts:51
+//
+// ({ context, operation, req, value }) => {
+//   recordHook({
+//     context,
+//     hook: 'nestedBlockFieldBeforeChange',
+//     operation,
+//     requestOperation: req.operation,
+//   })
+//   return value
+// }
+fn value_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
+    Err(Error::not_implemented("validate/collections.ts:51"))
+}
+
+// Not ported yet: validate/collections.ts:62
+//
+// (value, { operation, req }) => {
+//   recordHook({
+//     context: req.context,
+//     hook: 'nestedBlockFieldValidate',
+//     operation,
+//     requestOperation: req.operation,
+//   })
+//   return typeof value === 'string' && value.length > 0 ? true : 'Value is required'
+// }
+fn value_validate(_: ValidateArgs) -> Result<Validity> {
+    Err(Error::not_implemented("validate/collections.ts:62"))
+}
+
 pub fn validation_collection() -> Collection {
     Collection::new("validation-items")
         .create_access(validation_items_create_access)
@@ -30,7 +69,10 @@ pub fn validation_collection() -> Collection {
                 .required()
                 .validate(title_validate),
         )
-        .field(rich_text("blockRichText"))
+        .field(
+            rich_text("blockRichText")
+                .editor(lexical().feature(blocks_feature().block(nested_field_validate_block()))),
+        )
         .field(text("summary").required())
         .field(text("localeSensitiveValue").validate(locale_sensitive_value_validate))
         .field(text("status").default_value("draft").required())

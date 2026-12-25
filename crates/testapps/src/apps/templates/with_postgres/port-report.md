@@ -17,11 +17,10 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 2 times: has no counterpart yet
+- 1 times: has no counterpart yet
 
 ### src/payload_config
 
-- `editor (lexicalEditor)` has no counterpart yet, `src/payload.config.ts:22`
 - `upload.transformers` has no counterpart yet, `src/payload.config.ts:34`
 
 ## Packages

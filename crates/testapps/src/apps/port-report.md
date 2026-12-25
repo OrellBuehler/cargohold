@@ -7,63 +7,33 @@ Written by `cargohold-port`, do not edit.
 | Apps | 139 |
 | Collections | 993 |
 | Globals | 125 |
-| Blocks | 314 |
-| Fields | 5423 |
+| Blocks | 401 |
+| Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1155 of 1366 |
+| Functions | 1161 of 1376 |
 | Others that are written by hand | 138 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1100 of 1233 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1106 of 1243 |
 
 ## Left to do
 
+- 2 times: changes a field that Payload adds
 - 2 times: has an unknown form
-- 173 times: has no counterpart yet
+- 72 times: has no counterpart yet
 - 55 times: is not ported
-- 73 times: needs to be written by hand
-
-### a11y/collections/posts
-
-- `body: editor (lexicalEditor)` has no counterpart yet, `a11y/collections/Posts/index.ts:281`
-- `content: editor (lexicalEditor)` has no counterpart yet, `a11y/collections/Posts/index.ts:200`
+- 82 times: needs to be written by hand
 
 ### a11y/config
 
-- `editor (lexicalEditor)` has no counterpart yet, `a11y/config.ts:105`
 - `plugins (seoPlugin)` is not ported, `a11y/config.ts:135`
 - `upload.transformers` has no counterpart yet, `a11y/config.ts:44`
 
 ### access_control/collections/owned_documents
 
-- `content: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/OwnedDocuments/index.ts:90`
-
-### access_control/collections/regression_1
-
-- `art: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:91`
-- `rich_text1: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:19`
-- `rich_text2: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:36`
-- `rich_text3: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:48`
-- `rich_text4: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:62`
-- `rich_text5: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:74`
-- `rich_text6: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:105`
-- `rich_text7: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-1/index.ts:119`
-
-### access_control/collections/regression_2
-
-- `rich_text1: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-2/index.ts:15`
-- `rich_text2: editor (lexicalEditor)` has no counterpart yet, `access-control/collections/Regression-2/index.ts:33`
+- `content: editor.features` needs to be written by hand, `access-control/collections/OwnedDocuments/index.ts:90`
 
 ### access_control/config_postgreslogs
 
 - `db.logger` has no counterpart yet, `access-control/config.postgreslogs.ts:14`
-
-### admin/collections/fully_featured
-
-- `content: editor (lexicalEditor)` has no counterpart yet, `admin/collections/FullyFeatured.ts:42`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `admin/collections/FullyFeatured.ts:73`
-
-### admin/collections/posts
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `admin/collections/Posts.ts:111`
 
 ### admin/config
 
@@ -97,13 +67,8 @@ Written by `cargohold-port`, do not edit.
 
 - `graphQL.queries` has no counterpart yet, `collections-graphql/config.ts:414`
 
-### community/collections/posts
-
-- `content: editor (lexicalEditor)` has no counterpart yet, `_community/collections/Posts/index.ts:20`
-
 ### community/config
 
-- `editor (lexicalEditor)` has no counterpart yet, `_community/config.ts:25`
 - `upload.transformers` has no counterpart yet, `_community/config.ts:34`
 
 ### config
@@ -124,17 +89,11 @@ Written by `cargohold-port`, do not edit.
 ### database/get_config
 
 - `posts_before_operation` needs to be written by hand because it reads `payload.db`, `database/getConfig.ts:549`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `database/getConfig.ts:46`
 - `select_db_name` needs to be written by hand because it takes `Option<String>`, `database/getConfig.ts:812`
 
 ### database/row_id_migration/config
 
 - `db` has no counterpart yet, `database/row-id-migration/config.ts:17`
-
-### dataloader/config
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `dataloader/config.ts:51`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `dataloader/config.ts:71`
 
 ### email/config
 
@@ -149,17 +108,9 @@ Written by `cargohold-port`, do not edit.
 
 - `email (resendAdapter)` has no counterpart yet, `email-resend/config.ts:22`
 
-### embed/config
-
-- `editor (lexicalEditor)` has no counterpart yet, `embed/config.ts:21`
-
 ### fields/collections/array
 
 - `ui_field: a function in data` is not ported, `fields/collections/Array/index.ts:37`
-
-### fields/collections/blocks
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `fields/collections/Blocks/index.ts:30`
 
 ### fields/collections/radio/custom_jsx_label
 
@@ -168,10 +119,6 @@ Written by `cargohold-port`, do not edit.
 ### fields/collections/select/custom_jsx_label
 
 - `custom_jsx_label` needs to be written by hand because it uses `<svg`, `fields/collections/Select/CustomJSXLabel.tsx:1`
-
-### fields/collections/tabs
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `fields/collections/Blocks/index.ts:30`
 
 ### fields/config
 
@@ -185,23 +132,14 @@ Written by `cargohold-port`, do not edit.
 
 - `upload.transformers` has no counterpart yet, `file-versioning/config.ts:59`
 
-### form_state/collections/autosave_reorder_corruption
-
-- `content: editor (lexicalEditor)` has no counterpart yet, `form-state/collections/AutosaveReorderCorruption/index.ts:26`
-
 ### group_by/config
 
-- `editor (lexicalEditor)` has no counterpart yet, `group-by/config.ts:34`
 - `upload.transformers` has no counterpart yet, `group-by/config.ts:39`
 
 ### hmr/config
 
 - `get_config_marker_handler` needs to be written by hand because it reads `custom`, `hmr/config.ts:22`
 - `hooks.afterHotReload` has no counterpart yet, `hmr/config.ts:32`
-
-### hooks/collections/nested_after_change_hook
-
-- `lexical: editor (lexicalEditor)` has no counterpart yet, `hooks/collections/NestedAfterChangeHook/index.ts:41`
 
 ### joins/collections/operator_handler_joins
 
@@ -223,120 +161,33 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical/collections/lexical/blocks
 
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/blocks.ts:313`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/blocks.ts:389`
-- `rich_text_field: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/blocks.ts:272`
 - `test2_after_read` needs to be written by hand because it calls `asyncFunction`, which creates `new Promise((resolve) => {`, `lexical/collections/Lexical/blocks.ts:152`
-
-### lexical/collections/lexical_access_control
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalAccessControl/index.ts:24`
 
 ### lexical/collections/lexical_autosave
 
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalAutosave/index.ts:35`
-
-### lexical/collections/lexical_autosave_block
-
-- `content: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalAutosaveBlock/index.ts:20`
-
-### lexical/collections/lexical_benchmark
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalBenchmark/index.ts:25`
-
-### lexical/collections/lexical_copy_paste
-
-- `source_block: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalCopyPaste/index.ts:69`
-- `source_reference: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalCopyPaste/index.ts:69`
-- `target: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalCopyPaste/index.ts:31`
-
-### lexical/collections/lexical_custom_cell
-
-- `rich_text_field: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalCustomCell/index.ts:27`
+- `block_title_after_change` needs to be written by hand because it sets a property of `autosaveHookLog`, `lexical/collections/LexicalAutosave/index.ts:48`
+- `relationship_in_link_after_change` needs to be written by hand because it sets a property of `autosaveHookLog`, `lexical/collections/LexicalAutosave/index.ts:77`
 
 ### lexical/collections/lexical_fully_featured
 
+- `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:75`
+- `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:76`
 - `return_null_items_for_block_state_regression` needs to be written by hand because it calls `setNullItems`, `lexical/collections/_LexicalFullyFeatured/index.ts:21`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:60`
-
-### lexical/collections/lexical_heading_feature
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalHeadingFeature/index.ts:17`
-
-### lexical/collections/lexical_in_block
-
-- `content: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalInBlock/index.ts:11`
-- `lexical: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalInBlock/index.ts:45`
-
-### lexical/collections/lexical_jsx_converter
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalJSXConverter/index.ts:13`
 
 ### lexical/collections/lexical_link_feature
 
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalLinkFeature/index.ts:29`
-
-### lexical/collections/lexical_lists_feature
-
-- `only_ordered_list: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalListsFeature/index.ts:24`
-
-### lexical/collections/lexical_localized
-
-- `lexical_blocks_localized: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalLocalized/index.ts:77`
-- `lexical_blocks_sub_localized: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalLocalized/index.ts:29`
-
-### lexical/collections/lexical_nested_blocks
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalNestedBlocks/index.ts:45`
-
-### lexical/collections/lexical_object_reference_bug
-
-- `lexical_editor: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalObjectReferenceBug/index.ts:20`
-
-### lexical/collections/lexical_relationships
-
-- `rich_text2: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalRelationships/index.ts:38`
-- `rich_text3: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalRelationships/index.ts:45`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalRelationships/index.ts:23`
-- `rich_text_localized: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalRelationships/index.ts:58`
-
-### lexical/collections/lexical_slug_field_name_collision
-
-- `collision: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalSlugFieldNameCollision/index.ts:18`
+- `rich_text: editor.link.fields` changes a field that Payload adds, `lexical/collections/LexicalLinkFeature/index.ts:33`
 
 ### lexical/collections/lexical_views
 
-- `custom_default_view: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViews/index.ts:24`
-- `vanilla_view: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViews/index.ts:38`
+- `custom_default_view: editor.features` needs to be written by hand, `lexical/collections/LexicalViews/index.ts:24`
 
 ### lexical/collections/lexical_views_frontend
 
-- `custom_frontend_views: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViewsFrontend/index.ts:25`
-
-### lexical/collections/lexical_views_nested
-
-- `parent_rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViewsNested/index.ts:24`
-
-### lexical/collections/lexical_views_provider
-
-- `rich_text_field: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViewsProvider/index.ts:25`
-
-### lexical/collections/lexical_views_provider_default
-
-- `rich_text_field: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViewsProviderDefault/index.ts:30`
-
-### lexical/collections/lexical_views_provider_fallback
-
-- `rich_text_field: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/LexicalViewsProviderFallback/index.ts:36`
-
-### lexical/collections/on_demand_outside_form
-
-- `hidden_anchor: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/OnDemandOutsideForm/index.ts:20`
+- `custom_frontend_views: editor.features` needs to be written by hand, `lexical/collections/LexicalViewsFrontend/index.ts:25`
 
 ### lexical/collections/rich_text
 
-- `lexical: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/RichText/index.ts:115`
-- `lexical_custom_fields: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/RichText/index.ts:33`
 - `lexical_custom_fields_html_after_read` needs to be written by hand because it comes from a package, ` of a package`
 - `lexical_custom_fields_html_before_change` needs to be written by hand because it comes from a package, ` of a package`
 
@@ -346,27 +197,14 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical/config
 
-- `lexical_simple: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/index.ts:345`
-- `lexical_with_blocks: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/index.ts:389`
+- `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
 
 ### lexical/config_blockreferences
 
-- `lexical_simple: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/index.ts:345`
-- `lexical_with_blocks: editor (lexicalEditor)` has no counterpart yet, `lexical/collections/Lexical/index.ts:389`
-
-### lexical/globals/tabs_with_rich_text
-
-- `rt1: editor (lexicalEditor)` has no counterpart yet, `lexical/globals/TabsWithRichText.ts:30`
-- `rt2: editor (lexicalEditor)` has no counterpart yet, `lexical/globals/TabsWithRichText.ts:44`
-
-### lexical_mdx/collections/posts
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `lexical-mdx/collections/Posts/index.ts:63`
-- `rich_text_unconverted: editor (lexicalEditor)` has no counterpart yet, `lexical-mdx/collections/Posts/index.ts:86`
+- `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
 
 ### lexical_mdx/config
 
-- `editor (lexicalEditor)` has no counterpart yet, `lexical-mdx/config.ts:42`
 - `upload.transformers` has no counterpart yet, `lexical-mdx/config.ts:19`
 
 ### lexical_mdx/mdx/hooks
@@ -374,34 +212,37 @@ Written by `cargohold-port`, do not edit.
 - `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `headlessEditor.update`, `lexical-mdx/mdx/hooks.ts:150`
 - `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, which calls `headlessEditor.setEditorState`, `lexical-mdx/mdx/hooks.ts:74`
 
-### live_preview/blocks/archive_block
+### lexical_mdx/mdx/jsx_blocks/banner
 
-- `intro_content: editor (lexicalEditor)` has no counterpart yet, `live-preview/blocks/ArchiveBlock/index.ts:16`
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/banner.ts:10`
 
-### live_preview/blocks/call_to_action
+### lexical_mdx/mdx/jsx_blocks/code
 
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `live-preview/blocks/CallToAction/index.ts:20`
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/code/code.ts:11`
 
-### live_preview/blocks/content
+### lexical_mdx/mdx/jsx_blocks/inline_code
 
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `live-preview/blocks/Content/index.ts:36`
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/inlineCode.ts:5`
 
-### live_preview/collections/pages
+### lexical_mdx/mdx/jsx_blocks/package_install_options
 
-- `rich_text_lexical: editor (lexicalEditor)` has no counterpart yet, `live-preview/collections/Pages.ts:92`
-- `rich_text_lexical_localized: editor (lexicalEditor)` has no counterpart yet, `live-preview/collections/Pages.ts:104`
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/packageInstallOptions.ts:5`
 
-### live_preview/fields/hero
+### lexical_mdx/mdx/jsx_blocks/rest_examples
 
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `live-preview/fields/hero.ts:35`
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/restExamples/index.ts:52`
+
+### lexical_mdx/mdx/jsx_blocks/text_container
+
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainer.ts:5`
+
+### lexical_mdx/mdx/jsx_blocks/text_container_no_trim
+
+- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
 
 ### live_preview/utilities/format_live_preview_url
 
 - `format_live_preview_url` needs to be written by hand because it waits for `req.payload`, `live-preview/utilities/formatLivePreviewURL.ts:3`
-
-### localization/collections/rich_text
-
-- `lexical: editor (lexicalEditor)` has no counterpart yet, `localization/collections/RichText/index.ts:14`
 
 ### payload_cloud/config
 
@@ -442,7 +283,6 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_form_builder/config
 
-- `editor (lexicalEditor)` has no counterpart yet, `plugin-form-builder/config.ts:59`
 - `plugins (formBuilderPlugin)` is not ported, `plugin-form-builder/config.ts:67`
 
 ### plugin_import_export/collections/pages
@@ -504,7 +344,6 @@ Written by `cargohold-port`, do not edit.
 
 - `collection_tenant_read_access` needs to be written by hand because it calls `getUserTenantIDs`, `plugin-multi-tenant/collections/MenuItems.ts:7`
 - `collection_tenant_update_and_delete_access` needs to be written by hand because it calls `getUserTenantIDs`, `plugin-multi-tenant/collections/MenuItems.ts:46`
-- `content: editor (lexicalEditor)` has no counterpart yet, `plugin-multi-tenant/collections/MenuItems.ts:99`
 
 ### plugin_multi_tenant/config
 
@@ -558,28 +397,14 @@ Written by `cargohold-port`, do not edit.
 
 - `filter_constraints` needs to be written by hand because it takes `FilterConstraintsArgs`, `query-presets/config.ts:75`
 
-### queues/config
-
-- `editor (lexicalEditor)` has no counterpart yet, `queues/getConfig.ts:118`
-
 ### queues/config_crash_worker
 
 - `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
-- `editor (lexicalEditor)` has no counterpart yet, `queues/config.crashWorker.ts:15`
 - `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_postgreslogs
 
 - `db.logger` has no counterpart yet, `queues/config.postgreslogs.ts:14`
-- `editor (lexicalEditor)` has no counterpart yet, `queues/config.postgreslogs.ts:19`
-
-### queues/config_schedules
-
-- `editor (lexicalEditor)` has no counterpart yet, `queues/config.schedules.ts:11`
-
-### queues/config_schedules_autocron
-
-- `editor (lexicalEditor)` has no counterpart yet, `queues/config.schedules-autocron.ts:11`
 
 ### queues/get_config
 
@@ -603,22 +428,9 @@ Written by `cargohold-port`, do not edit.
 
 - `parallel_task_handler` needs to be written by hand because it calls `Array.from`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
-### select/collections/pages
-
-- `rich_text_lexical: editor (lexicalEditor)` has no counterpart yet, `select/collections/Pages/index.ts:76`
-
-### select/config
-
-- `editor (lexicalEditor)` has no counterpart yet, `select/getConfig.ts:115`
-
 ### select/config_postgreslogs
 
 - `db.logger` has no counterpart yet, `select/config.postgreslogs.ts:14`
-- `editor (lexicalEditor)` has no counterpart yet, `select/config.postgreslogs.ts:19`
-
-### server_url/config
-
-- `editor (lexicalEditor)` has no counterpart yet, `server-url/config.ts:20`
 
 ### sizes_to_variants/config
 
@@ -729,16 +541,10 @@ Written by `cargohold-port`, do not edit.
 
 - `storage` has no counterpart yet, `storage-vercel-blob/upload-sessions/config.ts:27`
 
-### trash/config
-
-- `editor (lexicalEditor)` has no counterpart yet, `trash/config.ts:33`
-
 ### types/config
 
-- `editor (lexicalEditor)` has no counterpart yet, `types/config.ts:244`
 - `post_process_2` needs to be written by hand because it takes `PostProcessArgs`, `types/config.ts:297`
 - `post_process` needs to be written by hand because it takes `PostProcessArgs`, `types/config.ts:292`
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `types/config.ts:217`
 - `users_plural` needs to be written by hand because it comes from a package, `plural of a package`
 - `users_singular` needs to be written by hand because it comes from a package, `singular of a package`
 
@@ -778,30 +584,16 @@ Written by `cargohold-port`, do not edit.
 
 ### v4/base_config
 
-- `abstract: editor (lexicalEditor)` has no counterpart yet, `v4/collections/Talks/index.ts:108`
-- `code: editor (lexicalEditor)` has no counterpart yet, `v4/collections/RichText/index.ts:103`
-- `content: editor (lexicalEditor)` has no counterpart yet, `v4/collections/Drawers/index.ts:55`
-- `content: editor (lexicalEditor)` has no counterpart yet, `v4/collections/RichText/index.ts:26`
-- `lists: editor (lexicalEditor)` has no counterpart yet, `v4/collections/RichText/index.ts:129`
-- `post_content: editor (lexicalEditor)` has no counterpart yet, `v4/collections/Tabs/index.ts:26`
-- `table: editor (lexicalEditor)` has no counterpart yet, `v4/collections/RichText/index.ts:89`
-- `typography: editor (lexicalEditor)` has no counterpart yet, `v4/collections/RichText/index.ts:119`
+- `jsx` has no counterpart yet, `v4/collections/RichText/index.ts:108`
 
 ### validate/collections
 
-- `block_rich_text: editor (lexicalEditor)` has no counterpart yet, `validate/collections.ts:158`
 - `created_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
 - `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
 - `created_by_label` needs to be written by hand because it comes from a package, `label of a package`
 - `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-
-### validate/collections/input_schema
-
-- `body: editor (lexicalEditor)` has no counterpart yet, `validate/collections/InputSchema.ts:41`
-
-### versions/collections/diff
-
-- `richtext_with_constrained_relationship: editor (lexicalEditor)` has no counterpart yet, `versions/collections/Diff/index.ts:277`
+- `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
+- `value_validate` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:62`
 
 ### versions/config
 

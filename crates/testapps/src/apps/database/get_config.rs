@@ -2,7 +2,9 @@ use cargohold::{
     BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldOperation, OperationArgs, Result,
     Value,
     js::{Js, random_uuid},
-    rich_text, text,
+    rich_text,
+    richtext::{blocks_feature, lexical},
+    text,
 };
 
 pub fn default_value_field() -> Field {
@@ -11,11 +13,24 @@ pub fn default_value_field() -> Field {
         .into()
 }
 
-// Not ported yet: rich_text: editor (lexicalEditor), database/getConfig.ts:46
+fn caption() -> Block {
+    Block::new("caption").field(text("text"))
+}
+
+fn column() -> Block {
+    Block::new("column")
+        .field(rich_text("content").editor(lexical().feature(blocks_feature().block(caption()))))
+}
+
+fn section() -> Block {
+    Block::new("section")
+        .field(rich_text("content").editor(lexical().feature(blocks_feature().block(column()))))
+}
+
 pub fn block_first() -> Block {
     Block::new("block-first")
         .field(text("text"))
-        .field(rich_text("richText"))
+        .field(rich_text("richText").editor(lexical().feature(blocks_feature().block(section()))))
 }
 
 pub fn throw_after_change_after_change(args: FieldHookArgs) -> Result<Option<Value>> {
