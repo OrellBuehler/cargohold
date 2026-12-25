@@ -101,6 +101,7 @@ fn a_root_hook_changes_body_and_status() {
                 Some(AfterErrorResult {
                     response: response.as_object().cloned(),
                     status: Some(StatusCode::BAD_REQUEST),
+                    ..AfterErrorResult::default()
                 })
             };
             settings.hooks.after_error.push(hook.into_function());
@@ -118,6 +119,21 @@ fn a_root_hook_changes_body_and_status() {
 }
 
 #[test]
+fn requests_to_graphql_are_marked() {
+    run(async {
+        let api = |req: Req| async move { json_response(StatusCode::OK, &json!(req.api)) };
+        let cms = cms(Collection::new("posts"), |settings| {
+            for path in ["/graphql", "/graphql-playground"] {
+                settings.endpoints.push(Endpoint::get(path, api));
+            }
+        })
+        .await;
+        assert_eq!(get(&cms, "/api/graphql?draft=true").await.1, "GraphQL");
+        assert_eq!(get(&cms, "/api/graphql-playground").await.1, "REST");
+    });
+}
+
+#[test]
 fn a_collection_hook_runs_before_the_root_hook() {
     run(async {
         let hook = |args: AfterErrorArgs| {
@@ -128,6 +144,7 @@ fn a_collection_hook_runs_before_the_root_hook() {
             Some(AfterErrorResult {
                 response: response.as_object().cloned(),
                 status: None,
+                ..AfterErrorResult::default()
             })
         };
         let posts = Collection::new("posts").after_error(hook);
@@ -139,6 +156,7 @@ fn a_collection_hook_runs_before_the_root_hook() {
                 Some(AfterErrorResult {
                     response: Some(response),
                     status: None,
+                    ..AfterErrorResult::default()
                 })
             };
             settings.hooks.after_error.push(hook.into_function());
