@@ -163,6 +163,8 @@ model! {
         auth: AuthSettings,
         #[serde(skip_serializing_if = "BaseAccess::is_empty")]
         base_access: BaseAccess,
+        #[serde(skip_serializing_if = "String::is_empty")]
+        base_path: String,
         #[serde(skip_serializing_if = "Document::is_empty")]
         body_parser: Document,
         cookie_prefix: String = "payload".into(),
@@ -198,6 +200,7 @@ model! {
         #[serde(rename = "serverURL")]
         server_url: String,
         storage: Vec<Storage>,
+        trailing_slash: bool,
         typescript: TypescriptConfig,
         upload: UploadConfig,
     }

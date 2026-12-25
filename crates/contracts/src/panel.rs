@@ -3,8 +3,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer, ser::Error as _};
 
 use crate::{
-    CollectionPermissions, Document, Error, Id, Page, Permissions, Req, Result, Select, Sort, User,
-    Value, Where, WidgetWidth, json, macros::model, present,
+    CollectionPermissions, Document, Error, File, Id, Page, Permissions, Req, Result, Select, Sort,
+    User, Value, Where, WidgetWidth, json, macros::model, present,
 };
 
 pub type FormState = IndexMap<String, FieldState>;
@@ -110,6 +110,7 @@ impl Element {
 
 #[async_trait]
 pub trait Panel: Send + Sync {
+    fn file(&self, path: &str) -> Option<File>;
     async fn layout(&self, req: Req) -> Result<Layout>;
     async fn page(&self, req: Req, args: PageArgs) -> Result<PageAnswer>;
     async fn call(&self, req: Req, call: ServerFunction) -> Result<Value>;
@@ -117,6 +118,10 @@ pub trait Panel: Send + Sync {
 
 #[async_trait]
 impl Panel for crate::NotImplemented {
+    fn file(&self, _path: &str) -> Option<File> {
+        None
+    }
+
     async fn layout(&self, _req: Req) -> Result<Layout> {
         Err(Error::not_implemented("the panel's layout"))
     }
