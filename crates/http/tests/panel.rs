@@ -175,6 +175,8 @@ fn the_panel_can_be_mounted_elsewhere() {
         assert_eq!(headers["location"], "/cms/admin/?a=b");
         let (_, _, body) = get(&moved, "/cms/admin/").await;
         assert!(body.starts_with("<script src=\"/cms/admin/_panel/a.js\">"));
+        let (_, headers, _) = get(&moved, "/cms/admin/login/").await;
+        assert_eq!(headers["location"], "/cms/admin");
         assert_eq!(
             get(&moved, "/cms/api/panel/layout/").await.0,
             StatusCode::OK

@@ -118,6 +118,7 @@ pub static ENDPOINT: Signature = asynchronous("Req", "Response");
 pub static LABEL: Signature = synchronous("I18n", "String", "String::new()");
 pub static DB_NAME: Signature = synchronous("Option<String>", "String", "args.unwrap_or_default()");
 pub static PLUGIN: Signature = asynchronous("Config", "Config");
+pub static DOC_URL: Signature = asynchronous("DocUrlArgs", "Option<String>");
 pub static URL: Signature = asynchronous("UrlArgs", "Option<String>");
 pub static BASE_FILTER: Signature = asynchronous("BaseFilterArgs", "Option<Where>");
 pub static HIDDEN: Signature = synchronous("HiddenArgs", "bool", "false");
@@ -243,7 +244,7 @@ static COLLECTION_ADMIN: Shape = Shape {
             "enable_rich_text_relationship",
             Bool,
         ),
-        prop("formatDocURL", "format_doc_url", Function(&URL)),
+        prop("formatDocURL", "format_doc_url", Function(&DOC_URL)),
         prop("group", "group", Label),
         prop("groupBy", "group_by", Bool),
         prop(

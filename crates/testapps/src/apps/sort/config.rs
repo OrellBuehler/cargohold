@@ -1,6 +1,6 @@
 use cargohold::{
     Config, Create, Delete, Endpoint, LocalApi, Localization, Req, Response, Result,
-    TypescriptConfig, document, json, json_response,
+    TypescriptConfig, Where, document, json, json_response,
 };
 use http::StatusCode;
 
@@ -11,8 +11,12 @@ use crate::apps::sort::collections::{
 async fn post_seed_handler(req: Req) -> Result<Response> {
     let cms = &req.cms;
     for collection in ["orderable", "orderable-join"] {
-        cms.delete(Delete::new(collection).override_access(true))
-            .await?;
+        cms.delete(
+            Delete::new(collection)
+                .filter(Where::default())
+                .override_access(true),
+        )
+        .await?;
     }
     let create =
         |collection: &str, data| cms.create(Create::new(collection, data).override_access(true));

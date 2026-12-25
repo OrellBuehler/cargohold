@@ -62,7 +62,7 @@ pub(crate) fn mark(user: &mut Document, collection: &SanitizedCollection, strate
     user.insert("_strategy".into(), strategy.into());
 }
 
-pub(crate) async fn with_read_access(
+pub async fn with_read_access(
     req: &Req,
     collection: &Collection,
     user: Document,

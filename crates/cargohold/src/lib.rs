@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use cargohold_contracts::db::{DbContext, Migrate, PushSchema};
+use cargohold_panel::AdminPanel;
 
 pub use cargohold_app::{default_timezones, sanitize};
 pub use cargohold_contracts::*;
@@ -12,6 +13,7 @@ pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
+pub use cargohold_panel::PanelFiles;
 pub use cargohold_translations as languages;
 
 #[derive(Clone, Debug)]
@@ -61,6 +63,7 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_hooks::Fields),
+            panel: Arc::new(AdminPanel::new(PanelFiles::from_env()?)),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),
             ..Operations::default()
         },
