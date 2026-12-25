@@ -1,26 +1,41 @@
 use std::sync::Arc;
 
-use cargohold_auth::{ensure_username_or_email, register};
+use cargohold_auth::{ensure_username_or_email, register, send_verification_email};
 use cargohold_contracts::{
     AccessArgs, Create, Document, DocumentExt, Error, HookOperation, OperationArgs, Req, Result,
-    db, execute_access,
+    Value, db, execute_access,
 };
+use cargohold_fields::fill_empty_slugs;
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::select_for;
-use cargohold_versions::{SaveVersion, has_drafts, save_version};
+use cargohold_versions::{
+    SaveVersion, StatusIntent, StatusRequest, available_locales, has_drafts, has_status_by_locale,
+    save_version,
+};
 
 use crate::{
     Collection,
-    change::{Change, Changed, has_status_by_locale},
+    change::{Change, Changed, drafts},
     db_context,
+    duplicate::{Source, duplicate_source},
     read::{ReadOptions, with_collection},
-    reject_missing,
+    reject_uploads,
 };
 
-pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Result<Document> {
+fn status_for_all(req: &Req, collection: &Collection, args: &Create) -> Option<&'static str> {
+    StatusRequest::new(args.draft, args.publish_all_locales, false).status(
+        req,
+        drafts(collection),
+        None,
+    )
+}
+
+pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -> Result<Document> {
     let override_access = args.override_access;
+    let status = status_for_all(&req, &collection, &args);
+    let intent = StatusIntent::set(&mut args.data, status);
     ensure_username_or_email(&req, &collection, &args.data, None)?;
-    let args = before_operation(
+    let mut args = before_operation(
         &req,
         &collection,
         HookOperation::Create,
@@ -28,22 +43,21 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         args,
     )
     .await?;
-    reject_missing(
-        &collection,
-        &[
-            (args.duplicate_from_id.is_some(), "duplicate"),
-            (
-                has_status_by_locale(&req, &collection),
-                "a status per language",
-            ),
-        ],
-    )?;
+    reject_uploads(&collection)?;
+    let status = status_for_all(&req, &collection, &args);
+    let status = StatusIntent::reconcile(intent, &mut args.data, status);
     let is_draft = args.draft && has_drafts(&collection);
-    let mut args = args;
     if is_draft {
         args.data.insert("_status".into(), "draft".into());
     }
     let operation_args = OperationArgs::from(args.clone());
+    let source = match &args.duplicate_from_id {
+        Some(id) => {
+            let locales = args.selected_locales.as_deref().unwrap_or_default();
+            duplicate_source(&req, &collection, id, locales, is_draft, override_access).await?
+        }
+        None => Source::default(),
+    };
     if !override_access {
         let access_args = AccessArgs {
             data: Some(Arc::new(args.data.clone())),
@@ -52,19 +66,33 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         execute_access(collection.access.create.as_ref(), access_args, false).await?;
     }
 
-    let nothing = Arc::new(Document::new());
+    let source_with_locales = Arc::new(source.with_locales);
     let change = Change {
         req: req.clone(),
         collection: collection.clone(),
         id: None,
-        original_doc: nothing.clone(),
-        doc_with_locales: nothing,
+        original_doc: Arc::new(source.doc),
+        doc_with_locales: source_with_locales.clone(),
         fields_to_validate: None,
         is_draft,
         override_access,
         override_lock: false,
+        status_for_all: status,
     };
-    let Changed { data, with_locales } = change.before(args.data).await?;
+    let Changed {
+        data,
+        mut with_locales,
+        status: changed,
+    } = change.before(args.data).await?;
+    let copied = source_with_locales.get("_status");
+    let copied = copied.filter(|status| status.is_object());
+    if status.is_some() && !changed.applies_to_all && changed.is_allowed && !changed.is_given {
+        with_locales.extend(copied.map(|status| ("_status".into(), status.clone())));
+    }
+    if has_status_by_locale(&req, drafts(&collection)) {
+        set_statuses(&req, &mut with_locales, copied, changed.applies_to_all).await?;
+    }
+    fill_empty_slugs(&req, &collection, &mut with_locales, override_access).await?;
 
     let doc = if collection.auth.is_enabled() {
         register(&req, &collection, with_locales).await?
@@ -94,6 +122,13 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         };
         save_version(&req, &collection, version).await?;
     }
+    if collection.auth.is_enabled()
+        && !args.disable_verification_email
+        && doc.text("email").is_some_and(|email| !email.is_empty())
+        && let Some(token) = doc.text("_verificationToken")
+    {
+        send_verification_email(&req, &collection, &doc, token).await?;
+    }
     let doc = change.after(data, doc, &options).await?;
     after_operation(
         &req,
@@ -104,4 +139,32 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
         doc,
     )
     .await
+}
+
+async fn set_statuses(
+    req: &Req,
+    doc: &mut Document,
+    copied: Option<&Value>,
+    applies_to_all: bool,
+) -> Result<()> {
+    let given = doc.get("_status").filter(|status| status.is_string());
+    let mut statuses = match (doc.get("_status"), copied) {
+        (Some(Value::Object(statuses)), _) => statuses.clone(),
+        (_, Some(Value::Object(copied))) if applies_to_all && given.is_some() => copied.clone(),
+        _ => Document::new(),
+    };
+    if applies_to_all {
+        for locale in available_locales(req).await? {
+            statuses.insert(locale, "published".into());
+        }
+    } else if let Some(given) = given {
+        let localization = req.cms.config.localization.as_ref();
+        let locales = localization.map_or(&[][..], |options| &options.locales);
+        let locales = locales.iter().map(|locale| locale.code.clone());
+        statuses.extend(locales.map(|locale| (locale, given.clone())));
+    } else {
+        return Ok(());
+    }
+    doc.insert("_status".into(), statuses.into());
+    Ok(())
 }

@@ -511,7 +511,7 @@ operations! {
     }
 
     pub trait GlobalOperations {
-        find_global(FindGlobal) -> Document;
+        find_global(FindGlobal) -> Option<Document>;
         update_global(UpdateGlobal) -> Document;
         validate_global(ValidateGlobal) -> ValidationResult;
         find_global_versions(FindGlobalVersions) -> Page;

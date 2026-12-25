@@ -134,6 +134,10 @@ pub trait StorageAdapter: Send + Sync {
     async fn upload_instructions(&self, _req: &Req, _upload: UploadRequest) -> Result<Value> {
         Err(Error::not_implemented("client uploads for this storage"))
     }
+
+    fn accepts_segments(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

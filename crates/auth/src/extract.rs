@@ -80,6 +80,17 @@ pub(crate) fn origin(url: &str) -> Option<String> {
     })
 }
 
+pub fn without_cross_site_user(req: &Req) -> Req {
+    let headers = &req.headers;
+    let is_cross_site = header(headers, "sec-fetch-site") == Some("cross-site")
+        && header(headers, "sec-fetch-mode") == Some("navigate");
+    if is_cross_site {
+        req.with(|parts| parts.user = None)
+    } else {
+        req.clone()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use http::{HeaderName, HeaderValue};

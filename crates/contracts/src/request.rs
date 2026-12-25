@@ -11,8 +11,8 @@ use http::{HeaderMap, Method, Uri};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Page, Populate, Result,
-    Select, TransactionId, Value, macros::model, present,
+    Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Operation, Page, Populate,
+    Result, Select, TransactionId, Value, macros::model, present,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +41,7 @@ pub struct ReqParts {
     pub locale: Option<Locale>,
     pub fallback_locale: Option<FallbackLocale>,
     pub i18n: I18n,
+    pub operation: Option<Operation>,
     pub transaction: Option<TransactionId>,
     pub context: Context,
     pub response_headers: ResponseHeaders,

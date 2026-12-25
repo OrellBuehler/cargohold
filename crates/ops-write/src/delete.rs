@@ -14,7 +14,7 @@ use crate::{
     db_context, in_transaction,
     locks::{delete_locks, locked_ids},
     read::{ReadOptions, after_read, with_collection},
-    reject_missing,
+    reject_uploads,
 };
 
 fn locked_error(id: &Id) -> Error {
@@ -37,7 +37,7 @@ pub(crate) async fn delete_by_id(
         args,
     )
     .await?;
-    reject_missing(&collection, &[])?;
+    reject_uploads(&collection)?;
     let operation_args = OperationArgs::from(args.clone());
     let id = args.id;
 
@@ -162,7 +162,7 @@ async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> R
         args,
     )
     .await?;
-    reject_missing(collection, &[])?;
+    reject_uploads(collection)?;
     let operation_args = OperationArgs::from(args.clone());
     let Some(filter) = args.filter.clone() else {
         return Err(Error::api(
