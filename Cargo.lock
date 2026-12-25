@@ -72,6 +72,13 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-auth"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "getrandom",
+ "pbkdf2",
+ "sha2",
+ "tokio",
+]
 
 [[package]]
 name = "cargohold-cli"
@@ -555,6 +562,16 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "pbkdf2"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+dependencies = [
+ "digest",
+ "hmac",
 ]
 
 [[package]]
