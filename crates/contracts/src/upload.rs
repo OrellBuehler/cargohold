@@ -3,7 +3,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Document, Function, Req, Response, SyncFunction, Toggle, Value, macros::model, toggle::toggles,
+    Document, FileStorage, Function, Req, Response, SyncFunction, Toggle, UploadInstructions,
+    Value, macros::model, toggle::toggles,
 };
 
 model! {
@@ -20,6 +21,8 @@ model! {
         disable_local_storage: bool,
         display_preview: Option<bool>,
         external_file_header_filter: fn(ExternalHeadersArgs) -> HeaderMap,
+        #[serde(skip)]
+        file_store: Option<FileStorage>,
         filename_compound_index: Vec<String>,
         files_required_on_create: Option<bool>,
         focal_point: Option<bool>,
@@ -35,6 +38,8 @@ model! {
         static_dir: Option<String>,
         #[serde(skip_serializing_if = "Document::is_empty")]
         transfer: Document,
+        #[serde(skip)]
+        upload_instructions: Option<UploadInstructions>,
         variant_owners: Vec<VariantOwner>,
         variants: Vec<ImageSize>,
     }
@@ -69,7 +74,7 @@ impl From<Vec<AllowedUrl>> for SkipSafeFetch {
 #[derive(Clone, Debug)]
 pub struct UploadHandlerArgs {
     pub req: Req,
-    pub doc: Document,
+    pub doc: Option<Document>,
     pub collection: String,
     pub filename: String,
     pub prefix: Option<String>,

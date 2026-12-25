@@ -1,8 +1,8 @@
 use std::{fs, io, ops::RangeInclusive, path::PathBuf, sync::Arc};
 
 use cargohold_contracts::{
-    AccessArgs, Body, Document, DocumentExt, Endpoint, Error, FindVersionById, Id, Req, Response,
-    Result, SanitizedCollection, Upload, UploadHandlerArgs, Value, Where, db, document,
+    AccessArgs, Body, Document, DocumentExt, Endpoint, Error, FileRole, FindVersionById, Id, Req,
+    Response, Result, SanitizedCollection, Upload, UploadHandlerArgs, Value, Where, db, document,
     execute_access, field, json, json_response,
 };
 use cargohold_query::{append_version, resolve_virtual_fields};
@@ -23,7 +23,7 @@ use crate::{
     names::{extension, is_xml_type, type_of_extension},
     paste::paste_url,
     source::read_file,
-    stored::{Role, Status, entry_at, is_built_on_request, requested, status, with_original},
+    stored::{Status, entry_at, is_built_on_request, requested, status, with_original},
 };
 
 pub const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
@@ -46,7 +46,7 @@ pub struct Request {
 
 #[derive(Clone, Copy)]
 pub struct Served<'a> {
-    pub doc: &'a Document,
+    pub doc: Option<&'a Document>,
     pub filename: &'a str,
     pub is_original: bool,
     pub is_source: bool,
@@ -76,7 +76,7 @@ async fn get_file(req: Req) -> Result<Response> {
         if found.is_some_and(|(_, entry)| is_built_on_request(entry)) {
             return request.build(upload, Some(doc)).await;
         }
-        return request.respond(upload, request.served(&doc)).await;
+        return request.respond(upload, request.served(Some(&doc))).await;
     }
     if !req.cms.config.upload.transformers.is_empty() {
         return request.build(upload, None).await;
@@ -86,12 +86,11 @@ async fn get_file(req: Req) -> Result<Response> {
         let found = request.find(None).await?;
         doc = Some(found.ok_or_else(|| Error::not_found(&req.i18n))?);
     }
-    let doc = doc.unwrap_or_default();
-    request.respond(upload, request.served(&doc)).await
+    request.respond(upload, request.served(doc.as_ref())).await
 }
 
 impl Request {
-    pub fn served<'a>(&'a self, doc: &'a Document) -> Served<'a> {
+    pub fn served<'a>(&'a self, doc: Option<&'a Document>) -> Served<'a> {
         Served {
             doc,
             filename: &self.filename,
@@ -195,12 +194,12 @@ impl Request {
         {
             return Ok(None);
         }
-        let status_of = |role: &Role, entry| status(api, collection, &doc, role, entry, false);
+        let status_of = |role: &FileRole, entry| status(api, collection, &doc, role, entry, false);
         match status_of(&role, entry)? {
             Some(Status::Stored(_)) => Ok(Some(doc)),
             Some(Status::BuiltOnRequest) => {
-                let original = entry_at(&doc, &Role::Original);
-                let original = original.map(|entry| status_of(&Role::Original, entry));
+                let original = entry_at(&doc, &FileRole::Original);
+                let original = original.map(|entry| status_of(&FileRole::Original, entry));
                 let original = original.transpose()?.flatten();
                 let is_stored = matches!(original, Some(Status::Stored(_)));
                 Ok(is_stored.then_some(doc))
@@ -219,7 +218,7 @@ impl Request {
         for handler in &upload.handlers {
             let args = UploadHandlerArgs {
                 req: self.req.clone(),
-                doc: doc.clone(),
+                doc: doc.cloned(),
                 collection: self.collection.slug.clone(),
                 filename: filename.into(),
                 prefix: self.prefix.clone(),

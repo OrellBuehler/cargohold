@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use cargohold_contracts::{
-    Body, Document, Error, FallbackLocale, Locale, Req, RequestOptions, Result, Value,
+    Body, Document, Error, FallbackLocale, File, Locale, Req, RequestOptions, Result, UploadedFile,
+    Value,
 };
 use http::{Method, StatusCode, header::CONTENT_TYPE};
 
@@ -61,12 +62,12 @@ async fn read_multipart(req: &Req) -> Result<Req> {
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default();
     let form = read_form(&req.cms.config, content_type, body).await?;
-    let file = match form.files.get("file").map(Vec::as_slice) {
+    let mut file = match form.files.get("file").map(Vec::as_slice) {
         Some([file]) => Some(Arc::new(file.clone())),
         _ => None,
     };
     if let (None, Some(instructions)) = (&file, form.file) {
-        read_instructions(req, &instructions)?;
+        file = Some(Arc::new(read_instructions(req, &instructions).await?));
     }
     let data = form
         .payload
@@ -79,16 +80,21 @@ async fn read_multipart(req: &Req) -> Result<Req> {
     }))
 }
 
-fn read_instructions(req: &Req, instructions: &str) -> Result<()> {
+async fn read_instructions(req: &Req, instructions: &str) -> Result<File> {
     let error = |message| Error::api(message, StatusCode::BAD_REQUEST);
-    serde_json::from_str::<Value>(instructions).map_err(|_| error("A file name is required."))?;
+    let file = serde_json::from_str(instructions);
+    let file = file.map_err(|_| error("A file name is required."))?;
     let slug = req.route_params.get("collection").and_then(Value::as_str);
-    slug.and_then(|slug| req.cms.config.collection(slug))
+    let collection = slug.and_then(|slug| req.cms.config.collection(slug));
+    let collection = collection
         .filter(|collection| collection.upload.is_enabled())
         .ok_or_else(|| error("Invalid upload collection."))?;
-    Err(Error::not_implemented(
-        "a file uploaded straight to storage",
-    ))
+    let args = UploadedFile {
+        collection: collection.clone(),
+        file,
+    };
+    let files = &req.cms.operations.files;
+    files.uploaded_file(req.clone(), args).await
 }
 
 pub(crate) fn parse_json(body: &[u8]) -> Result<Value> {

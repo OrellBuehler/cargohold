@@ -301,7 +301,12 @@ impl<'a> Client<'a> {
             if !variants.is_empty() {
                 client_upload.insert("variants".into(), json!(variants));
             }
-            let instructions = json!({ "supportsSegmentedUploads": false, "useInAdmin": false });
+            let instructions = upload.upload_instructions.as_ref();
+            let instructions = json!({
+                "supportsSegmentedUploads":
+                    instructions.is_some_and(|instructions| instructions.segments.is_some()),
+                "useInAdmin": instructions.is_some_and(|instructions| instructions.use_in_admin),
+            });
             client_upload.insert("uploadInstructions".into(), instructions);
             client.insert("upload".into(), client_upload.into());
         }
