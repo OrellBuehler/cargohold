@@ -308,9 +308,12 @@ dependencies = [
 name = "cargohold-query"
 version = "0.0.0"
 dependencies = [
+ "cargohold",
  "cargohold-contracts",
  "indexmap",
+ "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
