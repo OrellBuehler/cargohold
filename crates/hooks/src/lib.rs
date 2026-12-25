@@ -34,7 +34,7 @@ where
     }
     run_hooks(hooks, args.into(), |args| BeforeOperationArgs {
         args,
-        operation,
+        operation: operation.before_operation_name(),
         entity: EntityConfig::Collection(collection.clone()),
         override_access,
         req: req.clone(),
