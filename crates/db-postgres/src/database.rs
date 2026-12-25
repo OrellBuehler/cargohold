@@ -15,13 +15,14 @@ use cargohold_migrate::{TablesFilter, migrate_predefined, push, quote};
 use cargohold_sql::{Context, Failure, Rows, Sql, Store, value_text};
 
 use crate::{
+    connections::Connections,
     handlers::create_extensions,
     id_type,
-    pool::{Connection, Pool, failure, lock},
+    pool::{Connection, database_error, lock},
 };
 
 pub(crate) struct PostgresDatabase {
-    pool: Pool,
+    connections: Connections,
     store: Store,
     extensions: Vec<String>,
     migrations: Migrations,
@@ -48,14 +49,14 @@ impl cargohold_sql::Connection for Session {
 
 impl PostgresDatabase {
     pub fn new(
-        pool: Pool,
+        connections: Connections,
         store: Store,
         extensions: Vec<String>,
         migrations: Migrations,
         tables_filter: TablesFilter,
     ) -> Self {
         Self {
-            pool,
+            connections,
             store,
             extensions,
             migrations,
@@ -65,7 +66,7 @@ impl PostgresDatabase {
         }
     }
 
-    async fn session(&self, ctx: &DbContext) -> Result<Session> {
+    async fn open(&self, ctx: &DbContext, is_read: bool) -> Result<Session> {
         let open = ctx
             .transaction
             .as_ref()
@@ -76,10 +77,23 @@ impl PostgresDatabase {
                 in_transaction: true,
             },
             None => Session {
-                connection: Arc::new(self.pool.get().await?),
+                connection: Arc::new(if is_read {
+                    self.connections.reader().await?
+                } else {
+                    self.connections.primary().await?
+                }),
                 in_transaction: false,
             },
         })
+    }
+
+    async fn session(&self, ctx: &DbContext) -> Result<Session> {
+        self.open(ctx, false).await
+    }
+
+    fn schema_name(&self) -> &str {
+        let options = &self.store.schema.options;
+        options.schema_name.as_deref().unwrap_or("public")
     }
 
     async fn end_transaction(&self, id: &TransactionId, statement: &str) -> Result<()> {
@@ -89,12 +103,13 @@ impl PostgresDatabase {
         {
             connection.run(vec![statement.into()], false).await?;
         }
+        self.connections.written();
         Ok(())
     }
 }
 
 macro_rules! stored {
-    ($($method:ident($args:ident) -> $output:ty;)+) => {
+    ($($kind:ident $method:ident($args:ident) -> $output:ty;)+) => {
         #[async_trait]
         impl Database for PostgresDatabase {
             fn name(&self) -> &str {
@@ -115,18 +130,20 @@ macro_rules! stored {
 
             async fn has_migrations_table(&self, ctx: &DbContext) -> Result<bool> {
                 let session = self.session(ctx).await?;
-                let sql = "select to_regclass('public.payload_migrations') is not null as found";
-                let rows = execute(&session, db::Execute::new(sql)).await?;
+                let sql = "select to_regclass($1) is not null as found";
+                let table = format!("{}.payload_migrations", quote(self.schema_name()));
+                let args = db::Execute::new(sql).params([table]);
+                let rows = execute(&session, args).await?;
                 Ok(rows.first().and_then(|row| row.get("found")) == Some(&Value::Bool(true)))
             }
 
             async fn disconnect(&self) -> Result<()> {
-                self.pool.close();
+                self.connections.close();
                 Ok(())
             }
 
             async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
-                let connection = self.pool.get().await?;
+                let connection = self.connections.primary().await?;
                 let number = self.next_transaction.fetch_add(1, Ordering::Relaxed);
                 let id = TransactionId::from(number.to_string());
                 lock(&self.transactions).insert(id.clone(), Arc::new(connection));
@@ -141,13 +158,22 @@ macro_rules! stored {
                 self.end_transaction(id, "rollback").await
             }
 
+            fn abandon_transaction(&self, id: &TransactionId) {
+                lock(&self.transactions).remove(id);
+            }
+
             $(async fn $method(&self, ctx: &DbContext, args: db::$args) -> Result<$output> {
-                let session = self.session(ctx).await?;
+                let is_read = stringify!($kind) == "read";
+                let session = self.open(ctx, is_read).await?;
                 let context = Context {
                     connection: &session,
                     i18n: &ctx.i18n,
                 };
-                self.store.$method(context, args).await
+                let result = self.store.$method(context, args).await;
+                if !is_read {
+                    self.connections.written();
+                }
+                result
             })+
 
             async fn find_document_locks(&self, ctx: &DbContext, args: db::Find) -> Result<Page> {
@@ -160,17 +186,23 @@ macro_rules! stored {
                     connection: &session,
                     i18n: &ctx.i18n,
                 };
-                Ok(self.store.batch(context, args).await)
+                let results = self.store.batch(context, args).await;
+                self.connections.written();
+                Ok(results)
             }
 
             async fn execute(&self, ctx: &DbContext, args: db::Execute) -> Result<Vec<Document>> {
                 let session = self.session(ctx).await?;
-                execute(&session, args).await
+                let result = execute(&session, args).await;
+                self.connections.written();
+                result
             }
 
             async fn execute_script(&self, ctx: &DbContext, args: db::ExecuteScript) -> Result<()> {
                 let session = self.session(ctx).await?;
-                script(&session, &args.sql).await
+                let result = script(&session, &args.sql).await;
+                self.connections.written();
+                result
             }
 
             async fn predefined_migration(
@@ -188,18 +220,22 @@ macro_rules! stored {
 
             async fn drop_database(&self, ctx: &DbContext, _args: db::DropDatabase) -> Result<()> {
                 let session = self.session(ctx).await?;
-                script(&session, "drop schema if exists public cascade;\ncreate schema public;").await?;
+                let schema = quote(self.schema_name());
+                let sql = format!("drop schema if exists {schema} cascade;\ncreate schema {schema};");
+                script(&session, &sql).await?;
                 create_extensions(&session.connection, &self.extensions).await;
                 Ok(())
             }
 
             async fn reset(&self, ctx: &DbContext, _args: db::Reset) -> Result<()> {
                 let session = self.session(ctx).await?;
-                let tables = self.store.schema.tables.keys().map(|name| quote(name));
+                let schema = quote(self.schema_name());
+                let tables = self.store.schema.tables.keys();
+                let tables = tables.map(|name| format!("{schema}.{}", quote(name)));
                 let tables: Vec<_> = tables.collect();
                 if !tables.is_empty() {
                     let sql = format!("truncate {} restart identity cascade", tables.join(", "));
-                    session.connection.batch_execute(&sql).await?;
+                    session.connection.batch_execute(&sql).await.map_err(database_error)?;
                 }
                 Ok(())
             }
@@ -215,39 +251,38 @@ macro_rules! stored {
 }
 
 stored! {
-    create(Create) -> Document;
-    find(Find) -> Page;
-    find_one(FindOne) -> Option<Document>;
-    find_distinct(FindDistinct) -> DistinctPage;
-    query_drafts(Find) -> Page;
-    count(Count) -> TotalDocs;
-    update_one(UpdateOne) -> Option<Document>;
-    update_many(UpdateMany) -> Option<Vec<Document>>;
-    upsert(Upsert) -> Document;
-    delete_one(DeleteOne) -> Option<Document>;
-    delete_many(DeleteMany) -> ();
-    copy(Copy) -> Document;
-    create_version(CreateVersion) -> Document;
-    find_versions(Find) -> Page;
-    count_versions(Count) -> TotalDocs;
-    update_version(UpdateVersion) -> Option<Document>;
-    delete_versions(DeleteVersions) -> ();
-    find_global(FindGlobal) -> Option<Document>;
-    create_global(CreateGlobal) -> Document;
-    update_global(UpdateGlobal) -> Document;
-    create_global_version(CreateGlobalVersion) -> Document;
-    find_global_versions(FindGlobalVersions) -> Page;
-    count_global_versions(CountGlobalVersions) -> TotalDocs;
-    update_global_version(UpdateGlobalVersion) -> Option<Document>;
-    delete_global_versions(DeleteGlobalVersions) -> ();
-    update_jobs(UpdateJobs) -> Option<Vec<Document>>;
+    write create(Create) -> Document;
+    read find(Find) -> Page;
+    read find_one(FindOne) -> Option<Document>;
+    read find_distinct(FindDistinct) -> DistinctPage;
+    read query_drafts(Find) -> Page;
+    read count(Count) -> TotalDocs;
+    write update_one(UpdateOne) -> Option<Document>;
+    write update_many(UpdateMany) -> Option<Vec<Document>>;
+    write upsert(Upsert) -> Document;
+    write delete_one(DeleteOne) -> Option<Document>;
+    write delete_many(DeleteMany) -> ();
+    write copy(Copy) -> Document;
+    write create_version(CreateVersion) -> Document;
+    read find_versions(Find) -> Page;
+    read count_versions(Count) -> TotalDocs;
+    write update_version(UpdateVersion) -> Option<Document>;
+    write delete_versions(DeleteVersions) -> ();
+    read find_global(FindGlobal) -> Option<Document>;
+    write create_global(CreateGlobal) -> Document;
+    write update_global(UpdateGlobal) -> Document;
+    write create_global_version(CreateGlobalVersion) -> Document;
+    read find_global_versions(FindGlobalVersions) -> Page;
+    read count_global_versions(CountGlobalVersions) -> TotalDocs;
+    write update_global_version(UpdateGlobalVersion) -> Option<Document>;
+    write delete_global_versions(DeleteGlobalVersions) -> ();
+    write update_jobs(UpdateJobs) -> Option<Vec<Document>>;
 }
 
 async fn script(session: &Session, sql: &str) -> Result<()> {
     let connection = &session.connection;
     connection.run(Vec::new(), session.in_transaction).await?;
-    let result = connection.batch_execute(sql).await;
-    result.map_err(|error| failure(error).error)
+    connection.batch_execute(sql).await.map_err(database_error)
 }
 
 async fn execute(session: &Session, args: db::Execute) -> Result<Vec<Document>> {

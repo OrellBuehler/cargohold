@@ -155,7 +155,7 @@ impl<'a> Plan<'a> {
                 .push(", ")
                 .append(value)
                 .push(") order by ");
-            row.push(order).push(") from ").name(table);
+            row.push(order).push(") from ").table(table);
             row.push(" item where item.\"parent_id\"");
             parent(&mut row);
             row.push(")");
@@ -410,7 +410,7 @@ impl<'a, 's> Builder<'a, 's> {
         {
             let mut sql = Sql::from("(select json_agg(");
             sql.append(row_of(&plan.locale_columns)).push(") from ");
-            sql.name(locales)
+            sql.table(locales)
                 .push(" loc where loc.\"_parent_id\" = ")
                 .column(alias, "id")
                 .push(")");
@@ -461,7 +461,7 @@ impl<'a, 's> Builder<'a, 's> {
                     let mut sql = Sql::from("(select json_agg(json_build_array(");
                     sql.push(locale);
                     sql.push(", item.\"value\") order by item.\"order\") from ");
-                    sql.name(table).push(" item where item.\"parent_id\" = ");
+                    sql.table(table).push(" item where item.\"parent_id\" = ");
                     sql.column(alias, "id").push(")");
                     ReadKind::Choices(add(sql))
                 }
@@ -543,7 +543,7 @@ impl RowPlan<'_> {
     fn list(&self, alias: &str, table: &str) -> Sql {
         let mut sql = Sql::from("(select json_agg(");
         sql.append(row_of(&self.columns)).push(" order by ");
-        sql.column(alias, "_order").push(") from ").name(table);
+        sql.column(alias, "_order").push(") from ").table(table);
         sql.push(" ").push(alias);
         sql
     }

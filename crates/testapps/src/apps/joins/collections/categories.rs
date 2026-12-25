@@ -1,6 +1,6 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents, FieldHookArgs,
-    FieldHookOutput, Result, checkbox, field, group, join, text,
+    Collection, CollectionAdmin, Entity, Error, FieldAdmin, FieldComponents, FieldError,
+    FieldHookArgs, Result, checkbox, field, group, join, text,
 };
 
 pub fn categories() -> Collection {
@@ -95,23 +95,18 @@ pub fn categories() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: joins/collections/Categories.ts:207
-//
-// ({ data }) => {
-//   if (data?.enableErrorOnJoin) {
-//     throw new ValidationError({
-//       collection: 'categories',
-//       errors: [
-//         {
-//           message: 'enableErrorOnJoin is true',
-//           path: 'joinWithError',
-//         },
-//       ],
-//     })
-//   }
-// }
-fn join_with_error_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "joins/collections/Categories.ts:207",
-    ))
+fn join_with_error_before_validate(args: FieldHookArgs) -> Result<()> {
+    let data = args.data.as_ref();
+    if data.and_then(|data| data.get("enableErrorOnJoin")) != Some(&true.into()) {
+        return Ok(());
+    }
+    let error = FieldError {
+        label: None,
+        locale: None,
+        message: "enableErrorOnJoin is true".into(),
+        path: "joinWithError".into(),
+        table_name: None,
+    };
+    let entity = Some(Entity::Collection("categories"));
+    Err(Error::validation(&args.req.i18n, entity, None, vec![error]))
 }

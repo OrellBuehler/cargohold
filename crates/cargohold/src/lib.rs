@@ -13,6 +13,12 @@ pub use cargohold_migrate::{
 };
 pub use cargohold_translations as languages;
 
+pub mod sql {
+    pub use cargohold_db_postgres::{
+        Comparison, IdColumn, Operand, OperatorHandler, Sql, postgres_unaccent,
+    };
+}
+
 #[derive(Clone, Debug)]
 pub enum Start {
     Production,
