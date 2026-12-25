@@ -124,7 +124,7 @@ fn run(test: impl Future<Output = ()>) {
 #[test]
 fn texts() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         for (field, value, expected) in [
             (text("a"), json!("test"), ""),
             (text("a").max_length(5), json!("toolong"), TOO_LONG),
@@ -172,7 +172,7 @@ fn texts() {
 #[test]
 fn logins() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         for (field, value, expected) in [
             (email("a").required(), "", REQUIRED),
             (email("a"), "", ""),
@@ -233,7 +233,7 @@ fn logins() {
 #[test]
 fn numbers() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         let many = || number("a").has_many(true);
         for (field, value, expected) in [
             (number("a"), json!(1), ""),
@@ -299,7 +299,7 @@ fn numbers() {
 #[test]
 fn choices() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         let one = || select("a", ["one", "two", "three"]);
         let many = || one().has_many(true);
         let with_empty = || select("a", [("", "None"), ("option", "Option")]);
@@ -353,7 +353,7 @@ fn choices() {
 #[test]
 fn rows() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         let two = json!([{ "blockType": "one" }, { "blockType": "two" }]);
         let slugs = |slugs: &[&str]| {
             BlocksFilter::Slugs(slugs.iter().map(|slug| slug.to_string()).collect())
@@ -402,7 +402,7 @@ fn rows() {
 #[test]
 fn json_values() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         let schema = JsonSchema {
             file_match: vec!["a://b/foo.json".into()],
             uri: "a://b/foo.json".into(),
@@ -426,7 +426,7 @@ fn json_values() {
 #[test]
 fn relations() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         let one = || relationship("a", "images");
         let many = || one().has_many(true);
         assert_eq!(app.missing(one().required()).await, REQUIRED);
@@ -476,7 +476,7 @@ fn relations() {
 #[test]
 fn own_rules_replace_the_default() {
     run(async {
-        let app = App::new(Collection::new("users")).await;
+        let app = App::new(Collection::new("users").auth(true)).await;
         let field = text("a").required().validate(|args: ValidateArgs| {
             match args.value.as_ref().and_then(Value::as_str) {
                 Some("no") => Validity::from("Not this"),

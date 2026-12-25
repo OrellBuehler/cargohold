@@ -11,6 +11,7 @@ import {
   pinNewest,
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
+import { checkWrongConfigs, compareApps, findConfigs, startPortedApps } from './src/config.ts'
 import { compareRandomRequests } from './src/random.ts'
 import {
   matches,
@@ -45,6 +46,7 @@ const usage = `bun compat/run.ts <command>
   reference [suite...]   run Payload's suites against real Payload and compare with compat/reference
   try [suite...]         run Payload's suites against Cargohold and show what fails
   compare [suite...]     run suites on both and compare every answer, row and table
+  config [app...]        compare the finished config of every Payload test app
   mixed [suite...]       run suites on one database, Payload and Cargohold taking turns
   loopback [suite...]    run suites through the stand-in with real Payload behind it
   random [app...]        send the same random requests to both and compare the answers
@@ -57,13 +59,14 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --record               reference: write what passed to compat/reference
                          loopback: write what failed to compat/unreachable
   --part N/M             reference: only part N of M
+  --ported               config: compare what the ported apps define, not Payload's own input
   --jobs N               run N suites at the same time
   --retry N              repeat a failed test up to N times
   --seconds N            random: how long to send requests to each app
   --seed N               random: repeat the requests of an earlier run
   --database NAME        postgres (default), sqlite or mongodb
 
-random, try and pass need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
+config, pass, random and try need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
@@ -73,6 +76,7 @@ const { positionals, values: options } = parseArgs({
     database: { default: 'postgres', type: 'string' },
     jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
     part: { default: '1/1', type: 'string' },
+    ported: { default: false, type: 'boolean' },
     record: { default: false, type: 'boolean' },
     retry: { type: 'string' },
     seconds: { default: '20', type: 'string' },
@@ -432,6 +436,27 @@ const pass = async () => {
   await finish(problems)
 }
 
+const config = async () => {
+  await prepare()
+  const files = (await findConfigs()).filter(
+    (file) => !suites.length || suites.some((name) => file === name || file.startsWith(`${name}/`)),
+  )
+  const problems = await checkWrongConfigs()
+  const differences = await compareApps(files, jobs, options.ported)
+  for (const [app, lines] of [...differences].sort()) {
+    const more = lines.length > 10 ? `\n    and ${lines.length - 10} more` : ''
+    if (lines.length) {
+      problems.push(`${app}\n    ${lines.slice(0, 10).join('\n    ')}${more}`)
+    }
+  }
+  for (const [app, error] of await startPortedApps()) {
+    problems.push(`${app} does not start: ${error}`)
+  }
+  const same = [...differences.values()].filter((lines) => !lines.length).length
+  await report(`${same} of ${differences.size} test apps have the finished config of Payload`)
+  await finish(problems)
+}
+
 const services = async () => {
   await fetchPayload()
   const names = [
@@ -447,6 +472,7 @@ const services = async () => {
 
 const commands: Record<string, () => Promise<void>> = {
   compare,
+  config,
   fetch: fetchPayload,
   lock: () => fetchPayload({ updateLock: true }),
   loopback,

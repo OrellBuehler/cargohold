@@ -161,6 +161,10 @@ jobs:
           restore-keys: testapps-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
       - run: cargo build -p cargohold-testapps --locked
       - uses: ./.github/actions/payload
+      - name: compare finished configs with Payload
+        run: bun compat/run.ts config
+        env:
+          CARGOHOLD_TESTAPP: ${{ github.workspace }}/target/debug/cargohold-testapp
       - name: run the listed Payload tests against Cargohold
         run: bun compat/run.ts pass
         env:
