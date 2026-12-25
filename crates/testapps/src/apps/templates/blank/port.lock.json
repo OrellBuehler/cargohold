@@ -1,0 +1,19 @@
+{
+  "src/collections/folders.rs": {
+    "folders": "e8b9e64c"
+  },
+  "src/collections/media.rs": {
+    "media": "3c5320c6"
+  },
+  "src/collections/mod.rs": {},
+  "src/collections/tags.rs": {
+    "tags": "6ade440f"
+  },
+  "src/collections/users.rs": {
+    "users": "5c506718"
+  },
+  "src/mod.rs": {},
+  "src/payload_config.rs": {
+    "config": "57d57140"
+  }
+}

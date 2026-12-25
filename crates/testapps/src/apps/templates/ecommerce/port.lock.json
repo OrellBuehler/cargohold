@@ -1,0 +1,92 @@
+{
+  "src/access/admin_only.rs": {
+    "admin_only": "8cd6489a"
+  },
+  "src/access/admin_only_field_access.rs": {
+    "admin_only_field_access": "8b646f5c"
+  },
+  "src/access/admin_or_published_status.rs": {
+    "admin_or_published_status": "ce338406"
+  },
+  "src/access/admin_or_self.rs": {
+    "admin_or_self": "bdfaa7e6"
+  },
+  "src/access/mod.rs": {},
+  "src/blocks/archive_block/config.rs": {
+    "archive": "83a4f8cc"
+  },
+  "src/blocks/archive_block/mod.rs": {},
+  "src/blocks/banner/config.rs": {
+    "banner": "6343c842"
+  },
+  "src/blocks/banner/mod.rs": {},
+  "src/blocks/call_to_action/config.rs": {
+    "call_to_action": "e24863b5"
+  },
+  "src/blocks/call_to_action/mod.rs": {},
+  "src/blocks/carousel/config.rs": {
+    "carousel": "b74dedec"
+  },
+  "src/blocks/carousel/mod.rs": {},
+  "src/blocks/content/config.rs": {
+    "column_fields": "4f4ab668",
+    "content": "251a75d5"
+  },
+  "src/blocks/content/mod.rs": {},
+  "src/blocks/form/config.rs": {
+    "form_block": "a14923e2"
+  },
+  "src/blocks/form/mod.rs": {},
+  "src/blocks/media_block/config.rs": {
+    "media_block": "85247ab5"
+  },
+  "src/blocks/media_block/mod.rs": {},
+  "src/blocks/mod.rs": {},
+  "src/blocks/three_item_grid/config.rs": {
+    "three_item_grid": "acdf327c"
+  },
+  "src/blocks/three_item_grid/mod.rs": {},
+  "src/collections/categories.rs": {
+    "categories": "48ed8f4a"
+  },
+  "src/collections/media.rs": {
+    "media": "0d607460"
+  },
+  "src/collections/mod.rs": {},
+  "src/collections/pages/hooks/mod.rs": {},
+  "src/collections/pages/hooks/revalidate_page.rs": {
+    "revalidate_delete": "6f1386d3",
+    "revalidate_page": "53016f3c"
+  },
+  "src/collections/pages/mod.rs": {
+    "meta": "1dcdd7bb",
+    "pages": "538053dd",
+    "pages_frontend_url": "104f2e42",
+    "pages_preview": "540a3e9c",
+    "pages_url": "a3a5d076",
+    "published_on_before_change": "1a6e5421"
+  },
+  "src/collections/users/hooks/ensure_first_user_is_admin.rs": {
+    "ensure_first_user_is_admin": "48483cee"
+  },
+  "src/collections/users/hooks/mod.rs": {},
+  "src/collections/users/mod.rs": {
+    "users": "83f773c5"
+  },
+  "src/fields/hero.rs": {
+    "hero": "bbc7d655"
+  },
+  "src/fields/link.rs": {},
+  "src/fields/mod.rs": {},
+  "src/globals/footer.rs": {
+    "footer": "ef6d32be"
+  },
+  "src/globals/header.rs": {
+    "header": "2f2eb76b"
+  },
+  "src/globals/mod.rs": {},
+  "src/mod.rs": {},
+  "src/payload_config.rs": {
+    "config": "24675311"
+  }
+}
