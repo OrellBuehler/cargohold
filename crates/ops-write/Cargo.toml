@@ -10,3 +10,11 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+async-trait.workspace = true
+cargohold-auth.workspace = true
+cargohold-contracts.workspace = true
+cargohold-hooks.workspace = true
+cargohold-query.workspace = true
+http.workspace = true

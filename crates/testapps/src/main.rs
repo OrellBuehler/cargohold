@@ -1,0 +1,126 @@
+mod apps;
+mod calls;
+mod control;
+mod wire;
+
+use std::{
+    env,
+    io::{Read, Write},
+    process::ExitCode,
+    thread,
+    time::Instant,
+};
+
+use cargohold::{Config, Error, Result, db::PushSchema, json, postgres, serve, start};
+use tokio::{net::TcpListener, sync::oneshot};
+
+use crate::{apps::App, control::control};
+
+const NOT_PORTED: u8 = 3;
+
+#[derive(Default)]
+struct Options {
+    app: String,
+    port: u16,
+    stop_with_stdin: bool,
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<ExitCode> {
+    let mut options = Options::default();
+    let mut arguments = env::args().skip(1);
+    while let Some(argument) = arguments.next() {
+        let mut value = || {
+            arguments
+                .next()
+                .ok_or_else(|| Error::internal(format!("{argument} needs a value")))
+        };
+        match argument.as_str() {
+            "--list" => {
+                let names: Vec<_> = apps::APPS.iter().map(|(name, _)| name).collect();
+                println!("{}", json!(names));
+                return Ok(ExitCode::SUCCESS);
+            }
+            "--cli" => {
+                eprintln!("The command line is not implemented yet");
+                return Ok(ExitCode::FAILURE);
+            }
+            "--port" => options.port = value()?.parse()?,
+            "--dir" => {
+                value()?;
+            }
+            "--stop-with-stdin" => options.stop_with_stdin = true,
+            name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
+            unknown => return Err(Error::internal(format!("Unknown argument {unknown}"))),
+        }
+    }
+    let Some((_, app)) = apps::APPS.iter().find(|(name, _)| *name == options.app) else {
+        eprintln!("The app {:?} is not ported yet", options.app);
+        return Ok(ExitCode::from(NOT_PORTED));
+    };
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(serve_app(&options, *app))?;
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn serve_app(options: &Options, app: App) -> Result<()> {
+    let started = Instant::now();
+    let variable = |name: &str| env::var(name).unwrap_or_default();
+    let database = variable("PAYLOAD_DATABASE");
+    if !["", "postgres"].contains(&database.as_str()) {
+        return Err(Error::not_implemented(&format!("the database {database}")));
+    }
+    let url = env::var("DATABASE_URL").map_err(|_| Error::internal("DATABASE_URL is not set"))?;
+    let mut db = postgres(url);
+    if variable("PAYLOAD_DROP_DATABASE") == "true" {
+        db = db.push(PushSchema {
+            drop_database: true,
+        });
+    }
+    let cms = start(app(Config::new("TEST_SECRET", db))).await?;
+
+    let listener = TcpListener::bind(("127.0.0.1", options.port)).await?;
+    let ready = json!({
+        "event": "ready",
+        "app": options.app,
+        "url": format!("http://{}", listener.local_addr()?),
+        "startupMs": started.elapsed().as_millis() as u64,
+    });
+    println!("{ready}");
+    std::io::stdout().flush()?;
+
+    let (stop, stopped) = oneshot::channel::<()>();
+    let mut keep_running = None;
+    if options.stop_with_stdin {
+        thread::spawn(move || {
+            let _ = std::io::stdin().read_to_end(&mut Vec::new());
+            let _ = stop.send(());
+        });
+    } else {
+        keep_running = Some(stop);
+    }
+    let handler = {
+        let cms = cms.clone();
+        move |request| {
+            let cms = cms.clone();
+            async move { control(&cms, request).await }
+        }
+    };
+    serve(listener, handler, async {
+        let _ = stopped.await;
+    })
+    .await?;
+    drop(keep_running);
+    cms.db.disconnect().await
+}

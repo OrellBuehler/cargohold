@@ -10,6 +10,14 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 | Contracts | [2. Documents and queries](../contracts.md#2-documents-and-queries), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations) |
 | Needed by | The first release |
 
+## State
+
+From the first slice:
+
+- **There:** the server, the router with own and built-in endpoints, query strings as in `qs`, JSON and form bodies, a long query sent as a POST, CORS, error bodies with `afterError` hooks. Built-in endpoints: create and find of a collection.
+- **Missing:** all other endpoints, multipart bodies, JSON bodies on a query sent as a POST, cookies and login on a request, CSRF, the language of a request, uploads. The body limit is fixed at 64 MiB.
+- What is missing answers 501 or 404. `compat/pass/web-and-rest.txt` lists what passes.
+
 ## Work, in this order
 
 1. The server: HTTPS, limits, graceful stop, logging.

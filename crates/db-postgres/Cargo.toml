@@ -12,6 +12,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 cargohold-contracts.workspace = true
+cargohold-sql.workspace = true
 tokio.workspace = true
 tokio-postgres.workspace = true

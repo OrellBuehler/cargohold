@@ -10,6 +10,13 @@ Turns an app written in Rust into the same finished config that Payload would bu
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
+## State
+
+From the first slice:
+
+- **There:** `start(config)` in `crates/cargohold` puts all crates together. `crates/app` runs plugins in order, picks or adds the user collection, and adds the author, time and login fields with their labels, in Payload's order.
+- **Missing:** all checks of a config, globals, blocks, folders, trash and version defaults. Payload turns versions on by default, here they are off until a collection asks for them. Only the few English texts that the slice needs exist. `crates/cli` is empty.
+
 ## Work, in this order
 
 1. Builders for all 24 field types, collections, globals, blocks, localization and app settings.

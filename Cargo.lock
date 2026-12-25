@@ -64,10 +64,28 @@ dependencies = [
 [[package]]
 name = "cargohold"
 version = "0.0.0"
+dependencies = [
+ "bytes",
+ "cargohold-app",
+ "cargohold-contracts",
+ "cargohold-db-postgres",
+ "cargohold-fields",
+ "cargohold-http",
+ "cargohold-local-api",
+ "cargohold-ops-read",
+ "cargohold-ops-write",
+ "http",
+ "tokio",
+ "tokio-postgres",
+]
 
 [[package]]
 name = "cargohold-app"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "indexmap",
+]
 
 [[package]]
 name = "cargohold-auth"
@@ -105,7 +123,9 @@ version = "0.0.0"
 name = "cargohold-db-postgres"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "cargohold-contracts",
+ "cargohold-sql",
  "tokio",
  "tokio-postgres",
 ]
@@ -117,6 +137,10 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-fields"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold-contracts",
+]
 
 [[package]]
 name = "cargohold-files"
@@ -129,6 +153,9 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-hooks"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+]
 
 [[package]]
 name = "cargohold-http"
@@ -136,10 +163,12 @@ version = "0.0.0"
 dependencies = [
  "bytes",
  "cargohold-contracts",
+ "futures-core",
  "http",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "serde_json",
  "tokio",
 ]
 
@@ -150,14 +179,33 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-local-api"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold-contracts",
+ "http",
+]
 
 [[package]]
 name = "cargohold-ops-read"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold-contracts",
+ "cargohold-hooks",
+ "cargohold-query",
+]
 
 [[package]]
 name = "cargohold-ops-write"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-hooks",
+ "cargohold-query",
+ "http",
+]
 
 [[package]]
 name = "cargohold-panel"
@@ -174,6 +222,9 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-query"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+]
 
 [[package]]
 name = "cargohold-richtext"
@@ -186,10 +237,22 @@ version = "0.0.0"
 [[package]]
 name = "cargohold-sql"
 version = "0.0.0"
+dependencies = [
+ "cargohold-contracts",
+ "indexmap",
+ "serde_json",
+]
 
 [[package]]
 name = "cargohold-testapps"
 version = "0.0.0"
+dependencies = [
+ "cargohold",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "cargohold-versions"

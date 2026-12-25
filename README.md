@@ -7,7 +7,7 @@
 
 A headless CMS in Rust, aiming for compatibility with apps built on [Payload](https://github.com/payloadcms/payload).
 
-Status: the plan is agreed and the foundation is next. There is nothing to run yet.
+Status: a first thin path works. An app written in Rust can create, find and delete documents over REST and from Rust code, in the same Postgres tables as Payload. It is not ready to use.
 
 - [Plan](docs/plan.md): what Cargohold is, how apps are ported, and the order of work
 - [Work areas](docs/areas/README.md): who builds what, and the rules for working in parallel

@@ -10,6 +10,17 @@ Stores documents in the same tables as Payload, so that both can use one databas
 | Contracts | [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage) |
 | Needed by | [SQLite](sqlite.md), [MongoDB](mongodb.md) |
 
+## State
+
+From the first slice:
+
+- **There:** a connection pool, transactions, and tables with Payload's names, types, indexes and foreign keys. For the tables of `collections-rest` they are identical. Text, email, textarea, code, slug, number, checkbox, date, JSON, rich text, point, group, tab and all relationship kinds are stored. `push` creates missing tables.
+- **Missing:** arrays, blocks, selects, radios, fields with many texts or numbers, locales, versions, globals, compound indexes, and Payload's own tables such as `payload_preferences`. The start prints what is not stored, and writing to such a collection is refused with 501.
+- **Missing in queries:** `like`, `contains`, `near`, `within`, `intersects`, filters and sorts on relationships and points, and paths through a relationship.
+- **Missing around it:** changes to existing tables, migrations, update, TLS, UUID keys, and the message for a value that has to be unique.
+- Values are sent as text and cast by Postgres. This keeps one code path for all types. Speed can be measured later.
+- The key-value store is in memory, not yet in `payload_kv`.
+
 ## Work, in this order
 
 1. Tables, columns, indexes, enums and foreign keys from the finished config, with Payload's names.

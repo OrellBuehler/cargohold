@@ -10,6 +10,14 @@ Turns queries into documents: filter, sort, page, select, populate and localize.
 | Contracts | [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations) |
 | Needed by | [Versions and globals](versions-and-globals.md), [GraphQL](graphql.md), [Panel, server side](panel-server.md), [Rich text](rich-text.md) |
 
+## State
+
+From the first slice:
+
+- **There:** `find` with access rules, hooks, sort and pages. `crates/query` refuses a filter or sort on a hidden field, so that password hashes cannot be guessed through queries.
+- **Missing:** find by ID, find one, count, distinct, joins, `select`, `populate`, drafts, trash, locales. Relationships are returned as IDs at every depth. A query on a field with a read rule is refused with 501.
+- `compare` with real Payload shows no difference in the rows of `collections-rest`, only in relationships that Payload populates.
+
 ## Work, in this order
 
 1. Parsing and checking of `where`, with all 16 operators and field access rules applied to the query itself.

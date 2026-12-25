@@ -10,6 +10,15 @@ Signs users in with their existing passwords and decides what they may do.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations) |
 | Needed by | [Panel, server side](panel-server.md) |
 
+## State
+
+From the first slice:
+
+- **There:** `hash_password`, which writes the same hash and salt as Payload. Payload logs in users that Cargohold created.
+- **Missing:** checking a password, older hashes, login, tokens, cookies, sessions, API keys, reset and verify by email, locked accounts, permissions, and the first user.
+- `crates/ops-write/src/users.rs` creates a user. The write path keeps it, the hash comes from here.
+- Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
+
 ## Work, in this order
 
 1. Password check and hashing that accept Payload's stored values.

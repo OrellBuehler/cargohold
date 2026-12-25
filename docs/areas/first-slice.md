@@ -10,6 +10,15 @@ Builds one collection with text fields through the whole system, to prove the co
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [2. Documents and queries](../contracts.md#2-documents-and-queries), [3. Storage](../contracts.md#3-storage), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations), [7. Server under test](../contracts.md#7-server-under-test) |
 | Needed by | [App definition](app-definition.md), [Port tool](port-tool.md), [Web and REST](web-and-rest.md), [Hooks and Local API](hooks-and-local-api.md), [Write path](write-path.md), [Read path](read-path.md), [Postgres](postgres.md), [Login and access](login-and-access.md) |
 
+## State
+
+Done. Each area page of stage 2 says what exists of its crates and what is missing.
+
+- The app of `collections-rest` is ported in `crates/testapps`. Five of its tests on create and find pass, `should create` was the chosen one. They run in CI.
+- Payload reads the rows that Cargohold wrote and the other way round, for text, numbers, groups, relationships, points and users with a password. With `mixed`, both take turns on one database.
+- The slice is thicker than planned. The tests of a suite start with stored data, and here that is a user with a password, relationships and a point. So login fields, password hashes, relationship tables and points are part of it.
+- What does not exist answers "not implemented" with status 501. Look for `not_implemented` in a crate to find the places.
+
 ## Work, in this order
 
 1. A collection `posts` with two text fields, one `beforeChange` hook and one access rule, written in Rust.
