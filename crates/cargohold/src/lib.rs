@@ -54,7 +54,20 @@ pub async fn start(config: Config) -> Result<Cms> {
 
 pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
     let (config, db) = finish(config).await?;
-    connect(Arc::new(config), db, mode).await
+    let runs_crons = !matches!(mode, Start::Command);
+    let cms = connect(Arc::new(config), db, mode).await?;
+    if runs_crons {
+        start_crons(&cms).await?;
+    }
+    Ok(cms)
+}
+
+async fn start_crons(cms: &Cms) -> Result<()> {
+    let Some(crons) = &cms.config.jobs.auto_run else {
+        return Ok(());
+    };
+    let tick = Tick::new(cms.clone());
+    auto_run(cms, crons, move || tick.clone()).await
 }
 
 async fn finish(config: Config) -> Result<(SanitizedConfig, Db)> {
@@ -123,10 +136,6 @@ async fn connect(config: Arc<SanitizedConfig>, db: Db, mode: Start) -> Result<Cm
     }
     for hook in &cms.config.hooks.after_init {
         hook.call(cms.clone()).await?;
-    }
-    if let Some(crons) = &cms.config.jobs.auto_run {
-        let tick = Tick::new(cms.clone());
-        auto_run(&cms, crons, move || tick.clone()).await?;
     }
     Ok(cms)
 }
