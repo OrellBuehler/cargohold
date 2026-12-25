@@ -168,6 +168,7 @@ dependencies = [
  "cargohold-ops-read",
  "cargohold-ops-write",
  "cargohold-translations",
+ "cargohold-versions",
  "http",
  "tokio",
  "tokio-postgres",
@@ -325,8 +326,10 @@ name = "cargohold-local-api"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "cargohold",
  "cargohold-contracts",
  "http",
+ "tokio",
 ]
 
 [[package]]
@@ -454,11 +457,15 @@ dependencies = [
 name = "cargohold-versions"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "cargohold",
  "cargohold-contracts",
  "cargohold-fields",
  "cargohold-hooks",
+ "cargohold-ops-read",
  "cargohold-query",
  "http",
+ "tokio",
 ]
 
 [[package]]

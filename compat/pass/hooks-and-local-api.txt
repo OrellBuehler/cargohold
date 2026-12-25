@@ -1,0 +1,63 @@
+dataloader/int.spec.ts > dataloader > find > should call the same query only once in a request
+field-access-context/int.spec.ts > field access collection context > should make configured virtual input available to hooks without persisting it
+hooks/int.spec.ts > Hooks > afterRead > should return same for find and findByID
+hooks/int.spec.ts > Hooks > auth collection hooks > deny user login
+hooks/int.spec.ts > Hooks > auth collection hooks > should call afterLogin hook
+hooks/int.spec.ts > Hooks > auth collection hooks > should respect me hooks
+hooks/int.spec.ts > Hooks > auth collection hooks > should respect refresh hooks
+hooks/int.spec.ts > Hooks > beforeValidate > should have correct arguments
+hooks/int.spec.ts > Hooks > config level after error hook > should handle error
+hooks/int.spec.ts > Hooks > hook execution > should execute collection afterOperation hook
+hooks/int.spec.ts > Hooks > hook execution > should execute hooks in correct order on create
+hooks/int.spec.ts > Hooks > hook execution > should execute hooks in correct order on find
+hooks/int.spec.ts > Hooks > hook execution > should execute hooks in correct order on update
+hooks/int.spec.ts > Hooks > hook execution > should pass context from Local API to global hooks
+hooks/int.spec.ts > Hooks > hook execution > should pass context from REST API to hooks
+hooks/int.spec.ts > Hooks > hook execution > should pass context from beforeChange to afterChange
+hooks/int.spec.ts > Hooks > hook execution > should pass context from local API to hooks
+hooks/int.spec.ts > Hooks > hook execution > should pass result from previous hook into next hook with find
+hooks/int.spec.ts > Hooks > hook execution > should pass result from previous hook into next hook with findByID
+hooks/int.spec.ts > Hooks > hook execution > should populate previousValue in Lexical nested afterChange hooks
+hooks/int.spec.ts > Hooks > hook execution > should populate previousValue in nested afterChange hooks
+hooks/int.spec.ts > Hooks > hook execution > should populate related docs within nested field structures
+hooks/int.spec.ts > Hooks > hook execution > should save data generated with afterRead hooks in nested field structures
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should default to false when overrideAccess is not specified in Local API
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess to hooks in find operation
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess: false to hooks in find operation when not overriding
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess: false to hooks when not overriding
+hooks/int.spec.ts > Hooks > overrideAccess in hooks > should pass overrideAccess: true to hooks when overriding
+hooks/int.spec.ts > Hooks > should expose overrideLock undefined to collection update and delete hooks
+hooks/int.spec.ts > Hooks > should expose overrideLock undefined to global update hooks
+# field-access-context/int.spec.ts > field access collection context > should leave collectionSlug undefined and set globalSlug for global field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass child collectionSlug when reading a populated relationship child from a global: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass child collectionSlug when reading populated relationship children: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to REST create field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to REST read field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to findDistinct field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to local create field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to local read field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug to update field access callbacks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should pass collectionSlug when building collection field permissions: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should preserve extra top-level data and configured field values: watches a JavaScript database adapter, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should strip unsupported bulk update keys before persistence: watches a JavaScript database adapter, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should strip unsupported collection update keys before persistence: watches a JavaScript database adapter, covered by crates/hooks/tests/operations.rs
+# field-access-context/int.spec.ts > field access collection context > should strip unsupported global update keys before persistence: watches a JavaScript database adapter, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > auth collection hooks > should call afterLogin and pass the main save mode on password reset: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on count: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on create: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on delete: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on deleteByID: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (find): swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (findByID): swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on readDistinct (findDistinct): swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on update: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on updateByID: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > config level after init hook > should run with the initialized Payload instance: compares JavaScript objects, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > config level hooks with Sentry > should preserve afterHotReload hooks registered by an earlier plugin: tests a JavaScript plugin and never calls Cargohold
+# hooks/int.spec.ts > Hooks > config level hooks with Sentry > should preserve afterInit hooks registered by an earlier plugin: tests a JavaScript plugin and never calls Cargohold
+# hooks/int.spec.ts > Hooks > should expose overrideAccess false to collection write hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > should expose overrideAccess true to collection write hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > should expose overrideLock false to collection update and delete hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > should expose overrideLock false to global update hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > should expose overrideLock true to collection update and delete hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > should expose overrideLock true to global update hooks: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs

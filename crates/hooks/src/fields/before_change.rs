@@ -162,7 +162,9 @@ impl MergeLocales {
 
 fn has_wrong_shape(field: &Field, value: &Value) -> bool {
     match &field.kind {
-        FieldKind::Array(_) | FieldKind::Blocks(_) => !value.is_array() && !value.is_number(),
+        FieldKind::Array(_) | FieldKind::Blocks(_) => {
+            !value.is_null() && !value.is_array() && !value.is_number()
+        }
         FieldKind::Number(kind) => value.is_object() || value.is_array() && !kind.has_many,
         FieldKind::Relationship(_) | FieldKind::Upload(_) if field.has_many() => {
             let Some(link) = value.as_object() else {
