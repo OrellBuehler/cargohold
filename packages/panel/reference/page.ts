@@ -6,6 +6,7 @@ import {
   PageLocaleProvider,
 } from '@payloadcms/ui'
 import { getRootLayoutData } from '@payloadcms/ui/layouts/Root/getRootLayoutData'
+import { getVisibleEntities } from '@payloadcms/ui/shared'
 import { createServerFunctionHandler } from '@payloadcms/ui/serverFunctions'
 import { DefaultTemplate, MinimalTemplate } from '@payloadcms/ui/rsc'
 import { NestProviders } from '@payloadcms/ui/layouts/NestProviders'
@@ -21,9 +22,10 @@ import { createElement } from 'react'
 import { toAdminPageMetadata } from '../../packages/tanstack-start/src/adapters/metadata.ts'
 
 import { Children, describeTemplate, RenderedList } from './describe.ts'
+import { nameOf } from './names.ts'
 import { serialize } from './serialize.ts'
 import { tables } from './table.ts'
-import { search } from './tree.ts'
+import { children, search } from './tree.ts'
 
 export type App = { config: SanitizedConfig; importMap: ImportMap }
 
@@ -157,7 +159,27 @@ const metaOf = async ({ config }: App, request: Request, segments?: string[]) =>
   }
 }
 
-const describePage = async (tree: any, extra: object) => {
+const templateOfAppView = async (init: any, view: any) => {
+  const [element] = children(view)
+  if (!element?.type?.$$id || !nameOf(element.type.$$id).startsWith('/')) {
+    return {}
+  }
+  const { permissions, req, user } = await init()
+  return describeTemplate({
+    i18n: req.i18n,
+    locale: req.locale,
+    params: {},
+    payload: req.payload,
+    permissions,
+    req,
+    searchParams: {},
+    user,
+    viewActions: [],
+    visibleEntities: getVisibleEntities({ req }),
+  })
+}
+
+const describePage = async (tree: any, init: any, extra: object) => {
   const icons = search(tree, CollectionIconProvider)
   const config = search(tree, PageConfigProvider)
   const locale = search(tree, PageLocaleProvider)
@@ -171,7 +193,11 @@ const describePage = async (tree: any, extra: object) => {
       : locale
         ? locale.props.children
         : tree
-  const { viewActions = [], ...templateProps } = template ? await describeTemplate(props) : {}
+  const { viewActions = [], ...templateProps } = template
+    ? await describeTemplate(props)
+    : minimal
+      ? {}
+      : await templateOfAppView(init, view)
   const answer = await serialize({
     ...extra,
     clientConfig: config?.props.config,
@@ -216,7 +242,7 @@ export const getPage = async (
       notFound: serverAdapter.notFound,
       redirect: serverAdapter.redirect,
     })
-    const page = await describePage(tree, { meta })
+    const page = await describePage(tree, init, { meta })
     if (!navigation.type) {
       return page
     }
@@ -228,7 +254,7 @@ export const getPage = async (
   if (navigation.type === 'redirect') {
     return { type: 'redirect', url: navigation.url }
   }
-  return describePage(await renderNotFoundPage(shared), { meta, notFound: true })
+  return describePage(await renderNotFoundPage(shared), init, { meta, notFound: true })
 }
 
 const describeResult = (name: string, result: any) => {

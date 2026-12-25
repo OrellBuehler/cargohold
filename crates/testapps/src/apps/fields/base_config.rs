@@ -1,4 +1,7 @@
-use cargohold::{Collection, CollectionAdmin, ConditionArgs, FieldHookArgs, Value, checkbox};
+use cargohold::{
+    AdminTimezones, Collection, CollectionAdmin, ConditionArgs, FieldHookArgs, TimezoneOption,
+    Value, checkbox, default_timezones,
+};
 
 use crate::apps::fields::collections::{
     array, blocks, checkbox, code, collapsible, conditional_logic, custom_id,
@@ -93,4 +96,22 @@ pub fn global_text_before_change(args: FieldHookArgs) -> Option<Value> {
 pub fn global_text_before_validate(args: FieldHookArgs) -> Option<Value> {
     args.req.context.set("globalBlockVisited", true);
     args.value
+}
+
+pub fn timezones() -> AdminTimezones {
+    let mut supported_timezones = default_timezones();
+    supported_timezones.extend([
+        TimezoneOption {
+            label: "(GMT-6) Monterrey, Nuevo Leon".into(),
+            value: "America/Monterrey".into(),
+        },
+        TimezoneOption {
+            label: "Custom UTC".into(),
+            value: "UTC".into(),
+        },
+    ]);
+    AdminTimezones {
+        default_timezone: Some("America/Monterrey".into()),
+        supported_timezones,
+    }
 }

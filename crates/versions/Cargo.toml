@@ -20,6 +20,8 @@ cargohold-hooks.workspace = true
 cargohold-ops-read.workspace = true
 cargohold-query.workspace = true
 http.workspace = true
+indexmap.workspace = true
+serde.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

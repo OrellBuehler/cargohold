@@ -1,8 +1,7 @@
-use cargohold::{AdminConfig, AdminTimezones, Config, Localization, TypescriptConfig, document};
+use cargohold::{AdminConfig, Config, Localization, TypescriptConfig, document};
 
 use crate::apps::fields::{base_config, config_blockreferences};
 
-// Not ported yet: admin.timezones.supportedTimezones, fields/baseConfig.ts:133
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -17,10 +16,7 @@ pub fn config(config: Config) -> Config {
                     },
                 })
                 .custom(document! { "client": { "new-value": "client available" } })
-                .timezones(AdminTimezones {
-                    default_timezone: Some("America/Monterrey".into()),
-                    ..AdminTimezones::default()
-                }),
+                .timezones(base_config::timezones()),
         )
         .block(config_blockreferences::config_block_test())
         .block(config_blockreferences::conditional_reference())
