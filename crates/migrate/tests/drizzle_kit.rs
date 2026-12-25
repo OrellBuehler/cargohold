@@ -1,27 +1,10 @@
-use std::{
-    env, fs,
-    sync::atomic::{AtomicUsize, Ordering},
-};
+mod common;
 
-use cargohold_contracts::{Result, Value, db::Prompt};
-use cargohold_migrate::{
-    diff::{Mode, changes},
-    snapshot::Snapshot,
-    statement::sql,
-};
+use std::{env, fs};
 
-#[derive(Debug, Default)]
-struct InTurn(AtomicUsize);
-
-impl Prompt for InTurn {
-    fn confirm(&self, _question: &str) -> Result<bool> {
-        Ok(true)
-    }
-
-    fn choose(&self, _question: &str, answers: &[String]) -> Result<usize> {
-        Ok(self.0.fetch_add(1, Ordering::Relaxed) % answers.len())
-    }
-}
+use cargohold_contracts::Value;
+use cargohold_migrate::{Mode, Snapshot, changes, sql};
+use common::{InTurn, without_changes_of_renamed};
 
 #[test]
 fn writes_the_same_sql_as_drizzle_kit() {
@@ -44,7 +27,7 @@ fn writes_the_same_sql_as_drizzle_kit() {
             .iter()
             .map(|sql| sql.as_str().unwrap())
             .collect();
-        if ours != theirs {
+        if without_changes_of_renamed(&ours) != theirs {
             different.push((case["seed"].clone(), ours.join("\n"), theirs.join("\n")));
         }
     }

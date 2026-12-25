@@ -8,7 +8,7 @@ use crate::snapshot::{
     View,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Name {
     pub schema: String,
     pub name: String,
@@ -201,7 +201,7 @@ fn type_name(column: &Column, names_public: bool) -> String {
     format!("{schema}{}{}", quote(name), &kind[name.len()..])
 }
 
-fn column_type(column: &Column) -> String {
+pub fn column_type(column: &Column) -> String {
     type_name(column, false)
 }
 

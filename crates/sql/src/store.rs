@@ -51,7 +51,7 @@ pub struct Store {
     pub config: Arc<SanitizedConfig>,
     pub schema: Schema,
     pub allow_id_on_create: bool,
-    pub(crate) layout: Layout,
+    pub layout: Layout,
     pub(crate) handlers: Vec<OperatorHandler>,
     default_locale: String,
     id_field: Arc<Field>,

@@ -1,17 +1,17 @@
 mod database;
 mod handlers;
 mod pool;
-mod schema;
 mod tls;
 mod url;
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DatabaseAdapter, IdType, Result, SanitizedConfig,
-    db::{Migration, Migrations},
+    db::{CreateMigration, CreatedMigration, Migration, Migrations},
 };
+use cargohold_migrate::{TablesFilter, create};
 use cargohold_sql::{Dialect, Options, Store};
 
 use crate::{
@@ -28,6 +28,8 @@ pub struct Postgres {
     url: Url,
     max_connections: usize,
     migrations: Migrations,
+    migration_dir: PathBuf,
+    tables_filter: TablesFilter,
     allow_id_on_create: bool,
     options: Options,
     extensions: Vec<String>,
@@ -52,6 +54,8 @@ pub fn postgres(url: impl Into<String>) -> Postgres {
             run_on_start: false,
             push_in_development: true,
         },
+        migration_dir: "src/migrations".into(),
+        tables_filter: TablesFilter::default(),
         allow_id_on_create: false,
         options: Options::new(Dialect::Postgres),
         extensions: Vec::new(),
@@ -70,8 +74,18 @@ impl Postgres {
         self
     }
 
+    pub fn tables_filter(mut self, patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.tables_filter = TablesFilter(patterns.into_iter().map(Into::into).collect());
+        self
+    }
+
     pub fn migrations(mut self, list: Vec<Migration>) -> Self {
         self.migrations.list = list;
+        self
+    }
+
+    pub fn migration_dir(mut self, directory: impl Into<PathBuf>) -> Self {
+        self.migration_dir = directory.into();
         self
     }
 
@@ -135,6 +149,15 @@ impl DatabaseAdapter for Postgres {
         self.allow_id_on_create
     }
 
+    async fn create_migration(
+        &self,
+        config: Arc<SanitizedConfig>,
+        args: CreateMigration,
+    ) -> Result<CreatedMigration> {
+        let store = Store::new(config, self.options.clone())?;
+        create(&self.migration_dir, &store, &args)
+    }
+
     async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>> {
         let mut store = Store::new(config, self.options.clone())?;
         store.allow_id_on_create = self.allow_id_on_create;
@@ -144,8 +167,9 @@ impl DatabaseAdapter for Postgres {
         check_extensions(&*pool.get().await?, &self.operator_handlers).await?;
         let extensions = self.extensions.clone();
         let migrations = self.migrations.clone();
+        let filter = self.tables_filter.clone();
         Ok(Arc::new(PostgresDatabase::new(
-            pool, store, extensions, migrations,
+            pool, store, extensions, migrations, filter,
         )))
     }
 }
