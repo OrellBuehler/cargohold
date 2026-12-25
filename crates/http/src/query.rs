@@ -20,7 +20,7 @@ pub(crate) fn decode(text: &str) -> String {
     try_decode(text).unwrap_or_else(|| text.into())
 }
 
-fn try_decode(text: &str) -> Option<String> {
+pub(crate) fn try_decode(text: &str) -> Option<String> {
     let mut bytes = text.bytes();
     let mut decoded = Vec::with_capacity(text.len());
     while let Some(byte) = bytes.next() {
