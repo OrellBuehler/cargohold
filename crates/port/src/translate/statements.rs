@@ -8,7 +8,7 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Kind, Output, Part, Result, Stop, Term, Translator, part, stop,
+    Kind, Output, Part, Result, Stop, Term, Translator, inside, part, stop,
     values::{bare, boolean},
 };
 use crate::rust::quote;
@@ -42,7 +42,7 @@ impl<'a> Translator<'_, 'a> {
                         None => self.nothing(output)?,
                     };
                     lines.push(match (tail, code.as_str()) {
-                        (Some(_), _) => code,
+                        (Some(_), _) => inside(&code).map(Into::into).unwrap_or(code),
                         (None, "()") => "return;".into(),
                         (None, _) => format!("return {code};"),
                     });

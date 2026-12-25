@@ -13,7 +13,8 @@ Signs users in with their existing passwords and decides what they may do.
 ## State
 
 - **There:** creating users, the first user, login with email or username, logout, refresh, sessions, refresh tokens, locked accounts, the current user, reading the user from a token, a cookie, an API key or an own strategy, forgot and reset password, unlock, verify by email, showing an API key, moving API keys to a new secret, base access, permissions, and encryption that reads Payload's values in both directions.
-- **Not finished:** running Payload's suites. They wait for versions, preferences, GraphQL and the duplicate rules of other areas. `mixed` shows that tokens and sessions of Payload work in Cargohold and the other way round.
+- **Payload's suites:** 250 of 313 integration tests pass and are in `compat/pass/login-and-access.txt`. 48 cannot run through the stand-in, and that file gives the reason for each. The other 15 wait for [GraphQL](graphql.md) (13) and [rich text](rich-text.md) (2). The browser tests have not run yet.
+- **Tokens and sessions** of Payload work in Cargohold and the other way round. `bun compat/run.ts mixed auth` lets both take turns on one database.
 - Hashing runs 600,000 rounds on a thread of its own. `Cargo.toml` turns optimization on for these crates in debug builds, or a login would take seconds.
 
 What other areas call:
@@ -50,14 +51,12 @@ They replace a hook, the clock, the email or the database in JavaScript while th
 | `auth`, the two refresh token tests that move the clock | `a_refresh_token_outlives_the_token`, `a_used_refresh_token_ends_the_session` |
 | `auth`, should return a user with read access from the refresh operation | `a_refresh_returns_only_readable_fields` |
 | `auth`, should run afterRead hooks and populate req.user at the configured auth depth | `the_user_of_a_request_is_read_like_a_document` |
-| `auth`, trusted iframe with the method `HEAD` or none | `cookies_need_a_trusted_origin`. A request in Rust always has a method. |
 | `auth`, should restrict API key management to accepted admin users by default | `only_admins_change_keys` |
 | `auth`, the four about the encryption envelope, and `reencrypt` | `values_encrypted_by_payload_are_read`, `changed_values_are_rejected`, `secrets_can_be_changed`, `keys_move_to_a_new_secret` |
 | `auth`, email format validation | The write path, `crates/fields/tests/validate.rs` |
 | `auth`, fields saved to JWT | `claims_follow_save_to_jwt` |
 | `auth`, framework server login result | None. There is no login function for a framework server in Rust. |
 | `auth`, should handle constrained dotted data | None. It checks the prototypes of JavaScript objects. |
-| `auth-api-key`, should not backfill recognizable characters from short API keys | `updates_keep_or_remove_the_key` |
 | `access-control`, the four that count database queries | `equal_queries_run_once` |
 | `access-control`, `beforeDelete` hooks within delete access | The write path, `crates/ops-write/tests/delete.rs` |
 | `access-control`, the five for `findVersionByID` | Versions and globals |

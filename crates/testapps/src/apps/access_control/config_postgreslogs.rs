@@ -1,8 +1,10 @@
+use std::env;
+
 use cargohold::{
     AdminConfig, BaseAccess, Block, Collection, CollectionAccess, CollectionAdmin,
     CollectionVersions, Config, Global, GlobalAdmin, Labels, TypescriptConfig, Where, array,
-    checkbox, collapsible, document, field, group, join, json, number, relationship, row, select,
-    text, textarea,
+    checkbox, collapsible, document, field, group, join, json, number, postgres, relationship, row,
+    select, text, textarea,
 };
 
 use crate::apps::access_control::{
@@ -497,7 +499,7 @@ fn read_not_update_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db (postgresAdapter), access-control/config.postgreslogs.ts:21
+// Not ported yet: db.logger, access-control/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -565,4 +567,9 @@ pub fn config(config: Config) -> Config {
         .global(user_restricted_global())
         .global(read_not_update_global())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .db(postgres(
+            env::var("POSTGRES_URL")
+                .or_else(|_| env::var("DATABASE_URL"))
+                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+        ))
 }

@@ -1,10 +1,10 @@
 use cargohold_contracts::{
-    AfterChangeFields, BoxFuture, Document, DocumentExt, DocumentRef, Field, FieldHookArgs,
-    FieldKind, Req, Result, RichTextArgs, Value,
+    AfterChangeFields, BoxFuture, Document, DocumentExt, DocumentRef, Editor, Field, FieldHookArgs,
+    FieldKind, Locale, NodeHookArgs, NodeStage, Req, Result, RichTextArgs, Value,
 };
 
 use super::{
-    hook_args,
+    hook_args, nodes,
     paths::Paths,
     rich_text_args,
     state::{Place, Shared, child_ref, row_ref},
@@ -26,6 +26,7 @@ struct Level<'a> {
     previous: DocumentRef,
     block: Option<DocumentRef>,
     is_localized: bool,
+    skips_nodes: bool,
 }
 
 #[derive(Clone)]
@@ -79,6 +80,7 @@ pub(super) async fn run(req: &Req, mut args: AfterChangeFields) -> Result<Docume
         previous: walk.previous(),
         block: None,
         is_localized: false,
+        skips_nodes: false,
     })
     .await?;
     drop(walk);
@@ -144,6 +146,7 @@ impl Walk<'_> {
                     },
                     block: level.block.clone(),
                     is_localized,
+                    skips_nodes: level.skips_nodes,
                 })
                 .await;
         };
@@ -184,6 +187,7 @@ impl Walk<'_> {
                         previous: row_ref(&self.previous(), name, index),
                         block: level.block.clone(),
                         is_localized,
+                        skips_nodes: level.skips_nodes,
                     })
                 }))
                 .await?;
@@ -207,6 +211,7 @@ impl Walk<'_> {
                         data,
                         previous: row_ref(&previous, name, index),
                         is_localized,
+                        skips_nodes: level.skips_nodes,
                     }));
                 }
                 join_all(levels).await?;
@@ -222,12 +227,18 @@ impl Walk<'_> {
                     data: Some(self.args.data.clone()),
                     sibling_data: level.data.clone(),
                     original_doc: Some(self.doc.snapshot()),
-                    previous_value,
+                    previous_value: previous_value.clone(),
                     draft: self.args.draft,
                     ..rich_text_args(self.req, &self.args.entity, field, &paths)
                 };
+                let node_args = nodes::hook_args(self.req, &args);
                 if let Some(value) = editor.after_change(args).await? {
                     level.doc.set(name, value);
+                }
+                if !level.skips_nodes {
+                    let previous = nodes::Known::new(previous_value.as_ref());
+                    self.nodes(level, field, &paths, editor, &previous, node_args)
+                        .await?;
                 }
             }
             FieldKind::Group(_) | FieldKind::Tab(_) => {
@@ -243,10 +254,59 @@ impl Walk<'_> {
                     previous: child_ref(previous, name),
                     block: level.block.clone(),
                     is_localized,
+                    skips_nodes: level.skips_nodes,
                 })
                 .await?;
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    async fn nodes(
+        &self,
+        level: &Level<'_>,
+        field: &Field,
+        paths: &Paths,
+        editor: &Editor,
+        previous: &nodes::Known<'_>,
+        args: NodeHookArgs,
+    ) -> Result<()> {
+        let name = field.name().unwrap_or_default();
+        let hooks = editor.node_hooks(NodeStage::AfterChange);
+        let submitted = level.data.get(name);
+        let locale = self.req.locale.as_ref().and_then(Locale::code);
+        let by_locale = submitted.zip(locale).and_then(|(all, code)| all.get(code));
+        let submitted = nodes::Known::new(by_locale.or(submitted));
+        let value = level.doc.place(name).child(name);
+        for (id, path) in value.read(|value| nodes::ids(Some(value))) {
+            let node = value.below(nodes::segments(&path));
+            let own_hooks = node.read(|node| nodes::hooks_of(hooks, node));
+            if let Some(original) = submitted.node(&id) {
+                let args = NodeHookArgs {
+                    original_node: Some(original.clone()),
+                    previous_node: previous.node(&id).cloned(),
+                    ..args.clone()
+                };
+                nodes::run(own_hooks, &node, args).await?;
+            }
+            let config = &self.req.cms.config;
+            let Some(fields) = node.read(|node| editor.node_fields(node, config)) else {
+                continue;
+            };
+            let data = node.child("fields").reference();
+            let doc = Shared::new(Document::clone(&submitted.fields(&id)));
+            self.level(Level {
+                fields,
+                paths: paths.clone(),
+                doc: Node::new(Place::root(&doc)),
+                block: Some(data.clone()),
+                data,
+                previous: previous.fields(&id),
+                is_localized: level.is_localized || field.localized,
+                skips_nodes: nodes::skips_nested(editor),
+            })
+            .await?;
         }
         Ok(())
     }

@@ -24,6 +24,10 @@ impl<'a> Translator<'_, 'a> {
         match part(expression) {
             Some(Part::Call(call)) => return self.call(call),
             Some(Part::Static(member)) => {
+                if self.snippet(&member.object) == "`process.env`" {
+                    let name = quote(member.property.name.as_str());
+                    return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
+                }
                 let object = self.value(&member.object)?;
                 return self.member(&object, member.property.name.as_str());
             }
@@ -84,13 +88,25 @@ impl<'a> Translator<'_, 'a> {
                 ))
             }
             Expression::NewExpression(new) => {
-                let is_date = matches!(
-                    &new.callee,
-                    Expression::Identifier(name) if name.name == "Date"
-                );
-                match is_date && new.arguments.is_empty() {
-                    true => Ok(Term::new("now_iso()", Kind::Text)),
-                    false => stop(format!("creates {}", self.snippet(expression))),
+                let first = new
+                    .arguments
+                    .first()
+                    .and_then(|first| first.as_expression());
+                match (self.snippet(&new.callee).as_str(), first) {
+                    ("`Date`", None) if new.arguments.is_empty() => {
+                        Ok(Term::new("now_iso()", Kind::Text))
+                    }
+                    ("`URLSearchParams`", Some(first))
+                        if matches!(
+                            first.get_inner_expression(),
+                            Expression::ObjectExpression(_)
+                        ) =>
+                    {
+                        let term = self.value(first)?;
+                        let code = self.by_reference(&term)?;
+                        Ok(Term::new(format!("search_params({code})"), Kind::Text))
+                    }
+                    _ => stop(format!("creates {}", self.snippet(expression))),
                 }
             }
             Expression::AwaitExpression(awaited) => {

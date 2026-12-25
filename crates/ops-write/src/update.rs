@@ -17,10 +17,10 @@ use http::StatusCode;
 
 use crate::{
     Collection, access_filter,
+    bulk::{Bulk, bulk_error, lost_transaction, run_bulk},
     change::{Change, Changed, drafts},
     check_filter, db_context,
-    delete::{bulk_error, locale},
-    in_transaction,
+    delete::locale,
     locks::{delete_locks, locked_ids, now_milliseconds},
     read::{ReadOptions, with_collection},
     reject_uploads,
@@ -177,19 +177,20 @@ pub(crate) async fn update(req: Req, collection: Collection, args: Update) -> Re
             StatusCode::FORBIDDEN,
         ));
     }
-    let no_transaction =
-        args.disable_transaction || req.cms.db.bulk_operations_single_transaction();
-    in_transaction(req, no_transaction, |req| {
-        update_documents(req, collection, args)
-    })
+    let override_access = args.override_access;
+    let no_transaction = args.disable_transaction;
+    run_bulk(
+        req,
+        &collection.clone(),
+        HookOperation::Update,
+        override_access,
+        no_transaction,
+        |req| update_documents(req, collection, args),
+    )
     .await
 }
 
-async fn update_documents(
-    req: Req,
-    collection: Collection,
-    mut args: Update,
-) -> Result<BulkResult> {
+async fn update_documents(req: Req, collection: Collection, mut args: Update) -> Result<Bulk> {
     let override_access = args.override_access;
     let request = StatusRequest::new(
         args.draft,
@@ -257,6 +258,7 @@ async fn update_documents(
     };
 
     let mut result = BulkResult::default();
+    let mut updated_ids = Vec::new();
     for existing in docs {
         let Some(id) = existing.id() else {
             continue;
@@ -272,19 +274,26 @@ async fn update_documents(
             update_document(&req, &collection, id.clone(), existing, data, &args).await
         };
         match updated {
-            Ok(doc) => result.docs.push(doc),
+            Ok(doc) => {
+                result.docs.push(doc);
+                updated_ids.push(id);
+            }
             Err(error) => result.errors.push(bulk_error(&req, id, &error)),
         }
     }
-    after_operation(
-        &req,
-        &collection,
-        HookOperation::Update,
-        override_access,
-        &operation_args,
+    let failure = lost_transaction(&req, &collection, &result).await;
+    if let Some(error) = &failure {
+        result.docs.clear();
+        let lost = updated_ids.into_iter();
+        result
+            .errors
+            .extend(lost.map(|id| bulk_error(&req, id, error)));
+    }
+    Ok(Bulk {
+        args: operation_args,
         result,
-    )
-    .await
+        failure,
+    })
 }
 
 async fn update_document(

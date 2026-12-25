@@ -39,52 +39,83 @@ fn workflow_menu() -> Global {
 // Not ported yet: plugins (seoPlugin), a11y/config.ts:135
 pub fn config(config: Config) -> Config {
     config
-.admin(AdminConfig::new()
-.components(document! {
-    "providers": [
-        "../admin/components/CustomProviderServer/index.js#CustomProviderServer",
-        "../admin/components/CustomProvider/index.js#CustomProvider",
-    ],
-    "views": {
-        "BreadcrumbCurrentPage": {
-            "Component": "/components/BreadcrumbCurrentPage/index.js#BreadcrumbCurrentPage",
-            "path": "/breadcrumb-current-page",
-        },
-        "CustomResponseForm": {
-            "Component": "/components/CustomResponseForm/index.js#CustomResponseForm",
-            "path": "/custom-response-form",
-        },
-        "CustomIDModals": {
-            "Component": "/components/CustomIDModals/index.js#CustomIDModals",
-            "path": "/custom-modal-ids",
-        },
-        "FocusIndicatorsView": {
-            "Component": "/components/FocusIndicatorsView.js#FocusIndicatorsView",
-            "path": "/focus-indicators",
-        },
-        "StatusMessages": {
-            "Component": "/components/StatusMessages/index.js#StatusMessages",
-            "path": "/status-messages",
-        },
-    },
-})
-
-.dashboard(Dashboard::new()
-.default_layout(DashboardLayout::Fixed(vec![WidgetInstance { widget_slug: "welcome".into(), width: WidgetWidth::Full, ..WidgetInstance::default() }, WidgetInstance { widget_slug: "collections".into(), width: WidgetWidth::Full, ..WidgetInstance::default() }, WidgetInstance { data: Some(document! {
-    "relatedCollection": "posts",
-    "sortField": "removedField",
-    "title": "Contrast query error",
-}), widget_slug: "collection-query".into(), width: WidgetWidth::Medium }, WidgetInstance { widget_slug: "upload-dropzone".into(), width: WidgetWidth::Small, ..WidgetInstance::default() }, WidgetInstance { widget_slug: "activity".into(), width: WidgetWidth::Full, ..WidgetInstance::default() }]))))
-
-.collection(users::users_collection())
-.collection(folder_collection())
-.collection(posts::posts_collection())
-.collection(media::media_collection())
-.collection(media_alt_collection())
-.global(menu::menu_global())
-.global(workflow_menu())
-.index_sortable_fields(true)
-.localization(Localization::new(vec![LocaleConfig::new("en", "English"), LocaleConfig::new("es", "Spanish"), LocaleConfig::new("fr", "French")], "en"))
-.typescript(TypescriptConfig::new()
-.output_file("payload-types.ts"))
+        .admin(
+            AdminConfig::new()
+                .components(document! {
+                    "providers": [
+                        "../admin/components/CustomProviderServer/index.js#CustomProviderServer",
+                        "../admin/components/CustomProvider/index.js#CustomProvider",
+                    ],
+                    "views": {
+                        "BreadcrumbCurrentPage": {
+                            "Component": "/components/BreadcrumbCurrentPage/index.js#BreadcrumbCurrentPage",
+                            "path": "/breadcrumb-current-page",
+                        },
+                        "CustomResponseForm": {
+                            "Component": "/components/CustomResponseForm/index.js#CustomResponseForm",
+                            "path": "/custom-response-form",
+                        },
+                        "CustomIDModals": {
+                            "Component": "/components/CustomIDModals/index.js#CustomIDModals",
+                            "path": "/custom-modal-ids",
+                        },
+                        "FocusIndicatorsView": {
+                            "Component": "/components/FocusIndicatorsView.js#FocusIndicatorsView",
+                            "path": "/focus-indicators",
+                        },
+                        "StatusMessages": {
+                            "Component": "/components/StatusMessages/index.js#StatusMessages",
+                            "path": "/status-messages",
+                        },
+                    },
+                })
+                .dashboard(Dashboard::new().default_layout(DashboardLayout::Fixed(vec![
+                    WidgetInstance {
+                        widget_slug: "welcome".into(),
+                        width: WidgetWidth::Full,
+                        ..WidgetInstance::default()
+                    },
+                    WidgetInstance {
+                        widget_slug: "collections".into(),
+                        width: WidgetWidth::Full,
+                        ..WidgetInstance::default()
+                    },
+                    WidgetInstance {
+                        data: Some(document! {
+                            "relatedCollection": "posts",
+                            "sortField": "removedField",
+                            "title": "Contrast query error",
+                        }),
+                        widget_slug: "collection-query".into(),
+                        width: WidgetWidth::Medium,
+                    },
+                    WidgetInstance {
+                        widget_slug: "upload-dropzone".into(),
+                        width: WidgetWidth::Small,
+                        ..WidgetInstance::default()
+                    },
+                    WidgetInstance {
+                        widget_slug: "activity".into(),
+                        width: WidgetWidth::Full,
+                        ..WidgetInstance::default()
+                    },
+                ]))),
+        )
+        .collection(users::users_collection())
+        .collection(folder_collection())
+        .collection(posts::posts_collection())
+        .collection(media::media_collection())
+        .collection(media_alt_collection())
+        .global(menu::menu_global())
+        .global(workflow_menu())
+        .index_sortable_fields(true)
+        .localization(Localization::new(
+            vec![
+                LocaleConfig::new("en", "English"),
+                LocaleConfig::new("es", "Spanish"),
+                LocaleConfig::new("fr", "French"),
+            ],
+            "en",
+        ))
+        .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }
