@@ -8,13 +8,22 @@ import { createDatabase } from '../../compat/src/database.ts'
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
   options: {
-    database: { default: 'mongodb', type: 'string' },
+    database: { type: 'string' },
     grep: { type: 'string' },
     jobs: { default: '3', type: 'string' },
     port: { default: '3300', type: 'string' },
+    retries: { default: '2', type: 'string' },
+    server: { default: 'payload', type: 'string' },
     work: { default: path.join(import.meta.dir, '.e2e'), type: 'string' },
   },
 })
+
+const isCargohold = options.server === 'cargohold'
+const database = options.database ?? (isCargohold ? 'postgres' : 'mongodb')
+const testapp = path.resolve(
+  process.env.CARGOHOLD_TESTAPP ??
+    path.join(import.meta.dir, '../../target/debug/cargohold-testapp'),
+)
 
 const checkout = path.resolve(
   process.env.PAYLOAD_CHECKOUT ?? path.join(import.meta.dir, '../../compat/.payload'),
@@ -76,11 +85,13 @@ const run = async (target: string, index: number): Promise<Result[]> => {
   await mkdir(work, { recursive: true })
   const env = {
     ...process.env,
-    ...(await createDatabase(options.database, `panel_${name}`, work)),
+    ...(await createDatabase(database, `panel_${name}`, work)),
+    CARGOHOLD_TESTAPP: isCargohold ? testapp : '',
     DISABLE_LOGGING: 'true',
+    PANEL_RETRIES: options.retries,
     PANEL_WORK: work,
     PAYLOAD_CHECKOUT: checkout,
-    PAYLOAD_DATABASE: options.database,
+    PAYLOAD_DATABASE: database,
     PORT: port,
   }
   const log = path.join(work, 'server.log')
@@ -148,7 +159,7 @@ const run = async (target: string, index: number): Promise<Result[]> => {
     return results
   } finally {
     server.kill()
-    await $`rm -rf ${checkout}/test/__panel-${port}`.quiet()
+    await $`rm -rf ${checkout}/test/__panel-${port} ${checkout}/test/__overlay-${port}`.quiet()
   }
 }
 
