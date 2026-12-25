@@ -1,0 +1,252 @@
+use std::{env, fs};
+
+use cargohold::{
+    AccessArgs, Auth, Body, Cms, Collection, ConditionArgs, Config, Create, DocumentExt,
+    FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, LocalApi, Localization, Memory, Panel,
+    PanelFiles, UpdateById, ValidateArgs, Validity, Value, array, document, handle, json, slug,
+    start, text,
+};
+use cargohold_panel::AdminPanel;
+use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
+
+struct Client {
+    cms: Cms,
+    token: Option<String>,
+}
+
+struct Answer {
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Value,
+}
+
+impl Client {
+    async fn post(&self, path: &str, body: Value) -> Answer {
+        let mut request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("host", "localhost")
+            .header("content-type", "application/json");
+        if let Some(token) = &self.token {
+            request = request.header("authorization", format!("JWT {token}"));
+        }
+        let request = request.body(Body::from(body.to_string())).unwrap();
+        let response = handle(&self.cms, request).await;
+        Answer {
+            status: response.status(),
+            headers: response.headers().clone(),
+            body: serde_json::from_slice(&response.into_body().collect(usize::MAX).await.unwrap())
+                .unwrap(),
+        }
+    }
+
+    async fn page(&self, segments: &[&str]) -> Value {
+        let body = json!({ "segments": segments, "searchParams": {} });
+        let answer = self.post("/api/panel/page", body).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        answer.body
+    }
+
+    async fn call(&self, name: &str, args: Value) -> Answer {
+        let body = json!({ "name": name, "args": args });
+        self.post("/api/panel/server-function", body).await
+    }
+
+    async fn login(mut self) -> Self {
+        let user = document! { "email": "dev@example.com", "password": "a long password" };
+        let create = Create::new("users", user.clone()).override_access(true);
+        self.cms.create(create).await.unwrap();
+        let answer = self.post("/api/users/login", json!(user)).await;
+        self.token = Some(answer.body["token"].as_str().unwrap().into());
+        self
+    }
+}
+
+fn run<F: Future<Output = ()>>(collections: Vec<Collection>, test: impl FnOnce(Client) -> F) {
+    let mut config = Config::new("a secret of the app", Memory)
+        .collection(Collection::new("users").auth(Auth::default()));
+    for collection in collections {
+        config = config.collection(collection);
+    }
+    config.settings.localization = Some(Localization::new(["en".into(), "de".into()], "en"));
+    config.settings.auth.password_hash_iterations = 100_000;
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        let cms = start(config).await.unwrap();
+        test(Client { cms, token: None }).await;
+    });
+}
+
+fn posts() -> Collection {
+    let title = text("title")
+        .required()
+        .validate(|_: ValidateArgs| Validity::Valid)
+        .admin(FieldAdmin::new().condition(|_: ConditionArgs| true));
+    let secret = text("secret").read_access(|_: FieldAccessArgs| false);
+    Collection::new("posts")
+        .field(title)
+        .field(secret)
+        .field(array("rows").field(text("name").localized()))
+}
+
+fn collections(page: &Value) -> Vec<&str> {
+    let collections = page["clientConfig"]["collections"].as_array().unwrap();
+    let slugs = collections.iter().map(|one| one["slug"].as_str().unwrap());
+    slugs.collect()
+}
+
+#[test]
+fn visitors_get_the_login_page() {
+    run(vec![posts()], async |client| {
+        let page = client.page(&["collections", "posts"]).await;
+        let url = "/admin/login?redirect=%2Fadmin%2Fcollections%2Fposts";
+        assert_eq!(page, json!({ "type": "redirect", "url": url }));
+        let page = client.page(&["login"]).await;
+        assert_eq!(page["url"], "/admin/create-first-user");
+
+        let client = Client { token: None, ..client.login().await };
+        let page = client.page(&["login"]).await;
+        assert_eq!(page["viewType"], "login");
+        assert!(collections(&page).iter().all(|slug| *slug == "users"));
+
+        let answer = client.call("get-default-layout", json!({})).await;
+        assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+    });
+}
+
+#[test]
+fn the_browser_only_gets_what_the_user_may_see() {
+    let closed = Collection::new("closed")
+        .read_access(|_: AccessArgs| false)
+        .field(text("title"));
+    run(vec![posts(), closed], async |client| {
+        let client = client.login().await;
+        let page = client.page(&["collections", "posts", "create"]).await;
+        let text = page.to_string();
+        assert!(collections(&page).contains(&"posts"));
+        assert!(!text.contains("$function"), "a function has no place here");
+        assert!(!text.contains("a secret of the app"));
+
+        let fields = json!({ "title": { "value": "One", "initialValue": "One" } });
+        let args = json!({
+            "collectionSlug": "posts",
+            "formState": fields,
+            "operation": "create",
+            "schemaPath": "posts",
+        });
+        let answer = client.call("form-state", args).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(answer.body["state"]["title"]["value"], "One");
+    });
+}
+
+#[test]
+fn a_language_is_kept_in_a_cookie() {
+    run(Vec::new(), async |client| {
+        let client = client.login().await;
+        let answer = client
+            .call("switch-language", json!({ "lang": "de" }))
+            .await;
+        let cookie = answer.headers[SET_COOKIE].to_str().unwrap();
+        assert!(cookie.starts_with("payload-lng=de; Path=/; Max-Age="));
+
+        let args = json!({ "lang": "de; Domain=example.com" });
+        let answer = client.call("switch-language", args).await;
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+        assert!(!answer.headers.contains_key(SET_COOKIE));
+    });
+}
+
+#[test]
+fn suggested_slugs_are_free() {
+    let posts = posts().field(slug("slug").use_as_slug("title"));
+    run(vec![posts], async |client| {
+        let client = client.login().await;
+        let data = document! { "title": "One", "slug": "one" };
+        let create = Create::new("posts", data).override_access(true);
+        let id = client.cms.create(create).await.unwrap().id().unwrap();
+        let suggest = async |value: Value, id: Value| {
+            let args = json!({
+                "collectionSlug": "posts",
+                "data": {},
+                "id": id,
+                "path": "slug",
+                "valueToSlugify": value,
+            });
+            client.call("slugify", args).await.body
+        };
+        assert_eq!(suggest("One".into(), Value::Null).await, "one-1");
+        assert_eq!(suggest("One".into(), id.into()).await, "one");
+        assert_eq!(suggest("New post!".into(), Value::Null).await, "new-post");
+        assert_eq!(suggest(Value::Null, Value::Null).await, "post-1");
+    });
+}
+
+#[test]
+fn a_locale_fills_the_gaps_of_another() {
+    let posts = Collection::new("posts")
+        .field(text("title").localized())
+        .field(text("subtitle").localized())
+        .field(array("rows").field(text("name").localized()));
+    run(vec![posts], async |client| {
+        let client = client.login().await;
+        let data = document! {
+            "title": "English", "subtitle": "Second", "rows": [{ "name": "Row" }],
+        };
+        let create = Create::new("posts", data).override_access(true);
+        let id = client.cms.create(create).await.unwrap().id().unwrap();
+        let german = document! { "title": "Deutsch" };
+        let update = UpdateById::new("posts", id.clone(), german)
+            .locale("de")
+            .override_access(true);
+        client.cms.update_by_id(update).await.unwrap();
+
+        let args = json!({
+            "collectionSlug": "posts", "docID": id, "fromLocale": "en", "toLocale": "de",
+        });
+        let answer = client.call("copy-data-from-locale", args).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        let find = FindById::new("posts", id)
+            .locale("de")
+            .fallback_locale(FallbackLocale::Disabled)
+            .override_access(true);
+        let post = client.cms.find_by_id(find).await.unwrap().unwrap();
+        assert_eq!(post["title"], "Deutsch");
+        assert_eq!(post["subtitle"], "Second");
+        assert_eq!(post["rows"][0]["name"], "Row");
+    });
+}
+
+#[test]
+fn only_targets_with_schedules_can_be_scheduled() {
+    run(vec![posts()], async |client| {
+        let client = client.login().await;
+        for args in [
+            json!({ "collectionSlug": "posts", "id": 1 }),
+            json!({ "collectionSlug": "nothing", "id": 1 }),
+            json!({}),
+        ] {
+            let answer = client.call("get-upcoming-scheduled-publish", args).await;
+            assert_eq!(answer.status, StatusCode::FORBIDDEN);
+        }
+        let args = json!({ "doc": { "relationTo": "posts", "value": 1 }, "type": "publish" });
+        let answer = client.call("schedule-publish", args).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn files_keep_their_folder_and_type() {
+    let dir = env::temp_dir().join(format!("cargohold-panel-{}", std::process::id()));
+    fs::create_dir_all(dir.join("fonts")).unwrap();
+    fs::write(dir.join("a.js.br"), "compressed").unwrap();
+    fs::write(dir.join("fonts/a.woff2"), "font").unwrap();
+    let panel = AdminPanel::new(PanelFiles::from_dir(&dir).unwrap());
+    fs::remove_dir_all(&dir).unwrap();
+    let script = panel.file("a.js.br").unwrap();
+    assert_eq!(script.mimetype, "text/javascript; charset=utf-8");
+    let font = panel.file("fonts/a.woff2").unwrap();
+    assert_eq!(font.mimetype, "font/woff2");
+    assert_eq!(&font.data[..], b"font");
+    assert!(panel.file("../a.js").is_none());
+}

@@ -7,12 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+include = ["/build.rs", "/files/dist", "/src"]
 
 [lints]
 workspace = true
 
 [dependencies]
 async-trait.workspace = true
+bytes.workspace = true
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
@@ -24,3 +26,7 @@ indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
+tokio.workspace = true
