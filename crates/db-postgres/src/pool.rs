@@ -41,6 +41,7 @@ pub(crate) struct Connection {
     idle: Arc<Mutex<Vec<Client>>>,
     permit: OwnedSemaphorePermit,
     is_open: AtomicBool,
+    failure: Mutex<Option<String>>,
     sending: Mutex<()>,
 }
 
@@ -165,6 +166,7 @@ impl Pool {
             idle: self.idle.clone(),
             permit,
             is_open: AtomicBool::new(false),
+            failure: Mutex::default(),
             sending: Mutex::default(),
         })
     }
@@ -230,6 +232,10 @@ impl Connection {
         .await;
         if ends {
             self.is_open.store(false, Ordering::Release);
+            *lock(&self.failure) = None;
+        }
+        if let Some(Err(failure)) = results.iter().flatten().find(|result| result.is_err()) {
+            self.failed(&failure.error);
         }
         let rows = results.into_iter().flatten();
         let mut rows = rows.collect::<Result<Vec<_>, _>>()?;
@@ -251,6 +257,21 @@ impl Connection {
         });
         rows.collect::<Result<_, tokio_postgres::Error>>()
             .map_err(failure)
+    }
+
+    pub async fn run_script(&self, sql: &str) -> Result<()> {
+        let result = self.batch_execute(sql).await.map_err(database_error);
+        result.inspect_err(|error| self.failed(error))
+    }
+
+    fn failed(&self, error: &Error) {
+        if self.is_open() {
+            lock(&self.failure).get_or_insert_with(|| error.message.clone());
+        }
+    }
+
+    pub fn failure(&self) -> Option<String> {
+        lock(&self.failure).clone()
     }
 
     pub fn is_open(&self) -> bool {

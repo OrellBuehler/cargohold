@@ -192,3 +192,30 @@ fn says_when_a_transaction_cannot_start() {
         assert!(cms.db.begin_transaction().await.is_ok());
     });
 }
+
+#[test]
+fn says_when_nothing_was_saved() {
+    with_database("failed_statement", async |db| {
+        let cms = app(db).await;
+        for statement in ["select 1 / 0", "insert into unknown values (1)"] {
+            let (id, inner) = begin(&cms).await;
+            create(&cms, &inner, "posts", document! { "title": "lost" }).await;
+            let failed = cms.db.execute(&inner, Execute::new(statement)).await;
+            let reason = failed.unwrap_err().message.clone();
+            let later = cms.db.find(&inner, Find::new("posts")).await;
+            assert!(later.is_err());
+            let error = cms.db.commit_transaction(&id).await.unwrap_err();
+            assert_eq!(
+                error.message,
+                format!(
+                    "Nothing was saved, because a statement in the transaction failed: {reason}"
+                )
+            );
+            assert!(titles(&cms).await.is_empty());
+        }
+        let (id, inner) = begin(&cms).await;
+        create(&cms, &inner, "posts", document! { "title": "kept" }).await;
+        cms.db.commit_transaction(&id).await.unwrap();
+        assert_eq!(titles(&cms).await.len(), 1);
+    });
+}

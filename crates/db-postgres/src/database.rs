@@ -8,7 +8,7 @@ use std::{
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Database, DistinctPage, Document, IdType, Page, Result, TotalDocs, TransactionId, Value,
+    Database, DistinctPage, Document, Error, IdType, Page, Result, TotalDocs, TransactionId, Value,
     db::{self, DbContext, Migrations},
 };
 use cargohold_migrate::{TablesFilter, migrate_predefined, push, quote};
@@ -18,7 +18,7 @@ use crate::{
     connections::Connections,
     handlers::create_extensions,
     id_type,
-    pool::{Connection, database_error, lock},
+    pool::{Connection, lock},
 };
 
 pub(crate) struct PostgresDatabase {
@@ -101,7 +101,18 @@ impl PostgresDatabase {
         if let Some(connection) = connection
             && connection.is_open()
         {
+            let failure = connection.failure().filter(|_| statement == "commit");
+            let statement = if failure.is_some() {
+                "rollback"
+            } else {
+                statement
+            };
             connection.run(vec![statement.into()], false).await?;
+            if let Some(failure) = failure {
+                return Err(Error::internal(format!(
+                    "Nothing was saved, because a statement in the transaction failed: {failure}"
+                )));
+            }
         }
         self.connections.written();
         Ok(())
@@ -235,7 +246,7 @@ macro_rules! stored {
                 let tables: Vec<_> = tables.collect();
                 if !tables.is_empty() {
                     let sql = format!("truncate {} restart identity cascade", tables.join(", "));
-                    session.connection.batch_execute(&sql).await.map_err(database_error)?;
+                    session.connection.run_script(&sql).await?;
                 }
                 Ok(())
             }
@@ -282,7 +293,7 @@ stored! {
 async fn script(session: &Session, sql: &str) -> Result<()> {
     let connection = &session.connection;
     connection.run(Vec::new(), session.in_transaction).await?;
-    connection.batch_execute(sql).await.map_err(database_error)
+    connection.run_script(sql).await
 }
 
 async fn execute(session: &Session, args: db::Execute) -> Result<Vec<Document>> {
