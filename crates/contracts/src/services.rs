@@ -308,7 +308,7 @@ pub struct RichTextChange {
     pub errors: Vec<FieldError>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AuthStrategy {
     pub name: String,
     pub authenticate: Function<AuthStrategyArgs, AuthStrategyResult>,

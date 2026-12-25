@@ -12,8 +12,8 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 ## State
 
-- **There:** the server, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON bodies, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks.
-- **Missing:** multipart bodies, uploads, HTTPS, configurable limits, logging, panel files, the Open Graph image. The body limit is fixed at 64 MiB.
+- **There:** the server, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks.
+- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)), HTTPS, configurable limits, logging, panel files, the Open Graph image. The limit for JSON bodies is fixed at 64 MiB.
 - The login routes and `GET /access` are written in [Login and access](login-and-access.md). They reach the router through `endpoints` of the collection and the app.
 - A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes.
 
@@ -22,7 +22,13 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 - A query sent as a JSON body can choose `fallbackLocale`. Payload puts the value of `depth` in its place.
 - A route parameter that is not valid percent-encoding is passed on as it is. Payload answers 500.
 - In a route pattern, `(.*)` is the only custom pattern.
+- Of the upload options, `limitHandler`, `debug`, `defCharset` and `defParamCharset` have no effect, `safeFileNames` takes no pattern of its own, and `parseNested` leaves names such as `photos[0]` as they are. `i64::MAX` as `request_size_limit` stands for no limit, `null` for any of the others.
+- A file in `req.file` has no `md5`, `encoding`, `truncated` or `mv`.
 - Without `localization`, a `locale` in the query is not kept on the request.
+
+### Compared with Payload
+
+`crates/http/tests/multipart.json` holds what Payload's own reader makes of 72 forms. `bun multipart.ts` in that folder writes it again from the checkout in `compat/.payload`.
 
 ## Work, in this order
 

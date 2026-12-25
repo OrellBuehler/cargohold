@@ -1,18 +1,18 @@
 use http::Method;
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{Document, Function, IntoFunction, Req, Response};
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Endpoint {
     pub path: String,
-    #[serde(serialize_with = "lowercase")]
+    #[serde(serialize_with = "lowercase", deserialize_with = "crate::data::method")]
     pub method: Method,
     pub handler: Function<Req, Response>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub disable_auth: bool,
-    #[serde(skip_serializing_if = "Document::is_empty")]
+    #[serde(default, skip_serializing_if = "Document::is_empty")]
     pub custom: Document,
 }
 

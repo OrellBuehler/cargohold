@@ -1,6 +1,45 @@
 # collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should bulk delete
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should return formatted errors for bulk deletes
+collections-rest/int.spec.ts > collections-rest > CRUD > Bulk operations > should use the configured bulk delete strategy
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should allow querying by in
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > number > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > Custom ID > string > should query - equals
 collections-rest/int.spec.ts > collections-rest > CRUD > should create
+collections-rest/int.spec.ts > collections-rest > CRUD > should delete
 collections-rest/int.spec.ts > collections-rest > CRUD > should find
 collections-rest/int.spec.ts > collections-rest > CRUD > should find where id
 collections-rest/int.spec.ts > collections-rest > CRUD > should find with pagination false
+collections-rest/int.spec.ts > collections-rest > CRUD > should include metadata
 collections-rest/int.spec.ts > collections-rest > CRUD > should return 400 when request body contains malformed JSON
+collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom collection endpoints
+collections-rest/int.spec.ts > collections-rest > Custom endpoints > should execute custom root endpoints
+collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should parse a general API failure without inventing field errors
+collections-rest/int.spec.ts > collections-rest > Error Handler > should return the minimum allowed information about internal errors
+collections-rest/int.spec.ts > collections-rest > Querying > Edge cases > should not error when attempting to sort on a field that does not exist
+collections-rest/int.spec.ts > collections-rest > Querying > Edge cases > should query a localized field without localization configured
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > and
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > can query deeply nested fields within rows, tabs, collapsibles
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > equals
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > exists - false
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > exists - true
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > in
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > in (relationships)
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_equals
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > not_in
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > greater_than
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > greater_than_equal
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > less_than
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > numbers > less_than_equal
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > or
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > or - 1 result
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > limit > should query a limited set of docs
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > limit > should query all docs when limit=0
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > should paginate with where query
+collections-rest/int.spec.ts > collections-rest > Querying > Operators > pagination > should paginate with where query on relationships
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by id
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > regular relationship > query by property value
+collections-rest/int.spec.ts > collections-rest > should disable bulk delete for the collection with disableBulkDelete: true
+collections-rest/int.spec.ts > collections-rest > should not mount auth endpoints for collection without auth
+collections-rest/int.spec.ts > collections-rest > should not mount upload endpoints for collection without auth

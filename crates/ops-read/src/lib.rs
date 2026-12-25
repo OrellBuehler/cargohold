@@ -1,153 +1,93 @@
+mod count;
+mod drafts;
+mod find;
+mod find_by_id;
+mod find_distinct;
+mod locks;
+mod output;
+
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Access, AccessArgs, AfterReadFields, Document, EntityConfig, Error, Find, HookOperation,
-    OperationArgs, Page, PageInfo, ReadHookArgs, ReadOperations, Req, Result, Where,
-    db::{self, DbContext},
+    Access, AccessArgs, Api, Count, DistinctPage, Document, Find, FindById, FindDistinct, Id,
+    Joins, Page, ReadOperations, Req, Result, SanitizedCollection, TotalDocs, Where, db::DbContext,
     execute_access,
 };
-use cargohold_hooks::{after_operation, before_operation, run_hooks};
-use cargohold_query::check_access;
+use cargohold_query::{exclude_trashed, joins_for, resolve_virtual_fields};
+
+pub use drafts::{DraftOf, document_from_version, find_draft, replace_with_draft};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Reads;
 
-pub fn combine_queries(filter: Where, access: Access) -> Where {
-    match access.filter() {
-        Some(access) => filter.and(access),
-        None => filter,
-    }
-}
-
-fn reject_missing(args: &Find) -> Result<()> {
-    for (is_used, what) in [
-        (args.draft, "reading drafts"),
-        (args.include_lock_status, "the lock status"),
-        (args.joins.is_some(), "joins"),
-        (args.populate.is_some(), "populate"),
-        (args.select.is_some(), "select"),
-        (args.trash, "trash"),
-    ] {
-        if is_used {
-            return Err(Error::not_implemented(what));
-        }
-    }
-    Ok(())
-}
-
 #[async_trait]
 impl ReadOperations for Reads {
     async fn find(&self, req: Req, args: Find) -> Result<Page> {
-        let collection = req.cms.collection(&args.collection)?.clone();
-        let override_access = args.override_access;
-        let args = before_operation(
-            &req,
-            &collection,
-            HookOperation::Read,
-            override_access,
-            args,
-        )
-        .await?;
-        reject_missing(&args)?;
-        let operation_args = OperationArgs::from(args.clone());
+        find::find(req, args).await
+    }
 
-        let mut access = Access::Allow;
-        if !override_access {
-            access = execute_access(
-                collection.access.read.as_ref(),
-                AccessArgs::new(&req, &collection.slug),
-                args.disable_errors,
-            )
-            .await?;
-            if access.is_denied() {
-                return Ok(Page {
-                    docs: Vec::new(),
-                    info: PageInfo::unpaged(0, args.limit.unwrap_or(0), 1),
-                });
-            }
+    async fn find_by_id(&self, req: Req, args: FindById) -> Result<Option<Document>> {
+        find_by_id::find_by_id(req, args).await
+    }
+
+    async fn find_distinct(&self, req: Req, args: FindDistinct) -> Result<DistinctPage> {
+        find_distinct::find_distinct(req, args).await
+    }
+
+    async fn count(&self, req: Req, args: Count) -> Result<TotalDocs> {
+        count::count(req, args).await
+    }
+}
+
+pub(crate) fn db_context(req: &Req) -> DbContext {
+    DbContext {
+        transaction: req.transaction.clone(),
+        i18n: req.i18n.clone(),
+    }
+}
+
+pub(crate) fn locale_of(req: &Req) -> Option<String> {
+    req.locale.as_ref().map(|locale| locale.as_str().into())
+}
+
+pub(crate) struct ReadScope<'a> {
+    pub req: &'a Req,
+    pub collection: &'a Arc<SanitizedCollection>,
+    pub override_access: bool,
+    pub trash: bool,
+}
+
+impl ReadScope<'_> {
+    pub async fn access(&self, id: Option<Id>, disable_errors: bool) -> Result<Access> {
+        if self.override_access {
+            return Ok(Access::Allow);
         }
-
-        let uses_pages = args.pagination && args.limit != Some(0);
-        let sort = args
-            .sort
-            .filter(|sort| !sort.is_empty())
-            .or_else(|| collection.default_sort.clone());
-        if !override_access {
-            check_access(&collection.flattened_fields, &args.filter, sort.as_ref())?;
-        }
-        let filter = Arc::new(combine_queries(args.filter, access));
-        let page = req
-            .cms
-            .db
-            .find(
-                &DbContext {
-                    transaction: req.transaction.clone(),
-                    i18n: req.i18n.clone(),
-                },
-                db::Find {
-                    limit: Some(args.limit.unwrap_or(if uses_pages { 10 } else { 0 })),
-                    page: Some(args.page.filter(|page| *page != 0).unwrap_or(1)),
-                    pagination: args.pagination,
-                    sort,
-                    filter: Where::clone(&filter),
-                    ..db::Find::new(collection.slug.as_str())
-                },
-            )
-            .await?;
-
-        let mut docs = Vec::with_capacity(page.docs.len());
-        for mut doc in page.docs {
-            if collection.auth.is_enabled() {
-                doc.insert("collection".into(), collection.slug.as_str().into());
-            }
-            let hook_args = |doc: Document| ReadHookArgs {
-                doc,
-                query: Some(filter.clone()),
-                find_many: false,
-                collection: collection.clone(),
-                override_access,
-                req: req.clone(),
-            };
-            let doc = run_hooks(&collection.hooks.before_read, doc, hook_args).await?;
-            let doc = req
-                .cms
-                .operations
-                .fields
-                .after_read(
-                    req.clone(),
-                    AfterReadFields {
-                        current_depth: args.current_depth.unwrap_or(1),
-                        depth: args.depth.unwrap_or(req.cms.config.default_depth),
-                        find_many: true,
-                        fallback_locale: req.fallback_locale.clone(),
-                        locale: req.locale.clone(),
-                        override_access,
-                        show_hidden_fields: args.show_hidden_fields,
-                        ..AfterReadFields::new(EntityConfig::Collection(collection.clone()), doc)
-                    },
-                )
-                .await?;
-            let doc = run_hooks(&collection.hooks.after_read, doc, |doc| ReadHookArgs {
-                find_many: true,
-                ..hook_args(doc)
-            })
-            .await?;
-            docs.push(doc);
-        }
-
-        let page = Page {
-            docs,
-            info: page.info,
+        let args = AccessArgs {
+            id,
+            ..AccessArgs::new(self.req, &self.collection.slug)
         };
-        after_operation(
-            &req,
-            &collection,
-            HookOperation::Read,
-            override_access,
-            &operation_args,
-            page,
-        )
-        .await
+        execute_access(self.collection.access.read.as_ref(), args, disable_errors).await
+    }
+
+    pub fn with_virtual_fields(&self, filter: Where) -> Where {
+        let fields = &self.collection.flattened_fields;
+        resolve_virtual_fields(&self.req.cms.config, fields, filter)
+    }
+
+    pub fn restrict(&self, filter: Where, access: Access) -> Where {
+        let filter = match access.filter() {
+            Some(access) => filter.and(self.with_virtual_fields(access)),
+            None => filter,
+        };
+        exclude_trashed(self.collection, self.trash, filter)
+    }
+
+    pub async fn joins(&self, joins: Option<Joins>) -> Result<Option<Joins>> {
+        let joins = joins_for(self.req, self.collection, joins, self.override_access).await?;
+        Ok(Some(match self.req.api {
+            Api::GraphQL => Joins::Disabled,
+            _ => joins,
+        }))
     }
 }

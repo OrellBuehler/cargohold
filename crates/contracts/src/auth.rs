@@ -1,9 +1,9 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{AuthEmailArgs, AuthStrategy, Toggle, macros::model, toggle::toggles};
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Auth {
         cookies: AuthCookies,
         depth: i64 = 0,
@@ -23,8 +23,8 @@ model! {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AuthCookies {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub domain: Option<String>,
@@ -32,7 +32,7 @@ pub struct AuthCookies {
     pub secure: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SameSite {
     #[default]
     Lax,
@@ -42,8 +42,8 @@ pub enum SameSite {
     Omitted,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct DisabledLocalStrategy {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub enable_fields: bool,
@@ -52,7 +52,7 @@ pub struct DisabledLocalStrategy {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct ForgotPasswordOptions {
         expiration: Option<i64>,
         #[serde(rename = "generateEmailHTML")]
@@ -63,7 +63,7 @@ model! {
 }
 
 model! {
-    #[derive(Clone, Debug, Serialize)]
+    #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct VerifyOptions {
         #[serde(rename = "generateEmailHTML")]
         generate_email_html: async fn(AuthEmailArgs) -> String,
@@ -71,8 +71,8 @@ model! {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct LoginWithUsername {
     pub allow_email_login: bool,
     pub require_email: bool,
@@ -89,7 +89,8 @@ impl Default for LoginWithUsername {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RefreshTokens {
     pub expiration: i64,
 }
@@ -102,7 +103,8 @@ impl Default for RefreshTokens {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ApiKeys {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reveal: bool,
