@@ -145,6 +145,6 @@ pub fn draft_posts_collection() -> Collection {
         .field(restricted_value())
         .field(show_conditional_field())
         .field(conditional_field())
-        .field(slug("slug").use_as_slug("title").optional())
+        .field(slug("slug").optional().use_as_slug("title"))
         .versions(CollectionVersions::new().drafts(true))
 }

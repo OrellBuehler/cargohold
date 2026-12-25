@@ -1,7 +1,8 @@
 use cargohold::{
-    Document, Error, FieldHookArgs, FieldHookOutput, Global, GlobalAfterChangeArgs,
-    GlobalBeforeValidateArgs, GlobalVersions, Result, text,
+    FieldHookArgs, Global, GlobalAfterChangeArgs, GlobalBeforeValidateArgs, GlobalVersions, text,
 };
+
+use crate::apps::versions::draft_hook_calls::record_draft_hook;
 
 pub fn simple_draft_global() -> Global {
     Global::new("simple-draft-global")
@@ -19,53 +20,26 @@ pub fn simple_draft_global() -> Global {
         )
 }
 
-// Not ported yet: versions/globals/SimpleDraft.ts:14
-//
-// ({ context, draft }) => recordDraftHook({ context, draft, stage: 'global.beforeValidate' })
-fn simple_draft_global_before_validate(_: GlobalBeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("versions/globals/SimpleDraft.ts:14"))
+fn simple_draft_global_before_validate(args: GlobalBeforeValidateArgs) {
+    record_draft_hook(&args.req, args.draft, "global.beforeValidate");
 }
 
-// Not ported yet: versions/globals/SimpleDraft.ts:17
-//
-// ({ context, draft }) => recordDraftHook({ context, draft, stage: 'global.beforeChange' })
-fn simple_draft_global_before_change(_: GlobalBeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("versions/globals/SimpleDraft.ts:17"))
+fn simple_draft_global_before_change(args: GlobalBeforeValidateArgs) {
+    record_draft_hook(&args.req, args.draft, "global.beforeChange");
 }
 
-// Not ported yet: versions/globals/SimpleDraft.ts:20
-//
-// ({ context, draft }) => recordDraftHook({ context, draft, stage: 'global.afterChange' })
-fn simple_draft_global_after_change(_: GlobalAfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("versions/globals/SimpleDraft.ts:20"))
+fn simple_draft_global_after_change(args: GlobalAfterChangeArgs) {
+    record_draft_hook(&args.req, args.draft, "global.afterChange");
 }
 
-// Not ported yet: versions/globals/SimpleDraft.ts:29
-//
-// ({ context, draft, value }) => {
-//   recordDraftHook({ context, draft, stage: 'global.field.beforeValidate' })
-//   return value
-// }
-fn title_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("versions/globals/SimpleDraft.ts:29"))
+fn title_before_validate(args: FieldHookArgs) {
+    record_draft_hook(&args.req, args.draft, "global.field.beforeValidate");
 }
 
-// Not ported yet: versions/globals/SimpleDraft.ts:35
-//
-// ({ context, draft, value }) => {
-//   recordDraftHook({ context, draft, stage: 'global.field.beforeChange' })
-//   return value
-// }
-fn title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("versions/globals/SimpleDraft.ts:35"))
+fn title_before_change(args: FieldHookArgs) {
+    record_draft_hook(&args.req, args.draft, "global.field.beforeChange");
 }
 
-// Not ported yet: versions/globals/SimpleDraft.ts:41
-//
-// ({ context, draft, value }) => {
-//   recordDraftHook({ context, draft, stage: 'global.field.afterChange' })
-//   return value
-// }
-fn title_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("versions/globals/SimpleDraft.ts:41"))
+fn title_after_change(args: FieldHookArgs) {
+    record_draft_hook(&args.req, args.draft, "global.field.afterChange");
 }

@@ -7,7 +7,6 @@ const { entries, files } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 const origins = new WeakMap()
 const calls = new WeakMap()
 const environments = new WeakMap()
-const methods = new WeakMap()
 const captured = Symbol('captured')
 const isObject = (value) =>
   (typeof value === 'object' && value !== null) || typeof value === 'function'
@@ -41,8 +40,11 @@ globalThis.__cargohold = {
   },
   value(site, value, ownMethods) {
     origins.set(value, site)
-    if (ownMethods) {
-      methods.set(value, ownMethods)
+    for (const [name, [methodSite, environment]] of Object.entries(ownMethods ?? {})) {
+      const method = Object.getOwnPropertyDescriptor(value, name)?.value
+      if (typeof method === 'function') {
+        this.function(methodSite, method, environment, name)
+      }
     }
     return value
   },
@@ -150,12 +152,6 @@ const describe = (value, node) => {
   }
   const prototype = Object.getPrototypeOf(value)
   if (prototype === null || prototype === Object.prototype) {
-    const own = methods.get(value)
-    for (const [name, [site, environment]] of Object.entries(own ?? {})) {
-      if (typeof value[name] === 'function') {
-        globalThis.__cargohold.function(site, value[name], environment, name)
-      }
-    }
     node.kind = 'object'
     node.properties = entriesOf(value)
     return

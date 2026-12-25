@@ -5,7 +5,7 @@ use cargohold_panel::AdminPanel;
 
 pub use cargohold_app::{default_timezones, sanitize};
 pub use cargohold_contracts::*;
-pub use cargohold_db_postgres::{Postgres, postgres};
+pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
 pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_js as js;
 pub use cargohold_local_api::{AuthResult, LocalApi};

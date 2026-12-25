@@ -68,8 +68,9 @@ pub fn textarea_fields() -> Collection {
                 .before_change(dependent_on_field_with_default_value_before_change),
         )
         .field(
-            textarea("defaultValueFromReq")
-                .default_value(DefaultValue::function(default_value_from_req_default_value)),
+            textarea("defaultValueFromReq").default_value(DefaultValue::function(
+                |args: DefaultValueArgs| args.req.context.get("defaultValue").unwrap_or_default(),
+            )),
         )
         .versions(false)
 }
@@ -98,8 +99,4 @@ fn dependent_on_field_with_default_value_before_change(args: FieldHookArgs) -> V
         .filter(|value| !value.is_null())
         .cloned()
         .unwrap_or_else(|| "".into())
-}
-
-fn default_value_from_req_default_value(args: DefaultValueArgs) -> Value {
-    args.req.context.get("defaultValue").unwrap_or_default()
 }

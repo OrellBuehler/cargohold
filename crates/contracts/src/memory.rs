@@ -7,15 +7,17 @@ use std::{
 use async_trait::async_trait;
 
 use crate::{
-    Clause, Database, DatabaseAdapter, DistinctPage, Document, Error, Id, IdType, KvAdapter,
-    KvStore, Operator, Page, PageInfo, Result, SanitizedConfig, Sort, TotalDocs, Value, Where,
+    Clause, Database, DatabaseAdapter, DistinctPage, Document, DocumentExt, Error, Id, IdType,
+    KvAdapter, KvStore, Operator, Page, PageInfo, Result, SanitizedConfig, Sort, TotalDocs, Value,
+    Where,
     db::{
         Count, CountGlobalVersions, Create, CreateGlobal, CreateGlobalVersion, CreateVersion,
         DbContext, DeleteGlobalVersions, DeleteMany, DeleteOne, DeleteVersions, DropDatabase, Find,
         FindDistinct, FindGlobal, FindGlobalVersions, FindOne, PushSchema, PushedSchema, Reset,
-        UpdateGlobal, UpdateGlobalVersion, UpdateMany, UpdateOne, UpdateVersion, Upsert,
+        UpdateGlobal, UpdateGlobalVersion, UpdateJobs, UpdateMany, UpdateOne, UpdateVersion,
+        Upsert,
     },
-    document, now_iso,
+    document, field, now_iso,
 };
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -398,6 +400,31 @@ impl Database for MemoryDatabase {
         .map(|docs| args.returning.then_some(docs))
     }
 
+    async fn update_jobs(
+        &self,
+        _ctx: &DbContext,
+        args: UpdateJobs,
+    ) -> Result<Option<Vec<Document>>> {
+        const JOBS: &str = "payload-jobs";
+        let limit = match (&args.id, args.limit) {
+            (Some(_), _) => 1,
+            (None, Some(limit @ 1..)) => usize::try_from(limit).unwrap_or(usize::MAX),
+            _ => usize::MAX,
+        };
+        let filter = match args.id {
+            Some(id) => field("id").equals(id),
+            None => args.filter,
+        };
+        let mut found = self.select(JOBS, &filter, None)?;
+        sort_docs(&mut found, args.sort.as_ref(), None);
+        let mut updated = Vec::new();
+        for job in found.iter().take(limit).filter_map(DocumentExt::id) {
+            let filter = field("id").equals(job).and(filter.clone());
+            updated.extend(self.change(JOBS, &filter, None, 1, &args.data, true)?);
+        }
+        Ok(args.returning.then_some(updated))
+    }
+
     async fn upsert(&self, ctx: &DbContext, args: Upsert) -> Result<Document> {
         let update = UpdateOne::new(args.collection.clone(), args.data.clone()).filter(args.filter);
         match self.update_one(ctx, update).await? {
@@ -572,6 +599,18 @@ fn merge(doc: &mut Document, data: &Document) {
         if let Some(step) = value.get("$inc").and_then(Value::as_i64) {
             let number = doc.get(key).and_then(Value::as_i64).unwrap_or(0);
             doc.insert(key.clone(), (number + step).into());
+            continue;
+        }
+        if let Some(pushed) = value.get("$push") {
+            let mut items = match doc.shift_remove(key) {
+                Some(Value::Array(items)) => items,
+                _ => Vec::new(),
+            };
+            match pushed {
+                Value::Array(pushed) => items.extend(pushed.clone()),
+                pushed => items.push(pushed.clone()),
+            }
+            doc.insert(key.clone(), items.into());
             continue;
         }
         match (doc.get_mut(key), value) {
@@ -800,7 +839,7 @@ impl KvStore for MemoryKv {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Collection, Config, SanitizedCollection, field, json};
+    use crate::{Collection, Config, SanitizedCollection, json};
 
     async fn database() -> Arc<dyn Database> {
         let config = Config::new("secret", Memory);
@@ -814,6 +853,41 @@ mod tests {
         DatabaseAdapter::connect(&Memory, Arc::new(config))
             .await
             .unwrap()
+    }
+
+    #[test]
+    fn a_job_is_claimed_once_and_its_log_grows() {
+        crate::run(async {
+            let db = database().await;
+            let ctx = DbContext::default();
+            for title in ["a", "b", "c"] {
+                let job = Create::new("payload-jobs", document! { "title": title });
+                db.create(&ctx, job).await.unwrap();
+            }
+            let claim = |token: &str| {
+                UpdateJobs::new(document! { "processingToken": token })
+                    .filter(field("processingToken").exists(false))
+                    .limit(2)
+                    .sort("title")
+            };
+            let titles = |jobs: Option<Vec<Document>>| -> Vec<_> {
+                let jobs = jobs.unwrap().into_iter();
+                jobs.map(|mut job| job.remove("title").unwrap()).collect()
+            };
+            assert_eq!(
+                titles(db.update_jobs(&ctx, claim("1")).await.unwrap()),
+                ["a", "b"]
+            );
+            assert_eq!(
+                titles(db.update_jobs(&ctx, claim("2")).await.unwrap()),
+                ["c"]
+            );
+            for entry in [1, 2] {
+                let push = UpdateJobs::new(document! { "log": { "$push": entry } }).id(1);
+                let jobs = db.update_jobs(&ctx, push).await.unwrap().unwrap();
+                assert_eq!(jobs[0]["log"].as_array().unwrap().len(), entry);
+            }
+        });
     }
 
     #[test]

@@ -1,25 +1,17 @@
 use cargohold::{Collection, Config, DefaultValue, TypescriptConfig, Upload, text};
-use http::HeaderMap;
 
 use crate::apps::storage_azure::{
     client_uploads::collections::{
         media_header_only, media_header_only_with_sizes, media_with_doc_prefix,
     },
-    collections::users,
+    collections::{media, users},
 };
-
-// Not ported yet: modifyResponseHeaders of a package
-//
-// modifyResponseHeaders({headers}){headers.set("X-Universal-Truth","Set")}
-pub fn media_modify_response_headers(args: HeaderMap) -> HeaderMap {
-    args
-}
 
 fn media() -> Collection {
     Collection::new("media")
         .upload(
             Upload::new()
-                .modify_response_headers(media_modify_response_headers)
+                .modify_response_headers(media::media_modify_response_headers)
                 .disable_local_storage(true)
                 .allow_restricted_file_types(true),
         )
