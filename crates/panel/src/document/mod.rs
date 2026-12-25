@@ -2,6 +2,7 @@ pub(crate) mod permissions;
 pub(crate) mod slots;
 pub(crate) mod state;
 mod tabs;
+mod versions;
 mod view;
 
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use crate::{
     document::{
         permissions::{is_permitted, permissions},
         state::{drafts, is_scheduled, lock_holder, versions},
+        versions::Versions,
         view::View,
     },
     entity::{self, collection, global, has_drafts},
@@ -288,7 +290,10 @@ impl DocumentPage<'_> {
         };
         let has_live_url = live_url.as_ref().is_some_and(|url| !url.is_empty());
 
-        let content = self.content(view, slots, &form_state);
+        let has_published = versions.has_published;
+        let Some(content) = self.content(view, slots, &form_state, has_published).await? else {
+            return Ok(Outcome::NotFound);
+        };
         let mut live_provider = ui("LivePreviewProvider")
             .prop("isLivePreviewing", is_open && has_live_url)
             .prop("isPreviewEnabled", is_preview_enabled(&self.entity))
@@ -373,7 +378,13 @@ impl DocumentPage<'_> {
         })
     }
 
-    fn content(&self, view: View, slots: Props, form_state: &Node) -> Node {
+    async fn content(
+        &self,
+        view: View,
+        slots: Props,
+        form_state: &Node,
+        has_published: bool,
+    ) -> Result<Option<Node>> {
         let with_props = |element: Element| {
             let mut element = element.prop("formState", form_state.clone());
             element.props.extend(slots.clone());
@@ -382,14 +393,31 @@ impl DocumentPage<'_> {
             }
             element.prop("viewType", self.view_type)
         };
-        match view {
+        let versions = Versions {
+            req: &self.req,
+            entity: &self.entity,
+            id: self.id.as_ref(),
+            has_published,
+        };
+        Ok(Some(match view {
             View::Default => with_props(ui("DefaultEditView")).into(),
             View::Custom(custom) => component::element(&custom, &Props::new())
                 .map_or_else(Node::default, |element| with_props(element).into()),
             View::Api => ui("APIViewClient").into(),
             View::Unauthorized => panel("UnauthorizedView").prop("withGutter", true).into(),
-            View::Versions | View::Version | View::Missing => ui("NotFoundClient").into(),
-        }
+            View::Versions => {
+                let settings = self.options.versions.as_ref();
+                let in_drawer = settings
+                    .and_then(|settings| settings.get("useVersionDrawerCreatedAtCell"))
+                    .is_some_and(|is_wanted| *is_wanted == true);
+                return Ok(versions.list(self.search_params, in_drawer).await);
+            }
+            View::Version => {
+                let id = self.segments.last().map_or("", String::as_str);
+                return versions.compare(self.search_params, id).await;
+            }
+            View::Missing => ui("NotFoundClient").into(),
+        }))
     }
 }
 
