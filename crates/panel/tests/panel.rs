@@ -483,5 +483,11 @@ fn an_editor_gets_its_features_and_the_state_of_its_blocks() {
         });
         let answer = client.call("form-state", args).await.body;
         assert_eq!(answer["state"]["style"]["value"], "info");
+
+        let args = json!({ "name": "note", "schemaPath": "collection.posts.body" });
+        let answer = client.call("render-field", args).await.body;
+        let props = &answer["Field"]["props"]["children"]["props"];
+        assert_eq!(props["path"], "note");
+        assert_eq!(props["schemaPath"], "posts.body");
     });
 }

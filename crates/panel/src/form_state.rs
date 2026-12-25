@@ -29,6 +29,7 @@ pub(crate) struct Build<'a> {
     pub(crate) id: Option<Id>,
     pub(crate) operation: FieldOperation,
     pub(crate) document: Option<Document>,
+    pub(crate) field_paths: Option<Paths>,
     pub(crate) block: Option<Document>,
     pub(crate) permissions: Option<AllOr<FieldsPermissions>>,
     pub(crate) preferences: Document,
@@ -48,6 +49,7 @@ impl<'a> Build<'a> {
             id: None,
             operation: FieldOperation::Update,
             document: None,
+            field_paths: None,
             block: None,
             permissions: None,
             preferences: Document::new(),
@@ -365,7 +367,11 @@ impl<'a> Walk<'a> {
     }
 
     async fn field(&self, field: &Field, index: usize, level: &Level<'_>) -> Result<Output> {
-        let paths = level.paths.of(field, index);
+        let own_paths = self.build.field_paths.as_ref();
+        let paths = match own_paths.filter(|_| level.paths.path.is_empty()) {
+            Some(paths) => paths.clone(),
+            None => level.paths.of(field, index),
+        };
         let name = field.name().filter(|_| field.affects_data());
         if let Some(name) = name
             && paths.path != "id"
