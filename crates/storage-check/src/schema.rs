@@ -32,7 +32,7 @@ pub fn compare(dump: &Value) -> Result<Vec<String>> {
     }
     let mut ours = json!(Snapshot::of(&schema, &Snapshot::default())?);
     ours["id"] = dump["snapshot"]["id"].clone();
-    if !dump["snapshot"].is_null() {
+    if dump["isChangedByHooks"] == false {
         difference("snapshot", &dump["snapshot"], &ours, &mut differences);
     }
     Ok(differences)

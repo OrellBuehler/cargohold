@@ -38,9 +38,8 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         adapter: describeAdapter(adapter),
         config: describeConfig(config),
         constraints: adapter.fieldConstraints,
-        snapshot: adapter.afterSchemaInit.length
-          ? null
-          : await generateDrizzleJson(adapter.schema),
+        isChangedByHooks: adapter.afterSchemaInit.length > 0,
+        snapshot: await generateDrizzleJson(adapter.schema),
         tables: adapter.rawTables,
       }),
     )
