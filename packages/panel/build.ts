@@ -96,13 +96,15 @@ const packages = new Set([
   'react-dom',
 ])
 
+const isShared = (owner: string) => packages.has(owner) || owner.startsWith('@lexical/')
+
 const samePackages: Bun.BunPlugin = {
   name: 'one copy of the panel packages',
   setup(build) {
     build.onResolve({ filter: /^[^./]/ }, ({ importer, path: name }) => {
       const parts = name.split('/')
       const owner = name.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!
-      if ((packages.has(owner) || name.startsWith('@lexical/')) && !importer.startsWith(import.meta.dir)) {
+      if (isShared(owner) && !importer.startsWith(import.meta.dir)) {
         return { path: Bun.resolveSync(name, import.meta.dir) }
       }
     })
