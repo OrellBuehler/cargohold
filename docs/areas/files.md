@@ -14,7 +14,8 @@ Accepts, checks, resizes, stores and serves uploads.
 
 - **There:** uploads by form, by the Local API and from a URL, for create, update, duplicate and delete, with one or many documents. File checks (real type against claimed type, SVG content, PDF, names, sizes and dimensions), free file names, storage on the local disk, and the removal of replaced files after the transaction ends. Files are served with access rules, range requests, versions and handlers. Files can be renamed. Restoring a version brings its files back, or describes them again when they are built on request. Files that older versions of Payload saved are read as they are. A URL must not reach internal addresses, also after a redirect or a name lookup. The panel can paste a URL.
 - **Images:** `sharp_transformer()` stands for `@payloadcms/transformer-sharp`, with the same options: image sizes, crop, focal point, trim, formats, and `dynamic(..)` for sizes that a request asks for. Add it with `.upload(UploadConfig::new().transformers([..]))` on the config. Without a transformer Cargohold stores the original only, as Payload does. `UploadTransformer` with `register_upload_variants` is there for an app's own transformers.
-- **Missing:** files sent from the browser straight to the storage are refused with 501. Cloud storage is not there yet.
+- **Uploads in two steps:** the browser asks `/api/upload-instructions` where to send a file, sends it there, and then saves the document with a reference to it. Without a storage provider the file waits in the folder `.payload-staged-uploads` of the collection for up to an hour. With one, `crates/files/src/received.rs` checks the reference and reads only as much of the file as the checks and transformers need.
+- **Missing:** cloud storage is not there yet.
 - `crates/files/src/plan.rs` decides which transformers run on a file, `run.rs` runs them, `output.rs` names and describes the result. `build.rs` answers requests for files that are built on request. `crates/images/src/transformer.rs` is the image transformer.
 - `crates/files/src/address.rs` decides which URLs may be fetched, `fetch.rs` fetches them. HTTPS checks certificates against Mozilla's list, which is built in.
 
@@ -30,6 +31,7 @@ What it does differently from Payload:
 - A transformer returns the new value of `_transforms` instead of changing the document in place, so it cannot change other fields.
 - Two transformers that both make a variant may not give it a `generateImageName` function in one and none in the other. Whether two functions are the same is not checked.
 - The names of several transformers in an error message are joined with English words in every language.
+- The id of a file that waits for its document is not a JSON Web Token. Its form is not part of the interface, only that it goes back unchanged.
 - An image that a transformer changed is not written back to the temporary file of the upload. A hook that reads that file sees the original.
 
 ## Work, in this order

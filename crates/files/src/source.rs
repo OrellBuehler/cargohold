@@ -1,4 +1,5 @@
 use std::{
+    future::poll_fn,
     io,
     path::Path,
     pin::Pin,
@@ -6,7 +7,7 @@ use std::{
 };
 
 use bytes::Bytes;
-use cargohold_contracts::{ByteRange, ByteStream, File, FileSource, Function, Result};
+use cargohold_contracts::{Body, ByteRange, ByteStream, File, FileSource, Function, Result};
 use futures_core::Stream;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, ReadBuf, Take};
 
@@ -21,6 +22,34 @@ impl Stream for Once {
 
     fn poll_next(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         Poll::Ready(self.0.take().map(Ok))
+    }
+}
+
+pub enum Chunks {
+    Once(Option<Bytes>),
+    Stream(ByteStream),
+}
+
+impl From<Body> for Chunks {
+    fn from(body: Body) -> Self {
+        match body {
+            Body::Empty => Self::Once(None),
+            Body::Bytes(bytes) => Self::Once(Some(bytes)),
+            Body::Stream(stream) => Self::Stream(stream),
+        }
+    }
+}
+
+impl Chunks {
+    pub fn poll_next(&mut self, context: &mut Context<'_>) -> Poll<Result<Option<Bytes>>> {
+        match self {
+            Self::Once(bytes) => Poll::Ready(Ok(bytes.take())),
+            Self::Stream(stream) => stream.as_mut().poll_next(context).map(Option::transpose),
+        }
+    }
+
+    pub async fn next(&mut self) -> Result<Option<Bytes>> {
+        poll_fn(|context| self.poll_next(context)).await
     }
 }
 

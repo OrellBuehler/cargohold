@@ -19,7 +19,7 @@ pub fn is_managed(doc: &Document) -> bool {
     doc.at("original.filename").is_some_and(Value::is_string)
 }
 
-fn is_safe_key(key: &str) -> bool {
+pub fn is_safe_key(key: &str) -> bool {
     !key.contains(['\\', '\0'])
         && key
             .split('/')

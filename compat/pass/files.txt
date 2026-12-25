@@ -31,6 +31,7 @@ file-versioning/int.spec.ts > File versioning fields > should restore saved orig
 file-versioning/int.spec.ts > File versioning fields > should retain PDFs and videos without duplicating their source object
 file-versioning/int.spec.ts > File versioning fields > should retain a historical file when the current file is removed
 file-versioning/int.spec.ts > File versioning fields > should retain a legacy file referenced by another document
+file-versioning/int.spec.ts > File versioning fields > should retain a server-staged upload as the saved original
 file-versioning/int.spec.ts > File versioning fields > should retain an untouched server upload as one original and default object
 file-versioning/int.spec.ts > File versioning fields > should retain trusted original data in a version snapshot
 file-versioning/int.spec.ts > File versioning fields > should retain unlimited versions until a permanent delete removes their files
@@ -244,12 +245,19 @@ uploads/int.spec.ts > Collections - Uploads > Local API > update > should reproc
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from a remote source without reusing submitted file identity
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given a png
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given an svg
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from upload instructions
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images from a different format
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images that do not require all sizes
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates media without storing a file
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should fetch a remote source that is in the pasteURL allowList
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source that is not in the pasteURL allowList
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source when pasteURL is false
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects a file payload missing an upload reference with a 400
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects restricted file metadata before creating staged instructions
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects staged file bytes that do not match the collection MIME types
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects staged uploads smaller than the declared size
+uploads/int.spec.ts > Collections - Uploads > REST API > create > requires authentication before staging an upload
+uploads/int.spec.ts > Collections - Uploads > REST API > create > requires create or update permission before staging an upload
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should URL encode filenames with spaces in both main url and size urls
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should have valid image url
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow corrupted SVG to be created
@@ -257,6 +265,7 @@ uploads/int.spec.ts > Collections - Uploads > REST API > create > should not all
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow html file to be uploaded to PDF only collection
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow invalid mimeType to be created
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not set url on image sizes that cannot be generated
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should reject unauthenticated staged upload instructions with overrideAccess in the body
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should upload svg in an image mimetype restricted collection
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should preserve files outside the upload directory during document deletion
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove all related files when deleting with where query
@@ -273,6 +282,9 @@ uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an e
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve SVG files with a restrictive content policy
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve XML files with a restrictive content policy
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve all SVG files with CSP headers regardless of content
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > removes the temp file even when a beforeChange hook throws after the file was fetched
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > streams client-uploaded files through Sharp and removes the temp file when useTempFiles is false
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > streams client-uploaded files through Sharp and removes the temp file when useTempFiles is true
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should keep generated file data bound to its upload document
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should mark a size as stored when a new file stores it, after an earlier owner built it at request time
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should preserve each document file data during a bulk metadata update

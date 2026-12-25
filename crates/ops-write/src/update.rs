@@ -6,7 +6,7 @@ use cargohold_contracts::{
     OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
 };
 use cargohold_files::{
-    FileOperation, Generate, Generated, generate, merge_stored_data, replace_files,
+    Downloads, FileOperation, Generate, Generated, generate, merge_stored_data, replace_files,
     take_upload_data,
 };
 use cargohold_hooks::{after_operation, before_operation};
@@ -156,8 +156,10 @@ pub(crate) async fn update_by_id(
     if collection.upload.is_enabled() && !override_access {
         merge_stored_data(&req, &collection, &mut data, &existing);
     }
+    let downloads = Downloads::default();
+    let overwrites = overwrite_existing_files;
     let generated =
-        generate_files(&req, &collection, data, &existing, overwrite_existing_files).await?;
+        generate_files(&req, &collection, data, &existing, &downloads, overwrites).await?;
     let doc = update_document(id, &collection, existing, generated, &options).await?;
     after_operation(
         &req,
@@ -175,6 +177,7 @@ async fn generate_files(
     collection: &Collection,
     data: Document,
     stored: &Document,
+    downloads: &Downloads,
     overwrite_existing_files: bool,
 ) -> Result<Generated> {
     generate(Generate {
@@ -183,6 +186,7 @@ async fn generate_files(
         operation: FileOperation::Update,
         data,
         stored,
+        downloads,
         external: None,
         is_draft: false,
         overwrite_existing_files,
@@ -297,6 +301,7 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
         req.cms.db.find(&db_context(&req), found).await?.docs
     };
 
+    let downloads = Downloads::default();
     let mut result = BulkResult::default();
     let mut updated_ids = Vec::new();
     for existing in docs {
@@ -310,7 +315,7 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
             }
             let overwrites = args.overwrite_existing_files;
             let mut generated =
-                generate_files(&req, &collection, data, &existing, overwrites).await?;
+                generate_files(&req, &collection, data, &existing, &downloads, overwrites).await?;
             let config = &req.cms.config;
             generated.data = with_fresh_row_ids(config, &collection, generated.data, &existing);
             update_document(id.clone(), &collection, existing, generated, &args).await

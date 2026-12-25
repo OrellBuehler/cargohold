@@ -54,6 +54,15 @@ pub struct Earlier<'a> {
     pub plan: Plan<'a>,
 }
 
+impl<'a> Earlier<'a> {
+    pub fn work(&self) -> (&[Stage<'a>], &[HookOwner<'a>]) {
+        match self.is_applied_at_request {
+            true => (&[], &[]),
+            false => (&self.plan.stages, &self.plan.owners),
+        }
+    }
+}
+
 pub struct Rebuild<'a> {
     pub can_apply_at_request: bool,
     pub can_keep_variants: bool,

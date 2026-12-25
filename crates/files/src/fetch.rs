@@ -6,7 +6,7 @@ use std::{
 };
 
 use cargohold_contracts::{
-    Body, Error, ExternalHeadersArgs, File, Req, Result, SkipSafeFetch, Upload,
+    Body, Error, ExternalHeadersArgs, File, Req, Response, Result, SkipSafeFetch, Upload,
 };
 use http::{
     HeaderMap, HeaderName, HeaderValue, Request, StatusCode,
@@ -100,6 +100,14 @@ pub async fn fetch(
         }
     }
     unreachable!("the loop only ends with an answer")
+}
+
+pub async fn fetch_trusted(url: &str, headers: HeaderMap) -> Result<Response> {
+    let upload = Upload::new().skip_safe_fetch(true);
+    let fetched = fetch(&upload, parse(url, None)?, true, |_| headers.clone()).await?;
+    let (parts, body) = fetched.response.into_parts();
+    let body = body.map_err(Error::from).into_data_stream();
+    Ok(Response::from_parts(parts, Body::Stream(Box::pin(body))))
 }
 
 pub async fn download(req: &Req, upload: &Upload, file: &ExternalFile) -> Result<File> {

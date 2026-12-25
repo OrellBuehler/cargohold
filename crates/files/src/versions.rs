@@ -11,6 +11,7 @@ use crate::{
     cleanup::{NewFiles, files_of, remove_unless_saved, remove_when_unused, variant_names},
     content::blocking,
     local::{create, directory, path_in},
+    received::received_file,
     replace::{archived_name, local_upload, rename, replace_files},
     restore::{AtRequest, check_transforms},
     stored::{StoredFile, entry, stored_files, with_original},
@@ -72,8 +73,8 @@ impl FileOperations for Files {
         Ok(restored)
     }
 
-    async fn uploaded_file(&self, _: Req, _: UploadedFile) -> Result<File> {
-        Err(Error::not_implemented("a file uploaded in two steps"))
+    async fn uploaded_file(&self, req: Req, args: UploadedFile) -> Result<File> {
+        received_file(&req, &args.collection, args.file).await
     }
 
     async fn remove_version_files(&self, req: Req, args: RemoveVersionFiles) -> Result<()> {
