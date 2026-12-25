@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::{
     CollectionPermissions, DataLoader, DistinctPage, Document, EntityConfig, Error, FallbackLocale,
     FieldError, FieldOperation, File, GlobalPermissions, Id, Joins, Locale, Locales, Page, Panel,
-    Permissions, Populate, Req, RequestOptions, Result, Select, Sort, User, Value, Where,
-    macros::model,
+    Permissions, Populate, Req, RequestOptions, Result, SanitizedCollection, Select, Sort, User,
+    Value, Where, macros::model,
 };
 
 macro_rules! args {
@@ -544,6 +544,11 @@ operations! {
         handle_schedules(HandleSchedules) -> HandledSchedules;
     }
 
+    pub trait FileOperations {
+        restore_files(RestoreFiles) -> Document;
+        remove_version_files(RemoveVersionFiles) -> ();
+    }
+
     pub trait FieldPipeline {
         before_duplicate(BeforeDuplicateFields) -> Document;
         before_validate(BeforeValidateFields) -> ValidatedFields;
@@ -561,6 +566,7 @@ pub struct Operations {
     pub globals: Arc<dyn GlobalOperations>,
     pub auth: Arc<dyn AuthOperations>,
     pub jobs: Arc<dyn JobOperations>,
+    pub files: Arc<dyn FileOperations>,
     pub fields: Arc<dyn FieldPipeline>,
     pub panel: Arc<dyn Panel>,
     pub data_loader: fn() -> Arc<dyn DataLoader>,
@@ -575,6 +581,7 @@ impl Default for Operations {
             globals: Arc::new(NotImplemented),
             auth: Arc::new(NotImplemented),
             jobs: Arc::new(NotImplemented),
+            files: Arc::new(NotImplemented),
             fields: Arc::new(NotImplemented),
             panel: Arc::new(NotImplemented),
             data_loader: || Arc::new(NotImplemented),
@@ -750,6 +757,20 @@ operation_results! {
     Login(LoginResult),
     Refresh(RefreshResult),
     Token(Option<String>),
+}
+
+#[derive(Clone, Debug)]
+pub struct RestoreFiles {
+    pub collection: Arc<SanitizedCollection>,
+    pub id: Id,
+    pub current: Document,
+    pub selected: Document,
+}
+
+#[derive(Clone, Debug)]
+pub struct RemoveVersionFiles {
+    pub collection: Arc<SanitizedCollection>,
+    pub versions: Vec<Document>,
 }
 
 #[derive(Clone, Debug)]
