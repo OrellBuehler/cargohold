@@ -1,7 +1,9 @@
+mod account;
 mod build_form_state;
 mod client_config;
 mod component;
 mod context;
+mod dashboard;
 mod date;
 mod document;
 mod entity;
@@ -18,11 +20,14 @@ mod preferences;
 mod preview;
 mod route;
 mod schema;
+mod thumbnail;
 mod url;
+mod version_status;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
     Document, Error, File, Layout, PageAnswer, PageArgs, Panel, Req, Result, ServerFunction, Value,
+    json,
 };
 
 pub use crate::files::PanelFiles;
@@ -76,6 +81,15 @@ impl Panel for AdminPanel {
             _ => return Err(Error::unauthorized(&req.i18n)),
         };
         match call {
+            ServerFunction::GetActivityWidgetDocs(args) => {
+                Ok(json!(dashboard::activity::docs(&req, args).await?))
+            }
+            ServerFunction::GetDefaultLayout(_) => {
+                Ok(json!(dashboard::default_layout(&context).await?))
+            }
+            ServerFunction::RenderWidget(args) => {
+                Ok(json!(dashboard::render_widget(&context, args).await))
+            }
             ServerFunction::RenderDocument(args) => {
                 document::render_document(&context, *args).await
             }

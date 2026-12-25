@@ -189,7 +189,11 @@ impl<'a> Client<'a> {
             });
             client_admin.insert("livePreview".into(), preview);
         }
-        let blocks: Vec<_> = config.blocks.iter().map(|block| self.block(block)).collect();
+        let blocks: Vec<_> = config
+            .blocks
+            .iter()
+            .map(|block| self.block(block))
+            .collect();
         let blocks_map: Document = config
             .blocks
             .iter()
@@ -475,9 +479,7 @@ fn has_id(fields: &[Field]) -> bool {
         FieldKind::Row(_) | FieldKind::Collapsible(_) | FieldKind::Tabs(_) => {
             has_id(field.fields())
         }
-        FieldKind::Group(_) | FieldKind::Tab(_) if field.name().is_none() => {
-            has_id(field.fields())
-        }
+        FieldKind::Group(_) | FieldKind::Tab(_) if field.name().is_none() => has_id(field.fields()),
         _ => field.affects_data() && field.name() == Some("id"),
     })
 }

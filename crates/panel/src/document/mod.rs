@@ -55,7 +55,10 @@ impl DocumentPage<'_> {
         let operations = &self.req.cms.operations;
         let found = match (&self.entity, &self.id) {
             (EntityConfig::Collection(collection), Some(id)) => {
-                let is_trash = self.segments.get(2).is_some_and(|segment| segment == "trash")
+                let is_trash = self
+                    .segments
+                    .get(2)
+                    .is_some_and(|segment| segment == "trash")
                     && self.segments.len() > 3;
                 let find = FindById::new(collection.slug.as_str(), id.clone())
                     .depth(0)
@@ -109,12 +112,16 @@ impl DocumentPage<'_> {
         let slug = self.entity.slug();
         let (doc_key, entity_key) = match (&self.entity, &self.id) {
             (EntityConfig::Global(_), _) => (format!("global-{slug}"), format!("global-{slug}")),
-            (_, Some(id)) => (format!("collection-{slug}-{id}"), format!("collection-{slug}")),
+            (_, Some(id)) => (
+                format!("collection-{slug}-{id}"),
+                format!("collection-{slug}"),
+            ),
             (_, None) => (String::new(), format!("collection-{slug}")),
         };
         let stored = preferences::load(&self.req, &[&doc_key, &entity_key]).await?;
         let value = |key: &str| stored.get(key).and_then(Value::as_object).cloned();
-        let doc = value(&doc_key).unwrap_or_else(|| Document::from_iter([("fields".into(), json!({}))]));
+        let doc =
+            value(&doc_key).unwrap_or_else(|| Document::from_iter([("fields".into(), json!({}))]));
         Ok((doc, value(&entity_key).unwrap_or_default()))
     }
 
@@ -193,7 +200,13 @@ impl DocumentPage<'_> {
         let (((), versions), (form, is_scheduled)) = both(
             both(
                 record,
-                versions(req, &self.entity, id, doc.as_ref(), allowed.document.as_ref()),
+                versions(
+                    req,
+                    &self.entity,
+                    id,
+                    doc.as_ref(),
+                    allowed.document.as_ref(),
+                ),
             ),
             both(
                 build_form_state::build(req, args),
@@ -204,14 +217,17 @@ impl DocumentPage<'_> {
         let versions = versions?;
         let form_state = Node::object(form?.state);
 
-        let is_autosaved = drafts(&self.entity)
-            .is_some_and(|drafts| drafts.autosave.is_enabled() && !(is_collection && drafts.validate));
+        let is_autosaved = drafts(&self.entity).is_some_and(|drafts| {
+            drafts.autosave.is_enabled() && !(is_collection && drafts.validate)
+        });
         if allowed.can_save && is_autosaved && !is_update {
             let created = self.create_autosaved().await?;
             let Some(id) = created.get("id").and_then(Id::from_value) else {
                 return Ok(Outcome::NotFound);
             };
-            if self.options.drawer_slug.is_none() && self.options.redirect_after_create != Some(false) {
+            if self.options.drawer_slug.is_none()
+                && self.options.redirect_after_create != Some(false)
+            {
                 let path = format!("/collections/{slug}/{id}");
                 return Ok(Outcome::Redirect(url::admin(&config, &path)));
             }
@@ -301,19 +317,34 @@ impl DocumentPage<'_> {
         let is_editing = !is_collection || id.is_some();
         let redirect_after = |flag: bool| flag.then_some(true);
         let props = component::props([
-            ("collectionSlug", json!(collection(&self.entity).map(|own| &own.slug)).into()),
+            (
+                "collectionSlug",
+                json!(collection(&self.entity).map(|own| &own.slug)).into(),
+            ),
             ("currentEditor", holder.editor.unwrap_or_default().into()),
             ("docPermissions", json!(allowed.document).into()),
-            ("globalSlug", json!(global(&self.entity).map(|own| &own.slug)).into()),
+            (
+                "globalSlug",
+                json!(global(&self.entity).map(|own| &own.slug)).into(),
+            ),
             ("id", json!(id).into()),
             ("lastUpdateTime", json!(holder.last_update).into()),
-            ("redirectAfterCreate", json!(options.redirect_after_create).into()),
-            ("redirectAfterDelete", json!(redirect_after(options.redirect_after_delete)).into()),
+            (
+                "redirectAfterCreate",
+                json!(options.redirect_after_create).into(),
+            ),
+            (
+                "redirectAfterDelete",
+                json!(redirect_after(options.redirect_after_delete)).into(),
+            ),
             (
                 "redirectAfterDuplicate",
                 json!(redirect_after(options.redirect_after_duplicate)).into(),
             ),
-            ("redirectAfterRestore", json!(options.redirect_after_restore).into()),
+            (
+                "redirectAfterRestore",
+                json!(options.redirect_after_restore).into(),
+            ),
         ]);
         let mut provider = ui("DocumentInfoProvider")
             .props(props)

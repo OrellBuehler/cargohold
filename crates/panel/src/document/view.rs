@@ -1,6 +1,8 @@
 use cargohold_contracts::{CollectionPermissions, Component, EntityConfig, SanitizedConfig, Value};
 
-use crate::{component, document::permissions::is_permitted, entity::components, route::edit_view, url};
+use crate::{
+    component, document::permissions::is_permitted, entity::components, route::edit_view, url,
+};
 
 pub(crate) enum View {
     Default,

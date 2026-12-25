@@ -122,7 +122,10 @@ mod tests {
     #[test]
     fn redirects_stay_on_the_site() {
         for (address, expected) in [
-            ("/admin/collections/posts?a=b", "/admin/collections/posts?a=b"),
+            (
+                "/admin/collections/posts?a=b",
+                "/admin/collections/posts?a=b",
+            ),
             ("https://example.com", "/admin"),
             ("//example.com", "/admin"),
             ("/\\example.com", "/admin"),

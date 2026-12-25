@@ -13,6 +13,7 @@ pub(crate) const HELP_TOOLTIPS: &str = "showHelpTooltips";
 pub(crate) const LOCALE: &str = "locale";
 pub(crate) const NAV: &str = "nav";
 pub(crate) const NAV_ACTIVE_TAB: &str = "nav-sidebar-active-tab";
+pub(crate) const PINNED: &str = "pinned-documents";
 pub(crate) const RECENTLY_VIEWED: &str = "recently-viewed";
 
 fn context(req: &Req) -> DbContext {
@@ -101,10 +102,14 @@ pub(crate) async fn record_viewed(req: &Req, collection: &str, id: &Id) {
             "collectionSlug": collection,
             "viewedAt": now_iso(),
         })];
-        let previous = existing.as_ref().and_then(|value| value.get("items")?.as_array());
+        let previous = existing
+            .as_ref()
+            .and_then(|value| value.get("items")?.as_array());
         let id = id.to_string();
         let others = previous.into_iter().flatten().filter(|item| {
-            let is_same = item.get("collectionSlug").is_some_and(|slug| slug == collection)
+            let is_same = item
+                .get("collectionSlug")
+                .is_some_and(|slug| slug == collection)
                 && item
                     .get("id")
                     .and_then(Id::from_value)

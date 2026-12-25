@@ -12,7 +12,9 @@ pub(crate) fn find(
     match (collection, global) {
         (Some(slug), _) => Ok(EntityConfig::Collection(req.cms.collection(slug)?.clone())),
         (None, Some(slug)) => Ok(EntityConfig::Global(req.cms.global(slug)?.clone())),
-        (None, None) => Err(Error::internal("Neither a collection nor a global was named")),
+        (None, None) => Err(Error::internal(
+            "Neither a collection nor a global was named",
+        )),
     }
 }
 

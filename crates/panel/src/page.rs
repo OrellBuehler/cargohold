@@ -1,15 +1,17 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Component, Document, Element, EntityConfig, FallbackLocale, HasFirstUser, Hidden, HiddenArgs, Node,
-    PageAnswer, PageArgs, PageView, RenderDocument, Req, Result, TemplateType, Value, VerifyEmail,
-    VisibleEntities, json,
+    Component, Document, Element, EntityConfig, FallbackLocale, HasFirstUser, Hidden, HiddenArgs,
+    Node, PageAnswer, PageArgs, PageView, RenderDocument, Req, Result, TemplateType, Value,
+    VerifyEmail, VisibleEntities, json,
 };
 
 use crate::{
+    account,
     client_config::ClientConfigs,
     component::{self, Props, panel, ui},
     context::{Context, chosen_locale},
+    dashboard,
     document::{DocumentPage, Outcome},
     layout::filter_locales,
     meta, nav, preferences,
@@ -86,11 +88,7 @@ fn auth_redirect(req: &Req, route: &str, search_params: &Document) -> String {
     format!("{to}{separator}redirect={}", url::encode(&target))
 }
 
-pub(crate) async fn page(
-    configs: &ClientConfigs,
-    req: Req,
-    args: PageArgs,
-) -> Result<PageAnswer> {
+pub(crate) async fn page(configs: &ClientConfigs, req: Req, args: PageArgs) -> Result<PageAnswer> {
     let PageArgs {
         segments,
         search_params,
@@ -322,6 +320,17 @@ impl Page<'_> {
             }
             Some(View::Unauthorized) => panel("UnauthorizedView"),
             Some(View::Verify) => self.verify().await?,
+            Some(View::Account) => {
+                let view = account::account(&self.context).await?;
+                return Ok(view.map_or(Rendered::NotFound, Rendered::View));
+            }
+            Some(View::CreateFirstUser) => {
+                let view = account::create_first_user(&self.context).await?;
+                return Ok(view.map_or(Rendered::NotFound, Rendered::View));
+            }
+            Some(View::Dashboard) => {
+                return Ok(Rendered::View(dashboard::view(&self.context).await?));
+            }
             Some(View::Document) => return self.document().await,
             _ => ui("NotFoundClient"),
         };

@@ -4,9 +4,10 @@ use cargohold_contracts::{
     Access, AllOr, Block, BlockRef, BlocksFilter, BoxFuture, Component, ConditionArgs,
     DefaultValue, DefaultValueArgs, Document, DocumentRef, EntityConfig, Error, Field,
     FieldAccessArgs, FieldKind, FieldOperation, FieldPermissions, FieldState, FieldsPermissions,
-    FilterOption, FilterOptions, FilterOptionsArgs, FormState, Id, Label, Node, PathSegment, Req,
-    RelationshipField, Result, Row, SanitizedConfig, Select, TabField, UploadField, SelectFilterOptionsArgs, SelectMode, Toggle,
-    ValidateArgs, ValidateEvent, Validity, Value, document, field, json,
+    FilterOption, FilterOptions, FilterOptionsArgs, FormState, Id, Label, Node, PathSegment,
+    RelationshipField, Req, Result, Row, SanitizedConfig, Select, SelectFilterOptionsArgs,
+    SelectMode, TabField, Toggle, UploadField, ValidateArgs, ValidateEvent, Validity, Value,
+    document, field, json,
 };
 use cargohold_fields::{js::is_truthy, validate};
 use cargohold_hooks::join_all;
@@ -115,7 +116,11 @@ fn nested(select: Option<&Select>, name: &str) -> Option<Select> {
     }
 }
 
-fn block_of<'a>(config: &'a SanitizedConfig, blocks: &'a [BlockRef], slug: &str) -> Option<&'a Block> {
+fn block_of<'a>(
+    config: &'a SanitizedConfig,
+    blocks: &'a [BlockRef],
+    slug: &str,
+) -> Option<&'a Block> {
     if let Some(block) = config.block(slug) {
         return Some(&block.block);
     }
@@ -139,7 +144,11 @@ async fn default_value(req: &Req, field: &Field) -> Option<Value> {
     })
 }
 
-fn fill<'a>(at: Fill<'a>, fields: &'a [Field], data: &'a mut Document) -> BoxFuture<'a, Result<()>> {
+fn fill<'a>(
+    at: Fill<'a>,
+    fields: &'a [Field],
+    data: &'a mut Document,
+) -> BoxFuture<'a, Result<()>> {
     Box::pin(async move {
         for field in fields {
             let name = field.name().filter(|_| field.affects_data());
@@ -271,9 +280,7 @@ struct Walk<'a> {
 
 fn is_hidden_or_disabled(field: &Field) -> bool {
     let is_disabled = match &field.admin.disabled {
-        Toggle::Enabled(places) => {
-            *places == Default::default() || places.field == Some(true)
-        }
+        Toggle::Enabled(places) => *places == Default::default() || places.field == Some(true),
         _ => false,
     };
     field.hidden || is_disabled
@@ -320,7 +327,11 @@ impl<'a> Walk<'a> {
         DocumentRef::at_path(self.data.clone(), place.iter().cloned())
     }
 
-    fn fields<'b>(&'b self, fields: &'b [Field], level: Level<'b>) -> BoxFuture<'b, Result<Output>> {
+    fn fields<'b>(
+        &'b self,
+        fields: &'b [Field],
+        level: Level<'b>,
+    ) -> BoxFuture<'b, Result<Output>> {
         Box::pin(async move {
             let level = &level;
             let work = fields.iter().enumerate();
@@ -363,7 +374,8 @@ impl<'a> Walk<'a> {
         let previous = build.previous.get(&paths.path);
         let is_added = !build.render_all && previous.is_none();
         let mut state = FieldState::new();
-        state.last_rendered_path = previous.and_then(|previous| previous.last_rendered_path.clone());
+        state.last_rendered_path =
+            previous.and_then(|previous| previous.last_rendered_path.clone());
         state.added_by_server = is_added.then_some(true);
         state.passes_condition = (!is_shown).then_some(false);
 
@@ -614,7 +626,10 @@ impl<'a> Walk<'a> {
                     id_state.initial_value = Some(id);
                     id_state.added_by_server = is_new;
                     let id_path = format!("{}.id", paths.path);
-                    if allowed.as_ref().is_some_and(|allowed| !allowed.iter().any(|one| one == slug)) {
+                    if allowed
+                        .as_ref()
+                        .is_some_and(|allowed| !allowed.iter().any(|one| one == slug))
+                    {
                         let vars = document! { "block": slug };
                         let message = build.req.t_with("validation:invalidBlock", &vars);
                         id_state.error_message = Some(message);
@@ -625,13 +640,17 @@ impl<'a> Walk<'a> {
                     output.state.insert(id_path, id_state);
                     let mut type_state = FieldState::new().value(slug).initial_value(slug);
                     type_state.added_by_server = is_new;
-                    output.state.insert(format!("{}.blockType", paths.path), type_state);
+                    output
+                        .state
+                        .insert(format!("{}.blockType", paths.path), type_state);
                     let mut name_state = FieldState::new();
                     name_state.added_by_server = is_new;
                     let name = row.get("blockName").filter(|name| is_truthy(Some(name)));
                     name_state.value = name.cloned();
                     name_state.initial_value = name.cloned();
-                    output.state.insert(format!("{}.blockName", paths.path), name_state);
+                    output
+                        .state
+                        .insert(format!("{}.blockName", paths.path), name_state);
 
                     let permissions = match own.permissions {
                         Allowed::All => Some(&AllOr::All),
@@ -686,7 +705,10 @@ impl<'a> Walk<'a> {
             }
             FieldKind::Relationship(RelationshipField { filter_options, .. })
             | FieldKind::Upload(UploadField { filter_options, .. }) => {
-                let relation = own.field.relation_to().ok_or_else(|| Error::internal("no relation"))?;
+                let relation = own
+                    .field
+                    .relation_to()
+                    .ok_or_else(|| Error::internal("no relation"))?;
                 if let Some(filter) = filter_options {
                     let mut filters = indexmap::IndexMap::new();
                     for collection in relation.collections() {
@@ -696,9 +718,7 @@ impl<'a> Walk<'a> {
                                 let args = self.filter_args(&own, Some(collection.clone()));
                                 match function.call(args).await? {
                                     Access::Allow => FilterOption::Where(Default::default()),
-                                    Access::Deny => {
-                                        FilterOption::Where(field("id").exists(false))
-                                    }
+                                    Access::Deny => FilterOption::Where(field("id").exists(false)),
                                     Access::Where(filter) => FilterOption::Where(filter),
                                 }
                             }
@@ -718,7 +738,8 @@ impl<'a> Walk<'a> {
                     }
                     _ if own.field.has_many() => None,
                     Some(value) if is_polymorphic => {
-                        let is_relation = value.get("relationTo").is_some() && value.get("value").is_some();
+                        let is_relation =
+                            value.get("relationTo").is_some() && value.get("value").is_some();
                         is_relation.then(|| polymorphic(value))
                     }
                     Some(Value::Object(doc)) if !doc.contains_key("id") => own.value.cloned(),
@@ -811,11 +832,16 @@ impl<'a> Walk<'a> {
             _ => None,
         };
         let mut client_props = None;
-        let mut render = |component: &Component| {
+        let mut render = |component: &Component, key: String| {
             let props =
                 client_props.get_or_insert_with(|| self.props(field, paths, level, permissions));
-            component::node(component, props)
+            let mut element = component::element(component, props);
+            if let Some(element) = &mut element {
+                element.key = Some(key);
+            }
+            element.map_or_else(Node::default, Node::from)
         };
+        let key = |name: &str| format!("field.admin.components.{name}");
         let config = &self.build.req.cms.config;
         for (index, row) in state.rows.iter_mut().flatten().enumerate() {
             let path = format!("{}.{index}", paths.path);
@@ -833,7 +859,8 @@ impl<'a> Walk<'a> {
                 }
             };
             if let Some(label) = label {
-                row.custom_components.insert("RowLabel".into(), render(label));
+                let label = render(label, index.to_string());
+                row.custom_components.insert("RowLabel".into(), label);
             }
         }
         if !is_needed {
@@ -853,11 +880,14 @@ impl<'a> Walk<'a> {
         if let FieldKind::RichText(kind) = &field.kind
             && let Some(editor) = &kind.editor
         {
-            add("Field", watch(render(&editor.components().field)));
+            add(
+                "Field",
+                watch(render(&editor.components().field, key("Field"))),
+            );
         }
         if matches!(field.kind, FieldKind::Ui(_)) {
             for (name, component) in &own.other {
-                add(name, render(component));
+                add(name, render(component, key(name)));
             }
         }
         if let Some(Label::Function(_)) = &field.admin.description {
@@ -868,10 +898,10 @@ impl<'a> Walk<'a> {
             add("Description", element.into());
         }
         let mut list = |components: &[Component]| -> Node {
-            match components {
-                [component] => render(component),
-                components => components.iter().map(&mut render).collect(),
-            }
+            let components = components.iter().enumerate();
+            components
+                .map(|(index, component)| render(component, index.to_string()))
+                .collect()
         };
         if !own.after_input.is_empty() {
             add("AfterInput", list(&own.after_input));
@@ -886,11 +916,11 @@ impl<'a> Walk<'a> {
         ];
         for (name, component) in named {
             if let Some(component) = component {
-                add(name, render(component));
+                add(name, render(component, key(name)));
             }
         }
         if let Some(component) = &own.field {
-            add("Field", watch(render(component)));
+            add("Field", watch(render(component, key("Field"))));
         }
         state.custom_components = custom;
     }

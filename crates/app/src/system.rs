@@ -8,7 +8,7 @@ use cargohold_contracts::{
     field, group, json, number, radio, relationship, select, tabs, text, unnamed_tab,
 };
 
-use crate::base_fields::translated;
+use crate::{base_fields::translated, preferences::endpoints};
 
 pub(crate) const JOBS: &str = "payload-jobs";
 pub(crate) const LOCKED_DOCUMENTS: &str = "payload-locked-documents";
@@ -79,6 +79,7 @@ pub(crate) fn preferences(users: &[String]) -> Collection {
         })
     };
     let mut collection = internal(PREFERENCES)
+        .endpoints(endpoints())
         .field(
             relationship("user", users.to_vec())
                 .index()

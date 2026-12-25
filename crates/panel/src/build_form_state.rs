@@ -199,8 +199,7 @@ pub(crate) async fn build(req: &Req, mut args: BuildFormState) -> Result<FormSta
         && let Some(original) = args.original_updated_at.as_deref()
         && !original.is_empty()
     {
-        result.stale_data_state =
-            locking::stale_data(req, entity, id.as_ref(), original).await;
+        result.stale_data_state = locking::stale_data(req, entity, id.as_ref(), original).await;
     }
     if needs_data {
         let preview = Preview {

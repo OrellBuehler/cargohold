@@ -104,7 +104,10 @@ mod tests {
     fn rows_come_back_from_their_fields() {
         let state = state([
             ("title", value(json!("One"))),
-            ("array", value(json!(2)).rows([Row::new("a"), Row::new("b")])),
+            (
+                "array",
+                value(json!(2)).rows([Row::new("a"), Row::new("b")]),
+            ),
             ("array.1.id", value(json!("b"))),
             ("array.0.id", value(json!("a"))),
             ("array.0.text", value(json!("x"))),
@@ -139,6 +142,9 @@ mod tests {
     #[test]
     fn a_plain_value_is_not_replaced_by_one_below_it() {
         let state = state([("a", value(json!("text"))), ("a.b", value(json!(1)))]);
-        assert_eq!(Value::Object(from_form_state(&state)), json!({ "a": "text" }));
+        assert_eq!(
+            Value::Object(from_form_state(&state)),
+            json!({ "a": "text" })
+        );
     }
 }

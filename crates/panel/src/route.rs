@@ -56,7 +56,10 @@ impl Route {
         };
         let params = [
             ("collection", collection),
-            ("global", self.global.as_ref().map(|global| slug(&global.slug))),
+            (
+                "global",
+                self.global.as_ref().map(|global| slug(&global.slug)),
+            ),
             ("id", self.id.clone().map(Value::from)),
             ("token", self.token.as_ref().map(slug)),
             ("versionID", self.version_id.clone().map(Value::from)),
@@ -117,10 +120,7 @@ fn without_admin<'a>(config: &SanitizedConfig, route: &'a str) -> &'a str {
     }
 }
 
-pub(crate) fn custom_view<'a>(
-    config: &'a SanitizedConfig,
-    route: &str,
-) -> Option<CustomView<'a>> {
+pub(crate) fn custom_view<'a>(config: &'a SanitizedConfig, route: &str) -> Option<CustomView<'a>> {
     let route = without_admin(config, route);
     let views = config.admin.components.get("views")?.as_object()?;
     views.iter().find_map(|(key, view)| {
@@ -156,11 +156,15 @@ pub(crate) fn edit_view<'a>(
     route: &str,
 ) -> Option<CustomView<'a>> {
     let route = without_admin(config, route);
-    views?.get("edit")?.as_object()?.iter().find_map(|(key, view)| {
-        let path = format!("{base}{}", view.get("path")?.as_str()?);
-        let is_match = matches(&path, route, true, None) && view.get("Component").is_some();
-        is_match.then_some(CustomView { key, config: view })
-    })
+    views?
+        .get("edit")?
+        .as_object()?
+        .iter()
+        .find_map(|(key, view)| {
+            let path = format!("{base}{}", view.get("path")?.as_str()?);
+            let is_match = matches(&path, route, true, None) && view.get("Component").is_some();
+            is_match.then_some(CustomView { key, config: view })
+        })
 }
 
 pub(crate) fn is_public(config: &SanitizedConfig, route: &str) -> bool {
@@ -189,7 +193,11 @@ pub(crate) fn is_public(config: &SanitizedConfig, route: &str) -> bool {
 
 pub(crate) fn is_custom(config: &SanitizedConfig, route: &str) -> bool {
     let route = without_admin(config, route);
-    let views = config.admin.components.get("views").and_then(Value::as_object);
+    let views = config
+        .admin
+        .components
+        .get("views")
+        .and_then(Value::as_object);
     views.into_iter().flatten().any(|(_, view)| {
         let path = view.get("path").and_then(Value::as_str).unwrap_or_default();
         if is_truthy(view.get("exact")) {
@@ -366,7 +374,11 @@ pub(crate) fn find(
                 found.class_name = Some(format!("{slug}-trash"));
                 found.add_list_actions();
             } else if let Some((key, custom)) = custom {
-                let kind = if is_collection { "collection" } else { "global" };
+                let kind = if is_collection {
+                    "collection"
+                } else {
+                    "global"
+                };
                 found.custom = Some(custom);
                 found.template = Some(TemplateType::Default);
                 found.class_name = Some(format!("{kind}-{key}"));

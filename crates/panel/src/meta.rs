@@ -6,15 +6,15 @@ use crate::{
     url::{self, query_string},
 };
 
-const DESCRIPTION: &str =
-    "Payload is a headless CMS and application framework built with TypeScript, Node.js, and React.";
+const DESCRIPTION: &str = "Payload is a headless CMS and application framework built with TypeScript, Node.js, and React.";
 
 pub(crate) fn page(req: &Req, route: &Route, current: &str, segments: &[String]) -> Document {
     let config = &req.cms.config;
     let admin = object(&config.admin.meta);
     let t = |key: &str| req.t(key);
     let simple = |title: &str, keywords: &str, description: &str| {
-        let mut meta = document! { "title": t(title), "keywords": t(keywords), "description": t(description) };
+        let mut meta =
+            document! { "title": t(title), "keywords": t(keywords), "description": t(description) };
         meta.extend(admin.clone());
         format(req, meta)
     };
@@ -149,7 +149,11 @@ fn document_page(
     let is_collection = matches!(entity, EntityConfig::Collection(_));
     let views = components.get("views");
     let is_trash = is_collection && segments.get(2).is_some_and(|segment| segment == "trash");
-    let base = if is_trash { 4 } else { 2 + usize::from(is_collection) };
+    let base = if is_trash {
+        4
+    } else {
+        2 + usize::from(is_collection)
+    };
     let tab = segments.get(base).map(String::as_str);
     let mut key = match (tab, segments.len() - base.min(segments.len())) {
         (None, _) => "default".to_owned(),
@@ -228,7 +232,9 @@ fn graph_of(meta: &Document) -> Document {
 }
 
 fn text(value: Option<&Value>) -> Option<&str> {
-    value.and_then(Value::as_str).filter(|text| !text.is_empty())
+    value
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
 }
 
 fn title_text(title: Option<&Value>) -> Option<&str> {
@@ -278,7 +284,10 @@ fn format(req: &Req, meta: Document) -> Document {
     let graph_title = text(own_graph.get("title")).or(title).unwrap_or_default();
     let graph_title = with_suffix(graph_title).trim().to_owned();
     let mut graph = document! { "description": DESCRIPTION, "siteName": "Payload App" };
-    if meta.get("defaultOGImageType").is_some_and(|kind| kind == "dynamic") {
+    if meta
+        .get("defaultOGImageType")
+        .is_some_and(|kind| kind == "dynamic")
+    {
         let description = text(own_graph.get("description")).unwrap_or(DESCRIPTION);
         let query = query_string(&document! { "description": description, "title": graph_title });
         let address = url::api(&req.cms.config, &format!("/og{query}"));
@@ -293,7 +302,9 @@ fn format(req: &Req, meta: Document) -> Document {
     graph.insert("title".into(), graph_title.into());
     graph.extend(own_graph);
     let images = graph.get("images").map(|images| list(Some(images)));
-    let is_static = meta.get("defaultOGImageType").is_some_and(|kind| kind == "static");
+    let is_static = meta
+        .get("defaultOGImageType")
+        .is_some_and(|kind| kind == "static");
     match images {
         Some(images) => {
             graph.insert("images".into(), images.into());
@@ -315,7 +326,10 @@ fn format(req: &Req, meta: Document) -> Document {
         keywords => text(keywords).map(str::to_owned),
     };
     let texts = [
-        ("description", text(meta.get("description")).map(str::to_owned)),
+        (
+            "description",
+            text(meta.get("description")).map(str::to_owned),
+        ),
         ("keywords", keywords),
         ("robots", text(meta.get("robots")).map(str::to_owned)),
     ];

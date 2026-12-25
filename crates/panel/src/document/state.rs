@@ -195,14 +195,20 @@ pub(crate) async fn versions(
                     let count = CountVersions::new(slug)
                         .override_access(true)
                         .filter(readable(filters.collect()));
-                    let counted = operations.versions.count_versions(req.clone(), count).await?;
+                    let counted = operations
+                        .versions
+                        .count_versions(req.clone(), count)
+                        .await?;
                     state.unpublished = counted.total_docs;
                 }
             }
             let count = CountVersions::new(slug)
                 .override_access(true)
                 .filter(readable(vec![of_doc()]));
-            let counted = operations.versions.count_versions(req.clone(), count).await?;
+            let counted = operations
+                .versions
+                .count_versions(req.clone(), count)
+                .await?;
             state.total = counted.total_docs;
         }
         EntityConfig::Global(global) => {

@@ -1,6 +1,6 @@
 use cargohold::{
-    Autosave, Block, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, Drafts, Error,
-    Field, FieldAdmin, FieldComponents, FieldHookArgs, FieldHookOutput, Result, blocks, checkbox,
+    Autosave, Block, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, Drafts, Field,
+    FieldAdmin, FieldComponents, FieldHookArgs, Value, blocks, checkbox,
     js::{Js, Prop},
     radio, select, slug, text, ui,
 };
@@ -84,16 +84,12 @@ fn text_block() -> Block {
     Block::new("text").field(text("text"))
 }
 
-// Not ported yet: form-state/collections/Autosave/index.tsx:66
-//
-// ({ value }) =>
-// Array.isArray(value)
-//   ? value.filter((block) => block.text !== 'Remove on server')
-//   : value
-fn blocks_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "form-state/collections/Autosave/index.tsx:66",
-    ))
+fn blocks_before_change(args: FieldHookArgs) -> Option<Value> {
+    let mut value = args.value;
+    if let Some(Value::Array(blocks)) = &mut value {
+        blocks.retain(|block| !block.prop("text").is("Remove on server"));
+    }
+    value
 }
 
 fn non_dirty_field_updater() -> Field {
@@ -149,6 +145,6 @@ pub fn draft_posts_collection() -> Collection {
         .field(restricted_value())
         .field(show_conditional_field())
         .field(conditional_field())
-        .field(slug("slug").use_as_slug("title"))
+        .field(slug("slug").use_as_slug("title").optional())
         .versions(CollectionVersions::new().drafts(true))
 }

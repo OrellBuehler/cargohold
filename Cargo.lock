@@ -185,6 +185,7 @@ dependencies = [
  "cargohold-ops-write",
  "cargohold-translations",
  "getrandom 0.4.4",
+ "http",
  "serde_json",
  "tokio",
 ]

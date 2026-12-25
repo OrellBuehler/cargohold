@@ -4,7 +4,11 @@ use std::{
     task::{Context, Poll},
 };
 
-fn poll<T>(future: Pin<&mut impl Future<Output = T>>, output: &mut Option<T>, cx: &mut Context<'_>) {
+fn poll<T>(
+    future: Pin<&mut impl Future<Output = T>>,
+    output: &mut Option<T>,
+    cx: &mut Context<'_>,
+) {
     if output.is_none()
         && let Poll::Ready(value) = future.poll(cx)
     {

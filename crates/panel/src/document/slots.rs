@@ -128,7 +128,12 @@ pub(crate) async fn slots(
     }
 
     let buttons: &[&str] = match (has_drafts(entity), can_save) {
-        (true, true) => &["Status", "PublishButton", "UnpublishButton", "SaveDraftButton"],
+        (true, true) => &[
+            "Status",
+            "PublishButton",
+            "UnpublishButton",
+            "SaveDraftButton",
+        ],
         (true, false) => &["Status"],
         (false, true) => &["SaveButton"],
         (false, false) => &[],
@@ -146,11 +151,14 @@ pub(crate) async fn slots(
             let actions = component::render(own("toolbarActions"), &none);
             set("UploadToolbarActions", actions);
         }
-        let value = |key: &str| doc.and_then(|doc| doc.get(key)).cloned().unwrap_or_default();
+        let value = |key: &str| {
+            doc.and_then(|doc| doc.get(key))
+                .cloned()
+                .unwrap_or_default()
+        };
         let mime_type = value("mimeType");
         let mime_type = mime_type.as_str().unwrap_or_default();
-        if let Some(preview) =
-            own("filePreview").and_then(|config| file_preview(config, mime_type))
+        if let Some(preview) = own("filePreview").and_then(|config| file_preview(config, mime_type))
         {
             let props = component::props([
                 ("filename", value("filename").into()),
@@ -160,7 +168,10 @@ pub(crate) async fn slots(
                 ("mimeType", mime_type.into()),
                 ("width", value("width").into()),
             ]);
-            set("UploadFilePreview", component::render(Some(preview), &props));
+            set(
+                "UploadFilePreview",
+                component::render(Some(preview), &props),
+            );
         }
     }
     slots

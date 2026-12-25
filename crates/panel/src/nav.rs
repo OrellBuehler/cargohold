@@ -141,7 +141,10 @@ async fn default_nav(req: &Req, props: &Props, short_props: &Props) -> Result<El
     for name in ["beforeNav", "beforeNavLinks", "afterNavLinks", "afterNav"] {
         set(name, component::render(own(name), short_props));
     }
-    set("settingsMenu", component::render(own("settingsMenu"), short_props));
+    set(
+        "settingsMenu",
+        component::render(own("settingsMenu"), short_props),
+    );
     if let Avatar::Custom { component } = &admin.avatar {
         set("CustomAvatar", component::node(component, &Props::new()));
     }
@@ -152,7 +155,8 @@ async fn default_nav(req: &Req, props: &Props, short_props: &Props) -> Result<El
     let preferences = preferences(req).await?;
     let own_tabs = tabs(req);
     if !own_tabs.is_empty() {
-        let order = own("sidebar").and_then(|sidebar| sidebar.get("tabs")?.get("order")?.as_array());
+        let order =
+            own("sidebar").and_then(|sidebar| sidebar.get("tabs")?.get("order")?.as_array());
         let position = |slug: &str| {
             let order = order.map(Vec::as_slice).unwrap_or_default();
             order
@@ -163,7 +167,8 @@ async fn default_nav(req: &Req, props: &Props, short_props: &Props) -> Result<El
         let mut all: Vec<_> = std::iter::once(None)
             .chain(own_tabs.iter().map(Some))
             .collect();
-        let slug_of = |tab: &Option<&Tab<'_>>| tab.map_or(COLLECTIONS_TAB, |tab| tab.slug).to_owned();
+        let slug_of =
+            |tab: &Option<&Tab<'_>>| tab.map_or(COLLECTIONS_TAB, |tab| tab.slug).to_owned();
         all.sort_by_key(|tab| position(&slug_of(tab)));
         let saved = preferences.get("activeTab").and_then(Value::as_str);
         let active = all
@@ -179,7 +184,10 @@ async fn default_nav(req: &Req, props: &Props, short_props: &Props) -> Result<El
             let label = text(tab.config.get("label"), req);
             let mut entry = Props::from([
                 ("slug".into(), tab.slug.into()),
-                ("label".into(), label.unwrap_or_else(|| tab.slug.into()).into()),
+                (
+                    "label".into(),
+                    label.unwrap_or_else(|| tab.slug.into()).into(),
+                ),
                 ("icon".into(), tab.icon(short_props)),
             ]);
             if tab.slug == active {
@@ -211,9 +219,8 @@ fn settings_groups(req: &Req, props: &Props) -> Node {
                 let label = text(item.get("group"), req);
                 groups.entry(label).or_default().extend(rendered);
             }
-            None => ungrouped.extend(
-                component::parse(item).map(|component| component::node(&component, props)),
-            ),
+            None => ungrouped
+                .extend(component::parse(item).map(|component| component::node(&component, props))),
         }
     }
     groups.retain(|_, items| !items.is_empty());
