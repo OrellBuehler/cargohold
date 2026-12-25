@@ -29,6 +29,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     const adapter: any = config.db.init({ payload })
     adapter.payload = payload
     await adapter.init()
+    const { generateDrizzleJson } = await adapter.requireDrizzleKit()
     mkdirSync(output, { recursive: true })
     const name = file.replace(/\.ts$/, '').replaceAll('/', '__')
     writeFileSync(
@@ -37,6 +38,9 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         adapter: describeAdapter(adapter),
         config: describeConfig(config),
         constraints: adapter.fieldConstraints,
+        snapshot: adapter.afterSchemaInit.length
+          ? null
+          : await generateDrizzleJson(adapter.schema),
         tables: adapter.rawTables,
       }),
     )

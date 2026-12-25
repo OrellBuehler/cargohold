@@ -10,3 +10,12 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+cargohold-contracts.workspace = true
+cargohold-sql.workspace = true
+getrandom.workspace = true
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
