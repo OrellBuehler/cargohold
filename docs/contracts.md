@@ -43,8 +43,9 @@ The trait `Database`, which each database implements. An app names a `DatabaseAd
 - **Globals:** create, find, update.
 - **Versions:** create, find, count, update, delete and `queryDrafts`, for collections and globals. The filter, sort and select of `queryDrafts` name the fields of the version, such as `version.title` and `parent`.
 - **Jobs and locks:** `updateJobs`, `findDocumentLocks`.
-- **Transactions:** begin, commit, roll back. Every method takes an optional transaction.
-- **Migrations:** create, run, roll back, reset and status.
+- **Transactions:** begin, commit, roll back, abandon. Every method takes an optional transaction. Abandon is called when the work inside a transaction is dropped before it ends, for example by a time limit in app code. It cannot wait, so an adapter gives up the connection.
+- **Migrations:** `migrations()` lists the ones compiled into the app. `execute_script`, `drop_database`, `has_migrations_table` and `push_schema` are what running them needs from a database. Running, rolling back, reset and status are functions in `crates/migrate` that take a `Cms`, because a migration gets a request. Creating one is a method of the `DatabaseAdapter`, because it needs no connection.
+- **Questions:** `Prompt` asks the person at the terminal, for example whether a column was renamed or a step that loses data is fine. Without one, such a step is an error.
 
 It takes documents in the form of contract 2 and knows nothing about access rules or hooks. Each method has a default that answers "not implemented", so a database can add them one by one. `Memory` is a stub that keeps documents in memory.
 
@@ -57,6 +58,7 @@ Used by operations, Postgres, SQLite and MongoDB.
 - The user, headers, query, route parameters, locale and fallback locale.
 - Which API was called: REST, GraphQL or local.
 - The transaction, so that a hook's own writes belong to the same change.
+- Work to do after the transaction, such as deleting files. It learns whether the change was saved, rolled back, or whether that is unknown because there was no transaction or it failed to end.
 - The operation, set to `validate` while a document is only validated. Writes through such a request are refused.
 - Shared state that all hooks of one request can read and write, including across calls that a hook makes itself.
 - The Local API and the batch loader for related documents.
@@ -104,6 +106,7 @@ The JSON requests and answers between the admin panel and the server. All paths 
 - **Search parameters** are flat, as in Next.js: `?where[title]=a&tag=1&tag=2` is `{"where[title]": "a", "tag": ["1", "2"]}`.
 - **Components:** where Payload sends a rendered component, Cargohold sends an `Element`: `{"$component": "@payloadcms/ui#TextField", "key": null, "props": {}}`. The name consists of package and export, because `RichTextField` exists in both `@payloadcms/ui` and `@payloadcms/richtext-lexical`. Props can contain further elements, also under `children`. A name without `#` is an HTML tag. Text, lists and `null` stay as they are. `Fragment` gives a list a `key`.
 - **Other values JSON does not have:** `{"$reference": "/components/Logo#Logo"}` is a component itself and not a rendered one. `{"$map": {}}` is a JavaScript `Map`, which Payload uses for `collectionIcons`, `renderedFilters` and `resolvedFilterOptions`.
+- **Left out:** the values of `layout`, `page` and a `Table` that are missing, `false` or empty. The panel fills them in. This does not go for documents, which are sent as they are.
 - **Data cannot become a component:** in every answer, a key that starts with `$` gets one more `$`, at any depth. Without this, a JSON field with `$component` in it would run code in the browser of whoever opens the document. `Node` does it for every value that is put into it. Requests are sent as they are.
 - **Providers:** `providers` of the layout is one element with the app's own providers around `@cargohold/panel#Children`, or nothing.
 - **Icons:** `meta.icons` and `meta.openGraph.images` are left out when the app does not set them. The panel then uses its own.

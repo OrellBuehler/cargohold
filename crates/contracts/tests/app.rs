@@ -1,17 +1,17 @@
 use std::{
     pin::pin,
-    sync::Arc,
+    sync::{Arc, Mutex},
     task::{Context, Poll, Waker},
 };
 
 use cargohold_contracts::{
     Access, AccessArgs, AdminConfig, BaseAccess, BeforeChangeArgs, Block, Cms, CmsParts,
-    Collection, CollectionAccess, Config, DatabaseAdapter, DisabledIn, Document, DocumentExt,
-    Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, KvAdapter, LocaleConfig,
-    Localization, Memory, Operation, Operations, Req, RequestOptions, Response, Result,
-    SanitizedCollection, SanitizedConfig, SanitizedGlobal, User, ValidateArgs, Validity, array,
-    blocks, db, document, field, group, json, json_response, relationship, select, tabs, text,
-    unlabeled_collapsible, unnamed_tab,
+    Collection, CollectionAccess, Config, Database, DatabaseAdapter, DisabledIn, Document,
+    DocumentExt, Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, IdType, KvAdapter,
+    LocaleConfig, Localization, Memory, Operation, Operations, Outcome, Req, RequestOptions,
+    Response, Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, TransactionId, User,
+    ValidateArgs, Validity, array, blocks, db, document, field, group, json, json_response,
+    relationship, select, tabs, text, unlabeled_collapsible, unnamed_tab,
 };
 use http::StatusCode;
 
@@ -278,4 +278,131 @@ fn requests_choose_locales_like_payload() {
     });
     assert_eq!(json!(inner.locale), "de");
     assert_eq!(outer.context.get("seen"), Some(json!(true)));
+}
+
+#[derive(Default)]
+struct Transactions(Mutex<Vec<&'static str>>);
+
+impl Transactions {
+    fn add(&self, step: &'static str) {
+        self.0.lock().unwrap().push(step);
+    }
+}
+
+#[async_trait::async_trait]
+impl Database for Transactions {
+    fn name(&self) -> &str {
+        "transactions"
+    }
+
+    fn default_id_type(&self) -> IdType {
+        IdType::Number
+    }
+
+    async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
+        self.add("begin");
+        Ok(Some("1".into()))
+    }
+
+    async fn commit_transaction(&self, _: &TransactionId) -> Result<()> {
+        self.add("commit");
+        Ok(())
+    }
+
+    async fn rollback_transaction(&self, _: &TransactionId) -> Result<()> {
+        self.add("rollback");
+        Ok(())
+    }
+
+    fn abandon_transaction(&self, _: &TransactionId) {
+        self.add("abandon");
+    }
+}
+
+#[test]
+fn every_transaction_comes_to_an_end() {
+    let known = cms();
+    let db = Arc::new(Transactions::default());
+    let cms = Cms::new(CmsParts {
+        config: known.config.clone(),
+        db: db.clone(),
+        email: None,
+        kv: known.kv.clone(),
+        operations: Operations::default(),
+    });
+    let req = cms.request(RequestOptions::default());
+    let steps = || std::mem::take(&mut *db.0.lock().unwrap());
+
+    let nested = |req: Req| async move { req.transaction(|_| async { Ok(1) }).await };
+    assert_eq!(run(req.transaction(nested)).unwrap(), 1);
+    assert_eq!(steps(), ["begin", "commit"]);
+
+    let stopped = req.transaction(|_| async { Err::<(), _>(Error::internal("stop")) });
+    assert_eq!(run(stopped).unwrap_err().message, "stop");
+    assert_eq!(steps(), ["begin", "rollback"]);
+
+    let mut waiting = Box::pin(req.transaction(|_| std::future::pending::<Result<()>>()));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(waiting.as_mut().poll(&mut context).is_pending());
+    assert_eq!(steps(), ["begin"]);
+    drop(waiting);
+    assert_eq!(steps(), ["abandon"]);
+}
+
+#[test]
+fn work_can_wait_for_the_end_of_a_transaction() {
+    let request = |db: Arc<dyn Database>| {
+        let known = cms();
+        let cms = Cms::new(CmsParts {
+            config: known.config.clone(),
+            db,
+            email: None,
+            kv: known.kv.clone(),
+            operations: Operations::default(),
+        });
+        cms.request(RequestOptions::default())
+    };
+    let outcomes = Arc::new(Mutex::new(Vec::new()));
+    let seen = || std::mem::take(&mut *outcomes.lock().unwrap());
+    let add = |req: &Req| {
+        let outcomes = outcomes.clone();
+        req.after_transaction(move |outcome| async move {
+            outcomes.lock().unwrap().push(outcome);
+        });
+    };
+    let failed = || Err::<(), _>(Error::internal("stop"));
+
+    let req = request(Arc::new(Transactions::default()));
+    let work = async |req: Req| {
+        req.transaction(async |req| {
+            add(&req);
+            Ok(())
+        })
+        .await?;
+        assert_eq!(seen(), []);
+        Ok(())
+    };
+    run(req.transaction(work)).unwrap();
+    assert_eq!(seen(), [Outcome::Saved]);
+
+    let work = async |req: Req| {
+        add(&req);
+        failed()
+    };
+    run(req.transaction(work)).unwrap_err();
+    assert_eq!(seen(), [Outcome::RolledBack]);
+    run(req.without_transaction(work)).unwrap_err();
+    assert_eq!(seen(), [Outcome::Unknown]);
+
+    let id: TransactionId = "own".into();
+    let own = req.with(|parts| parts.transaction = Some(id.clone()));
+    run(own.transaction(work)).unwrap_err();
+    run(own.without_transaction(work)).unwrap_err();
+    assert_eq!(seen(), []);
+    run(req.cms.commit_transaction(&id)).unwrap();
+    assert_eq!(seen(), [Outcome::Saved, Outcome::Saved]);
+
+    let req = request(cms().db.clone());
+    run(req.transaction(work)).unwrap_err();
+    assert_eq!(seen(), [Outcome::Unknown]);
 }

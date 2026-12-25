@@ -247,6 +247,7 @@ pub(super) async fn update_global(req: Req, mut args: UpdateGlobal) -> Result<Do
             doc,
             autosave: args.autosave,
             draft: is_draft,
+            is_restored: false,
             unpublish: unpublishes_all && changes_all,
             select: select.as_ref(),
         };

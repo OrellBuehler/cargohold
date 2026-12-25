@@ -11,9 +11,9 @@ use crate::{
     KvStore, Operator, Page, PageInfo, Result, SanitizedConfig, Sort, TotalDocs, Value, Where,
     db::{
         Count, CountGlobalVersions, Create, CreateGlobal, CreateGlobalVersion, CreateVersion,
-        DbContext, DeleteGlobalVersions, DeleteMany, DeleteOne, DeleteVersions, Find, FindDistinct,
-        FindGlobal, FindGlobalVersions, FindOne, PushSchema, Reset, UpdateGlobal,
-        UpdateGlobalVersion, UpdateMany, UpdateOne, UpdateVersion, Upsert,
+        DbContext, DeleteGlobalVersions, DeleteMany, DeleteOne, DeleteVersions, DropDatabase, Find,
+        FindDistinct, FindGlobal, FindGlobalVersions, FindOne, PushSchema, PushedSchema, Reset,
+        UpdateGlobal, UpdateGlobalVersion, UpdateMany, UpdateOne, UpdateVersion, Upsert,
     },
     document, now_iso,
 };
@@ -557,8 +557,13 @@ impl Database for MemoryDatabase {
         Ok(())
     }
 
-    async fn push_schema(&self, _ctx: &DbContext, _args: PushSchema) -> Result<()> {
+    async fn drop_database(&self, _ctx: &DbContext, _args: DropDatabase) -> Result<()> {
+        lock(&self.tables).clear();
         Ok(())
+    }
+
+    async fn push_schema(&self, _ctx: &DbContext, _args: PushSchema) -> Result<PushedSchema> {
+        Ok(PushedSchema::default())
     }
 }
 

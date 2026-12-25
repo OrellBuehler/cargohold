@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5423 |
 | Endpoints | 35 |
 | Functions | 1081 of 1377 |
-| Others that are written by hand | 139 |
+| Others that are written by hand | 140 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1067 of 1232 |
 
 ## Left to do
@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 2 times: has an unknown form
 - 176 times: has no counterpart yet
 - 57 times: is not ported
-- 157 times: needs to be written by hand
+- 156 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -241,10 +241,6 @@ Written by `cargohold-port`, do not edit.
 
 - `editor (lexicalEditor)` has no counterpart yet, `group-by/config.ts:34`
 - `upload.transformers` has no counterpart yet, `group-by/config.ts:39`
-
-### helpers/shared/auto_dedupe_blocks_plugin
-
-- `plugin` needs to be written by hand because it takes `Config`, `__helpers/shared/autoDedupeBlocksPlugin/index.ts:6`
 
 ### hmr/config
 

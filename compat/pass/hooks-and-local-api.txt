@@ -44,12 +44,16 @@ hooks/int.spec.ts > Hooks > should expose overrideLock undefined to global updat
 # field-access-context/int.spec.ts > field access collection context > should strip unsupported global update keys before persistence: watches a JavaScript database adapter, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > auth collection hooks > should call afterLogin and pass the main save mode on password reset: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on count: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on countVersions: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on create: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on delete: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on deleteByID: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on findVersionByID: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on findVersions: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (find): swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on read (findByID): swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on readDistinct (findDistinct): swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
+# hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on restoreVersion: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on update: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > beforeOperation > should pass correct operation arg on updateByID: swaps a hook or rule in the running JavaScript, covered by crates/hooks/tests/operations.rs
 # hooks/int.spec.ts > Hooks > config level after init hook > should run with the initialized Payload instance: compares JavaScript objects, covered by crates/hooks/tests/operations.rs

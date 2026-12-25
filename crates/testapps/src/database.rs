@@ -29,6 +29,14 @@ macro_rules! forward {
                 self.bulk_operations_single_transaction
             }
 
+            fn migrations(&self) -> &Migrations {
+                self.inner.migrations()
+            }
+
+            async fn has_migrations_table(&self, ctx: &DbContext) -> Result<bool> {
+                self.inner.has_migrations_table(ctx).await
+            }
+
             async fn disconnect(&self) -> Result<()> {
                 self.inner.disconnect().await
             }
@@ -43,6 +51,10 @@ macro_rules! forward {
 
             async fn rollback_transaction(&self, id: &TransactionId) -> Result<()> {
                 self.inner.rollback_transaction(id).await
+            }
+
+            fn abandon_transaction(&self, id: &TransactionId) {
+                self.inner.abandon_transaction(id);
             }
 
             async fn create(&self, ctx: &DbContext, mut args: Create) -> Result<Document> {
@@ -88,13 +100,8 @@ forward! {
     delete_global_versions(DeleteGlobalVersions) -> ();
     update_jobs(UpdateJobs) -> Option<Vec<Document>>;
     execute(Execute) -> Vec<Document>;
+    execute_script(ExecuteScript) -> ();
     reset(Reset) -> ();
-    push_schema(PushSchema) -> ();
-    create_migration(CreateMigration) -> CreatedMigration;
-    migrate(Migrate) -> MigrationResult;
-    migrate_down(Migrate) -> MigrationResult;
-    migrate_fresh(Migrate) -> MigrationResult;
-    migrate_refresh(Migrate) -> MigrationResult;
-    migrate_reset(Migrate) -> MigrationResult;
-    migrate_status(Migrate) -> Vec<MigrationStatus>;
+    drop_database(DropDatabase) -> ();
+    push_schema(PushSchema) -> PushedSchema;
 }
