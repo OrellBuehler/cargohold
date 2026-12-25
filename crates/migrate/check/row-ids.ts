@@ -56,15 +56,38 @@ const toVersion3 = (random: Random, after: Json, idType: string) => {
     const table = before.tables[random.pick([...converted.keys()])]
     table.uniqueConstraints.own = { name: 'own', nullsNotDistinct: false, columns: ['_order'] }
   }
-  if (random.chance(0.1) && converted.size) {
-    const [key, target] = [random.pick(keys), random.pick([...converted.keys()])]
+  if (random.chance(0.3) && converted.size) {
+    const children = keys.filter((key) => !converted.has(key) && before.tables[key].columns._parent_id)
+    const isChained = children.length > 0 && random.chance(0.3)
+    const target = random.pick(isChained ? children : [...converted.keys()])
+    const isElsewhere = random.chance(0.3)
+    const key = isElsewhere ? 'other.references' : random.pick(keys)
+    const columnTo = isChained || random.chance(0.1) ? '_parent_id' : 'id'
+    if (isElsewhere) {
+      const id = { name: 'id', type: 'integer', primaryKey: true, notNull: true }
+      for (const snapshot of [before, after]) {
+        snapshot.schemas.other = 'other'
+        snapshot.tables[key] = {
+          name: 'references',
+          schema: 'other',
+          columns: { id: { ...id } },
+          indexes: {},
+          foreignKeys: {},
+          compositePrimaryKeys: {},
+          uniqueConstraints: {},
+          policies: {},
+          checkConstraints: {},
+          isRLSEnabled: false,
+        }
+      }
+    }
     before.tables[key].columns.extra = { name: 'extra', type: 'varchar', primaryKey: false, notNull: false }
     before.tables[key].foreignKeys.extra_fk = {
       name: 'extra_fk',
       tableFrom: before.tables[key].name,
       tableTo: before.tables[target].name,
       columnsFrom: ['extra'],
-      columnsTo: ['id'],
+      columnsTo: [columnTo],
       onDelete: 'cascade',
       onUpdate: 'no action',
     }

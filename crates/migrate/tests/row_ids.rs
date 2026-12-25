@@ -117,7 +117,8 @@ async fn updates_a_version_3_database_with_drizzle_kit() {
     let Ok(file) = env::var("DRIZZLE_KIT_CASES") else {
         return;
     };
-    let case: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+    let cases = fs::read_to_string(file).unwrap();
+    let case: Value = serde_json::from_str(cases.lines().next().unwrap()).unwrap();
     let Some(setup) = case["setup"].as_str() else {
         return;
     };
@@ -127,10 +128,13 @@ async fn updates_a_version_3_database_with_drizzle_kit() {
         .unwrap();
     let db: Arc<dyn Database> = db.connect(Arc::new(config)).await.unwrap();
     let ctx = DbContext::default();
-    let run = async |sql: &str| db.execute_script(&ctx, ExecuteScript::new(sql)).await.unwrap();
-    let rows = async |sql: String| -> Vec<Document> {
-        db.execute(&ctx, Execute::new(sql)).await.unwrap()
+    let run = async |sql: &str| {
+        db.execute_script(&ctx, ExecuteScript::new(sql))
+            .await
+            .unwrap()
     };
+    let rows =
+        async |sql: String| -> Vec<Document> { db.execute(&ctx, Execute::new(sql)).await.unwrap() };
     let snapshot = |name: &str| Snapshot::from_json(&case[name].to_string()).unwrap();
     run(setup).await;
     run(ROWS).await;
@@ -151,8 +155,15 @@ async fn updates_a_version_3_database_with_drizzle_kit() {
     assert_eq!(plan("snapshot").await, Vec::<String>::new());
     run("drop table reserved_field_names_rels cascade").await;
     let mut converted = snapshot("snapshot");
-    converted.tables.shift_remove("public.reserved_field_names_rels");
-    let rest = changes(&converted, &snapshot("after"), Mode::Migration, Some(&AllNew));
+    converted
+        .tables
+        .shift_remove("public.reserved_field_names_rels");
+    let rest = changes(
+        &converted,
+        &snapshot("after"),
+        Mode::Migration,
+        Some(&AllNew),
+    );
     let rest = sql(&rest.unwrap());
     run(&rest.join("\n")).await;
     println!("{} statements after the row IDs", rest.len());

@@ -2,10 +2,10 @@ use std::{fs, path::Path, sync::Arc};
 
 use cargohold::{
     Block, Cms, Collection, CollectionVersions, Config, Document, Drafts, Global, GlobalVersions,
-    ImageSize, Localization, Postgres, Req, Result, Start, Upload, array, blocks,
+    ImageSize, Localization, Postgres, Req, Result, Start, Upload, Value, array, blocks,
     db::{
-        Create, CreateMigration, DbContext, FindGlobal, FindOne, Migrate, Migration,
-        PredefinedMigration, UpdateGlobal,
+        Create, CreateMigration, CreatedMigration, DbContext, FindGlobal, FindOne, Migrate,
+        Migration, PredefinedMigration, UpdateGlobal,
     },
     document, field, json, migrate, migrate_down, postgres, relationship, sanitize, start_with,
     text,
@@ -40,7 +40,11 @@ async fn set_up(
     cms
 }
 
-async fn create(directory: &Path, config: impl Fn(Postgres) -> Config, file: &str) -> String {
+async fn try_create(
+    directory: &Path,
+    config: impl Fn(Postgres) -> Config,
+    file: &str,
+) -> Result<CreatedMigration> {
     let (config, db) = sanitize(config(postgres("").migration_dir(directory)))
         .await
         .unwrap();
@@ -48,7 +52,11 @@ async fn create(directory: &Path, config: impl Fn(Postgres) -> Config, file: &st
         file: (!file.is_empty()).then(|| file.into()),
         ..CreateMigration::default()
     };
-    let created = db.create_migration(Arc::new(config), args).await.unwrap();
+    db.create_migration(Arc::new(config), args).await
+}
+
+async fn create(directory: &Path, config: impl Fn(Postgres) -> Config, file: &str) -> String {
+    let created = try_create(directory, config, file).await.unwrap();
     fs::read_to_string(created.path.unwrap()).unwrap()
 }
 
@@ -206,9 +214,30 @@ async fn row_ids_keep_every_row() {
     let error = error.await.unwrap_err().to_string();
     assert!(error.contains("--file row-ids"), "{error}");
 
+    let empty = cms::directory("row-ids-empty");
+    let error = try_create(&empty, pages, "row-ids").await.unwrap_err();
+    assert!(
+        error.to_string().contains("requires the snapshot"),
+        "{error}"
+    );
+    fs::remove_dir_all(empty).unwrap();
     let source = create(&directory, pages, "@payloadcms/db-postgres/row-ids").await;
     let [plan] = raw_strings(&source).try_into().unwrap();
     has_no_changes(&directory, pages).await;
+
+    let old_ids = rows(&cms, "select id, label from pages_items order by id").await;
+    let mut broken: Value = serde_json::from_str(&plan).unwrap();
+    let indexes = broken["indexStatements"].as_array_mut().unwrap();
+    indexes.push(json!("create unique index broken on pages_items ((1));"));
+    let plan_of_broken = broken.to_string();
+    let broken = PredefinedMigration::RowIds {
+        plan: plan_of_broken,
+    };
+    let error = cms.db.predefined_migration(&ctx, broken).await.unwrap_err();
+    assert!(error.to_string().contains("could not create unique index"));
+    let still = rows(&cms, "select id, label from pages_items order by id").await;
+    assert_eq!(still, old_ids);
+
     let migrations = calls(PredefinedMigration::RowIds { plan: plan.clone() }, None);
     let config = || pages(postgres(&url).migrations(migrations.clone()));
 
@@ -242,6 +271,11 @@ async fn row_ids_keep_every_row() {
     let again = Create::new("pages", page());
     let doc = cms.db.create(&ctx, again).await.unwrap();
     assert_is_page(&doc);
+    let converted = "select * from pages_items order by id";
+    let before = rows(&cms, converted).await;
+    let result = migrate_down(&cms).await.unwrap();
+    assert_eq!(result.rolled_back, ["predefined"]);
+    assert_eq!(rows(&cms, converted).await, before);
     cms.db
         .predefined_migration(&ctx, PredefinedMigration::RowIds { plan })
         .await
