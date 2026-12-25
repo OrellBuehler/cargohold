@@ -9,26 +9,25 @@ pub fn slug_field() -> Collection {
         .field(
             slug("customSlugify")
                 .slugify(custom_slugify_slugify)
-                .use_as_slug("title")
-                .required(),
+                .use_as_slug("title"),
         )
         .field(
             slug("localizedSlug")
+                .optional()
                 .use_as_slug("localizedTitle")
-                .localized()
-                .optional(),
+                .localized(),
         )
         .field(
             slug("localizedSharedSlug")
+                .optional()
                 .use_as_slug("title")
-                .localized()
-                .optional(),
+                .localized(),
         )
         .field(
             slug("readOnlySlug")
+                .optional()
                 .use_as_slug("title")
-                .admin(FieldAdmin::new().read_only(true))
-                .optional(),
+                .admin(FieldAdmin::new().read_only(true)),
         )
         .field(slug("sourcelessSlug").optional())
         .field(text("test").admin(FieldAdmin::new().read_only(true)))

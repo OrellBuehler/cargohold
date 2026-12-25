@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use cargohold_contracts::{
     AfterErrorArgs, Api, Authenticate, Body, Cms, Document, Endpoint, Error, Locale, Origins, Req,
-    RequestBody, RequestOptions, Response, Result, SanitizedCollection, Toggle, Value, json,
-    json_response,
+    RequestBody, RequestOptions, Response, Result, SanitizedCollection, SanitizedConfig, Toggle,
+    Value, json, json_response,
 };
 use http::{
     HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri,
@@ -48,7 +48,11 @@ fn new_request(cms: &Cms, head: Parts, body: Body) -> Req {
     let query = parse_query(head.uri.query().unwrap_or_default());
     let language = request_language(&cms.config, &head.headers);
     let req = cms.request(RequestOptions::default()).with(|parts| {
-        parts.api = Api::Rest;
+        parts.api = if is_graphql(&cms.config, head.uri.path()) {
+            Api::GraphQL
+        } else {
+            Api::Rest
+        };
         parts.method = head.method;
         parts.uri = absolute(head.uri, &head.headers);
         parts.headers = Arc::new(head.headers);
@@ -56,6 +60,16 @@ fn new_request(cms: &Cms, head: Parts, body: Body) -> Req {
         parts.i18n = cms.config.i18n.language(&language);
     });
     with_query(&req, query)
+}
+
+fn is_graphql(config: &SanitizedConfig, path: &str) -> bool {
+    let base = without_trailing_slash(&config.base_path);
+    let api = without_trailing_slash(&config.routes.api);
+    !config.graphql.disable
+        && without_trailing_slash(path)
+            .strip_prefix(base)
+            .and_then(|path| path.strip_prefix(api))
+            == Some(config.routes.graphql.as_str())
 }
 
 fn with_query(req: &Req, query: Document) -> Req {
@@ -315,6 +329,7 @@ async fn error_response(
         let args = AfterErrorArgs {
             error: error.clone(),
             result: Some(body.clone()),
+            graphql_result: None,
             collection: collection.clone(),
             req: req.clone(),
         };

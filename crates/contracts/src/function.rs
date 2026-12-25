@@ -1,4 +1,6 @@
 use std::{
+    any::Any,
+    cell::RefCell,
     fmt,
     future::{Future, ready},
     pin::Pin,
@@ -50,9 +52,12 @@ macro_rules! function_traits {
                 }
             }
 
-            impl<A, R> Serialize for $name<A, R> {
+            impl<A: 'static, R: 'static> Serialize for $name<A, R> {
                 fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                    serializer.collect_map([("$function", true)])
+                    match collect(self) {
+                        Some(index) => serializer.collect_map([("$function", index)]),
+                        None => serializer.collect_map([("$function", true)]),
+                    }
                 }
             }
         )+
@@ -60,6 +65,57 @@ macro_rules! function_traits {
 }
 
 function_traits!(Function, SyncFunction);
+
+thread_local! {
+    static COLLECTED: RefCell<Option<Vec<Box<dyn Any>>>> = const { RefCell::new(None) };
+}
+
+fn collect<F: Any + Clone>(function: &F) -> Option<usize> {
+    COLLECTED.with_borrow_mut(|functions| {
+        let functions = functions.as_mut()?;
+        functions.push(Box::new(function.clone()));
+        Some(functions.len() - 1)
+    })
+}
+
+pub fn functions_in(value: &impl Serialize) -> Result<Vec<(String, Box<dyn Any>)>> {
+    COLLECTED.set(Some(Vec::new()));
+    let json = serde_json::to_value(value);
+    let mut functions: Vec<_> = COLLECTED.take().into_iter().flatten().map(Some).collect();
+    let mut found = Vec::new();
+    find(&json?, "", &mut |path, index| {
+        if let Some(function) = functions.get_mut(index).and_then(Option::take) {
+            found.push((path.to_string(), function));
+        }
+    });
+    Ok(found)
+}
+
+fn find(json: &Value, path: &str, visit: &mut impl FnMut(&str, usize)) {
+    let inside = |key: &str| match path {
+        "" => key.to_string(),
+        path => format!("{path}.{key}"),
+    };
+    match json {
+        Value::Array(items) => {
+            for (at, item) in items.iter().enumerate() {
+                match item.get("slug").and_then(Value::as_str) {
+                    Some(slug) => find(item, &inside(slug), visit),
+                    None => find(item, &inside(&at.to_string()), visit),
+                }
+            }
+        }
+        Value::Object(object) => match object.get("$function").and_then(Value::as_u64) {
+            Some(index) => visit(path, index as usize),
+            None => {
+                for (key, item) in object {
+                    find(item, &inside(key), visit);
+                }
+            }
+        },
+        _ => {}
+    }
+}
 
 pub trait IntoFunction<A, R, M> {
     fn into_function(self) -> Function<A, R>;
@@ -227,7 +283,7 @@ pub(crate) fn run<T>(future: impl Future<Output = T>) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{field, run};
+    use crate::{AccessArgs, Collection, Config, Memory, field, json, run, text};
 
     fn direct(user: Option<String>) -> Access {
         match user {
@@ -264,5 +320,25 @@ mod tests {
             run(Function::<_, Access>::new(direct).call(None)).unwrap(),
             Access::Where(field("_status").equals("published"))
         );
+    }
+
+    #[test]
+    fn functions_are_found_by_their_place() {
+        let posts = Collection::new("posts")
+            .read_access(|args: AccessArgs| args.req.user.is_some())
+            .field(text("title").before_change(|_| Value::from("changed")));
+        let config = Config::new("secret", Memory).collection(posts);
+        let functions = functions_in(&config).unwrap();
+        let paths: Vec<&str> = functions.iter().map(|(path, _)| path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "collections.posts.access.read",
+                "collections.posts.fields.0.hooks.beforeChange.0"
+            ]
+        );
+        assert!(functions[0].1.is::<Function<AccessArgs, Access>>());
+        let marker = json!({ "$function": true });
+        assert_eq!(json!(config)["collections"][0]["access"]["read"], marker);
     }
 }
