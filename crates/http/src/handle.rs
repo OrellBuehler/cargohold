@@ -188,7 +188,7 @@ async fn respond(req: &Req, collection: &mut Option<Arc<SanitizedCollection>>) -
     }
 
     let path = if path.is_empty() { "/" } else { path };
-    let has_duplicate = current.is_none_or(|collection| !collection.disable_duplicate);
+    let has_duplicate = current.is_none_or(|collection| collection.disable_duplicate != Some(true));
     let custom = own.map_or(Some(&config.endpoints), Toggle::get);
     let custom = custom.into_iter().flatten();
     let builtin = builtin
