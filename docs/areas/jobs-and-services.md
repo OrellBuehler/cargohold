@@ -25,7 +25,7 @@ Runs background jobs and schedules, sends email and keeps key-value data.
 
 ### Where other areas hook in
 
-- **Command line and panel:** the Local API has `queue`, `run`, `cancel` and `handle_schedules`. To run crons, call `auto_run(&cms, crons, tick)`. `on_schedule(pattern, run)` repeats anything else. `count_runnable_or_active_jobs` counts as Payload's function of the same name.
+- **Command line and panel:** the Local API has `queue`, `run`, `cancel` and `handle_schedules`. The server starts the crons of `jobs.auto_run`, commands don't. To run other crons, call `auto_run(&cms, crons, tick)`. `on_schedule(pattern, run)` repeats anything else. `count_runnable_or_active_jobs` counts as Payload's function of the same name.
 - **Plugins:** `cms.send_email(message)` sends with the adapter of the config. A new adapter implements `EmailAdapter` or `KvAdapter`.
 - **Tests:** `JobQueue::with_clock` gives the queue another clock. The test apps for email log their messages and never send one.
 

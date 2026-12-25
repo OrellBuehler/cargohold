@@ -21,6 +21,7 @@ query-presets/int.spec.ts > Query Presets > user-defined access control > should
 query-presets/int.spec.ts > Query Presets > user-defined access control > should respect access when set to "specificRoles"
 query-presets/int.spec.ts > Query Presets > user-defined access control > should respect boolean access control results
 query-presets/int.spec.ts > Query Presets > user-defined access control > should respect top-level access control overrides
+queues/cli.int.spec.ts > Queues - CLI > can run migrate CLI without jobs attempting to run
 queues/cli.int.spec.ts > Queues - CLI > ensure consecutive getPayload call with cron: true will autorun jobs
 queues/int.spec.ts > Queues - Payload > access control > should deny raw job creation when access control is enabled
 queues/int.spec.ts > Queues - Payload > access control > should deny raw job deletion when access control is enabled
