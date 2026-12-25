@@ -2,8 +2,10 @@ use std::collections::HashSet;
 
 use cargohold_contracts::{Error, Result};
 
-const MAX_LENGTH: usize = 63;
-const MAX_GENERATED_LENGTH: usize = 60;
+use crate::Dialect;
+
+pub const MAX_LENGTH: usize = 63;
+const MAX_GENERATED_LENGTH: usize = MAX_LENGTH - 3;
 
 fn is_separator(character: char) -> bool {
     !character.is_ascii_alphanumeric()
@@ -50,48 +52,58 @@ fn split_camel_case(characters: &[char]) -> String {
     output
 }
 
-pub(crate) fn table_name(name: String) -> Result<String> {
-    if name.len() > MAX_LENGTH {
+fn cut(name: &str, length: usize) -> String {
+    name.chars().take(length).collect()
+}
+
+pub fn exceeds_limit(dialect: Dialect, name: &str) -> bool {
+    dialect == Dialect::Postgres && name.chars().count() > MAX_LENGTH
+}
+
+pub fn checked(name: String) -> Result<String> {
+    if name.chars().count() > MAX_LENGTH {
         return Err(Error::internal(format!(
-            "Exceeded max identifier length for table or enum name of {MAX_LENGTH} characters. Invalid name: {name}"
+            "Exceeded max identifier length for table or enum name of {MAX_LENGTH} characters. Invalid name: {name}.\nTip: You can use the dbName property to reduce the table name length.\n      "
         )));
     }
     Ok(name)
 }
 
-#[derive(Debug, Default)]
-pub struct Names {
-    indexes: HashSet<String>,
-    foreign_keys: HashSet<String>,
+pub fn fit(dialect: Dialect, name: &str, suffix: &str) -> String {
+    let full = format!("{name}{suffix}");
+    if !exceeds_limit(dialect, &full) {
+        return full;
+    }
+    let hash = full.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
+        (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
+    });
+    let tail = format!("_{hash:08x}{suffix}");
+    cut(name, MAX_LENGTH - tail.len()) + &tail
 }
 
-impl Names {
-    pub fn index(&mut self, name: &str) -> String {
-        unique(&mut self.indexes, name, "_idx")
-    }
-
-    pub fn foreign_key(&mut self, name: &str) -> String {
-        unique(&mut self.foreign_keys, name, "_fk")
-    }
+pub fn with_suffix(name: &str, suffix: &str) -> String {
+    cut(name, MAX_LENGTH - suffix.len()) + suffix
 }
 
-fn unique(taken: &mut HashSet<String>, name: &str, suffix: &str) -> String {
+pub fn numbered(name: &str, suffix: &str, is_taken: impl Fn(&str) -> bool) -> String {
     let mut number = 0;
     loop {
         let suffix = match number {
             0 => suffix.into(),
             number => format!("_{number}{suffix}"),
         };
-        let kept: String = name
-            .chars()
-            .take(MAX_GENERATED_LENGTH - suffix.len())
-            .collect();
-        let candidate = kept + &suffix;
-        if taken.insert(candidate.clone()) {
+        let candidate = cut(name, MAX_GENERATED_LENGTH - suffix.len()) + &suffix;
+        if !is_taken(&candidate) {
             return candidate;
         }
         number += 1;
     }
+}
+
+pub fn unique(taken: &mut HashSet<String>, name: &str, suffix: &str) -> String {
+    let name = numbered(name, suffix, |candidate| taken.contains(candidate));
+    taken.insert(name.clone());
+    name
 }
 
 #[cfg(test)]
@@ -120,10 +132,11 @@ mod tests {
 
     #[test]
     fn long_and_repeated_names_get_shorter_and_numbered() {
-        let mut names = Names::default();
+        let mut names = HashSet::new();
         let long = "a".repeat(80);
-        assert_eq!(names.index(&long), format!("{}_idx", "a".repeat(56)));
-        assert_eq!(names.index(&long), format!("{}_1_idx", "a".repeat(54)));
-        assert_eq!(names.foreign_key("posts_parent"), "posts_parent_fk");
+        let mut index = |name: &str| unique(&mut names, name, "_idx");
+        assert_eq!(index(&long), format!("{}_idx", "a".repeat(56)));
+        assert_eq!(index(&long), format!("{}_1_idx", "a".repeat(54)));
+        assert_eq!(index("posts_title"), "posts_title_idx");
     }
 }
