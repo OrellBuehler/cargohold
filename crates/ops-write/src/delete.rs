@@ -1,25 +1,49 @@
 use cargohold_contracts::{
-    Access, AccessArgs, AfterDeleteArgs, AfterReadFields, BeforeDeleteArgs, BulkError, BulkResult,
-    Delete, Document, DocumentExt, EntityConfig, Error, HookOperation, Id, OperationArgs,
-    ReadHookArgs, Req, Result, Value, db, execute_access, field,
+    AccessArgs, AfterDeleteArgs, BeforeDeleteArgs, BulkError, BulkResult, Delete, DeleteById,
+    Document, DocumentExt, Error, HookOperation, Id, OperationArgs, Req, Result, Value, Where, db,
+    execute_access, field,
 };
 use cargohold_hooks::{after_operation, before_operation, run_hooks};
 use cargohold_query::check_access;
 use http::StatusCode;
 
-use crate::{Collection, db_context, reject_missing};
+use crate::{
+    Collection,
+    cleanup::{delete_preferences, delete_versions},
+    db_context, in_transaction,
+    locks::{delete_locks, locked_ids},
+    read::{ReadOptions, after_read, without_trash},
+    reject_missing,
+};
 
-pub(crate) fn reject_disabled(collection: &Collection, override_access: bool) -> Result<()> {
-    if collection.disable_bulk_delete && !override_access {
-        return Err(Error::api(
-            format!("Collection {} has disabled bulk delete", collection.slug),
-            StatusCode::FORBIDDEN,
-        ));
-    }
-    Ok(())
+fn locked_error(id: &Id) -> Error {
+    Error::locked(format!(
+        "Document with ID {id} is currently locked and cannot be deleted."
+    ))
 }
 
-pub(crate) async fn delete(req: Req, collection: Collection, args: Delete) -> Result<BulkResult> {
+async fn delete_filter(
+    req: &Req,
+    collection: &Collection,
+    id: Option<&Id>,
+    override_access: bool,
+) -> Result<Option<Where>> {
+    if override_access {
+        return Ok(None);
+    }
+    let args = AccessArgs {
+        id: id.cloned(),
+        ..AccessArgs::new(req, &collection.slug)
+    };
+    let access = execute_access(collection.access.delete.as_ref(), args, false).await?;
+    Ok(access.filter())
+}
+
+pub(crate) async fn delete_by_id(
+    req: Req,
+    collection: Collection,
+    args: DeleteById,
+) -> Result<Document> {
     let override_access = args.override_access;
     let args = before_operation(
         &req,
@@ -34,59 +58,264 @@ pub(crate) async fn delete(req: Req, collection: Collection, args: Delete) -> Re
         &[
             (args.populate.is_some(), "populate"),
             (args.select.is_some(), "select"),
-            (args.trash || collection.trash, "trash"),
         ],
     )?;
     let operation_args = OperationArgs::from(args.clone());
-    let Some(mut filter) = args.filter.clone() else {
-        return Err(Error::api(
-            "Missing 'where' query of documents to delete.",
-            StatusCode::BAD_REQUEST,
-        ));
-    };
-    if !override_access {
-        let access_args = AccessArgs::new(&req, &collection.slug);
-        let access = execute_access(collection.access.delete.as_ref(), access_args, false).await?;
-        check_access(&collection.flattened_fields, &filter, None)?;
-        if let Access::Where(access) = access {
-            filter = filter.and(access);
-        }
-    }
+    let id = args.id;
 
-    let ctx = db_context(&req);
-    let found = db::Find {
-        filter,
-        ..db::Find::new(collection.slug.as_str()).pagination(false)
+    let access = delete_filter(&req, &collection, Some(&id), override_access).await?;
+    let missing = match access {
+        Some(_) => Error::forbidden(&req.i18n),
+        None => Error::not_found(&req.i18n),
     };
-    let mut result = BulkResult::default();
-    let mut deletable = Vec::new();
-    for doc in req.cms.db.find(&ctx, found).await?.docs {
-        let Some(id) = doc.id() else { continue };
-        match run_before_delete(&req, &collection, &id, &args).await {
-            Ok(()) => deletable.push((id, doc)),
-            Err(error) => result.errors.push(bulk_error(&req, id, &error)),
-        }
+    let filter = field("id")
+        .equals(id.clone())
+        .and(access.unwrap_or_default());
+    let found = db::FindOne {
+        locale: locale(&req),
+        filter: without_trash(&collection, args.trash, filter),
+        ..db::FindOne::new(collection.slug.as_str())
+    };
+    let ctx = db_context(&req);
+    let Some(id) = req
+        .cms
+        .db
+        .find_one(&ctx, found)
+        .await?
+        .and_then(|doc| doc.id())
+    else {
+        return Err(missing);
+    };
+
+    let ids = std::slice::from_ref(&id);
+    run_before_delete(&req, &collection, &id, override_access, args.override_lock).await?;
+    if !locked_ids(&req, &collection, ids, args.override_lock)
+        .await?
+        .is_empty()
+    {
+        return Err(locked_error(&id));
     }
-    if !deletable.is_empty() {
-        let ids: Vec<Value> = deletable.iter().map(|(id, _)| id.clone().into()).collect();
-        let args = db::DeleteMany::new(collection.slug.as_str()).filter(field("id").is_in(ids));
-        req.cms.db.delete_many(&ctx, args).await?;
-    }
-    for (id, doc) in deletable {
-        match run_after_delete(&req, &collection, &id, doc, &args).await {
-            Ok(doc) => result.docs.push(doc),
-            Err(error) => result.errors.push(bulk_error(&req, id, &error)),
-        }
-    }
+    delete_locks(&req, &collection, ids).await?;
+    delete_versions(&req, &collection, ids).await?;
+    let deleted =
+        db::DeleteOne::new(collection.slug.as_str()).filter(field("id").equals(id.clone()));
+    let Some(doc) = req.cms.db.delete_one(&ctx, deleted).await? else {
+        return Err(missing);
+    };
+    delete_preferences(&req, &collection, ids).await?;
+
+    let options = ReadOptions {
+        depth: args.depth,
+        override_access,
+        show_hidden_fields: args.show_hidden_fields,
+    };
+    let doc = run_after_delete(&req, &collection, &id, doc, &options).await?;
     after_operation(
         &req,
         &collection,
         HookOperation::Delete,
         override_access,
         &operation_args,
-        result,
+        doc,
     )
     .await
+}
+
+struct Deleted {
+    args: OperationArgs,
+    result: BulkResult,
+    batch_error: Option<Error>,
+}
+
+pub(crate) async fn delete(req: Req, collection: Collection, args: Delete) -> Result<BulkResult> {
+    let override_access = args.override_access;
+    if collection.disable_bulk_delete && !override_access {
+        return Err(Error::api(
+            format!("Collection {} has disabled bulk delete", collection.slug),
+            StatusCode::FORBIDDEN,
+        ));
+    }
+    let finish = async |req: &Req, args: &OperationArgs, result: BulkResult| {
+        after_operation(
+            req,
+            &collection,
+            HookOperation::Delete,
+            override_access,
+            args,
+            result,
+        )
+        .await
+    };
+    let no_transaction =
+        args.disable_transaction || req.cms.db.bulk_operations_single_transaction();
+    let mut failed = None;
+    let result = in_transaction(req.clone(), no_transaction, async |req| {
+        let deleted = delete_documents(&req, &collection, args).await?;
+        match deleted.batch_error {
+            None => finish(&req, &deleted.args, deleted.result).await,
+            Some(error) => {
+                failed = Some((deleted.args, deleted.result));
+                Err(error)
+            }
+        }
+    })
+    .await;
+    match failed {
+        Some((args, result)) => finish(&req, &args, result).await,
+        None => result,
+    }
+}
+
+async fn delete_documents(req: &Req, collection: &Collection, args: Delete) -> Result<Deleted> {
+    let override_access = args.override_access;
+    let args = before_operation(
+        req,
+        collection,
+        HookOperation::Delete,
+        override_access,
+        args,
+    )
+    .await?;
+    reject_missing(
+        collection,
+        &[
+            (args.populate.is_some(), "populate"),
+            (args.select.is_some(), "select"),
+        ],
+    )?;
+    let operation_args = OperationArgs::from(args.clone());
+    let Some(filter) = args.filter.clone() else {
+        return Err(Error::api(
+            "Missing 'where' query of documents to delete.",
+            StatusCode::BAD_REQUEST,
+        ));
+    };
+    let access = delete_filter(req, collection, None, override_access).await?;
+    if !override_access {
+        check_access(&collection.flattened_fields, &filter, None)?;
+    }
+    let filter = filter.and(access.unwrap_or_default());
+    let found = db::Find {
+        locale: locale(req),
+        filter: without_trash(collection, args.trash, filter),
+        ..db::Find::new(collection.slug.as_str()).pagination(false)
+    };
+    let docs: Vec<_> = req
+        .cms
+        .db
+        .find(&db_context(req), found)
+        .await?
+        .docs
+        .into_iter()
+        .filter_map(|doc| Some((doc.id()?, doc)))
+        .collect();
+
+    let ids: Vec<_> = docs.iter().map(|(id, _)| id.clone()).collect();
+    let mut result = BulkResult::default();
+    let mut batch_error = None;
+    if req.cms.db.bulk_operations_single_transaction() {
+        for doc in docs {
+            let id = doc.0.clone();
+            let deleted = req
+                .transaction(async |req| {
+                    let mut one = BulkResult::default();
+                    match delete_batch(&req, collection, vec![doc], &args, &mut one).await? {
+                        Some(error) => Err(error),
+                        None => Ok(one),
+                    }
+                })
+                .await;
+            match deleted {
+                Ok(one) => {
+                    result.docs.extend(one.docs);
+                    result.errors.extend(one.errors);
+                }
+                Err(error) => result.errors.push(bulk_error(req, id, &error)),
+            }
+        }
+    } else {
+        batch_error = delete_batch(req, collection, docs, &args, &mut result).await?;
+    }
+    if batch_error.is_none() && !ids.is_empty() {
+        delete_preferences(req, collection, &ids).await?;
+    }
+    Ok(Deleted {
+        args: operation_args,
+        result,
+        batch_error,
+    })
+}
+
+async fn delete_batch(
+    req: &Req,
+    collection: &Collection,
+    docs: Vec<(Id, Document)>,
+    args: &Delete,
+    result: &mut BulkResult,
+) -> Result<Option<Error>> {
+    let ids: Vec<_> = docs.iter().map(|(id, _)| id.clone()).collect();
+    let locked = locked_ids(req, collection, &ids, args.override_lock).await?;
+    let (locked, unlocked): (Vec<_>, Vec<_>) = docs
+        .into_iter()
+        .partition(|(id, _)| locked.contains(&id.to_string()));
+    for (id, _) in locked {
+        let error = locked_error(&id);
+        result.errors.push(bulk_error(req, id, &error));
+    }
+    let ids: Vec<_> = unlocked.iter().map(|(id, _)| id.clone()).collect();
+    delete_locks(req, collection, &ids).await?;
+
+    let mut deletable = Vec::new();
+    for (id, doc) in unlocked {
+        let hooks = run_before_delete(
+            req,
+            collection,
+            &id,
+            args.override_access,
+            args.override_lock,
+        );
+        match hooks.await {
+            Ok(()) => deletable.push((id, doc)),
+            Err(error) => result.errors.push(bulk_error(req, id, &error)),
+        }
+    }
+    if deletable.is_empty() {
+        return Ok(None);
+    }
+
+    let ids: Vec<_> = deletable.iter().map(|(id, _)| id.clone()).collect();
+    delete_versions(req, collection, &ids).await?;
+    let values: Vec<Value> = ids.iter().cloned().map(Value::from).collect();
+    let deleted = db::DeleteMany::new(collection.slug.as_str()).filter(field("id").is_in(values));
+    if let Err(error) = req.cms.db.delete_many(&db_context(req), deleted).await {
+        let message = format!(
+            "Bulk delete failed for this batch of {} documents: {}",
+            ids.len(),
+            error.message
+        );
+        result.errors.extend(ids.into_iter().map(|id| BulkError {
+            message: message.clone(),
+            ..bulk_error(req, id, &error)
+        }));
+        return Ok(Some(error));
+    }
+
+    let options = ReadOptions {
+        depth: args.depth,
+        override_access: args.override_access,
+        show_hidden_fields: args.show_hidden_fields,
+    };
+    for (id, doc) in deletable {
+        match run_after_delete(req, collection, &id, doc, &options).await {
+            Ok(doc) => result.docs.push(doc),
+            Err(error) => result.errors.push(bulk_error(req, id, &error)),
+        }
+    }
+    Ok(None)
+}
+
+fn locale(req: &Req) -> Option<String> {
+    req.locale.as_ref().map(|locale| locale.as_str().into())
 }
 
 fn bulk_error(req: &Req, id: Id, error: &Error) -> BulkError {
@@ -101,14 +330,15 @@ async fn run_before_delete(
     req: &Req,
     collection: &Collection,
     id: &Id,
-    args: &Delete,
+    override_access: bool,
+    override_lock: bool,
 ) -> Result<()> {
     for hook in &collection.hooks.before_delete {
         hook.call(BeforeDeleteArgs {
             id: id.clone(),
             collection: collection.clone(),
-            override_access: args.override_access,
-            override_lock: args.override_lock,
+            override_access,
+            override_lock,
             req: req.clone(),
         })
         .await?;
@@ -121,34 +351,9 @@ async fn run_after_delete(
     collection: &Collection,
     id: &Id,
     doc: Document,
-    args: &Delete,
+    options: &ReadOptions,
 ) -> Result<Document> {
-    let entity = EntityConfig::Collection(collection.clone());
-    let doc = req
-        .cms
-        .operations
-        .fields
-        .after_read(
-            req.clone(),
-            AfterReadFields {
-                depth: args.depth.unwrap_or(req.cms.config.default_depth),
-                fallback_locale: req.fallback_locale.clone(),
-                locale: req.locale.clone(),
-                override_access: args.override_access,
-                show_hidden_fields: args.show_hidden_fields,
-                ..AfterReadFields::new(entity, doc)
-            },
-        )
-        .await?;
-    let doc = run_hooks(&collection.hooks.after_read, doc, |doc| ReadHookArgs {
-        doc,
-        query: None,
-        find_many: false,
-        collection: collection.clone(),
-        override_access: args.override_access,
-        req: req.clone(),
-    })
-    .await?;
+    let doc = after_read(req, collection, doc, options).await?;
     run_hooks(&collection.hooks.after_delete, doc, |doc| AfterDeleteArgs {
         id: id.clone(),
         doc,

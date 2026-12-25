@@ -200,11 +200,13 @@ name = "cargohold-ops-write"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "cargohold",
  "cargohold-auth",
  "cargohold-contracts",
  "cargohold-hooks",
  "cargohold-query",
  "http",
+ "tokio",
 ]
 
 [[package]]
