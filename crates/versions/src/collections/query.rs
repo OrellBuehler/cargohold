@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cargohold_auth::read_collection_versions;
+use cargohold_auth::read_collection_version;
 use cargohold_contracts::{
     Access, AccessArgs, AfterReadFields, Document, EntityConfig, Error, FlattenedField,
     HookOperation, Id, Populate, ReadHookArgs, Req, Result, Select, Value, Where,
@@ -31,7 +31,16 @@ impl<'a> Versioned<'a> {
         }
     }
 
-    pub async fn access(&self, id: Option<Id>, disable_errors: bool) -> Result<Access> {
+    pub async fn access(&self, disable_errors: bool) -> Result<Access> {
+        self.access_to(None, None, disable_errors).await
+    }
+
+    pub async fn access_to(
+        &self,
+        id: Option<Id>,
+        parent: Option<Id>,
+        disable_errors: bool,
+    ) -> Result<Access> {
         if self.override_access {
             return Ok(Access::Allow);
         }
@@ -39,7 +48,7 @@ impl<'a> Versioned<'a> {
             id,
             ..AccessArgs::new(self.req, &self.collection.slug)
         };
-        let access = read_collection_versions(self.collection, args).await?;
+        let access = read_collection_version(self.collection, args, parent).await?;
         if access.is_denied() && !disable_errors {
             return Err(Error::forbidden(&self.req.i18n));
         }
