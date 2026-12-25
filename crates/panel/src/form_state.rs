@@ -1,3 +1,5 @@
+mod editor;
+
 use std::sync::Arc;
 
 use cargohold_contracts::{
@@ -459,7 +461,30 @@ impl<'a> Walk<'a> {
         if let Some(state) = output.state.get_mut(&paths.path)
             && !is_hidden_or_disabled(field)
         {
-            self.render(field, &paths, level, permissions, state);
+            let nodes = match &field.kind {
+                FieldKind::RichText(kind)
+                    if self.needs_render(&state.last_rendered_path, &paths.path) =>
+                {
+                    let value = name.and_then(|name| siblings.get(name));
+                    let read_only =
+                        self.is_read_only(permissions) || field.admin.read_only == Some(true);
+                    match &kind.editor {
+                        Some(editor) => {
+                            self.editor_state(
+                                editor,
+                                name.unwrap_or_default(),
+                                &paths.schema,
+                                value,
+                                read_only,
+                            )
+                            .await?
+                        }
+                        None => Props::new(),
+                    }
+                }
+                _ => Props::new(),
+            };
+            self.render(field, &paths, level, permissions, nodes, state);
         }
         Ok(output)
     }
@@ -814,19 +839,34 @@ impl<'a> Walk<'a> {
         row
     }
 
+    fn needs_render(&self, last: &Option<String>, path: &str) -> bool {
+        self.build.render_all || last.as_deref().filter(|last| !last.is_empty()) != Some(path)
+    }
+
+    fn is_read_only(&self, permissions: Allowed<'_>) -> bool {
+        match permissions {
+            _ if self.build.read_only => true,
+            Allowed::All => false,
+            Allowed::No => true,
+            Allowed::Some(permissions) => !match self.build.operation {
+                FieldOperation::Create => permissions.create,
+                FieldOperation::Read => permissions.read,
+                FieldOperation::Update => permissions.update,
+                FieldOperation::Validate => permissions.validate,
+            },
+        }
+    }
+
     fn render(
         &self,
         field: &Field,
         paths: &Paths,
         level: &Level<'_>,
         permissions: Allowed<'_>,
+        nodes: Props,
         state: &mut FieldState,
     ) {
-        let render_all = self.build.render_all;
-        let needs_render = |last: &Option<String>, path: &str| {
-            render_all || last.as_deref().filter(|last| !last.is_empty()) != Some(path)
-        };
-        let is_needed = needs_render(&state.last_rendered_path, &paths.path);
+        let is_needed = self.needs_render(&state.last_rendered_path, &paths.path);
         let blocks = match &field.kind {
             FieldKind::Array(_) => None,
             FieldKind::Blocks(kind) => Some(&kind.blocks),
@@ -854,7 +894,7 @@ impl<'a> Walk<'a> {
         let i18n = &self.build.req.i18n;
         for (index, row) in state.rows.iter_mut().flatten().enumerate() {
             let path = format!("{}.{index}", paths.path);
-            if !needs_render(&row.last_rendered_path, &path) {
+            if !self.needs_render(&row.last_rendered_path, &path) {
                 continue;
             }
             row.last_rendered_path = Some(path);
@@ -903,14 +943,9 @@ impl<'a> Walk<'a> {
             && let Some(editor) = &kind.editor
         {
             let field = element(&editor.components().field, key("Field"));
-            let field = field.map(|field| {
-                [
-                    "clientFeatures",
-                    "featureClientSchemaMap",
-                    "initialLexicalFormState",
-                ]
-                .into_iter()
-                .fold(field, |field, name| field.prop(name, json!({})))
+            let field = field.map(|mut field| {
+                field.props.extend(self.editor_props(editor, &paths.schema));
+                field.prop("initialLexicalFormState", Node::object(nodes))
             });
             add("Field", watch(field.map_or_else(Node::default, Node::from)));
         }
@@ -964,17 +999,7 @@ impl<'a> Walk<'a> {
         level: &Level<'_>,
         permissions: Allowed<'_>,
     ) -> Props {
-        let read_only = match permissions {
-            _ if self.build.read_only => true,
-            Allowed::All => false,
-            Allowed::No => true,
-            Allowed::Some(permissions) => !match self.build.operation {
-                FieldOperation::Create => permissions.create,
-                FieldOperation::Read => permissions.read,
-                FieldOperation::Update => permissions.update,
-                FieldOperation::Validate => permissions.validate,
-            },
-        };
+        let read_only = self.is_read_only(permissions);
         let permissions = match permissions {
             Allowed::All => true.into(),
             Allowed::No => Value::Null,
