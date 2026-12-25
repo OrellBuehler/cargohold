@@ -1,7 +1,7 @@
 use cargohold::{
     Access, AccessArgs, Collection, CollectionAdmin, CollectionVersions, Document, Error,
     FieldAdmin, FieldHookArgs, Labels, Position, ReadHookArgs, Result, UrlArgs, Value, field,
-    js::{Assign, AssignShared, Js, Prop, add},
+    js::{AssignShared, Js, Prop, add},
     relationship, tabs, text, unnamed_tab,
 };
 

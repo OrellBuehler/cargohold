@@ -323,7 +323,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     }
     if traits.contains("Assign") && code.contains(".context.assign(") {
         traits.insert("AssignShared");
-        if !code.replace(".context.assign(", "").contains(".assign(") && !code.contains(".with") {
+        let own = code.replace(".context.assign(", "");
+        let is_used = [".assign(", ".assign_at(", ".with(", ".with_all("];
+        if !is_used.iter().any(|method| own.contains(method)) {
             traits.remove("Assign");
         }
     }
