@@ -1,14 +1,13 @@
 use cargohold_contracts::{
     Access, Document, Error, FindVersionById, HookOperation, Id, OperationArgs, Req, Result,
-    Select, SelectMode, Value, Where, db, field,
+    Select, Where, db, field,
 };
 use cargohold_hooks::{after_operation, before_operation};
 use http::StatusCode;
 
 use super::{
     Collection,
-    query::{Output, Versioned},
-    reject_uploads,
+    query::{Output, Versioned, select_parent},
 };
 use crate::{db_context, locale_of};
 
@@ -35,7 +34,6 @@ pub(super) async fn find_version_by_id(
             Err(Error::not_found(&req.i18n))
         };
     }
-    reject_uploads(&collection)?;
     let override_access = args.override_access;
     let changed = before_operation(&req, &collection, OPERATION, override_access, args.clone());
     let operation_args = OperationArgs::from(changed.await?);
@@ -56,20 +54,18 @@ pub(super) async fn find_version_by_id(
     };
     let by_id = field("id").equals(args.id.clone());
 
+    let (with_parent, omits_parent) = match override_access {
+        true => (select.clone(), false),
+        false => select_parent(select.clone()),
+    };
     let mut found = None;
-    let mut parent = None;
     let is_inherited = !override_access && collection.access.read_versions.is_none();
     if is_inherited {
         let filter = versioned.without_trash(by_id.clone(), args.trash);
-        let (with_parent, omits_parent) = select_parent(select.clone());
-        found = find(filter, with_parent).await?;
-        if let Some(version) = &mut found {
-            parent = version.get("parent").and_then(Id::from_value);
-            if omits_parent {
-                version.shift_remove("parent");
-            }
-        }
+        found = find(filter, with_parent.clone()).await?;
     }
+    let parent = found.as_ref().and_then(|version| version.get("parent"));
+    let parent = parent.and_then(Id::from_value);
     let access = versioned
         .access_to(Some(args.id), parent, args.disable_errors)
         .await?;
@@ -80,7 +76,7 @@ pub(super) async fn find_version_by_id(
     let filter = versioned.restrict(by_id, access);
     let filter = versioned.without_trash(filter, args.trash);
     if !is_inherited || is_filtered {
-        found = find(filter.clone(), select.clone()).await?;
+        found = find(filter.clone(), with_parent).await?;
     }
     let Some(version) = found else {
         return match (args.disable_errors, is_filtered) {
@@ -96,6 +92,7 @@ pub(super) async fn find_version_by_id(
         current_depth: args.current_depth,
         depth: args.depth,
         find_many: false,
+        omits_parent,
         override_access,
         populate: args.populate,
         query: filter,
@@ -113,20 +110,4 @@ pub(super) async fn find_version_by_id(
     )
     .await
     .map(Some)
-}
-
-fn select_parent(select: Option<Select>) -> (Option<Select>, bool) {
-    let Some(mut select) = select else {
-        return (None, false);
-    };
-    let parent = select.0.get("parent");
-    let omits_parent = match select.mode() {
-        SelectMode::Include => parent != Some(&Value::Bool(true)),
-        SelectMode::Exclude => parent == Some(&Value::Bool(false)),
-    };
-    match select.mode() {
-        SelectMode::Include => select.0.insert("parent".into(), true.into()),
-        SelectMode::Exclude => select.0.shift_remove("parent"),
-    };
-    (Some(select), omits_parent)
 }

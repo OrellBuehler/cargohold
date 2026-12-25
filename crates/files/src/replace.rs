@@ -44,7 +44,7 @@ pub async fn store_files(
     Ok(())
 }
 
-fn local_upload(collection: &SanitizedCollection) -> Option<&Upload> {
+pub(crate) fn local_upload(collection: &SanitizedCollection) -> Option<&Upload> {
     let upload = collection.upload.get();
     upload.filter(|upload| !upload.disable_local_storage)
 }
@@ -200,7 +200,7 @@ fn is_taken(error: &Error) -> bool {
         .is_some_and(|error| error.kind() == io::ErrorKind::AlreadyExists)
 }
 
-fn archived_name(key: &str, id: &Id, suffix: usize) -> String {
+pub(crate) fn archived_name(key: &str, id: &Id, suffix: usize) -> String {
     let start = key.rfind('/').map_or(0, |index| index + 1);
     let end = match key[start..].rfind('.') {
         None | Some(0) => key.len(),
@@ -213,7 +213,7 @@ fn archived_name(key: &str, id: &Id, suffix: usize) -> String {
     }
 }
 
-fn rename(entry: &mut Document, key: &str, name: &str) {
+pub(crate) fn rename(entry: &mut Document, key: &str, name: &str) {
     let old = format!("/{}", encode(key));
     if let Some((before, after)) = entry.text("url").and_then(|url| url.rsplit_once(&old)) {
         let url = format!("{before}/{}{after}", encode(name));

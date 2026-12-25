@@ -246,6 +246,16 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             name: "doc",
             places: &[("", Fields(&[("doc", "", Object)]))],
         },
+        "ExternalHeadersArgs" => table(&[
+            (".headers", Headers),
+            (
+                "",
+                Fields(&[
+                    ("isSameOrigin", ".is_same_origin", Bool),
+                    ("url", ".url", Scalar),
+                ]),
+            ),
+        ]),
         "FieldAccessArgs" => table(&[(
             "",
             Fields(&[
@@ -302,10 +312,6 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             ]),
         )]),
         "GlobalReadHookArgs" | "ReadHookArgs" => table(&[("", Fields(READ))]),
-        "HeaderMap" if is_positional => Parameters {
-            name: "headers",
-            places: &[("", Headers)],
-        },
         "HeaderMap" => Parameters {
             name: "headers",
             places: &[("", Fields(&[("headers", "", Headers)]))],

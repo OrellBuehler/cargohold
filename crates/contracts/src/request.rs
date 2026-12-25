@@ -53,6 +53,7 @@ pub struct ReqParts {
     pub data: Option<Arc<Value>>,
     pub file: Option<Arc<File>>,
     pub files: Arc<BTreeMap<String, Vec<File>>>,
+    pub is_file_transform: bool,
     pub body: RequestBody,
     pub data_loader: Arc<dyn DataLoader>,
 }

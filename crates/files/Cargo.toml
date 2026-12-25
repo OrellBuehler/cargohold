@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 bytes.workspace = true
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
@@ -19,6 +20,7 @@ cargohold-hooks.workspace = true
 cargohold-query.workspace = true
 cargohold-versions.workspace = true
 futures-core.workspace = true
+getrandom.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["client"] }

@@ -3,6 +3,10 @@ array-update/int.spec.ts > array-update > should assign fresh row IDs to each do
 array-update/int.spec.ts > array-update > should disregard existing array-based data while updating and NOT passing row ID
 array-update/int.spec.ts > array-update > should persist existing array-based data while updating and passing row ID
 array-update/int.spec.ts > array-update > should preserve existing row IDs of the matching doc during bulk update
+authorship/int.spec.ts > Authorship > GraphQL > should ignore a client-provided createdBy in a create mutation
+authorship/int.spec.ts > Authorship > GraphQL > should resolve the Admin union branch for admin-authored docs
+authorship/int.spec.ts > Authorship > GraphQL > should return authorship on a global query
+authorship/int.spec.ts > Authorship > GraphQL > should return polymorphic createdBy / updatedBy on a collection query
 authorship/int.spec.ts > Authorship > should apply overrides from createCreatedByField / createUpdatedByField while preserving stamping
 authorship/int.spec.ts > Authorship > should clear updatedBy when null is explicitly passed even with a user present
 authorship/int.spec.ts > Authorship > should honor an explicit null updatedBy even when the stored value is already empty
@@ -38,10 +42,270 @@ fields-relationship/int.spec.ts > Relationship Fields > Versioned Relationship F
 fields-relationship/int.spec.ts > Relationship Fields > Versioned Relationship Field > should return the correct versioned relationship field via REST
 fields-relationship/int.spec.ts > Relationship Fields > should allow elevated callers to set constrained relationship values
 fields-relationship/int.spec.ts > Relationship Fields > should validate constrained relationship values with read access
+fields/collections/SlugField/int.spec.ts > Slug fields > localized slugs with required localized fields > should create in en before translating the required title
+fields/collections/SlugField/int.spec.ts > Slug fields > localized slugs with required localized fields > should create in es before translating the required title
+fields/collections/SlugField/int.spec.ts > Slug fields > localized slugs with required localized fields > should defer shared, optional, and sourceless slugs until a required sibling is translated
+fields/collections/SlugField/int.spec.ts > Slug fields > localized slugs with required localized fields > should defer top-level slugs until a required nested slug in slug-localized-required-nested-group is translated
+fields/collections/SlugField/int.spec.ts > Slug fields > localized slugs with required localized fields > should defer top-level slugs until a required nested slug in slug-localized-required-nested-tab is translated
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should allow the same localized draft slug across locales but reject within a locale
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should fall back to <singular>-N for a source-less localized slug on a draft
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should fall back to <singular>-N when a draft is created with no source
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should fall back to a per-locale <singular>-N for localized slugs on a draft
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should fall back when the explicit value slugifies to nothing and there is no source
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should fill every locale of a localized slug on a draft create
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should freeze the slug across subsequent autosaves once set
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should generate the slug from the source on a draft create
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should give a duplicated draft its own unique slug
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should give each source-less draft the next fallback without colliding
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should keep an admin overwrite across subsequent autosaves
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should keep an explicit slug the user typed on the initial draft
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should not change an already-set slug on publish or after
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should reject a draft slug that collides with another draft
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > autosave drafts > should reject updating a draft slug to collide with another draft
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should allow one document to reuse the same slug across its own locales
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should allow re-saving a document with its own unchanged slug
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should allow the same localized slug value in different locales
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should auto-increment a derived localized slug that collides within the same locale
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should dedupe a source-derived slug on regenerate, matching the next save
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should derive every locale of a localized slug from a shared non-localized source
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should derive from the source when an explicit value slugifies to nothing
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should fall back to <singular>-N for a slug field with no useAsSlug source
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should fill every locale of a localized slug on create
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should freeze a diverged slug on update
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should generate a slug from the source field on create
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should give a duplicate a fresh fallback slug instead of drifting from the original
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should keep a user-provided slug on create
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should keep an explicit value on a slug field with no useAsSlug source
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should keep localized slugs independent when one locale is changed
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should let a document reuse its own slug on regenerate via the excluded id
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should not increment a derived localized slug shared across different locales
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should regenerate a source-less localized slug to a locale-unique fallback
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should reject a localized slug that collides within the same locale
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should reject a slug that collides with another document
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should reject updating a slug to collide with another document
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should scope localized uniqueness per locale across documents
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field > should slugify an unnormalized explicit value
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field read access > should apply read access when a REST create omits overrideAccess
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field read access > should apply read access when checking a generated slug during create
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field read access > should apply read access when checking an explicit slug during update
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field read access > should apply read access when choosing a source-less fallback
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field read access > should apply read access while filling localized slugs
+fields/collections/SlugField/int.spec.ts > Slug fields > slug field read access > should retain elevated slug probes for explicitly elevated Local API creates
+fields/graphql-select.int.spec.ts > GraphQL select projection > should project fields from a polymorphic upload value
+fields/int.spec.ts > Fields > Custom ID Nested > should create document with numeric custom ID nested in tabs
+fields/int.spec.ts > Fields > Custom ID Nested > should retrieve document by numeric custom ID
+fields/int.spec.ts > Fields > Custom ID Nested > should update document with numeric custom ID
+fields/int.spec.ts > Fields > array > should create and append localized items to nested array with versions
+fields/int.spec.ts > Fields > array > should create and update localized subfields with versions
+fields/int.spec.ts > Fields > array > should create with defaultValue
+fields/int.spec.ts > Fields > array > should create with ids and nested ids
+fields/int.spec.ts > Fields > array > should create with nested array
+fields/int.spec.ts > Fields > array > should keep nested array rows under their parent row when an earlier row has none
+fields/int.spec.ts > Fields > array > should not crash when array contains a null element
+fields/int.spec.ts > Fields > array > should not have multiple instances of the id field in an array with a nested custom id field
+fields/int.spec.ts > Fields > array > should properly handle richText inside array
+fields/int.spec.ts > Fields > array > should query by the same array
+fields/int.spec.ts > Fields > array > should show proper validation error on text field in nested array
+fields/int.spec.ts > Fields > array > should show proper validation error on text field in row field in nested array
+fields/int.spec.ts > Fields > array > should update without overwriting other locales with defaultValue
+fields/int.spec.ts > Fields > blocks > ensure localized field within block reference is saved correctly
+fields/int.spec.ts > Fields > blocks > ensure localized property is stripped from localized field within localized block reference
+fields/int.spec.ts > Fields > blocks > should allow localized array of blocks
+fields/int.spec.ts > Fields > blocks > should filter based on nested block fields
+fields/int.spec.ts > Fields > blocks > should not crash when blocks array contains a null element
+fields/int.spec.ts > Fields > blocks > should query based on richtext data within a block
+fields/int.spec.ts > Fields > blocks > should query based on richtext data within a localized block, specifying locale
+fields/int.spec.ts > Fields > blocks > should query based on richtext data within a localized block, without specifying locale
+fields/int.spec.ts > Fields > blocks > should query blocks with nested relationship
+fields/int.spec.ts > Fields > blocks > should query by blockType
+fields/int.spec.ts > Fields > blocks > should retrieve doc with blocks
+fields/int.spec.ts > Fields > blocks > should validate block types against the field options on create
+fields/int.spec.ts > Fields > blocks > should validate block types against the field options on update
+fields/int.spec.ts > Fields > blocks > should validate block types against the field options over REST
+fields/int.spec.ts > Fields > blocks > should validate block types in a conditionally hidden field
+fields/int.spec.ts > Fields > checkbox > should query checkbox fields with exists operator
+fields/int.spec.ts > Fields > clearable fields - exists > exists should not return null values
+fields/int.spec.ts > Fields > collapsible > should show proper validation error message for fields nested in collapsible
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should create document with UTC offset timezone via GraphQL mutation
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should create document with negative UTC offset via GraphQL mutation
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should handle UTC+00:00 offset via GraphQL
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should query documents by offset timezone field via GraphQL
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should read UTC offset timezone via GraphQL query
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should read mixed IANA and offset timezones via GraphQL query
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should read negative UTC offset timezone via GraphQL query
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should update mixed timezone field from IANA to offset via GraphQL mutation
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should update mixed timezone field from offset to IANA via GraphQL mutation
+fields/int.spec.ts > Fields > date fields with timezones > GraphQL timezone operations > should update timezone from one offset to another via GraphQL mutation
+fields/int.spec.ts > Fields > date fields with timezones > should apply timezone override function to customize the field
+fields/int.spec.ts > Fields > date fields with timezones > should create document with UTC offset timezone
+fields/int.spec.ts > Fields > date fields with timezones > should filter configured calendar-day boundaries across databases
+fields/int.spec.ts > Fields > date fields with timezones > should handle different offset formats consistently
+fields/int.spec.ts > Fields > date fields with timezones > should not silently default timezone to UTC when no defaultTimezone is configured
+fields/int.spec.ts > Fields > date fields with timezones > should query documents by timezone field
+fields/int.spec.ts > Fields > date fields with timezones > should store mixed IANA and offset timezones correctly
+fields/int.spec.ts > Fields > date fields with timezones > should update timezone from IANA to offset
+fields/int.spec.ts > Fields > date fields with timezones > should use configured defaultTimezone when set
+fields/int.spec.ts > Fields > group > should create with defaultValue
+fields/int.spec.ts > Fields > group > should insert/read camelCase group with nested arrays + localized
+fields/int.spec.ts > Fields > group > should insert/update/read localized group with array inside
+fields/int.spec.ts > Fields > group > should insert/update/read localized group with hasMany relationship inside
+fields/int.spec.ts > Fields > group > should insert/update/read localized group with poly hasMany relationship inside
+fields/int.spec.ts > Fields > group > should insert/update/read localized group with poly relationship inside
+fields/int.spec.ts > Fields > group > should insert/update/read localized group with relationship inside
+fields/int.spec.ts > Fields > group > should insert/update/read localized group with select hasMany inside
+fields/int.spec.ts > Fields > group > should not have duplicate keys
+fields/int.spec.ts > Fields > group > should query a subfield within a localized group
+fields/int.spec.ts > Fields > group > should work with unnamed group
+fields/int.spec.ts > Fields > group > should work with unnamed group - graphql
+fields/int.spec.ts > Fields > json > fallback values > should preserve omitted JSON tuples after a draft save
+fields/int.spec.ts > Fields > json > fallback values > should preserve omitted JSON tuples after a partial update
+fields/int.spec.ts > Fields > json > querying > exists should not return null values
+fields/int.spec.ts > Fields > json > querying > should accept valid path segments in JSON field queries
+fields/int.spec.ts > Fields > json > querying > should disallow unsafe query paths
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string "quoted"
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string Café
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string Campaign/UK
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string Editor's Pick
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string Spring Campaign
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string discount=50%
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string path\file
+fields/int.spec.ts > Fields > json > querying > should match the exact nested JSON string select(
+fields/int.spec.ts > Fields > json > querying > should only match the string [1,2] with nested JSON equals
+fields/int.spec.ts > Fields > json > querying > should only match the string {"a":1} with nested JSON equals
+fields/int.spec.ts > Fields > json > querying > should query - exists
+fields/int.spec.ts > Fields > json > querying > should query 2-level nested object properties
+fields/int.spec.ts > Fields > json > querying > should query deeply
+fields/int.spec.ts > Fields > json > querying > should query nested mixed arrays with null literals - in
+fields/int.spec.ts > Fields > json > querying > should query nested numbers - equals
+fields/int.spec.ts > Fields > json > querying > should query nested numbers - in
+fields/int.spec.ts > Fields > json > querying > should query nested numbers - not_in
+fields/int.spec.ts > Fields > json > querying > should query nested numbers with multiple clauses - equals_and_in
+fields/int.spec.ts > Fields > json > querying > should query nested properties - equals
+fields/int.spec.ts > Fields > json > querying > should query nested properties - exists
+fields/int.spec.ts > Fields > json > querying > should query nested properties - like
+fields/int.spec.ts > Fields > json > querying > should query nested properties - not_like
+fields/int.spec.ts > Fields > json > querying > should query nested strings as literals - in
+fields/int.spec.ts > Fields > json > querying > should query nested strings as literals - not_in
+fields/int.spec.ts > Fields > json > querying > should query top-level values - in and not_in
+fields/int.spec.ts > Fields > json > querying > should reject disallowed characters in JSON field path segments
+fields/int.spec.ts > Fields > json > should save empty json objects
+fields/int.spec.ts > Fields > json > should save json data
+fields/int.spec.ts > Fields > json > should validate json
+fields/int.spec.ts > Fields > json > should validate json schema
+fields/int.spec.ts > Fields > number > creates with default values
+fields/int.spec.ts > Fields > number > should delete rows when updating hasMany with empty array
+fields/int.spec.ts > Fields > number > should localize an array of numbers using hasMany
+fields/int.spec.ts > Fields > number > should not create a decimal number above max
+fields/int.spec.ts > Fields > number > should not create a decimal number below min
+fields/int.spec.ts > Fields > number > should not create number above 0
+fields/int.spec.ts > Fields > number > should not create number above max
+fields/int.spec.ts > Fields > number > should not create number below 0
+fields/int.spec.ts > Fields > number > should not create number below minimum
+fields/int.spec.ts > Fields > number > should properly query numbers with exists operator
+fields/int.spec.ts > Fields > number > should query hasMany in
+fields/int.spec.ts > Fields > point > should create
+fields/int.spec.ts > Fields > point > should not create duplicate point when unique
+fields/int.spec.ts > Fields > point > should not error with camel case name point field
+fields/int.spec.ts > Fields > point > should not throw validation error when non-"required" field is set to null
+fields/int.spec.ts > Fields > point > should read
+fields/int.spec.ts > Fields > point > should throw validation error when "required" field is set to null
+fields/int.spec.ts > Fields > relationship > should query parent self-reference
+fields/int.spec.ts > Fields > relationship > should query relationship inside array
+fields/int.spec.ts > Fields > relationship > should query text in row after relationship
+fields/int.spec.ts > Fields > relationships > querying > should include docs with null relationship when using not_equals with array on non-hasMany field
+fields/int.spec.ts > Fields > relationships > querying > should not throw when querying hasMany relationship with equals array
+fields/int.spec.ts > Fields > relationships > should not crash if querying with empty in operator
+fields/int.spec.ts > Fields > rows > should show proper validation error message on text field within row field
+fields/int.spec.ts > Fields > select > creates with hasMany localized
+fields/int.spec.ts > Fields > select > retains hasMany updates
+fields/int.spec.ts > Fields > select > should CRUD within array + group hasMany
+fields/int.spec.ts > Fields > select > should CRUD within array hasMany
+fields/int.spec.ts > Fields > select > should clear select hasMany field
+fields/int.spec.ts > Fields > select > should combine the all operator with another condition on the same field
+fields/int.spec.ts > Fields > select > should prevent against saving a value excluded by `filterOptions`
+fields/int.spec.ts > Fields > select > should prevent against saving a value excluded by an async `filterOptions`
+fields/int.spec.ts > Fields > select > should query hasMany in
+fields/int.spec.ts > Fields > select > should throw field error when duplicate values in hasMany select field
+fields/int.spec.ts > Fields > select > should work with autosave
+fields/int.spec.ts > Fields > select > should work with versions
+fields/int.spec.ts > Fields > should query hasMany within an array
+fields/int.spec.ts > Fields > should query hasMany within blocks
+fields/int.spec.ts > Fields > tabs > should allow access control on a named tab
+fields/int.spec.ts > Fields > tabs > should allow hooks on a named tab
+fields/int.spec.ts > Fields > tabs > should create with defaultValue inside a named tab
+fields/int.spec.ts > Fields > tabs > should create with defaultValue inside a named tab with no other values
+fields/int.spec.ts > Fields > tabs > should create with fields inside a named tab
+fields/int.spec.ts > Fields > tabs > should create with localized text inside a named tab
+fields/int.spec.ts > Fields > tabs > should insert/read camelCase tab with nested arrays + localized
+fields/int.spec.ts > Fields > tabs > should return empty object for groups when no data present
+fields/int.spec.ts > Fields > tabs > should show proper validation error message on text field within array within tab
+fields/int.spec.ts > Fields > text > creates with default values
+fields/int.spec.ts > Fields > text > should accept request data for a field disabled during duplication
+fields/int.spec.ts > Fields > text > should apply a nested field default without discarding its array row
+fields/int.spec.ts > Fields > text > should apply nested defaults when a group is disabled during duplication
+fields/int.spec.ts > Fields > text > should apply nested defaults when an array is disabled during duplication
+fields/int.spec.ts > Fields > text > should apply nested defaults when blocks are disabled during duplication
+fields/int.spec.ts > Fields > text > should delete rows when updating hasMany with empty array
+fields/int.spec.ts > Fields > text > should enforce localized length validation on update with locale all
+fields/int.spec.ts > Fields > text > should enforce localized text length validation with locale all
+fields/int.spec.ts > Fields > text > should enforce maxLength per locale and name the failing locale with locale all
+fields/int.spec.ts > Fields > text > should localize an array of strings using hasMany
+fields/int.spec.ts > Fields > text > should match no documents with an all value the field cannot hold
+fields/int.spec.ts > Fields > text > should only update submitted locales on a partial locale all update
+fields/int.spec.ts > Fields > text > should pass the locale previousValue to a custom validator on a locale all update
+fields/int.spec.ts > Fields > text > should persist updated values on a locale all update
+fields/int.spec.ts > Fields > text > should populate default values in beforeValidate hook
+fields/int.spec.ts > Fields > text > should populate function default values from req
+fields/int.spec.ts > Fields > text > should query hasMany fields with all operator
+fields/int.spec.ts > Fields > text > should query hasMany in
+fields/int.spec.ts > Fields > text > should query hasMany text inside array rows with all operator
+fields/int.spec.ts > Fields > text > should query hasMany with contains operator - array value
+fields/int.spec.ts > Fields > text > should query hasMany with contains operator - string value
+fields/int.spec.ts > Fields > text > should query hasMany within an array
+fields/int.spec.ts > Fields > text > should query hasMany within blocks
+fields/int.spec.ts > Fields > text > should query like on value
+fields/int.spec.ts > Fields > text > should query multiple hasMany fields
+fields/int.spec.ts > Fields > text > should query not_like on value
+fields/int.spec.ts > Fields > text > should query with all operator on a field storing a single value
+fields/int.spec.ts > Fields > text > should reject an all value that is not a list
+fields/int.spec.ts > Fields > text > should reject null in an all list
+fields/int.spec.ts > Fields > text > should scope req.locale per locale for a custom validator with locale all
+fields/int.spec.ts > Fields > text > should skip beforeDuplicate hooks for a field disabled during duplication
+fields/int.spec.ts > Fields > text > should skip validation for locales omitted from a locale all write
+fields/int.spec.ts > Fields > text > should treat an empty locale map as missing for a required field with locale all
+fields/int.spec.ts > Fields > text > should use the default for a field disabled during duplication
+fields/int.spec.ts > Fields > text > should use the localized default for a localized field disabled during duplication
+fields/int.spec.ts > Fields > text > should validate localized required text field with locale all
+fields/int.spec.ts > Fields > timestamps > should query a date field inside an array field
+fields/int.spec.ts > Fields > timestamps > should query createdAt (greater_than_equal with no results)
+fields/int.spec.ts > Fields > timestamps > should query createdAt (greater_than_equal with results)
+fields/int.spec.ts > Fields > timestamps > should query createdAt (in with results)
+fields/int.spec.ts > Fields > timestamps > should query createdAt (in without results)
+fields/int.spec.ts > Fields > timestamps > should query createdAt (less_than with no results)
+fields/int.spec.ts > Fields > timestamps > should query createdAt (less_than with results)
+fields/int.spec.ts > Fields > timestamps > should query updatedAt
+fields/int.spec.ts > Fields > unique indexes > should duplicate with unique fields
+fields/int.spec.ts > Fields > unique indexes > should not throw validation error saving multiple null values for unique fields
+fields/int.spec.ts > Fields > unique indexes > should throw validation error saving on unique fields
+fields/int.spec.ts > Fields > unique indexes > should throw validation error saving on unique relationship fields hasMany: false non polymorphic
+fields/int.spec.ts > Fields > unique indexes > should throw validation error saving on unique relationship fields hasMany: true
+fields/int.spec.ts > Fields > unique indexes > should throw validation error saving on unique relationship fields polymorphic hasMany: true
+fields/int.spec.ts > Fields > unique indexes > should throw validation error saving on unique relationship fields polymorphic not hasMany
+validate/int.spec.ts > validate Local API > GraphQL API > should accept partial global validation data at every nesting level
+validate/int.spec.ts > validate Local API > GraphQL API > should enforce explicit global validate access before running validation hooks
+validate/int.spec.ts > validate Local API > GraphQL API > should not backfill API key metadata during GraphQL validation
+validate/int.spec.ts > validate Local API > GraphQL API > should return a validation result for a global document
+validate/int.spec.ts > validate Local API > GraphQL API > should return a validation result for an invalid collection create candidate without persisting it
+validate/int.spec.ts > validate Local API > GraphQL API > should validate a collection create candidate with a custom ID
+validate/int.spec.ts > validate Local API > GraphQL API > should validate a stored collection document by id without persisting the candidate
+validate/int.spec.ts > validate Local API > GraphQL API > should validate an empty collection create candidate without a data argument
 validate/int.spec.ts > validate Local API > REST API > should deny REST validation when explicit validate access denies it
 validate/int.spec.ts > validate Local API > REST API > should merge by-ID validation data without persisting it
 validate/int.spec.ts > validate Local API > REST API > should not backfill API key metadata during REST validation
 validate/int.spec.ts > validate Local API > REST API > should not backfill API key metadata during REST validation with a trailing slash
+validate/int.spec.ts > validate Local API > REST API > should remove multipart temp files when REST validation access is denied
+validate/int.spec.ts > validate Local API > REST API > should remove multipart temp files when the validation locale is invalid
+validate/int.spec.ts > validate Local API > REST API > should remove multipart temp files when validation data is malformed
 validate/int.spec.ts > validate Local API > REST API > should return 400 for invalid REST input
 validate/int.spec.ts > validate Local API > REST API > should return 404 for a nonexistent collection document
 validate/int.spec.ts > validate Local API > REST API > should return invalid collection create validation without creating a document
@@ -95,6 +359,7 @@ validate/int.spec.ts > validate Local API > globals > should return errors for i
 validate/int.spec.ts > validate Local API > globals > should use after-read values from a stored global document
 validate/int.spec.ts > validate Local API > globals > should use the default locale for global validation when locale is omitted
 validate/int.spec.ts > validate Local API > globals > should use the published global as the validation base unless draft is true
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should preserve the stored upload when final locale validation fails
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection create when another locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection create with default draft settings when another locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish through REST with default draft settings
@@ -104,12 +369,14 @@ validate/int.spec.ts > validate Local API > publish all locale enforcement > sho
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish with default draft settings when another locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish-all when a sibling locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should use the publication operation when filtering final validation locales
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should write a managed upload replacement once
 validate/int.spec.ts > validate Local API > write safety > should reject a collection version restore before the document is written
 validate/int.spec.ts > validate Local API > write safety > should reject a create that reuses the validation request before a row is written
 validate/int.spec.ts > validate Local API > write safety > should reject a global update that reuses the validation request before data is written
 validate/int.spec.ts > validate Local API > write safety > should reject a global version restore before the global is written
 validate/int.spec.ts > validate Local API > write safety > should reject a login that reuses the validation request before login attempts are recorded
 validate/int.spec.ts > validate Local API > write safety > should reject a version save that reuses the validation request before a version is written
+validate/int.spec.ts > validate Local API > write safety > should reject an upload that reuses the validation request before a row or file is written
 validate/int.spec.ts > validate Local API > write safety > should reject auth writes that reuse the validation request
 validate/int.spec.ts > validate Local API > write safety > should reject document writes that reuse the validation request
 validate/int.spec.ts > validate Local API > write safety > should reject forgot password before the request interval reservation is written

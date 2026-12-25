@@ -7,8 +7,9 @@ use crate::{
     Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, CollectionAccess,
     Command, Component, Db, Document, Editor, Email, Endpoint, Field, Function, Global,
     GlobalAccess, Hook, I18n, IntoFunction, Jobs, Kv, Label, Labels, Language, LivePreview, Req,
-    SanitizedConfig, SelectOption, Storage, SyncFunction, TimezoneOption, Toggle, Transformer,
-    Value, collection::set_component, function::outputs, macros::model, toggle::toggles,
+    SanitizedConfig, SelectOption, Storage, SyncFunction, TimezoneOption, Toggle,
+    UploadTransformer, Value, collection::set_component, function::outputs, macros::model,
+    toggle::toggles,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -614,7 +615,7 @@ model! {
         temp_file_dir: Option<String>,
         #[serde(skip_serializing_if = "Document::is_empty")]
         transfer: Document,
-        transformers: Vec<Transformer>,
+        transformers: Vec<UploadTransformer>,
         upload_timeout: Option<i64>,
         uri_decode_file_names: bool,
         use_temp_files: bool,

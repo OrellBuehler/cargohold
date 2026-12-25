@@ -15,7 +15,7 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 - **There:** `crates/versions` saves a version on every write, with drafts, autosave, unpublish and the limit per document, reads the latest version of a document, and works out the publish status per language. [Write path](write-path.md) wrote this, because Payload turns versions on for every collection. `src/globals` finds, updates and validates globals, with access rules, all hooks, locks, drafts, a status per language and a saved version per update. [Hooks and Local API](hooks-and-local-api.md) wrote that.
 - `src/collections` finds, counts and restores the versions of documents, and `src/globals` those of globals. Rules for reading are taken over for versions as in Payload.
 - `src/hierarchy` has what folders, tags and other hierarchies do with documents: paths, checks when a document moves, limits of a folder's collections, and deleting with children. [App definition](app-definition.md) puts these functions into the finished config. For the panel, `load_tree` reads the folder tree of the sidebar and `ancestors` the way to a folder.
-- **Missing:** versions of uploads are refused with 501 until [Files](files.md) has them.
+- The files of uploads: a version is only found by someone who may read its file, and the URLs of its files say which version they belong to. `crates/files/src/versions.rs` copies the files of a restored version and removes the files of versions that the limit deletes.
 
 What versions do differently from Payload:
 
@@ -28,7 +28,7 @@ What hierarchies do differently from Payload:
 - A document above a draft is read as a draft, one above a published document as published. In Payload it depends on the level and on what the request read before.
 - If a document has no title in a language, that part is left out of the path in that language. Payload writes `undefined`.
 - Paths also work when the title is a number or the ID. Payload fails there and leaves the paths out.
-- After writing a document below several others, the path of a populated parent has all titles. Payload sometimes writes an ID in place of a title there.
+- After writing a document below several others, its path and those of populated parents have all titles. Payload writes the ID of some of them in place of the title there.
 - If the parents of documents form a circle in the database, the path ends there. Payload never answers.
 - `hierarchyCacheStats` in the context is not filled in. Each level above the documents found is read once for all of them.
 
