@@ -5,7 +5,7 @@ use cargohold_contracts::{
 };
 use cargohold_query::append_version;
 
-use crate::save::db_context;
+use crate::db_context;
 
 pub fn has_drafts(collection: &SanitizedCollection) -> bool {
     let versions = collection.versions.get();

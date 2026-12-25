@@ -1,0 +1,486 @@
+use cargohold_contracts::{Document, Error, Result, Value, js_number};
+use cargohold_sql::{self as sql, ColumnDefault, ColumnKind, OnDelete, Schema};
+use indexmap::IndexMap;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Map, json};
+
+use crate::statement::literal;
+
+pub const NO_SNAPSHOT: &str = "00000000-0000-0000-0000-000000000000";
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    pub version: String,
+    pub dialect: String,
+    pub tables: IndexMap<String, Table>,
+    #[serde(default)]
+    pub enums: IndexMap<String, Enum>,
+    #[serde(default)]
+    pub schemas: IndexMap<String, String>,
+    #[serde(default)]
+    pub sequences: IndexMap<String, Sequence>,
+    #[serde(default)]
+    pub roles: Document,
+    #[serde(default)]
+    pub policies: Document,
+    #[serde(default)]
+    pub views: IndexMap<String, View>,
+    #[serde(default, rename = "_meta")]
+    pub meta: Meta,
+    pub id: String,
+    pub prev_id: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Meta {
+    pub schemas: Document,
+    pub tables: Document,
+    pub columns: Document,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Table {
+    pub name: String,
+    pub schema: String,
+    pub columns: IndexMap<String, Column>,
+    pub indexes: IndexMap<String, Index>,
+    pub foreign_keys: IndexMap<String, ForeignKey>,
+    #[serde(default)]
+    pub composite_primary_keys: IndexMap<String, PrimaryKey>,
+    #[serde(default)]
+    pub unique_constraints: IndexMap<String, Unique>,
+    #[serde(default)]
+    pub policies: IndexMap<String, Policy>,
+    #[serde(default)]
+    pub check_constraints: IndexMap<String, Check>,
+    #[serde(default, rename = "isRLSEnabled")]
+    pub is_rls_enabled: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Column {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_schema: Option<String>,
+    pub primary_key: bool,
+    pub not_null: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated: Option<Generated>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<Sequence>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub default: Option<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Generated {
+    #[serde(rename = "as")]
+    pub expression: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Index {
+    pub name: String,
+    pub columns: Vec<IndexColumn>,
+    pub is_unique: bool,
+    #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
+    pub filter: Option<String>,
+    #[serde(default)]
+    pub concurrently: bool,
+    #[serde(default = "btree")]
+    pub method: String,
+    #[serde(default)]
+    pub with: Document,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndexColumn {
+    pub expression: String,
+    pub is_expression: bool,
+    pub asc: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nulls: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opclass: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForeignKey {
+    pub name: String,
+    pub table_from: String,
+    pub table_to: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_to: Option<String>,
+    pub columns_from: Vec<String>,
+    pub columns_to: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_delete: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_update: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PrimaryKey {
+    pub name: String,
+    pub columns: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unique {
+    pub name: String,
+    pub nulls_not_distinct: bool,
+    pub columns: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Policy {
+    pub name: String,
+    #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub using: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with_check: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Enum {
+    pub name: String,
+    pub schema: String,
+    pub values: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sequence {
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    pub name: String,
+    pub schema: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub increment: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_with: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cycle: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    pub name: String,
+    pub schema: String,
+    #[serde(default)]
+    pub columns: IndexMap<String, Column>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition: Option<String>,
+    pub materialized: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<Document>,
+    pub is_existing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with_no_data: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub using: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tablespace: Option<String>,
+}
+
+fn btree() -> String {
+    "btree".into()
+}
+
+fn present<'de, D: Deserializer<'de>>(from: D) -> std::result::Result<Option<Value>, D::Error> {
+    Value::deserialize(from).map(|value| Some(plain_number(value)))
+}
+
+fn plain_number(value: Value) -> Value {
+    match &value {
+        Value::Number(number) if number.as_i64().is_none() => {
+            js_number(number.as_f64().unwrap_or_default())
+        }
+        _ => value,
+    }
+}
+
+pub(crate) fn key(schema: &str, name: &str) -> String {
+    let schema = if schema.is_empty() { "public" } else { schema };
+    format!("{schema}.{name}")
+}
+
+fn random_id() -> Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|error| Error::internal(error.to_string()))?;
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    let parts = [
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..],
+    ];
+    Ok(parts.join("-"))
+}
+
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self {
+            version: "7".into(),
+            dialect: "postgresql".into(),
+            tables: IndexMap::new(),
+            enums: IndexMap::new(),
+            schemas: IndexMap::new(),
+            sequences: IndexMap::new(),
+            roles: Document::new(),
+            policies: Document::new(),
+            views: IndexMap::new(),
+            meta: Meta::default(),
+            id: NO_SNAPSHOT.into(),
+            prev_id: String::new(),
+        }
+    }
+}
+
+impl Snapshot {
+    pub fn of(schema: &Schema, previous: &Self) -> Result<Self> {
+        let mut snapshot = Self {
+            id: random_id()?,
+            prev_id: previous.id.clone(),
+            ..Self::default()
+        };
+        snapshot.add(schema);
+        Ok(snapshot)
+    }
+
+    pub fn from_json(text: &str) -> Result<Self> {
+        let mut snapshot: Document = serde_json::from_str(text)?;
+        let version = |snapshot: &Document| {
+            let version = snapshot.get("version").and_then(Value::as_str);
+            version.unwrap_or_default().to_string()
+        };
+        if version(&snapshot) == "5" {
+            upgrade_to_6(&mut snapshot);
+        }
+        if version(&snapshot) == "6" {
+            upgrade_to_7(&mut snapshot);
+        }
+        if version(&snapshot) != "7" {
+            return Err(Error::internal(format!(
+                "The snapshot has version {:?}, which is not supported.",
+                version(&snapshot),
+            )));
+        }
+        Ok(serde_json::from_value(Value::Object(snapshot))?)
+    }
+
+    pub fn to_json(&self) -> Result<String> {
+        Ok(serde_json::to_string_pretty(self)?)
+    }
+
+    fn add(&mut self, schema: &Schema) {
+        let mut add_enum = |name: &str, values: &[String]| {
+            let values = Enum {
+                name: name.into(),
+                schema: "public".into(),
+                values: values.into(),
+            };
+            self.enums.insert(key("", name), values);
+        };
+        if !schema.locales.is_empty() {
+            add_enum("_locales", &schema.locales);
+        }
+        for table in schema.tables.values() {
+            for column in table.columns.values() {
+                if let ColumnKind::Enum { name, options } = &column.kind {
+                    add_enum(name, options);
+                }
+            }
+            self.tables.insert(key("", &table.name), convert(table));
+        }
+    }
+}
+
+fn convert(table: &sql::Table) -> Table {
+    let named = |key: &String| {
+        let column = table.columns.get(key);
+        column.map_or(key, |column| &column.name).clone()
+    };
+    let columns = table.columns.values().map(|column| {
+        let (kind, type_schema) = match &column.kind {
+            ColumnKind::Enum { name, .. } => (name.clone(), Some("public".into())),
+            ColumnKind::Locale => ("_locales".into(), Some("public".into())),
+            ColumnKind::Serial => ("serial".into(), None),
+            kind => (kind.type_name(), None),
+        };
+        let column = Column {
+            name: column.name.clone(),
+            kind,
+            type_schema,
+            primary_key: column.primary_key,
+            not_null: column.not_null || column.primary_key,
+            generated: None,
+            identity: None,
+            default: column
+                .default
+                .as_ref()
+                .map(|value| default(value, &column.kind)),
+        };
+        (column.name.clone(), column)
+    });
+    let indexes = table.indexes.values().map(|index| {
+        let columns = index.on.iter().map(|key| IndexColumn {
+            expression: named(key),
+            is_expression: false,
+            asc: true,
+            nulls: Some("last".into()),
+            opclass: None,
+        });
+        let index = Index {
+            name: index.name.clone(),
+            columns: columns.collect(),
+            is_unique: index.unique,
+            filter: None,
+            concurrently: false,
+            method: btree(),
+            with: Document::new(),
+        };
+        (index.name.clone(), index)
+    });
+    let inline = table.columns.values().filter_map(|column| {
+        let reference = column.reference.as_ref()?;
+        let name = format!("{}_{}_{}_id_fk", table.name, column.name, reference.table);
+        Some((name, column.name.clone(), reference))
+    });
+    let named = table.foreign_keys.values().map(|key| {
+        let column = named(&key.column);
+        (key.name.clone(), column, &key.reference)
+    });
+    let foreign_keys = inline.chain(named).map(|(name, column, reference)| {
+        let on_delete = match reference.on_delete {
+            OnDelete::Cascade => "cascade",
+            OnDelete::SetNull => "set null",
+        };
+        let foreign_key = ForeignKey {
+            name: name.clone(),
+            table_from: table.name.clone(),
+            table_to: reference.table.clone(),
+            schema_to: None,
+            columns_from: vec![column],
+            columns_to: vec!["id".into()],
+            on_delete: Some(on_delete.into()),
+            on_update: Some("no action".into()),
+        };
+        (name, foreign_key)
+    });
+    Table {
+        name: table.name.clone(),
+        columns: columns.collect(),
+        indexes: indexes.collect(),
+        foreign_keys: foreign_keys.collect(),
+        ..Table::default()
+    }
+}
+
+fn default(default: &ColumnDefault, kind: &ColumnKind) -> Value {
+    let value = match default {
+        ColumnDefault::Now => return "now()".into(),
+        ColumnDefault::RandomUuid => return "gen_random_uuid()".into(),
+        ColumnDefault::Value(value) => plain_number(value.clone()),
+    };
+    match value {
+        Value::Array(point) if *kind == ColumnKind::Geometry => {
+            let point: Vec<_> = point.iter().filter_map(sql::value_text).collect();
+            format!("'SRID=4326;POINT({})'", point.join(" ")).into()
+        }
+        Value::String(text) => literal(&text).into(),
+        value if *kind == ColumnKind::Json => format!("'{value}'::jsonb").into(),
+        value => value,
+    }
+}
+
+fn entries(document: &mut Document, name: &str) -> Vec<(String, Value)> {
+    match document.shift_remove(name) {
+        Some(Value::Object(entries)) => entries.into_iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn upgrade_to_6(snapshot: &mut Document) {
+    let name = |value: &Value| value["name"].as_str().unwrap_or_default().to_string();
+    let tables = entries(snapshot, "tables").into_iter().map(|(_, table)| {
+        let schema = table["schema"].as_str().unwrap_or_default();
+        (key(schema, &name(&table)), table)
+    });
+    let tables: Map<_, _> = tables.collect();
+    let enums = entries(snapshot, "enums").into_iter().map(|(_, value)| {
+        let name = name(&value);
+        let values: Vec<_> = match &value["values"] {
+            Value::Object(values) => values.values().cloned().collect(),
+            _ => Vec::new(),
+        };
+        let value = json!({ "name": name, "schema": "public", "values": values });
+        (key("", &name), value)
+    });
+    let enums: Map<_, _> = enums.collect();
+    snapshot.insert("tables".into(), tables.into());
+    snapshot.insert("enums".into(), enums.into());
+    snapshot.insert("version".into(), "6".into());
+    snapshot.insert("dialect".into(), "postgresql".into());
+}
+
+fn upgrade_to_7(snapshot: &mut Document) {
+    if let Some(Value::Object(tables)) = snapshot.get_mut("tables") {
+        for table in tables.values_mut() {
+            let Some(Value::Object(indexes)) = table.get_mut("indexes") else {
+                continue;
+            };
+            for index in indexes.values_mut() {
+                let columns = index["columns"].as_array().cloned().unwrap_or_default();
+                let columns = columns.into_iter().map(|column| {
+                    json!({
+                        "expression": column,
+                        "isExpression": false,
+                        "asc": true,
+                        "nulls": "last",
+                    })
+                });
+                index["columns"] = columns.collect();
+            }
+        }
+    }
+    snapshot.insert("version".into(), "7".into());
+}
