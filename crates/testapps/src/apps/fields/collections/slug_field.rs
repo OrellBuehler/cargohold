@@ -1,4 +1,4 @@
-use cargohold::{Collection, CollectionAdmin, Error, FieldAdmin, Result, SlugifyArgs, slug, text};
+use cargohold::{Collection, CollectionAdmin, FieldAdmin, SlugifyArgs, slug, text};
 
 pub fn slug_field() -> Collection {
     Collection::new("slug-fields")
@@ -28,11 +28,6 @@ pub fn slug_field() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/SlugField/index.ts:25
-//
-// ({ valueToSlugify }) => valueToSlugify?.toUpperCase()
-fn custom_slugify_slugify(_: SlugifyArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "fields/collections/SlugField/index.ts:25",
-    ))
+fn custom_slugify_slugify(args: SlugifyArgs) -> Option<String> {
+    Some(args.value_to_slugify?.as_str()?.to_uppercase())
 }

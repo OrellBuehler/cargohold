@@ -1,17 +1,17 @@
 pub mod input_schema;
 
 use cargohold::{
-    Access, AccessArgs, Auth, BeforeChangeArgs, BeforeValidateArgs, Block, Collection,
-    CollectionVersions, CompoundIndex, DisabledIn, Document, Drafts, Error, FieldAccessArgs,
-    FieldAdmin, FieldHookArgs, FieldHookOutput, GraphqlCollection, I18n, Label, LoginWithUsername,
-    Result, Upload, ValidateArgs, Validity, array, blocks, checkbox, join, json, point,
-    relationship, rich_text, select, text,
+    Access, AccessArgs, Api, Auth, BeforeChangeArgs, BeforeValidateArgs, Block, Collection,
+    CollectionVersions, CompoundIndex, Document, Drafts, Error, FieldAccessArgs, FieldHookArgs,
+    FieldOperation, GraphqlCollection, Locale, LoginWithUsername, Operation, Result, Upload,
+    ValidateArgs, Validity, Value, array, blocks, checkbox, field, join, json, point, relationship,
+    rich_text, select, text,
 };
 
-use crate::apps::{
-    authorship::config,
-    validate::{shared, write_safety},
-};
+use crate::apps::validate::{shared, shared::is_on, write_safety};
+
+use cargohold_fields::created_by;
+use http::Method;
 
 // Not ported yet: block_rich_text: editor (lexicalEditor), validate/collections.ts:158
 pub fn validation_collection() -> Collection {
@@ -86,143 +86,75 @@ pub fn validation_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: validate/collections.ts:78
-//
-// ({ req }) => {
-//   recordPermissionOperation({ operation: 'create', req })
-//   return true
-// }
-fn validation_items_create_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:78"))
+fn validation_items_create_access(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: validate/collections.ts:82
-//
-// ({ req }) => {
-//   recordPermissionOperation({ operation: 'delete', req })
-//   return true
-// }
-fn validation_items_delete_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:82"))
+fn validation_items_delete_access(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: validate/collections.ts:86
-//
-// ({ req }) => {
-//   recordPermissionOperation({ operation: 'read', req })
-//   return true
-// }
-fn validation_items_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:86"))
+fn validation_items_read_access(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: validate/collections.ts:90
-//
-// ({ req }) => {
-//   recordPermissionOperation({ operation: 'update', req })
-//   return true
-// }
-fn validation_items_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:90"))
+fn validation_items_update_access(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: validate/collections.ts:94
-//
-// async ({ data, req }) => {
-//   accessEvents.push('collection')
-//   const hasValidationOperation = recordPermissionOperation({ operation: 'validate', req })
-//   await recordAndMutateIsolationState({ data, req, source: 'collection' })
-//   return hasValidationOperation && req.context.denyValidationAccess !== true
-// }
-fn validation_items_validate_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:94"))
+fn validation_items_validate_access(args: AccessArgs) -> bool {
+    args.req.operation == Some(Operation::Validate) && !is_on(&args.req, "denyValidationAccess")
 }
 
-// Not ported yet: validate/collections.ts:109
-//
-// ({ context, operation, req, value }) => {
-//   recordHook({
-//     context,
-//     hook: 'fieldBeforeChange',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//   return value
-// }
-fn title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:109"))
+fn title_before_change(args: FieldHookArgs) -> Option<Value> {
+    args.value
 }
 
-// Not ported yet: validate/collections.ts:120
-//
-// ({ context, operation, req, value }) => {
-//   recordHook({
-//     context,
-//     hook: 'fieldBeforeValidate',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//
-//   if (context.throwFieldValidationError === true) {
-//     throw new ValidationError(
-//       {
-//         collection: validationCollectionSlug,
-//         errors: [{ message: 'Collection field validation failure', path: 'title' }],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   return value
-// }
-fn title_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:120"))
+fn title_before_validate(args: FieldHookArgs) -> Result<Option<Value>> {
+    if is_on(&args.req, "throwFieldValidationError") {
+        return Err(shared::invalid(
+            &args.req,
+            None,
+            &[("title", "Collection field validation failure")],
+        ));
+    }
+    Ok(args.value)
 }
 
-// Not ported yet: validate/collections.ts:145
-//
-// (value, { operation, req }) => {
-//   recordHook({
-//     context: req.context,
-//     hook: 'fieldValidate',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//   return typeof value === 'string' && value.length > 0 ? true : 'Title is required'
-// }
-fn title_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:145"))
+fn title_validate(args: ValidateArgs) -> Validity {
+    let value = args.value.as_ref().and_then(Value::as_str);
+    match value {
+        Some(value) if !value.is_empty() => Validity::Valid,
+        _ => "Title is required".into(),
+    }
 }
 
-// Not ported yet: validate/collections.ts:170
-//
-// (value, { req }) =>
-// value && req.context.failNonLocalizedFieldForLocale === req.locale
-//   ? 'The shared value is invalid for this locale'
-//   : true
-fn locale_sensitive_value_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:170"))
+fn locale_sensitive_value_validate(args: ValidateArgs) -> Validity {
+    let failing = args.req.context.get("failNonLocalizedFieldForLocale");
+    let locale = args.req.locale.as_ref().map(Locale::as_str);
+    match args.value {
+        Some(value) if value != "" && !value.is_null() && failing == locale.map(Value::from) => {
+            "The shared value is invalid for this locale".into()
+        }
+        _ => Validity::Valid,
+    }
 }
 
-// Not ported yet: validate/collections.ts:188
-//
-// (value) =>
-// value === undefined || (Array.isArray(value) && value.length === 2)
-//   ? true
-//   : 'Location must use the public point tuple representation'
-fn location_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:188"))
+fn location_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value.as_array().is_none_or(|point| point.len() != 2) => {
+            "Location must use the public point tuple representation".into()
+        }
+        _ => Validity::Valid,
+    }
 }
 
-// Not ported yet: validate/collections.ts:198
-//
-// ({ value }) =>
-// typeof value === 'string' && !value.startsWith('after-read:')
-//   ? `after-read:${value}`
-//   : value
-fn after_read_value_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:198"))
+fn after_read_value_after_read(args: FieldHookArgs) -> Option<Value> {
+    let value = args.value?;
+    match value.as_str() {
+        Some(text) if !text.starts_with("after-read:") => Some(format!("after-read:{text}").into()),
+        _ => Some(value),
+    }
 }
 
 fn shared_validation_block() -> Block {
@@ -233,80 +165,36 @@ fn localized_validation_block() -> Block {
     Block::new("localizedValidationBlock").field(text("value").localized().required())
 }
 
-// Not ported yet: validate/collections.ts:288
-//
-// ({ context, data, operation, req }) => {
-//   recordHook({
-//     context,
-//     hook: 'collectionBeforeChange',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//
-//   if (req.context.throwValidationHook === true) {
-//     throw new Error('collection validation hook failure')
-//   }
-//
-//   if (req.context.throwValidationErrorHook === true) {
-//     throw new ValidationError(
-//       {
-//         collection: validationCollectionSlug,
-//         errors: [{ message: 'Collection hook validation failure', path: 'title' }],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   if (req.context.throwMultipleValidationErrors === true) {
-//     throw new ValidationError(
-//       {
-//         collection: validationCollectionSlug,
-//         errors: [
-//           { message: 'Summary failed the first check', path: 'summary' },
-//           { message: 'Summary failed the second check', path: 'summary' },
-//         ],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   if (operation === 'validate' && req.context.replaceSharedBlockWithLocalizedBlock === true) {
-//     return {
-//       ...data,
-//       hookReplacedBlocks: [
-//         {
-//           blockType: 'localizedValidationBlock',
-//           value: '',
-//         },
-//       ],
-//     }
-//   }
-//
-//   return data
-// }
-fn validation_items_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/collections.ts:288"))
+fn validation_items_before_change(args: BeforeChangeArgs) -> Result<Document> {
+    if is_on(&args.req, "throwValidationHook") {
+        return Err(Error::internal("collection validation hook failure"));
+    }
+    if is_on(&args.req, "throwValidationErrorHook") {
+        return Err(shared::invalid(
+            &args.req,
+            None,
+            &[("title", "Collection hook validation failure")],
+        ));
+    }
+    if is_on(&args.req, "throwMultipleValidationErrors") {
+        let errors = [
+            ("summary", "Summary failed the first check"),
+            ("summary", "Summary failed the second check"),
+        ];
+        return Err(shared::invalid(&args.req, None, &errors));
+    }
+    let mut data = args.data;
+    if args.operation == Operation::Validate
+        && is_on(&args.req, "replaceSharedBlockWithLocalizedBlock")
+    {
+        let block = json!({ "blockType": "localizedValidationBlock", "value": "" });
+        data.insert("hookReplacedBlocks".into(), json!([block]));
+    }
+    Ok(data)
 }
 
-// Not ported yet: validate/collections.ts:342
-//
-// async ({ context, data, operation, req }) => {
-//   recordGraphQLValidationTransaction({ data, req, source: 'collection' })
-//   recordHook({
-//     context,
-//     hook: 'collectionBeforeValidate',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-//
-//   await trackLocalePass({ req })
-//
-//   return data
-// }
-fn validation_items_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/collections.ts:342"))
+fn validation_items_before_validate(args: BeforeValidateArgs) -> Document {
+    args.data
 }
 
 pub fn validation_fallback_collection() -> Collection {
@@ -328,54 +216,32 @@ pub fn validation_fallback_collection() -> Collection {
         )
 }
 
-// Not ported yet: validate/collections.ts:365
-//
-// ({ req }) => {
-//   fallbackAccessEvents.push({
-//     operation: req.operation,
-//     source: 'collection',
-//   })
-//
-//   if (req.operation === 'validate' && req.context.requireValidationUser === true) {
-//     return Boolean(req.user)
-//   }
-//
-//   return req.operation !== 'validate'
-//     ? true
-//     : req.payloadAPI === 'REST' || req.context.allowUpdateFallback === true
-// }
-fn validation_fallback_items_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:365"))
+fn validation_fallback_items_update_access(args: AccessArgs) -> bool {
+    if args.req.operation == Some(Operation::Validate) && is_on(&args.req, "requireValidationUser")
+    {
+        return args.req.user.is_some();
+    }
+    args.req.operation != Some(Operation::Validate)
+        || args.req.api == Api::Rest
+        || is_on(&args.req, "allowUpdateFallback")
 }
 
-// Not ported yet: validate/collections.ts:390
-//
-// ({ req }) => {
-//   fallbackAccessEvents.push({
-//     operation: req.operation,
-//     source: 'field',
-//   })
-//
-//   return req.context.allowFieldUpdateFallback === true
-// }
-fn update_protected_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("validate/collections.ts:390"))
+fn update_protected_update_access(args: FieldAccessArgs) -> bool {
+    is_on(&args.req, "allowFieldUpdateFallback")
 }
 
-// Not ported yet: validate/collections.ts:399
-//
-// (value) =>
-// value === undefined || value === 'valid' ? true : 'Update-protected field is invalid'
-fn update_protected_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:399"))
+fn update_protected_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value != "valid" => "Update-protected field is invalid".into(),
+        _ => Validity::Valid,
+    }
 }
 
-// Not ported yet: validate/collections.ts:409
-//
-// (value) =>
-// value === undefined || value === 'valid' ? true : 'Explicitly validated field is invalid'
-fn explicitly_validated_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:409"))
+fn explicitly_validated_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value != "valid" => "Explicitly validated field is invalid".into(),
+        _ => Validity::Valid,
+    }
 }
 
 pub fn validation_where_collection() -> Collection {
@@ -389,45 +255,17 @@ pub fn validation_where_collection() -> Collection {
         .versions(CollectionVersions::new().drafts(Drafts::new().validate(false)))
 }
 
-// Not ported yet: validate/collections.ts:420
-//
-// ({ req }) => {
-//   fallbackAccessEvents.push({
-//     operation: req.operation,
-//     source: 'collection',
-//   })
-//
-//   const validationScope = req.context.validationScope
-//
-//   if (req.operation !== 'validate') {
-//     return true
-//   }
-//
-//   return typeof validationScope === 'string'
-//     ? {
-//         scope: {
-//           equals: validationScope,
-//         },
-//       }
-//     : false
-// }
-fn validation_where_items_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:420"))
+fn validation_where_items_update_access(args: AccessArgs) -> Access {
+    if args.req.operation != Some(Operation::Validate) {
+        return Access::Allow;
+    }
+    match args.req.context.get("validationScope") {
+        Some(Value::String(scope)) => field("scope").equals(scope).into(),
+        _ => Access::Deny,
+    }
 }
 
-// Not ported yet: validate/collections.ts:455
-//
-// ({ context, operation, req }) => {
-//   recordHook({
-//     context,
-//     hook: 'whereCollectionBeforeValidate',
-//     operation,
-//     requestOperation: req.operation,
-//   })
-// }
-fn validation_where_items_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/collections.ts:455"))
-}
+fn validation_where_items_before_validate(_: BeforeValidateArgs) {}
 
 pub fn publish_collection() -> Collection {
     Collection::new("validation-publish-items")
@@ -469,122 +307,67 @@ pub fn publish_collection() -> Collection {
         )
 }
 
-// Not ported yet: validate/collections.ts:484
-//
-// ({ req }) => req.context.denyPublishFieldValidation !== true
-fn title_validate_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("validate/collections.ts:484"))
+fn title_validate_access(args: FieldAccessArgs) -> bool {
+    !is_on(&args.req, "denyPublishFieldValidation")
 }
 
-// Not ported yet: validate/collections.ts:488
-//
-// ({ context, operation, req, value }) => {
-//   if (context.trackPublishAfterRead === true) {
-//     recordHook({
-//       context,
-//       hook: 'publishTitleAfterRead',
-//       operation,
-//       requestOperation: req.operation,
-//     })
-//   }
-//
-//   return value
-// }
-fn title_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:488"))
+fn title_after_read(args: FieldHookArgs) -> Option<Value> {
+    args.value
 }
 
-// Not ported yet: validate/collections.ts:502
-//
-// ({ context, operation, req, value }) => {
-//   if (context.trackPublishBeforeChange === true) {
-//     recordHook({
-//       context,
-//       hook: 'publishTitleBeforeChange',
-//       operation,
-//       requestOperation: req.operation,
-//     })
-//   }
-//
-//   return value
-// }
-fn validation_publish_items_title_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:502"))
+fn validation_publish_items_title_before_change(args: FieldHookArgs) -> Option<Value> {
+    args.value
 }
 
-// Not ported yet: validate/collections.ts:518
-//
-// (value, { data, operation }) => {
-//   if (
-//     data?._status === 'published' &&
-//     operation === 'update' &&
-//     value === 'reject only during update validation'
-//   ) {
-//     return 'The title is invalid during an update'
-//   }
-//
-//   return typeof value === 'string' && value.length > 0 ? true : 'Title is required'
-// }
-fn validation_publish_items_title_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:518"))
+fn validation_publish_items_title_validate(args: ValidateArgs) -> Validity {
+    let is_published = args
+        .data
+        .get("_status")
+        .is_some_and(|status| status == "published");
+    let is_rejected = args
+        .value
+        .as_ref()
+        .is_some_and(|value| value == "reject only during update validation");
+    if is_published && is_rejected && args.operation == Some(FieldOperation::Update) {
+        return "The title is invalid during an update".into();
+    }
+    let value = args.value.as_ref().and_then(Value::as_str);
+    match value {
+        Some(value) if !value.is_empty() => Validity::Valid,
+        _ => "Title is required".into(),
+    }
 }
 
-// Not ported yet: validate/collections.ts:557
-//
-// ({ context, req, value }) => {
-//   if (context.throwStoredNestedLocalizedArrayValidationError === true) {
-//     throw new ValidationError(
-//       {
-//         collection: publishCollectionSlug,
-//         errors: [
-//           {
-//             message: 'Stored nested localized field validation failure',
-//             path: 'nestedLocalizedArray.0.value',
-//           },
-//         ],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   return value
-// }
-fn nested_localized_array_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:557"))
+fn nested_localized_array_before_validate(args: FieldHookArgs) -> Result<Option<Value>> {
+    if is_on(&args.req, "throwStoredNestedLocalizedArrayValidationError") {
+        let path = "nestedLocalizedArray.0.value";
+        let error = (path, "Stored nested localized field validation failure");
+        return Err(shared::invalid(&args.req, None, &[error]));
+    }
+    Ok(args.value)
 }
 
 fn validation_block() -> Block {
     Block::new("validationBlock").field(text("value").required())
 }
 
-// Not ported yet: validate/collections.ts:601
-//
-// ({ data, req }) => {
-//   if (data?._status === 'published' && data?.title === 'throw scheduled validation error') {
-//     throw new ValidationError(
-//       {
-//         errors: [
-//           {
-//             locale: req.locale ?? undefined,
-//             message: 'Scheduled validation hook rejected the title',
-//             path: 'title',
-//           },
-//         ],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   if (data?._status === 'published' && data?.title === 'throw transient scheduled error') {
-//     throw new Error('transient scheduled validation error')
-//   }
-//
-//   return data
-// }
-fn validation_publish_items_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/collections.ts:601"))
+fn validation_publish_items_before_validate(args: BeforeValidateArgs) -> Result<Document> {
+    let title = args.data.get("title").and_then(Value::as_str);
+    let is_published = args
+        .data
+        .get("_status")
+        .is_some_and(|status| status == "published");
+    match title.filter(|_| is_published) {
+        Some("throw scheduled validation error") => Err(shared::invalid(
+            &args.req,
+            None,
+            &[("title", "Scheduled validation hook rejected the title")],
+        )),
+        Some("throw transient scheduled error") => {
+            Err(Error::internal("transient scheduled validation error"))
+        }
+        _ => Ok(args.data),
+    }
 }
 
 pub fn default_draft_publish_collection() -> Collection {
@@ -623,63 +406,37 @@ pub fn validation_custom_buttons_collection() -> Collection {
         .versions(CollectionVersions::new().drafts(Drafts::new().validate(false)))
 }
 
-// Not ported yet: validate/collections.ts:681
-//
-// ({ data, req }) => {
-//   if (!req.user) {
-//     return false
-//   }
-//
-//   if (req.method === 'POST' && data?.title === validationRequestFailureTitle) {
-//     throw new ValidationError(
-//       {
-//         errors: [
-//           {
-//             label: { en: 'Request failure title' },
-//             message: 'The validation request failed.',
-//             path: 'title',
-//           },
-//         ],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   return true
-// }
-fn validation_custom_buttons_items_validate_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/collections.ts:681"))
+fn validation_custom_buttons_items_validate_access(args: AccessArgs) -> Result<bool> {
+    let data = args.data.as_deref();
+    let title = data
+        .and_then(|data| data.get("title"))
+        .and_then(Value::as_str);
+    if args.req.user.is_some()
+        && args.req.method == Method::POST
+        && title == Some("Reject validation request")
+    {
+        let label = shared::label([("en", "Request failure title")]);
+        return Err(shared::invalid(
+            &args.req,
+            Some(label),
+            &[("title", "The validation request failed.")],
+        ));
+    }
+    Ok(args.req.user.is_some())
 }
 
-// Not ported yet: validate/collections.ts:720
-//
-// ({ data, operation, req }) => {
-//   if (operation === 'validate' && data?.title === validationTranslatedLabelTitle) {
-//     throw new ValidationError(
-//       {
-//         errors: [
-//           {
-//             label: {
-//               de: 'Übersetzter Titel',
-//               en: 'Translated title',
-//             },
-//             message: 'The translated title is invalid.',
-//             path: 'title',
-//           },
-//         ],
-//         req,
-//       },
-//       req.t,
-//     )
-//   }
-//
-//   return data
-// }
-fn validation_custom_buttons_items_before_validate(
-    _: BeforeValidateArgs,
-) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/collections.ts:720"))
+fn validation_custom_buttons_items_before_validate(args: BeforeValidateArgs) -> Result<Document> {
+    let title = args.data.get("title").and_then(Value::as_str);
+    if args.operation == Operation::Validate && title == Some("Return translated validation label")
+    {
+        let label = shared::label([("de", "Übersetzter Titel"), ("en", "Translated title")]);
+        return Err(shared::invalid(
+            &args.req,
+            Some(label),
+            &[("title", "The translated title is invalid.")],
+        ));
+    }
+    Ok(args.data)
 }
 
 pub fn validation_denied_collection() -> Collection {
@@ -690,56 +447,10 @@ pub fn validation_denied_collection() -> Collection {
         .versions(CollectionVersions::new().drafts(Drafts::new().validate(false)))
 }
 
-// Not ported yet: label of a package
-//
-// ({t})=>t("general:createdBy")
-fn created_by_label(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: create of a package
-//
-// ()=>false
-fn created_by_create_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("create of a package"))
-}
-
-// Not ported yet: update of a package
-//
-// ()=>false
-fn created_by_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("update of a package"))
-}
-
-// Not ported yet:  of a package
-//
-// ({context,siblingData})=>{const submitted=getSubmittedAuthorship(context)??{};submitted[fieldName]=siblingData[fieldName]!==void 0;context[SUBMITTED_AUTHORSHIP_CONTEXT_KEY]=submitted;return void 0}
-fn created_by_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(" of a package"))
-}
-
 pub fn validation_non_localized_collection() -> Collection {
     Collection::new("validation-non-localized-items")
         .field(text("title"))
-        .field(
-            relationship("createdBy", [])
-                .label(Label::new(created_by_label))
-                .max_depth(1)
-                .required()
-                .create_access(created_by_create_access)
-                .update_access(created_by_update_access)
-                .admin(
-                    FieldAdmin::new()
-                        .disabled(DisabledIn {
-                            bulk_edit: Some(true),
-                            ..DisabledIn::default()
-                        })
-                        .hidden(true),
-                )
-                .before_change(config::created_by_before_change)
-                .before_duplicate(config::created_by_before_duplicate)
-                .before_validate(created_by_before_validate),
-        )
+        .field(created_by().required())
 }
 
 pub fn validation_auth_collection() -> Collection {
@@ -766,12 +477,11 @@ pub fn validation_custom_id_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: validate/collections.ts:805
-//
-// (value) =>
-// value === 'candidate-custom-id' ? true : 'The custom ID does not match the candidate'
-fn id_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/collections.ts:805"))
+fn id_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value == "candidate-custom-id" => Validity::Valid,
+        _ => "The custom ID does not match the candidate".into(),
+    }
 }
 
 pub fn validation_empty_collection() -> Collection {
@@ -809,9 +519,11 @@ pub fn validation_unique_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: validate/collections.ts:842
-//
-// ({ value }) => (typeof value === 'string' ? value.trim() : value)
-fn unique_value_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/collections.ts:842"))
+fn unique_value_before_change(args: FieldHookArgs) -> Option<Value> {
+    let value = args.value?;
+    Some(
+        value
+            .as_str()
+            .map_or(value.clone(), |text| text.trim().into()),
+    )
 }

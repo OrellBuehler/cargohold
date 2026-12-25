@@ -1,8 +1,7 @@
 use cargohold::{
-    Block, BlockAdmin, Collection, Component, ConditionArgs, Error, Field, FieldAdmin,
-    FieldComponents, FieldHookArgs, FieldHookOutput, Label, Labels, Position, Result, array,
-    blocks, checkbox, collapsible, document, group, json, number, rich_text, row, tab, tabs, text,
-    textarea, ui, unnamed_tab,
+    Block, BlockAdmin, Collection, Component, ConditionArgs, Field, FieldAdmin, FieldComponents,
+    FieldHookArgs, Label, Labels, Position, Value, array, blocks, checkbox, collapsible, document,
+    group, json, number, rich_text, row, tab, tabs, text, textarea, ui, unnamed_tab,
 };
 
 // Not ported yet: rich_text: editor (lexicalEditor), fields/collections/Blocks/index.ts:30
@@ -298,82 +297,52 @@ pub fn tabs_fields() -> Collection {
         )
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:75
-//
-// ({ conditionalTab }) =>
-// !!conditionalTab?.nestedConditionalTabVisible
-fn conditional_tab_condition(_: ConditionArgs) -> bool {
-    true
+fn conditional_tab_condition(args: ConditionArgs) -> bool {
+    is_nested_tab_visible(&args)
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:109
-//
-// ({ conditionalTab }) =>
-// !!conditionalTab?.nestedConditionalTabVisible
-fn nested_conditional_tab_condition(_: ConditionArgs) -> bool {
-    true
+fn nested_conditional_tab_condition(args: ConditionArgs) -> bool {
+    is_nested_tab_visible(&args)
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:117
-//
-// ({ conditionalTabVisible }) => !!conditionalTabVisible
-fn tabs_fields_conditional_tab_condition(_: ConditionArgs) -> bool {
-    true
+fn tabs_fields_conditional_tab_condition(args: ConditionArgs) -> bool {
+    args.data
+        .get("conditionalTabVisible")
+        .is_some_and(|shown| shown == true)
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:297
-//
-// ({ data = {} }) => {
-//   if (!data.hooksTab) {
-//     data.hooksTab = {}
-//   }
-//   data.hooksTab.beforeValidate = true
-//   return data.hooksTab
-// }
-fn hooks_tab_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Tabs/index.ts:297",
-    ))
+fn hooks_tab_before_validate(args: FieldHookArgs) -> Value {
+    let data = args.data.as_deref();
+    let mut tab = data.and_then(|data| data.get("hooksTab")).cloned();
+    let tab = tab.get_or_insert_with(|| json!({}));
+    tab["beforeValidate"] = true.into();
+    tab.take()
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:306
-//
-// ({ data = {} }) => {
-//   if (!data.hooksTab) {
-//     data.hooksTab = {}
-//   }
-//   data.hooksTab.beforeChange = true
-//   return data.hooksTab
-// }
-fn hooks_tab_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Tabs/index.ts:306",
-    ))
+fn hooks_tab_before_change(args: FieldHookArgs) -> Value {
+    let data = args.data.as_deref();
+    let mut tab = data.and_then(|data| data.get("hooksTab")).cloned();
+    let tab = tab.get_or_insert_with(|| json!({}));
+    tab["beforeChange"] = true.into();
+    tab.take()
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:315
-//
-// ({ originalDoc }) => {
-//   originalDoc.hooksTab.afterChange = true
-//   return originalDoc.hooksTab
-// }
-fn hooks_tab_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Tabs/index.ts:315",
-    ))
+fn hooks_tab_after_change(args: FieldHookArgs) -> Option<Value> {
+    let mut tab = args.original_doc?.get("hooksTab")?.clone();
+    tab["afterChange"] = true.into();
+    Some(tab)
 }
 
-// Not ported yet: fields/collections/Tabs/index.ts:321
-//
-// ({ data = {} }) => {
-//   if (!data.hooksTab) {
-//     data.hooksTab = {}
-//   }
-//   data.hooksTab.afterRead = true
-//   return data.hooksTab
-// }
-fn hooks_tab_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Tabs/index.ts:321",
-    ))
+fn hooks_tab_after_read(args: FieldHookArgs) -> Value {
+    let data = args.data.as_deref();
+    let mut tab = data.and_then(|data| data.get("hooksTab")).cloned();
+    let tab = tab.get_or_insert_with(|| json!({}));
+    tab["afterRead"] = true.into();
+    tab.take()
+}
+
+fn is_nested_tab_visible(args: &ConditionArgs) -> bool {
+    let tab = args.data.get("conditionalTab");
+    let visible = tab.and_then(|tab| tab.get("nestedConditionalTabVisible"));
+    visible.is_some_and(|visible| visible == true)
 }

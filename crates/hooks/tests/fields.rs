@@ -390,7 +390,7 @@ fn values_are_validated() {
             ]
         );
         let data = document! { "title": "a", "rows": null };
-        assert!(setup.errors("en", data).await.is_empty());
+        setup.changed("en", data, Document::new()).await;
         let data = document! { "title": { "en": "a", "de": "" } };
         assert_eq!(
             setup.errors("all", data).await,

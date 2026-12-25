@@ -1,6 +1,8 @@
+use std::hash::{BuildHasher, Hasher, RandomState};
+
 use cargohold::{
-    Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, FieldAdmin, Result, Value,
-    number, tabs, text, unnamed_tab,
+    Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, FieldAdmin, number, tabs, text,
+    unnamed_tab,
 };
 
 pub fn custom_id_nested() -> Collection {
@@ -24,11 +26,7 @@ pub fn custom_id_nested() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/CustomIDNested/index.ts:22
-//
-// () => Math.floor(Math.random() * 1000000)
-fn id_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "fields/collections/CustomIDNested/index.ts:22",
-    ))
+fn id_default_value(_: DefaultValueArgs) -> i64 {
+    let random = RandomState::new().build_hasher().finish() % 1_000_000;
+    random as i64
 }

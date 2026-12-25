@@ -5,7 +5,7 @@ Translates an existing Payload 4 app into a Rust project.
 | | |
 | --- | --- |
 | Stage | 2 |
-| Owns | `crates/port`<br>`packages/recorder` |
+| Owns | `crates/port`<br>`crates/js`<br>`packages/recorder` |
 | Starts after | [First slice](first-slice.md) |
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
