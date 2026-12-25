@@ -79,6 +79,14 @@ const contextFor = ({ config, importMap }: App, request: Request) => {
   return { cookies, init, navigation, serverAdapter }
 }
 
+const isLeftOut = (value: unknown) =>
+  value === false ||
+  value === null ||
+  (typeof value === 'object' && Object.keys(value).length === 0)
+
+const leaveOut = (answer: object) =>
+  Object.fromEntries(Object.entries(answer).filter(([, value]) => !isLeftOut(value)))
+
 export const getLayout = async (app: App, request: Request) => {
   const { cookies, permissions, req, user } = await contextFor(app, request).init()
   const data = await getRootLayoutData({
@@ -105,7 +113,7 @@ export const getLayout = async (app: App, request: Request) => {
         user: user ?? undefined,
       },
     } as any)
-  return serialize({ ...data, providers: providers || undefined })
+  return leaveOut(await serialize({ ...data, providers: providers || undefined }))
 }
 
 const metaOf = async ({ config }: App, request: Request, segments?: string[]) => {
@@ -164,7 +172,7 @@ const describePage = async (tree: any, extra: object) => {
         ? locale.props.children
         : tree
   const { viewActions = [], ...templateProps } = template ? await describeTemplate(props) : {}
-  return serialize({
+  const answer = await serialize({
     ...extra,
     clientConfig: config?.props.config,
     collectionIcons: icons?.props.icons,
@@ -183,6 +191,7 @@ const describePage = async (tree: any, extra: object) => {
     viewType: props?.viewType ?? '',
     visibleEntities: props?.visibleEntities ?? { collections: [], globals: [] },
   })
+  return leaveOut(answer)
 }
 
 export const getPage = async (
