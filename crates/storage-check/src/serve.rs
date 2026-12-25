@@ -4,7 +4,8 @@ use std::{
 };
 
 use cargohold_contracts::{
-    Database, DatabaseAdapter, Error, Result, SerializedError, TransactionId, Value, db::DbContext,
+    Clause, Database, DatabaseAdapter, Error, Result, SerializedError, TransactionId, Value, Where,
+    db::{DbContext, Find},
     json, to_json,
 };
 use cargohold_db_postgres::postgres;
@@ -24,9 +25,33 @@ struct Call {
     transaction: Option<Value>,
 }
 
+fn restrict(filter: &mut Where) {
+    for clause in &mut filter.0 {
+        match clause {
+            Clause::And(filters) | Clause::Or(filters) => filters.iter_mut().for_each(restrict),
+            Clause::Field(condition) => {
+                for (_, value) in &mut condition.operators {
+                    let readable = value
+                        .as_object_mut()
+                        .and_then(|value| value.remove("$readable"));
+                    if let Some(readable) = readable {
+                        condition.related_access = Some(readable.into());
+                    }
+                }
+            }
+            Clause::Invalid(_) => {}
+        }
+    }
+}
+
 macro_rules! dispatch {
     ($db:ident, $ctx:ident, $call:ident, $($name:literal => $method:ident,)+) => {
         match $call.method.as_str() {
+            "find" => {
+                let mut args: Find = serde_json::from_value($call.args)?;
+                restrict(&mut args.filter);
+                json!($db.find(&$ctx, args).await?)
+            }
             $($name => {
                 let args = serde_json::from_value($call.args)?;
                 json!($db.$method(&$ctx, args).await?)
@@ -70,7 +95,6 @@ async fn answer(db: &dyn Database, call: Call) -> Result<Value> {
         "deleteMany" => delete_many,
         "deleteOne" => delete_one,
         "deleteVersions" => delete_versions,
-        "find" => find,
         "findDistinct" => find_distinct,
         "findDocumentLocks" => find_document_locks,
         "findGlobal" => find_global,
