@@ -284,7 +284,7 @@ fn base_access_comes_first() {
 #[test]
 fn one_version_is_read_with_the_id_of_its_document() {
     let read = |args: AccessArgs| args.id == Some(7.into());
-    let posts = with_access(plain("posts").read_access(read));
+    let posts = plain("posts").read_access(read);
     let mut config = config().collection(posts);
     let base = &mut config.settings.base_access.collections;
     *base = std::mem::take(base).read_versions(|args: AccessArgs| args.id == Some(8.into()));
