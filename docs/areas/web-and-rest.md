@@ -12,8 +12,8 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 ## State
 
-- **There:** the server with HTTPS, time limits, graceful stop and logs, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks, the panel's start page, files and data.
-- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)), the Open Graph image.
+- **There:** the server with HTTPS, time limits, graceful stop and logs, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks, the panel's start page, files and data, the Open Graph image.
+- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)).
 - The login routes and `GET /access` are written in [Login and access](login-and-access.md). They reach the router through `endpoints` of the collection and the app.
 - A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes.
 
@@ -32,6 +32,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 ### Different from Payload
 
+- The Open Graph image is drawn with skrifa and tiny-skia in Rust. It has Payload's layout and font, and Cargohold's logo. Characters that Roboto lacks are left out (Payload fetches a font for them from Google), and an own `admin.components.graphics.Icon` is not drawn, because it is a React component.
 - A query sent as a JSON body can choose `fallbackLocale`. Payload puts the value of `depth` in its place.
 - A route parameter that is not valid percent-encoding is passed on as it is. Payload answers 500.
 - In a route pattern, `(.*)` is the only custom pattern.
