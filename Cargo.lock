@@ -485,6 +485,7 @@ name = "cargohold-fields"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
  "cargohold",
  "cargohold-contracts",
  "http",
