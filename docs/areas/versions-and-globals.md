@@ -16,6 +16,7 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 - `src/collections` finds, counts and restores the versions of documents, and `src/globals` those of globals. Rules for reading are taken over for versions as in Payload.
 - `src/hierarchy` has what folders, tags and other hierarchies do with documents: paths, checks when a document moves, limits of a folder's collections, and deleting with children. [App definition](app-definition.md) puts these functions into the finished config. For the panel, `load_tree` reads the folder tree of the sidebar and `ancestors` the way to a folder.
 - The files of uploads: a version is only found by someone who may read its file, and the URLs of its files say which version they belong to. `crates/files/src/versions.rs` copies the files of a restored version and removes the files of versions that the limit deletes.
+- **Missing:** nothing of its own. Of the 389 integration tests, 354 pass. The pass list gives a reason for each of the other 35.
 
 What versions do differently from Payload:
 
@@ -67,7 +68,7 @@ As in Payload, easy to miss:
 
 ## Watch out
 
-- Scheduled publishing needs the job queue. Agree on the hand-over with [Jobs and services](jobs-and-services.md).
+- Scheduled publishing belongs to [Jobs and services](jobs-and-services.md), its tests are in the suite `versions`.
 
 ## Read in Payload
 
