@@ -4,14 +4,14 @@ Payload's React panel as plain browser files. It gets all its data from the path
 
 ```sh
 bun install
-bun run build    # dist/index.html and dist/assets
+bun run build    # dist
 bun run check
 bun run test
 ```
 
 ## Start page
 
-The server answers every panel address with `dist/index.html`, in which it replaces `%ASSETS%` and `%BOOT%`. Contract 6 describes both. The names of the files in `dist/assets` contain a hash. Fonts and the parts of the panel that a page does not need are files of their own.
+The server answers every panel address with `dist/index.html`, in which it replaces `%ASSETS%` and `%BOOT%`. Contract 6 describes both. It serves the other files of `dist` below `<admin route>/_panel`. Their names contain a hash, and scripts and styles also exist compressed as `.br` and `.gz`. Fonts and the parts of the panel that a page does not need are files of their own.
 
 ## Components the server names
 
@@ -68,4 +68,4 @@ bun packages/panel/e2e.ts --grep "custom css" admin/e2e/general
 packages/panel/reference.sh fields --port 3000          # only the server
 ```
 
-Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.
+Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout. A test that fails with `waiting for event "filechooser"` is not a fault of the panel: Playwright starts to listen for the dialog too late, which also happens on a page with only a button and a file input.

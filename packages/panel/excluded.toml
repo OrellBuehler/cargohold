@@ -24,12 +24,6 @@ reason = "Opens the panel with JavaScript switched off."
 tests = ["dashboard/e2e.spec.ts > Dashboard > should server-render the cards that fit each widget width"]
 
 [[excluded]]
-reason = "Expects the logo of Payload. The panel shows the logo of Cargohold."
-tests = [
-  "a11y/WCAG.audit.spec.ts > WCAG 2.2 Level AA > 1.1.1 Non-text Content (A) > should expose the default login logo as an image named Payload",
-]
-
-[[excluded]]
 reason = "The setup waits until the browser shows `/admin`, although nobody is logged in. Next.js shows it for a moment, the panel redirects to the login with the first answer. The tests pass when the setup accepts the login page."
 tests = ["v4/e2e.spec.ts > v4 custom navigation"]
 

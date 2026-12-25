@@ -168,7 +168,7 @@ const answer = async (original: Request): Promise<Response> => {
     }
   }
   if (pathname.startsWith(`${admin}/_panel/`)) {
-    const file = path.join(dist, 'assets', path.basename(pathname))
+    const file = path.join(dist, path.basename(pathname))
     if (existsSync(file)) {
       return new Response(readFileSync(file), {
         headers: {

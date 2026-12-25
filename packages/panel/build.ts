@@ -1,6 +1,7 @@
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { parseArgs } from 'node:util'
+import { parseArgs, promisify } from 'node:util'
+import { brotliCompress, gzip } from 'node:zlib'
 
 const { values: options } = parseArgs({
   options: {
@@ -118,6 +119,11 @@ const lexicalStyles: Bun.BunPlugin = {
   },
 }
 
+const existing = await readdir(out).catch(() => [])
+const lastPage = await readFile(path.join(out, 'index.html'), 'utf8').catch(() => '')
+if (existing.length && !lastPage.includes('id="cargohold"')) {
+  throw new Error(`${out} holds other files. Choose an empty or new folder with --out.`)
+}
 await rm(out, { force: true, recursive: true })
 await mkdir(out, { recursive: true })
 
@@ -126,7 +132,7 @@ const results = await Promise.all([
     ...shared,
     entrypoints: [entry],
     files: { [entry]: entrySource },
-    outdir: path.join(out, 'assets'),
+    outdir: out,
     plugins: [replacements, absoluteURLs, fontFiles, samePackages, lexicalStyles],
     root: import.meta.dir,
     splitting: true,
@@ -140,7 +146,7 @@ const results = await Promise.all([
 
 const [{ outputs }, theme] = results
 for (const [name, file] of fonts) {
-  await Bun.write(path.join(out, 'assets', name), Bun.file(file))
+  await Bun.write(path.join(out, name), Bun.file(file))
 }
 const entries = outputs
   .filter(({ kind, path: file }) => kind === 'entry-point' || file.endsWith('.css'))
@@ -157,6 +163,19 @@ const html = (await Bun.file(path.join(source, 'index.html')).text())
     [...fonts.keys()].find((file) => file.startsWith(name))!,
   )
 await Bun.write(path.join(out, 'index.html'), html)
+
+if (!options.development) {
+  await Promise.all(
+    outputs.map(async ({ path: file }) => {
+      if (!/\.(css|js)$/.test(file)) {
+        return
+      }
+      const content = await Bun.file(file).bytes()
+      await Bun.write(`${file}.br`, await promisify(brotliCompress)(content))
+      await Bun.write(`${file}.gz`, await promisify(gzip)(content, { level: 9 }))
+    }),
+  )
+}
 
 const total = outputs.reduce((sum, output) => sum + output.size, 0)
 console.log(`${outputs.length} files, ${(total / 1024 / 1024).toFixed(1)} MB in ${out}`)
