@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
 import { createDatabase } from './database.ts'
-import { environment } from './suites.ts'
+import { type Answer, Server } from './server.ts'
 
 type Block = { fields?: Field[]; slug: string }
 
@@ -324,35 +324,14 @@ export const difference = (a: any, b: any, at: string): string | undefined => {
   return `${at}: Payload ${show(a)}, Cargohold ${show(b)}`
 }
 
-type Answer = { body: unknown; status: number }
-
 const compareAnswers = (payload: Answer, cargohold: Answer) => {
   if (payload.status === 500 && cargohold.status !== 0) {
     return
   }
   if (payload.status !== cargohold.status) {
-    return `status: Payload ${payload.status}, Cargohold ${cargohold.status} ${JSON.stringify(cargohold.body).slice(0, 200)}`
+    return `status: Payload ${payload.status}, Cargohold ${cargohold.status || 'no answer'} ${JSON.stringify(cargohold.body).slice(0, 200)}`
   }
   return difference(payload.body, cargohold.body, 'body')
-}
-
-const startServer = async (command: string[], env: Record<string, string>, log: string) => {
-  const child = Bun.spawn([...command, '--port', '0', '--stop-with-stdin'], {
-    env: { ...process.env, ...environment, ...env },
-    stderr: Bun.file(log),
-    stdin: 'pipe',
-    stdout: 'pipe',
-  })
-  const decoder = new TextDecoder()
-  let output = ''
-  for await (const chunk of child.stdout) {
-    output += decoder.decode(chunk, { stream: true })
-    const line = output.split('\n').find((text) => text.startsWith('{"') && text.includes('"ready"') && text.endsWith('}'))
-    if (line) {
-      return { child, url: JSON.parse(line).url as string }
-    }
-  }
-  throw new Error(`${command[0]} did not start, see ${log}`)
 }
 
 export const writeDatabaseAdapter = (database: string) =>
@@ -378,20 +357,19 @@ export const compareRandomRequests = async ({
     ...(await createDatabase(database, `random_${name.replace(/\W/g, '_')}`, folder)),
     PAYLOAD_DATABASE: database,
   }
-  const servers: Awaited<ReturnType<typeof startServer>>[] = []
+  const payload = new Server(
+    [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
+    { ...env, PAYLOAD_DROP_DATABASE: 'true' },
+    path.join(folder, 'payload'),
+  )
+  const cargohold = new Server(
+    ['bash', '-c', 'ulimit -v 4194304; exec "$0" "$@"', process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
+    { ...env, DATABASE_URL: Object.values(env)[0]!, PAYLOAD_DROP_DATABASE: 'false' },
+    path.join(folder, 'cargohold'),
+  )
   try {
-    const payload = await startServer(
-      [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
-      { ...env, PAYLOAD_DROP_DATABASE: 'true' },
-      path.join(folder, 'payload.log'),
-    )
-    servers.push(payload)
-    const cargohold = await startServer(
-      [process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
-      { ...env, DATABASE_URL: Object.values(env)[0]!, PAYLOAD_DROP_DATABASE: 'false' },
-      path.join(folder, 'cargohold.log'),
-    )
-    servers.push(cargohold)
+    await payload.start()
+    await cargohold.start()
 
     const config = readConfig(await (await fetch(`${cargohold.url}/__test/config`)).text())
     const collections = (config.collections as Collection[]).filter(
@@ -441,27 +419,30 @@ export const compareRandomRequests = async ({
       throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
 
-    const get = async (url: string): Promise<Answer> => {
-      const response = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) })
-      const text = await response.text()
-      try {
-        return { body: JSON.parse(text), status: response.status }
-      } catch {
-        return { body: text, status: response.status }
-      }
-    }
     let accepted = 0
+    let unanswered = 0
+    let queue: Promise<unknown> = Promise.resolve()
+    const both = (query: string) => Promise.all([payload.get(query, headers), cargohold.get(query, headers)])
+    const alone = (query: string) => {
+      const answers = queue.then(() => both(query))
+      queue = answers.catch(() => {})
+      return answers
+    }
     const check = async (asked: Asked) => {
-      const query = write(asked)
-      const [a, b] = await Promise.all([
-        get(`${payload.url}${api}${query}`),
-        get(`${cargohold.url}${api}${query}`).catch((error) => ({ body: String(error), status: 0 })),
-      ])
+      const query = `${api}${write(asked)}`
+      let [a, b] = await both(query)
+      if (a.status === 0 || b.status === 0) {
+        ;[a, b] = await alone(query)
+      }
+      if (a.status === 0) {
+        unanswered++
+        return
+      }
       if (a.status === 200) {
         accepted++
       }
       const found = compareAnswers(a, b)
-      if (found && (b.status === 0 || !compareAnswers(a, await get(`${payload.url}${api}${query}`)))) {
+      if (found && (b.status === 0 || !compareAnswers(a, await payload.get(query, headers)))) {
         return found
       }
     }
@@ -485,9 +466,11 @@ export const compareRandomRequests = async ({
             text = still
           }
         }
-        const missing = text.match(/"[^"]* is not implemented yet"/)?.[0]
+        const whole = text.includes('Cargohold no answer')
+          ? `no answer ${smallest.path.split('/')[1]}`
+          : text.match(/"[^"]* is not implemented yet"/)?.[0]
         const shape =
-          missing ??
+          whole ??
           [
             smallest.kind,
             ...(smallest.mangled === undefined ? smallest.pairs.map((pair) => pair.shape).sort() : ['mangled']),
@@ -503,14 +486,17 @@ export const compareRandomRequests = async ({
     }
     return {
       accepted,
-      differences: [...found.values()].sort((a, b) => b.count - a.count),
+      differences: [...found]
+        .sort(([a, one], [b, other]) =>
+          Number(b.startsWith('no answer')) - Number(a.startsWith('no answer')) || other.count - one.count)
+        .map(([, difference]) => difference),
       documents: [...ids.values()].flat().length,
       loggedIn: Boolean(token),
       requests,
+      unanswered,
     }
   } finally {
-    for (const { child } of servers) {
-      child.kill()
-    }
+    payload.stop()
+    cargohold.stop()
   }
 }

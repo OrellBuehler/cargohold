@@ -62,5 +62,6 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 
 - **Report:** each kind of difference once, with the shortest request that still shows it. Payload is asked again before a difference counts.
 - **Repeat:** `--seed` with the number from the report sends the same requests again.
-- **Not compared:** requests that Payload answers with status 500. Cargohold only has to answer them.
+- **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
+- **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
 - **Left out so far:** collections with login or uploads, writes and GraphQL. `random.toml` lists whole apps that are left out, with the reason.

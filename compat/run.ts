@@ -380,9 +380,9 @@ const random = async () => {
     if (!result) {
       return report(`- not run, ${app}: all its collections have logins or uploads`)
     }
-    const { accepted, differences, documents, loggedIn, requests } = result
+    const { accepted, differences, documents, loggedIn, requests, unanswered } = result
     await report(
-      `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${accepted} answered with 200 by Payload, ${differences.length} kinds of difference`,
+      `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${accepted} answered with 200 by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
     )
     problems.push(
       ...differences
