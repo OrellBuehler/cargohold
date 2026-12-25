@@ -1,5 +1,5 @@
 pub(crate) mod permissions;
-mod slots;
+pub(crate) mod slots;
 pub(crate) mod state;
 mod tabs;
 mod view;

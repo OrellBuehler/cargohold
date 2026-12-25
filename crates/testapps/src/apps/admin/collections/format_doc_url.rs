@@ -1,6 +1,6 @@
+use cargohold::js::{Js, Prop};
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, Error, Result, UrlArgs, document, text,
-    textarea,
+    Collection, CollectionAdmin, CollectionVersions, DocUrlArgs, document, text, textarea,
 };
 
 pub fn format_doc_url() -> Collection {
@@ -23,43 +23,25 @@ pub fn format_doc_url() -> Collection {
         .field(textarea("description"))
 }
 
-// Not ported yet: admin/collections/FormatDocURL/index.ts:15
-//
-// ({ doc, defaultURL, req, collectionSlug, viewType }) => {
-//   // Disable linking for documents with title 'no-link'
-//   if (doc.title === 'no-link') {
-//     return null
-//   }
-//
-//   // Custom link for documents with title 'custom-link'
-//   if (doc.title === 'custom-link') {
-//     return '/custom-destination'
-//   }
-//
-//   // Example: Add query params based on user email (fallback for normal cases)
-//   if (
-//     req.user?.email === 'dev@payloadcms.com' &&
-//     viewType !== 'trash' &&
-//     doc._status === 'draft'
-//   ) {
-//     return defaultURL + '?admin=true'
-//   }
-//
-//   // Example: Different behavior in trash view (check this before user-specific logic)
-//   if (viewType === 'trash') {
-//     return defaultURL + '?from=trash'
-//   }
-//
-//   // Example: Collection-specific behavior for published docs
-//   if (collectionSlug === 'format-doc-url' && doc._status === 'published') {
-//     return defaultURL + '?published=true'
-//   }
-//
-//   // For all other documents, just return the default URL
-//   return defaultURL
-// }
-fn format_doc_url_format_doc_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "admin/collections/FormatDocURL/index.ts:15",
-    ))
+fn format_doc_url_format_doc_url(args: DocUrlArgs) -> Option<String> {
+    let doc = &args.doc;
+    let url = args.default_url;
+    let is_trash = args.view_type.as_deref() == Some("trash");
+    if doc.prop("title").is("no-link") {
+        return None;
+    }
+    if doc.prop("title").is("custom-link") {
+        return Some("/custom-destination".into());
+    }
+    let is_dev = args.req.user.prop("email").is("dev@payloadcms.com");
+    if is_dev && !is_trash && doc.prop("_status").is("draft") {
+        return Some(url + "?admin=true");
+    }
+    if is_trash {
+        return Some(url + "?from=trash");
+    }
+    if args.collection_slug == "format-doc-url" && doc.prop("_status").is("published") {
+        return Some(url + "?published=true");
+    }
+    Some(url)
 }

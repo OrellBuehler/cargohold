@@ -2,9 +2,10 @@ use std::sync::Arc;
 
 use cargohold_contracts::{
     Component, Document, Element, EntityConfig, FallbackLocale, HasFirstUser, Hidden, HiddenArgs,
-    Node, PageAnswer, PageArgs, PageView, RenderDocument, Req, Result, TemplateType, Value,
-    VerifyEmail, VisibleEntities, json,
+    Node, PageAnswer, PageArgs, PageView, RenderDocument, RenderList, Req, Result, TemplateType,
+    Value, VerifyEmail, VisibleEntities, json,
 };
+use tracing::error;
 
 use crate::{
     account,
@@ -14,6 +15,7 @@ use crate::{
     dashboard,
     document::{DocumentPage, Outcome},
     layout::filter_locales,
+    list::ListPage,
     meta, nav, preferences,
     route::{self, Route, View},
     url,
@@ -332,9 +334,32 @@ impl Page<'_> {
                 return Ok(Rendered::View(dashboard::view(&self.context).await?));
             }
             Some(View::Document) => return self.document().await,
+            Some(View::List | View::Trash | View::Hierarchy) => return self.list().await,
             _ => ui("NotFoundClient"),
         };
         Ok(Rendered::View(view.into()))
+    }
+
+    async fn list(&self) -> Result<Rendered> {
+        let Some(collection) = &self.route.collection else {
+            return Ok(Rendered::NotFound);
+        };
+        let page = ListPage {
+            context: &self.context,
+            collection: collection.clone(),
+            visible: &self.visible,
+            view_type: &self.route.view_type,
+            query: self.search_params.clone(),
+            search_params: self.search_params,
+            options: RenderList::new(collection.slug.as_str()).enable_row_selections(true),
+        };
+        Ok(match page.render().await {
+            Ok(view) => view.map_or(Rendered::NotFound, Rendered::View),
+            Err(error) => {
+                error!("the list could not be shown: {error}");
+                Rendered::View(Node::default())
+            }
+        })
     }
 
     async fn document(&self) -> Result<Rendered> {

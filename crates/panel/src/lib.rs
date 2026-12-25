@@ -1,6 +1,7 @@
 mod account;
 mod build_form_state;
 mod client_config;
+mod columns;
 mod component;
 mod context;
 mod dashboard;
@@ -12,6 +13,7 @@ mod form_data;
 mod form_state;
 mod join;
 mod layout;
+mod list;
 mod locking;
 mod meta;
 mod nav;
@@ -20,6 +22,8 @@ mod preferences;
 mod preview;
 mod route;
 mod schema;
+mod table;
+mod table_state;
 mod thumbnail;
 mod url;
 mod version_status;
@@ -90,6 +94,10 @@ impl Panel for AdminPanel {
             ServerFunction::RenderWidget(args) => {
                 Ok(json!(dashboard::render_widget(&context, args).await))
             }
+            ServerFunction::RenderList(args) => {
+                Ok(json!(list::render_list(&context, *args).await?))
+            }
+            ServerFunction::TableState(args) => Ok(table_state::call(&context, *args).await),
             ServerFunction::RenderDocument(args) => {
                 document::render_document(&context, *args).await
             }

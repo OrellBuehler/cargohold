@@ -278,7 +278,7 @@ struct Walk<'a> {
     preferences: Arc<Document>,
 }
 
-fn is_hidden_or_disabled(field: &Field) -> bool {
+pub(crate) fn is_hidden_or_disabled(field: &Field) -> bool {
     let is_disabled = match &field.admin.disabled {
         Toggle::Enabled(places) => *places == Default::default() || places.field == Some(true),
         _ => false,
