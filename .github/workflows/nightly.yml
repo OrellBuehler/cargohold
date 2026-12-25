@@ -21,3 +21,29 @@ jobs:
     uses: ./.github/workflows/reference.yml
     with:
       database: ${{ matrix.database }}
+
+  panel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/payload
+        with:
+          database: mongodb
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: packages/panel
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+        working-directory: compat/.payload
+      - name: Payload's browser tests, with real Payload behind the panel
+        run: bun packages/panel/e2e.ts --jobs 3
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panel
+          path: |
+            packages/panel/.e2e/*/*.log
+            packages/panel/.e2e/*/results.json
+          include-hidden-files: true
+          retention-days: 7
