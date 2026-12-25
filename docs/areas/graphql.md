@@ -13,7 +13,7 @@ Serves Payload's GraphQL API with the same schema.
 ## State
 
 - **There:** the schema, a parser, the checks and an executor in `crates/graphql`, with every query and mutation that Payload generates and the custom ones of an app. `endpoints` returns the routes for `/api/graphql` and the playground, and `start` adds them. The schema is built at the first request, as in Payload. `print_schema` returns it as text, for `generate:graphQLSchema`.
-- **Payload's tests:** `compat/pass/graphql.txt` lists what passes and which tests can't reach Cargohold. "should query upload enabled docs" of `collections-graphql` is not listed yet, because it waits for [Files](files.md).
+- **Payload's tests:** `compat/pass/graphql.txt` lists what passes and which tests can't reach Cargohold.
 - **Schema:** `bun compat/run.ts config` compares the schema of each of Payload's 141 test apps as text, or the error where Payload can't build one. Three apps are left out, with the reason in `compat/src/config.ts`.
 - **Checks and answers:** `crates/graphql/tests/payload` holds about 640 queries with the answers of `graphql-js`, including texts and positions of errors, and a test compares Cargohold with them. To write the answers again (needs the checkout that `bun compat/run.ts services` downloads), or to compare 20,000 random queries made with seed 1:
 

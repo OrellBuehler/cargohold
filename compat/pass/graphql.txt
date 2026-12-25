@@ -52,6 +52,7 @@ collections-graphql/int.spec.ts > collections-graphql > Querying > relationships
 collections-graphql/int.spec.ts > collections-graphql > select projection > should keep concurrent root field selections separate
 collections-graphql/int.spec.ts > collections-graphql > select projection > should keep the sub-selection for an aliased relationship
 collections-graphql/int.spec.ts > collections-graphql > should query correctly with draft argument
+collections-graphql/int.spec.ts > collections-graphql > should query upload enabled docs
 custom-graphql/int.spec.ts > Custom GraphQL > Isolated Transaction ID > should isolate transaction IDs between mutations in the same request
 custom-graphql/int.spec.ts > Custom GraphQL > Isolated Transaction ID > should isolate transaction IDs between queries in the same request
 graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should create a document with only internal hidden defaults without a data argument
