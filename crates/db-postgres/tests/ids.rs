@@ -53,7 +53,7 @@ fn stores_documents(name: &str, column: IdColumn, version: &'static str) {
             "title": "first",
             "category": ids[0].clone(),
             "related": related.clone(),
-            "notes": [{ "id": "1", "note": "one" }],
+            "notes": [{ "id": "row", "note": "one" }],
         };
         let article = create(&cms, "articles", article).await;
         let id: Id = serde_json::from_value(article["id"].clone()).unwrap();
