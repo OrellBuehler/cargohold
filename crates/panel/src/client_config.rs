@@ -138,6 +138,14 @@ pub(crate) fn static_label(label: &Label, i18n: &I18n) -> Value {
     }
 }
 
+fn single_sort(client: &mut Document) {
+    if let Some(sort) = client.get_mut("defaultSort")
+        && let Some([key]) = sort.as_array().map(Vec::as_slice)
+    {
+        *sort = key.clone();
+    }
+}
+
 pub(crate) struct Client<'a> {
     i18n: &'a I18n,
     id_type: IdType,
@@ -251,6 +259,7 @@ impl<'a> Client<'a> {
 
     fn collection(&self, collection: &SanitizedCollection) -> Value {
         let mut client = without(collection, &SERVER_COLLECTION);
+        single_sort(&mut client);
         let mut admin = without(&collection.admin, &SERVER_ADMIN);
         self.finish_admin(
             &mut admin,
@@ -422,6 +431,7 @@ impl<'a> Client<'a> {
                 }
             }
             FieldKind::Join(_) => {
+                single_sort(&mut client);
                 let target = joins.iter().find(|(join, _)| join.same_as(field));
                 let relation_to = target.and_then(|(_, target)| target.relation_to());
                 let mut target = Document::new();
