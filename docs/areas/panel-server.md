@@ -13,7 +13,7 @@ Answers the admin panel's requests with data, where Payload renders components o
 ## State
 
 - **There:** the start data, form state with conditions, validation and filter options, the pages for documents, versions, lists, trash, folders with their tree in the sidebar, dashboard, account, login and the first user, and all 15 server functions. The preferences of Payload's own endpoints are in `crates/app`.
-- **Not finished:** uploads in the panel (they wait for [Files](files.md)) and the rich text editor ([Rich text](rich-text.md)).
+- **Not finished:** the rich text editor ([Rich text](rich-text.md)), scheduled publishing and query presets ([Jobs and services](jobs-and-services.md)) and cropping of images ([Files](files.md)).
 
 What other areas and apps use:
 
@@ -45,6 +45,7 @@ During development the same variable at run time serves the folder directly, wit
 - A server component of the app becomes a browser component. It gets the props that Payload's client components get. A row label also gets `rowLabel`, `rowNumber` and `blockType`.
 - Form state shows a private error as "Something went wrong.", as the REST API does. Payload shows its text.
 - `switch-language` accepts only letters, digits, `-` and `_`, because the value ends up in a cookie.
+- The label of an option can be an `Element` where Payload takes JSX: `("ship", Element::new("svg"))`. Its HTML tags and props go to the browser as they are.
 - The condition of a document tab is `true` or `false`. Payload calls a function.
 - Lists do not repeat `depth` in the query they send back.
 - Searching a list for a word skips number fields. Payload on Postgres then finds every document without a number, or fails if the ID is searched.
@@ -59,7 +60,8 @@ During development the same variable at run time serves the folder directly, wit
 | `dashboard`, the three about widget types | None. They check generated TypeScript types and never call the server |
 | `admin/e2e/general`, should fall back to the static og:image without an og endpoint | None. Cargohold draws preview images, as Payload does with Next.js |
 | `admin/e2e/document-view`, should render `id` as `useAsTitle` fallback | None. Payload fails it on Postgres too, where IDs are numbers |
-| `group-by`, one that counts a group without a value, `bulk-edit`, five that type a number into an ID field, `fields-relationship`, 18 that expect an ID in a text, and all of `v4`, which does not start | None. Payload fails them on Postgres too |
+| `group-by`, one that counts a group without a value, `bulk-edit`, five that type a number into an ID field, `fields-relationship`, 18 that expect an ID in a text, `joins`, the two that delete a document and look at another table, and all of `v4`, which does not start | None. Payload fails them on Postgres too |
+| `fields/collections`: one each of `Code`, `Date`, `Indexed`, `SlugField` and `Textarea`, two of `Group` and three of `Relationship` | None. Payload fails them on Postgres too |
 | `locked-documents`, the two that unlock a document on save and on navigating away | None. They look for a lock by number only and find the one of another collection. Payload's test setup keeps counting IDs after a reset. The tests pass when the numbers differ |
 
 ## Work, in this order

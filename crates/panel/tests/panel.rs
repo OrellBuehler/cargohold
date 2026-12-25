@@ -2,9 +2,9 @@ use std::{env, fs};
 
 use cargohold::{
     AccessArgs, Auth, Body, Cms, Collection, CollectionAdmin, ConditionArgs, Config, Create,
-    DocumentExt, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id, LocalApi,
-    Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value, array,
-    document, handle, json, slug, start, text,
+    DocumentExt, Element, FallbackLocale, FieldAccessArgs, FieldAdmin, FindById, Hierarchy, Id,
+    LocalApi, Localization, Memory, Panel, PanelFiles, UpdateById, ValidateArgs, Validity, Value,
+    array, document, handle, json, select, slug, start, text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -346,5 +346,21 @@ fn drawers_and_tables_answer_partial_requests() {
         let table = client.call("table-state", args).await;
         assert_eq!(table.status, StatusCode::OK, "{}", table.body);
         assert_eq!(table.body["data"]["docs"][0]["title"], "One");
+    });
+}
+
+#[test]
+fn an_option_can_have_a_drawing_as_label() {
+    let drawing = Element::new("svg").prop("id", "ship");
+    let posts = posts().field(select("kind", [("ship", drawing)]));
+    run(vec![posts], async |client| {
+        let page = client.login().await.page(&["collections", "posts"]).await;
+        let collections = page["clientConfig"]["collections"].as_array().unwrap();
+        let posts = collections.iter().find(|item| item["slug"] == "posts");
+        let fields = posts.unwrap()["fields"].as_array().unwrap();
+        let kind = fields.iter().find(|field| field["name"] == "kind").unwrap();
+        let label = &kind["options"][0]["label"];
+        assert_eq!(label["$component"], "svg");
+        assert_eq!(label["props"]["id"], "ship");
     });
 }
