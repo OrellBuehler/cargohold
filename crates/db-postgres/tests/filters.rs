@@ -1,33 +1,14 @@
+mod common;
+
 use std::sync::{Arc, Mutex};
 
 use cargohold::{
-    Cms, Collection, Config, Create, Document, Find, LocalApi, Start, Value, Where, date,
-    db::PushSchema, document, json, number, postgres, start_with, text,
+    Cms, Collection, Config, Create, Document, Find, LocalApi, Value, Where, date, document, json,
+    number, text,
 };
 use cargohold_contracts::Operator;
 use cargohold_db_postgres::{IdColumn, Operand, OperatorHandler, Postgres, Sql, postgres_unaccent};
-use tokio_postgres::NoTls;
-
-fn with_database<F: Future<Output = ()>>(name: &str, test: impl FnOnce(Postgres) -> F) {
-    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL points to a Postgres server");
-    tokio::runtime::Runtime::new().unwrap().block_on(async {
-        let (client, connection) = tokio_postgres::connect(&url, NoTls).await.unwrap();
-        tokio::spawn(connection);
-        let database = format!("cargohold_filters_{name}");
-        for statement in ["drop database if exists", "create database"] {
-            let statement = format!("{statement} {database}");
-            client.batch_execute(&statement).await.unwrap();
-        }
-        let (server, _) = url.rsplit_once('/').unwrap();
-        test(postgres(format!("{server}/{database}"))).await;
-        let statement = format!("drop database {database} with (force)");
-        client.batch_execute(&statement).await.unwrap();
-    });
-}
-
-async fn start_app(config: Config) -> cargohold::Result<Cms> {
-    start_with(config, Start::Development(PushSchema::default())).await
-}
+use common::{start_app, with_database};
 
 fn config(db: Postgres) -> Config {
     let items = Collection::new("items")
