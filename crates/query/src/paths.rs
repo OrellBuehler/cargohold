@@ -68,7 +68,7 @@ fn internal<'a>(field: impl Into<Field>) -> Cow<'a, FlattenedField> {
     Cow::Owned(FlattenedField::new(field))
 }
 
-fn joined(path: &str, segment: &str) -> String {
+pub(crate) fn joined(path: &str, segment: &str) -> String {
     if path.is_empty() {
         segment.into()
     } else {
