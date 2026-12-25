@@ -27,9 +27,10 @@ const SERVER_FIELD: [&str; 14] = [
     "slugify",
 ];
 
-const SERVER_COLLECTION: [&str; 14] = [
+const SERVER_COLLECTION: [&str; 15] = [
     "access",
     "custom",
+    "customIDType",
     "dbName",
     "endpoints",
     "flattenedFields",
@@ -42,6 +43,18 @@ const SERVER_COLLECTION: [&str; 14] = [
     "sanitizedIndexes",
     "select",
     "typescript",
+];
+
+const CLIENT_AUTH: [&str; 9] = [
+    "cookies",
+    "depth",
+    "disableLocalStrategy",
+    "lockTime",
+    "loginWithUsername",
+    "maxLoginAttempts",
+    "removeTokenFromResponses",
+    "tokenExpiration",
+    "useAPIKey",
 ];
 
 const SERVER_ADMIN: [&str; 5] = [
@@ -125,12 +138,29 @@ pub(crate) fn static_label(label: &Label, i18n: &I18n) -> Value {
     }
 }
 
-struct Client<'a> {
+pub(crate) struct Client<'a> {
     i18n: &'a I18n,
     id_type: IdType,
 }
 
-impl Client<'_> {
+pub(crate) type JoinTargets = Vec<(Field, Field)>;
+
+pub(crate) fn join_targets(collection: &SanitizedCollection) -> JoinTargets {
+    let joins = collection.joins.values().flatten();
+    joins
+        .chain(&collection.polymorphic_joins)
+        .filter_map(|join| Some((join.field.clone(), join.target_field.clone()?)))
+        .collect()
+}
+
+impl<'a> Client<'a> {
+    pub(crate) fn of(req: &'a Req) -> Self {
+        Self {
+            i18n: &req.i18n,
+            id_type: req.cms.db.default_id_type(),
+        }
+    }
+
     fn config(&self, config: &SanitizedConfig) -> Value {
         let admin = &config.admin;
         let mut client_admin = document! {
@@ -226,7 +256,8 @@ impl Client<'_> {
         );
         client.insert("admin".into(), admin.into());
         if let Toggle::Enabled(auth) = &collection.auth {
-            let mut client_auth = without(auth, &["forgotPassword", "strategies", "verify"]);
+            let mut client_auth = object(auth);
+            client_auth.retain(|name, _| CLIENT_AUTH.contains(&name.as_str()));
             let interval = auth.forgot_password.min_request_interval;
             client_auth.insert(
                 "forgotPassword".into(),
@@ -237,14 +268,9 @@ impl Client<'_> {
             }
             client.insert("auth".into(), client_auth.into());
         }
-        let joins = collection.joins.values().flatten();
-        let joins: Vec<_> = joins
-            .chain(&collection.polymorphic_joins)
-            .filter_map(|join| Some((join.field.clone(), join.target_field.clone()?)))
-            .collect();
         client.insert(
             "fields".into(),
-            self.fields_with_id(&collection.fields, &joins),
+            self.fields_with_id(&collection.fields, &join_targets(collection)),
         );
         let hierarchy = match &collection.hierarchy {
             Toggle::Enabled(hierarchy) => without(hierarchy, &["slugify"]).into(),
@@ -334,10 +360,13 @@ impl Client<'_> {
         fields.map(|field| self.field(field, joins)).collect()
     }
 
-    fn field(&self, field: &Field, joins: &[(Field, Field)]) -> Value {
+    pub(crate) fn field(&self, field: &Field, joins: &[(Field, Field)]) -> Value {
         let mut client = without(field, &SERVER_FIELD);
         let is_tab = matches!(field.kind, FieldKind::Tab(_));
         let mut admin = without(&field.admin, &["components", "condition"]);
+        if admin.get("disabled") == Some(&json!({})) {
+            admin.insert("disabled".into(), true.into());
+        }
         match &field.admin.description {
             Some(Label::Function(_)) if !is_tab => {}
             Some(description) => {
@@ -408,7 +437,7 @@ impl Client<'_> {
         client.into()
     }
 
-    fn options(&self, options: &[SelectOption]) -> Value {
+    pub(crate) fn options(&self, options: &[SelectOption]) -> Value {
         let options = options.iter().map(|option| match option {
             SelectOption::Value(value) => value.as_str().into(),
             SelectOption::Labeled { label, value } => {

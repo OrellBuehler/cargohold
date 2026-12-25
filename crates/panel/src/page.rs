@@ -239,7 +239,6 @@ impl Page<'_> {
         answer.meta = meta::page(req, route, &self.current, &self.segments);
         answer.route_params = route.params(&self.segments);
         answer.template_type = route.template;
-        answer.template_class_name.clone_from(&route.class_name);
         answer.collection_slug = route
             .collection
             .as_ref()
@@ -255,10 +254,8 @@ impl Page<'_> {
             answer.view_actions = template.actions;
             answer.permissions = permissions.clone();
             answer.user.clone_from(user);
-            if let Some(class_name) = &route.class_name {
-                let class_name = class_name.as_str().into();
-                answer.template_props.insert("className".into(), class_name);
-            }
+        } else {
+            answer.template_class_name.clone_from(&route.class_name);
         }
         answer.visible_entities = self.visible;
         Ok(answer)
