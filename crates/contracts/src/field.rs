@@ -7,7 +7,7 @@ use crate::{
     Access, Component, ConditionArgs, DefaultValueArgs, Document, Editor, FieldAccessArgs,
     FieldHookArgs, FieldHookOutput, FilterOptionsArgs, Function, IntoFunction, JsonSchemaArgs,
     Label, SelectFilterOptionsArgs, SlugifyArgs, Sort, SyncFunction, Toggle, ValidateArgs,
-    Validity, Value, Where, macros::model,
+    Validity, Value, Where, macros::model, toggle::toggles,
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -294,6 +294,8 @@ pub struct DisabledIn {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_by: Option<bool>,
 }
+
+toggles!(DisabledIn);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -638,6 +640,14 @@ macro_rules! base_setters {
                 self
             }
 
+            pub fn json_schema_override(
+                mut self,
+                change: impl Fn(JsonSchemaArgs) -> Value + Send + Sync + 'static,
+            ) -> Self {
+                self.base.json_schema_overrides.push(SyncFunction::new(change));
+                self
+            }
+
             pub fn without_label(self) -> Self {
                 self.label(Label::Hidden)
             }
@@ -647,7 +657,8 @@ macro_rules! base_setters {
 
 base_setters! {
     flags: required localized unique index hidden disable_duplicate;
-    values: label: Label, default_value: DefaultValue, admin: FieldAdmin, custom: Document;
+    values: label: Label, default_value: DefaultValue, admin: FieldAdmin, custom: Document,
+        graphql: GraphqlField;
     access: create_access create read_access read update_access update validate_access validate;
     hooks: after_change after_read before_change before_duplicate before_validate
 }
@@ -888,6 +899,10 @@ pub fn tabs() -> FieldBuilder<TabsField> {
 
 pub fn collapsible(label: impl Into<Label>) -> FieldBuilder<CollapsibleField> {
     FieldBuilder::unnamed().label(label)
+}
+
+pub fn unlabeled_collapsible() -> FieldBuilder<CollapsibleField> {
+    FieldBuilder::unnamed()
 }
 
 pub fn unnamed_group() -> FieldBuilder<GroupField> {

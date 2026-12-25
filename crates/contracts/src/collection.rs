@@ -198,6 +198,7 @@ model! {
         #[serde(rename = "formatDocURL")]
         format_doc_url: async fn(UrlArgs) -> Option<String>,
         group: Option<Label>,
+        group_by: bool,
         hidden: Option<Hidden>,
         list_searchable_fields: Vec<String>,
         live_preview: Option<LivePreview>,

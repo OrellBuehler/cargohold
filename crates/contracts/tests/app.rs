@@ -6,11 +6,12 @@ use std::{
 
 use cargohold_contracts::{
     Access, AccessArgs, AdminConfig, BaseAccess, BeforeChangeArgs, Block, Cms, CmsParts,
-    Collection, CollectionAccess, Config, DatabaseAdapter, Document, DocumentExt, Endpoint, Error,
-    Find, Global, KvAdapter, LocaleConfig, Localization, Memory, Operation, Operations, Req,
-    RequestOptions, Response, Result, SanitizedCollection, SanitizedConfig, SanitizedGlobal, User,
-    ValidateArgs, Validity, array, blocks, db, document, field, group, json, json_response,
-    relationship, select, tabs, text, unnamed_tab,
+    Collection, CollectionAccess, Config, DatabaseAdapter, DisabledIn, Document, DocumentExt,
+    Endpoint, Error, Field, FieldAdmin, Find, Global, GraphqlField, KvAdapter, LocaleConfig,
+    Localization, Memory, Operation, Operations, Req, RequestOptions, Response, Result,
+    SanitizedCollection, SanitizedConfig, SanitizedGlobal, User, ValidateArgs, Validity, array,
+    blocks, db, document, field, group, json, json_response, relationship, select, tabs, text,
+    unlabeled_collapsible, unnamed_tab,
 };
 use http::StatusCode;
 
@@ -213,6 +214,36 @@ fn a_config_is_written_as_data() {
             "description",
             "seo"
         ]
+    );
+}
+
+#[test]
+fn off_is_written_as_false() {
+    let admin = |admin: AdminConfig| json!(admin).get("autoLogin").cloned();
+    assert_eq!(admin(AdminConfig::new()), None);
+    assert_eq!(
+        admin(AdminConfig::new().auto_login(false)),
+        Some(json!(false))
+    );
+    let field = Field::from(
+        unlabeled_collapsible()
+            .admin(FieldAdmin::new().disabled(DisabledIn {
+                group_by: Some(true),
+                ..DisabledIn::default()
+            }))
+            .graphql(GraphqlField {
+                complexity: Some(2),
+            })
+            .json_schema_override(|args| args.json_schema),
+    );
+    assert_eq!(
+        json!(field),
+        json!({
+            "type": "collapsible",
+            "admin": { "disabled": { "groupBy": true } },
+            "graphQL": { "complexity": 2 },
+            "jsonSchema": [{ "$function": true }],
+        })
     );
 }
 

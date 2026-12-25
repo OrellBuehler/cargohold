@@ -556,7 +556,7 @@ model! {
 model! {
     #[derive(Clone, Debug, Serialize)]
     pub struct AdminConfig {
-        auto_login: Option<AutoLogin>,
+        auto_login: Toggle<AutoLogin>,
         auto_refresh: bool,
         avatar: Avatar,
         #[serde(skip_serializing_if = "Document::is_empty")]
@@ -605,6 +605,8 @@ pub struct AutoLogin {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
 }
+
+toggles!(AutoLogin);
 
 impl fmt::Debug for AutoLogin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
