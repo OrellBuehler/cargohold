@@ -1,11 +1,17 @@
 mod common;
 
+use std::sync::{Arc, Mutex};
+
 use cargohold::{
-    Auth, Create, DocumentExt, Error, LocalApi, Login, LoginHookArgs, Result, Value, document, json,
+    Auth, Cms, CmsParts, Create, Document, DocumentExt, Error, IdType, LocalApi, Login,
+    LoginHookArgs, Page, Result, Value,
+    db::{Database, DbContext, Find, FindOne, UpdateOne},
+    document, json,
 };
+use cargohold_auth::hash_password;
 use http::StatusCode;
 
-use crate::common::{PASSWORD, add_user, run, stored_user, users};
+use crate::common::{PASSWORD, add_user, change_user, run, stored_user, users};
 
 #[test]
 fn the_first_user_registers_and_is_logged_in() {
@@ -139,5 +145,73 @@ fn an_email_registers_once() {
         let create = Create::new("users", data).override_access(true);
         let error = client.cms.create(create).await.unwrap_err();
         assert_eq!(error.status, StatusCode::BAD_REQUEST);
+    });
+}
+
+struct ChangesPassword {
+    inner: Arc<dyn Database>,
+    change: Mutex<Option<Document>>,
+}
+
+#[async_trait::async_trait]
+impl Database for ChangesPassword {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn default_id_type(&self) -> IdType {
+        self.inner.default_id_type()
+    }
+
+    async fn find(&self, context: &DbContext, args: Find) -> Result<Page> {
+        self.inner.find(context, args).await
+    }
+
+    async fn find_one(&self, context: &DbContext, args: FindOne) -> Result<Option<Document>> {
+        self.inner.find_one(context, args).await
+    }
+
+    async fn update_one(&self, context: &DbContext, args: UpdateOne) -> Result<Option<Document>> {
+        let change = match args.data.contains_key("hash") {
+            true => self.change.lock().unwrap().take(),
+            false => None,
+        };
+        if let Some(data) = change {
+            let id = self.inner.find_one(context, FindOne::new("users")).await?;
+            let update = UpdateOne::new("users", data).id(id.unwrap().id().unwrap());
+            self.inner.update_one(context, update).await?;
+        }
+        self.inner.update_one(context, args).await
+    }
+}
+
+#[test]
+fn a_password_changed_during_login_stays() {
+    run(users(Auth::default()), async |client| {
+        add_user(&client).await;
+        let changed = hash_password("changed", 100_000).await.unwrap();
+        let change = document! { "hash": changed.hash.as_str(), "salt": changed.salt.as_str() };
+        let outdated = hash_password(PASSWORD, 600_000).await.unwrap();
+        change_user(
+            &client,
+            document! { "hash": outdated.hash, "salt": outdated.salt },
+        )
+        .await;
+
+        let cms = Cms::new(CmsParts {
+            db: Arc::new(ChangesPassword {
+                inner: client.cms.db.clone(),
+                change: Mutex::new(Some(change)),
+            }),
+            config: client.cms.config.clone(),
+            email: None,
+            kv: client.cms.kv.clone(),
+            operations: client.cms.operations.clone(),
+        });
+        let data = document! { "email": "dev@example.com", "password": PASSWORD };
+        cms.login(Login::new("users", data)).await.unwrap();
+        let stored = stored_user(&client).await;
+        assert_eq!(stored["hash"], changed.hash.as_str());
+        assert_eq!(stored["salt"], changed.salt.as_str());
     });
 }

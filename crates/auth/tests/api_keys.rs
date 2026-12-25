@@ -1,13 +1,14 @@
 mod common;
 
 use cargohold::{
-    AccessArgs, ApiKeys, Auth, Create, Document, DocumentExt, LocalApi, UpdateById, Value,
-    document, json,
+    AccessArgs, ApiKeys, Auth, Collection, Config, Create, Document, DocumentExt, Endpoint,
+    FieldAccessArgs, LocalApi, Memory, ReadHookArgs, Req, UpdateById, Value, document, json,
+    json_response, relationship, text,
 };
 use cargohold_auth::{Keyring, RotateSecret, RotatedSecret, rotate_secret};
 use http::StatusCode;
 
-use crate::common::{Client, PASSWORD, change_user, run, stored_user, users};
+use crate::common::{Client, PASSWORD, change_user, run, run_config, stored_user, users};
 
 const KEY: &str = "0123456789abcdef0123456789abcdef";
 
@@ -124,5 +125,54 @@ fn keys_move_to_a_new_secret() {
             assert_eq!(result, RotatedSecret { migrated, skipped });
         }
         assert!(with_key(&client, KEY).sees_users().await);
+    });
+}
+
+#[test]
+fn a_masked_key_shows_its_end_after_a_login() {
+    run(users(with_keys(false)), async |client| {
+        add_user(&client, KEY).await;
+        change_user(&client, document! { "apiKeyLast4": "••••" }).await;
+        assert!(with_key(&client, KEY).sees_users().await);
+        assert_eq!(stored_user(&client).await["apiKeyLast4"], "cdef");
+    });
+}
+
+#[test]
+fn the_user_of_a_request_is_read_like_a_document() {
+    let mut users = users(Auth {
+        depth: 1,
+        ..with_keys(false)
+    })
+    .field(text("restricted").read_access(|_: FieldAccessArgs| false))
+    .field(relationship("team", "teams"))
+    .after_read(|args: ReadHookArgs| {
+        let mut doc = args.doc;
+        let has_key = doc.contains_key("apiKey") || doc.contains_key("apiKeyIndex");
+        doc.insert("hasKey".into(), has_key.into());
+        doc
+    });
+    let whoami = async |req: Req| json_response(StatusCode::OK, &req.user);
+    users = users.endpoint(Endpoint::get("/whoami", whoami));
+    let teams = Collection::new("teams").field(text("name"));
+    let config = Config::new("secret", Memory).collection(users);
+    run_config(config.collection(teams), async |client| {
+        let team = Create::new("teams", document! { "name": "Crew" }).override_access(true);
+        let team = client.cms.create(team).await.unwrap();
+        let data = document! {
+            "email": "dev@example.com", "password": PASSWORD, "apiKey": KEY,
+            "restricted": "value", "team": team["id"].clone(),
+        };
+        let create = Create::new("users", data).override_access(true);
+        client.cms.create(create).await.unwrap();
+        let client = with_key(&client, KEY);
+        let user = client
+            .send("GET", "/api/users/whoami", json!({}))
+            .await
+            .body;
+        assert_eq!(user["hasKey"], false, "{user}");
+        assert_eq!(user["restricted"], "value");
+        assert_eq!(user["team"]["name"], "Crew");
+        assert_eq!(user["_strategy"], "api-key");
     });
 }

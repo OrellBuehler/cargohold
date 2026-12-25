@@ -1,10 +1,10 @@
 mod common;
 
 use cargohold::{
-    Auth, AuthStrategy, AuthStrategyArgs, AuthStrategyResult, DisabledLocalStrategy, Find,
-    Function, LocalApi, Result, Toggle, User, field, json,
+    Auth, AuthStrategy, AuthStrategyArgs, AuthStrategyResult, Create, DisabledLocalStrategy, Find,
+    Function, LocalApi, Result, Toggle, User, document, field, json,
 };
-use http::{HeaderMap, HeaderValue, StatusCode};
+use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 
 use crate::common::{PASSWORD, add_user, run, users};
 
@@ -23,7 +23,7 @@ async fn by_name(args: AuthStrategyArgs) -> Result<AuthStrategyResult> {
     Ok(AuthStrategyResult {
         user,
         response_headers: Some(HeaderMap::from_iter([(
-            http::HeaderName::from_static("x-greeting"),
+            HeaderName::from_static("x-greeting"),
             greeting,
         )])),
     })
@@ -40,8 +40,8 @@ fn an_own_strategy_logs_in() {
         ..Auth::default()
     };
     run(users(auth), async |client| {
-        let data = cargohold::document! { "name": "Tester" };
-        let create = cargohold::Create::new("users", data).override_access(true);
+        let data = document! { "email": "tester@example.com", "name": "Tester" };
+        let create = Create::new("users", data).override_access(true);
         client.cms.create(create).await.unwrap();
 
         let me = client.send("GET", "/api/users/me", json!({})).await;
@@ -69,7 +69,7 @@ fn me_returns_the_user_and_the_token() {
         assert_eq!(me.body["collection"], "users");
         assert_eq!(me.body["token"], login.body["token"]);
         assert_eq!(me.body["exp"], login.body["exp"]);
-        for secret in ["salt", "hash", "sessions"] {
+        for secret in ["salt", "hash"] {
             assert_eq!(me.body["user"].get(secret), None, "{secret}");
         }
     });

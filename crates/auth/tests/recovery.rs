@@ -1,9 +1,15 @@
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst},
+    },
+    time::Duration,
+};
 
 use cargohold::{
-    AccessArgs, Auth, AuthEmailArgs, Config, DocumentExt, EmailAdapter, EmailMessage,
+    AccessArgs, Auth, AuthEmailArgs, Cms, Config, DocumentExt, EmailAdapter, EmailMessage, Error,
     ForgotPassword, ForgotPasswordOptions, LocalApi, LoginWithUsername, Memory, ResetPassword,
     Result, Value, VerifyOptions, document, json,
 };
@@ -15,7 +21,11 @@ const NEW_PASSWORD: &str = "another password";
 const FUTURE: &str = "2999-01-01T00:00:00.000Z";
 
 #[derive(Clone, Default)]
-struct Outbox(Arc<Mutex<Vec<EmailMessage>>>);
+struct Outbox {
+    sent: Arc<Mutex<Vec<EmailMessage>>>,
+    failures: Arc<AtomicUsize>,
+    delay: Arc<AtomicU64>,
+}
 
 #[async_trait::async_trait]
 impl EmailAdapter for Outbox {
@@ -32,14 +42,19 @@ impl EmailAdapter for Outbox {
     }
 
     async fn send(&self, message: EmailMessage) -> Result<Value> {
-        self.0.lock().unwrap().push(message);
+        let count_down = |left: usize| left.checked_sub(1);
+        if self.failures.try_update(SeqCst, SeqCst, count_down).is_ok() {
+            return Err(Error::internal("Email provider unavailable"));
+        }
+        tokio::time::sleep(Duration::from_millis(self.delay.load(SeqCst))).await;
+        self.sent.lock().unwrap().push(message);
         Ok(Value::Null)
     }
 }
 
 impl Outbox {
     fn take(&self) -> Vec<EmailMessage> {
-        std::mem::take(&mut self.0.lock().unwrap())
+        std::mem::take(&mut self.sent.lock().unwrap())
     }
 }
 
@@ -210,5 +225,51 @@ fn apps_write_their_own_reset_email() {
         let args = ForgotPassword::new("users", document! { "email": "dev@example.com" });
         let error = client.cms.forgot_password(args).await.unwrap_err();
         assert_eq!(error.message, "Missing username.");
+    });
+}
+
+async fn forgot(cms: Cms) -> Result<Option<String>> {
+    let data = document! { "email": "dev@example.com" };
+    cms.forgot_password(ForgotPassword::new("users", data))
+        .await
+}
+
+#[test]
+fn simultaneous_requests_send_one_email() {
+    run_with_email(Auth::default(), async |client, outbox| {
+        add_user(&client).await;
+        outbox.delay.store(100, SeqCst);
+        let first = tokio::spawn(forgot(client.cms.clone()));
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert!(forgot(client.cms.clone()).await.unwrap().is_none());
+        assert!(first.await.unwrap().unwrap().is_some());
+        assert_eq!(outbox.take().len(), 1);
+    });
+}
+
+#[test]
+fn a_failed_email_can_be_repeated_at_once() {
+    run_with_email(Auth::default(), async |client, outbox| {
+        add_user(&client).await;
+        outbox.failures.store(1, SeqCst);
+        let error = forgot(client.cms.clone()).await.unwrap_err();
+        assert_eq!(error.message, "Email provider unavailable");
+        assert!(forgot(client.cms.clone()).await.unwrap().is_some());
+        assert_eq!(outbox.take().len(), 1);
+    });
+}
+
+#[test]
+fn expired_reset_tokens_are_refused() {
+    run_with_email(Auth::default(), async |client, _| {
+        add_user(&client).await;
+        let token = forgot(client.cms.clone()).await.unwrap().unwrap();
+        let data = document! { "resetPasswordExpiration": "2020-01-01T00:00:00.000Z" };
+        change_user(&client, data).await;
+        let answer = reset(&client, &token).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN);
+        let message = &answer.body["errors"][0]["message"];
+        assert_eq!(message, "Token is either invalid or has expired.");
+        assert_eq!(client.login(PASSWORD).await.status, StatusCode::OK);
     });
 }
