@@ -1,5 +1,6 @@
 use cargohold::{
-    Collection, CollectionVersions, Document, FieldAdmin, ReadHookArgs, point, relationship, text,
+    Collection, CollectionVersions, Document, Error, FieldAdmin, ReadHookArgs, Result, point,
+    relationship, text,
 };
 
 pub fn posts() -> Collection {
@@ -35,6 +36,23 @@ pub fn posts() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-fn posts_before_read(args: ReadHookArgs) -> Option<Document> {
-    Some(args.doc)
+// Not ported yet: plugin-mcp/collections/Posts.ts:50
+//
+// ({ doc, req }) => {
+//   if (req.payloadAPI === 'MCP') {
+//     // Handle both localized (object) and non-localized (string) title
+//     if (typeof doc.title === 'object' && doc.title !== null) {
+//       // Localized field - update all locale values
+//       Object.keys(doc.title).forEach((locale) => {
+//         doc.title[locale] = `${doc.title[locale]} (MCP Hook Override)`
+//       })
+//     } else if (typeof doc.title === 'string') {
+//       // Non-localized field
+//       doc.title = `${doc.title} (MCP Hook Override)`
+//     }
+//   }
+//   return doc
+// }
+fn posts_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
+    Err(Error::not_implemented("plugin-mcp/collections/Posts.ts:50"))
 }

@@ -7,11 +7,10 @@ use cargohold::{
     ValidateArgs, Validity, Value, array, blocks, checkbox, field, join, json, point, relationship,
     rich_text, select, text,
 };
-
-use crate::apps::validate::{shared, shared::is_on, write_safety};
-
 use cargohold_fields::created_by;
 use http::Method;
+
+use crate::apps::validate::{shared, shared::is_on, write_safety};
 
 // Not ported yet: block_rich_text: editor (lexicalEditor), validate/collections.ts:158
 pub fn validation_collection() -> Collection {

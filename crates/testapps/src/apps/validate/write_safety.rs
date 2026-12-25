@@ -7,6 +7,7 @@ use cargohold::{
 use cargohold_versions::{SaveVersion, save_version};
 
 const TARGETS: &str = "validation-write-targets";
+
 const TARGET_SETTINGS: &str = "validation-write-target-settings";
 
 pub async fn run_write_attempt(args: BeforeChangeArgs) -> Result<Document> {

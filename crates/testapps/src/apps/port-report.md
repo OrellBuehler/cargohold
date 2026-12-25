@@ -10,15 +10,16 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 314 |
 | Fields | 5423 |
 | Endpoints | 35 |
-| Functions | 1123 of 1419 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1109 of 1273 |
+| Functions | 1080 of 1377 |
+| Others that are written by hand | 80 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1066 of 1231 |
 
 ## Left to do
 
 - 2 times: has an unknown form
 - 176 times: has no counterpart yet
 - 57 times: is not ported
-- 296 times: needs to be written by hand
+- 217 times: needs to be written by hand
 
 ### a11y/collections/posts
 
@@ -56,17 +57,6 @@ Written by `cargohold-port`, do not edit.
 
 - `db (postgresAdapter)` has no counterpart yet, `access-control/config.postgreslogs.ts:21`
 
-### access_control/get_config
-
-- `doc_level_access_before_delete` needs to be written by hand because it calls `beforeDeleteCalls.push`, `access-control/getConfig.ts:734`
-- `inherited_read_versions_read_access` needs to be written by hand because it uses the variable `inheritedReadVersionsAllowedID`, which changes, `access-control/getConfig.ts:885`
-- `parent_field_read_access` needs to be written by hand because it waits for `new Promise((resolve) => setTimeout(reso…`, `access-control/getConfig.ts:1068`
-- `parent_field_update_access` needs to be written by hand because it waits for `new Promise((resolve) => setTimeout(reso…`, `access-control/getConfig.ts:1073`
-- `read_versions` needs to be written by hand because it uses the variable `inheritedReadVersionsAllowedVersionID`, which changes, `access-control/getConfig.ts:123`
-- `test_read_access` needs to be written by hand because it waits for `payload.findGlobal({ slug: 'settings', o…`, `access-control/getConfig.ts:1270`
-- `use_request_headers_access` needs to be written by hand because it calls `requestHeaders.get`, `access-control/getConfig.ts:92`
-- `users_admin_access` needs to be written by hand because it creates `new Promise((resolve) => {`, `access-control/getConfig.ts:149`
-
 ### admin/collections/format_doc_url
 
 - `format_doc_url_format_doc_url` needs to be written by hand because it reads `viewType`, `admin/collections/FormatDocURL/index.ts:15`
@@ -95,40 +85,6 @@ Written by `cargohold-port`, do not edit.
 ### admin_bar/config
 
 - `upload.transformers` has no counterpart yet, `admin-bar/config.ts:17`
-
-### auth/api_key/collections/api_keys
-
-- `api_keys_after_read` needs to be written by hand because it reads `fallbackLocale`, `auth/api-key/collections/APIKeys.ts:31`
-
-### auth/config
-
-- `password_validate` needs to be written by hand because it uses `/\d/`, `auth/config.ts:328`
-
-### auth/custom_strategy/config
-
-- `custom_authentication_strategy` needs to be written by hand because it takes `AuthStrategyArgs`, `auth/custom-strategy/config.ts:12`
-
-### auth/jwt/collections/jwt_users
-
-- `jwt_users_after_read` needs to be written by hand because it reads `fallbackLocale`, `auth/jwt/collections/JWTUsers.ts:30`
-
-### auth/removed_token/config
-
-- `refresh_with_provider_cookie` needs to be written by hand because it takes `RefreshHookArgs`, `auth/removed-token/config.ts:12`
-
-### auth_session/test_o_auth_provider
-
-- `advance_test_o_auth_session_clock_handler` needs to be written by hand because it waits for `readNonNegativeTimeValue({ key: 'duratio…`, `auth-session/testOAuthProvider.ts:302`
-- `arm_provider_refresh_barrier_handler` needs to be written by hand because it reads `json`, `auth-session/testOAuthProvider.ts:329`
-- `authenticate_test_o_auth_session` needs to be written by hand because it takes `AuthStrategyArgs`, `auth-session/testOAuthProvider.ts:146`
-- `expose_test_o_auth_session_expiration` needs to be written by hand because it takes `MeHookArgs`, `auth-session/testOAuthProvider.ts:185`
-- `login_test_o_auth_session_handler` needs to be written by hand because it waits for `req.payload.find({`, `auth-session/testOAuthProvider.ts:273`
-- `read_provider_refresh_barrier_handler` needs to be written by hand because it calls `providerRefreshBarrier.read`, `auth-session/testOAuthProvider.ts:353`
-- `release_provider_refresh_barrier_handler` needs to be written by hand because it calls `providerRefreshBarrier.release`, `auth-session/testOAuthProvider.ts:359`
-- `reset_test_o_auth_session_handler` needs to be written by hand because it waits for `readNonNegativeTimeValue({ key: 'nowMs',…`, `auth-session/testOAuthProvider.ts:254`
-- `revoke_test_o_auth_session_after_logout` needs to be written by hand because it calls `refreshedSessionsByRequestHeaders.delete`, `auth-session/testOAuthProvider.ts:244`
-- `revoke_test_o_auth_session_handler` needs to be written by hand because it calls `testOAuthSessionStore.revoke`, `auth-session/testOAuthProvider.ts:319`
-- `rotate_test_o_auth_session` needs to be written by hand because it takes `RefreshHookArgs`, `auth-session/testOAuthProvider.ts:208`
 
 ### authorship/config
 
@@ -200,7 +156,7 @@ Written by `cargohold-port`, do not edit.
 
 ### database/migrate_to_blocks_as_json/generated_after_migration_config
 
-- `db (postgresAdapter)` has no counterpart yet, `database/migrate-to-blocks-as-json/GENERATED_after_migration.config.ts:22`
+- `db (postgresAdapter)` has no counterpart yet, `database/migrate-to-blocks-as-json/GENERATED_after_migration.config.ts:21`
 
 ### database/row_id_migration/config
 
@@ -228,20 +184,6 @@ Written by `cargohold-port`, do not edit.
 
 - `editor (lexicalEditor)` has no counterpart yet, `embed/config.ts:21`
 
-### endpoints/endpoints/collections
-
-- `post_whoami_handler` needs to be written by hand because it uses `try {`, `endpoints/endpoints/collections.ts:28`
-
-### endpoints/endpoints/globals
-
-- `post_global_handler` needs to be written by hand because it reads `body`, `endpoints/endpoints/globals.ts:7`
-
-### endpoints/endpoints/root
-
-- `options_custom_cors_handler` needs to be written by hand because it sets the headers of a response, `endpoints/endpoints/root.ts:53`
-- `post_path_handler` needs to be written by hand because it reads `body`, `endpoints/endpoints/root.ts:18`
-- `post_root_handler` needs to be written by hand because it reads `body`, `endpoints/endpoints/root.ts:46`
-
 ### field_access_context/collections/parents
 
 - `field_access_context_parents_before_operation` needs to be written by hand because it takes `BeforeOperationArgs`, `field-access-context/collections/Parents/index.ts:9`
@@ -259,46 +201,17 @@ Written by `cargohold-port`, do not edit.
 
 - `title_validate` needs to be written by hand because it uses `try {`, `field-error-states/collections/PrevValue/index.ts:17`
 
-### field_paths/collections/field_paths
-
-- `top_level_named_field_after_read` needs to be written by hand because it changes the variable `data`, `field-paths/collections/FieldPaths/index.ts:33`
-- `top_level_named_field_before_change` needs to be written by hand because it changes the variable `data`, `field-paths/collections/FieldPaths/index.ts:32`
-- `top_level_named_field_before_duplicate` needs to be written by hand because it changes the variable `data`, `field-paths/collections/FieldPaths/index.ts:34`
-- `top_level_named_field_before_validate` needs to be written by hand because it changes the variable `data`, `field-paths/collections/FieldPaths/index.ts:31`
-
 ### fields/collections/array
 
 - `ui_field: a function in data` is not ported, `fields/collections/Array/index.ts:37`
 
 ### fields/collections/blocks
 
-- `blocks_with_dynamic_filter_options_filter_options` needs to be written by hand because it returns `Option<Vec<String>>`, `fields/collections/Blocks/index.ts:644`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `fields/collections/Blocks/index.ts:30`
-
-### fields/collections/conditional_logic
-
-- `number_field_condition` needs to be written by hand because it reads `path`, `fields/collections/ConditionalLogic/index.ts:313`
-
-### fields/collections/custom_id_nested
-
-- `id_default_value` needs to be written by hand because it calls `Math.floor`, `fields/collections/CustomIDNested/index.ts:22`
-
-### fields/collections/date
-
-- `date_with_timezone_with_disabled_columns_override_field` needs to be written by hand because it takes `Field`, `fields/collections/Date/index.ts:269`
-
-### fields/collections/email
-
-- `default_async_default_value` needs to be written by hand because it creates `new Promise((resolve) =>`, `fields/collections/Email/index.ts:62`
 
 ### fields/collections/radio/custom_jsx_label
 
 - `custom_jsx_label` needs to be written by hand because it uses `(`, `fields/collections/Radio/CustomJSXLabel.tsx:1`
-
-### fields/collections/select
-
-- `select_async_filter_options_filter_options` needs to be written by hand because it takes `SelectFilterOptionsArgs`, `fields/collections/Select/index.ts:298`
-- `select_with_filtered_options_filter_options` needs to be written by hand because it takes `SelectFilterOptionsArgs`, `fields/collections/Select/index.ts:268`
 
 ### fields/collections/select/custom_jsx_label
 
@@ -306,22 +219,7 @@ Written by `cargohold-port`, do not edit.
 
 ### fields/collections/tabs
 
-- `hooks_tab_after_change` needs to be written by hand because it sets `originalDoc.hooksTab.afterChange`, `fields/collections/Tabs/index.ts:315`
-- `hooks_tab_after_read` needs to be written by hand because it sets `data.hooksTab`, `fields/collections/Tabs/index.ts:321`
-- `hooks_tab_before_change` needs to be written by hand because it sets `data.hooksTab`, `fields/collections/Tabs/index.ts:306`
-- `hooks_tab_before_validate` needs to be written by hand because it sets `data.hooksTab`, `fields/collections/Tabs/index.ts:297`
 - `rich_text: editor (lexicalEditor)` has no counterpart yet, `fields/collections/Blocks/index.ts:30`
-
-### fields/collections/text
-
-- `default_async_default_value` needs to be written by hand because it creates `new Promise((resolve) =>`, `fields/collections/Text/index.ts:119`
-- `field_with_default_value_default_value` needs to be written by hand because it creates `new Promise((resolve) => setTimeout(() =…`, `fields/collections/Text/index.ts:136`
-- `localized_custom_validate_validate` needs to be written by hand because it calls `JSON.stringify`, `fields/collections/Text/index.ts:68`
-
-### fields/collections/textarea
-
-- `default_async_default_value` needs to be written by hand because it creates `new Promise((resolve) =>`, `fields/collections/Textarea/index.ts:82`
-- `field_with_default_value_default_value` needs to be written by hand because it creates `new Promise((resolve) => setTimeout(() =…`, `fields/collections/Textarea/index.ts:99`
 
 ### fields/config
 
@@ -755,6 +653,10 @@ Written by `cargohold-port`, do not edit.
 ### plugin_mcp/collections/pages
 
 - `pages_update_access` needs to be written by hand because it reads `payload`, `plugin-mcp/collections/Pages.ts:11`
+
+### plugin_mcp/collections/posts
+
+- `posts_before_read` needs to be written by hand because it compares with "MCP", `plugin-mcp/collections/Posts.ts:50`
 
 ### plugin_mcp/config
 
@@ -1236,50 +1138,10 @@ Written by `cargohold-port`, do not edit.
 - `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
 - `created_by_label` needs to be written by hand because it comes from a package, `label of a package`
 - `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-- `nested_localized_array_before_validate` needs to be written by hand because it uses `args.req` as a value, `validate/collections.ts:557`
-- `title_after_read` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:488`
-- `title_before_change` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:109`
-- `title_before_validate` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:120`
-- `title_validate` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:145`
-- `update_protected_update_access` needs to be written by hand because it calls `fallbackAccessEvents.push`, `validate/collections.ts:390`
-- `validation_custom_buttons_items_before_validate` needs to be written by hand because it uses `args.req` as a value, `validate/collections.ts:720`
-- `validation_custom_buttons_items_validate_access` needs to be written by hand because it uses `args.req` as a value, `validate/collections.ts:681`
-- `validation_fallback_items_update_access` needs to be written by hand because it calls `fallbackAccessEvents.push`, `validate/collections.ts:365`
-- `validation_items_before_change` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:288`
-- `validation_items_before_validate` needs to be written by hand because it calls `recordGraphQLValidationTransaction`, `validate/collections.ts:342`
-- `validation_items_create_access` needs to be written by hand because it calls `recordPermissionOperation`, `validate/collections.ts:78`
-- `validation_items_delete_access` needs to be written by hand because it calls `recordPermissionOperation`, `validate/collections.ts:82`
-- `validation_items_read_access` needs to be written by hand because it calls `recordPermissionOperation`, `validate/collections.ts:86`
-- `validation_items_update_access` needs to be written by hand because it calls `recordPermissionOperation`, `validate/collections.ts:90`
-- `validation_items_validate_access` needs to be written by hand because it calls `accessEvents.push`, `validate/collections.ts:94`
-- `validation_publish_items_before_validate` needs to be written by hand because it uses `args.req` as a value, `validate/collections.ts:601`
-- `validation_publish_items_title_before_change` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:502`
-- `validation_where_items_before_validate` needs to be written by hand because it calls `recordHook`, `validate/collections.ts:455`
-- `validation_where_items_update_access` needs to be written by hand because it calls `fallbackAccessEvents.push`, `validate/collections.ts:420`
 
 ### validate/collections/input_schema
 
 - `body: editor (lexicalEditor)` has no counterpart yet, `validate/collections/InputSchema.ts:41`
-
-### validate/config
-
-- `filter_available_locales` needs to be written by hand because it takes `FilterLocalesArgs`, `validate/config.ts:39`
-- `validation_write_guard_probe_handler` needs to be written by hand because it takes `TaskArgs`, `validate/config.ts:31`
-
-### validate/globals
-
-- `validation_access_source_settings_before_validate` needs to be written by hand because it calls `globalValidationSourceEvents.push`, `validate/globals.ts:234`
-- `validation_denied_settings_before_validate` needs to be written by hand because it calls `scheduledValidationEvents.push`, `validate/globals.ts:144`
-- `validation_draft_source_settings_before_validate` needs to be written by hand because it calls `globalValidationSourceEvents.push`, `validate/globals.ts:202`
-- `validation_fallback_settings_update_access` needs to be written by hand because it calls `fallbackAccessEvents.push`, `validate/globals.ts:110`
-- `validation_settings_before_validate` needs to be written by hand because it calls `recordGraphQLValidationTransaction`, `validate/globals.ts:98`
-- `validation_settings_read_access` needs to be written by hand because it calls `recordPermissionOperation`, `validate/globals.ts:30`
-- `validation_settings_update_access` needs to be written by hand because it calls `recordPermissionOperation`, `validate/globals.ts:34`
-- `validation_settings_validate_access` needs to be written by hand because it calls `accessEvents.push`, `validate/globals.ts:38`
-
-### validate/write_safety
-
-- `run_write_attempt` needs to be written by hand because it uses `switch (data.writeAttempt) {`, `validate/writeSafety.ts:15`
 
 ### versions/collections/diff
 
