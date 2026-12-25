@@ -3,7 +3,7 @@
 Converts a Payload 4 app to Rust. Node has to be installed on the machine that runs it, and the app's packages too.
 
 ```sh
-cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--data <folder>]
+cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--panel <folder>] [--data <folder>]
 ```
 
 `<folder>` is the root of the original source, each `<config>` a file in it that exports a config. The result is one Rust file for each original file, `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control.
@@ -109,6 +109,20 @@ The migrations that Payload wrote for a new version call the same step of Cargoh
 
 Every other step of a migration stands there as a comment, and the migration fails at that place until you write it. A migration that exists already is never written again. To get a new version, delete its file.
 
+## Components of the admin panel
+
+Payload's admin panel stays in React, so the app's own components stay TypeScript. The tool collects their names from the config and from `importMap.js`, and writes `components.json` for [the build of the panel](../../packages/panel/README.md):
+
+```json
+{
+  "@/components/BeforeLogin#default": "../../my-app/src/components/BeforeLogin/index.tsx#default"
+}
+```
+
+Entries that are there already are never changed. Components of packages keep the package's name, so install those packages with Bun next to `components.json`.
+
+In Payload, a component without `'use client'` runs on the server. Here it runs in the browser. With `--panel packages/panel` the report lists each of these with its files and with what looks like it belongs to the server, such as environment variables. It also names components with `serverProps`, which Cargohold does not send.
+
 ## Packages
 
 The report ends with the packages that the app's server code uses and what to do about each: what Cargohold has itself, what belongs to the browser, and what needs a crate or code of your own.
@@ -136,6 +150,6 @@ cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
 | `graph`, `reader/read.mjs` | Run the configs once in Node and read the finished objects with their marks |
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
 | `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs |
-| `migrations`, `packages` | Convert migrations, list the packages of an app |
+| `migrations`, `packages`, `components` | Convert migrations, list the packages and the admin components of an app |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |

@@ -12,13 +12,16 @@ Translates an existing Payload 4 app into a Rust project.
 
 **State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,423 fields and 1,155 of 1,366 functions. Of the 1,233 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,100 convert. Of all that the tool leaves, 138 were written by hand. Their settings match the originals, except for adapters (rich text, storage, upload transformers, email), plugins, and one name on a `tabs` field. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
-Three of Payload's templates are ported next to them, in `templates/blank`, `templates/ecommerce` and `templates/website`:
+Four of Payload's templates are ported next to them, in `templates`:
 
 | Template | Functions | Left |
 | --- | --- | --- |
 | Blank | 1 of 1 | rich text, MongoDB, image sizes |
 | Website | 34 of 34 | the same, five official plugins |
 | Ecommerce | 32 of 32 | rich text, MongoDB, three official plugins |
+| With Postgres | None in the app | rich text, image sizes |
+
+Their own components for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
 The functions were also compared while they run: Payload's own test suites called 849 of them on the original apps, and 745 ports give the same answers to the same calls. 86 are stubs, change documents with the Local API, or are of a kind that cannot be replayed yet (tasks, workflows, hooks before and after an operation). Five belong to two apps that do not start without their plugin. 16 differ and stay so: twelve hooks of the `hooks` app write the whole config into the document, `inherited-read-versions` reads a variable that only its test can set, and a rule of `validate` changes a nested value of the context to see if that leaks. One hook writes a random id, and one writes the HTTP method, which Rust also has when no HTTP request came in.
 
@@ -65,6 +68,7 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - Functions changed by hand survive the next run. `port.lock.json` holds a hash of each generated item, and the tool replaces only items that still have theirs.
 - A migration is converted step by step, unlike a function, because its SQL has to stay in order. It fails at the first step that is not ported, and the transaction undoes the rest.
 - A converted migration is never written again, because a migration that ran must not change.
+- `components.json` never marks a component as safe for the browser. Someone has to read its code first.
 - Nodemailer is replaced while a config is read, because it opens a mail account on the internet.
 - The configs under `test/evals` are left out, because they test coding assistants. So is `test/benchmark-blocks`: it generates 600 block types in a loop for one memory measurement.
 - `buildConfigWithDefaults` is ported by hand in `crates/testapps/src/defaults.rs`. For now it sets automatic login, languages and the declaration of types.

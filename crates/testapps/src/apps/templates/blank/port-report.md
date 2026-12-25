@@ -36,3 +36,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+
+## Components of the admin panel
+
+`components.json` lists one component for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.

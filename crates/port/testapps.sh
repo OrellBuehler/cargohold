@@ -17,7 +17,8 @@ for folder in "${templates[@]}"; do
     cd "templates/$folder"
     [ -e node_modules ] || ln -s ../../test/node_modules node_modules
     "$port" . src/payload.config.ts --out "$apps/templates/$template" \
-      --module "crate::apps::templates::$template" --data "$data/templates/$template"
+      --module "crate::apps::templates::$template" --data "$data/templates/$template" \
+      --panel "$root/packages/panel"
   )
   mv "$data/templates/$template/src/payload.config.json" "$data/templates/$folder.json"
   own+=(--app "templates/$folder=templates::$template::src::payload_config::config")

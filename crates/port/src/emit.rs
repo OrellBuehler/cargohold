@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::{Component as PathPart, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use oxc::{
@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     closure::{self, Environment},
+    components::relative,
     graph::{Graph, Item, Node, NodeIndex, NodeKind},
     json::key,
     migrations::{self, Migrations},
@@ -158,6 +159,7 @@ pub struct App {
     pub name: String,
     pub config: String,
     pub data: Value,
+    pub folder: PathBuf,
 }
 
 pub struct Emitted {
@@ -351,6 +353,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             name: app_name(&self.project.files[file].name),
             config: format!("{}::config", self.modules[module].path.join("::")),
             data,
+            folder: self.folder.clone(),
         }
     }
 
@@ -1717,19 +1720,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if !path.starts_with(&self.project.root) {
             return text.into();
         }
-        let from: Vec<PathPart<'_>> = self.folder.components().collect();
-        let to: Vec<PathPart<'_>> = path.components().collect();
-        let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
-        let mut relative: Vec<String> = vec!["..".into(); from.len() - shared];
-        relative.extend(
-            to[shared..]
-                .iter()
-                .map(|part| part.as_os_str().to_string_lossy().into_owned()),
-        );
-        if relative.is_empty() {
-            return ".".into();
-        }
-        relative.join("/")
+        relative(&self.folder, path)
     }
 
     fn component(&mut self, scope: &Scope, value: &'e Value) -> Option<String> {
