@@ -31,8 +31,11 @@ const checkout = path.resolve(
 
 const exclusions = Bun.TOML.parse(
   await Bun.file(path.join(import.meta.dir, 'excluded.toml')).text(),
-) as { excluded: { reason: string; tests: string[] }[] }
-const patterns = exclusions.excluded.flatMap(({ tests }) => tests)
+) as { excluded: { database?: string; reason: string; server?: string; tests: string[] }[] }
+const patterns = exclusions.excluded
+  .filter((entry) => (entry.database ?? database) === database)
+  .filter((entry) => (entry.server ?? options.server) === options.server)
+  .flatMap(({ tests }) => tests)
 const leftOut = [
   '@visual',
   ...patterns
