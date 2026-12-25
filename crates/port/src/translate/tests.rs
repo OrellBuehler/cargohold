@@ -49,6 +49,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
             },
             site: Some(*site),
             call: None,
+            result: None,
         })
         .collect();
     nodes.push(Node {
@@ -58,6 +59,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         },
         site: None,
         call: None,
+        result: None,
     });
     let graph = Graph {
         configs: Vec::new(),

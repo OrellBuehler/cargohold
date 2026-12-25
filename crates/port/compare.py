@@ -15,6 +15,7 @@ KNOWN = {
     "mutations": "a function in the source, ported by hand",
     "queries": "a function in the source, ported by hand",
     "supportedTimezones": "a function in the source, ported by hand",
+    "useCaseInsensitiveComparison": "a function in the source, ported by hand",
     "typeDefinitions": "a function in the source, ported by hand",
     "autoLogin": "the defaults of the test suites are applied when the app starts",
     "admin.collections[6].admin.components.views.edit.api.tab.condition": "a condition with one answer is that answer",

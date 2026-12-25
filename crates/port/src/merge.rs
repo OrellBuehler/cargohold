@@ -18,6 +18,16 @@ pub struct CodeItem {
     pub text: String,
 }
 
+impl CodeItem {
+    fn is_private_value(&self) -> bool {
+        self.text.lines().any(|line| {
+            ["fn ", "async fn ", "const ", "static "]
+                .iter()
+                .any(|start| line.starts_with(start))
+        })
+    }
+}
+
 #[derive(Default)]
 pub struct Uses(BTreeMap<String, Uses>, bool);
 
@@ -215,7 +225,7 @@ pub struct Merged {
 
 pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]) -> Merged {
     let mut new = read(new);
-    let hashes: Hashes = new
+    let mut hashes: Hashes = new
         .items
         .iter()
         .map(|item| (item.name.clone(), hash(&item.text)))
@@ -248,6 +258,11 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
             }
         }
         previous = Some(&item.name);
+    }
+    if !kept.is_empty() {
+        while let Some(at) = unused(&new.items, &old.items) {
+            hashes.remove(&new.items.remove(at).name);
+        }
     }
     let code = joined(&new.items);
     if !kept.is_empty() {
@@ -295,6 +310,17 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         hashes,
         kept,
     }
+}
+
+fn unused(items: &[CodeItem], old: &[CodeItem]) -> Option<usize> {
+    items.iter().position(|item| {
+        item.is_private_value()
+            && !old.iter().any(|own| own.name == item.name)
+            && !items
+                .iter()
+                .filter(|other| other.name != item.name)
+                .any(|other| names(&other.text).iter().any(|name| name.text == item.name))
+    })
 }
 
 fn joined(items: &[CodeItem]) -> String {
@@ -358,6 +384,26 @@ pub fn posts() -> Collection {
         assert_eq!(merged.text, edited);
         let again = merge(GENERATED, Some(edited), &merged.hashes, &[]);
         assert_eq!(again.text, edited);
+    }
+
+    #[test]
+    fn functions_that_only_a_replaced_function_needs_are_left_out() {
+        let lock = merge(GENERATED, None, &Hashes::new(), &[]).hashes;
+        let edited = GENERATED.replace(
+            "Err(Error::not_implemented(\"a.ts:1\"))",
+            "Err(Error::internal(\"no\"))",
+        );
+        let new = GENERATED.replace("Err(Error::not_implemented(\"a.ts:1\"))", "Ok(is_on())")
+            + "
+fn is_on() -> bool {
+    LIMIT > 1
+}
+
+const LIMIT: i64 = 2;
+";
+        let merged = merge(&new, Some(&edited), &lock, &[]);
+        assert_eq!(merged.text, edited);
+        assert!(!merged.hashes.contains_key("is_on"));
     }
 
     #[test]

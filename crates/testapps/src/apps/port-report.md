@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5607 |
 | Endpoints | 35 |
 | Functions | 1161 of 1376 |
-| Others that are written by hand | 138 |
+| Others that are written by hand | 140 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1106 of 1243 |
 
 ## Left to do
@@ -20,7 +20,7 @@ Written by `cargohold-port`, do not edit.
 - 2 times: has an unknown form
 - 72 times: has no counterpart yet
 - 55 times: is not ported
-- 82 times: needs to be written by hand
+- 80 times: needs to be written by hand
 
 ### a11y/config
 
@@ -85,11 +85,6 @@ Written by `cargohold-port`, do not edit.
 ### database/config_postgreslogs
 
 - `db.logger` has no counterpart yet, `database/config.postgreslogs.ts:14`
-
-### database/get_config
-
-- `posts_before_operation` needs to be written by hand because it reads `payload.db`, `database/getConfig.ts:549`
-- `select_db_name` needs to be written by hand because it takes `Option<String>`, `database/getConfig.ts:812`
 
 ### database/row_id_migration/config
 
