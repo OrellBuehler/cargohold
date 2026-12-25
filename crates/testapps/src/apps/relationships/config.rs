@@ -1,14 +1,11 @@
 use cargohold::{
-    Access, AccessArgs, Block, Collection, CollectionAdmin, CollectionVersions, Config, Error,
-    FieldAdmin, Localization, Position, Result, TypescriptConfig, array, blocks, checkbox, field,
-    join, number, point, radio, relationship, select, tab, tabs, text,
+    AccessArgs, Block, Collection, CollectionAdmin, CollectionVersions, Config, FieldAdmin,
+    Localization, Position, TypescriptConfig, array, blocks, checkbox, field, join, number, point,
+    radio, relationship, select, tab, tabs, text,
 };
 
-// Not ported yet: relationships/config.ts:28
-//
-// ({ req: { user } }) => Boolean(user)
-fn default_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("relationships/config.ts:28"))
+fn default_access(args: AccessArgs) -> bool {
+    args.user().is_some()
 }
 
 fn relation() -> Collection {
