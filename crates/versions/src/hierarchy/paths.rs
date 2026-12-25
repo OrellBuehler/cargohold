@@ -2,8 +2,8 @@ use std::{borrow::Cow, collections::HashSet};
 
 use cargohold_contracts::{
     BeforeOperationArgs, Context, Document, DocumentExt, EntityConfig, Error, FallbackLocale,
-    Function, Hook, Id, Load, Locale, OperationArgs, ReadHookArgs, Req, Result,
-    SanitizedCollection, Select, Value,
+    Function, Hook, Id, Load, Locale, OperationArgs, ReadHookArgs, Req, SanitizedCollection,
+    Select, Value,
 };
 use cargohold_fields::slugify;
 
@@ -64,7 +64,7 @@ pub fn add_paths() -> Hook<ReadHookArgs> {
             names: &names,
         };
         let mut doc = args.doc;
-        let (slug, title) = hierarchy.of(&doc).await?;
+        let (slug, title) = hierarchy.of(&doc).await;
         doc.insert(names.slug_path.into(), slug);
         doc.insert(names.title_path.into(), title);
         if let Some(Value::Array(added)) = args.req.context.get(ADDED) {
@@ -92,19 +92,19 @@ fn is_requested(req: &Req, names: &Names<'_>) -> bool {
         }
 }
 
-struct Paths<'a> {
-    req: &'a Req,
-    collection: &'a SanitizedCollection,
-    names: &'a Names<'a>,
+pub(super) struct Paths<'a> {
+    pub req: &'a Req,
+    pub collection: &'a SanitizedCollection,
+    pub names: &'a Names<'a>,
 }
 
 impl Paths<'_> {
-    async fn of(&self, doc: &Document) -> Result<(Value, Value)> {
-        let ancestors = self.ancestors(doc).await?;
+    async fn of(&self, doc: &Document) -> (Value, Value) {
+        let ancestors = self.ancestors(doc).await;
         let title = title_field(&self.collection.fields, self.names.title);
         let is_localized = title.is_some_and(|title| title.localized);
         let config = &self.req.cms.config;
-        Ok(match (&self.req.locale, &config.localization) {
+        match (&self.req.locale, &config.localization) {
             (Some(Locale::All), Some(localization)) if is_localized => {
                 let mut slugs = Document::new();
                 let mut titles = Document::new();
@@ -122,10 +122,10 @@ impl Paths<'_> {
                 let (slug, title) = self.join(&ancestors, doc, locale).unwrap_or_default();
                 (slug.into(), title.into())
             }
-        })
+        }
     }
 
-    async fn ancestors(&self, doc: &Document) -> Result<Vec<Document>> {
+    async fn ancestors(&self, doc: &Document) -> Vec<Document> {
         let context = Context::default();
         context.extend(self.req.context.to_document());
         context.set(IS_ANCESTOR, true);
@@ -150,16 +150,17 @@ impl Paths<'_> {
                 select: Some(select.clone()),
                 ..Load::new(self.collection.slug.as_str(), id)
             };
-            let ancestor = req.data_loader.load(&req, load).await?;
-            let is_trashed = |doc: &Document| doc.get("deletedAt").is_some_and(|at| !at.is_null());
-            let Some(ancestor) = ancestor.filter(|doc| !is_trashed(doc)) else {
+            let Ok(Some(ancestor)) = req.data_loader.load(&req, load).await else {
                 break;
             };
+            if ancestor.get("deletedAt").is_some_and(|at| !at.is_null()) {
+                break;
+            }
             is_draft = self::is_draft(&ancestor);
             next = id_of(ancestor.get(self.names.parent));
             ancestors.push(ancestor);
         }
-        Ok(ancestors)
+        ancestors
     }
 
     fn join(
@@ -180,19 +181,22 @@ impl Paths<'_> {
         Some((slugs.join("/"), titles.join("/")))
     }
 
-    fn segment(&self, doc: &Document, locale: &str) -> Option<(String, String)> {
+    pub fn title(&self, doc: &Document, locale: &str) -> Option<String> {
         let title = match doc.get(self.names.title) {
-            Some(Value::Object(titles)) => self
-                .localized(titles, locale)
-                .map(Cow::into_owned)
-                .or_else(|| {
-                    let is_single = self.req.locale != Some(Locale::All);
-                    is_single.then(|| fallback_title(doc))
-                })?,
-            title => title
-                .and_then(text)
-                .map_or_else(|| fallback_title(doc), Cow::into_owned),
+            Some(Value::Object(titles)) => {
+                let title = self.localized(titles, locale);
+                if title.is_none() && self.req.locale == Some(Locale::All) {
+                    return None;
+                }
+                title
+            }
+            title => title.and_then(text),
         };
+        Some(title.map_or_else(|| fallback_title(doc), Cow::into_owned))
+    }
+
+    fn segment(&self, doc: &Document, locale: &str) -> Option<(String, String)> {
+        let title = self.title(doc, locale)?;
         let own = match self.names.slug.and_then(|name| doc.get(name)) {
             Some(Value::Object(slugs)) => self.localized(slugs, locale),
             slug => slug.and_then(text),

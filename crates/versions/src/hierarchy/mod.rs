@@ -1,6 +1,7 @@
 mod delete;
 mod parent;
 mod paths;
+mod tree;
 mod types;
 
 use cargohold_contracts::{Collection, Field, FieldKind, Id, Value};
@@ -8,6 +9,7 @@ use cargohold_contracts::{Collection, Field, FieldKind, Id, Value};
 pub use delete::{clear_references, delete_children};
 pub use parent::check_parent;
 pub use paths::{add_paths, select_paths};
+pub use tree::{Ancestor, LoadTree, LoadedParent, Tree, ancestors, load_tree};
 pub use types::{check_item, check_types};
 
 struct Names<'a> {

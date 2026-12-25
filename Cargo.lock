@@ -486,6 +486,8 @@ dependencies = [
  "cargohold-ops-read",
  "cargohold-query",
  "http",
+ "indexmap",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-postgres",
