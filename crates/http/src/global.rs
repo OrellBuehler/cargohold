@@ -10,12 +10,15 @@ use http::StatusCode;
 use crate::{
     collection::{body, update_message, validation_data},
     params::{parse_locales, pick},
+    temp_files::without_temp_files,
 };
 
 pub(crate) static ENDPOINTS: LazyLock<Vec<Endpoint>> = LazyLock::new(|| {
     vec![
         Endpoint::post("/access", access),
-        Endpoint::post("/validate", validate),
+        Endpoint::post("/validate", |req: Req| {
+            without_temp_files(req.clone(), validate(req))
+        }),
         Endpoint::get("/", find),
         Endpoint::get("/versions/:id", find_version_by_id),
         Endpoint::get("/versions", find_versions),

@@ -1,10 +1,12 @@
+use std::fs;
+
 use cargohold::{
     BeforeChangeArgs, Collection, CollectionAdmin, Document, Error, Function, Response, Result,
     Upload, UploadHandlerArgs, checkbox,
     js::{Js, Prop},
     text,
 };
-use http::StatusCode;
+use http::{HeaderValue, StatusCode, header::CONTENT_TYPE};
 
 pub fn client_upload_temp_file_collection() -> Collection {
     Collection::new("client-upload-temp-file")
@@ -33,17 +35,11 @@ fn client_upload_temp_file_before_change(args: BeforeChangeArgs) -> Result<Optio
     Ok(Some(args.data))
 }
 
-// Not ported yet: uploads/collections/ClientUploadTempFile/index.ts:48
-//
-// async () => {
-//   const buffer = await fs.readFile(path.resolve(dirname, '../../image.png'))
-//   return new Response(buffer, {
-//     headers: { 'Content-Type': 'image/png' },
-//     status: 200,
-//   })
-// }
 fn client_upload_temp_file_handlers(_: UploadHandlerArgs) -> Result<Option<Response>> {
-    Err(Error::not_implemented(
-        "uploads/collections/ClientUploadTempFile/index.ts:48",
-    ))
+    let image = fs::read("image.png")?;
+    let mut response = Response::new(image.into());
+    response
+        .headers_mut()
+        .insert(CONTENT_TYPE, HeaderValue::from_static("image/png"));
+    Ok(Some(response))
 }

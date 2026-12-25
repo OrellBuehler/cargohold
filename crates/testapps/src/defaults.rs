@@ -54,6 +54,9 @@ fn default_editor() -> Lexical {
 }
 
 pub fn with_defaults(app: &str, mut config: Config) -> Config {
+    if let Ok(base_path) = env::var("NEXT_BASE_PATH") {
+        config.settings.base_path = base_path;
+    }
     if WITHOUT_DEFAULTS.contains(&app) {
         return config;
     }

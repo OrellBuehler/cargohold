@@ -1,164 +1,119 @@
 use cargohold::{
-    AdminConfig, Config, Dashboard, DashboardLayout, Error, Field, Function, I18n, Label,
-    Localization, Req, Result, ValidateArgs, Validity, Widget, WidgetInstance, WidgetWidth,
-    document, group, js::Js, relationship, select, tabs, text, textarea, unnamed_tab,
+    AdminConfig, Config, Dashboard, DashboardLayout, Document, Field, Function, I18n, Label,
+    Localization, Req, ValidateArgs, Validity, Widget, WidgetInstance, WidgetWidth, document,
+    group,
+    js::{Js, Prop},
+    relationship, select, tabs, text, textarea, unnamed_tab,
 };
 
 use crate::apps::dashboard::collections::{
     draft_posts, events, media, media_alt, revenue, tickets,
 };
 
-// Not ported yet: dashboard/config.ts:33
-//
-// ({ req: { user } }) => {
-//   const baseWidgets: WidgetInstance[] = [
-//     {
-//       widgetSlug: 'welcome',
-//       width: 'full',
-//     },
-//     {
-//       data: {},
-//       widgetSlug: 'activity',
-//       width: 'full',
-//     },
-//     {
-//       widgetSlug: 'collections',
-//       width: 'full',
-//     },
-//     ...Array.from({ length: 4 }, (_value, index): WidgetInstance<'count'> => ({
-//       data: {
-//         collection: index % 2 === 0 ? 'tickets' : 'events',
-//         title: index % 2 === 0 ? 'Tickets' : 'Events',
-//       },
-//       widgetSlug: 'count',
-//       width: 'x-small',
-//     })),
-//     {
-//       data: {
-//         timeframe: 'monthly',
-//         title: 'Revenue (Monthly)',
-//       },
-//       widgetSlug: 'revenue',
-//       width: 'full',
-//     },
-//   ]
-//
-//   if (user?.email === 'dev@payloadcms.com') {
-//     baseWidgets.push({
-//       widgetSlug: 'private',
-//       width: 'full',
-//     })
-//   }
-//
-//   const collectionQueryWidgets: WidgetInstance[] = [
-//     {
-//       data: {
-//         limit: 3,
-//         relatedCollection: 'revenue',
-//         sortDirection: 'desc',
-//         sortField: 'amount',
-//         title: 'Top revenue entries',
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'medium',
-//     },
-//     {
-//       data: {
-//         limit: 25,
-//         relatedCollection: 'events',
-//         sortDirection: 'asc',
-//         sortField: 'startDate',
-//         title: 'Event timeline',
-//         where: {
-//           location: {
-//             equals: 'Dashboard demo',
-//           },
-//         },
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'medium',
-//     },
-//     // These intentionally stale widget configs simulate persisted JSON after migrations.
-//     {
-//       data: {
-//         limit: 3,
-//         relatedCollection: 'archived-posts',
-//         sortDirection: 'desc',
-//         sortField: 'updatedAt',
-//         title: 'Missing collection',
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'x-small',
-//     } as unknown as WidgetInstance,
-//     {
-//       data: {
-//         limit: 3,
-//         relatedCollection: 'tickets',
-//         sortDirection: 'desc',
-//         sortField: 'assignee',
-//         title: 'Non-sortable sort field',
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'x-small',
-//     },
-//     {
-//       data: {
-//         limit: 3,
-//         relatedCollection: 'events',
-//         sortDirection: 'asc',
-//         sortField: 'startDate',
-//         title: 'Missing filter field',
-//         where: {
-//           visibility: {
-//             equals: 'public',
-//           },
-//         },
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'x-small',
-//     },
-//     {
-//       data: {
-//         limit: 3,
-//         relatedCollection: 'revenue',
-//         sortDirection: 'desc',
-//         sortField: 'total',
-//         title: 'Multiple stale fields',
-//         where: {
-//           channel: {
-//             equals: 'enterprise',
-//           },
-//         },
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'x-small',
-//     },
-//     // Sorts by a nested group field (`details.priority`) to exercise dot-path
-//     // sorting/filtering in the widget.
-//     {
-//       data: {
-//         limit: 5,
-//         relatedCollection: 'events',
-//         sortDirection: 'desc',
-//         sortField: 'details.priority',
-//         title: 'Events by priority',
-//         where: {
-//           location: {
-//             equals: 'Nested field demo',
-//           },
-//         },
-//       },
-//       widgetSlug: 'collection-query',
-//       width: 'medium',
-//     },
-//   ]
-//
-//   baseWidgets.push(...collectionQueryWidgets)
-//
-//   return baseWidgets
-// }
-fn default_layout(_: Req) -> Result<Vec<WidgetInstance>> {
-    Err(Error::not_implemented("dashboard/config.ts:33"))
+fn default_layout(req: Req) -> Vec<WidgetInstance> {
+    let widget = |slug: &str, width: WidgetWidth, data: Option<Document>| WidgetInstance {
+        data,
+        widget_slug: slug.into(),
+        width,
+    };
+    let mut widgets = vec![
+        widget("welcome", WidgetWidth::Full, None),
+        widget("activity", WidgetWidth::Full, Some(Document::new())),
+        widget("collections", WidgetWidth::Full, None),
+    ];
+    for (collection, title) in [("tickets", "Tickets"), ("events", "Events")].repeat(2) {
+        let data = document! { "collection": collection, "title": title };
+        widgets.push(widget("count", WidgetWidth::XSmall, Some(data)));
+    }
+    let data = document! { "timeframe": "monthly", "title": "Revenue (Monthly)" };
+    widgets.push(widget("revenue", WidgetWidth::Full, Some(data)));
+    if req.user.prop("email").is("dev@payloadcms.com") {
+        widgets.push(widget("private", WidgetWidth::Full, None));
+    }
+    widgets.extend([
+        widget(
+            "collection-query",
+            WidgetWidth::Medium,
+            Some(document! {
+                "limit": 3,
+                "relatedCollection": "revenue",
+                "sortDirection": "desc",
+                "sortField": "amount",
+                "title": "Top revenue entries",
+            }),
+        ),
+        widget(
+            "collection-query",
+            WidgetWidth::Medium,
+            Some(document! {
+                "limit": 25,
+                "relatedCollection": "events",
+                "sortDirection": "asc",
+                "sortField": "startDate",
+                "title": "Event timeline",
+                "where": { "location": { "equals": "Dashboard demo" } },
+            }),
+        ),
+        widget(
+            "collection-query",
+            WidgetWidth::XSmall,
+            Some(document! {
+                "limit": 3,
+                "relatedCollection": "archived-posts",
+                "sortDirection": "desc",
+                "sortField": "updatedAt",
+                "title": "Missing collection",
+            }),
+        ),
+        widget(
+            "collection-query",
+            WidgetWidth::XSmall,
+            Some(document! {
+                "limit": 3,
+                "relatedCollection": "tickets",
+                "sortDirection": "desc",
+                "sortField": "assignee",
+                "title": "Non-sortable sort field",
+            }),
+        ),
+        widget(
+            "collection-query",
+            WidgetWidth::XSmall,
+            Some(document! {
+                "limit": 3,
+                "relatedCollection": "events",
+                "sortDirection": "asc",
+                "sortField": "startDate",
+                "title": "Missing filter field",
+                "where": { "visibility": { "equals": "public" } },
+            }),
+        ),
+        widget(
+            "collection-query",
+            WidgetWidth::XSmall,
+            Some(document! {
+                "limit": 3,
+                "relatedCollection": "revenue",
+                "sortDirection": "desc",
+                "sortField": "total",
+                "title": "Multiple stale fields",
+                "where": { "channel": { "equals": "enterprise" } },
+            }),
+        ),
+        widget(
+            "collection-query",
+            WidgetWidth::Medium,
+            Some(document! {
+                "limit": 5,
+                "relatedCollection": "events",
+                "sortDirection": "desc",
+                "sortField": "details.priority",
+                "title": "Events by priority",
+                "where": { "location": { "equals": "Nested field demo" } },
+            }),
+        ),
+    ]);
+    widgets
 }
 
 fn description_validate(args: ValidateArgs) -> Validity {

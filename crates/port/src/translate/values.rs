@@ -1,7 +1,7 @@
 use oxc::ast::ast::{
-    ArrayExpressionElement, BinaryExpression, BinaryOperator, ConditionalExpression, Expression,
-    LogicalExpression, LogicalOperator, ObjectExpression, ObjectPropertyKind, TemplateLiteral,
-    UnaryOperator,
+    ArrayExpression, ArrayExpressionElement, BinaryExpression, BinaryOperator,
+    ConditionalExpression, Expression, LogicalExpression, LogicalOperator, ObjectExpression,
+    ObjectPropertyKind, TemplateLiteral, UnaryOperator,
 };
 use serde_json::Value;
 
@@ -24,8 +24,13 @@ impl<'a> Translator<'_, 'a> {
         match part(expression) {
             Some(Part::Call(call)) => return self.call(call),
             Some(Part::Static(member)) => {
+                if self.snippet(&member.object) == "`process.env`" {
+                    let name = quote(member.property.name.as_str());
+                    return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
+                }
                 let object = self.value(&member.object)?;
-                return self.member(&object, member.property.name.as_str());
+                let term = self.member(&object, member.property.name.as_str())?;
+                return Ok(self.at_present(term));
             }
             Some(Part::Computed(member)) => {
                 let object = self.value(&member.object)?;
@@ -62,43 +67,33 @@ impl<'a> Translator<'_, 'a> {
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
             Expression::ObjectExpression(object) => self.object(object),
-            Expression::ArrayExpression(array) => {
-                let mut items = Vec::new();
-                for element in &array.elements {
-                    let element = match element {
-                        ArrayExpressionElement::SpreadElement(_)
-                        | ArrayExpressionElement::Elision(_) => {
-                            return stop("spreads a list");
-                        }
-                        element => element.as_expression(),
-                    };
-                    let Some(element) = element else {
-                        return stop("has an unknown list item");
-                    };
-                    let term = self.value(element)?;
-                    items.push(self.json(&term, false)?);
-                }
-                Ok(Term::new(
-                    format!("json!([{}])", items.join(", ")),
-                    Kind::Item,
-                ))
-            }
+            Expression::ArrayExpression(array) => self.array(array),
             Expression::NewExpression(new) => {
-                let is_date = matches!(
-                    &new.callee,
-                    Expression::Identifier(name) if name.name == "Date"
-                );
-                match is_date && new.arguments.is_empty() {
-                    true => Ok(Term::new("now_iso()", Kind::Text)),
-                    false => stop(format!("creates {}", self.snippet(expression))),
+                if let Some(term) = self.sleep(new)? {
+                    return Ok(term);
+                }
+                let first = new
+                    .arguments
+                    .first()
+                    .and_then(|first| first.as_expression());
+                match (self.snippet(&new.callee).as_str(), first) {
+                    ("`Date`", None) if new.arguments.is_empty() => {
+                        Ok(Term::new("now_iso()", Kind::Text))
+                    }
+                    ("`URLSearchParams`", Some(first))
+                        if matches!(
+                            first.get_inner_expression(),
+                            Expression::ObjectExpression(_)
+                        ) =>
+                    {
+                        let term = self.value(first)?;
+                        let code = self.by_reference(&term)?;
+                        Ok(Term::new(format!("search_params({code})"), Kind::Text))
+                    }
+                    _ => stop(format!("creates {}", self.snippet(expression))),
                 }
             }
-            Expression::AwaitExpression(awaited) => {
-                if is_promise(&awaited.argument) {
-                    return stop(format!("waits for {}", self.snippet(&awaited.argument)));
-                }
-                self.value(&awaited.argument)
-            }
+            Expression::AwaitExpression(awaited) => self.awaited(&awaited.argument),
             Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => {
                 stop("contains a function")
             }
@@ -106,8 +101,63 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn computed(&mut self, object: &Term, key: &Term) -> Result<Term> {
+    fn array(&mut self, array: &ArrayExpression<'a>) -> Result<Term> {
+        let mut lists = Vec::new();
+        let mut items = Vec::new();
+        let list = |items: &mut Vec<String>| format!("json!([{}])", items.split_off(0).join(", "));
+        for element in &array.elements {
+            match element {
+                ArrayExpressionElement::SpreadElement(spread) => {
+                    if !items.is_empty() {
+                        lists.push(format!("Some({})", list(&mut items)));
+                    }
+                    let term = self.value(&spread.argument)?;
+                    lists.push(self.json_option(&term, false)?);
+                }
+                element => {
+                    let Some(element) = element.as_expression() else {
+                        return stop("has an unknown list item");
+                    };
+                    let term = self.value(element)?;
+                    items.push(self.json(&term, false)?);
+                }
+            }
+        }
+        if lists.is_empty() {
+            return Ok(Term::new(list(&mut items), Kind::Item));
+        }
+        if !items.is_empty() {
+            lists.push(format!("Some({})", list(&mut items)));
+        }
+        let code = format!("join_lists([{}])", lists.join(", "));
+        Ok(Term::new(code, Kind::Item))
+    }
+
+    pub fn computed(&mut self, object: &Term, key: &Term) -> Result<Term> {
         match (key.kind, &key.constant) {
+            (Kind::Constant, Value::Number(index))
+                if index.is_u64() && object.kind == Kind::Documents =>
+            {
+                let method = match (object.is_place, index.as_u64()) {
+                    (true, Some(0)) => "first()".into(),
+                    (true, _) => format!("get({index})"),
+                    (false, Some(0)) => "into_iter().next()".into(),
+                    (false, _) => format!("into_iter().nth({index})"),
+                };
+                Ok(Term::new(
+                    format!("{}.{method}", object.code),
+                    Kind::Optional,
+                ))
+            }
+            (Kind::Constant, Value::Number(index))
+                if index.is_u64() && object.constant.is_array() =>
+            {
+                let index = index.as_u64().unwrap_or_default() as usize;
+                Ok(match object.constant.get(index) {
+                    Some(value) => Term::constant(value.clone()),
+                    None => Term::undefined(),
+                })
+            }
             (Kind::Constant, Value::String(key)) => self.member(object, key),
             (Kind::Constant, Value::Number(index))
                 if index.is_u64()
@@ -121,6 +171,39 @@ impl<'a> Translator<'_, 'a> {
                     ..Term::new(format!("{}.prop({index})", object.code), Kind::Json)
                 })
             }
+            _ => self.dynamic(object, key),
+        }
+    }
+
+    fn dynamic(&mut self, object: &Term, key: &Term) -> Result<Term> {
+        if object.kind == Kind::Documents && object.is_place && key.kind == Kind::Integer {
+            let code = format!("{}.get({} as usize)", object.code, key.code);
+            return Ok(Term::new(code, Kind::Optional));
+        }
+        let key = match key.kind {
+            Kind::Integer => key.code.clone(),
+            Kind::Item | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Text => {
+                format!("&{}", self.text(key)?)
+            }
+            _ => return stop("reads a property by a computed name"),
+        };
+        match object.kind {
+            Kind::Constant if object.constant.is_object() || object.constant.is_array() => {
+                let object = self.reference(object)?;
+                Ok(Term::new(
+                    format!("{object}.prop({key}).cloned()"),
+                    Kind::Owned,
+                ))
+            }
+            Kind::Document
+            | Kind::Item
+            | Kind::Json
+            | Kind::Object
+            | Kind::Optional
+            | Kind::Owned => Ok(Term::new(
+                format!("{}.prop({key})", object.code),
+                Kind::Json,
+            )),
             _ => stop("reads a property by a computed name"),
         }
     }
@@ -139,7 +222,7 @@ impl<'a> Translator<'_, 'a> {
         self.concat(&parts)
     }
 
-    fn concat(&mut self, parts: &[Term]) -> Result<Term> {
+    pub fn concat(&mut self, parts: &[Term]) -> Result<Term> {
         let mut format = String::new();
         let mut arguments = Vec::new();
         for part in parts {
@@ -150,7 +233,7 @@ impl<'a> Translator<'_, 'a> {
             }
             format.push_str("{}");
             arguments.push(match part.kind {
-                Kind::Text => part.code.clone(),
+                Kind::Error | Kind::Integer | Kind::Text => part.code.clone(),
                 _ => format!("{}.to_text()", self.reference(part)?),
             });
         }
@@ -266,14 +349,17 @@ impl<'a> Translator<'_, 'a> {
     fn arithmetic(&mut self, binary: &BinaryExpression<'a>) -> Result<Term> {
         let left = self.value(&binary.left)?;
         let right = self.value(&binary.right)?;
-        let is_number = |term: &Term| term.kind == Kind::Number || term.constant.is_number();
+        let is_number = |term: &Term| {
+            matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
+        };
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
         match binary.operator {
             BinaryOperator::Addition if is_text(&left) || is_text(&right) => {
                 self.concat(&[left, right])
             }
             BinaryOperator::Addition if !is_number(&left) || !is_number(&right) => {
-                stop(format!("adds {}", self.snippet(binary)))
+                let (left, right) = (self.by_reference(&left)?, self.by_reference(&right)?);
+                Ok(Term::new(format!("add({left}, {right})"), Kind::Item))
             }
             BinaryOperator::Addition
             | BinaryOperator::Subtraction
@@ -378,6 +464,7 @@ impl<'a> Translator<'_, 'a> {
                 })
             }
             (Kind::Number, _) => Ok(term.code.clone()),
+            (Kind::Integer, _) => Ok(format!("({} as f64)", term.code)),
             _ => Ok(format!("{}.to_number()", self.reference(term)?)),
         }
     }
@@ -386,6 +473,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(match (term.kind, &term.constant) {
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if term.code.starts_with("format!") => term.code.clone(),
+            (Kind::Integer, _) => format!("{}.to_string()", term.code),
             (Kind::Text, _) => format!("{}.to_string()", term.code),
             _ => format!("{}.to_text()", self.reference(term)?),
         })
@@ -400,12 +488,22 @@ impl<'a> Translator<'_, 'a> {
             Kind::Undefined => Ok("None::<Value>".into()),
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Data => stop(format!("uses `{}`", term.code)),
-            Kind::Context
+            Kind::Documents => Ok(match term.is_place {
+                true => format!("{}.iter().cloned().collect::<Value>()", term.code),
+                false => format!("{}.into_iter().collect::<Value>()", term.code),
+            }),
+            Kind::Cms
+            | Kind::Context
+            | Kind::Error
             | Kind::Fields(_)
             | Kind::Flag
             | Kind::Headers
             | Kind::I18n
+            | Kind::InlineTask
+            | Kind::Jobs
+            | Kind::Logger
             | Kind::Request
+            | Kind::Tasks
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
             _ => Ok(term.code.clone()),
         }
@@ -417,17 +515,19 @@ impl<'a> Translator<'_, 'a> {
                 Value::Null => "Value::Null".into(),
                 value => constant_code(value),
             }),
-            Kind::Bool | Kind::Number => Ok(bare(&term.code).into()),
+            Kind::Bool | Kind::Integer | Kind::Number => Ok(bare(&term.code).into()),
+            Kind::Documents => self.reference(term),
             Kind::Header | Kind::Json | Kind::Undefined => self.reference(term),
             _ if term.is_place => Ok(format!("&{}", self.reference(term)?)),
-            _ => self.reference(term),
+            _ => Ok(bare(&self.reference(term)?).into()),
         }
     }
 
     pub fn json(&mut self, term: &Term, can_move: bool) -> Result<String> {
         Ok(match term.kind {
             Kind::Constant => constant_json(&term.constant),
-            Kind::Bool | Kind::Number | Kind::Text => term.code.clone(),
+            Kind::Bool | Kind::Integer | Kind::Number | Kind::Text => term.code.clone(),
+            Kind::Documents => self.reference(term)?,
             Kind::Item if !term.is_place => term.code.clone(),
             _ => self.json_option(term, can_move)?,
         })
@@ -443,7 +543,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::Document if can_move || !term.is_place => {
                 format!("Some(Value::from({}))", term.code)
             }
-            Kind::Bool | Kind::Text => format!("Some(Value::from({}))", term.code),
+            Kind::Bool | Kind::Integer | Kind::Text => {
+                format!("Some(Value::from({}))", term.code)
+            }
+            Kind::Documents => format!("Some({})", self.reference(term)?),
             Kind::Item if !term.is_place => format!("Some({})", term.code),
             _ => format!("{}.to_json()", self.reference(term)?),
         })
@@ -486,13 +589,6 @@ pub fn bare(code: &str) -> &str {
         Some(inner) if is_balanced(inner) => inner,
         _ => code,
     }
-}
-
-fn is_promise(expression: &Expression<'_>) -> bool {
-    matches!(
-        expression.get_inner_expression(),
-        Expression::NewExpression(_) | Expression::CallExpression(_)
-    )
 }
 
 pub fn constant_text(value: &Value) -> String {

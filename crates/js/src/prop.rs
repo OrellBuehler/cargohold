@@ -7,9 +7,9 @@ pub enum Key<'k> {
     Name(&'k str),
 }
 
-impl From<usize> for Key<'_> {
-    fn from(index: usize) -> Self {
-        Self::Index(index)
+impl From<i64> for Key<'_> {
+    fn from(index: i64) -> Self {
+        usize::try_from(index).map_or(Self::Name(""), Self::Index)
     }
 }
 

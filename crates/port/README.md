@@ -30,29 +30,91 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A function that waits for something, calls a package or the Local API, or changes a variable outside of it stays a stub. The report says for each one what stopped it.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value.
+
+Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
+
+```ts
+async ({ data, req }) => {
+  const { docs } = await req.payload.find({ collection: 'tenants', limit: 1, req })
+  if (!data.tenant) {
+    data.tenant = docs[0]?.id
+  }
+}
+```
+
+```rust
+pub async fn posts_before_change(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let source = args
+        .req
+        .cms
+        .find(Find::new("tenants").limit(1).req(&args.req))
+        .await?;
+    if !args.data.prop("tenant").is_truthy() {
+        args.data
+            .assign("tenant", source.docs.first().prop("id"));
+    }
+    Ok(Some(args.data))
+}
+```
+
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list in the context, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
 
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
 
 ```rust
-// Not ported yet: cli/config.ts:166
+// Not ported yet: src/hooks/setPrefix.ts:4
 //
-// async ({ req }) => {
-//   await req.payload.create({ collection: 'pages', data: { title: 'CLI job ran' } })
-//   return { output: {} }
+// ({ data }) => {
+//   data.prefix = nanoid()
+//   return data
 // }
-fn noop_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("cli/config.ts:166"))
+fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
+    Err(Error::not_implemented("src/hooks/setPrefix.ts:4"))
 }
 ```
 
 Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others.
 
+## Database and migrations
+
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options that Cargohold knows. Other databases stay in the report.
+
+The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
+
+```rust
+pub async fn up(req: Req) -> Result<()> {
+    req.execute_script(
+        r#"
+CREATE TABLE "posts" (…);
+"#,
+    )
+    .await
+}
+```
+
+Every other step of a migration stands there as a comment, and the migration fails at that place until you write it. A migration that exists already is never written again. To get a new version, delete its file.
+
+## Packages
+
+The report ends with the packages that the app's server code uses and what to do about each: what Cargohold has itself, what belongs to the browser, and what needs a crate or code of your own.
+
+## Check the functions
+
+[`@cargohold/recorder`](../../packages/recorder/README.md) saves what the functions of the original app get and answer, [`cargohold-replay`](../replay/README.md) calls the ports with the same arguments and compares. This finds mistakes in functions that were written by hand, too.
+
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt` to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt` and three of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+
+To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
+
+```sh
+bun crates/port/record.ts [<suite>...]
+cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
+```
 
 ## How the code is put together
 
@@ -62,5 +124,6 @@ Write the body, name the argument and remove the comment. Keep the name of the f
 | `graph`, `reader/read.mjs` | Run the configs once in Node and read the finished objects with their marks |
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
 | `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs |
+| `migrations`, `packages` | Convert migrations, list the packages of an app |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |

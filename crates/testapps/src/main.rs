@@ -8,6 +8,7 @@ mod wire;
 use std::{
     env,
     io::{Read, Write},
+    path::{Path, PathBuf},
     process::ExitCode,
     sync::Arc,
     thread,
@@ -18,6 +19,7 @@ use cargohold::{
     Config, Error, Result, Start, Value, db::PushSchema, json, log_to_stderr, postgres, serve,
     start_with,
 };
+use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
 
 use crate::{
@@ -34,6 +36,7 @@ struct Options {
     port: u16,
     is_definition: bool,
     print_config: bool,
+    recordings: Option<PathBuf>,
     stop_with_stdin: bool,
 }
 
@@ -71,15 +74,24 @@ fn run() -> Result<ExitCode> {
                 return Ok(ExitCode::FAILURE);
             }
             "--definition" => options.is_definition = true,
+            "--replay" => options.recordings = Some(value()?.into()),
             "--port" => options.port = value()?.parse()?,
-            "--dir" => {
-                value()?;
-            }
+            "--dir" => env::set_current_dir(value()?)?,
             "--config" => options.print_config = true,
             "--stop-with-stdin" => options.stop_with_stdin = true,
             name if !name.starts_with('-') && options.app.is_empty() => options.app = name.into(),
             unknown => return Err(Error::internal(format!("Unknown argument {unknown}"))),
         }
+    }
+    if let Some(recordings) = &options.recordings {
+        return tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(replay_apps(recordings, &options.app));
+    }
+    if options.is_definition && options.app.is_empty() {
+        println!("{}", json!(read_config()?));
+        return Ok(ExitCode::SUCCESS);
     }
     let Some((_, app)) = apps::APPS.iter().find(|(name, _)| *name == options.app) else {
         eprintln!("The app {:?} is not ported yet", options.app);
@@ -101,6 +113,27 @@ fn run() -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+async fn replay_apps(recordings: &Path, only: &str) -> Result<ExitCode> {
+    let mut differences = 0;
+    for (name, app) in apps::APPS {
+        let file = recordings.join(format!("{name}.jsonl"));
+        if (only.is_empty() || only == *name) && file.exists() {
+            let config = with_defaults(name, app(Config::new("TEST_SECRET", postgres(""))));
+            match replay(config, &file).await {
+                Ok(report) => {
+                    differences += report.differences();
+                    println!("{name}: {report}");
+                }
+                Err(error) => println!("{name}: {error}\n"),
+            }
+        }
+    }
+    Ok(match differences {
+        0 => ExitCode::SUCCESS,
+        _ => ExitCode::FAILURE,
+    })
+}
+
 fn finish(config: Config) -> Result<Value> {
     let finished = tokio::runtime::Builder::new_current_thread()
         .build()?
@@ -111,10 +144,14 @@ fn finish(config: Config) -> Result<Value> {
     })
 }
 
-fn sanitize() -> Result<()> {
+fn read_config() -> Result<Config> {
     let mut data = String::new();
     std::io::stdin().read_to_string(&mut data)?;
-    println!("{}", finish(serde_json::from_str(&data)?)?);
+    Ok(serde_json::from_str(&data)?)
+}
+
+fn sanitize() -> Result<()> {
+    println!("{}", finish(read_config()?)?);
     Ok(())
 }
 

@@ -17,13 +17,15 @@ use crate::{
     closure::{self, Environment},
     graph::{Graph, Item, Node, NodeIndex, NodeKind},
     json::key,
+    migrations::{self, Migrations},
     module::{Definition, Module},
+    packages::{Packages, packages},
     project::{FileId, Project, Resolved, SiteId},
     rust::{is_keyword, json, quote, snake},
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
-        PLUGIN, Prop, Shape, Signature, TIMEZONE,
+        PLUGIN, POOL, POSTGRES, Prop, Shape, Signature, TIMEZONE,
     },
     translate::translate,
 };
@@ -163,6 +165,8 @@ pub struct Emitted {
     pub apps: Vec<App>,
     pub left: Vec<Left>,
     pub counts: Counts,
+    pub packages: Packages,
+    pub migrations: BTreeMap<PathBuf, Migrations>,
 }
 
 pub struct Emitter<'e, 'a> {
@@ -172,6 +176,7 @@ pub struct Emitter<'e, 'a> {
     by_path: HashMap<Vec<String>, ModuleId>,
     bound: HashMap<(FileId, String), NodeIndex>,
     entities: HashMap<(NodeIndex, Entity), (ModuleId, String)>,
+    handlers: HashMap<(String, &'static str), (ModuleId, String)>,
     functions: HashMap<(FunctionKey, &'static str, &'static str, String), (ModuleId, String)>,
     bodies: HashMap<(ModuleId, String), String>,
     uses: Vec<usize>,
@@ -179,6 +184,8 @@ pub struct Emitter<'e, 'a> {
     notes: Vec<Vec<String>>,
     left: Vec<Left>,
     counts: Counts,
+    migrations: BTreeMap<PathBuf, Migrations>,
+    base: &'e str,
     folder: PathBuf,
     edited: Edited,
 }
@@ -194,7 +201,7 @@ enum FunctionKey {
 }
 
 impl<'e, 'a> Emitter<'e, 'a> {
-    pub fn new(project: &'e Project<'a>, graph: &'e Graph, edited: Edited) -> Self {
+    pub fn new(project: &'e Project<'a>, graph: &'e Graph, edited: Edited, base: &'e str) -> Self {
         let mut uses = vec![0; graph.nodes.len()];
         for node in &graph.nodes {
             let children: Vec<&Value> = match &node.kind {
@@ -226,6 +233,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             by_path: HashMap::new(),
             bound,
             entities: HashMap::new(),
+            handlers: HashMap::new(),
             functions: HashMap::new(),
             bodies: HashMap::new(),
             uses,
@@ -233,6 +241,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             notes: Vec::new(),
             left: Vec::new(),
             counts: Counts::default(),
+            migrations: BTreeMap::new(),
+            base,
             folder: project.root.clone(),
             edited,
         }
@@ -261,6 +271,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             apps,
             left: self.left,
             counts: self.counts,
+            packages: packages(self.project),
+            migrations: self.migrations,
         }
     }
 
@@ -412,6 +424,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         };
         match prop.kind {
             Kind::Skip => {}
+            Kind::Database => self.database(scope, item, parent, path, out),
             Kind::Flag => match item {
                 Value::Bool(true) => set(String::new()),
                 Value::Bool(false) | Value::Null => {}
@@ -1161,6 +1174,90 @@ impl<'e, 'a> Emitter<'e, 'a> {
         format!("[{}]", texts.join(", "))
     }
 
+    fn database(
+        &mut self,
+        scope: &Scope,
+        item: &'e Value,
+        parent: &'e Value,
+        path: &str,
+        out: &mut String,
+    ) {
+        let call = match self.graph.item(item) {
+            Item::Node(_, node) => node.call.as_ref(),
+            _ => None,
+        };
+        let adapter = call.map(|call| self.callee(call.site));
+        let environment = match adapter.as_deref() {
+            Some("postgresAdapter") => "DATABASE_URL",
+            Some("vercelPostgresAdapter") => "POSTGRES_URL",
+            _ => return self.leave(scope, parent, path, "db", "has no counterpart yet"),
+        };
+        let options = call.and_then(|call| call.args.first()).unwrap_or(item);
+        let pool = self.graph.get(options, "pool").unwrap_or(item);
+        let url = match self.property(pool, "connectionString") {
+            Some((file, _, expression)) => closure::address(self.project, file, expression),
+            None => Some(closure::variable_or_empty(environment)),
+        };
+        let Some(url) = url else {
+            let reason = "depends on environment variables";
+            return self.leave(scope, pool, "db.pool", "connectionString", reason);
+        };
+        let mut database = format!("postgres({url})");
+        self.setters(
+            scope,
+            POOL,
+            pool,
+            path,
+            &["connectionString"],
+            &mut database,
+        );
+        let skip = ["migrationDir", "pool", "prodMigrations"];
+        self.setters(scope, POSTGRES, options, path, &skip, &mut database);
+        self.migrate(scope, options, path, &mut database);
+        out.push_str(&format!("\n.db({database})"));
+    }
+
+    fn migrate(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {
+        let root = &self.project.root;
+        let own = self.graph.text(options, "migrationDir");
+        let production = self.graph.get(options, "prodMigrations");
+        let Some(folder) = migrations::find(root, own) else {
+            return;
+        };
+        let Ok(place) = folder.strip_prefix(root) else {
+            return self.leave(
+                scope,
+                options,
+                path,
+                "migrationDir",
+                "is outside of the app",
+            );
+        };
+        let place = place.to_string_lossy();
+        let module = module_path(&place);
+        if !self.migrations.contains_key(&folder) {
+            let list = match migrations::read(root, &folder) {
+                Ok(list) => list,
+                Err(error) => {
+                    eprintln!("{error}");
+                    return self.leave(scope, options, path, "migrationDir", "could not be read");
+                }
+            };
+            let module = module.clone();
+            self.migrations.insert(folder, Migrations { module, list });
+        }
+        let id = self.module(module.clone());
+        let base = self.base.replace("::", "/").replacen("crate", "src", 1);
+        out.push_str(&format!(
+            "\n.migrations({})\n.migration_dir({})",
+            reference(id, "all()"),
+            quote(&format!("{base}/{}", module.join("/")))
+        ));
+        if production.is_some_and(|list| self.graph.array(list).is_some()) {
+            out.push_str("\n.migrate_on_start(true)");
+        }
+    }
+
     fn plugin(
         &mut self,
         scope: &Scope,
@@ -1238,6 +1335,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::DbName => value.is_string() || is_function(),
             Kind::Locale => value.is_string() || is_object(),
             Kind::Cors => value.is_string() || is_array() || is_object(),
+            Kind::Database => true,
             Kind::Concurrency => is_function() || is_object(),
             Kind::Timezone => value.is_boolean() || is_object(),
             Kind::FilterOptions => is_function() || is_object() || is_array(),
@@ -1823,22 +1921,30 @@ impl<'e, 'a> Emitter<'e, 'a> {
             self.leave(scope, value, name, "", "is not a function");
             return None;
         };
-        let NodeKind::Function {
-            source, name: own, ..
-        } = &node.kind
-        else {
+        if !matches!(node.kind, NodeKind::Function { .. }) {
             self.leave(scope, value, name, "", "is not a function");
             return None;
-        };
+        }
+        let key = node
+            .site
+            .map_or(FunctionKey::Node(index), FunctionKey::Site);
+        Some(self.function_of(scope, name, signature, node, key))
+    }
+
+    fn function_of(
+        &mut self,
+        scope: &Scope,
+        name: &str,
+        signature: &'static Signature,
+        node: &Node,
+        key: FunctionKey,
+    ) -> String {
         if let Some(site) = node.site
             && let Some(closure) = closure::convert(self.project, site, signature)
         {
             self.count(node, true);
-            return Some(closure);
+            return closure;
         }
-        let id = node
-            .site
-            .map_or(FunctionKey::Node(index), FunctionKey::Site);
         let binding = node
             .site
             .and_then(|site| self.project.binding(site))
@@ -1854,12 +1960,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .ok()
             .filter(|_| binding.is_none())
             .and_then(|function| function.closure(signature.args));
-        let id = (id, signature.args, signature.output, body);
+        let id = (key, signature.args, signature.output, body);
         if let Some((module, name)) = self.functions.get(&id) {
-            return Some(match closure {
+            return match closure {
                 Some(closure) if !self.is_edited(*module, name) => closure,
                 _ => reference(*module, name),
-            });
+            };
         }
         self.count(node, translated.is_ok());
         let (module, at, location, original) = match node.site {
@@ -1874,6 +1980,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             None => {
                 let origin = node.call.as_ref().map(|call| self.callee(call.site));
+                let NodeKind::Function {
+                    source, name: own, ..
+                } = &node.kind
+                else {
+                    return String::new();
+                };
                 (
                     scope.module,
                     scope.at,
@@ -1900,7 +2012,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             && !self.is_edited(module, &name)
         {
             self.functions.insert(id, (module, name));
-            return Some(closure);
+            return closure;
         }
         match translated {
             Ok(function) => {
@@ -1909,12 +2021,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     at,
                     notes: Vec::new(),
                     original: None,
-                    signature: format!(
-                        "({}: {}) -> {}",
-                        function.parameter, signature.args, function.output
-                    ),
+                    signature: match function.output.as_str() {
+                        "()" => format!("({}: {})", function.parameter, signature.args),
+                        output => {
+                            format!("({}: {}) -> {output}", function.parameter, signature.args)
+                        }
+                    },
                     body: function.body,
-                    is_async: false,
+                    is_async: function.waits,
                     is_public: false,
                 });
             }
@@ -1928,7 +2042,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
         let call = reference(module, &name);
         self.functions.insert(id, (module, name));
-        Some(call)
+        call
     }
 
     fn is_edited(&self, module: ModuleId, name: &str) -> bool {
@@ -1969,7 +2083,23 @@ impl<'e, 'a> Emitter<'e, 'a> {
         signature: &'static Signature,
         value: &'e Value,
     ) -> Option<String> {
-        self.counts.functions += 1;
+        if let Some((file, export)) = value.as_str().and_then(|path| path.split_once('#'))
+            && let Some(file) = self.project.file(Path::new(file))
+            && let Some(site) = self.project.function(file, export)
+        {
+            let node = Node {
+                kind: NodeKind::Function {
+                    name: export.into(),
+                    source: None,
+                    environment: Vec::new(),
+                    properties: Vec::new(),
+                },
+                site: Some(site),
+                call: None,
+            };
+            let key = FunctionKey::Site(site);
+            return Some(self.function_of(scope, name, signature, &node, key));
+        }
         let (location, original) = match (value.as_str(), self.graph.item(value)) {
             (Some(path), _) => {
                 let file = path.split('#').next().unwrap_or_default();
@@ -1993,6 +2123,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Some(job) => vec![format!("{job}_{name}")],
             None => vec![name.into()],
         };
+        let key = (location.clone(), signature.args);
+        if let Some((module, own)) = self.handlers.get(&key) {
+            return Some(reference(*module, own));
+        }
+        self.counts.functions += 1;
         let own = self.modules[scope.module].name(&candidates);
         self.stub(
             scope.module,
@@ -2002,7 +2137,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             original,
             signature,
         );
-        Some(reference(scope.module, &own))
+        let call = reference(scope.module, &own);
+        self.handlers.insert(key, (scope.module, own));
+        Some(call)
     }
 
     fn stub(

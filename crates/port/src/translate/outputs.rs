@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, part, stop,
+    Kind, Part, Result, Stop, Term, Translator, part, stop,
     values::{Property, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -19,6 +19,7 @@ pub enum Output {
     OptionalWhere,
     Response,
     String,
+    Task,
     Unit,
     Validity,
     Value,
@@ -37,6 +38,7 @@ impl Output {
             "Option<Where>" => &[Self::OptionalWhere],
             "Response" => &[Self::Response],
             "String" => &[Self::String],
+            "TaskOutput" => &[Self::Task],
             "Value" => &[Self::Value],
             "()" => &[Self::Unit],
             _ => &[],
@@ -54,6 +56,7 @@ impl Output {
             Self::OptionalWhere => "Option<Where>",
             Self::Response => "Response",
             Self::String => "String",
+            Self::Task => "TaskOutput",
             Self::Unit => "()",
             Self::Validity => "Validity",
             Self::Value => "Value",
@@ -63,13 +66,16 @@ impl Output {
 
 impl<'a> Translator<'_, 'a> {
     pub fn leaf(&self, code: impl Into<String>) -> String {
-        match self.throws {
+        match self.mode.throws {
             true => format!("Ok({})", code.into()),
             false => code.into(),
         }
     }
 
     pub fn nothing(&self, output: Output) -> Result<String> {
+        if let (Output::Document, Some(place)) = (output, &self.mode.kept) {
+            return Ok(self.leaf(format!("Some({place})")));
+        }
         Ok(self.leaf(match output {
             Output::Access => "Access::Deny",
             Output::AccessCondition | Output::Condition => "false",
@@ -78,6 +84,7 @@ impl<'a> Translator<'_, 'a> {
             | Output::OptionalString
             | Output::OptionalWhere => "None",
             Output::Headers => "headers",
+            Output::Task => "Document::new()",
             Output::Unit => "()",
             Output::Validity => "Validity::Valid",
             Output::Value => "Value::Null",
@@ -86,6 +93,28 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn output(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
+        let expression = match expression.get_inner_expression() {
+            Expression::AwaitExpression(awaited) => &awaited.argument,
+            inner => inner,
+        };
+        if let Expression::NewExpression(new) = expression.get_inner_expression()
+            && let Some((time, value)) = self.delayed(new)
+        {
+            let time = self.value(time)?;
+            let time = self.sleep_for(&time)?.code;
+            let value = match value {
+                Some(value) => self.output(value, output)?,
+                None => self.nothing(output)?,
+            };
+            return Ok(format!("{{\n{time};\n{value}\n}}"));
+        }
+        match part(expression) {
+            Some(Part::Call(call)) if self.has_steps(call) => self.delegated(call, output),
+            _ => self.direct(expression, output),
+        }
+    }
+
+    fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
         if output == Output::Condition {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));
@@ -159,6 +188,22 @@ impl<'a> Translator<'_, 'a> {
                 return stop("uses `void`");
             }
             _ if output == Output::Response => return self.response(expression),
+            Expression::ObjectExpression(object) if output == Output::Task => {
+                let mut code = String::from("Document::new()");
+                for property in self.properties(object)? {
+                    code = match property {
+                        Property::Value(key, value) if key == "output" => {
+                            let term = self.value(value)?;
+                            match term.constant.is_null() && term.kind == Kind::Constant {
+                                true => "Document::new()".into(),
+                                false => self.document(&term)?,
+                            }
+                        }
+                        _ => return stop("returns more than the output of a task"),
+                    };
+                }
+                return Ok(self.leaf(code));
+            }
             _ => {}
         }
         let term = self.value(expression)?;
@@ -193,12 +238,18 @@ impl<'a> Translator<'_, 'a> {
             (Output::OptionalWhere, Value::Object(_)) => format!("Some({})", filter(value)),
             (Output::String, Value::String(text)) => format!("{}.into()", quote(text)),
             (Output::Unit, _) => "()".into(),
+            (Output::Task, Value::Object(result)) if result.is_empty() => "Document::new()".into(),
             _ => return stop(format!("returns `{}`", constant_code(value))),
         };
         Ok(self.leaf(code))
     }
 
     fn returned(&mut self, term: &Term, output: Output) -> Result<String> {
+        let is_effect = output == Output::Unit || term.kind == Kind::Undefined;
+        if is_effect && term.code.contains(".await") {
+            let nothing = self.nothing(output)?;
+            return Ok(format!("{{\n{};\n{nothing}\n}}", term.code));
+        }
         match term.kind {
             Kind::Constant => {
                 let constant = term.constant.clone();
@@ -209,6 +260,7 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = &term.code;
         let code = match (output, term.kind) {
+            (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),
             (Output::FieldValue, _) => self.json_option(term, true)?,
@@ -217,6 +269,8 @@ impl<'a> Translator<'_, 'a> {
             }
             (Output::Value, _) => format!("{}.unwrap_or_default()", self.json_option(term, true)?),
             (Output::Document, Kind::Document) => format!("Some({code})"),
+            (Output::Document, Kind::Object) => format!("Some({code}.to_object())"),
+            (Output::Task, _) => format!("{}.prop(\"output\").to_object()", self.reference(term)?),
             (Output::OptionalString, Kind::Text) => format!("Some({})", self.string(term)?),
             (
                 Output::OptionalString,
@@ -237,7 +291,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn filter(&mut self, object: &ObjectExpression<'a>) -> Result<String> {
+    pub fn filter(&mut self, object: &ObjectExpression<'a>) -> Result<String> {
         let mut filters = Vec::new();
         for property in self.properties(object)? {
             let Property::Value(path, constraint) = property else {
@@ -304,8 +358,8 @@ impl<'a> Translator<'_, 'a> {
         if let Expression::AwaitExpression(awaited) = expression.get_inner_expression() {
             return self.response(&awaited.argument);
         }
-        if !self.throws {
-            return Err(super::Stop::Throws);
+        if !self.mode.throws {
+            return Err(Stop::Throws);
         }
         let Some(Part::Call(call)) = part(expression) else {
             return stop(format!("returns {}", self.snippet(expression)));

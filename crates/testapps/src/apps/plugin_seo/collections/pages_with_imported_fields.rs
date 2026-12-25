@@ -7,41 +7,80 @@ use cargohold::{
 
 fn tabs_field() -> Field {
     tabs()
-.tab(unnamed_tab("General")
-.field(text("excerpt")
-.label("Excerpt"))
-.field(text("slug")
-.required()
-.admin(FieldAdmin::new()
-.position(Position::Sidebar))))
-.tab(tab("metaAndSEO")
-.label("Meta")
-.field(text("title")
-.admin(FieldAdmin::new()
-.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#MetaTitleComponent", document! { "hasGenerateTitleFn": true })), ..FieldComponents::default() }))
-.localized()
-.required())
-.field(ui("preview")
-.admin(FieldAdmin::new()
-.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#PreviewComponent", document! {
-    "descriptionPath": "metaAndSEO.innerMeta.description",
-    "titlePath": "metaAndSEO.title",
-})), ..FieldComponents::default() }))
-
-.label("Preview"))
-.field(group("innerMeta")
-.field(textarea("description")
-.admin(FieldAdmin::new()
-.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#MetaDescriptionComponent", document! { "hasGenerateDescriptionFn": true })), ..FieldComponents::default() }))
-.localized()))
-.field(group("innerMedia")
-.field(upload("image", "media")
-.admin(FieldAdmin::new()
-.components(FieldComponents { field: Some(Component::with_props("@payloadcms/plugin-seo/client#MetaImageComponent", document! { "hasGenerateImageFn": true })), ..FieldComponents::default() })
-.description("Maximum upload file size: 12MB. Recommended file size for images \
-        is <500KB."))
-.label("Meta Image")
-.localized()))).into()
+        .tab(
+            unnamed_tab("General")
+                .field(text("excerpt").label("Excerpt"))
+                .field(
+                    text("slug")
+                        .required()
+                        .admin(FieldAdmin::new().position(Position::Sidebar)),
+                ),
+        )
+        .tab(
+            tab("metaAndSEO")
+                .label("Meta")
+                .field(
+                    text("title")
+                        .admin(FieldAdmin::new().components(FieldComponents {
+                            field: Some(Component::with_props(
+                                "@payloadcms/plugin-seo/client#MetaTitleComponent",
+                                document! { "hasGenerateTitleFn": true },
+                            )),
+                            ..FieldComponents::default()
+                        }))
+                        .localized()
+                        .required(),
+                )
+                .field(
+                    ui("preview")
+                        .admin(FieldAdmin::new().components(FieldComponents {
+                            field: Some(Component::with_props(
+                                "@payloadcms/plugin-seo/client#PreviewComponent",
+                                document! {
+                                    "descriptionPath": "metaAndSEO.innerMeta.description",
+                                    "titlePath": "metaAndSEO.title",
+                                },
+                            )),
+                            ..FieldComponents::default()
+                        }))
+                        .label("Preview"),
+                )
+                .field(
+                    group("innerMeta").field(
+                        textarea("description")
+                            .admin(FieldAdmin::new().components(FieldComponents {
+                                field: Some(Component::with_props(
+                                    "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
+                                    document! { "hasGenerateDescriptionFn": true },
+                                )),
+                                ..FieldComponents::default()
+                            }))
+                            .localized(),
+                    ),
+                )
+                .field(
+                    group("innerMedia").field(
+                        upload("image", "media")
+                            .admin(
+                                FieldAdmin::new()
+                                    .components(FieldComponents {
+                                        field: Some(Component::with_props(
+                                            "@payloadcms/plugin-seo/client#MetaImageComponent",
+                                            document! { "hasGenerateImageFn": true },
+                                        )),
+                                        ..FieldComponents::default()
+                                    })
+                                    .description(
+                                        "Maximum upload file size: 12MB. Recommended file size for images \
+        is <500KB.",
+                                    ),
+                            )
+                            .label("Meta Image")
+                            .localized(),
+                    ),
+                ),
+        )
+        .into()
 }
 
 pub fn pages_with_imported_fields() -> Collection {

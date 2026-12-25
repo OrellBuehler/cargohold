@@ -1,5 +1,7 @@
 use cargohold::{
-    AfterScheduleArgs, BeforeScheduleArgs, Error, Result, ScheduleDecision, TaskArgs, TaskOutput,
+    AfterScheduleArgs, BeforeScheduleArgs, Create, Document, Error, LocalApi, Result,
+    ScheduleDecision, TaskArgs, TaskOutput,
+    js::{Assign, Prop, log},
 };
 
 // Not ported yet: queues/tasks/EverySecondMax2Task.ts:14
@@ -46,25 +48,18 @@ pub fn every_second_max2_after_schedule(_: AfterScheduleArgs) -> Result<()> {
     ))
 }
 
-// Not ported yet: queues/tasks/EverySecondMax2Task.ts:53
-//
-// async ({ input, req }) => {
-//   req.payload.logger.info(input.message)
-//
-//   await req.payload.create({
-//     collection: 'simple',
-//     data: {
-//       title: input.message,
-//     },
-//     req,
-//     overrideAccess: true,
-//   })
-//   return {
-//     output: {},
-//   }
-// }
-pub fn every_second_max2_handler(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented(
-        "queues/tasks/EverySecondMax2Task.ts:53",
-    ))
+pub async fn every_second_max2_handler(args: TaskArgs) -> Result<TaskOutput> {
+    log::info(args.input.prop("message"));
+    args.req
+        .cms
+        .create(
+            Create::new(
+                "simple",
+                Document::new().with("title", args.input.prop("message")),
+            )
+            .req(&args.req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(Document::new())
 }

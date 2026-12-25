@@ -204,7 +204,7 @@ pub(super) async fn update_global(req: Req, mut args: UpdateGlobal) -> Result<Do
     }
     let changes_all = !is_localized || applies_to_all;
     let has_locales = req.cms.config.localization.is_some();
-    if has_locales && has_drafts && publishes_all && changes_all {
+    if has_locales && has_drafts && publishes_all && !unpublishes_all && changes_all {
         validate_all_locales(
             &req,
             &global,

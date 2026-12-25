@@ -3,23 +3,31 @@ pub enum Kind {
     Constant,
     Undefined,
     Bool,
+    Cms,
     Context,
     Data,
     Document,
+    Documents,
     Enumeration(&'static str, bool),
+    Error,
     Fields(&'static [Member]),
     Flag,
     Header,
     Headers,
     I18n,
+    InlineTask,
+    Integer,
     Item,
+    Jobs,
     Json,
+    Logger,
     Number,
     Object,
     Optional,
     Owned,
     Request,
     Scalar,
+    Tasks,
     Text,
     Translate,
     Unknown(&'static str),
@@ -28,8 +36,8 @@ pub enum Kind {
 pub type Member = (&'static str, &'static str, Kind);
 
 use Kind::{
-    Bool, Context, Document, Enumeration, Fields, Flag, Headers, I18n, Object, Optional, Owned,
-    Request, Scalar, Text, Translate,
+    Bool, Cms, Context, Document, Documents, Enumeration, Fields, Flag, Headers, I18n, InlineTask,
+    Integer, Object, Optional, Owned, Request, Scalar, Tasks, Text, Translate,
 };
 
 pub const REQUEST: &[Member] = &[
@@ -41,11 +49,42 @@ pub const REQUEST: &[Member] = &[
     ("locale", ".locale", Scalar),
     ("method", ".method.as_str()", Text),
     ("operation", ".operation", Enumeration("Operation", true)),
+    ("payload", ".cms", Cms),
     ("payloadAPI", ".api", Enumeration("Api", false)),
     ("query", ".query", Object),
     ("routeParams", ".route_params", Object),
     ("t", ".i18n", Translate),
     ("transactionID", ".transaction", Flag),
+    ("user", ".user", Optional),
+];
+
+pub const CMS: &[Member] = &[
+    ("config", ".config", Kind::Unknown("payload.config")),
+    ("db", ".db", Kind::Unknown("payload.db")),
+    ("jobs", "", Kind::Jobs),
+    ("logger", "", Kind::Logger),
+];
+
+pub const PAGE: &[Member] = &[
+    ("docs", ".docs", Documents),
+    ("hasNextPage", ".info.has_next_page", Bool),
+    ("hasPrevPage", ".info.has_prev_page", Bool),
+    ("limit", ".info.limit", Integer),
+    ("nextPage", ".info.next_page", Scalar),
+    ("page", ".info.page", Integer),
+    ("prevPage", ".info.prev_page", Scalar),
+    ("totalDocs", ".info.total_docs", Integer),
+    ("totalPages", ".info.total_pages", Integer),
+];
+
+pub const BULK: &[Member] = &[("docs", ".docs", Documents)];
+
+pub const COUNT: &[Member] = &[("totalDocs", ".total_docs", Integer)];
+
+pub const LOGIN: &[Member] = &[
+    ("exp", ".exp", Scalar),
+    ("refreshToken", ".refresh_token", Scalar),
+    ("token", ".token", Scalar),
     ("user", ".user", Optional),
 ];
 
@@ -79,6 +118,9 @@ pub const VARIANTS: &[(&str, &[(&str, &str)])] = &[
     ),
 ];
 
+const JOB: Member = ("job", ".job", Object);
+const TASKS: Member = ("tasks", ".tasks", Tasks);
+const INLINE_TASK: Member = ("inlineTask", ".tasks", InlineTask);
 const REQ: Member = ("req", ".req", Request);
 const CONTEXT: Member = ("context", ".req.context", Context);
 const USER: Member = ("user", ".req.user", Optional);
@@ -176,6 +218,10 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             table(&[("", Fields(BEFORE_CHANGE))])
         }
         "BeforeDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, ID, OVERRIDE_ACCESS]))]),
+        "Cms" => Parameters {
+            name: "cms",
+            places: &[("", Cms)],
+        },
         "ConcurrencyArgs" => table(&[(
             "",
             Fields(&[("input", ".input", Object), ("queue", ".queue", Text)]),
@@ -233,6 +279,16 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("depth", ".depth", Scalar),
             ]),
         )]),
+        "DocUrlArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collectionSlug", ".collection_slug", Text),
+                ("defaultURL", ".default_url", Text),
+                ("doc", ".doc", Object),
+                ("viewType", ".view_type", Scalar),
+            ]),
+        )]),
         "FilterOptionsArgs" => table(&[(
             "",
             Fields(&[
@@ -280,6 +336,20 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             "",
             Fields(&[REQ, DATA, ("valueToSlugify", ".value_to_slugify", Owned)]),
         )]),
+        "TaskArgs" => table(&[(
+            "",
+            Fields(&[REQ, ("input", ".input", Object), JOB, TASKS, INLINE_TASK]),
+        )]),
+        "TaskCallbackArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("input", ".input", Optional),
+                JOB,
+                ("taskStatus", ".task_status", Optional),
+            ]),
+        )]),
+        "WorkflowArgs" => table(&[("", Fields(&[REQ, JOB, TASKS, INLINE_TASK]))]),
         "UrlArgs" if is_positional => table(&[(".data", Object), ("", Fields(URL))]),
         "UrlArgs" => table(&[("", Fields(URL))]),
         "ValidateArgs" => table(&[

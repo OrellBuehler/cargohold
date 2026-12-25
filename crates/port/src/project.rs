@@ -107,7 +107,7 @@ impl<'a> Project<'a> {
         }
         while let Some(path) = queue.pop_front() {
             let file = File::parse(allocator, root, &path)?;
-            for specifier in file.specifiers() {
+            for specifier in file.specifiers().into_iter().chain(file.handlers()) {
                 if let Some(found) = aliases.resolve(&path, specifier)
                     && seen.insert(found.clone())
                 {
@@ -132,6 +132,17 @@ impl<'a> Project<'a> {
             project.add_sites(id);
         }
         Ok(project)
+    }
+
+    pub fn function(&self, file: FileId, name: &str) -> Option<SiteId> {
+        (0..self.sites.len()).find(|site| {
+            let own = &self.sites[*site];
+            own.file == file
+                && own.kind == SiteKind::Function
+                && self
+                    .binding(*site)
+                    .is_some_and(|binding| binding.name == name)
+        })
     }
 
     fn add_sites(&mut self, id: FileId) {
@@ -356,6 +367,10 @@ impl<'a> File<'a> {
             .any(|directive| directive.directive == "use client")
     }
 
+    pub fn used_symbols(&self) -> impl Iterator<Item = SymbolId> {
+        self.references.iter().map(|reference| reference.symbol)
+    }
+
     fn specifiers(&self) -> Vec<&'a str> {
         self.program
             .body
@@ -372,6 +387,21 @@ impl<'a> File<'a> {
                 }
                 _ => None,
             })
+            .collect()
+    }
+
+    fn handlers(&self) -> Vec<&'a str> {
+        if !self.source.contains("'#") && !self.source.contains("\"#") {
+            return Vec::new();
+        }
+        self.semantic
+            .nodes()
+            .iter()
+            .filter_map(|node| match node.kind() {
+                AstKind::StringLiteral(text) => text.value.as_str(),
+                _ => None,
+            })
+            .filter(|text| text.starts_with('.') && text.ends_with(".ts"))
             .collect()
     }
 

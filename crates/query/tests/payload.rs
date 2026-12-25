@@ -32,7 +32,6 @@ fn collections() -> [Collection; 4] {
             .field(json_field("data"))
             .field(
                 array("rows")
-                    .field(text("id"))
                     .field(text("label"))
                     .field(text("private").read_access(|_| false)),
             )
@@ -43,7 +42,6 @@ fn collections() -> [Collection; 4] {
                 blocks("content")
                     .block(
                         Block::new("quote")
-                            .field(text("id"))
                             .field(text("quote"))
                             .field(text("internal").hidden())
                             .field(text("reviewed").read_access(|_| false)),
@@ -183,10 +181,6 @@ fn queries_are_checked_like_in_payload() {
         let mut different = Vec::new();
         for line in include_str!("payload/answers.jsonl").lines() {
             let case: Case = serde_json::from_str(line).unwrap();
-            let is_join = case.filter.is_none() && case.versions.is_none() && case.sort.is_none();
-            if is_join && cms.collection("posts").unwrap().joins.is_empty() {
-                continue;
-            }
             let path = case.filter.as_ref().and_then(|filter| {
                 let (path, _) = filter.as_object()?.iter().next()?;
                 Some(path.as_str())

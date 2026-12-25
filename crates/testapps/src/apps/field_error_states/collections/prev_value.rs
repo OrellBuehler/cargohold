@@ -1,4 +1,7 @@
-use cargohold::{Collection, CollectionAdmin, Error, Result, ValidateArgs, Validity, text};
+use cargohold::{
+    Collection, CollectionAdmin, FieldOperation, Find, LocalApi, Result, ValidateArgs, Validity,
+    field, json, text,
+};
 
 pub fn prev_value() -> Collection {
     Collection::new("prev-value")
@@ -8,51 +11,20 @@ pub fn prev_value() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: field-error-states/collections/PrevValue/index.ts:17
-//
-// async (value, options) => {
-//   if (options.operation === 'create') {
-//     return true
-//   }
-//
-//   const query = QueryString.stringify(
-//     {
-//       where: {
-//         previousValueRelation: {
-//           in: [options.id],
-//         },
-//       },
-//     },
-//     {
-//       addQueryPrefix: true,
-//     },
-//   )
-//
-//   try {
-//     const relatedDocs = await fetch(
-//       `http://localhost:${process.env.PORT || 3000}/api/${collectionSlugs.prevValueRelation}${query}`,
-//       {
-//         credentials: 'include',
-//         headers: {
-//           'Content-Type': 'application/json',
-//         },
-//       },
-//     ).then((res) => res.json())
-//     if (relatedDocs.docs.length > 0 && value !== options.previousValue) {
-//       console.log({
-//         prev: options.previousValue,
-//         value,
-//       })
-//       return 'Doc is being referenced, cannot change title'
-//     }
-//   } catch (e) {
-//     console.log(e)
-//   }
-//
-//   return true
-// }
-fn title_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "field-error-states/collections/PrevValue/index.ts:17",
-    ))
+async fn title_validate(args: ValidateArgs) -> Result<Validity> {
+    let Some(id) = args
+        .id
+        .filter(|_| args.operation != Some(FieldOperation::Create))
+    else {
+        return Ok(Validity::Valid);
+    };
+    let find = Find::new("prev-value-relation")
+        .req(&args.req)
+        .override_access(true)
+        .filter(field("previousValueRelation").is_in(json!([id])));
+    let related = args.req.cms.find(find).await?;
+    if related.docs.is_empty() || args.value == args.previous_value {
+        return Ok(Validity::Valid);
+    }
+    Ok("Doc is being referenced, cannot change title".into())
 }
