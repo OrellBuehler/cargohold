@@ -8,7 +8,7 @@ use cargohold::{
     BeforeValidateArgs, Cms, Collection, Config, Count, Create, Delete, DeleteById, Document,
     DocumentExt, EntityConfig, Field, FieldAccessArgs, FieldHookArgs, Find, FindById, FindDistinct,
     FindGlobal, ForgotPassword, Global, GlobalBeforeValidateArgs, HookOperation, Id, LocalApi,
-    LoginHookArgs, Memory, ReadHookArgs, RequestOptions, ResetPassword, Update, UpdateById,
+    LoginHookArgs, Memory, Plugin, ReadHookArgs, RequestOptions, ResetPassword, Update, UpdateById,
     UpdateGlobal,
     db::{self, DbContext},
     document, field, group, json, relationship, start, text,
@@ -418,5 +418,34 @@ fn a_new_password_logs_in_with_the_login_hooks() {
         let user = cms.reset_password(args).await.unwrap().user.unwrap();
         assert_eq!(user["greeting"], "hello");
         assert_eq!(log.take(), [false, false]);
+    });
+}
+
+#[test]
+fn after_init_hooks_run_in_order_with_the_running_cms() {
+    run(async {
+        let log = Log::new();
+        let hook = |name: &'static str| {
+            let log = log.clone();
+            move |cms: Cms| {
+                let log = log.clone();
+                async move {
+                    create(&cms, "posts", titled(name)).await;
+                    log.add(name);
+                }
+            }
+        };
+        let from_plugin = hook("plugin");
+        let config = Config::new("secret", Memory)
+            .collection(posts())
+            .after_init(hook("config"))
+            .plugin(Plugin::new(move |config: Config| {
+                config.after_init(from_plugin.clone())
+            }));
+        let cms = start(config).await.unwrap();
+
+        assert_eq!(log.take(), ["config", "plugin"]);
+        let count = cms.count(Count::new("posts")).await.unwrap();
+        assert_eq!(count.total_docs, 2);
     });
 }
