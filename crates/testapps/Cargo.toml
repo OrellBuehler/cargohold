@@ -17,6 +17,8 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64.workspace = true
+bytes.workspace = true
 cargohold.workspace = true
 cargohold-fields.workspace = true
 cargohold-graphql.workspace = true

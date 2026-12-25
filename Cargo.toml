@@ -17,6 +17,7 @@ cargohold-auth = { path = "crates/auth" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
 cargohold-fields = { path = "crates/fields" }
+cargohold-files = { path = "crates/files" }
 cargohold-graphql = { path = "crates/graphql" }
 cargohold-hooks = { path = "crates/hooks" }
 cargohold-http = { path = "crates/http" }
@@ -49,6 +50,7 @@ hyper-util = { version = "0.1", features = ["http1", "server-graceful", "tokio"]
 indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "pool", "rustls-no-provider", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 oxc = { version = "0.164", default-features = false, features = ["ast_visit", "semantic"] }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 percent-encoding = "2"

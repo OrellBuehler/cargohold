@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
+cargohold-files.workspace = true
 cargohold-fields.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-translations.workspace = true

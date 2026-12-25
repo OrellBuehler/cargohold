@@ -5,6 +5,10 @@ use cargohold_contracts::{
     AfterReadFields, BulkResult, Document, DocumentExt, EntityConfig, Error, HookOperation, Id,
     OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
 };
+use cargohold_files::{
+    FileOperation, Generate, Generated, generate, merge_stored_data, replace_files,
+    take_upload_data,
+};
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::{
     QueryCheck, append_version, draft_sort, exclude_trashed, select_for, sort_for,
@@ -23,9 +27,9 @@ use crate::{
     delete::locale,
     locks::{delete_locks, locked_ids, now_milliseconds},
     read::{ReadOptions, with_collection},
-    reject_uploads,
     rows::with_fresh_row_ids,
     validate::{Stored, check_all_locales},
+    with_file,
 };
 
 fn prepare(
@@ -46,7 +50,6 @@ fn reconcile(
     request: &mut StatusRequest,
     intent: Option<StatusIntent>,
 ) -> Result<()> {
-    reject_uploads(collection)?;
     request.check()?;
     let status = request.status(req, drafts(collection), req.locale.as_ref());
     if StatusIntent::reconcile(intent, data, status) != status {
@@ -80,6 +83,10 @@ pub(crate) async fn update_by_id(
     mut args: UpdateById,
 ) -> Result<Document> {
     let override_access = args.override_access;
+    let req = with_file(&req, args.file.as_ref());
+    if collection.upload.is_enabled() && !override_access {
+        take_upload_data(&mut args.data, args.file.as_ref(), false)?;
+    }
     let request = StatusRequest::new(
         args.draft,
         args.publish_all_locales,
@@ -94,6 +101,7 @@ pub(crate) async fn update_by_id(
         args,
     )
     .await?;
+    let req = with_file(&req, args.file.as_ref());
     let operation_args = OperationArgs::from(args.clone());
     let mut request = StatusRequest::new(
         args.draft,
@@ -108,6 +116,7 @@ pub(crate) async fn update_by_id(
         ));
     }
     reconcile(&req, &collection, &mut data, &mut request, intent)?;
+    let overwrite_existing_files = args.overwrite_existing_files;
     let options = Update {
         autosave: args.autosave,
         depth: args.depth,
@@ -144,7 +153,12 @@ pub(crate) async fn update_by_id(
         return Err(missing);
     };
 
-    let doc = update_document(&req, &collection, id, existing, data, &options).await?;
+    if collection.upload.is_enabled() && !override_access {
+        merge_stored_data(&req, &collection, &mut data, &existing);
+    }
+    let generated =
+        generate_files(&req, &collection, data, &existing, overwrite_existing_files).await?;
+    let doc = update_document(id, &collection, existing, generated, &options).await?;
     after_operation(
         &req,
         &collection,
@@ -153,6 +167,27 @@ pub(crate) async fn update_by_id(
         &operation_args,
         doc,
     )
+    .await
+}
+
+async fn generate_files(
+    req: &Req,
+    collection: &Collection,
+    data: Document,
+    stored: &Document,
+    overwrite_existing_files: bool,
+) -> Result<Generated> {
+    generate(Generate {
+        req,
+        collection,
+        operation: FileOperation::Update,
+        data,
+        stored,
+        external: None,
+        is_draft: false,
+        overwrite_existing_files,
+        requires_file: false,
+    })
     .await
 }
 
@@ -192,6 +227,10 @@ pub(crate) async fn update(req: Req, collection: Collection, args: Update) -> Re
 
 async fn update_documents(req: Req, collection: Collection, mut args: Update) -> Result<Bulk> {
     let override_access = args.override_access;
+    let req = with_file(&req, args.file.as_ref());
+    if collection.upload.is_enabled() && !override_access {
+        take_upload_data(&mut args.data, args.file.as_ref(), false)?;
+    }
     let request = StatusRequest::new(
         args.draft,
         args.publish_all_locales,
@@ -206,6 +245,7 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
         args,
     )
     .await?;
+    let req = with_file(&req, args.file.as_ref());
     let operation_args = OperationArgs::from(args.clone());
     let mut request = StatusRequest::new(
         args.draft,
@@ -263,15 +303,22 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
         let Some(id) = existing.id() else {
             continue;
         };
-        let config = &req.cms.config;
-        let data = with_fresh_row_ids(config, &collection, args.data.clone(), &existing);
+        let update = async |req: Req| {
+            let mut data = args.data.clone();
+            if collection.upload.is_enabled() {
+                merge_stored_data(&req, &collection, &mut data, &existing);
+            }
+            let overwrites = args.overwrite_existing_files;
+            let mut generated =
+                generate_files(&req, &collection, data, &existing, overwrites).await?;
+            let config = &req.cms.config;
+            generated.data = with_fresh_row_ids(config, &collection, generated.data, &existing);
+            update_document(id.clone(), &collection, existing, generated, &args).await
+        };
         let updated = if req.cms.db.bulk_operations_single_transaction() {
-            req.transaction(async |req| {
-                update_document(&req, &collection, id.clone(), existing, data, &args).await
-            })
-            .await
+            req.transaction(update).await
         } else {
-            update_document(&req, &collection, id.clone(), existing, data, &args).await
+            update(req.clone()).await
         };
         match updated {
             Ok(doc) => {
@@ -297,13 +344,19 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
 }
 
 async fn update_document(
-    req: &Req,
-    collection: &Collection,
     id: Id,
+    collection: &Collection,
     existing: Document,
-    mut data: Document,
+    generated: Generated,
     args: &Update,
 ) -> Result<Document> {
+    let Generated {
+        req,
+        mut data,
+        files,
+    } = generated;
+    let req = &req;
+    let next_files = collection.upload.is_enabled().then(|| data.clone());
     let is_draft =
         args.draft && has_drafts(collection) && data.text("_status") != Some("published");
     let request = StatusRequest::new(
@@ -407,6 +460,10 @@ async fn update_document(
             args.override_access,
         )
         .await?;
+    }
+    if let Some(next) = &next_files {
+        let is_over_published = is_draft && stored.text("_status") == Some("published");
+        replace_files(req, collection, &id, stored, next, files, is_over_published).await?;
     }
     let password = has_password(collection)
         .then(|| doc.shift_remove("password"))

@@ -103,11 +103,14 @@ pub(crate) fn sanitize_collection(collection: &mut Collection, shared: &Shared) 
     if collection.auth.is_enabled() {
         collection.disable_duplicate.get_or_insert(true);
     }
-    if !collection.endpoints.is_disabled()
-        && let Some(auth) = collection.auth.get()
-    {
+    if !collection.endpoints.is_disabled() {
         let mut endpoints = collection.endpoints.get().cloned().unwrap_or_default();
-        endpoints.extend(cargohold_auth::endpoints(auth));
+        if let Some(auth) = collection.auth.get() {
+            endpoints.extend(cargohold_auth::endpoints(auth));
+        }
+        if collection.upload.is_enabled() {
+            endpoints.extend(cargohold_files::endpoints());
+        }
         collection.endpoints = endpoints.into();
     }
     if collection.timestamps {
