@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 cargohold-app.workspace = true
+cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
 cargohold-db-postgres.workspace = true
 cargohold-hooks.workspace = true

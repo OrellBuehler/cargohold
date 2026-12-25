@@ -120,6 +120,7 @@ version = "0.0.0"
 dependencies = [
  "bytes",
  "cargohold-app",
+ "cargohold-auth",
  "cargohold-contracts",
  "cargohold-db-postgres",
  "cargohold-hooks",
@@ -147,13 +148,20 @@ version = "0.0.0"
 dependencies = [
  "aes",
  "aes-gcm",
+ "async-trait",
  "base64",
+ "cargohold",
  "cargohold-contracts",
+ "cargohold-hooks",
+ "cargohold-http",
  "ctr",
  "getrandom",
  "hkdf",
  "hmac",
+ "http",
  "pbkdf2",
+ "serde",
+ "serde_json",
  "sha2",
  "tokio",
 ]
