@@ -1,4 +1,5 @@
 use std::{
+    any::Any,
     collections::{BTreeMap, HashMap},
     fmt,
     sync::Arc,
@@ -225,7 +226,7 @@ pub struct TransformedVariant {
 }
 
 #[async_trait]
-pub trait RichTextEditor: Send + Sync {
+pub trait RichTextEditor: Any + Send + Sync {
     fn name(&self) -> &str;
     fn components(&self) -> EditorComponents;
 
