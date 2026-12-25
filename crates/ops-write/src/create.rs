@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cargohold_auth::{ensure_username_or_email, register};
+use cargohold_auth::{ensure_username_or_email, register, send_verification_email};
 use cargohold_contracts::{
     AccessArgs, Create, Document, DocumentExt, Error, HookOperation, OperationArgs, Req, Result,
     db, execute_access,
@@ -93,6 +93,13 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
             ..SaveVersion::new(id, doc.clone())
         };
         save_version(&req, &collection, version).await?;
+    }
+    if collection.auth.is_enabled()
+        && !args.disable_verification_email
+        && doc.text("email").is_some_and(|email| !email.is_empty())
+        && let Some(token) = doc.text("_verificationToken")
+    {
+        send_verification_email(&req, &collection, &doc, token).await?;
     }
     let doc = change.after(data, doc, &options).await?;
     after_operation(
