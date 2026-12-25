@@ -1,0 +1,32 @@
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/roboto-mono/index.css';
+@import '@payloadcms/ui/css/app.css';
+@import '../node_modules/@payloadcms/ui/dist/elements/DocumentHeader/index.css';
+@import '../node_modules/@payloadcms/ui/dist/elements/DocumentHeader/Tabs/index.css';
+@import '../node_modules/@payloadcms/ui/dist/elements/DocumentHeader/Tabs/Tab/index.css';
+@import '../node_modules/@payloadcms/ui/dist/elements/Hierarchy/Field/SelectedHierarchies.css';
+@import '../node_modules/@payloadcms/ui/dist/elements/LLMInstructionsCell/index.css';
+@import '../node_modules/@payloadcms/ui/dist/elements/Nav/index.css';
+@import '../node_modules/@payloadcms/ui/dist/templates/Default/index.css';
+@import '../node_modules/@payloadcms/ui/dist/templates/Minimal/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Account/Settings/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/CreateFirstUser/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Dashboard/Default/ModularDashboard/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/ForgotPassword/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Login/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/ResetPassword/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Unauthorized/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Verify/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Version/RenderFieldsToDiff/fields/Relationship/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Version/RenderFieldsToDiff/fields/Select/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Version/RenderFieldsToDiff/fields/Text/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Version/RenderFieldsToDiff/fields/Upload/index.css';
+@import '../node_modules/@payloadcms/ui/dist/views/Versions/index.css';
+@import '../node_modules/@payloadcms/ui/dist/widgets/CollectionQuery/index.css';
+@import '../node_modules/@payloadcms/ui/dist/widgets/UploadDropzone/index.css';
+@import '../node_modules/@payloadcms/ui/dist/widgets/Welcome/index.css';
+
+:root {
+  --font-family-sans: 'Inter Variable';
+  --font-family-mono: 'Roboto Mono Variable';
+}

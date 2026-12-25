@@ -1,0 +1,36 @@
+# Payload's browser tests that e2e.ts leaves out. An entry names a suite, a group of tests or a test.
+
+[[excluded]]
+reason = "Payload itself cannot load this file at the pinned commit: it imports `ensureCompilationIsDone` from a helper that no longer has it."
+tests = ["trailing-slash"]
+
+[[excluded]]
+reason = "Opens a page of the app's own front end, which the CMS does not serve."
+tests = [
+  "a11y/e2e.spec.ts > Standalone modals",
+  "admin-bar/e2e.spec.ts > Admin Bar",
+]
+
+[[excluded]]
+reason = "Tests a change in `@payloadcms/ui` that came after 4.0.0-beta.15, the version the panel is built from."
+tests = [
+  "bulk-edit/e2e.spec.ts > Bulk Edit > should delete many",
+  "group-by/e2e.spec.ts > Group By > describes bulk deletion when the group value contains spaces",
+  "v4/e2e.spec.ts > should respect reduced motion for loading shimmers",
+]
+
+[[excluded]]
+reason = "Opens the panel with JavaScript switched off."
+tests = ["dashboard/e2e.spec.ts > Dashboard > should server-render the cards that fit each widget width"]
+
+[[excluded]]
+reason = "The setup waits until the browser shows `/admin`, although nobody is logged in. Next.js shows it for a moment, the panel redirects to the login with the first answer. The tests pass when the setup accepts the login page."
+tests = ["v4/e2e.spec.ts > v4 custom navigation"]
+
+[[excluded]]
+reason = "The setup waits for a visible link to the account, which Payload moved into the closed user menu. Payload does not run this file in its own checks. All 8 tests pass without that line."
+tests = ["admin/e2e/command-palette"]
+
+[[excluded]]
+reason = "Compares screenshots, which Payload makes only in its own container. Its test command leaves them out as well."
+tests = ["admin/e2e/visual"]
