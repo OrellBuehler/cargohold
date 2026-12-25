@@ -35,6 +35,8 @@ type Navigation = {
 
 const NavigationContext = createContext<Navigation | null>(null)
 
+export const useNavigation = () => use(NavigationContext)!
+
 const { basePath } = boot
 const adminRoute = boot.routes.admin.replace(/\/$/, '')
 
@@ -63,7 +65,7 @@ const isAdmin = (url: URL) => {
 export const segmentsOf = (pathname: string) =>
   pathname.slice(adminRoute.length).split('/').filter(Boolean).map(decodeURIComponent)
 
-const searchParamsOf = ({ searchParams }: URL) =>
+export const searchParamsOf = ({ searchParams }: Pick<URL, 'searchParams'>) =>
   Object.fromEntries(
     [...new Set(searchParams.keys())].map((key) => {
       const values = searchParams.getAll(key)
@@ -248,7 +250,7 @@ export const Navigator = ({
 }
 
 const Link = ({ children, href, prefetch, replace, scroll, ...rest }: LinkAdapterProps) => {
-  const { load } = use(NavigationContext)!
+  const { load } = useNavigation()
   const { onClick, target } = rest
   return (
     <a
@@ -279,7 +281,7 @@ const Link = ({ children, href, prefetch, replace, scroll, ...rest }: LinkAdapte
 }
 
 export const RouterAdapter: RouterAdapterComponent = ({ children }) => {
-  const { hold, load, refresh, setURL, state } = use(NavigationContext)!
+  const { hold, load, refresh, setURL, state } = useNavigation()
   const { holdRouteTransition } = useRouteTransition()
   hold.current = holdRouteTransition
 

@@ -21,7 +21,6 @@ Functions that answer "is not implemented yet" when they are used, and the area 
 
 | Function | Area |
 | --- | --- |
-| Hierarchies: paths of a document, checks when it moves, limits of a folder's collections (`crates/app/src/hierarchy_hooks.rs`) | Versions and globals |
 | Query presets: the check that nobody locks themselves out (`crates/app/src/presets.rs`) | Jobs and services |
 | The task that publishes on a schedule (`crates/app/src/system.rs`) | Jobs and services |
 
