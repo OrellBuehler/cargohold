@@ -1,4 +1,6 @@
-use cargohold::{Collection, Config, Upload};
+use cargohold::{
+    Collection, Config, ImageSize, SharpCollection, Upload, UploadConfig, sharp_transformer,
+};
 
 fn users() -> Collection {
     Collection::new("users").auth(true)
@@ -10,7 +12,14 @@ fn media() -> Collection {
         .versions(true)
 }
 
-// Not ported yet: upload.transformers, sizes-to-variants/config.ts:30
 pub fn config(config: Config) -> Config {
-    config.collection(users()).collection(media())
+    let variants = [
+        ImageSize::new("thumbnail").height(40).width(40),
+        ImageSize::new("heroLarge").width(60),
+    ];
+    let sharp = sharp_transformer().collection("media", SharpCollection::new().variants(variants));
+    config
+        .collection(users())
+        .collection(media())
+        .upload(UploadConfig::new().transformers([sharp]))
 }
