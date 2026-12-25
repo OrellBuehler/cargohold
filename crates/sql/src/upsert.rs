@@ -805,7 +805,10 @@ impl Store {
     }
 }
 
-const UUID_V7: &str = "encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send((extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid";
+const UUID_V7: &str = "(select encode(overlay(overlay(uuid_send(gen_random_uuid()) \
+    placing substring(int8send(time / 1000) from 3) from 1 for 6) \
+    placing int2send((28672 + time % 1000 * 4096 / 1000)::int2) from 7 for 2), 'hex')::uuid \
+    from (select (extract(epoch from clock_timestamp()) * 1000000)::bigint as time) as now)";
 
 fn spot_row(spot: Spot, order: Option<usize>, parent: &Value) -> Row<'static> {
     let mut row = Row::new();
