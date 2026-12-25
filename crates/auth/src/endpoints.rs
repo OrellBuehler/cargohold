@@ -197,8 +197,10 @@ async fn register_first_user(req: Req) -> Result<Response> {
     data.extend(login_data(&collection, &data));
     let args = RegisterFirstUser::new(collection.slug.as_str(), data);
     let auth = &req.cms.operations.auth;
-    let result = auth.register_first_user(req.clone(), args).await?;
+    let mut result = auth.register_first_user(req.clone(), args).await?;
     let cookie = login_cookie(&req, &collection, &result)?;
+    hide_tokens(&collection, &mut result);
+    result.refresh_token = None;
     let message = req.t("authentication:successfullyRegisteredFirstUser");
     answer(&with_message(message, &result)?, Some(cookie))
 }

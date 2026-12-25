@@ -163,6 +163,8 @@ export const postgresAdapter = (args: any) => {
   const outer: any = payloadPostgres.postgresAdapter(args)
   return {
     ...outer,
+    fromPayload: (connectionString: string) =>
+      payloadPostgres.postgresAdapter({ ...args, pool: { ...args.pool, connectionString } }),
     init({ payload }: any) {
       const adapter = outer.init({ payload })
       const { connect, destroy } = adapter

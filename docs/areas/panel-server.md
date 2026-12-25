@@ -13,6 +13,7 @@ Answers the admin panel's requests with data, where Payload renders components o
 ## State
 
 - **There:** the start data, form state with conditions, validation and filter options, the pages for documents, versions, lists, trash, folders with their tree in the sidebar, dashboard, account, login and the first user, and all 15 server functions. The preferences of Payload's own endpoints are in `crates/app`.
+- **Browser tests:** `compat/pass/browser/panel-server.txt` lists the ones that pass. `bun packages/panel/e2e.ts --server cargohold --pass <file>` runs them.
 - **Not finished:** the rich text editor ([Rich text](rich-text.md)), scheduled publishing and query presets ([Jobs and services](jobs-and-services.md)) and cropping of images ([Files](files.md)).
 
 What other areas and apps use:
@@ -58,11 +59,8 @@ During development the same variable at run time serves the folder directly, wit
 | `dashboard`, should ignore a default sort on a field the reader cannot access | It changes a rule in the running JavaScript. `pinned_documents_ignore_a_sort_the_user_may_not_use` in `crates/panel` |
 | `dashboard`, should reject unauthenticated preference writes | `preferences_belong_to_a_user` in `crates/panel` |
 | `dashboard`, the three about widget types | None. They check generated TypeScript types and never call the server |
-| `admin/e2e/general`, should fall back to the static og:image without an og endpoint | None. Cargohold draws preview images, as Payload does with Next.js |
-| `admin/e2e/document-view`, should render `id` as `useAsTitle` fallback | None. Payload fails it on Postgres too, where IDs are numbers |
-| `group-by`, one that counts a group without a value, `bulk-edit`, five that type a number into an ID field, `fields-relationship`, 18 that expect an ID in a text, `joins`, the two that delete a document and look at another table, and all of `v4`, which does not start | None. Payload fails them on Postgres too |
-| `fields/collections`: one each of `Code`, `Date`, `Indexed`, `SlugField` and `Textarea`, two of `Group` and three of `Relationship` | None. Payload fails them on Postgres too |
-| `locked-documents`, the two that unlock a document on save and on navigating away | None. They look for a lock by number only and find the one of another collection. Payload's test setup keeps counting IDs after a reset. The tests pass when the numbers differ |
+
+Browser tests that cannot pass are in `packages/panel/excluded.toml`, each with its reason. Most of them expect IDs that are text and fail with real Payload on Postgres too.
 
 ## Work, in this order
 
