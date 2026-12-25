@@ -86,7 +86,7 @@ pub enum Statement {
     },
     AddColumn(Name, Column),
     DropColumn(Name, String),
-    AlterColumn(Name, Column, ColumnChange),
+    AlterColumn(Name, Column, Box<ColumnChange>),
     AddPrimaryKey(Name, PrimaryKey),
     DropPrimaryKey(Name, PrimaryKey),
     AddUnique(Name, Unique),

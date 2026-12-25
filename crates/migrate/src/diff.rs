@@ -423,7 +423,8 @@ pub fn changes(
             if old.kind != new.kind && is_same_type(&old.kind, &new.kind) {
                 continue;
             }
-            let change = |change| Statement::AlterColumn(name.clone(), (*new).clone(), change);
+            let change =
+                |change| Statement::AlterColumn(name.clone(), (*new).clone(), Box::new(change));
             match (old.primary_key, new.primary_key) {
                 (true, false) => dropped_primary.push(change(ColumnChange::DropPrimaryKey)),
                 (false, true) => added_primary.push(change(ColumnChange::SetPrimaryKey)),
@@ -729,7 +730,7 @@ fn without_repeated(statements: Vec<Statement>) -> Vec<Statement> {
                 _ => false,
             })
         };
-        match change {
+        match change.as_ref() {
             ColumnChange::DropNotNull => {
                 !any(&|_, change| matches!(change, ColumnChange::DropIdentity))
             }

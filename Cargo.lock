@@ -346,7 +346,6 @@ dependencies = [
  "indexmap",
  "serde",
  "serde_json",
- "tracing",
 ]
 
 [[package]]
