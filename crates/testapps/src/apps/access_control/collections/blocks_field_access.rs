@@ -1,6 +1,6 @@
 use cargohold::{
-    Block, Collection, CollectionVersions, Error, FieldAccessArgs, Result, array, blocks, checkbox,
-    group, tab, tabs, text, textarea,
+    Block, Collection, CollectionVersions, FieldAccessArgs, array, blocks, checkbox, group, tab,
+    tabs, text, textarea,
 };
 
 pub fn blocks_field_access() -> Collection {
@@ -82,13 +82,9 @@ pub fn blocks_field_access() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: access-control/collections/BlocksFieldAccess/index.ts:30
-//
-// ({ siblingData }) => siblingData?.allowCodeChanges === true
-fn code_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/BlocksFieldAccess/index.ts:30",
-    ))
+fn code_update_access(args: FieldAccessArgs) -> bool {
+    let sibling = args.sibling_data;
+    sibling.is_some_and(|data| data.get("allowCodeChanges") == Some(&true.into()))
 }
 
 fn test_block() -> Block {

@@ -1,5 +1,6 @@
 use cargohold_contracts::{
-    BlockRef, Config, DefaultValue, FieldKind, FilterOptions, Label, Toggle, Value, json,
+    BlockRef, Config, DefaultValue, Field, FieldKind, FilterOptions, Label, Toggle, Value, json,
+    slug,
 };
 
 fn read(data: Value) -> Config {
@@ -70,4 +71,23 @@ fn a_wrong_field_is_named() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("items") && error.contains("list"), "{error}");
+}
+
+#[test]
+fn a_slug_is_required_unique_and_indexed_by_default() {
+    let from_data: Vec<Field> = serde_json::from_value(json!([
+        { "name": "slug", "type": "slug" },
+        { "name": "slug", "type": "slug", "required": false, "unique": false },
+    ]))
+    .unwrap();
+    let built = [
+        slug("slug").into(),
+        slug("slug").optional().not_unique().into(),
+    ];
+    for fields in [&from_data[..], &built] {
+        let flags = fields
+            .iter()
+            .map(|field| (field.index, field.required, field.unique));
+        assert!(flags.eq([(true, true, true), (true, false, false)]));
+    }
 }

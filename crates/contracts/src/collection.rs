@@ -27,7 +27,7 @@ model! {
         default_sort: Option<Sort>,
         disable_bulk_delete: bool,
         disable_bulk_edit: bool,
-        disable_duplicate: bool,
+        disable_duplicate: Option<bool>,
         enable_query_presets: bool,
         endpoints: Toggle<Vec<Endpoint>>,
         fields: Vec<Field>,
@@ -364,7 +364,7 @@ model! {
     #[derive(Clone, Debug, Serialize, Deserialize)]
     pub struct Hierarchy {
         admin: HierarchyAdmin,
-        allow_has_many: bool,
+        allow_has_many: Option<bool>,
         collection_specific: Toggle<CollectionSpecific>,
         parent_field_name: Option<String>,
         #[serde(skip_serializing_if = "IndexMap::is_empty")]

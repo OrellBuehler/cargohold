@@ -1,0 +1,84 @@
+const tableName = '\u0000'
+
+const dbName = (name: any) =>
+  typeof name === 'function' ? { template: name({ tableName }) } : name
+
+const defaultValue = (value: any) =>
+  typeof value === 'function'
+    ? { isFunction: true }
+    : value === undefined
+      ? undefined
+      : { value: value instanceof Date ? value.toISOString() : value }
+
+const describeField = (field: any): any => ({
+  name: field.name,
+  type: field.type,
+  blocks: field.type === 'blocks' ? field.blocks.map(describeBlock) : undefined,
+  collection: field.type === 'join' ? field.collection : undefined,
+  dbName: dbName(field.dbName),
+  defaultLimit: field.defaultLimit,
+  defaultSort: field.defaultSort,
+  defaultValue: defaultValue(field.defaultValue),
+  enumName: dbName(field.enumName),
+  fields: field.fields?.map(describeField),
+  hasCondition: Boolean(field.admin?.condition),
+  hasMany: field.hasMany,
+  index: field.index,
+  localized: field.localized,
+  on: field.on,
+  options: field.options?.map((option: any) => (typeof option === 'string' ? option : option.value)),
+  relationTo: field.relationTo,
+  required: field.required,
+  tabs: field.tabs?.map((tab: any) => describeField({ ...tab, type: 'tab' })),
+  unique: field.unique,
+  virtual: field.virtual,
+})
+
+const describeBlock = (block: any): any =>
+  typeof block === 'string'
+    ? block
+    : { slug: block.slug, dbName: dbName(block.dbName), fields: block.fields.map(describeField) }
+
+const describeVersions = (versions: any) =>
+  versions && { autosave: Boolean(versions.drafts?.autosave), drafts: Boolean(versions.drafts) }
+
+export const describeConfig = (config: any) => ({
+  blocks: (config.blocks ?? []).map(describeBlock),
+  collections: config.collections.map((collection: any) => ({
+    slug: collection.slug,
+    dbName: dbName(collection.dbName),
+    defaultSort: collection.defaultSort,
+    fields: collection.fields.map(describeField),
+    filenameCompoundIndex: collection.upload?.filenameCompoundIndex,
+    indexes: collection.sanitizedIndexes.map((index: any) => ({
+      fields: index.fields.map(({ localizedPath, path, pathHasLocalized }: any) => ({
+        localizedPath,
+        path,
+        pathHasLocalized,
+      })),
+      unique: index.unique,
+    })),
+    timestamps: collection.timestamps,
+    versions: describeVersions(collection.versions),
+  })),
+  globals: config.globals.map((global: any) => ({
+    slug: global.slug,
+    dbName: dbName(global.dbName),
+    fields: global.fields.map(describeField),
+    versions: describeVersions(global.versions),
+  })),
+  localization: config.localization && {
+    defaultLocale: config.localization.defaultLocale,
+    locales: config.localization.localeCodes,
+  },
+})
+
+export const describeAdapter = (adapter: any) => ({
+  allowIDOnCreate: adapter.allowIDOnCreate,
+  blocksAsJSON: adapter.blocksAsJSON,
+  idType: adapter.idType,
+  localesSuffix: adapter.localesSuffix,
+  relationshipsSuffix: adapter.relationshipsSuffix,
+  schemaName: adapter.schemaName,
+  versionsSuffix: adapter.versionsSuffix,
+})

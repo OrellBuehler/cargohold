@@ -148,6 +148,11 @@ impl<'de> Deserialize<'de> for Field {
         if !data.contains_key("type") {
             data.insert("type".into(), "tab".into());
         }
+        if data["type"] == "slug" {
+            for name in ["index", "required", "unique"] {
+                data.entry(name).or_insert(true.into());
+            }
+        }
         let name = data.get("name").cloned().unwrap_or_default();
         let value = Value::Object(data);
         let base: FieldBase = read::<_, D>(value.clone())
@@ -240,7 +245,7 @@ pub(crate) fn method<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Metho
     method.to_uppercase().parse().map_err(D::Error::custom)
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Unported {
     name: String,
     allow_id_on_create: bool,
@@ -308,6 +313,10 @@ impl RichTextEditor for Unported {
             diff: None,
             field: Component::Disabled,
         }
+    }
+
+    fn llm_instructions(&self) -> Option<Editor> {
+        Some(Editor(Arc::new(self.clone())))
     }
 
     async fn validate(&self, _: ValidateArgs) -> Result<Validity> {

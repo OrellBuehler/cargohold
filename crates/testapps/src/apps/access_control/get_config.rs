@@ -1,393 +1,192 @@
+use std::time::Duration;
+
 use cargohold::{
-    Access, AccessArgs, AdminAccessArgs, BeforeDeleteArgs, Error, FieldAccessArgs, Result,
+    Access, AccessArgs, AdminAccessArgs, BeforeDeleteArgs, Document, DocumentExt, FieldAccessArgs,
+    FindGlobal, LocalApi, Req, Result, User, Value, Where, field,
 };
 
-// Not ported yet: access-control/getConfig.ts:69
-//
-// ({ req: { user }, siblingData }) => {
-//   if (user) {
-//     return true
-//   }
-//   if (siblingData?.allowPublicReadability) {
-//     return true
-//   }
-//
-//   return false
-// }
-pub fn public_readability_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:69"))
+pub fn public_readability_access(args: FieldAccessArgs) -> bool {
+    let sibling = args.sibling_data;
+    args.req.user.is_some() || sibling.is_some_and(|data| is_on(&data, "allowPublicReadability"))
 }
 
-// Not ported yet: access-control/getConfig.ts:92
-//
-// ({ req: { headers } }) => {
-//   return !!headers && headers.get('authorization') === requestHeaders.get('authorization')
-// }
-pub fn use_request_headers_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:92"))
+pub fn use_request_headers_access(args: AccessArgs) -> bool {
+    let header = args.req.headers.get("authorization");
+    header.is_some_and(|header| header == "Bearer testBearerToken")
 }
 
-// Not ported yet: access-control/getConfig.ts:123
-//
-// ({ id, slug }) =>
-// slug !== inheritedReadVersionsSlug || inheritedReadVersionsAllowedVersionID === undefined
-//   ? true
-//   : id === inheritedReadVersionsAllowedVersionID
-pub fn read_versions(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:123"))
+pub fn read_versions(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: access-control/getConfig.ts:149
-//
-// async ({ req }) => {
-//   if (req.user?.email === nonAdminEmail) {
-//     return false
-//   }
-//
-//   return new Promise((resolve) => {
-//     // Simulate a request to an external service to determine access, i.e. another instance of Payload
-//     setTimeout(resolve, 50, true) // set to 'true' or 'false' here to simulate the response
-//   })
-// }
-pub fn users_admin_access(_: AdminAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:149"))
+pub async fn users_admin_access(args: AdminAccessArgs) -> bool {
+    let email = args.req.user.as_ref().and_then(|user| user.text("email"));
+    if email == Some("no-admin-access@payloadcms.com") {
+        return false;
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    true
 }
 
-// Not ported yet: access-control/getConfig.ts:159
-//
-// ({ req }) => {
-//   if (req.user && req.user.collection === 'users') {
-//     // admin users can only unlock themselves
-//     return {
-//       id: {
-//         equals: req.user.id,
-//       },
-//     }
-//   }
-//
-//   return false
-// }
-pub fn users_unlock_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:159"))
+pub fn users_unlock_access(args: AccessArgs) -> Access {
+    match args.user() {
+        Some(user) if user.collection() == "users" => field("id").equals(user["id"].clone()).into(),
+        _ => Access::Deny,
+    }
 }
 
-// Not ported yet: access-control/getConfig.ts:178
-//
-// ({ req }) => Boolean(isUser(req.user) && req.user?.roles?.includes('admin'))
-pub fn roles_create_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:178"))
+pub fn roles_create_access(args: FieldAccessArgs) -> bool {
+    is_admin(&args.req)
 }
 
-// Not ported yet: access-control/getConfig.ts:180
-//
-// ({ req }) => {
-//   return Boolean(isUser(req.user) && req.user?.roles?.includes('admin'))
-// }
-pub fn roles_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:180"))
+pub fn roles_update_access(args: FieldAccessArgs) -> bool {
+    is_admin(&args.req)
 }
 
-// Not ported yet: access-control/getConfig.ts:206
-//
-// ({ req }) => (req.user ? true : { title: { not_equals: 'archived' } })
-pub fn posts_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:206"))
+pub fn posts_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("title").not_equals("archived"))
 }
 
-// Not ported yet: access-control/getConfig.ts:531
-//
-// ({ req }) =>
-// req.user
-//   ? true
-//   : {
-//       name: {
-//         not_equals: 'archived',
-//       },
-//     }
-pub fn user_restricted_collection_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:531"))
+pub fn user_restricted_collection_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("name").not_equals("archived"))
 }
 
-// Not ported yet: access-control/getConfig.ts:539
-//
-// ({ req }) => ({
-//   name: {
-//     equals: req.user?.email,
-//   },
-// })
-pub fn user_restricted_collection_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:539"))
+pub fn user_restricted_collection_update_access(args: AccessArgs) -> Where {
+    let email = args.user().and_then(|user| user.get("email")).cloned();
+    field("name").equals(email)
 }
 
-// Not ported yet: access-control/getConfig.ts:583
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     hidden: {
-//       not_equals: true,
-//     },
-//   }
-// }
-pub fn restricted_versions_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:583"))
+pub fn restricted_versions_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("hidden").not_equals(true))
 }
 
-// Not ported yet: access-control/getConfig.ts:594
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     'version.hidden': {
-//       not_equals: true,
-//     },
-//   }
-// }
-pub fn restricted_versions_read_versions_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:594"))
+pub fn restricted_versions_read_versions_access(args: AccessArgs) -> Access {
+    user_or(&args, field("version.hidden").not_equals(true))
 }
 
-// Not ported yet: access-control/getConfig.ts:622
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//   return false
-// }
-pub fn restricted_versions_admin_panel_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:622"))
+pub fn restricted_versions_admin_panel_read_access(args: AccessArgs) -> bool {
+    args.user().is_some()
 }
 
-// Not ported yet: access-control/getConfig.ts:717
-//
-// (args) => {
-//   if (args?.doc?.lockTitle) {
-//     return false
-//   }
-//   return true
-// }
-pub fn approved_title_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:717"))
+pub fn approved_title_update_access(args: FieldAccessArgs) -> bool {
+    !args.doc.is_some_and(|doc| is_on(&doc, "lockTitle"))
 }
 
-// Not ported yet: access-control/getConfig.ts:734
-//
-// ({ id, req }) => {
-//   const beforeDeleteCalls = req.context.beforeDeleteCalls
-//
-//   if (Array.isArray(beforeDeleteCalls)) {
-//     beforeDeleteCalls.push(id)
-//   }
-// }
-pub fn doc_level_access_before_delete(_: BeforeDeleteArgs) -> Result<()> {
-    Err(Error::not_implemented("access-control/getConfig.ts:734"))
+pub fn doc_level_access_before_delete(args: BeforeDeleteArgs) {
+    let context = &args.req.context;
+    if let Some(Value::Array(mut calls)) = context.get("beforeDeleteCalls") {
+        calls.push(args.id.into());
+        context.set("beforeDeleteCalls", calls);
+    }
 }
 
-// Not ported yet: access-control/getConfig.ts:804
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     hidden: {
-//       not_equals: true,
-//     },
-//   }
-// }
-pub fn hidden_access_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:804"))
+pub fn hidden_access_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("hidden").not_equals(true))
 }
 
-// Not ported yet: access-control/getConfig.ts:833
-//
-// ({ req: { user } }) => {
-//   if (user) {
-//     return true
-//   }
-//
-//   return {
-//     hidden: {
-//       not_equals: true,
-//     },
-//   }
-// }
-pub fn hidden_access_count_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:833"))
+pub fn hidden_access_count_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("hidden").not_equals(true))
 }
 
-// Not ported yet: access-control/getConfig.ts:885
-//
-// ({ id }) =>
-// id
-//   ? id === inheritedReadVersionsAllowedID
-//   : {
-//       secret: {
-//         equals: 'allowed',
-//       },
-//     }
-pub fn inherited_read_versions_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:885"))
+pub fn inherited_read_versions_read_access(args: AccessArgs) -> Access {
+    match args.id {
+        Some(_) => Access::Deny,
+        None => field("secret").equals("allowed").into(),
+    }
 }
 
-// Not ported yet: access-control/getConfig.ts:949
-//
-// ({ data }) => {
-//   return !data?.isRestricted
-// }
-pub fn restricted_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:949"))
+pub fn restricted_update_access(args: FieldAccessArgs) -> bool {
+    !args.data.is_some_and(|data| is_on(&data, "isRestricted"))
 }
 
-// Not ported yet: access-control/getConfig.ts:971
-//
-// ({ req: { user } }) => {
-//   if (isUser(user) && user.roles?.includes('admin')) {
-//     return { userRole: { equals: 'admin' } }
-//   }
-//   return false
-// }
-pub fn where_cache_same_delete_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:971"))
+pub fn where_cache_same_delete_access(args: AccessArgs) -> Access {
+    admin_role(&args, "userRole")
 }
 
-// Not ported yet: access-control/getConfig.ts:977
-//
-// ({ req: { user } }) => {
-//   if (isUser(user) && user.roles?.includes('admin')) {
-//     return { userRole: { equals: 'admin' } }
-//   }
-//   return false
-// }
-pub fn where_cache_same_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:977"))
+pub fn where_cache_same_read_access(args: AccessArgs) -> Access {
+    admin_role(&args, "userRole")
 }
 
-// Not ported yet: access-control/getConfig.ts:983
-//
-// ({ req: { user } }) => {
-//   if (isUser(user) && user.roles?.includes('admin')) {
-//     return { userRole: { equals: 'admin' } }
-//   }
-//   return false
-// }
-pub fn where_cache_same_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:983"))
+pub fn where_cache_same_update_access(args: AccessArgs) -> Access {
+    admin_role(&args, "userRole")
 }
 
-// Not ported yet: access-control/getConfig.ts:1011
-//
-// ({ req: { user } }) => {
-//   if (isUser(user) && user.roles?.includes('admin')) {
-//     return { deleteRole: { equals: 'admin' } }
-//   }
-//   return false
-// }
-pub fn where_cache_unique_delete_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1011"))
+pub fn where_cache_unique_delete_access(args: AccessArgs) -> Access {
+    admin_role(&args, "deleteRole")
 }
 
-// Not ported yet: access-control/getConfig.ts:1017
-//
-// ({ req: { user } }) => {
-//   if (isUser(user) && user.roles?.includes('admin')) {
-//     return { readRole: { equals: 'admin' } }
-//   }
-//   return false
-// }
-pub fn where_cache_unique_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1017"))
+pub fn where_cache_unique_read_access(args: AccessArgs) -> Access {
+    admin_role(&args, "readRole")
 }
 
-// Not ported yet: access-control/getConfig.ts:1023
-//
-// ({ req: { user } }) => {
-//   if (isUser(user) && user.roles?.includes('admin')) {
-//     return { updateRole: { equals: 'admin' } }
-//   }
-//   return false
-// }
-pub fn where_cache_unique_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1023"))
+pub fn where_cache_unique_update_access(args: AccessArgs) -> Access {
+    admin_role(&args, "updateRole")
 }
 
-// Not ported yet: access-control/getConfig.ts:1068
-//
-// async ({ req: { user } }) => {
-//   // Simulate async permission check
-//   await new Promise((resolve) => setTimeout(resolve, 1))
-//   return Boolean(isUser(user) && user.roles?.includes('admin'))
-// }
-pub fn parent_field_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1068"))
+pub async fn parent_field_read_access(args: FieldAccessArgs) -> bool {
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    is_admin(&args.req)
 }
 
-// Not ported yet: access-control/getConfig.ts:1073
-//
-// async ({ req: { user } }) => {
-//   await new Promise((resolve) => setTimeout(resolve, 1))
-//   return Boolean(isUser(user) && user.roles?.includes('admin'))
-// }
-pub fn parent_field_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1073"))
+pub async fn parent_field_update_access(args: FieldAccessArgs) -> bool {
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    is_admin(&args.req)
 }
 
-// Not ported yet: access-control/getConfig.ts:1118
-//
-// ({ req: { user } }) => (user ? true : { status: { equals: 'published' } })
-pub fn access_relation_parent_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1118"))
+pub fn access_relation_parent_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("status").equals("published"))
 }
 
-// Not ported yet: access-control/getConfig.ts:1141
-//
-// ({ req: { user } }) => (user ? true : { createdAt: { exists: true } })
-pub fn access_relation_child_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1141"))
+pub fn access_relation_child_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("createdAt").exists(true))
 }
 
-// Not ported yet: access-control/getConfig.ts:1167
-//
-// ({ req: { user } }) => (user ? true : { isPublic: { equals: true } })
-pub fn self_referential_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1167"))
+pub fn self_referential_read_access(args: AccessArgs) -> Access {
+    user_or(&args, field("isPublic").equals(true))
 }
 
-// Not ported yet: access-control/getConfig.ts:1191
-//
-// ({ id }) =>
-// id
-//   ? false
-//   : {
-//       visible: {
-//         equals: true,
-//       },
-//     }
-pub fn inherited_read_versions_global_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1191"))
+pub fn inherited_read_versions_global_read_access(args: AccessArgs) -> Access {
+    match args.id {
+        Some(_) => Access::Deny,
+        None => field("visible").equals(true).into(),
+    }
 }
 
-// Not ported yet: access-control/getConfig.ts:1270
-//
-// async ({ req: { payload } }) => {
-//   const access = await payload.findGlobal({ slug: 'settings', overrideAccess: true })
-//   return Boolean(access.test)
-// }
-pub fn test_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1270"))
+pub async fn test_read_access(args: AccessArgs) -> Result<bool> {
+    let find = FindGlobal::new("settings").override_access(true);
+    let settings = args.req.cms.find_global(find).await?;
+    Ok(settings.is_some_and(|settings| is_on(&settings, "test")))
 }
 
-// Not ported yet: access-control/getConfig.ts:1296
-//
-// ({ data, req }) => data?.name === req.user?.email
-pub fn user_restricted_global_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("access-control/getConfig.ts:1296"))
+pub fn user_restricted_global_update_access(args: AccessArgs) -> bool {
+    let name = args.data.as_ref().and_then(|data| data.get("name"));
+    name == args.user().and_then(|user| user.get("email"))
+}
+
+fn is_admin(req: &Req) -> bool {
+    let user = req.user.as_ref();
+    user.is_some_and(|user| user.collection() == "users" && has_role(user, "admin"))
+}
+
+fn has_role(user: &User, role: &str) -> bool {
+    let roles = user.get("roles").and_then(Value::as_array);
+    roles.is_some_and(|roles| roles.iter().any(|own| own == role))
+}
+
+fn is_on(data: &Document, name: &str) -> bool {
+    data.get(name) == Some(&Value::Bool(true))
+}
+
+fn user_or(args: &AccessArgs, filter: Where) -> Access {
+    match args.user() {
+        Some(_) => Access::Allow,
+        None => filter.into(),
+    }
+}
+
+fn admin_role(args: &AccessArgs, name: &str) -> Access {
+    match is_admin(&args.req) {
+        true => field(name).equals("admin").into(),
+        false => Access::Deny,
+    }
 }

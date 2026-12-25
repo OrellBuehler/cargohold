@@ -11,7 +11,7 @@ use std::{
 use cargohold::{
     AccessArgs, Auth, AuthEmailArgs, Cms, Config, DocumentExt, EmailAdapter, EmailMessage, Error,
     ForgotPassword, ForgotPasswordOptions, LocalApi, LoginWithUsername, Memory, ResetPassword,
-    Result, Value, VerifyOptions, document, json,
+    Result, Value, VerifyOptions, document, json, text,
 };
 use http::StatusCode;
 
@@ -97,6 +97,28 @@ fn a_new_password_ends_all_sessions() {
             StatusCode::UNAUTHORIZED
         );
         assert_eq!(client.login(NEW_PASSWORD).await.status, StatusCode::OK);
+    });
+}
+
+#[test]
+fn a_new_password_follows_the_rules_of_its_field() {
+    let password = text("password").min_length(20);
+    let users = users(Auth::default()).field(password);
+    run(users, async |client| {
+        let data = document! { "email": "dev@example.com", "password": PASSWORD.repeat(2) };
+        let create = cargohold::Create::new("users", data).override_access(true);
+        client.cms.create(create).await.unwrap();
+        change_user(
+            &client,
+            document! { "resetPasswordToken": "abc", "resetPasswordExpiration": FUTURE },
+        )
+        .await;
+        let answer = reset(&client, "abc").await;
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            answer.body["errors"][0]["message"],
+            "The following field is invalid: password"
+        );
     });
 }
 

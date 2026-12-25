@@ -1,16 +1,9 @@
-use cargohold::{
-    Collection, Error, FieldAccessArgs, FieldHookArgs, FieldHookOutput, Result, group, json,
-    rich_text, text,
-};
+use cargohold::{Collection, FieldAccessArgs, FieldHookArgs, Value, group, json, rich_text, text};
 
-// Not ported yet: access-control/collections/OwnedDocuments/index.ts:11
-//
-// ({ doc, req: { user } }) =>
-// Boolean(user) && doc?.owner === user?.email
-fn is_document_owner(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/OwnedDocuments/index.ts:11",
-    ))
+fn is_document_owner(args: FieldAccessArgs) -> bool {
+    let owner = args.doc.as_ref().and_then(|doc| doc.get("owner"));
+    let user = args.req.user.as_ref();
+    user.is_some_and(|user| user.get("email") == owner)
 }
 
 // Not ported yet: content: editor (lexicalEditor), access-control/collections/OwnedDocuments/index.ts:90
@@ -29,20 +22,10 @@ pub fn owned_documents() -> Collection {
         .field(json("metadata"))
 }
 
-// Not ported yet: access-control/collections/OwnedDocuments/index.ts:61
-//
-// ({ req: { user } }) => user?.email
-fn owner_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "access-control/collections/OwnedDocuments/index.ts:61",
-    ))
+fn owner_before_duplicate(args: FieldHookArgs) -> Option<Value> {
+    args.req.user.as_ref()?.get("email").cloned()
 }
 
-// Not ported yet: access-control/collections/OwnedDocuments/index.ts:75
-//
-// ({ req: { user } }) => Boolean(user)
-fn details_read_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "access-control/collections/OwnedDocuments/index.ts:75",
-    ))
+fn details_read_access(args: FieldAccessArgs) -> bool {
+    args.req.user.is_some()
 }
