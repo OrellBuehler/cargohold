@@ -1,14 +1,18 @@
+mod build_form_state;
 mod client_config;
 mod component;
 mod context;
+mod entity;
 mod files;
 mod form_data;
 mod form_state;
 mod layout;
+mod locking;
 mod meta;
 mod nav;
 mod page;
 mod preferences;
+mod preview;
 mod route;
 mod schema;
 mod url;
@@ -56,9 +60,20 @@ impl Panel for AdminPanel {
 
     async fn call(&self, req: Req, call: ServerFunction) -> Result<Value> {
         let locale = called_locale(&req).await?;
-        let _context = Context::new(req, locale).await?;
+        let context = Context::new(req, locale).await?;
+        let req = context.req.clone();
+        if req.user.is_some() && !context.permissions.can_access_admin {
+            return Err(Error::unauthorized(&req.i18n));
+        }
+        let call = match call {
+            ServerFunction::FormState(args) => {
+                return build_form_state::call(req, *args).await;
+            }
+            call if req.user.is_some() => call,
+            _ => return Err(Error::unauthorized(&req.i18n)),
+        };
         match call {
-            _ => Err(Error::not_implemented("the panel's server function")),
+            _ => Err(Error::not_implemented("this function of the panel")),
         }
     }
 }
