@@ -1,8 +1,8 @@
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use cargohold_contracts::{
-    DateField, Error, FieldKind, FlattenedBlock, FlattenedField, Relation, Result, SanitizedConfig,
-    Sort, Timezone,
+    DateField, Error, Field, FieldKind, FlattenedBlock, FlattenedField, Relation, Result,
+    SanitizedConfig, Sort, Timezone,
 };
 use indexmap::IndexMap;
 
@@ -39,6 +39,7 @@ pub struct Rows {
 
 #[derive(Clone, Debug)]
 pub struct Node {
+    pub field: Option<Arc<Field>>,
     pub name: String,
     pub key: String,
     pub is_localized: bool,
@@ -154,6 +155,12 @@ fn named<'a>(schema: &'a Schema, default_name: &str) -> Result<&'a str> {
         .ok_or_else(|| Error::internal(format!("There is no table for {default_name}.")))
 }
 
+const ROW_COLUMNS: [&str; 5] = ["_locale", "_order", "_parentID", "_path", "_uuid"];
+
+fn is_row(table: &Table) -> bool {
+    table.columns.contains_key("_order") && table.columns.contains_key("_parentID")
+}
+
 #[derive(Clone, Copy)]
 struct Place<'a> {
     table: &'a Table,
@@ -178,17 +185,22 @@ impl<'a> Builder<'a> {
             .ok_or_else(|| Error::internal(format!("There is no table {name}.")))
     }
 
-    fn companion(&self, suffix: &str) -> Option<&'a Table> {
-        self.schema.table(&format!("{}{suffix}", self.root))
+    fn companion(&self, table: &str, suffix: &str) -> Option<&'a Table> {
+        let table = self.schema.table(&format!("{table}{suffix}"))?;
+        (!is_row(table)).then_some(table)
     }
 
     fn entity(&self, slug: &str, fields: &[FlattenedField]) -> Result<Entity> {
-        let relations = self.companion(&self.schema.options.relations_suffix);
+        let relations = self.companion(self.root, &self.schema.options.relations_suffix);
         Ok(Entity {
             slug: slug.into(),
             rows: self.rows(self.root, fields, false)?,
-            texts: self.companion("_texts").map(|table| table.name.clone()),
-            numbers: self.companion("_numbers").map(|table| table.name.clone()),
+            texts: self
+                .companion(self.root, "_texts")
+                .map(|table| table.name.clone()),
+            numbers: self
+                .companion(self.root, "_numbers")
+                .map(|table| table.name.clone()),
             relations: relations.map(|table| Relations {
                 table: table.name.clone(),
                 has_locale: table.columns.contains_key("locale"),
@@ -214,7 +226,7 @@ impl<'a> Builder<'a> {
     ) -> Result<Rows> {
         let table = self.table(table)?;
         let suffix = &self.schema.options.locales_suffix;
-        let locales = self.schema.table(&format!("{}{suffix}", table.name));
+        let locales = self.companion(&table.name, suffix);
         let place = Place {
             table,
             locales,
@@ -226,7 +238,7 @@ impl<'a> Builder<'a> {
         Ok(Rows {
             table: table.name.clone(),
             locales: locales.map(|table| table.name.clone()),
-            has_uuid: table.columns.contains_key("_uuid"),
+            has_uuid: is_row(table) && table.columns.contains_key("_uuid"),
             has_locale: table.columns.contains_key("_locale"),
             fields: self.nodes(fields, place)?,
         })
@@ -245,6 +257,9 @@ impl<'a> Builder<'a> {
             return Ok(None);
         };
         let key = format!("{}{name}", place.key_prefix);
+        if is_row(place.table) && ROW_COLUMNS.contains(&key.as_str()) {
+            return Ok(None);
+        }
         let table_name = format!("{}{}", place.table_prefix, snake_case(name));
         let is_localized =
             field.localized && self.config.localization.is_some() && !place.parent_is_localized;
@@ -328,7 +343,9 @@ impl<'a> Builder<'a> {
                 let in_locales = place.in_locales || is_localized;
                 let table = place.locales.filter(|_| in_locales).unwrap_or(place.table);
                 let own_key = match name {
-                    "id" if place.table.columns.contains_key("_uuid") => "_uuid",
+                    "id" if is_row(place.table) && place.table.columns.contains_key("_uuid") => {
+                        "_uuid"
+                    }
                     _ => &key,
                 };
                 let column = match table.columns.get(own_key) {
@@ -347,7 +364,12 @@ impl<'a> Builder<'a> {
                 })
             }
         };
+        let is_value = matches!(
+            kind,
+            NodeKind::Choices(_) | NodeKind::Column(_) | NodeKind::Numbers | NodeKind::Texts
+        );
         Ok(Some(Node {
+            field: is_value.then(|| Arc::new(field.field.clone())),
             name: name.into(),
             key,
             is_localized,

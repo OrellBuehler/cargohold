@@ -18,6 +18,15 @@ impl From<&str> for Sql {
 }
 
 impl Sql {
+    pub fn value(value: &Value) -> Self {
+        let mut sql = Self::default();
+        sql.bind(match value {
+            Value::Array(values) => Some(array_literal(values.iter().map(value_text))),
+            value => value_text(value),
+        });
+        sql
+    }
+
     pub fn numbered(text: String, binds: Vec<Option<String>>) -> Self {
         let mut sql = Self::default();
         let mut rest = text.as_str();

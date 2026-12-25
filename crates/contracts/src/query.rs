@@ -143,10 +143,17 @@ impl Where {
 
 impl From<Value> for Where {
     fn from(value: Value) -> Self {
-        let Value::Object(object) = value else {
-            return Self::default();
-        };
-        Self::from(object)
+        match value {
+            Value::Object(object) => object.into(),
+            Value::Array(items) => {
+                let items = items.into_iter().enumerate();
+                let object: Document = items
+                    .map(|(index, item)| (index.to_string(), item))
+                    .collect();
+                object.into()
+            }
+            _ => Self::default(),
+        }
     }
 }
 
@@ -163,6 +170,7 @@ impl From<Document> for Where {
                     clauses.push(Clause::Or(filters.into_iter().map(Self::from).collect()));
                 }
                 Value::Array(_) => clauses.push(Clause::Invalid(path)),
+                Value::String(text) if text.is_empty() => clauses.push(Clause::Invalid(path)),
                 Value::String(text) => clauses.extend(
                     (0..text.encode_utf16().count())
                         .map(|index| Clause::Invalid(format!("{path}.{index}"))),
@@ -653,16 +661,18 @@ mod tests {
 
     #[test]
     fn where_keeps_invalid_parts() {
-        let parsed = Where::from(json!({ "a": { "nope": 1, "like": "x" }, "b": [1], "c": "xy" }));
-        let invalid: Vec<_> = parsed
-            .0
-            .iter()
-            .filter_map(|clause| match clause {
-                Clause::Invalid(path) => Some(path.as_str()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(invalid, ["a.nope", "b", "c.0", "c.1"]);
+        let invalid = |filter: Value| -> Vec<String> {
+            let clauses = Where::from(filter).0.into_iter();
+            clauses
+                .filter_map(|clause| match clause {
+                    Clause::Invalid(path) => Some(path),
+                    _ => None,
+                })
+                .collect()
+        };
+        let filter = json!({ "a": { "nope": 1, "like": "x" }, "b": [1], "c": "xy", "d": "" });
+        assert_eq!(invalid(filter), ["a.nope", "b", "c.0", "c.1", "d"]);
+        assert_eq!(invalid(json!(["x"])), ["0.0"]);
     }
 
     #[test]
