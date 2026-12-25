@@ -1,4 +1,5 @@
 mod count;
+mod files;
 mod find;
 mod find_by_id;
 mod query;
@@ -8,10 +9,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    CountVersions, Document, Error, FindVersionById, FindVersions, Page, Req, RestoreVersion,
-    Result, SanitizedCollection, TotalDocs, VersionOperations,
+    CountVersions, Document, FindVersionById, FindVersions, Page, Req, RestoreVersion, Result,
+    SanitizedCollection, TotalDocs, VersionOperations,
 };
 use cargohold_hooks::reject_write_in_validation;
+
+pub use files::check_file_access;
 
 type Collection = Arc<SanitizedCollection>;
 
@@ -48,11 +51,4 @@ impl VersionOperations for Versions {
         req.transaction(|req| restore::restore_version(req, collection, args))
             .await
     }
-}
-
-fn reject_uploads(collection: &Collection) -> Result<()> {
-    if collection.upload.is_enabled() {
-        return Err(Error::not_implemented("the versions of uploads"));
-    }
-    Ok(())
 }
