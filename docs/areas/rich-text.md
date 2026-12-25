@@ -40,7 +40,7 @@ Stores, checks, populates and edits rich text in Payload's Lexical format.
 - Hooks, access rules, defaults and documents inside links, uploads and blocks go through the same walk as all other fields, in `crates/hooks/src/fields/nodes.rs`.
 - `to_html` and `to_plaintext` convert a value, `html_field` adds the HTML as a field.
 - `write_markdown` and `read_markdown` of the editor convert to and from Markdown and MDX. Blocks take part with `jsx`.
-- Missing: the JSON schema, GraphQL population, the panel's data and live preview.
+- Missing: the panel's data and live preview.
 
 The files in `crates/richtext/tests/payload` hold the answers of Payload's own code. `bun <name>.ts` in that folder writes them again.
 

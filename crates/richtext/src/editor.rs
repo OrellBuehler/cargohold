@@ -4,9 +4,10 @@ use async_trait::async_trait;
 use cargohold_contracts::{
     Component, ComponentConfig, Document, Editor, EditorComponents, Field, JsonSchemas, Label,
     NodeHooks, NodeRelation, NodeStage, PrepareEditor, Req, Result, RichTextArgs, RichTextChange,
-    RichTextEditor, SanitizedConfig, ValidateArgs, Validity, Value, json,
+    RichTextEditor, RichTextPopulationArgs, SanitizedConfig, ValidateArgs, Validity, Value, json,
 };
 use cargohold_fields::js::is_truthy;
+use cargohold_hooks::populate_rich_text;
 
 use crate::{
     check::check_value,
@@ -296,6 +297,10 @@ impl RichTextEditor for Lexical {
 
     fn read_markdown(&self, markdown: &str) -> Result<Value> {
         self.markdown()?.read(markdown)
+    }
+
+    async fn populate_graphql(&self, args: RichTextPopulationArgs) -> Result<Value> {
+        populate_rich_text(args).await
     }
 
     async fn validate(&self, args: ValidateArgs) -> Result<Validity> {

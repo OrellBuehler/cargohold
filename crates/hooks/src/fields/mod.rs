@@ -16,6 +16,7 @@ use cargohold_contracts::{
     FieldHookArgs, FieldPipeline, Req, Result, RichTextArgs, ValidatedFields,
 };
 
+pub use after_read::populate_rich_text;
 use paths::Paths;
 use state::empty_ref;
 

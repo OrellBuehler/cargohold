@@ -14,9 +14,18 @@ pub(super) struct Population {
 }
 
 enum PopulationKind {
-    Relation { field: Field, is_localized: bool },
-    Path { name: String, path: String },
-    Node(NodeRelation),
+    Relation {
+        field: Field,
+        is_localized: bool,
+    },
+    Path {
+        name: String,
+        path: String,
+    },
+    Node {
+        relation: NodeRelation,
+        is_selected: bool,
+    },
 }
 
 impl Population {
@@ -47,10 +56,13 @@ impl Population {
         }
     }
 
-    pub fn node(node: &Place, relation: NodeRelation) -> Self {
+    pub fn node(node: &Place, relation: NodeRelation, is_selected: bool) -> Self {
         Self {
             doc: node.clone(),
-            kind: PopulationKind::Node(relation),
+            kind: PopulationKind::Node {
+                relation,
+                is_selected,
+            },
             locale: None,
         }
     }
@@ -162,7 +174,10 @@ impl<'a> Populations<'a> {
                     is_localized,
                 } => Box::pin(self.relation(req, field, doc, is_localized)) as BoxFuture<'_, _>,
                 PopulationKind::Path { name, path } => Box::pin(self.path(req, name, path, doc)),
-                PopulationKind::Node(relation) => Box::pin(self.node(relation, doc)),
+                PopulationKind::Node {
+                    relation,
+                    is_selected,
+                } => Box::pin(self.node(relation, doc, is_selected)),
             }
         }))
         .await?;
@@ -180,7 +195,7 @@ impl<'a> Populations<'a> {
         })
     }
 
-    async fn node(&self, relation: NodeRelation, node: Place) -> Result<()> {
+    async fn node(&self, relation: NodeRelation, node: Place, is_selected: bool) -> Result<()> {
         let NodeRelation {
             collection,
             max_depth,
@@ -196,7 +211,8 @@ impl<'a> Populations<'a> {
         let id = value.get("id").filter(|id| is_truthy(Some(id)));
         let doc = match Id::from_value(id.unwrap_or(&value)) {
             Some(id) => {
-                let load = self.load_below(collection, id, depth);
+                let mut load = self.load_below(collection, id, depth);
+                load.select = load.select.filter(|_| is_selected);
                 self.req.data_loader.load(&self.req, load).await?
             }
             None => None,
@@ -273,6 +289,7 @@ impl<'a> Populations<'a> {
         };
         let mut doc = None;
         if let Some(id) = Id::from_value(&id)
+            && depth != 0
             && self.current_depth <= depth
         {
             let load = self.load_below(collection, id, depth);
