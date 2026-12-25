@@ -128,7 +128,7 @@ impl<'a> Translator<'_, 'a> {
         for option in options {
             match option {
                 Property::Value(key, value) => values.push((key, value)),
-                Property::Spread(_) => return stop(format!("spreads the options of `{name}`")),
+                _ => return stop(format!("spreads the options of `{name}`")),
             }
         }
         if object.kind == Kind::Jobs {

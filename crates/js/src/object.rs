@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use cargohold_contracts::{Document, Result, Value, js_number, json};
 
 use crate::{Js, View};
@@ -73,13 +75,22 @@ pub fn join_lists(lists: impl IntoIterator<Item = Option<Value>>) -> Value {
         .collect()
 }
 
+pub fn empty_list(length: impl Js) -> Value {
+    let length = length.to_number().max(0.0) as usize;
+    vec![Value::Null; length].into()
+}
+
 pub fn without(object: impl Js, names: &[&str]) -> Document {
     let mut object = object.to_object();
     object.retain(|name, _| !names.contains(&name.as_str()));
     object
 }
 
-pub fn objects_mut(list: &mut Option<Value>) -> impl Iterator<Item = &mut Document> {
-    let items = list.as_mut().and_then(Value::as_array_mut);
+pub fn objects_mut(list: Option<&mut Value>) -> impl Iterator<Item = &mut Document> {
+    let items = list.and_then(Value::as_array_mut);
     items.into_iter().flatten().filter_map(Value::as_object_mut)
+}
+
+pub fn sort_documents(list: &mut [Document], order: impl Fn(&Document, &Document) -> f64) {
+    list.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
 }

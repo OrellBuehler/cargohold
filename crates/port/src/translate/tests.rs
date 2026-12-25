@@ -309,7 +309,7 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
         reason(
             &BEFORE_CHANGE,
             "const rule = ({ data, req }) => {
-                const calls = req.context.calls
+                const calls = data.calls ?? req.context.calls
                 calls.push(1)
                 return data
             }"
@@ -870,10 +870,8 @@ fn list_callbacks_take_an_index_and_named_functions() {
                 return data
             }"
         ),
-        "let mut items = args.data.prop(\"items\").cloned();\n\
-         for (item, index) in objects_mut(&mut items).zip(0i64..) {\n\
+        "for (item, index) in objects_mut(args.data.place_at(&[\"items\"])).zip(0i64..) {\n\
          item.assign(\"order\", index);\n}\n\
-         args.data.assign(\"items\", items);\n\
          Some(args.data)"
     );
 }

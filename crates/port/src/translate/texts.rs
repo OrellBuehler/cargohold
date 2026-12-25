@@ -52,6 +52,13 @@ fn calculated(number: &str, method: &str) -> String {
     }
 }
 
+fn extreme(name: &str) -> &'static str {
+    match name {
+        "Math.max" => "largest",
+        _ => "smallest",
+    }
+}
+
 fn is_text(kind: Kind) -> bool {
     matches!(
         kind,
@@ -131,6 +138,29 @@ impl<'a> Translator<'_, 'a> {
         name: &str,
         call: &CallExpression<'a>,
     ) -> Result<Option<Term>> {
+        if matches!(name, "Math.max" | "Math.min") && call.arguments.iter().any(Argument::is_spread)
+        {
+            let mut all = String::new();
+            for argument in &call.arguments {
+                let code = match argument {
+                    Argument::SpreadElement(list) => {
+                        let list = self.value(&list.argument)?;
+                        let list = self.listed(&list);
+                        format!("numbers({})", self.by_reference(&list)?)
+                    }
+                    argument => {
+                        let number = self.value(argument.to_expression())?;
+                        format!("[{}]", self.number(&number)?)
+                    }
+                };
+                all = match all.is_empty() {
+                    true => code,
+                    false => format!("{all}.into_iter().chain({code})"),
+                };
+            }
+            let code = format!("{}({all})", extreme(name));
+            return Ok(Some(Term::new(code, Kind::Number)));
+        }
         let mut terms = Vec::new();
         for argument in &call.arguments {
             let Some(argument) = argument.as_expression() else {
@@ -211,10 +241,7 @@ impl<'a> Translator<'_, 'a> {
                     let number = self.value(number)?;
                     numbers.push(self.number(&number)?);
                 }
-                let function = match name {
-                    "Math.max" => "largest",
-                    _ => "smallest",
-                };
+                let function = extreme(name);
                 Term::new(
                     format!("{function}([{}])", numbers.join(", ")),
                     Kind::Number,
@@ -284,9 +311,6 @@ impl<'a> Translator<'_, 'a> {
         }
         let text = self.reference(object)?;
         match (method, arguments.as_slice()) {
-            ("sort", [_]) if object.is_place => {
-                return stop("sorts a list in its place");
-            }
             ("sort" | "toSorted", []) if method == "toSorted" || !object.is_place => {
                 let code = format!("{text}.sorted_as_texts()");
                 return Ok(Some(Term::new(code, Kind::Owned)));
@@ -318,7 +342,9 @@ impl<'a> Translator<'_, 'a> {
             "at" => (Kind::Owned, 1),
             "substring" | "padStart" | "padEnd" => (Kind::Scalar, 2),
             "charAt" => (Kind::Scalar, 1),
-            "indexOf" => (Kind::Number, 1),
+            "indexOf" | "lastIndexOf" => (Kind::Number, 1),
+            "repeat" => (Kind::Scalar, 1),
+            "fill" if arguments.len() == 1 && !object.is_place => (Kind::Owned, 1),
             "normalize" => {
                 let form = match arguments.first() {
                     Some(form) => self.value(form)?.constant,
@@ -395,7 +421,11 @@ impl<'a> Translator<'_, 'a> {
                         None => "None::<Value>".into(),
                     });
                 }
-                let method = crate::rust::snake(method);
+                let method = match method {
+                    "fill" => "filled".into(),
+                    "repeat" => "repeated".into(),
+                    method => crate::rust::snake(method),
+                };
                 let code = format!("{text}.{method}({})", code.join(", "));
                 Ok(Some(Term::new(code, kind)))
             }
@@ -404,7 +434,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn sorted(&mut self, list: &str, order: &Expression<'a>) -> Result<Term> {
-        let order = self.compared_by(order)?;
+        let order = self.compared_by(order, Kind::Item)?;
         Ok(Term::new(format!("{list}.sorted({order})"), Kind::Owned))
     }
 

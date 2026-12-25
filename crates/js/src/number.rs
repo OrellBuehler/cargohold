@@ -84,19 +84,35 @@ fn random_bytes<const N: usize>() -> [u8; N] {
     bytes
 }
 
-pub fn largest<const N: usize>(numbers: [f64; N]) -> f64 {
-    let is_unclear = numbers.iter().any(|number| number.is_nan());
-    match is_unclear {
+fn chosen(numbers: impl IntoIterator<Item = f64>, start: f64, of: fn(f64, f64) -> f64) -> f64 {
+    let choose = |one: f64, two: f64| match one.is_nan() || two.is_nan() {
         true => f64::NAN,
-        false => numbers.into_iter().fold(f64::NEG_INFINITY, f64::max),
-    }
+        false => of(one, two),
+    };
+    numbers.into_iter().fold(start, choose)
 }
 
-pub fn smallest<const N: usize>(numbers: [f64; N]) -> f64 {
-    let is_unclear = numbers.iter().any(|number| number.is_nan());
-    match is_unclear {
-        true => f64::NAN,
-        false => numbers.into_iter().fold(f64::INFINITY, f64::min),
+pub fn largest(numbers: impl IntoIterator<Item = f64>) -> f64 {
+    chosen(numbers, f64::NEG_INFINITY, f64::max)
+}
+
+pub fn smallest(numbers: impl IntoIterator<Item = f64>) -> f64 {
+    chosen(numbers, f64::INFINITY, f64::min)
+}
+
+pub fn numbers(list: impl Js) -> Vec<f64> {
+    list.list()
+        .into_iter()
+        .flatten()
+        .map(Js::to_number)
+        .collect()
+}
+
+pub fn to_int32(number: impl Js) -> i32 {
+    let number = number.to_number();
+    match number.is_finite() {
+        true => number.trunc().rem_euclid(4_294_967_296.0) as u32 as i32,
+        false => 0,
     }
 }
 

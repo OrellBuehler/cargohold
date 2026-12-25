@@ -2,7 +2,7 @@ use oxc::ast::ast::{CallExpression, Expression};
 
 use super::{
     Kind, Part, Result, Term, Translator, callbacks::only_expressions, conditions::Condition, part,
-    stop,
+    stop, values::Property,
 };
 use crate::rust::quote;
 
@@ -112,6 +112,19 @@ impl<'a> Translator<'_, 'a> {
                 Term::new(format!("{own}.{method}()"), Kind::Item)
             }
             (Kind::Set, "keys", []) => Term::new(format!("{own}.values()"), Kind::Item),
+            (
+                Kind::Documents | Kind::Item | Kind::Json | Kind::Owned,
+                "entries" | "keys" | "values",
+                [],
+            ) => {
+                let list = self.reference(object)?;
+                let method = match method {
+                    "entries" => "numbered",
+                    "keys" => "indexes",
+                    _ => return Ok(Some(Term::new(object.code.clone(), object.kind))),
+                };
+                Term::new(format!("{list}.{method}()"), Kind::Item)
+            }
             _ => return Ok(None),
         }))
     }
@@ -155,8 +168,32 @@ impl<'a> Translator<'_, 'a> {
         arguments: &[&Expression<'a>],
     ) -> Result<Option<Term>> {
         Ok(Some(match (name, arguments) {
+            ("Array", [length]) => match self.value(length)? {
+                length
+                    if matches!(length.kind, Kind::Integer | Kind::Number)
+                        || length.constant.is_number() =>
+                {
+                    let length = self.by_reference(&length)?;
+                    Term::new(format!("empty_list({length})"), Kind::Item)
+                }
+                _ => return Ok(None),
+            },
             ("Array.from", [list, rest @ ..]) if rest.len() < 2 => {
-                let list = self.value(list)?;
+                let list = match list.get_inner_expression() {
+                    Expression::ObjectExpression(object) => {
+                        let properties = self.properties(object)?;
+                        let [Property::Value(name, length)] = properties.as_slice() else {
+                            return Ok(None);
+                        };
+                        if name != "length" {
+                            return Ok(None);
+                        }
+                        let length = self.value(length)?;
+                        let length = self.by_reference(&length)?;
+                        Term::new(format!("empty_list({length})"), Kind::Item)
+                    }
+                    _ => self.value(list)?,
+                };
                 let list = match list.kind {
                     Kind::Documents | Kind::Item => list,
                     Kind::Map | Kind::Set => self.listed(&list),

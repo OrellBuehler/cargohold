@@ -5,9 +5,9 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    BTreeMap, Capture, Captures, HashMap, HashSet, Kind, LATER_WAIT, Local, Mode, Result, Stop,
-    Term, Translation, Translator, WAIT, attempts, members::parameters, mentions, outputs::Output,
-    stop, values::Property, waits,
+    BTreeMap, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode, Result,
+    Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
+    outputs::Output, stop, values::Property, waits,
 };
 use crate::rust::quote;
 
@@ -145,7 +145,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn separate(&self, mode: Mode) -> Self {
+    pub fn separate(&self, mode: Mode) -> Self {
         let mut locals = HashMap::new();
         for (symbol, local) in &self.locals {
             locals.insert(
@@ -155,7 +155,7 @@ impl<'a> Translator<'_, 'a> {
                         Local::Term(self.at_present(term.clone()))
                     }
                     Local::Term(term) => Local::Term(term.clone()),
-                    Local::Unavailable(reason) => Local::Unavailable(reason.clone()),
+                    other => other.clone(),
                 },
             );
         }
@@ -165,9 +165,13 @@ impl<'a> Translator<'_, 'a> {
             file: self.file,
             environment: self.environment,
             locals,
+            aliases: HashMap::new(),
+            functions: self.functions.clone(),
             root: self.root,
             names: HashSet::new(),
+            lent: HashSet::new(),
             variables: self.variables.clone(),
+            reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: Some(Captures {
                 outer: self.outer_symbols(),
@@ -180,6 +184,8 @@ impl<'a> Translator<'_, 'a> {
             ran_task: false,
             is_in_loop: false,
             is_in_callback: false,
+            is_nested: false,
+            jumps: Jumps::default(),
             depth: self.depth,
         }
     }
@@ -248,6 +254,7 @@ impl<'a> Translator<'_, 'a> {
             })
             .collect();
         self.changed.extend(inner.changed);
+        self.functions.extend(inner.functions);
         let code = code.replace(WAIT, LATER_WAIT);
         Ok(format!(
             "{{\n{copies}in_background(async move {{\n{code}\nOk(())\n}});\n}}"
@@ -274,6 +281,7 @@ impl<'a> Translator<'_, 'a> {
         let translation = attempts(true, false, |mode| {
             is_fallible = mode.throws;
             let mut inner = Translator {
+                functions: BTreeMap::new(),
                 names: mode.names("args"),
                 ..self.separate(mode)
             };

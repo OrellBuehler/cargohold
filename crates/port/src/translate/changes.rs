@@ -4,24 +4,31 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            Argument, AssignmentExpression, AssignmentTarget, BindingIdentifier, CallExpression,
-            Expression, SimpleAssignmentTarget,
+            Argument, ArrayAssignmentTarget, AssignmentExpression, AssignmentTarget,
+            BindingIdentifier, BindingPattern, CallExpression, Expression, ForStatementLeft,
+            ObjectPropertyKind, SimpleAssignmentTarget,
         },
     },
     semantic::SymbolId,
     span::{GetSpan, Span},
-    syntax::operator::{AssignmentOperator, UnaryOperator},
+    syntax::operator::{AssignmentOperator, LogicalOperator, UnaryOperator},
 };
 use serde_json::Value;
 
 use super::{
-    Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator, mentions, part, stop,
+    Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
+    callbacks::only_expressions,
+    mentions, part, stop,
     texts::date_value,
     values::{Property, bare, constant_value},
 };
-use crate::rust::quote;
+use crate::{json, rust::quote};
 
-const CHANGING_METHODS: &[&str] = &["push", "reverse", "sort", "unshift"];
+const CHANGING_METHODS: &[&str] = &[
+    "pop", "push", "reverse", "shift", "sort", "splice", "unshift",
+];
+const VISITING_METHODS: &[&str] = &["at", "filter", "find", "findLast", "forEach", "map"];
+const MAX_STEPS: usize = 5;
 const COPYING_METHODS: &[&str] = &[
     "concat",
     "entries",
@@ -39,6 +46,7 @@ const COPYING_METHODS: &[&str] = &[
     "values",
 ];
 
+#[derive(Clone)]
 pub enum Target {
     Entry(Entry, Vec<String>),
     Field(Term, Vec<String>),
@@ -46,9 +54,50 @@ pub enum Target {
     Variable(String),
 }
 
+#[derive(Clone)]
 pub struct Entry {
     map: String,
     key: String,
+}
+
+impl Target {
+    pub fn deeper(self, keys: Vec<String>) -> Self {
+        let join = |mut path: Vec<String>| {
+            path.extend(keys.iter().cloned());
+            path
+        };
+        match self {
+            Self::Entry(entry, path) => Self::Entry(entry, join(path)),
+            Self::Field(object, path) => Self::Field(object, join(path)),
+            Self::Property(object, path) => Self::Property(object, join(path)),
+            Self::Variable(name) if keys.is_empty() => Self::Variable(name),
+            Self::Variable(name) => Self::Property(Term::place(name, Kind::Owned), keys),
+        }
+    }
+
+    fn keys(&self) -> &[String] {
+        match self {
+            Self::Entry(_, path) | Self::Field(_, path) | Self::Property(_, path) => path,
+            Self::Variable(_) => &[],
+        }
+    }
+
+    pub fn call(&self, method: &str, arguments: &str) -> Option<String> {
+        let (own, path) = match self {
+            Self::Entry(entry, path) => (format!("{}.get_mut({})", entry.map, entry.key), path),
+            Self::Property(object, path) => (object.code.clone(), path),
+            Self::Variable(name) => return Some(format!("{name}.{method}({arguments})")),
+            Self::Field(..) => return None,
+        };
+        let separator = if arguments.is_empty() { "" } else { ", " };
+        Some(match path.is_empty() {
+            true => format!("{own}.{method}({arguments})"),
+            false => format!(
+                "{own}.{method}_at(&[{}]{separator}{arguments})",
+                path.join(", ")
+            ),
+        })
+    }
 }
 
 pub fn is_field_data(term: &Term) -> bool {
@@ -62,9 +111,24 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn changes_of(&self, symbol: SymbolId) -> Vec<u32> {
+        self.changes_from(symbol, 0)
+    }
+
+    fn changes_in(&self, pattern: &BindingPattern<'a>, steps: usize) -> Vec<u32> {
+        let names = pattern.get_binding_identifiers();
+        names
+            .iter()
+            .flat_map(|name| self.changes_from(name.symbol_id(), steps + 1))
+            .collect()
+    }
+
+    fn changes_from(&self, symbol: SymbolId, steps: usize) -> Vec<u32> {
         let semantic = &self.project.files[self.file].semantic;
         let nodes = semantic.nodes();
         let mut changes = Vec::new();
+        if steps > MAX_STEPS {
+            return changes;
+        }
         for reference in semantic.symbol_references(symbol) {
             let mut node = reference.node_id();
             let is_change = loop {
@@ -79,6 +143,50 @@ impl<'a> Translator<'_, 'a> {
                     {
                         break true;
                     }
+                    AstKind::StaticMemberExpression(member)
+                        if VISITING_METHODS.contains(&member.property.name.as_str())
+                            && let AstKind::CallExpression(call) = nodes.parent_kind(parent) =>
+                    {
+                        let visitor = Self::first_argument(call);
+                        if let Some(visitor) = visitor.and_then(|own| self.function_at(own))
+                            && let Some(item) = visitor.patterns().first()
+                        {
+                            changes.extend(self.changes_in(item, steps));
+                        }
+                        node = nodes.parent_id(parent);
+                        continue;
+                    }
+                    AstKind::VariableDeclarator(declarator) => {
+                        changes.extend(self.changes_in(&declarator.id, steps));
+                        break false;
+                    }
+                    AstKind::ForOfStatement(statement) => {
+                        if let ForStatementLeft::VariableDeclaration(declaration) = &statement.left
+                            && statement.right.span().start == nodes.kind(node).span().start
+                        {
+                            let declarators = declaration.declarations.iter();
+                            changes.extend(
+                                declarators.flat_map(|own| self.changes_in(&own.id, steps)),
+                            );
+                        }
+                        break false;
+                    }
+                    AstKind::CallExpression(call) => {
+                        let start = nodes.kind(node).span().start;
+                        let at = call
+                            .arguments
+                            .iter()
+                            .position(|argument| argument.span().start == start);
+                        if let Some(at) = at
+                            && let Some(callee) = self.function_at(&call.callee)
+                            && let Some(parameter) = callee.patterns().get(at)
+                        {
+                            changes.extend(self.changes_in(parameter, steps));
+                        }
+                        break false;
+                    }
+                    AstKind::LogicalExpression(logical)
+                        if logical.operator != LogicalOperator::And => {}
                     AstKind::ComputedMemberExpression(member)
                         if member.span.start != nodes.kind(node).span().start =>
                     {
@@ -153,7 +261,7 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn is_new(&self, value: &Expression<'a>) -> bool {
+    pub fn is_new(&self, value: &Expression<'a>) -> bool {
         match value.get_inner_expression() {
             Expression::Identifier(_)
             | Expression::StaticMemberExpression(_)
@@ -169,7 +277,9 @@ impl<'a> Translator<'_, 'a> {
                     Some(Part::Static(callee)) => {
                         COPYING_METHODS.contains(&callee.property.name.as_str())
                     }
-                    _ => self.snippet(&call.callee) == "`structuredClone`",
+                    _ => {
+                        self.snippet(&call.callee) == "`structuredClone`" || self.returns_new(call)
+                    }
                 },
                 _ => false,
             },
@@ -186,11 +296,16 @@ impl<'a> Translator<'_, 'a> {
         let symbol = identifier.symbol_id();
         let scoping = self.project.files[self.file].semantic.scoping();
         let is_reassigned = scoping.symbol_is_mutated(symbol);
-        let term = match init {
+        let mut term = match init {
             Some(init) => self.value(init)?,
             None => Term::undefined(),
         };
         if !is_reassigned && term.is_place && term.kind == Kind::Document {
+            self.locals.insert(symbol, Local::Term(term));
+            return Ok(());
+        }
+        if !is_reassigned && term.kind == Kind::Documents {
+            let term = self.declare_as(identifier.name.as_str(), term, lines);
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
@@ -202,8 +317,21 @@ impl<'a> Translator<'_, 'a> {
             return Ok(());
         }
         let changes = self.changes_of(symbol);
-        if !changes.is_empty() && init.is_some_and(|init| !self.is_new(init)) {
-            return stop("changes a value that is also kept elsewhere");
+        if let Some(init) = init
+            && !changes.is_empty()
+            && !self.is_new(init)
+        {
+            if !is_reassigned
+                && let Some((target, place)) = self.followed_place(identifier, init, lines)?
+            {
+                self.locals.insert(symbol, Local::Term(place));
+                self.aliases.insert(symbol, target);
+                return Ok(());
+            }
+            if is_reassigned || !self.is_stored_back(symbol, init) {
+                return stop("changes a value that is also kept elsewhere");
+            }
+            term.is_place = false;
         }
         if changes
             .iter()
@@ -225,10 +353,146 @@ impl<'a> Translator<'_, 'a> {
             };
             lines.push(format!("let {name}: Option<Value> = {code};"));
             self.variables.insert(name.clone());
+            if is_reassigned {
+                self.reassigned.insert(name.clone());
+            }
             Term::place(name, Kind::Owned)
         };
         self.locals.insert(symbol, Local::Term(term));
         Ok(())
+    }
+
+    pub fn follow(&mut self, symbol: SymbolId, target: Target) {
+        let is_lasting = |key: &String| !self.variables.iter().any(|name| mentions(key, name));
+        if target.keys().iter().all(is_lasting)
+            && let Some(Local::Term(term)) = self.locals.get_mut(&symbol)
+        {
+            term.is_place = true;
+            self.aliases.insert(symbol, target);
+        }
+    }
+
+    pub fn follow_parts(
+        &mut self,
+        pattern: &BindingPattern<'a>,
+        value: &Expression<'a>,
+        path: &[String],
+    ) {
+        match pattern {
+            BindingPattern::ObjectPattern(pattern) => {
+                for property in &pattern.properties {
+                    if let Some(key) = json::key(&property.key) {
+                        let path = [path, &[quote(&key)]].concat();
+                        self.follow_parts(&property.value, value, &path);
+                    }
+                }
+            }
+            BindingPattern::BindingIdentifier(name) if self.is_changed(name.symbol_id()) => {
+                if let Ok(target) = self.target(value, path.to_vec()) {
+                    self.follow(name.symbol_id(), target);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn followed_place(
+        &mut self,
+        identifier: &BindingIdentifier<'a>,
+        init: &Expression<'a>,
+        lines: &mut Vec<String>,
+    ) -> Result<Option<(Target, Term)>> {
+        if let Some(Part::Call(call)) = part(init)
+            && let Some(Part::Static(callee)) = part(&call.callee)
+            && callee.property.name == "find"
+            && let [Some(test)] = call
+                .arguments
+                .iter()
+                .map(Argument::as_expression)
+                .collect::<Vec<_>>()[..]
+            && let Ok(target) = self.target(&callee.object, Vec::new())
+        {
+            let list = self.value(&callee.object)?;
+            let at = self.list(&list, "findIndex", test)?;
+            let name = self.name(&format!("{}At", identifier.name));
+            lines.push(format!("let {name} = {};", at.code));
+            let place = format!("{}.prop({name})", self.place_of(&target));
+            let target = target.deeper(vec![format!("&{name}.to_string()")]);
+            return Ok(Some((target, Term::place(place, Kind::Json))));
+        }
+        let Ok(target) = self.target(init, Vec::new()) else {
+            return Ok(None);
+        };
+        let is_lasting = |key: &String| !self.variables.iter().any(|name| mentions(key, name));
+        if !target.keys().iter().all(is_lasting) {
+            return Ok(None);
+        }
+        let place = Term {
+            is_place: true,
+            ..self.value(init)?
+        };
+        Ok(Some((target, place)))
+    }
+
+    fn is_stored_back(&self, symbol: SymbolId, init: &Expression<'a>) -> bool {
+        let Expression::LogicalExpression(logical) = init.get_inner_expression() else {
+            return false;
+        };
+        if logical.operator == LogicalOperator::And || !self.is_new(&logical.right) {
+            return false;
+        }
+        let file = &self.project.files[self.file];
+        let nodes = file.semantic.nodes();
+        let text = |span: Span| span.source_text(file.source).replace("?.", ".");
+        let place = text(logical.left.span());
+        let block = nodes.ancestor_ids(file.semantic.scoping().symbol_declaration(symbol));
+        let block: Vec<_> = block.take(2).collect();
+        file.semantic.symbol_references(symbol).any(|reference| {
+            let node = reference.node_id();
+            let at = nodes.kind(node).span();
+            let mut end = at.start;
+            let is_store = match nodes.parent_kind(node) {
+                AstKind::AssignmentExpression(store) => {
+                    end = store.span.start;
+                    store.operator == AssignmentOperator::Assign && text(store.left.span()) == place
+                }
+                AstKind::ObjectProperty(property) => {
+                    let object = nodes.kind(nodes.parent_id(nodes.parent_id(node)));
+                    let key = json::key(&property.key);
+                    match (object, place.rsplit_once('.')) {
+                        (AstKind::ObjectExpression(object), Some((owner, name))) => {
+                            key.as_deref() == Some(name)
+                                && matches!(object.properties.first(),
+                                    Some(ObjectPropertyKind::SpreadProperty(spread))
+                                        if text(spread.argument.span()) == owner)
+                        }
+                        _ => false,
+                    }
+                }
+                _ => false,
+            };
+            let own: Vec<_> = nodes.ancestor_ids(node).collect();
+            let place_in_block = own.iter().position(|id| Some(id) == block.last());
+            let is_certain = place_in_block.is_some_and(|depth| {
+                own[..depth].iter().all(|id| {
+                    matches!(
+                        nodes.kind(*id),
+                        AstKind::AssignmentExpression(_)
+                            | AstKind::ExpressionStatement(_)
+                            | AstKind::ObjectExpression(_)
+                            | AstKind::ObjectProperty(_)
+                            | AstKind::ReturnStatement(_)
+                            | AstKind::VariableDeclaration(_)
+                            | AstKind::VariableDeclarator(_)
+                    )
+                })
+            });
+            let between = text(Span::new(init.span().end, end.max(init.span().end)));
+            let leaves = ["return", "throw", "break", "continue", place.as_str()]
+                .iter()
+                .any(|word| between.contains(word));
+            is_store && is_certain && !leaves
+        })
     }
 
     pub fn capture(&mut self, symbol: SymbolId, term: Term) -> Result<Term> {
@@ -252,19 +516,25 @@ impl<'a> Translator<'_, 'a> {
         let Some(root) = root.filter(|root| !matches!(*root, "args" | "")) else {
             return stop("uses a value of the function around it");
         };
-        if self.variables.contains(root) {
+        let can_change = self.captures.as_ref().is_some_and(|own| own.can_change);
+        let is_variable = self.variables.contains(root);
+        if is_variable && !can_change {
             return stop("changes a variable of the function around it");
         }
+        let kind = Some(term.kind).filter(|_| root.len() == term.code.len());
         let is_copied = matches!(term.kind, Kind::Bool | Kind::Integer | Kind::Number)
             && root.len() == term.code.len();
         let name = root.rsplit('.').next().unwrap_or(root).to_string();
         let code = format!("{name}{}", &term.code[root.len()..]);
+        if is_variable {
+            self.variables.insert(name.clone());
+        }
         let taken = &mut self.captures.get_or_insert_default().taken;
-        match taken.get(&name) {
+        match taken.get_mut(&name) {
             Some(capture) if capture.code != root => {
                 return stop("uses two values with one name of the function around it");
             }
-            Some(_) => {}
+            Some(capture) => capture.kind = capture.kind.or(kind),
             None if self.names.contains(&name) => {
                 return stop("uses two values with one name of the function around it");
             }
@@ -276,6 +546,7 @@ impl<'a> Translator<'_, 'a> {
                     Capture {
                         code,
                         is_copied,
+                        kind,
                         symbol,
                     },
                 );
@@ -286,6 +557,15 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn target(&mut self, expression: &Expression<'a>, path: Vec<String>) -> Result<Target> {
         let term = self.value(expression);
+        if let Expression::Identifier(name) = expression.get_inner_expression()
+            && let Some(target) = self
+                .symbol(name)
+                .and_then(|symbol| self.aliases.get(&symbol))
+        {
+            let target = target.clone();
+            term?;
+            return Ok(target.deeper(path));
+        }
         if let Ok(term) = &term
             && term.is_place
         {
@@ -297,7 +577,7 @@ impl<'a> Translator<'_, 'a> {
             }
             if term.kind == Kind::Document
                 || (term.kind == Kind::Owned && self.variables.contains(&term.code))
-                || (term.kind == Kind::Context && path.len() == 1)
+                || (term.kind == Kind::Context && !path.is_empty())
             {
                 return Ok(match path.is_empty() {
                     true => Target::Variable(term.code.clone()),
@@ -324,7 +604,7 @@ impl<'a> Translator<'_, 'a> {
         self.target(object, path)
     }
 
-    fn key(&mut self, expression: &Expression<'a>) -> Result<String> {
+    pub fn key(&mut self, expression: &Expression<'a>) -> Result<String> {
         let key = self.value(expression)?;
         Ok(match &key.constant {
             Value::String(key) => quote(key),
@@ -360,6 +640,15 @@ impl<'a> Translator<'_, 'a> {
             }
             Target::Variable(name) => return name.clone(),
         };
+        if let (Target::Property(object, _), [first, rest @ ..]) = (target, path.as_slice())
+            && object.kind == Kind::Context
+        {
+            return rest
+                .iter()
+                .fold(format!("{root}.get({first})"), |code, key| {
+                    format!("{code}.prop({key})")
+                });
+        }
         path.iter()
             .fold(root, |code, key| format!("{code}.prop({key})"))
     }
@@ -377,35 +666,200 @@ impl<'a> Translator<'_, 'a> {
         Ok((format!("let {name} = {code};\n"), name))
     }
 
-    pub fn append(&mut self, list: &Expression<'a>, item: &Expression<'a>) -> Result<String> {
-        let item = self.value(item)?;
-        match self.target(list, Vec::new())? {
-            Target::Entry(entry, path) => {
-                let (first, item) = self.apart(&item, &entry.map)?;
-                let own = format!("{}.get_mut({})", entry.map, entry.key);
-                Ok(match path.is_empty() {
-                    true => format!("{first}{own}.append({item});"),
-                    false => format!("{first}{own}.append_at(&[{}], {item});", path.join(", ")),
-                })
+    fn changed_target(&mut self, target: &Target) -> Result<()> {
+        match target {
+            Target::Entry(entry, _) => {
+                self.changed.insert(entry.map.clone());
+            }
+            Target::Property(object, _) if object.kind != Kind::Context => {
+                self.change(&object.code)?;
             }
             Target::Variable(name) => {
-                let item = self.by_reference(&item)?;
                 self.changed.insert(name.clone());
-                Ok(format!("{name}.append({item});"))
             }
-            Target::Field(..) => stop("adds to a list of the document"),
-            Target::Property(object, _) if object.kind == Kind::Context => {
-                stop("adds to a list of the context")
+            Target::Field(..) => return stop("changes a list of the document in its place"),
+            Target::Property(..) => {}
+        }
+        Ok(())
+    }
+
+    pub fn append(
+        &mut self,
+        list: &Expression<'a>,
+        item: &Expression<'a>,
+        is_spread: bool,
+    ) -> Result<String> {
+        let item = self.value(item)?;
+        let item = if is_spread { self.listed(&item) } else { item };
+        let target = self.target(list, Vec::new())?;
+        let (first, item) = match &target {
+            Target::Entry(entry, _) => self.apart(&item, &entry.map)?,
+            _ => (String::new(), self.by_reference(&item)?),
+        };
+        self.changed_target(&target)?;
+        let method = if is_spread { "append_all" } else { "append" };
+        match target.call(method, &item) {
+            Some(code) => Ok(format!("{first}{code};")),
+            None => stop("adds to a list that cannot change in its place"),
+        }
+    }
+
+    pub fn taken(
+        &mut self,
+        list: &Expression<'a>,
+        term: &Term,
+        method: &str,
+        arguments: &[&Expression<'a>],
+    ) -> Result<Option<Term>> {
+        let own = match term.kind {
+            Kind::Documents => Term::new(self.reference(term)?, Kind::Item),
+            Kind::Item | Kind::Json | Kind::Owned => term.clone(),
+            _ => return Ok(None),
+        };
+        match (method, arguments) {
+            ("pop" | "shift", []) => {}
+            ("splice", [_, ..]) => {}
+            ("reverse", []) | ("sort", [] | [_]) => {
+                if own.is_place && !self.is_last_use(list, method == "sort") {
+                    let order = arguments.first().copied();
+                    return self.rearranged(list, method, order).map(Some);
+                }
+                let list = self.reference(&own)?;
+                let order = arguments.first().copied();
+                let code = self.arranged(&list, method, order)?;
+                return Ok(Some(Term::new(code, Kind::Owned)));
             }
-            Target::Property(object, path) => {
-                let item = self.by_reference(&item)?;
-                self.change(&object.code)?;
-                Ok(format!(
-                    "{}.append_at(&[{}], {item});",
-                    object.code,
-                    path.join(", ")
-                ))
+            _ => return Ok(None),
+        }
+        if !own.is_place {
+            let place = match method {
+                "pop" => -1,
+                "shift" => 0,
+                _ => return Ok(None),
+            };
+            let list = self.reference(&own)?;
+            return Ok(Some(Term::new(format!("{list}.at({place})"), Kind::Owned)));
+        }
+        let mut given = Vec::new();
+        for argument in arguments {
+            let term = self.value(argument)?;
+            given.push(match given.len() {
+                0 | 1 => self.by_reference(&term)?,
+                _ => self.json(&term, false)?,
+            });
+        }
+        let target = self.target(list, Vec::new())?;
+        self.changed_target(&target)?;
+        self.forget_inside(&target);
+        let code = match (method, given.as_slice()) {
+            ("pop", _) => target.call("take_last", ""),
+            ("shift", _) => target.call("take_first", ""),
+            (_, [start]) => target.call("splice", &format!("{start}, None::<Value>, Value::Null")),
+            (_, [start, count]) => target.call("splice", &format!("{start}, {count}, Value::Null")),
+            (_, [start, count, new @ ..]) => target.call(
+                "splice",
+                &format!("{start}, {count}, json!([{}])", new.join(", ")),
+            ),
+            _ => None,
+        };
+        match code {
+            Some(code) => Ok(Some(Term::new(code, Kind::Owned))),
+            None => stop("changes a list that cannot change in its place"),
+        }
+    }
+
+    fn is_last_use(&self, list: &Expression<'a>, can_repeat: bool) -> bool {
+        let file = &self.project.files[self.file];
+        let text = list.span().source_text(file.source);
+        let mut root = list.get_inner_expression();
+        while let Some(member) = root.as_member_expression() {
+            root = member.object().get_inner_expression();
+        }
+        let Expression::Identifier(name) = root else {
+            return false;
+        };
+        let Some(symbol) = self.symbol(name) else {
+            return false;
+        };
+        let is_own = matches!(self.locals.get(&symbol), Some(Local::Term(term))
+            if !term.code.starts_with(&format!("{}.", self.root))
+                && term.code != self.root
+                && !self.aliases.contains_key(&symbol));
+        let end = list.span().end;
+        let is_used = file.semantic.symbol_references(symbol).any(|reference| {
+            let rest = &file.source[file.semantic.reference_span(reference).start as usize..];
+            let after = rest[name.name.len()..].trim_start();
+            let is_other = after.starts_with('.') || after.starts_with("?.");
+            file.semantic.reference_span(reference).start >= end
+                && (rest.starts_with(text) || !is_other)
+        });
+        is_own && !is_used && (can_repeat || !self.is_in_loop)
+    }
+
+    fn arranged(
+        &mut self,
+        list: &str,
+        method: &str,
+        order: Option<&Expression<'a>>,
+    ) -> Result<String> {
+        Ok(match (method, order) {
+            ("reverse", _) => format!("{list}.reversed()"),
+            (_, None) => format!("{list}.sorted_as_texts()"),
+            (_, Some(order)) => format!("{list}.sorted({})", self.compared_by(order, Kind::Item)?),
+        })
+    }
+
+    fn rearranged(
+        &mut self,
+        list: &Expression<'a>,
+        method: &str,
+        order: Option<&Expression<'a>>,
+    ) -> Result<Term> {
+        let target = self.target(list, Vec::new())?;
+        if let Target::Field(..) = target {
+            return stop("sorts a list of the document in its place and uses it");
+        }
+        self.changed_target(&target)?;
+        self.forget_inside(&target);
+        let name = self.name("list");
+        let code = self.arranged(&name, method, order)?;
+        self.names.remove(&name);
+        match target.call("rearrange", &format!("|{name}| {code}")) {
+            Some(code) => Ok(Term::new(code, Kind::Owned)),
+            None => stop("changes a list that cannot change in its place"),
+        }
+    }
+
+    fn forget_inside(&mut self, target: &Target) {
+        let place = format!("{}.prop(", self.place_of(target));
+        self.forget(&place, "an item of a list");
+    }
+
+    pub fn unset(&mut self, target: Target) -> Result<String> {
+        let place = self.place_of(&target);
+        let path = target.keys().to_vec();
+        if let Target::Field(object, path) = &target {
+            return self.fill(object, path, None);
+        }
+        if let (Target::Property(object, path), [key]) = (&target, path.as_slice()) {
+            let method = match object.kind {
+                Kind::Context => Some("remove"),
+                Kind::Document => Some("shift_remove"),
+                _ => None,
+            };
+            if let Some(method) = method {
+                if object.kind == Kind::Document {
+                    self.change(&object.code)?;
+                }
+                self.forget(&place, &path[0]);
+                return Ok(format!("{}.{method}({key});", object.code));
             }
+        }
+        self.changed_target(&target)?;
+        self.forget(&place, path.last().map_or("a value", String::as_str));
+        match target.call("assign", "None::<Value>") {
+            Some(code) => Ok(format!("{code};")),
+            None => stop("removes a value in an unusual way"),
         }
     }
 
@@ -437,29 +891,62 @@ impl<'a> Translator<'_, 'a> {
         Ok(lines.join("\n"))
     }
 
-    pub fn rearranged(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
-        let Some(Part::Static(callee)) = part(&call.callee) else {
+    pub fn rearrangement(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let (Some(Part::Static(callee)), Some(arguments)) =
+            (part(&call.callee), only_expressions(&call.arguments))
+        else {
             return Ok(None);
         };
         let method = callee.property.name.as_str();
-        let first = Self::first_argument(call);
-        if !matches!(method, "reverse" | "sort" | "unshift") {
-            return Ok(None);
-        }
-        let target = self.target(&callee.object, Vec::new())?;
         let list = self.value(&callee.object)?;
-        let own = self.reference(&list)?;
-        let code = match (method, first) {
-            ("reverse", None) => format!("{own}.reversed()"),
-            ("sort", None) => format!("{own}.sorted_as_texts()"),
-            ("sort", Some(order)) => format!("{own}.sorted({})", self.compared_by(order)?),
-            ("unshift", Some(item)) if call.arguments.len() == 1 => {
+        if list.kind == Kind::Documents
+            && let ("sort", [order]) = (method, arguments.as_slice())
+            && list.is_place
+        {
+            let order = self.compared_by(order, Kind::Object)?;
+            let root = list.code.split('.').next().unwrap_or_default();
+            self.change(root)?;
+            return Ok(Some(format!(
+                "sort_documents(&mut {}, {order});",
+                list.code
+            )));
+        }
+        let order = arguments.first().copied();
+        let code = match (method, arguments.as_slice()) {
+            ("reverse", []) | ("sort", [] | [_]) => {
+                let target = self.target(&callee.object, Vec::new())?;
+                if let Target::Field(..) = target {
+                    let own = self.reference(&list)?;
+                    let code = self.arranged(&own, method, order)?;
+                    return self.set(target, Term::new(code, Kind::Owned)).map(Some);
+                }
+                self.rearranged(&callee.object, method, order)?.code
+            }
+            ("unshift", [item]) => {
                 let item = self.value(item)?;
-                format!("json!([{}]).concat(&{own})", self.json(&item, false)?)
+                let item = self.json(&item, false)?;
+                let target = self.target(&callee.object, Vec::new())?;
+                if let Target::Field(..) = target {
+                    let own = self.reference(&list)?;
+                    let code = format!("json!([{item}]).concat(&{own})");
+                    return self.set(target, Term::new(code, Kind::Owned)).map(Some);
+                }
+                self.changed_target(&target)?;
+                self.forget_inside(&target);
+                match target.call("splice", &format!("0, 0, json!([{item}])")) {
+                    Some(code) => code,
+                    None => return stop("changes a list that cannot change in its place"),
+                }
+            }
+            ("pop" | "shift", []) | ("splice", [_, ..]) => {
+                match self.taken(&callee.object, &list, method, &arguments)? {
+                    Some(term) => term.code,
+                    None => return Ok(None),
+                }
             }
             _ => return Ok(None),
         };
-        self.set(target, Term::new(code, Kind::Owned)).map(Some)
+        Ok(Some(format!("{code};")))
     }
 
     pub fn assignment(&mut self, assignment: &AssignmentExpression<'a>) -> Result<String> {
@@ -470,6 +957,9 @@ impl<'a> Translator<'_, 'a> {
         {
             return self.response_headers(&req, &assignment.right);
         }
+        if let AssignmentTarget::ArrayAssignmentTarget(targets) = &assignment.left {
+            return self.swapped(targets, &assignment.right);
+        }
         let target = match &assignment.left {
             AssignmentTarget::AssignmentTargetIdentifier(name) => {
                 let own = self.identifier(name)?;
@@ -478,20 +968,16 @@ impl<'a> Translator<'_, 'a> {
                 }
                 Target::Variable(own.code)
             }
-            AssignmentTarget::StaticMemberExpression(member) => {
-                self.target(&member.object, vec![quote(member.property.name.as_str())])?
-            }
-            AssignmentTarget::ComputedMemberExpression(member) => {
-                let key = self.key(&member.expression)?;
-                self.target(&member.object, vec![key])?
-            }
-            target => return stop(format!("sets {}", self.snippet(target))),
+            place => self.assigned_place(place)?,
         };
         let own = match assignment.operator {
             AssignmentOperator::Assign => None,
             _ => Some(self.present(&target)?),
         };
-        let value = self.value(&assignment.right)?;
+        let value = match self.arranged_anew(&assignment.left, &assignment.right)? {
+            Some(value) => value,
+            None => self.value(&assignment.right)?,
+        };
         let value = match own {
             None => value,
             Some(own) => self.combined(assignment.operator, own, value)?,
@@ -499,9 +985,82 @@ impl<'a> Translator<'_, 'a> {
         self.set(target, value)
     }
 
+    fn swapped(
+        &mut self,
+        targets: &ArrayAssignmentTarget<'a>,
+        values: &Expression<'a>,
+    ) -> Result<String> {
+        let unknown = || stop("takes a list apart into other places");
+        let Expression::ArrayExpression(values) = values.get_inner_expression() else {
+            return unknown();
+        };
+        if targets.rest.is_some() || targets.elements.len() != values.elements.len() {
+            return unknown();
+        }
+        let mut lines = Vec::new();
+        let mut names = Vec::new();
+        for value in &values.elements {
+            let Some(value) = value.as_expression() else {
+                return unknown();
+            };
+            let term = self.value(value)?;
+            let code = self.json_option(&term, false)?;
+            let name = self.name("value");
+            lines.push(format!("let {name} = {code};"));
+            names.push(name);
+        }
+        for (target, name) in targets.elements.iter().zip(names) {
+            let target = match target.as_assignment_target() {
+                Some(target) => self.assigned_place(target)?,
+                None => return unknown(),
+            };
+            lines.push(self.set(target, Term::place(name, Kind::Owned))?);
+        }
+        Ok(lines.join("\n"))
+    }
+
+    fn assigned_place(&mut self, place: &AssignmentTarget<'a>) -> Result<Target> {
+        match place {
+            AssignmentTarget::AssignmentTargetIdentifier(name) => {
+                Ok(Target::Variable(self.identifier(name)?.code))
+            }
+            AssignmentTarget::StaticMemberExpression(member) => {
+                let key = quote(member.property.name.as_str());
+                self.target(&member.object, vec![key])
+            }
+            AssignmentTarget::ComputedMemberExpression(member) => {
+                let key = self.key(&member.expression)?;
+                self.target(&member.object, vec![key])
+            }
+            target => stop(format!("sets {}", self.snippet(target))),
+        }
+    }
+
+    fn arranged_anew(
+        &mut self,
+        place: &AssignmentTarget<'a>,
+        value: &Expression<'a>,
+    ) -> Result<Option<Term>> {
+        if let Some(Part::Call(call)) = part(value)
+            && let Some(Part::Static(callee)) = part(&call.callee)
+            && self.snippet(&callee.object) == self.snippet(place)
+            && let (method @ ("reverse" | "sort"), Some(arguments)) = (
+                callee.property.name.as_str(),
+                only_expressions(&call.arguments),
+            )
+            && arguments.len() < 2
+        {
+            let list = self.value(&callee.object)?;
+            let list = self.reference(&list)?;
+            let code = self.arranged(&list, method, arguments.first().copied())?;
+            return Ok(Some(Term::new(code, Kind::Owned)));
+        }
+        Ok(None)
+    }
+
     fn present(&mut self, target: &Target) -> Result<Term> {
         if let Target::Field(object, path) = target
-            && self.filled.contains(&place(object, &path[0]))
+            && self.is_filled(&object.code, path[0].trim_matches('"'))
         {
             return stop(format!("reads {} after it changed", path[0]));
         }
@@ -533,7 +1092,8 @@ impl<'a> Translator<'_, 'a> {
 
     fn combined(&mut self, operator: AssignmentOperator, own: Term, value: Term) -> Result<Term> {
         use AssignmentOperator::{
-            Addition, Division, LogicalAnd, LogicalNullish, LogicalOr, Multiplication, Subtraction,
+            Addition, Division, Exponential, LogicalAnd, LogicalNullish, LogicalOr, Multiplication,
+            Remainder, Subtraction,
         };
         let arithmetic = |this: &mut Self, sign: &str| {
             let (own, value) = (this.number(&own)?, this.number(&value)?);
@@ -547,6 +1107,14 @@ impl<'a> Translator<'_, 'a> {
             Subtraction => arithmetic(self, "-"),
             Multiplication => arithmetic(self, "*"),
             Division => arithmetic(self, "/"),
+            Remainder => arithmetic(self, "%"),
+            Exponential => {
+                let (own, value) = (self.number(&own)?, self.number(&value)?);
+                Ok(Term::new(
+                    format!("f64::powf({own}, {value})"),
+                    Kind::Number,
+                ))
+            }
             LogicalOr | LogicalAnd | LogicalNullish => {
                 let method = match operator {
                     LogicalOr => "truthy_or",
@@ -594,9 +1162,10 @@ impl<'a> Translator<'_, 'a> {
         if object.kind != Kind::Context {
             self.change(&root)?;
         }
-        if let [key] = path.as_slice() {
-            self.forget(&format!("{root}.prop({key})"), key);
-        }
+        let place = path
+            .iter()
+            .fold(root.clone(), |code, key| format!("{code}.prop({key})"));
+        self.forget(&place, path.last().map_or("a value", String::as_str));
         let assign = |value: &str| match path.as_slice() {
             [key] => format!("{root}.assign({key}, {value});"),
             path => format!("{root}.assign_at(&[{}], {value});", path.join(", ")),
@@ -617,8 +1186,8 @@ impl<'a> Translator<'_, 'a> {
             };
             return Err(Stop::Fills(name.into()));
         }
-        if self.is_in_loop || self.is_in_callback {
-            return stop("changes the document inside of a loop");
+        if self.is_in_callback {
+            return stop("changes the document inside of a callback");
         }
         let (list, set, remove) = match (object.code.as_str(), path) {
             ("args.data", _) => ("data", "set", "remove"),
@@ -665,6 +1234,14 @@ impl<'a> Translator<'_, 'a> {
         self.forget(&format!("{}.prop({})", object.code, path[0]), &path[0]);
         self.filled.insert(place(object, &path[0]));
         Ok(code)
+    }
+
+    pub fn is_filled(&self, object: &str, key: &str) -> bool {
+        self.filled.contains(&format!("{object}.{key}"))
+            || self
+                .filled
+                .iter()
+                .any(|place| place.starts_with(&format!("{object}.&")))
     }
 
     pub fn change(&mut self, root: &str) -> Result<()> {

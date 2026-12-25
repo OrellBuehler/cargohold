@@ -4,12 +4,12 @@ use cargohold_contracts::{
     Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Found, Header, Js, Map, Pattern, Prop, Set, add, date_text,
+    Append, Assign, AssignShared, Found, Header, Js, Map, Pattern, Prop, Set, Take, add, date_text,
     entries, from_entries, get_date, get_day, get_full_year, get_hours, get_timezone_offset,
-    get_utc_hours, iso_date, join_lists, keys, largest, local_time, parse_float, parse_int,
-    pattern, random, random_uuid, recode, run, run_async, set_date, set_full_year, set_hours,
-    set_month, set_utc_hours, sleep, smallest, stringify, sum_of, time_of, to_fixed, utc_time,
-    values, without,
+    get_utc_hours, iso_date, join_lists, keys, largest, local_time, numbers, parse_float,
+    parse_int, pattern, random, random_uuid, recode, run, run_async, set_date, set_full_year,
+    set_hours, set_month, set_utc_hours, sleep, smallest, stringify, sum_of, time_of, to_fixed,
+    to_int32, utc_time, values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -502,4 +502,48 @@ fn keys_that_are_numbers_come_first() {
 fn a_sum_with_a_missing_value_is_not_a_number() {
     assert!(sum_of(1, None::<&Value>).is_nan() && add(1, None::<&Value>).is_null());
     assert!(sum_of("1", 2).is(12) && sum_of(1, 2).is(3));
+}
+
+#[test]
+fn letters_of_a_text_have_an_index() {
+    let name = json!("Zoë");
+    assert!(name.prop(0).is("Z") && name.prop(2).is("ë") && name.prop(3).is_undefined());
+    assert!(name.prop("1").is("o") && name.prop("length").is_undefined());
+    assert!(
+        name.prop(1.0).is("o") && name.prop(0.5).is_undefined() && name.prop(-1.0).is_undefined()
+    );
+}
+
+#[test]
+fn items_are_taken_out_of_lists() {
+    let mut list = Some(json!([1, 2, 3, 4, 5]));
+    assert!(list.take_first().is(1) && list.take_last().is(5));
+    assert_eq!(list.splice(-2, 1, json!(["a", "b"])), Some(json!([3])));
+    assert_eq!(list, Some(json!([2, "a", "b", 4])));
+    assert_eq!(
+        list.splice(1, None::<Value>, json!([])),
+        Some(json!(["a", "b", 4]))
+    );
+    let mut own = document! { "a": { "b": [[1, 2]] } };
+    assert!(own.take_last_at(&["a", "b", "0"]).is(2));
+    assert_eq!(
+        own.splice_at(&["a", "b"], 5, 1, json!([3])),
+        Some(json!([]))
+    );
+    assert_eq!(own, document! { "a": { "b": [[1], 3] } });
+    assert!(own.take_first_at(&["c"]).is_undefined());
+    let sorted = own.rearrange_at(&["a", "b"], |list| list.reversed());
+    assert!(sorted.prop(0).is(3) && own.prop("a").prop("b").prop(0).is(3));
+    assert!(Some(json!([])).take_first().is_undefined());
+}
+
+#[test]
+fn numbers_are_cut_to_32_bits() {
+    assert_eq!(
+        [to_int32(4294967301.5), to_int32(-1.9), to_int32("7")],
+        [5, -1, 7]
+    );
+    assert_eq!([to_int32(2147483648.0), to_int32(f64::NAN)], [i32::MIN, 0]);
+    assert!(largest(numbers(json!([1, "7", 3]))).is(7) && largest([]).is(f64::NEG_INFINITY));
+    assert!(smallest(numbers(json!([1, "x"]))).is_nan());
 }

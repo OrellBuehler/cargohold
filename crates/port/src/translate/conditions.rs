@@ -246,7 +246,10 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Set
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
-            Kind::Integer => compared(code, BinaryOperator::GreaterThan, 0),
+            Kind::Integer if code.ends_with(".len()") => {
+                compared(code, BinaryOperator::GreaterThan, 0)
+            }
+            Kind::Integer => compared(code, BinaryOperator::StrictEquality, 0).negate(),
             Kind::Found
             | Kind::Header
             | Kind::Item
@@ -298,18 +301,17 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             In => {
-                let key = self.value(&binary.left)?;
                 let object = self.value(&binary.right)?;
-                match (key.constant.as_str(), object.kind) {
-                    (
-                        Some(key),
-                        Kind::Json
-                        | Kind::Owned
-                        | Kind::Object
-                        | Kind::Optional
-                        | Kind::Document
-                        | Kind::Item,
-                    ) => Condition::new(format!("{}.has({})", object.code, quote(key))),
+                match object.kind {
+                    Kind::Json
+                    | Kind::Owned
+                    | Kind::Object
+                    | Kind::Optional
+                    | Kind::Document
+                    | Kind::Item => {
+                        let key = self.key(&binary.left)?;
+                        Condition::new(format!("{}.has({key})", object.code))
+                    }
                     _ => return stop(format!("uses {}", self.snippet(binary))),
                 }
             }

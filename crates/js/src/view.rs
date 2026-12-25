@@ -2,7 +2,7 @@ use std::{borrow::Cow, cmp::Ordering, sync::Arc};
 
 use cargohold_contracts::{
     Api, Document, DocumentRef, FieldOperation, HookOperation, Id, Locale, Operation, PathSegment,
-    User, Value, js_number, js_number_to_string,
+    User, Value, js_number, js_number_to_string, json,
 };
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
@@ -127,6 +127,13 @@ pub trait Js {
         match self.view() {
             View::Object(document) => document.clone(),
             _ => Document::new(),
+        }
+    }
+
+    fn object(&self) -> Option<Document> {
+        match self.view() {
+            View::Object(document) => Some(document.clone()),
+            _ => None,
         }
     }
 
@@ -275,6 +282,37 @@ pub trait Js {
         place.map_or(-1.0, |place| place as f64)
     }
 
+    fn last_index_of(&self, item: impl Js) -> f64 {
+        let place = match self.view() {
+            View::Array(items) => items.iter().rposition(|own| own.is(&item)),
+            View::Text(text) => text
+                .rfind(&item.to_text())
+                .map(|at| text[..at].encode_utf16().count()),
+            _ => None,
+        };
+        place.map_or(-1.0, |place| place as f64)
+    }
+
+    fn indexes(&self) -> Value {
+        let length = self.list().map_or(0, Vec::len);
+        (0..length).map(Value::from).collect()
+    }
+
+    fn numbered(&self) -> Value {
+        let items = self.list().into_iter().flatten().enumerate();
+        items.map(|(index, item)| json!([index, item])).collect()
+    }
+
+    fn repeated(&self, times: impl Js) -> Option<String> {
+        let times = whole(times.to_number()).max(0.0) as usize;
+        self.as_text().map(|text| text.repeat(times))
+    }
+
+    fn filled(&self, value: impl Js) -> Option<Value> {
+        let value = value.to_json().unwrap_or_default();
+        self.list().map(|items| vec![value; items.len()].into())
+    }
+
     fn pad_start(&self, length: impl Js, by: impl Js) -> Option<String> {
         let text = self.as_text()?;
         Some(padding(&text, &length, &by) + &text)
@@ -414,7 +452,7 @@ fn whole(number: f64) -> f64 {
     }
 }
 
-fn from_end(place: &impl Js, default: usize, length: usize) -> usize {
+pub(crate) fn from_end(place: &impl Js, default: usize, length: usize) -> usize {
     if place.is_undefined() {
         return default;
     }

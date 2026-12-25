@@ -17,6 +17,7 @@ pub enum Output {
     DefaultResult,
     FieldValue,
     Headers,
+    Next,
     Number,
     OptionalString,
     OptionalWhere,
@@ -59,6 +60,7 @@ impl Output {
             Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
+            Self::Next => "()",
             Self::Number => "f64",
             Self::OptionalString => "Option<String>",
             Self::OptionalWhere => "Option<Where>",
@@ -75,7 +77,13 @@ impl Output {
 impl<'a> Translator<'_, 'a> {
     pub fn leaf(&self, code: impl Into<String>) -> String {
         match self.mode.throws {
-            true => format!("Ok({})", code.into()),
+            true => {
+                let code = code.into();
+                match code.strip_suffix('?').filter(|own| is_single(own)) {
+                    Some(own) => own.into(),
+                    None => format!("Ok({code})"),
+                }
+            }
             false => code.into(),
         }
     }
@@ -88,6 +96,12 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn nothing(&self, output: Output) -> Result<String> {
+        if output == Output::Next {
+            return Ok(match &self.jumps.collects {
+                Some(list) => format!("{list}.push(Value::Null);"),
+                None => "()".into(),
+            });
+        }
         if output == Output::FieldValue && self.mode.fills_output {
             return Ok(self.leaf("output"));
         }
@@ -106,7 +120,7 @@ impl<'a> Translator<'_, 'a> {
             Output::Headers => "headers",
             Output::Number => "f64::NAN",
             Output::Task => "Document::new()",
-            Output::Unit => "()",
+            Output::Next | Output::Unit => "()",
             Output::Validity => "Validity::Valid",
             Output::Value => "Value::Null",
             Output::Response | Output::String => return stop("may return nothing"),
@@ -302,6 +316,9 @@ impl<'a> Translator<'_, 'a> {
             (Output::Value, _) => format!("{}.unwrap_or_default()", self.json_option(term, true)?),
             (Output::Document, Kind::Document) => format!("Some({code})"),
             (Output::Document, Kind::Object) => format!("Some({code}.to_object())"),
+            (Output::Document, Kind::Item | Kind::Json | Kind::Optional | Kind::Owned) => {
+                format!("{code}.object()")
+            }
             (Output::Task, _) => format!("{}.prop(\"output\").to_object()", self.reference(term)?),
             (Output::OptionalString, Kind::Text) => format!("Some({})", self.string(term)?),
             (
@@ -386,6 +403,19 @@ impl<'a> Translator<'_, 'a> {
         };
         Ok(filters.fold(first, |all, filter| format!("{all}.and({filter})")))
     }
+}
+
+fn is_single(code: &str) -> bool {
+    let mut depth = 0;
+    !code.starts_with(['!', '-', '&'])
+        && code.chars().all(|letter| {
+            depth += match letter {
+                '(' | '{' | '[' => 1,
+                ')' | '}' | ']' => -1,
+                _ => 0,
+            };
+            depth > 0 || !letter.is_whitespace()
+        })
 }
 
 pub fn constant_json(value: &Value) -> String {

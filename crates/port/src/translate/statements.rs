@@ -1,16 +1,17 @@
 use oxc::{
     ast::ast::{
         Argument, ArrayExpression, BindingPattern, CallExpression, Expression, NewExpression,
-        Statement, UnaryOperator, VariableDeclarationKind,
+        Statement, UnaryOperator, VariableDeclaration, VariableDeclarationKind,
     },
+    span::GetSpan,
     syntax::operator::UpdateOperator,
 };
 use serde_json::Value;
 
 use super::{
-    Body, Kind, Output, Part, Result, Stop, Term, Translator,
-    changes::is_field_data,
-    ends, inside, part, stop,
+    Body, Kind, Local, Output, Part, Result, Stop, Term, Translator, ends, inside,
+    loops::CONTINUE_EACH,
+    mentions, part, source_of, stop,
     values::{Property, bare, boolean},
 };
 use crate::rust::{quote, snake};
@@ -31,6 +32,7 @@ impl<'a> Translator<'_, 'a> {
         tail: Option<Output>,
     ) -> Result<String> {
         let mut lines = Vec::new();
+        self.declare_functions(statements);
         for (at, statement) in statements.iter().enumerate() {
             let is_last = at + 1 == statements.len();
             let tail = tail.filter(|_| is_last);
@@ -39,6 +41,17 @@ impl<'a> Translator<'_, 'a> {
                     let Some(output) = output else {
                         return stop("returns early");
                     };
+                    if output == Output::Next {
+                        let code = self.collected(statement.argument.as_ref())?;
+                        lines.extend(Some(code).filter(|code| !code.is_empty()));
+                        if tail.is_none() {
+                            lines.push(match self.jumps.can_continue {
+                                true => CONTINUE_EACH.into(),
+                                false => "continue;".into(),
+                            });
+                        }
+                        return Ok(lines.join("\n"));
+                    }
                     let code = match &statement.argument {
                         Some(argument) => self.output(argument, output)?,
                         None => self.nothing(output)?,
@@ -56,8 +69,8 @@ impl<'a> Translator<'_, 'a> {
                     }
                     let error = self.error(&statement.argument)?;
                     lines.push(match tail {
+                        None | Some(Output::Next) => format!("return Err({error});"),
                         Some(_) => format!("Err({error})"),
-                        None => format!("return Err({error});"),
                     });
                     return Ok(lines.join("\n"));
                 }
@@ -102,12 +115,18 @@ impl<'a> Translator<'_, 'a> {
                     }
                 }
                 Statement::VariableDeclaration(declaration) => {
-                    if declaration.kind == VariableDeclarationKind::Var {
+                    if !self.is_like_let(declaration) {
                         return stop("uses `var`");
                     }
                     for declarator in &declaration.declarations {
                         if let BindingPattern::BindingIdentifier(identifier) = &declarator.id {
                             let symbol = identifier.symbol_id();
+                            if matches!(
+                                self.locals.get(&symbol),
+                                Some(Local::Function(_) | Local::OwnFunction(_))
+                            ) {
+                                continue;
+                            }
                             let scoping = self.project.files[self.file].semantic.scoping();
                             if scoping.symbol_is_mutated(symbol) || self.is_changed(symbol) {
                                 self.declare_variable(
@@ -145,36 +164,54 @@ impl<'a> Translator<'_, 'a> {
                         };
                         let term = self.declare(&declarator.id, term, &mut lines);
                         self.bind_here(&declarator.id, term, &mut lines);
+                        if let (BindingPattern::ObjectPattern(_), Some(value)) =
+                            (&declarator.id, &declarator.init)
+                        {
+                            self.follow_parts(&declarator.id, value, &[]);
+                        }
                     }
                 }
                 Statement::ExpressionStatement(statement) => {
                     let line = self.effect(&statement.expression)?;
                     lines.extend(line.filter(|line| !line.is_empty()));
                 }
-                Statement::EmptyStatement(_) => {}
-                Statement::ContinueStatement(_) | Statement::BreakStatement(_)
-                    if !self.is_in_loop =>
-                {
-                    return stop("leaves a loop from an unusual place");
-                }
-                Statement::ContinueStatement(statement) if statement.label.is_none() => {
-                    lines.push("continue;".into());
+                Statement::EmptyStatement(_) | Statement::FunctionDeclaration(_) => {}
+                Statement::ContinueStatement(statement) => {
+                    lines.push(self.jump("continue", statement.label.as_ref())?);
                     return Ok(lines.join("\n"));
                 }
-                Statement::BreakStatement(statement) if statement.label.is_none() => {
-                    lines.push("break;".into());
+                Statement::BreakStatement(statement) => {
+                    lines.push(self.jump("break", statement.label.as_ref())?);
                     return Ok(lines.join("\n"));
+                }
+                Statement::LabeledStatement(statement) => {
+                    lines.push(self.labelled(statement, output)?);
+                }
+                Statement::ForInStatement(statement) => lines.push(self.for_in(statement, output)?),
+                Statement::DoWhileStatement(statement) => {
+                    let body = self.looped(branch(&statement.body), output)?;
+                    if body.contains("continue") {
+                        return stop("continues a `do` loop");
+                    }
+                    let test = self.condition(&statement.test)?.negate().into_code();
+                    lines.push(format!("loop {{\n{body}\nif {test} {{\nbreak;\n}}\n}}"));
                 }
                 Statement::ForOfStatement(statement) => lines.push(self.for_of(statement, output)?),
                 Statement::ForStatement(statement) => {
-                    lines.push(self.for_count(statement, output)?);
+                    lines.push(self.for_any(statement, output)?);
                 }
                 Statement::WhileStatement(statement) => {
-                    let test = self.condition(&statement.test)?.into_code();
-                    let is_in_loop = std::mem::replace(&mut self.is_in_loop, true);
-                    let body = self.statements(branch(&statement.body), output, None);
-                    self.is_in_loop = is_in_loop;
-                    lines.push(format!("while {test} {{\n{}\n}}", body?));
+                    let test = self.condition(&statement.test)?;
+                    let body = self.looped(branch(&statement.body), output)?;
+                    if test.as_constant() == Some(true) {
+                        let is_endless = !body.contains("break");
+                        lines.push(format!("loop {{\n{body}\n}}"));
+                        if is_endless {
+                            return Ok(lines.join("\n"));
+                        }
+                        continue;
+                    }
+                    lines.push(format!("while {} {{\n{body}\n}}", test.into_code()));
                 }
                 Statement::SwitchStatement(statement) => {
                     let (code, is_done) = self.switch(statement, output, tail)?;
@@ -204,6 +241,67 @@ impl<'a> Translator<'_, 'a> {
         Ok(lines.join("\n"))
     }
 
+    pub fn is_like_let(&self, declaration: &VariableDeclaration<'a>) -> bool {
+        if declaration.kind != VariableDeclarationKind::Var {
+            return true;
+        }
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let block = nodes.parent_kind(declaration.node_id()).span();
+        let mut names = declaration
+            .declarations
+            .iter()
+            .flat_map(|own| own.id.get_binding_identifiers());
+        names.all(|name| {
+            let symbol = name.symbol_id();
+            semantic.scoping().symbol_redeclarations(symbol).is_empty()
+                && semantic.symbol_references(symbol).all(|reference| {
+                    let at = semantic.reference_span(reference).start;
+                    (declaration.span.start..block.end).contains(&at)
+                })
+        })
+    }
+
+    fn declare_functions(&mut self, statements: &'a [Statement<'a>]) {
+        let semantic = &self.project.files[self.file].semantic;
+        let mut functions = Vec::new();
+        for statement in statements {
+            match statement {
+                Statement::FunctionDeclaration(function) => {
+                    let id = function.id.as_ref();
+                    functions.extend(id.map(|id| (id.symbol_id(), function.node_id())));
+                }
+                Statement::VariableDeclaration(declaration) => {
+                    for declarator in &declaration.declarations {
+                        let node = match declarator
+                            .init
+                            .as_ref()
+                            .map(Expression::get_inner_expression)
+                        {
+                            Some(Expression::ArrowFunctionExpression(arrow)) => arrow.node_id(),
+                            Some(Expression::FunctionExpression(function)) => function.node_id(),
+                            _ => continue,
+                        };
+                        let id = declarator.id.get_binding_identifier();
+                        functions.extend(id.map(|id| (id.symbol_id(), node)));
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (symbol, node) in functions {
+            if !semantic.scoping().symbol_is_mutated(symbol)
+                && let Some(source) = source_of(semantic.nodes().kind(node))
+            {
+                let local = match self.calls_itself(self.file, &source) {
+                    true => Local::OwnFunction(source),
+                    false => Local::Function(source),
+                };
+                self.locals.insert(symbol, local);
+            }
+        }
+    }
+
     pub fn bind_here(
         &mut self,
         pattern: &BindingPattern<'a>,
@@ -221,31 +319,39 @@ impl<'a> Translator<'_, 'a> {
         term: Result<Term>,
         lines: &mut Vec<String>,
     ) -> Result<Term> {
-        let term = term?;
+        let name = match pattern {
+            BindingPattern::BindingIdentifier(identifier) => identifier.name.as_str(),
+            _ => "source",
+        };
+        term.map(|term| self.declare_as(name, term, lines))
+    }
+
+    pub fn declare_as(&mut self, name: &str, term: Term, lines: &mut Vec<String>) -> Term {
+        let changes = self.reassigned.iter().any(|own| mentions(&term.code, own))
+            || self.mode.copied.contains(&snake(name));
         let is_free = term.is_place
+            && !changes
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
             || matches!(
                 term.kind,
                 Kind::Constant | Kind::Undefined | Kind::Data | Kind::Pattern | Kind::Translate
             );
         if is_free {
-            return Ok(term);
+            return term;
         }
-        let name = match pattern {
-            BindingPattern::BindingIdentifier(identifier) => self.name(identifier.name.as_str()),
-            _ => self.name("source"),
-        };
-        let is_borrowed = matches!(term.kind, Kind::Json) && !term.is_place;
+        let name = self.name(name);
+        let is_borrowed = matches!(term.kind, Kind::Json) && (changes || !term.is_place);
         let (code, kind) = match is_borrowed {
             true => (format!("{}.cloned()", term.code), Kind::Owned),
+            false if changes && term.is_place => (format!("{}.clone()", term.code), term.kind),
             false => (term.code.clone(), term.kind),
         };
         lines.push(format!("let {name} = {};", bare(&code)));
-        Ok(match kind {
+        match kind {
             Kind::Bool => boolean(name),
             Kind::Json => Term::new(name, kind),
             _ => Term::place(name, kind),
-        })
+        }
     }
 
     pub fn effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
@@ -259,27 +365,25 @@ impl<'a> Translator<'_, 'a> {
                 self.step(&update.argument, by).map(Some)
             }
             Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::Delete => {
-                let Some(Part::Static(member)) = part(&unary.argument) else {
-                    return stop(format!("uses {}", self.snippet(expression)));
-                };
-                let object = self.value(&member.object)?;
-                let method = match object.kind {
-                    Kind::Context => "remove",
-                    Kind::Object | Kind::Optional if is_field_data(&object) => {
+                let target = match part(&unary.argument) {
+                    Some(Part::Static(member)) => {
                         let key = quote(member.property.name.as_str());
-                        return self.fill(&object, &[key], None).map(Some);
+                        self.target(&member.object, vec![key])?
                     }
-                    Kind::Document if object.is_place => {
-                        self.change(&object.code)?;
-                        "shift_remove"
+                    Some(Part::Computed(member)) => {
+                        let key = self.key(&member.expression)?;
+                        self.target(&member.object, vec![key])?
                     }
                     _ => return stop(format!("uses {}", self.snippet(expression))),
                 };
-                Ok(Some(format!(
-                    "{}.{method}({});",
-                    object.code,
-                    quote(member.property.name.as_str())
-                )))
+                self.unset(target).map(Some)
+            }
+            Expression::SequenceExpression(sequence) => {
+                let mut lines = Vec::new();
+                for expression in &sequence.expressions {
+                    lines.extend(self.effect(expression)?);
+                }
+                Ok(Some(lines.join("\n")))
             }
             Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::Void => {
                 self.effect(&unary.argument)
@@ -351,27 +455,21 @@ impl<'a> Translator<'_, 'a> {
         if let Some(Part::Call(call)) = part(list)
             && let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "map"
+            && let Some(first) = Self::first_argument(call)
+            && self.is_own_function(first)
+        {
+            let list = self.value(&callee.object)?;
+            return self.each_called(&list, first);
+        }
+        if let Some(Part::Call(call)) = part(list)
+            && let Some(Part::Static(callee)) = part(&call.callee)
+            && callee.property.name == "map"
             && let Some(source) =
                 Self::first_argument(call).and_then(|first| self.function_at(first))
         {
             let list = self.value(&callee.object)?;
             return self.each(&list, &source.patterns(), |own, _| {
-                own.is_in_loop = false;
-                match source.body {
-                    Body::Value(value) => Ok(own.awaited_effect(value)?.unwrap_or_default()),
-                    Body::Statements(statements) => match statements.split_last() {
-                        Some((Statement::ReturnStatement(last), first)) => {
-                            let mut code = own.statements(first, None, None)?;
-                            if let Some(last) = &last.argument
-                                && let Some(last) = own.awaited_effect(last)?
-                            {
-                                code.push_str(&format!("\n{last}"));
-                            }
-                            Ok(code)
-                        }
-                        _ => own.statements(statements, None, None),
-                    },
-                }
+                own.visit(source.body, None)
             });
         }
         stop(format!("waits for {}", self.snippet(list)))
@@ -388,6 +486,9 @@ impl<'a> Translator<'_, 'a> {
         {
             return Ok(None);
         }
+        if let Some(term) = self.call_own(call)? {
+            return Ok(Some(format!("{};", term.code)));
+        }
         let Ok((mut inner, source)) = self.helper(call) else {
             return Ok(None);
         };
@@ -395,13 +496,18 @@ impl<'a> Translator<'_, 'a> {
             return stop(format!("does not wait for {}", self.snippet(&call.callee)));
         }
         let code = match source.body {
-            Body::Statements(statements) => inner.statements(statements, None, None),
-            Body::Value(value) => inner.awaited_effect(value).map(Option::unwrap_or_default),
+            Body::Value(value) if is_awaited => {
+                inner.awaited_effect(value).map(Option::unwrap_or_default)
+            }
+            body => inner.quiet_steps(body),
         };
+        if matches!(&code, Err(Stop::Reason(reason)) if reason == "returns early") {
+            let term = self.own_steps(call, source.gives())?;
+            return Ok(Some(format!("{};", term.code)));
+        }
         let code = code.map_err(|stop| inner.inside_of(call, stop))?;
         let code = inner.with_first(code);
-        self.changes |= inner.changes;
-        self.changed.extend(inner.changed);
+        self.absorb(inner);
         Ok(Some(format!("{{\n{code}\n}}")))
     }
 
@@ -432,10 +538,17 @@ impl<'a> Translator<'_, 'a> {
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "push"
-            && let [item] = call.arguments.as_slice()
-            && let Some(item) = item.as_expression()
         {
-            return self.append(&callee.object, item).map(Some);
+            let mut lines = Vec::new();
+            for item in &call.arguments {
+                lines.push(match item {
+                    Argument::SpreadElement(items) => {
+                        self.append(&callee.object, &items.argument, true)?
+                    }
+                    item => self.append(&callee.object, item.to_expression(), false)?,
+                });
+            }
+            return Ok(Some(lines.join("\n")));
         }
         if self.snippet(&call.callee) == "`Object.assign`" && self.is_global_member(&call.callee) {
             return self.assign_all(call).map(Some);
@@ -446,7 +559,7 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.date_change(call)? {
             return Ok(Some(code));
         }
-        if let Some(code) = self.rearranged(call)? {
+        if let Some(code) = self.rearrangement(call)? {
             return Ok(Some(code));
         }
         if let Some(code) = self.own_effect(call, false)? {

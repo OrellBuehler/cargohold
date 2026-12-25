@@ -21,7 +21,7 @@ mod transaction;
 mod uri;
 mod view;
 
-pub use assign::{Append, Assign, AssignShared};
+pub use assign::{Append, Assign, AssignShared, Take};
 pub use crypto::{hmac_sha256_hex, random_hex, sha256_hex};
 pub use date::*;
 pub use email::addresses;
@@ -32,9 +32,12 @@ pub use header::{
     set_response_header,
 };
 pub use next::{revalidate_path, revalidate_tag};
-pub use number::{largest, parse_float, parse_int, random, random_uuid, smallest, to_fixed};
+pub use number::{
+    largest, numbers, parse_float, parse_int, random, random_uuid, smallest, to_fixed, to_int32,
+};
 pub use object::{
-    add, entries, join_lists, keys, objects_mut, parse_json, stringify, sum_of, values, without,
+    add, empty_list, entries, join_lists, keys, objects_mut, parse_json, sort_documents, stringify,
+    sum_of, values, without,
 };
 pub use or_null::OrNull;
 pub use pattern::{Found, Pattern, Search};
