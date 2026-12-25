@@ -2,7 +2,7 @@ mod common;
 
 use cargohold::{
     Auth, Create, DocumentExt, Error, ForgotPassword, LocalApi, Login, LoginHookArgs, Operation,
-    Result, Value, document, json,
+    RefreshTokens, Result, Value, document, json,
 };
 use cargohold_auth::hash_password;
 use http::StatusCode;
@@ -33,6 +33,27 @@ fn the_first_user_registers_and_is_logged_in() {
         assert_eq!(init.body, json!({ "initialized": true }));
         let answer = client.post("/api/users/first-register", data).await;
         assert_eq!(answer.status, StatusCode::FORBIDDEN);
+    });
+}
+
+#[test]
+fn a_hidden_token_of_the_first_user_is_only_in_the_cookie() {
+    let auth = Auth {
+        refresh_tokens: RefreshTokens::default().into(),
+        remove_token_from_responses: true,
+        ..Auth::default()
+    };
+    run(users(auth), async |client| {
+        let data = json!({ "email": "dev@example.com", "password": PASSWORD });
+        let answer = client.post("/api/users/first-register", data).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(answer.body["user"]["email"], "dev@example.com");
+        assert!(answer.body.get("exp").is_some());
+        assert_eq!(answer.body.get("token"), None);
+        assert_eq!(answer.body.get("refreshToken"), None);
+        let (cookie, _) = answer.cookie.split_once(';').unwrap();
+        let token = cookie.strip_prefix("payload-token=").unwrap();
+        assert!(client.with_token(&token.into()).sees_users().await);
     });
 }
 

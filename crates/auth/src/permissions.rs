@@ -95,11 +95,14 @@ impl<'a> FieldWalk<'a> {
             return Ok(parent);
         }
         let access = &field.access;
-        let validate = access.validate.as_ref().or(access.update.as_ref());
-        let rules = [&access.create, &access.read, &access.update].map(Option::as_ref);
-        let [create, read, update] = rules;
+        let rules = [
+            &access.create,
+            &access.read,
+            &access.update,
+            &access.validate,
+        ];
         let mut grants = parent;
-        for (grant, rule) in grants.iter_mut().zip([create, read, update, validate]) {
+        for (grant, rule) in grants.iter_mut().zip(rules) {
             if let (Some(grant), Some(rule)) = (grant, rule) {
                 *grant = self.call(rule).await?;
             }
