@@ -238,7 +238,12 @@ fn a_refused_bulk_delete_is_rolled_back() {
         );
         assert_eq!(
             *log.lock().unwrap(),
-            ["begin", "delete from posts", "rollback"]
+            [
+                "begin",
+                "delete from payload-locked-documents",
+                "delete from posts",
+                "rollback"
+            ]
         );
         assert_eq!(titles(&cms).await, ["a", "b"]);
     });
