@@ -5,7 +5,7 @@ use cargohold_sql::{
 };
 
 use crate::config::{config, options};
-use cargohold_migrate::snapshot::Snapshot;
+use cargohold_migrate::Snapshot;
 
 pub fn compare(dump: &Value) -> Result<Vec<String>> {
     let options = options(&dump["adapter"])?;

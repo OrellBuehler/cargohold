@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cargohold_contracts::db::{DbContext, PushSchema};
+use cargohold_contracts::db::{DbContext, Migrate, PushSchema};
 
 pub use cargohold_app::{default_timezones, sanitize};
 pub use cargohold_contracts::*;
@@ -9,6 +9,9 @@ pub use cargohold_files::file_at;
 pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_js as js;
 pub use cargohold_local_api::{AuthResult, LocalApi};
+pub use cargohold_migrate::{
+    migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
+};
 pub use cargohold_translations as languages;
 
 #[derive(Clone, Debug)]
@@ -33,10 +36,14 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
     let config = Arc::new(config);
     let db = db.connect(config.clone()).await?;
     let runs_hooks = !matches!(mode, Start::Command);
+    let runs_migrations = matches!(mode, Start::Production) && db.migrations().run_on_start;
     if let Start::Development(push) = mode
         && (push.drop_database || db.migrations().push_in_development)
+        && db.push_schema(&DbContext::default(), push).await?.cancelled
     {
-        db.push_schema(&DbContext::default(), push).await?;
+        return Err(Error::internal(
+            "The tables of the database were not changed, so the app did not start.",
+        ));
     }
     let kv = match &config.kv {
         Some(kv) => kv.connect(db.clone()).await?,
@@ -58,6 +65,12 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             ..Operations::default()
         },
     });
+    if runs_migrations && migrate(&cms, Migrate::default()).await?.cancelled {
+        return Err(Error::internal(
+            "The database was changed in development mode, so its migrations did not run and the \
+             app did not start.",
+        ));
+    }
     if !runs_hooks {
         return Ok(cms);
     }

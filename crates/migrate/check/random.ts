@@ -16,7 +16,7 @@ export const createRandom = (seed: number) => {
   }
 }
 
-type Random = ReturnType<typeof createRandom>
+export type Random = ReturnType<typeof createRandom>
 
 const tableNames = ['users', 'posts', 'posts_locales', 'posts_rels', '_posts_v', 'media', 'pages']
 const columnNames = ['title', 'text', 'order', '_parent_id', 'count', 'status', 'created_at', 'meta']

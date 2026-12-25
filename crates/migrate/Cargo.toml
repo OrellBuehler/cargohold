@@ -18,3 +18,9 @@ getrandom.workspace = true
 indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+tokio-postgres.workspace = true
