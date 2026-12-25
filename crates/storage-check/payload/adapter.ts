@@ -1,0 +1,183 @@
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+
+import * as payloadPostgres from '@payloadcms/db-postgres'
+import { spawn } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
+import { createInterface } from 'node:readline'
+import { ValidationError } from 'payload'
+
+import { errorFromWire } from '../__cargohold/errors.js'
+import { describeAdapter, describeConfig } from './describe.js'
+
+export * from '@payloadcms/db-postgres'
+
+const methods = [
+  'count',
+  'countGlobalVersions',
+  'countVersions',
+  'create',
+  'createGlobal',
+  'createGlobalVersion',
+  'createVersion',
+  'deleteMany',
+  'deleteOne',
+  'deleteVersions',
+  'find',
+  'findDistinct',
+  'findDocumentLocks',
+  'findGlobal',
+  'findGlobalVersions',
+  'findOne',
+  'findVersions',
+  'queryDrafts',
+  'updateGlobal',
+  'updateGlobalVersion',
+  'updateJobs',
+  'updateMany',
+  'updateOne',
+  'updateVersion',
+  'upsert',
+]
+
+const stopped = { error: { name: 'Error', message: 'The storage process stopped' } }
+
+const withoutUndefined = (value: any): any => {
+  if (value === undefined) {
+    return null
+  }
+  if (Array.isArray(value)) {
+    return value.map(withoutUndefined)
+  }
+  return value && Object.getPrototypeOf(value) === Object.prototype
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutUndefined(item)]))
+    : value
+}
+
+class Storage {
+  private readonly child: ChildProcessWithoutNullStreams
+  private readonly waiting = new Map<number, (answer: any) => void>()
+  private hasStopped = false
+  private next = 0
+
+  constructor(url: string, adapter: any) {
+    this.child = spawn(process.env.STORAGE_CHECK_PROGRAM!, ['serve'], {
+      env: { ...process.env, DATABASE_URL: url },
+    })
+    createInterface({ input: this.child.stdout }).on('line', (line) => {
+      const { id, ...answer } = JSON.parse(line)
+      this.waiting.get(id)?.(answer)
+      this.waiting.delete(id)
+    })
+    this.child.stderr.on('data', (data) => process.stderr.write(data))
+    this.child.on('exit', () => {
+      this.hasStopped = true
+      for (const answer of this.waiting.values()) {
+        answer(stopped)
+      }
+    })
+    this.child.stdin.on('error', () => {})
+    this.write({
+      adapter: describeAdapter(adapter),
+      config: describeConfig(adapter.payload.config),
+    })
+  }
+
+  private write(line: unknown) {
+    this.child.stdin.write(JSON.stringify(line) + '\n')
+  }
+
+  async call(method: string, { req, ...args }: any = {}) {
+    const transaction = await (args.transaction ?? req?.transactionID)
+    const id = this.next++
+    for (const [key, value] of Object.entries(args)) {
+      if (value === null) {
+        delete args[key]
+      }
+    }
+    if (args.where) {
+      args.where = withoutUndefined(args.where)
+    }
+    if (args.joins) {
+      args.joins = Object.fromEntries(
+        Object.entries<any>(args.joins).map(([path, join]) => [
+          path,
+          join?.where ? { ...join, where: withoutUndefined(join.where) } : join,
+        ]),
+      )
+    }
+    const answer = await new Promise<any>((resolve) => {
+      if (this.hasStopped) {
+        return resolve(stopped)
+      }
+      this.waiting.set(id, resolve)
+      this.write({ id, args, method, transaction })
+    })
+    if (process.env.STORAGE_CHECK_LOG) {
+      appendFileSync(
+        process.env.STORAGE_CHECK_LOG,
+        JSON.stringify({ args, method, transaction, ...answer }) + '\n',
+      )
+    }
+    if (!answer.error) {
+      return answer.result
+    }
+    const error = errorFromWire(answer.error)
+    if (error instanceof ValidationError) {
+      const { collection, errors, global, id } = answer.error.data
+      throw new ValidationError(
+        {
+          id,
+          collection,
+          errors: errors.map((one: any) => ({
+            ...one,
+            message: req?.t ? req.t('error:valueMustBeUnique') : one.message,
+          })),
+          global,
+        } as any,
+        req?.t,
+      )
+    }
+    throw error
+  }
+
+  stop() {
+    this.child.stdin.end()
+  }
+}
+
+export const postgresAdapter = (args: any) => {
+  const outer: any = payloadPostgres.postgresAdapter(args)
+  return {
+    ...outer,
+    init({ payload }: any) {
+      const adapter = outer.init({ payload })
+      const { connect, destroy } = adapter
+      let storage: Storage | undefined
+      const stored = () => storage!
+
+      adapter.connect = async function (...parameters: any[]) {
+        await connect.apply(this, parameters)
+        storage?.stop()
+        storage = new Storage(args.pool.connectionString, adapter)
+      }
+      adapter.destroy = async function (...parameters: any[]) {
+        storage?.stop()
+        await destroy?.apply(this, parameters)
+      }
+      for (const method of methods) {
+        adapter[method] = async (parameters: any) => {
+          const result = await stored().call(method, parameters)
+          return method === 'deleteVersions' ? [] : result
+        }
+      }
+      if (args.transactionOptions !== false) {
+        adapter.beginTransaction = async () => stored().call('beginTransaction')
+        adapter.commitTransaction = async (transaction: any) =>
+          stored().call('commitTransaction', { transaction })
+        adapter.rollbackTransaction = async (transaction: any) =>
+          stored().call('rollbackTransaction', { transaction })
+      }
+      return adapter
+    },
+  }
+}

@@ -1,7 +1,24 @@
+mod compare;
+mod joins;
+mod layout;
 mod name;
-mod table;
-mod value;
+mod ops;
+mod query;
+mod read;
+mod schema;
+mod sql;
+mod store;
+mod upsert;
+mod versions;
+mod write;
 
-pub use name::{Names, snake_case};
-pub use table::{Column, ColumnDefault, ColumnType, Index, Reference, Relations, Schema, Table};
-pub use value::{RelationRow, Values};
+pub use name::snake_case;
+pub use schema::{
+    Column, ColumnDefault, ColumnKind, Dialect, ForeignKey, IdColumn, Index, OnDelete, Options,
+    Reference, Schema, Table,
+};
+pub use sql::{Sql, value_text};
+pub use store::{Connection, Context, Failure, Rows, Store, Unique};
+pub use versions::{
+    collection_drafts, collection_version_fields, global_drafts, global_version_fields,
+};
