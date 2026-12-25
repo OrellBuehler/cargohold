@@ -50,13 +50,36 @@ fn noop_handler(_: TaskArgs) -> Result<TaskOutput> {
 
 Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others.
 
+## Database and migrations
+
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options that Cargohold knows. Other databases stay in the report.
+
+The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
+
+```rust
+pub async fn up(req: Req) -> Result<()> {
+    req.execute_script(
+        r#"
+CREATE TABLE "posts" (…);
+"#,
+    )
+    .await
+}
+```
+
+Every other step of a migration stands there as a comment, and the migration fails at that place until you write it. A migration that exists already is never written again. To get a new version, delete its file.
+
+## Packages
+
+The report ends with the packages that the app's server code uses and what to do about each: what Cargohold has itself, what belongs to the browser, and what needs a crate or code of your own.
+
 ## Check the functions
 
 [`@cargohold/recorder`](../../packages/recorder/README.md) saves what the functions of the original app get and answer, [`cargohold-replay`](../replay/README.md) calls the ports with the same arguments and compares. This finds mistakes in functions that were written by hand, too.
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt` to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt` and three of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
 To check their functions, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
@@ -73,5 +96,6 @@ cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
 | `graph`, `reader/read.mjs` | Run the configs once in Node and read the finished objects with their marks |
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
 | `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs |
+| `migrations`, `packages` | Convert migrations, list the packages of an app |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |
