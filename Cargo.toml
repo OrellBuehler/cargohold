@@ -16,9 +16,14 @@ async-trait = "0.1"
 bytes = { version = "1", features = ["serde"] }
 futures-core = "0.3"
 http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["server-graceful", "tokio"] }
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
+tokio-postgres = "0.7"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

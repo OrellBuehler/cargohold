@@ -1,16 +1,59 @@
 async-trait only reads the keyword in signatures, runs at build time
+atomic-waker one waker in a cell behind an atomic state, used by hyper-util
+base64 vector instructions for encoding and decoding, used for the Postgres password exchange
+bitflags two marker traits behind an unused feature
+block-buffer hash input buffer with a tracked fill position, used by the RustCrypto hashes
+byteorder views of number slices as bytes, reads and writes the Postgres protocol
 bytes shared byte buffers with their own reference counting, maintained by the Tokio project
+chacha20 vector instructions of the random number generator
+cmov compares secrets without branches, used by the RustCrypto hashes
+const-oid one conversion of a checked byte slice, names of the RustCrypto hashes
+cpufeatures asks the processor for its features
 foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
+futures-channel queue with raw list nodes between tasks, maintained by the Rust async team
 futures-core pin projection for streams and an internal waker cell
+futures-sink pin projection for two standard collections
+futures-task wakers built from reference counted pointers
+futures-util list of running futures with raw nodes, maintained by the Rust async team
+getrandom asks the operating system for random bytes
 hashbrown the hash table of Rust's standard library
 http header map pointers and text checked before conversion, the common HTTP types of the ecosystem
+http-body pin projection for bodies
+http-body-util pin projection for one of two bodies
+httparse vector instructions and a raw cursor for reading HTTP headers, fuzzed, used by hyper
+hybrid-array arrays filled item by item, used by the RustCrypto hashes
+hyper partly filled read buffers and header slots, the HTTP server used by most Rust web frameworks
+hyper-util passes partly filled read buffers between hyper and Tokio, its proxy code for macOS is not compiled
 indexmap converts slices with the same memory layout, keeps document keys in order
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
+libc declarations of the operating system calls that the standard library uses too
+lock_api guards of the parking_lot locks
+log a static logger that is set once
+md-5 assembly for LoongArch, not compiled on our platforms
 memchr vector instructions for byte search, used by serde_json
+mio waits for sockets through the operating system, used by Tokio
+objc2-core-foundation macOS only, needed by whoami, never called
+objc2-system-configuration macOS only, needed by whoami, never called
+parking_lot small locks, used by tokio-postgres
+parking_lot_core queue of waiting threads for parking_lot
+percent-encoding converts checked ASCII to text
+pin-project-lite macro for pin projection, checked by the compiler where it is used
 proc-macro2 one move out of a value in the token parser, runs at build time
+rand a generator for each thread and number conversion, used for the Postgres password exchange
+scopeguard moves a value out of its guard once
 serde converts buffers it filled with ASCII to text
 serde_core converts buffers it filled with ASCII to text
 serde_json converts checked bytes to text, the JSON values of documents
+sha2 processor instructions for SHA-2, used for the Postgres password exchange
+siphasher reads whole numbers from checked slices, the hash of the Postgres type table
+slab access to two different entries at once, used by futures-util
+smallvec short lists without an allocation, used by hyper and parking_lot
+socket2 socket options through the operating system, used by Tokio
 syn a pointer cursor over parsed tokens, runs at build time
+tokio the async runtime, raw task and list pointers, tested with Miri and Loom
+tokio-util reads into partly filled buffers, used by tokio-postgres
+unicode-bidi one conversion between types of the same layout, prepares Postgres passwords
 unicode-ident one table lookup without a bounds check, runs at build time
+unicode-normalization characters from computed code points, prepares Postgres passwords
+whoami name of the current system user, never called because the adapter always sets one
 zmij writes floating point numbers into a fixed buffer, used by serde_json
