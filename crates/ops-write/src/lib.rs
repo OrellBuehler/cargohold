@@ -3,7 +3,6 @@ mod create;
 mod delete;
 mod locks;
 mod read;
-mod users;
 
 use std::sync::Arc;
 
