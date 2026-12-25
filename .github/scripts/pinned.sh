@@ -16,7 +16,7 @@ while IFS= read -r line; do
     echo "not pinned to a digest: $line"
     failed=1
   fi
-done < <(git grep -nE '^[[:space:]]*(-[[:space:]]+)?(image|container):[[:space:]]*[^[:space:]]' -- .github)
+done < <(git grep -nE '^[[:space:]]*(-[[:space:]]+)?(image|container):[[:space:]]*[^[:space:]]' -- .github compat/services.yml)
 
 for workflow in $(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml'); do
   if ! grep -qE '^permissions:' "$workflow"; then

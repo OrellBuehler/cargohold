@@ -1,0 +1,14 @@
+endpoints/int.spec.ts > Endpoints > API > should call custom endpoint
+endpoints/int.spec.ts > Endpoints > API > should have i18n on req
+endpoints/int.spec.ts > Endpoints > Authentication > should not authenticate requests to endpoints with disableAuth
+endpoints/int.spec.ts > Endpoints > Collections > should GET a static endpoint
+endpoints/int.spec.ts > Endpoints > Collections > should GET an endpoint with a parameter
+endpoints/int.spec.ts > Endpoints > Collections > should POST an endpoint with data
+endpoints/int.spec.ts > Endpoints > Collections > should disable built-in endpoints when false
+endpoints/int.spec.ts > Endpoints > Globals > should call custom endpoint
+endpoints/int.spec.ts > Endpoints > Globals > should disable built-in endpoints when false
+endpoints/int.spec.ts > Endpoints > Open Graph image > should ignore description characters beyond the length limit
+endpoints/int.spec.ts > Endpoints > Open Graph image > should render a description within the length limit intact
+endpoints/int.spec.ts > Endpoints > Root > should call custom OPTIONS endpoint with custom CORS headers
+endpoints/int.spec.ts > Endpoints > Root > should call custom root endpoint
+endpoints/tanstack.int.spec.ts > TanStack Start endpoints > should handle REST requests under a custom API route

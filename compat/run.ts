@@ -1,0 +1,419 @@
+import { $ } from 'bun'
+import { appendFile } from 'node:fs/promises'
+import os from 'node:os'
+import { parseArgs } from 'node:util'
+
+import {
+  compatDir,
+  fetchPayload,
+  installOverlay,
+  payloadDir,
+} from './src/checkout.ts'
+import { compareTranscripts } from './src/compare.ts'
+import {
+  matches,
+  readAreas,
+  readExclusions,
+  readPassLists,
+  readReference,
+  readUnreachable,
+  suiteOf,
+  writePassList,
+  writeReference,
+  writeSkipped,
+  writeUnreachable,
+} from './src/lists.ts'
+import {
+  findFiles,
+  type Results,
+  runSuites,
+  split,
+  type Target,
+  type TestResult,
+  writeTimings,
+} from './src/suites.ts'
+
+const usage = `bun compat/run.ts <command>
+
+  fetch                  download Payload at the pinned commit and install it
+  services               start the databases and storage emulators the tests need, with Docker
+  lock                   the same, and write payload.lock again after a change of payload.json
+  reference [suite...]   run Payload's suites against real Payload and compare with compat/reference
+  try [suite...]         run Payload's suites against Cargohold and show what fails
+  compare [suite...]     run suites on both and compare every answer, row and table
+  mixed [suite...]       run suites on one database, Payload and Cargohold taking turns
+  loopback [suite...]    run suites through the stand-in with real Payload behind it
+  pass                   run every test in compat/pass against Cargohold, all have to pass
+
+A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec.ts.
+
+  --area NAME            only the suites of this area, for try, compare, mixed and pass
+  --add                  try: add the tests that pass to the list of --area
+  --record               reference: write what passed to compat/reference
+                         loopback: write what failed to compat/unreachable
+  --part N/M             reference: only part N of M
+  --jobs N               run N suites at the same time
+  --retry N              repeat a failed test up to N times
+  --database NAME        postgres (default), sqlite or mongodb
+
+try and pass need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
+
+const { positionals, values: options } = parseArgs({
+  allowPositionals: true,
+  options: {
+    add: { default: false, type: 'boolean' },
+    area: { type: 'string' },
+    database: { default: 'postgres', type: 'string' },
+    jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
+    part: { default: '1/1', type: 'string' },
+    record: { default: false, type: 'boolean' },
+    retry: { type: 'string' },
+  },
+})
+
+const [command, ...suites] = positionals
+const { area, database } = options
+const jobs = Number(options.jobs)
+const summary: string[] = []
+
+const report = async (text: string) => {
+  console.log(text)
+  summary.push(text)
+}
+
+const finish = async (problems: string[]) => {
+  if (problems.length) {
+    await report(`\n${problems.length} problems:\n\n${problems.map((line) => `- ${line}`).join('\n')}`)
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, summary.join('\n') + '\n')
+  }
+  process.exit(problems.length ? 1 : 0)
+}
+
+const firstLine = (text = '') => text.split('\n')[0]!.slice(0, 300)
+
+const count = (tests: Iterable<TestResult>, state: TestResult['state']) =>
+  [...tests].filter((test) => test.state === state).length
+
+const table = async (results: Results) => {
+  const groups = Map.groupBy(results.tests.values(), (test) => suiteOf(test.id))
+  await report('| suite | passed | failed | skipped | todo |\n| --- | ---: | ---: | ---: | ---: |')
+  for (const suite of [...groups.keys()].sort()) {
+    const tests = groups.get(suite)!
+    await report(
+      `| ${suite} | ${count(tests, 'passed')} | ${count(tests, 'failed')} | ${count(tests, 'skipped')} | ${count(tests, 'todo')} |`,
+    )
+  }
+  const all = [...results.tests.values()]
+  await report(
+    `| **all** | ${count(all, 'passed')} | ${count(all, 'failed')} | ${count(all, 'skipped')} | ${count(all, 'todo')} |`,
+  )
+}
+
+const prepare = async () => {
+  await fetchPayload()
+  await installOverlay()
+}
+
+const selectFiles = async (chosen: string[]) => {
+  const files = await findFiles()
+  const known = new Set([...files, ...files.map(suiteOf)])
+  const unknown = chosen.filter((name) => !known.has(name))
+  if (unknown.length) {
+    throw new Error(`Payload has no integration tests in ${unknown.join(', ')}`)
+  }
+  return chosen.length
+    ? files.filter((file) => chosen.includes(suiteOf(file)) || chosen.includes(file))
+    : files
+}
+
+const reference = async () => {
+  await prepare()
+  const [part, parts] = options.part.split('/').map(Number) as [number, number]
+  const { ignored, owners } = await readAreas()
+  const found = await selectFiles(suites)
+  const all = found.filter((file) => !ignored.has(suiteOf(file)))
+  const exclusions = await readExclusions(database)
+  const patterns = exclusions.flatMap(({ tests }) => tests)
+  const excluded = (id: string) => patterns.some((pattern) => matches(pattern, id))
+  const wholeFiles = new Set(patterns.filter((pattern) => pattern.endsWith('.spec.ts')))
+  const files = (await split(all, parts))[part - 1]!.filter((file) => !wholeFiles.has(file))
+
+  const results = await runSuites({
+    database,
+    files,
+    jobs,
+    retry: Number(options.retry ?? 0),
+    target: 'payload',
+  })
+  const ran = new Set(files)
+  const fileOf = (id: string) => id.split(' > ')[0]!
+  const passed = [...results.tests.values()].filter((test) => test.state === 'passed')
+  const problems = [...results.fileErrors]
+    .filter(([file]) => !excluded(file))
+    .map(([file, error]) => `${file}: ${firstLine(error)}`)
+
+  for (const suite of new Set(all.map(suiteOf))) {
+    if (!owners.has(suite)) {
+      problems.push(`${suite}: docs/compatibility.md gives this suite to no area`)
+    }
+  }
+
+  for (const test of results.tests.values()) {
+    if (test.state === 'failed' && !excluded(test.id)) {
+      problems.push(`${test.id}: ${firstLine(test.error)}`)
+    }
+  }
+
+  const expected = passed.map(({ id }) => id).filter((id) => !excluded(id))
+  if (options.record) {
+    for (const [suite, ids] of Map.groupBy(expected, suiteOf)) {
+      await writeReference(database, suite, ids)
+    }
+    const skipped = [...results.tests.values()].filter(({ state }) => ['skipped', 'todo'].includes(state))
+    await writeSkipped(database, new Set(all.map(suiteOf)), skipped.map(({ id }) => id))
+    await writeTimings(results.durations)
+  } else {
+    const known = await readReference(database)
+    const now = new Set(expected)
+    for (const id of known) {
+      if (ran.has(fileOf(id)) && !now.has(id) && results.tests.get(id)?.state !== 'failed') {
+        problems.push(`${id}: in compat/reference, but it did not run`)
+      }
+    }
+    for (const id of now) {
+      if (!known.has(id)) {
+        problems.push(`${id}: passes, but is not in compat/reference`)
+      }
+    }
+  }
+
+  await report(`## Real Payload on ${database}, part ${options.part}\n`)
+  await table(results)
+  await report('')
+  for (const suite of new Set(found.map(suiteOf))) {
+    if (ignored.has(suite)) {
+      await report(`- not run, ${suite}: ${ignored.get(suite)}`)
+    }
+  }
+  for (const { reason, tests } of exclusions) {
+    await report(`- excluded, ${tests.length === 1 ? tests[0] : `${tests.length} entries`}: ${reason}`)
+  }
+  for (const test of results.tests.values()) {
+    if (test.flaky) {
+      await report(`\nPassed only after a retry: ${test.id}`)
+    }
+  }
+  await finish(problems)
+}
+
+const chooseFiles = async () => {
+  const { owners } = await readAreas()
+  const chosen = area ? [...owners].filter(([, owner]) => owner === area).map(([suite]) => suite) : []
+  return selectFiles([...suites, ...chosen])
+}
+
+const tryOut = async (target: Target = 'cargohold') => {
+  await prepare()
+  const files = await chooseFiles()
+  const results = await runSuites({
+    database,
+    files,
+    jobs,
+    retry: Number(options.retry ?? 0),
+    target,
+  })
+  const known = await readReference(database)
+  for (const [file, reason] of results.notRun) {
+    console.log(`not run  ${file}: ${reason}`)
+  }
+  for (const test of results.tests.values()) {
+    if (test.state === 'failed' && known.has(test.id)) {
+      console.log(`failed   ${test.id}\n         ${firstLine(test.error)}`)
+    }
+  }
+  for (const [file, error] of results.fileErrors) {
+    console.log(`error    ${file}\n         ${firstLine(error)}`)
+  }
+
+  const passed = [...results.tests.values()]
+    .filter((test) => test.state === 'passed' && known.has(test.id))
+    .map(({ id }) => id)
+  const ran = files.filter((file) => !results.notRun.has(file))
+  const total = [...known].filter((id) => ran.includes(id.split(' > ')[0]!))
+  const unreachable = await readUnreachable(database)
+  const missing = total.filter((id) => !passed.includes(id))
+  console.log(`\n${passed.length} of ${total.length} tests that pass on real Payload pass here too`)
+  console.log(
+    `${missing.filter((id) => unreachable.has(id)).length} of the others cannot pass through the stand-in, see compat/unreachable`,
+  )
+
+  if (options.add) {
+    if (!area) {
+      throw new Error('--add needs --area')
+    }
+    const lists = await readPassLists()
+    const list = lists.find((candidate) => candidate.area === area) ?? {
+      area,
+      database,
+      lines: database === 'postgres' ? [] : [`# database: ${database}`],
+      tests: [],
+    }
+    await writePassList(list, passed)
+    console.log(`compat/pass/${area}.txt has the passing tests now`)
+  }
+  process.exit(missing.some((id) => !unreachable.has(id)) ? 1 : 0)
+}
+
+const compare = async () => {
+  await prepare()
+  const files = await chooseFiles()
+  const run = (target: Target) => runSuites({ database, files, jobs, target, transcript: true })
+  const payload = await run('payload')
+  const cargohold = await run('cargohold')
+  const known = await readReference(database)
+  const problems: string[] = []
+  let same = 0
+
+  for (const [file, reason] of cargohold.notRun) {
+    console.log(`not run  ${file}: ${reason}`)
+  }
+  for (const [id, entries] of payload.transcripts) {
+    const isTest = known.has(id)
+    if (isTest && cargohold.tests.get(id)?.state !== 'passed') {
+      continue
+    }
+    const differences = compareTranscripts(entries, cargohold.transcripts.get(id) ?? [])
+    if (differences.length) {
+      const more = differences.length > 5 ? `\n    and ${differences.length - 5} more` : ''
+      problems.push(`${id}\n    ${differences.slice(0, 5).join('\n    ')}${more}`)
+    } else {
+      same++
+    }
+  }
+  await report(`${same} tests got the same answers and rows from Payload and Cargohold`)
+  await finish(problems)
+}
+
+const loopback = async () => {
+  process.env.CARGOHOLD_TESTAPP = `${compatDir}/loopback.sh`
+  await prepare()
+  const files = await chooseFiles()
+  const results = await runSuites({
+    database,
+    files,
+    jobs,
+    retry: Number(options.retry ?? 0),
+    target: 'cargohold',
+  })
+  const ran = new Set(files)
+  const known = [...(await readReference(database))].filter((id) => ran.has(id.split(' > ')[0]!))
+  const failed = known
+    .filter((id) => results.tests.get(id)?.state !== 'passed')
+    .map((id) => {
+      const file = id.split(' > ')[0]!
+      const reason =
+        results.tests.get(id)?.error || results.fileErrors.get(file) || results.notRun.get(file)
+      return { id, reason: firstLine(reason || 'did not run').replaceAll(payloadDir, '.') }
+    })
+  await report(
+    `${known.length - failed.length} of ${known.length} tests pass through the stand-in with real Payload behind it`,
+  )
+  if (options.record) {
+    for (const suite of new Set(files.map(suiteOf))) {
+      await writeUnreachable(database, suite, failed.filter(({ id }) => suiteOf(id) === suite))
+    }
+    return finish([])
+  }
+  const unreachable = await readUnreachable(database)
+  await finish(
+    failed.filter(({ id }) => !unreachable.has(id)).map(({ id, reason }) => `${id}: ${reason}`),
+  )
+}
+
+const pass = async () => {
+  const lists = (await readPassLists()).filter((list) => !area || list.area === area)
+  const problems: string[] = []
+
+  for (const list of lists) {
+    const known = await readReference(list.database)
+    for (const test of list.tests) {
+      if (!known.has(test)) {
+        problems.push(`${list.area}: does not pass on real Payload, so it cannot count: ${test}`)
+      }
+    }
+  }
+
+  await report('## Payload tests that Cargohold passes\n')
+  if (!lists.some((list) => list.tests.length)) {
+    await report('Not run. No area has listed a test yet.')
+    return finish(problems)
+  }
+
+  await prepare()
+  await report('| area | database | listed | passed |\n| --- | --- | ---: | ---: |')
+  for (const [name, group] of Map.groupBy(lists, (list) => list.database)) {
+    const files = [...new Set(group.flatMap((list) => list.tests.map((test) => test.split(' > ')[0]!)))]
+    const results = await runSuites({
+      database: name,
+      files,
+      jobs,
+      retry: Number(options.retry ?? 1),
+      target: 'cargohold',
+    })
+    for (const list of group) {
+      const failed = list.tests.filter((test) => results.tests.get(test)?.state !== 'passed')
+      for (const test of failed) {
+        const file = test.split(' > ')[0]!
+        const reason =
+          results.tests.get(test)?.error ??
+          results.fileErrors.get(file) ??
+          results.notRun.get(file) ??
+          'did not run'
+        problems.push(`${list.area}: ${test}: ${firstLine(reason)}`)
+      }
+      await report(
+        `| ${list.area} | ${name} | ${list.tests.length} | ${list.tests.length - failed.length} |`,
+      )
+    }
+    for (const test of results.tests.values()) {
+      if (test.flaky) {
+        await report(`\nPassed only after a retry: ${test.id}`)
+      }
+    }
+  }
+  await finish(problems)
+}
+
+const services = async () => {
+  await fetchPayload()
+  const names = [
+    ...({ mongodb: ['mongodb', 'mongot'], postgres: ['postgres'] }[database] ?? []),
+    'azure-storage',
+    'google-cloud-storage',
+    'localstack',
+    'redis',
+    'vercel-blob',
+  ]
+  await $`docker compose -f ${payloadDir}/test/docker-compose.yml -f ${compatDir}/services.yml up -d --wait --quiet-pull ${names}`
+}
+
+const commands: Record<string, () => Promise<void>> = {
+  compare,
+  fetch: fetchPayload,
+  lock: () => fetchPayload({ updateLock: true }),
+  loopback,
+  mixed: () => tryOut('mixed'),
+  pass,
+  reference,
+  services,
+  try: () => tryOut(),
+}
+
+if (!command || !commands[command]) {
+  console.log(usage)
+  process.exit(command ? 1 : 0)
+}
+
+await commands[command]()

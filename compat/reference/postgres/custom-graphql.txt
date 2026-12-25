@@ -1,0 +1,2 @@
+custom-graphql/int.spec.ts > Custom GraphQL > Isolated Transaction ID > should isolate transaction IDs between mutations in the same request
+custom-graphql/int.spec.ts > Custom GraphQL > Isolated Transaction ID > should isolate transaction IDs between queries in the same request

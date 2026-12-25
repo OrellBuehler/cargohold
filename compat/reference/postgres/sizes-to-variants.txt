@@ -1,0 +1,7 @@
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should be safe to re-run once the columns are renamed
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should migrate quoted PostgreSQL identifiers
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should move legacy sizes columns to variants in Postgres without losing data
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject a PostgreSQL source and destination column collision before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject disjoint custom variants columns in PostgreSQL before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should rename the variant indexes to the names the current schema expects
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > should not return the legacy sizes field

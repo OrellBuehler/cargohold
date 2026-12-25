@@ -1,0 +1,20 @@
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should create a document with only internal hidden defaults without a data argument
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit empty input types when all fields are hidden
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from createHiddenFields inputs
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from updateHiddenFields inputs
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should omit hidden fields from updateHiddenGlobal inputs
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should reject hidden inputs before createHiddenFields writes
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should reject hidden inputs before updateHiddenFields writes
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should reject hidden inputs before updateHiddenGlobal writes
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should update a global with only hidden user fields using empty data
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should update an all-hidden collection without a data argument
+graphql/hidden-fields.int.spec.ts > GraphQL hidden mutation fields > should write visible and admin-only fields while populating hidden defaults and hooks
+graphql/int.spec.ts > graphql > graphql > nullable schema types > should not mark required virtual fields as non-null in the mutation input type
+graphql/int.spec.ts > graphql > graphql > should handle blocks with select: true
+graphql/int.spec.ts > graphql > graphql > should keep a relationship selection inside an aliased array
+graphql/int.spec.ts > graphql > graphql > should not be able to query introspection
+graphql/int.spec.ts > graphql > graphql > should not error because of non nullable fields
+graphql/int.spec.ts > graphql > graphql > should not error when querying a global with a deleted relationship in an array
+graphql/int.spec.ts > graphql > graphql > should respect maxComplexity
+graphql/int.spec.ts > graphql > graphql > should return 404 when GraphQL is disabled
+graphql/int.spec.ts > graphql > graphql > should sanitize hyphenated field names to snake case
