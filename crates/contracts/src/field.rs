@@ -170,11 +170,11 @@ pub struct GraphqlField {
 #[serde(untagged)]
 pub enum DefaultValue {
     Value(Value),
-    Function(Function<DefaultValueArgs, Value>),
+    Function(Function<DefaultValueArgs, Option<Value>>),
 }
 
 impl DefaultValue {
-    pub fn function<M>(function: impl IntoFunction<DefaultValueArgs, Value, M>) -> Self {
+    pub fn function<M>(function: impl IntoFunction<DefaultValueArgs, Option<Value>, M>) -> Self {
         Self::Function(function.into_function())
     }
 }

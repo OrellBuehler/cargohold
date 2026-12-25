@@ -58,7 +58,8 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
                 override_access,
             },
         )
-        .await?;
+        .await?
+        .data;
     let data = run_hooks(&collection.hooks.before_validate, data, |data| {
         BeforeValidateArgs {
             data,
@@ -94,13 +95,15 @@ pub(crate) async fn create(req: Req, collection: Collection, args: Create) -> Re
                 doc_with_locales: nothing.clone(),
                 draft: false,
                 fields_to_validate: None,
+                is_validation: false,
                 operation: FieldOperation::Create,
                 override_access,
                 skip_hooks: false,
                 skip_validation: false,
             },
         )
-        .await?;
+        .await?
+        .data;
 
     let stored = with_password_hash(&req, &collection, data.clone()).await?;
     let mut doc = req
