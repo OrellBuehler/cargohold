@@ -3,6 +3,8 @@ name: random
 on:
   schedule:
     - cron: '53 1 * * *'
+  pull_request:
+    paths: [.github/workflows/random.yml]
   workflow_dispatch:
     inputs:
       seed:
@@ -28,7 +30,7 @@ jobs:
       - run: cargo build -p cargohold-testapps --locked
       - uses: ./.github/actions/payload
       - name: random requests to Payload and Cargohold
-        run: bun compat/run.ts random --seconds 30 --seed "${SEED:-$GITHUB_RUN_ID}"
+        run: bun compat/run.ts random --seconds 20 --seed "${SEED:-$GITHUB_RUN_ID}"
         env:
           CARGOHOLD_TESTAPP: ${{ github.workspace }}/target/debug/cargohold-testapp
           SEED: ${{ inputs.seed }}

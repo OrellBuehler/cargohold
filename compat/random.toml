@@ -1,0 +1,25 @@
+# Test apps that `bun compat/run.ts random` leaves out.
+
+[[excluded]]
+reason = "Payload itself cannot create the tables of this app on Postgres"
+apps = ["compound-index-require-exists", "v4"]
+
+[[excluded]]
+reason = "Payload itself starts it without its collections, because its config is written for an older version of the test helper"
+apps = ["trailing-slash"]
+
+[[excluded]]
+reason = "Its tables only come from migrations"
+apps = ["database/migrate-to-blocks-as-json", "database/migrate-to-blocks-as-json/GENERATED_after_migration.config"]
+
+[[excluded]]
+reason = "It always uses a SQLite database of its own"
+apps = ["queues/config.crashWorker"]
+
+[[excluded]]
+reason = "Every document needs one that is already there"
+apps = ["a11y"]
+
+[[excluded]]
+reason = "Sends every document to Stripe"
+apps = ["plugin-stripe"]

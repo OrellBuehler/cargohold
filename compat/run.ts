@@ -17,6 +17,7 @@ import {
   readAreas,
   readExclusions,
   readPassLists,
+  readRandomExclusions,
   readReference,
   readUnreachable,
   suiteOf,
@@ -351,18 +352,28 @@ const random = async () => {
   const ported = await portedApps()
   const problems: string[] = []
   await report(`## Random requests to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
-  for (const app of suites.length ? suites : ported) {
+  const exclusions = await readRandomExclusions()
+  const queue = suites.length ? [...suites] : [...ported].sort()
+  const check = async (app: string) => {
     if (!ported.has(app)) {
-      await report(`- not run, ${app}: it is not ported to Rust yet`)
-      continue
+      return report(`- not run, ${app}: it is not ported to Rust yet`)
     }
-    const { accepted, differences, documents, requests } = await compareRandomRequests({
+    if (exclusions.has(app)) {
+      return report(`- not run, ${app}: ${exclusions.get(app)}`)
+    }
+    const result = await compareRandomRequests({
       app,
       database,
       seconds: Number(options.seconds),
       seed: Number(options.seed),
     })
-    await report(`- ${app}: ${requests} requests on ${documents} documents, ${accepted} answered with 200 by Payload, ${differences.length} kinds of difference`)
+    if (!result) {
+      return report(`- not run, ${app}: all its collections have logins or uploads`)
+    }
+    const { accepted, differences, documents, loggedIn, requests } = result
+    await report(
+      `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${accepted} answered with 200 by Payload, ${differences.length} kinds of difference`,
+    )
     problems.push(
       ...differences
         .slice(0, 50)
@@ -372,6 +383,13 @@ const random = async () => {
       problems.push(`${app}: ${differences.length - 50} rarer kinds of difference are not shown`)
     }
   }
+  await Promise.all(
+    Array.from({ length: jobs }, async () => {
+      for (let app = queue.shift(); app; app = queue.shift()) {
+        await check(app).catch((error) => problems.push(`${app}: ${error.message}`))
+      }
+    }),
+  )
   await finish(problems)
 }
 
