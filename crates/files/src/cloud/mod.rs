@@ -1,6 +1,7 @@
 mod fields;
 mod folder;
 mod hooks;
+mod object;
 mod plugin;
 mod store;
 
@@ -16,6 +17,7 @@ use cargohold_contracts::{
 use crate::names::encode;
 
 pub use folder::{CloudFolder, Reserved};
+pub use object::{ObjectSource, StoredObject, serve_object};
 pub use plugin::CloudStorage;
 
 #[derive(Clone, Debug)]
