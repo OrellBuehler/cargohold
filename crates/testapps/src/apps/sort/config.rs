@@ -1,21 +1,36 @@
-use cargohold::{Config, Endpoint, Error, Localization, Req, Response, Result, TypescriptConfig};
+use cargohold::{
+    Config, Create, Delete, Endpoint, LocalApi, Localization, Req, Response, Result,
+    TypescriptConfig, document, json, json_response,
+};
+use http::StatusCode;
 
 use crate::apps::sort::collections::{
     default_sort, drafts, localized, non_unique_sort, orderable, orderable_join, posts,
 };
 
-// Not ported yet: sort/config.ts:37
-//
-// async (req) => {
-//   await seedSortable(req.payload)
-//
-//   return new Response(JSON.stringify({ success: true }), {
-//     headers: { 'Content-Type': 'application/json' },
-//     status: 200,
-//   })
-// }
-fn post_seed_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("sort/config.ts:37"))
+async fn post_seed_handler(req: Req) -> Result<Response> {
+    let cms = &req.cms;
+    for collection in ["orderable", "orderable-join"] {
+        cms.delete(Delete::new(collection).override_access(true))
+            .await?;
+    }
+    let create =
+        |collection: &str, data| cms.create(Create::new(collection, data).override_access(true));
+    let join = create("orderable-join", document! { "title": "Join A" }).await?;
+    for title in ["A", "B", "C", "D"] {
+        let data = document! { "title": title, "orderableField": join.get("id") };
+        create("orderable", data).await?;
+    }
+    create("orderable-join", document! { "title": "Join B" }).await?;
+    for i in 0..10 {
+        let data = document! {
+            "createdAt": format!("2020-01-01T00:00:{i:02}.000Z"),
+            "title": format!("Post {i}"),
+            "order": if i > 3 { 2 } else { 1 },
+        };
+        create("non-unique-sort", data).await?;
+    }
+    json_response(StatusCode::OK, &json!({ "success": true }))
 }
 
 pub fn config(config: Config) -> Config {
