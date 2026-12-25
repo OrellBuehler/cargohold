@@ -5,6 +5,11 @@ import { brotliCompress, gzip } from 'node:zlib'
 
 import { type Component, describe, directiveOf, review, split } from './review.ts'
 
+if (!process.execArgv.includes('--no-install')) {
+  const command = [process.execPath, '--no-install', ...process.argv.slice(1)]
+  process.exit(Bun.spawnSync(command, { stdio: ['inherit', 'inherit', 'inherit'] }).exitCode)
+}
+
 const { values: options } = parseArgs({
   options: {
     components: { type: 'string' },

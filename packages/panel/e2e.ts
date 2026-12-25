@@ -8,9 +8,11 @@ import { createDatabase } from '../../compat/src/database.ts'
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
   options: {
+    add: { default: false, type: 'boolean' },
     database: { type: 'string' },
     grep: { type: 'string' },
     jobs: { default: '3', type: 'string' },
+    pass: { type: 'string' },
     port: { default: '3300', type: 'string' },
     retries: { default: '2', type: 'string' },
     server: { default: 'payload', type: 'string' },
@@ -42,6 +44,11 @@ const leftOut = [
     .filter((pattern) => pattern.includes(' > '))
     .map((pattern) => pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' > ', ' ')),
 ].join('|')
+
+const passFile = options.pass && path.resolve(options.pass)
+const passList = passFile ? (await readFile(passFile, 'utf8').catch(() => '')).split('\n') : []
+const listed = new Set(passList.filter((line) => line && !line.startsWith('#')))
+const onlyListed = passFile && !options.add
 
 type Result = { error?: string; id: string; state: 'failed' | 'passed' | 'skipped' }
 
@@ -124,13 +131,14 @@ const run = async (target: string, index: number): Promise<Result[]> => {
         PAYLOAD_FRAMEWORK: folder === 'admin-root' ? 'next' : 'tanstack-start',
       },
     }
-    if (shard) {
-      const [number, total] = shard.split('/').map(Number) as [number, number]
-      const listed = Bun.spawn([...command, '--list', '--reporter', 'list'], settings)
-      const tests = (await new Response(listed.stdout).text())
+    if (shard || onlyListed) {
+      const [number, total] = (shard ?? '1/1').split('/').map(Number) as [number, number]
+      const list = Bun.spawn([...command, '--list', '--reporter', 'list'], settings)
+      const tests = (await new Response(list.stdout).text())
         .split('\n')
         .filter((line) => line.startsWith('  ['))
         .map((line) => line.trim().replace(/(\.spec\.ts):\d+:\d+/, '$1'))
+        .filter((line) => !onlyListed || listed.has(line.split(' › ').slice(1).join(' > ')))
       const size = Math.ceil(tests.length / total)
       const listFile = path.join(work, 'tests.txt')
       const files = [...new Bun.Glob(`${suite}/**/*.spec.ts`).scanSync(path.join(checkout, 'test'))]
@@ -187,7 +195,15 @@ const suites = [
   'server-url',
 ]
 
-const included = (positionals.length ? positionals : suites).filter((target) => {
+const listedSuites = new Set(
+  [...listed].map((id) => {
+    const folder = path.dirname(id.split(' > ')[0]!)
+    return suites.find((suite) => `${folder}/`.startsWith(`${suite.split(':')[0]}/`)) ?? folder
+  }),
+)
+const wanted = positionals.length ? positionals : listed.size ? [...listedSuites] : suites
+
+const included = wanted.filter((target) => {
   if (patterns.includes(target.split(/[:#]/)[0]!)) {
     console.log(`${target}: excluded`)
     return false
@@ -204,6 +220,7 @@ const queue = [...targets.entries()]
 const count = (results: Result[], state: Result['state']) =>
   results.filter((result) => result.state === state).length
 
+const passed = new Set<string>()
 let failed = false
 await Promise.all(
   Array.from({ length: Number(options.jobs) }, async () => {
@@ -213,7 +230,12 @@ await Promise.all(
       try {
         const results = await run(target, index)
         const problems = results.filter(({ state }) => state === 'failed')
-        failed ||= problems.length > 0
+        failed ||= !options.add && problems.length > 0
+        for (const { id, state } of results) {
+          if (state === 'passed') {
+            passed.add(id)
+          }
+        }
         console.log(
           `${target}: ${count(results, 'passed')} passed, ${problems.length} failed, ${count(results, 'skipped')} skipped, ${Math.round((Date.now() - started) / 1000)} s`,
         )
@@ -232,4 +254,11 @@ await Promise.all(
     }
   }),
 )
+
+if (passFile && options.add) {
+  const comments = passList.filter((line) => line.startsWith('#'))
+  const ids = [...new Set([...listed, ...passed])].sort()
+  await Bun.write(passFile, `${[...comments, ...ids].join('\n')}\n`)
+  console.log(`${ids.length - listed.size} tests added to ${options.pass}`)
+}
 process.exit(failed ? 1 : 0)
