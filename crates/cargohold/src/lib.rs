@@ -1,14 +1,27 @@
 use std::sync::Arc;
 
+use cargohold_contracts::db::{DbContext, PushSchema};
+
 pub use cargohold_app::sanitize;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{Postgres, postgres};
 pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_js as js;
-pub use cargohold_local_api::LocalApi;
+pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_translations as languages;
 
+#[derive(Clone, Debug)]
+pub enum Start {
+    Production,
+    Development(PushSchema),
+    Command,
+}
+
 pub async fn start(config: Config) -> Result<Cms> {
+    start_with(config, Start::Production).await
+}
+
+pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
     if config.settings.secret.is_empty() {
         return Err(Error::configuration(
             "InvalidConfiguration",
@@ -18,6 +31,12 @@ pub async fn start(config: Config) -> Result<Cms> {
     let (config, db) = sanitize(config).await?;
     let config = Arc::new(config);
     let db = db.connect(config.clone()).await?;
+    let runs_hooks = !matches!(mode, Start::Command);
+    if let Start::Development(push) = mode
+        && (push.drop_database || db.migrations().push_in_development)
+    {
+        db.push_schema(&DbContext::default(), push).await?;
+    }
     let kv = match &config.kv {
         Some(kv) => kv.connect(db.clone()).await?,
         None => KvAdapter::connect(&Memory, db.clone()).await?,
@@ -30,12 +49,16 @@ pub async fn start(config: Config) -> Result<Cms> {
         operations: Operations {
             read: Arc::new(cargohold_ops_read::Reads),
             write: Arc::new(cargohold_ops_write::Writes),
+            globals: Arc::new(cargohold_versions::Globals),
             auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_hooks::Fields),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),
             ..Operations::default()
         },
     });
+    if !runs_hooks {
+        return Ok(cms);
+    }
     if let Some(on_init) = &cms.config.on_init {
         on_init.call(cms.clone()).await?;
     }

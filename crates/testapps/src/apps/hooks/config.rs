@@ -2,6 +2,7 @@ use cargohold::{
     AfterErrorArgs, AfterErrorResult, Cms, Config, Endpoint, Error, Req, Response, Result,
     TypescriptConfig,
 };
+use http::StatusCode;
 
 use crate::apps::hooks::{
     collections::{
@@ -12,28 +13,17 @@ use crate::apps::hooks::{
     globals::data as globals_data,
 };
 
-// Not ported yet: hooks/config.ts:62
-//
-// () => {
-//   throw new APIError("I'm a teapot", 418)
-// }
 fn get_throw_to_after_error_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("hooks/config.ts:62"))
+    Err(Error::api("I'm a teapot", StatusCode::IM_A_TEAPOT))
 }
 
-// Not ported yet: hooks/config.ts:71
-//
-// () => console.log('Running afterError hook')
 fn after_error(_: AfterErrorArgs) -> Result<Option<AfterErrorResult>> {
-    Err(Error::not_implemented("hooks/config.ts:71"))
+    println!("Running afterError hook");
+    Ok(None)
 }
 
-// Not ported yet: hooks/config.ts:73
-//
-// ({ payload }) => {
-//   afterInitPayloads.push(payload)
-// }
 fn after_init(_: Cms) -> Result<()> {
+    println!("Running afterInit hook");
     Ok(())
 }
 

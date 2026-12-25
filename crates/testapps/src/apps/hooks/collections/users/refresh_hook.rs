@@ -1,18 +1,13 @@
-use cargohold::{Error, RefreshHookArgs, RefreshResult, Result};
+use cargohold::{RefreshHookArgs, RefreshResult, User};
 
-// Not ported yet: hooks/collections/Users/refreshHook.ts:3
-//
-// ({ user }) => {
-//   if (user.email === 'dontrefresh@payloadcms.com') {
-//     return {
-//       exp: 1,
-//       refreshedToken: 'fake',
-//       user,
-//     }
-//   }
-// }
-pub fn refresh_hook(_: RefreshHookArgs) -> Result<Option<RefreshResult>> {
-    Err(Error::not_implemented(
-        "hooks/collections/Users/refreshHook.ts:3",
-    ))
+pub fn refresh_hook(args: RefreshHookArgs) -> Option<RefreshResult> {
+    if args.user.get("email")? != "dontrefresh@payloadcms.com" {
+        return None;
+    }
+    Some(RefreshResult {
+        exp: 1,
+        refreshed_token: "fake".into(),
+        user: User::from(args.user),
+        ..RefreshResult::default()
+    })
 }

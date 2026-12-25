@@ -12,7 +12,8 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 
 ## State
 
-- **There:** `crates/versions` saves a version on every write, with drafts, autosave, unpublish and the limit per document, reads the latest version of a document, and works out the publish status per language. [Write path](write-path.md) wrote this, because Payload turns versions on for every collection.
+- **There:** `crates/versions` saves a version on every write, with drafts, autosave, unpublish and the limit per document, reads the latest version of a document, and works out the publish status per language. [Write path](write-path.md) wrote this, because Payload turns versions on for every collection. `src/globals` finds, updates and validates globals, with access rules, all hooks, locks, drafts, a status per language and a saved version per update. [Hooks and Local API](hooks-and-local-api.md) wrote that.
+- **Missing:** finding, counting and restoring versions.
 - If old versions cannot be deleted, the write fails. Payload logs the error and keeps the write.
 
 ## Work, in this order

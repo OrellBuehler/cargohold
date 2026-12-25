@@ -1,6 +1,8 @@
-use cargohold::{
-    BeforeOperationArgs, Collection, CollectionVersions, Error, OperationArgs, Result, text,
-};
+use std::sync::{Mutex, PoisonError};
+
+use cargohold::{BeforeOperationArgs, Collection, CollectionVersions, HookOperation, text};
+
+static LAST_OPERATION: Mutex<Option<HookOperation>> = Mutex::new(None);
 
 pub fn before_operation_collection() -> Collection {
     Collection::new("beforeOperation")
@@ -9,14 +11,8 @@ pub fn before_operation_collection() -> Collection {
         .field(text("category"))
 }
 
-// Not ported yet: hooks/collections/BeforeOperation/index.ts:15
-//
-// ({ operation }) => {
-//   // Store operation for testing
-//   lastOperation = operation
-// }
-fn before_operation_before_operation(_: BeforeOperationArgs) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented(
-        "hooks/collections/BeforeOperation/index.ts:15",
-    ))
+fn before_operation_before_operation(args: BeforeOperationArgs) {
+    *LAST_OPERATION
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(args.operation);
 }

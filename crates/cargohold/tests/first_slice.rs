@@ -3,8 +3,8 @@ use std::sync::Arc;
 use bytes::Bytes;
 use cargohold::{
     Access, AccessArgs, BeforeChangeArgs, Body, Cms, Collection, Config, Create, Delete, Document,
-    DocumentExt, Error, Find, LocalApi, Result, User, Value, db::PushSchema, document, field,
-    handle, json, postgres, relationship, serve, start, text,
+    DocumentExt, Error, Find, LocalApi, Result, Start, User, Value, db::PushSchema, document,
+    field, handle, json, postgres, relationship, serve, start_with, text,
 };
 use http::{Request, StatusCode};
 use tokio::{
@@ -76,10 +76,9 @@ fn with_database<F: Future<Output = ()>>(name: &str, test: impl FnOnce(String) -
 }
 
 async fn cms(url: &str) -> Cms {
-    let db = postgres(url).push(PushSchema::default());
-    start(Config::new("secret", db).collection(posts()))
-        .await
-        .unwrap()
+    let config = Config::new("secret", postgres(url)).collection(posts());
+    let mode = Start::Development(PushSchema::default());
+    start_with(config, mode).await.unwrap()
 }
 
 async fn request(cms: &Cms, method: &str, path: &str, body: &'static str) -> (StatusCode, Value) {

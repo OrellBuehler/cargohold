@@ -1,4 +1,4 @@
-use cargohold::{AfterOperationArgs, Collection, Error, OperationResult, Result, text};
+use cargohold::{AfterOperationArgs, Collection, Document, HookOperation, OperationResult, text};
 
 pub fn after_operation_collection() -> Collection {
     Collection::new("afterOperation")
@@ -7,63 +7,33 @@ pub fn after_operation_collection() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/AfterOperation/index.ts:10
-//
-// ({ result, operation }) => {
-//   if (operation === 'create') {
-//     if ('docs' in result) {
-//       return {
-//         ...result,
-//         docs: result.docs?.map((doc) => ({
-//           ...doc,
-//           title: 'Title created',
-//         })),
-//       }
-//     }
-//
-//     return { ...result, title: 'Title created' }
-//   }
-//
-//   if (operation === 'find') {
-//     // Only modify the first doc for `find` operations.
-//     // This is so that we can test against the other operations
-//     return {
-//       ...result,
-//       docs: result.docs?.map((doc, index) =>
-//         index === 0
-//           ? {
-//               ...doc,
-//               title: 'Title read',
-//             }
-//           : doc,
-//       ),
-//     }
-//   }
-//
-//   if (operation === 'findByID') {
-//     return { ...result, title: 'Title read' }
-//   }
-//
-//   if (operation === 'update') {
-//     if ('docs' in result) {
-//       return {
-//         ...result,
-//         docs: result.docs?.map((doc) => ({
-//           ...doc,
-//           title: 'Title updated',
-//         })),
-//       }
-//     }
-//   }
-//
-//   if (operation === 'updateByID') {
-//     return { ...result, title: 'Title updated' }
-//   }
-//
-//   return result
-// }
-fn after_operation_after_operation(_: AfterOperationArgs) -> Result<Option<OperationResult>> {
-    Err(Error::not_implemented(
-        "hooks/collections/AfterOperation/index.ts:10",
-    ))
+fn after_operation_after_operation(args: AfterOperationArgs) -> OperationResult {
+    let titled = |mut doc: Document, title: &str| {
+        doc.insert("title".into(), title.into());
+        doc
+    };
+    match (args.operation, args.result) {
+        (HookOperation::Create, OperationResult::Document(doc)) => {
+            OperationResult::Document(titled(doc, "Title created"))
+        }
+        (HookOperation::Find, OperationResult::Page(mut page)) => {
+            if let Some(first) = page.docs.first_mut() {
+                first.insert("title".into(), "Title read".into());
+            }
+            OperationResult::Page(page)
+        }
+        (HookOperation::FindById, OperationResult::Document(doc)) => {
+            OperationResult::Document(titled(doc, "Title read"))
+        }
+        (HookOperation::Update, OperationResult::Bulk(mut bulk)) => {
+            for doc in &mut bulk.docs {
+                doc.insert("title".into(), "Title updated".into());
+            }
+            OperationResult::Bulk(bulk)
+        }
+        (HookOperation::UpdateById, OperationResult::Document(doc)) => {
+            OperationResult::Document(titled(doc, "Title updated"))
+        }
+        (_, result) => result,
+    }
 }

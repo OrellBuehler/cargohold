@@ -1,15 +1,16 @@
 use async_trait::async_trait;
 use cargohold_contracts::{
-    BulkResult, CancelJobs, Cms, CollectionPermissions, Count, CountGlobalVersions, CountVersions,
-    Create, Delete, DeleteById, DistinctPage, Document, DocumentPermission, Duplicate, Error, Find,
-    FindById, FindDistinct, FindGlobal, FindGlobalVersionById, FindGlobalVersions, FindVersionById,
-    FindVersions, ForgotPassword, GlobalPermission, GlobalPermissions, HandleSchedules,
-    HandledSchedules, HasFirstUser, Login, LoginResult, Page, Permission, Permissions, QueueJob,
-    RenameFile, ResetPassword, RestoreGlobalVersion, RestoreVersion, Result, RunJobs,
-    RunJobsResult, TotalDocs, Unlock, Update, UpdateById, UpdateGlobal, Validate, ValidateGlobal,
-    ValidationResult, VerifyEmail,
+    Authenticate, Authenticated, BulkResult, CancelJobs, Cms, CollectionPermissions, Count,
+    CountGlobalVersions, CountVersions, Create, Delete, DeleteById, DistinctPage, Document,
+    DocumentPermission, Duplicate, Error, Find, FindById, FindDistinct, FindGlobal,
+    FindGlobalVersionById, FindGlobalVersions, FindVersionById, FindVersions, ForgotPassword,
+    GlobalPermission, GlobalPermissions, HandleSchedules, HandledSchedules, HasFirstUser, Login,
+    LoginResult, Page, Permission, Permissions, QueueJob, RenameFile, Req, RequestOptions,
+    ResetPassword, RestoreGlobalVersion, RestoreVersion, Result, RunJobs, RunJobsResult, TotalDocs,
+    Unlock, Update, UpdateById, UpdateGlobal, User, Validate, ValidateGlobal, ValidationResult,
+    VerifyEmail,
 };
-use http::StatusCode;
+use http::{HeaderMap, StatusCode};
 
 fn known(exists: bool, entity: &str, slug: &str, operation: &str) -> Result<()> {
     if exists {
@@ -20,6 +21,30 @@ fn known(exists: bool, entity: &str, slug: &str, operation: &str) -> Result<()> 
         format!("The {entity} with slug {slug} can't be found.{separator}{operation}"),
         StatusCode::INTERNAL_SERVER_ERROR,
     ))
+}
+
+#[derive(Clone, Debug)]
+pub struct AuthResult {
+    pub permissions: Permissions,
+    pub response_headers: HeaderMap,
+    pub user: Option<User>,
+}
+
+fn hides_token(cms: &Cms, collection: &str) -> bool {
+    let collection = cms.config.collection(collection);
+    let auth = collection.and_then(|collection| collection.auth.get());
+    auth.is_some_and(|auth| auth.remove_token_from_responses)
+}
+
+fn without_token(result: LoginResult, hides_token: bool) -> LoginResult {
+    if !hides_token {
+        return result;
+    }
+    LoginResult {
+        refresh_token: None,
+        token: None,
+        ..result
+    }
 }
 
 macro_rules! check {
@@ -57,6 +82,16 @@ macro_rules! local_api {
         #[async_trait]
         pub trait LocalApi {
             $($(async fn $method(&self, args: $args) -> Result<$output>;)+)+
+
+            async fn find_one(&self, args: Find) -> Result<Option<Document>>;
+
+            async fn find_unique(&self, args: Find) -> Result<Option<Document>>;
+
+            async fn auth(&self, req: Option<&Req>, args: Authenticate) -> Result<AuthResult>;
+
+            async fn login(&self, args: Login) -> Result<LoginResult>;
+
+            async fn reset_password(&self, args: ResetPassword) -> Result<LoginResult>;
         }
 
         #[async_trait]
@@ -66,6 +101,61 @@ macro_rules! local_api {
                 let req = self.request(std::mem::take(&mut args.request));
                 self.operations.$group.$method(req, args).await
             })+)+
+
+            async fn find_one(&self, args: Find) -> Result<Option<Document>> {
+                let args = args.limit(1).pagination(false);
+                Ok(self.find(args).await?.docs.into_iter().next())
+            }
+
+            async fn find_unique(&self, args: Find) -> Result<Option<Document>> {
+                let (collection, disable_errors) = (args.collection.clone(), args.disable_errors);
+                let mut docs = self.find(args.limit(2).pagination(false)).await?.docs;
+                if docs.len() < 2 {
+                    return Ok(docs.pop());
+                }
+                if disable_errors {
+                    return Ok(None);
+                }
+                Err(Error::internal(format!(
+                    "Expected at most one document in the \"{collection}\" collection to match the query, but found more than one."
+                )))
+            }
+
+            async fn auth(&self, req: Option<&Req>, args: Authenticate) -> Result<AuthResult> {
+                let mut request = self.request(RequestOptions {
+                    req: req.cloned(),
+                    ..RequestOptions::default()
+                });
+                if req.is_none() {
+                    request = request.with(|parts| parts.headers = args.headers.clone());
+                }
+                let auth = &self.operations.auth;
+                let Authenticated { user, response_headers } =
+                    auth.authenticate(request.clone(), args).await?;
+                let request = request.with(|parts| parts.user = user.clone());
+                let permissions = auth.permissions(request, Permission::new()).await?;
+                Ok(AuthResult {
+                    permissions,
+                    response_headers,
+                    user,
+                })
+            }
+
+            async fn login(&self, mut args: Login) -> Result<LoginResult> {
+                check!(self args collection "Login Operation.");
+                let hides_token = hides_token(self, &args.collection);
+                let req = self.request(std::mem::take(&mut args.request));
+                let result = self.operations.auth.login(req, args).await?;
+                Ok(without_token(result, hides_token))
+            }
+
+            async fn reset_password(&self, mut args: ResetPassword) -> Result<LoginResult> {
+                check!(self args collection "Reset Password Operation.");
+                let hides_token = hides_token(self, &args.collection);
+                let req = self.request(std::mem::take(&mut args.request));
+                let result = self.operations.auth.reset_password(req, args).await?;
+                Ok(without_token(result, hides_token))
+            }
         }
     };
 }
@@ -105,11 +195,9 @@ local_api! {
         restore_global_version(RestoreGlobalVersion) -> Document: global "";
     }
     auth {
-        login(Login) -> LoginResult: collection "Login Operation.";
         has_first_user(HasFirstUser) -> bool: collection "";
         forgot_password(ForgotPassword) -> Option<String>:
             collection "Forgot Password Operation.";
-        reset_password(ResetPassword) -> LoginResult: collection "Reset Password Operation.";
         unlock(Unlock) -> bool: collection "Unlock Operation.";
         verify_email(VerifyEmail) -> bool: collection "Verify Email Operation.";
         permissions(Permission) -> Permissions: any "";

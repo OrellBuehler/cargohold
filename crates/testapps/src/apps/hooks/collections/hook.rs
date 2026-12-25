@@ -1,6 +1,7 @@
 use cargohold::{
     AfterChangeArgs, BeforeChangeArgs, BeforeOperationArgs, BeforeValidateArgs, Collection,
-    Document, Error, FieldHookArgs, FieldHookOutput, OperationArgs, ReadHookArgs, Result, checkbox,
+    Document, Error, FieldHookArgs, FieldHookOutput, FieldOperation, HookOperation, ReadHookArgs,
+    Result, checkbox,
 };
 
 pub fn hooks() -> Collection {
@@ -29,120 +30,77 @@ pub fn hooks() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:16
-//
-// ({ operation, req }) => {
-//   if (
-//     databaseAdapterSupportsTransactions({
-//       adapter: process.env.PAYLOAD_DATABASE ?? 'mongodb',
-//     }) &&
-//     typeof req.payload.db.beginTransaction === 'function' &&
-//     !req.transactionID &&
-//     ['create', 'delete', 'update'].includes(operation)
-//   ) {
-//     throw new Error('transactionID is missing in beforeOperation hook')
-//   }
-// }
-fn hooks_before_operation(_: BeforeOperationArgs) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:16"))
+fn hooks_before_operation(args: BeforeOperationArgs) -> Result<()> {
+    let is_write = matches!(
+        args.operation,
+        HookOperation::Create | HookOperation::Delete | HookOperation::Update
+    );
+    if is_write && args.req.transaction.is_none() {
+        return Err(missing("transactionID is missing in beforeOperation hook"));
+    }
+    Ok(())
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:29
-//
-// ({ data }) => validateHookOrder('collectionBeforeValidate', data)
-fn hooks_before_validate(_: BeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:29"))
+fn missing(message: &str) -> Error {
+    Error::internal(message).with_name("Error")
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:30
-//
-// ({ data }) => validateHookOrder('collectionBeforeChange', data)
-fn hooks_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:30"))
+fn called(mut doc: Document, hook: &str) -> Document {
+    doc.insert(hook.into(), true.into());
+    doc
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:32
-//
-// ({ doc, previousDoc }) => {
-//   if (!previousDoc) {
-//     throw new Error('previousDoc is missing in afterChange hook')
-//   }
-//   return validateHookOrder('collectionAfterChange', doc)
-// }
-fn hooks_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:32"))
+fn hooks_before_validate(args: BeforeValidateArgs) -> Document {
+    called(args.data, "collectionBeforeValidate")
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:39
-//
-// ({ doc }) => validateHookOrder('collectionBeforeRead', doc)
-fn hooks_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:39"))
+fn hooks_before_change(args: BeforeChangeArgs) -> Document {
+    called(args.data, "collectionBeforeChange")
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:40
-//
-// ({ doc }) => validateHookOrder('collectionAfterRead', doc)
-fn hooks_after_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:40"))
+fn hooks_after_change(args: AfterChangeArgs) -> Result<Document> {
+    if args.previous_doc.is_none() {
+        return Err(missing("previousDoc is missing in afterChange hook"));
+    }
+    Ok(called(args.doc, "collectionAfterChange"))
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:48
-//
-// ({ data }) => {
-//   data.fieldBeforeValidate = true
-//   validateHookOrder('fieldBeforeValidate', data)
-//   return true
-// }
-fn field_before_validate_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:48"))
+fn hooks_before_read(args: ReadHookArgs) -> Document {
+    called(args.doc, "collectionBeforeRead")
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:61
-//
-// ({ data, operation, previousSiblingDoc, previousValue }) => {
-//   if (operation === 'update') {
-//     if (typeof previousValue === 'undefined') {
-//       throw new Error('previousValue is missing in beforeChange hook')
-//     }
-//     if (!previousSiblingDoc) {
-//       throw new Error('previousSiblingDoc is missing in beforeChange hook')
-//     }
-//   }
-//   data.fieldBeforeChange = true
-//   validateHookOrder('fieldBeforeChange', data)
-//   return true
-// }
-fn field_before_change_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:61"))
+fn hooks_after_read(args: ReadHookArgs) -> Document {
+    called(args.doc, "collectionAfterRead")
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:82
-//
-// ({ data, previousDoc, previousSiblingDoc }) => {
-//   data.fieldAfterChange = true
-//   if (!previousDoc) {
-//     throw new Error('previousDoc is missing in afterChange hook')
-//   }
-//   if (!previousSiblingDoc) {
-//     throw new Error('previousSiblingDoc is missing in afterChange hook')
-//   }
-//   validateHookOrder('fieldAfterChange', data)
-//   return true
-// }
-fn field_after_change_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("hooks/collections/Hook/index.ts:82"))
+fn field_before_validate_before_validate(_: FieldHookArgs) -> FieldHookOutput {
+    FieldHookOutput::value(true).set("fieldBeforeValidate", true)
 }
 
-// Not ported yet: hooks/collections/Hook/index.ts:101
-//
-// ({ data }) => {
-//   data.fieldAfterRead = true
-//   validateHookOrder('fieldAfterRead', data)
-//   return true
-// }
-fn field_after_read_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "hooks/collections/Hook/index.ts:101",
-    ))
+fn field_before_change_before_change(args: FieldHookArgs) -> Result<FieldHookOutput> {
+    if args.operation == Some(FieldOperation::Update) {
+        if args.previous_value.is_none() {
+            return Err(missing("previousValue is missing in beforeChange hook"));
+        }
+        if args.previous_sibling_doc.is_none() {
+            return Err(missing(
+                "previousSiblingDoc is missing in beforeChange hook",
+            ));
+        }
+    }
+    Ok(FieldHookOutput::value(true).set("fieldBeforeChange", true))
+}
+
+fn field_after_change_after_change(args: FieldHookArgs) -> Result<FieldHookOutput> {
+    if args.previous_doc.is_none() {
+        return Err(missing("previousDoc is missing in afterChange hook"));
+    }
+    if args.previous_sibling_doc.is_none() {
+        return Err(missing("previousSiblingDoc is missing in afterChange hook"));
+    }
+    Ok(FieldHookOutput::value(true).set("fieldAfterChange", true))
+}
+
+fn field_after_read_after_read(_: FieldHookArgs) -> FieldHookOutput {
+    FieldHookOutput::value(true).set("fieldAfterRead", true)
 }

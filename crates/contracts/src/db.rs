@@ -48,6 +48,15 @@ pub trait DatabaseAdapter: Send + Sync + fmt::Debug {
     fn name(&self) -> &str;
     fn default_id_type(&self) -> IdType;
     fn allow_id_on_create(&self) -> bool;
+
+    async fn create_migration(
+        &self,
+        _config: Arc<SanitizedConfig>,
+        _args: CreateMigration,
+    ) -> Result<CreatedMigration> {
+        Err(Error::not_implemented("creating a migration"))
+    }
+
     async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>>;
 }
 
@@ -64,6 +73,14 @@ macro_rules! database {
 
             fn bulk_operations_single_transaction(&self) -> bool {
                 false
+            }
+
+            fn migrations(&self) -> &Migrations {
+                &NO_MIGRATIONS
+            }
+
+            async fn has_migrations_table(&self, _ctx: &DbContext) -> Result<bool> {
+                Ok(true)
             }
 
             async fn disconnect(&self) -> Result<()> {
@@ -124,15 +141,10 @@ database! {
     update_jobs(UpdateJobs) -> Option<Vec<Document>>;
 
     execute(Execute) -> Vec<Document>;
+    execute_script(ExecuteScript) -> ();
     reset(Reset) -> ();
-    push_schema(PushSchema) -> ();
-    create_migration(CreateMigration) -> CreatedMigration;
-    migrate(Migrate) -> MigrationResult;
-    migrate_down(Migrate) -> MigrationResult;
-    migrate_fresh(Migrate) -> MigrationResult;
-    migrate_refresh(Migrate) -> MigrationResult;
-    migrate_reset(Migrate) -> MigrationResult;
-    migrate_status(Migrate) -> Vec<MigrationStatus>;
+    drop_database(DropDatabase) -> ();
+    push_schema(PushSchema) -> PushedSchema;
 }
 
 macro_rules! args {
@@ -354,11 +366,7 @@ args! {
         params: Vec<Value>,
     }
 
-    pub struct CreateMigration(migration_name: String) {
-        file: Option<String>,
-        force_accept_warning: bool,
-        skip_empty: bool,
-    }
+    pub struct ExecuteScript(sql: String) {}
 }
 
 pub type RelatedAccess = indexmap::IndexMap<String, Where>;
@@ -367,8 +375,34 @@ pub type RelatedAccess = indexmap::IndexMap<String, Where>;
 pub struct Reset;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DropDatabase;
+
+pub trait Prompt: Send + Sync + fmt::Debug {
+    fn confirm(&self, question: &str) -> Result<bool>;
+    fn choose(&self, question: &str, answers: &[String]) -> Result<usize>;
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct PushSchema {
     pub drop_database: bool,
+    pub force_accept_warning: bool,
+    pub prompt: Option<Arc<dyn Prompt>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PushedSchema {
+    pub cancelled: bool,
+    pub statements: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CreateMigration {
+    pub migration_name: Option<String>,
+    pub file: Option<String>,
+    pub force_accept_warning: bool,
+    pub skip_empty: bool,
+    pub prompt: Option<Arc<dyn Prompt>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -414,9 +448,22 @@ pub struct MigrationStatus {
 
 #[derive(Clone, Debug, Default)]
 pub struct Migrate {
-    pub migrations: Vec<Migration>,
     pub force_accept_warning: bool,
+    pub prompt: Option<Arc<dyn Prompt>>,
 }
+
+#[derive(Clone, Debug)]
+pub struct Migrations {
+    pub list: Vec<Migration>,
+    pub run_on_start: bool,
+    pub push_in_development: bool,
+}
+
+static NO_MIGRATIONS: Migrations = Migrations {
+    list: Vec::new(),
+    run_on_start: false,
+    push_in_development: false,
+};
 
 #[derive(Clone, Debug)]
 pub struct Migration {
