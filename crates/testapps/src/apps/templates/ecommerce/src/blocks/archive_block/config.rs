@@ -1,14 +1,29 @@
 use cargohold::{
     Block, ConditionArgs, FieldAdmin, Labels,
     js::{Js, Prop},
-    number, relationship, rich_text, select,
+    number, relationship, rich_text,
+    richtext::{fixed_toolbar_feature, heading_feature, inline_toolbar_feature, lexical},
+    select,
 };
 
-// Not ported yet: intro_content: editor (lexicalEditor), src/blocks/ArchiveBlock/config.ts:17
 pub fn archive() -> Block {
     Block::new("archive")
         .interface_name("ArchiveBlock")
-        .field(rich_text("introContent").label("Intro Content"))
+        .field(
+            rich_text("introContent")
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.root_features;
+                    features.extend([
+                        heading_feature()
+                            .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
+                            .into(),
+                        fixed_toolbar_feature().into(),
+                        inline_toolbar_feature(),
+                    ]);
+                    features
+                }))
+                .label("Intro Content"),
+        )
         .field(
             select(
                 "populateBy",

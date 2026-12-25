@@ -1,10 +1,13 @@
-use std::{borrow::Cow, sync::Arc};
+use std::{borrow::Cow, cmp::Ordering, sync::Arc};
 
 use cargohold_contracts::{
     Api, Document, DocumentRef, FieldOperation, HookOperation, Id, Locale, Operation, PathSegment,
     User, Value, js_number, js_number_to_string,
 };
 use serde::Serialize;
+use unicode_normalization::UnicodeNormalization;
+
+use crate::pattern::{self, Found, Pattern, Search};
 
 #[derive(Clone, Debug)]
 pub enum View<'a> {
@@ -52,6 +55,14 @@ pub trait Js {
 
     fn is_nullish(&self) -> bool {
         matches!(self.view(), View::Undefined | View::Null)
+    }
+
+    fn is_number(&self) -> bool {
+        matches!(self.view(), View::Number(number) if number.is_finite())
+    }
+
+    fn is_whole(&self) -> bool {
+        matches!(self.view(), View::Number(number) if number.is_finite() && number.fract() == 0.0)
     }
 
     fn is_array(&self) -> bool {
@@ -191,11 +202,141 @@ pub trait Js {
         }
     }
 
-    fn split(&self, separator: &str) -> Option<Value> {
-        self.as_text().map(|text| match separator {
-            "" => text.chars().map(String::from).collect(),
-            separator => text.split(separator).collect(),
+    fn split(&self, separator: impl Search) -> Option<Value> {
+        self.as_text().map(|text| pattern::split(&text, &separator))
+    }
+
+    fn found(&self, pattern: &Pattern) -> Option<Value> {
+        self.as_text().map(|text| pattern::found(&text, pattern))
+    }
+
+    fn replaced(&self, search: impl Search, by: impl Js) -> Option<String> {
+        let is_global = search.is_global();
+        self.as_text()
+            .map(|text| pattern::replace_by_text(&text, &search, is_global, &by.to_text()))
+    }
+
+    fn replaced_all(&self, search: impl Search, by: impl Js) -> Option<String> {
+        self.as_text()
+            .map(|text| pattern::replace_by_text(&text, &search, true, &by.to_text()))
+    }
+
+    fn replaced_with(
+        &self,
+        search: impl Search,
+        by: impl FnMut(&Found) -> String,
+    ) -> Option<String> {
+        let is_global = search.is_global();
+        self.as_text()
+            .map(|text| pattern::replace(&text, &search, is_global, by))
+    }
+
+    fn slice(&self, start: impl Js, end: impl Js) -> Option<Value> {
+        let range = |length| {
+            let start = from_end(&start, 0, length);
+            start..from_end(&end, length, length).max(start)
+        };
+        match self.view() {
+            View::Array(items) => Some(items[range(items.len())].to_vec().into()),
+            View::Text(text) => {
+                let units: Vec<u16> = text.encode_utf16().collect();
+                Some(String::from_utf16_lossy(&units[range(units.len())]).into())
+            }
+            _ => None,
+        }
+    }
+
+    fn substring(&self, start: impl Js, end: impl Js) -> Option<String> {
+        let units: Vec<u16> = self.as_text()?.encode_utf16().collect();
+        let place = |number: f64| whole(number).clamp(0.0, units.len() as f64) as usize;
+        let start = place(start.to_number());
+        let end = match end.is_undefined() {
+            true => units.len(),
+            false => place(end.to_number()),
+        };
+        Some(String::from_utf16_lossy(
+            &units[start.min(end)..start.max(end)],
+        ))
+    }
+
+    fn char_at(&self, place: impl Js) -> Option<String> {
+        let place = whole(place.to_number());
+        self.substring(place, place + 1.0)
+    }
+
+    fn index_of(&self, item: impl Js) -> f64 {
+        let place = match self.view() {
+            View::Array(items) => items.iter().position(|own| own.is(&item)),
+            View::Text(text) => text
+                .find(&item.to_text())
+                .map(|at| text[..at].encode_utf16().count()),
+            _ => None,
+        };
+        place.map_or(-1.0, |place| place as f64)
+    }
+
+    fn pad_start(&self, length: impl Js, by: impl Js) -> Option<String> {
+        let text = self.as_text()?;
+        Some(padding(&text, &length, &by) + &text)
+    }
+
+    fn pad_end(&self, length: impl Js, by: impl Js) -> Option<String> {
+        let text = self.as_text()?;
+        let padding = padding(&text, &length, &by);
+        Some(text.into_owned() + &padding)
+    }
+
+    fn normalized(&self, form: &str) -> Option<String> {
+        self.as_text().map(|text| match form {
+            "NFD" => text.nfd().collect(),
+            "NFKC" => text.nfkc().collect(),
+            "NFKD" => text.nfkd().collect(),
+            _ => text.nfc().collect(),
         })
+    }
+
+    fn order(&self, other: impl Js) -> Option<Ordering> {
+        match (self.view(), other.view()) {
+            (View::Text(one), View::Text(two)) => Some(one.encode_utf16().cmp(two.encode_utf16())),
+            _ => self.to_number().partial_cmp(&other.to_number()),
+        }
+    }
+
+    fn is_below(&self, other: impl Js) -> bool {
+        self.order(other).is_some_and(Ordering::is_lt)
+    }
+
+    fn is_at_most(&self, other: impl Js) -> bool {
+        self.order(other).is_some_and(Ordering::is_le)
+    }
+
+    fn is_above(&self, other: impl Js) -> bool {
+        self.order(other).is_some_and(Ordering::is_gt)
+    }
+
+    fn is_at_least(&self, other: impl Js) -> bool {
+        self.order(other).is_some_and(Ordering::is_ge)
+    }
+
+    fn sorted(&self, order: impl Fn(&Value, &Value) -> f64) -> Option<Value> {
+        self.list().map(|items| {
+            let mut items = items.clone();
+            items.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+            items.into()
+        })
+    }
+
+    fn sorted_as_texts(&self) -> Option<Value> {
+        self.list().map(|items| {
+            let mut items = items.clone();
+            items.sort_by_cached_key(|item| item.to_text().encode_utf16().collect::<Vec<_>>());
+            items.into()
+        })
+    }
+
+    fn reversed(&self) -> Option<Value> {
+        self.list()
+            .map(|items| items.iter().rev().cloned().collect())
     }
 
     fn join(&self, separator: &str) -> Option<String> {
@@ -223,7 +364,37 @@ pub trait Js {
     }
 }
 
-fn is_space(letter: char) -> bool {
+fn whole(number: f64) -> f64 {
+    match number.is_nan() {
+        true => 0.0,
+        false => number.trunc(),
+    }
+}
+
+fn from_end(place: &impl Js, default: usize, length: usize) -> usize {
+    if place.is_undefined() {
+        return default;
+    }
+    let place = whole(place.to_number());
+    let place = match place < 0.0 {
+        true => place + length as f64,
+        false => place,
+    };
+    place.clamp(0.0, length as f64) as usize
+}
+
+fn padding(text: &str, length: &impl Js, by: &impl Js) -> String {
+    let by: Vec<u16> = match by.is_undefined() {
+        true => vec![b' '.into()],
+        false => by.to_text().encode_utf16().collect(),
+    };
+    let length = whole(length.to_number()).max(0.0) as usize;
+    let missing = length.saturating_sub(text.encode_utf16().count());
+    let units: Vec<u16> = by.iter().copied().cycle().take(missing).collect();
+    String::from_utf16_lossy(&units)
+}
+
+pub fn is_space(letter: char) -> bool {
     letter.is_whitespace() && letter != '\u{85}' || letter == '\u{feff}'
 }
 

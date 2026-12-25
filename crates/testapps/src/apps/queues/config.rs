@@ -3,7 +3,9 @@ use cargohold::{
     ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, SyncFunction, Task, TaskArgs,
     TypescriptConfig, Workflow, checkbox,
     js::{Assign, Js, Prop},
-    number, relationship, rich_text, text,
+    number, relationship, rich_text,
+    richtext::lexical,
+    text,
 };
 
 use crate::apps::queues::{
@@ -43,7 +45,6 @@ fn simple() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: editor (lexicalEditor), queues/getConfig.ts:118
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().auto_login(AutoLogin {
@@ -54,6 +55,7 @@ pub fn config(config: Config) -> Config {
         }))
         .collection(posts())
         .collection(simple())
+        .editor(lexical())
         .jobs(
             Jobs::new()
                 .auto_run(AutoRun::Crons(vec![

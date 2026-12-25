@@ -1,10 +1,11 @@
 use cargohold::{
     Block, ConditionArgs, Field, FieldAdmin, array, checkbox, document, group,
     js::{Js, Prop},
-    radio, relationship, rich_text, row, select, text,
+    radio, relationship, rich_text,
+    richtext::{fixed_toolbar_feature, heading_feature, inline_toolbar_feature, lexical},
+    row, select, text,
 };
 
-// Not ported yet: rich_text: editor (lexicalEditor), src/blocks/Content/config.ts:39
 fn column_fields() -> Vec<Field> {
     vec![
         select(
@@ -18,7 +19,20 @@ fn column_fields() -> Vec<Field> {
         )
         .default_value("oneThird")
         .into(),
-        rich_text("richText").without_label().into(),
+        rich_text("richText")
+            .editor(lexical().features_with(|args| {
+                let mut features = args.root_features;
+                features.extend([
+                    heading_feature()
+                        .enabled_heading_sizes(["h2", "h3", "h4"])
+                        .into(),
+                    fixed_toolbar_feature().into(),
+                    inline_toolbar_feature(),
+                ]);
+                features
+            }))
+            .without_label()
+            .into(),
         checkbox("enableLink").into(),
         group("link")
             .admin(

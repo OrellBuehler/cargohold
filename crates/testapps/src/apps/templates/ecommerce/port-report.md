@@ -8,49 +8,20 @@ Written by `cargohold-port`, do not edit.
 | Collections | 4 |
 | Globals | 2 |
 | Blocks | 8 |
-| Fields | 98 |
+| Fields | 99 |
 | Endpoints | 0 |
-| Functions | 32 of 32 |
+| Functions | 34 of 34 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 30 of 30 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 32 of 32 |
 
 ## Left to do
 
-- 9 times: has no counterpart yet
+- 1 times: has no counterpart yet
 - 3 times: is not ported
-
-### src/blocks/archive_block/config
-
-- `intro_content: editor (lexicalEditor)` has no counterpart yet, `src/blocks/ArchiveBlock/config.ts:17`
-
-### src/blocks/banner/config
-
-- `content: editor (lexicalEditor)` has no counterpart yet, `src/blocks/Banner/config.ts:27`
-
-### src/blocks/call_to_action/config
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `src/blocks/CallToAction/config.ts:19`
-
-### src/blocks/content/config
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `src/blocks/Content/config.ts:39`
-
-### src/blocks/form/config
-
-- `intro_content: editor (lexicalEditor)` has no counterpart yet, `src/blocks/Form/config.ts:31`
-
-### src/collections/media
-
-- `caption: editor (lexicalEditor)` has no counterpart yet, `src/collections/Media.ts:36`
-
-### src/fields/hero
-
-- `rich_text: editor (lexicalEditor)` has no counterpart yet, `src/fields/hero.ts:44`
 
 ### src/payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:60`
-- `editor (lexicalEditor)` has no counterpart yet, `src/payload.config.ts:63`
 - `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
 - `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:26`
 - `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:23`
@@ -67,3 +38,15 @@ Written by `cargohold-port`, do not edit.
 | `next` | belongs to the browser or the website, not to the server | `src/app/(app)/next/preview/route.ts`, `src/collections/Pages/hooks/revalidatePage.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
+
+## Components of the admin panel
+
+`components.json` lists 10 components for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.
+
+### Server components to check before they go to the browser
+
+Payload runs these on the server. Here they run in the browser, where anyone can read their code, also without a login. Look at each file, then change its entry in `components.json` to `{ "component": "…", "browserSafe": true }`.
+
+- `@/components/BeforeLogin#BeforeLogin`: `src/components/BeforeLogin/index.tsx`
+  - `src/components/BeforeLogin/index.tsx:9` reads environment variables
+- `@/components/GettingStarted#GettingStarted`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`

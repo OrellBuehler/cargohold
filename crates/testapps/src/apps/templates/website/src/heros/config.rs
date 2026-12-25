@@ -1,10 +1,11 @@
 use cargohold::{
     ConditionArgs, Field, FieldAdmin, array, checkbox, document, group,
     js::{Js, Prop},
-    radio, relationship, rich_text, row, select, text, upload,
+    radio, relationship, rich_text,
+    richtext::{fixed_toolbar_feature, heading_feature, inline_toolbar_feature, lexical},
+    row, select, text, upload,
 };
 
-// Not ported yet: rich_text: editor (lexicalEditor), src/heros/config.ts:44
 pub fn hero() -> Field {
     group("hero")
         .field(
@@ -21,7 +22,21 @@ pub fn hero() -> Field {
             .label("Type")
             .required(),
         )
-        .field(rich_text("richText").without_label())
+        .field(
+            rich_text("richText")
+                .editor(lexical().features_with(|args| {
+                    let mut features = args.root_features;
+                    features.extend([
+                        heading_feature()
+                            .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
+                            .into(),
+                        fixed_toolbar_feature().into(),
+                        inline_toolbar_feature(),
+                    ]);
+                    features
+                }))
+                .without_label(),
+        )
         .field(
             array("links")
                 .field(

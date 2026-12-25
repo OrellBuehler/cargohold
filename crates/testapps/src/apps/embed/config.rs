@@ -1,11 +1,11 @@
 use std::env;
 
-use cargohold::{Config, TypescriptConfig};
+use cargohold::{Config, TypescriptConfig, richtext::lexical};
 
-// Not ported yet: editor (lexicalEditor), embed/config.ts:21
 pub fn config(config: Config) -> Config {
     config
         .cookie_prefix("payload")
+        .editor(lexical())
         .server_url(format!(
             "http://localhost:{}",
             env::var("PORT").unwrap_or_else(|_| "3000".into())

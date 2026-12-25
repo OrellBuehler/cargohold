@@ -6,7 +6,7 @@ use cargohold::{
 pub async fn long_running_handler(args: WorkflowArgs) -> Result<()> {
     for i in 0..4 {
         args.tasks
-            .inline(i.to_string().to_string(), Document::new(), |_: TaskArgs| {
+            .inline(i.to_string(), Document::new(), |_: TaskArgs| {
                 run_async(async move {
                     sleep(500).await;
                     Ok(Document::new())

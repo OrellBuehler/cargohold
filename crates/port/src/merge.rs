@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::{
-    module::is_trait_used,
+    module::{JS_FUNCTIONS, is_trait_used, may_call_local_api},
     rust::{Before, names},
 };
 
@@ -16,6 +16,16 @@ pub struct Source {
 pub struct CodeItem {
     pub name: String,
     pub text: String,
+}
+
+impl CodeItem {
+    fn is_private_value(&self) -> bool {
+        self.text.lines().any(|line| {
+            ["fn ", "async fn ", "const ", "static "]
+                .iter()
+                .any(|start| line.starts_with(start))
+        })
+    }
 }
 
 #[derive(Default)]
@@ -215,7 +225,7 @@ pub struct Merged {
 
 pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]) -> Merged {
     let mut new = read(new);
-    let hashes: Hashes = new
+    let mut hashes: Hashes = new
         .items
         .iter()
         .map(|item| (item.name.clone(), hash(&item.text)))
@@ -249,6 +259,11 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         }
         previous = Some(&item.name);
     }
+    if !kept.is_empty() {
+        while let Some(at) = unused(&new.items, &old.items) {
+            hashes.remove(&new.items.remove(at).name);
+        }
+    }
     let code = joined(&new.items);
     if !kept.is_empty() {
         let old_code = joined(&old.items);
@@ -257,16 +272,18 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
             .into_iter()
             .flat_map(used_names)
             .collect();
-        let written: Vec<CodeItem> = new
+        let (by_hand, written): (Vec<CodeItem>, Vec<CodeItem>) = new
             .items
             .iter()
-            .filter(|item| !kept.contains(&item.name))
             .cloned()
-            .collect();
-        let written = joined(&written);
+            .partition(|item| kept.contains(&item.name));
+        let (by_hand, written) = (joined(&by_hand), joined(&written));
         new.uses
             .retain(&|name| is_trait_used(name, &written).unwrap_or(true));
         let keep = |name: &str| {
+            if name == "LocalApi" && may_call_local_api(&by_hand) {
+                return true;
+            }
             is_trait_used(name, &code)
                 .unwrap_or_else(|| used.contains(name) || !used_before.contains(name))
         };
@@ -295,6 +312,17 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
     }
 }
 
+fn unused(items: &[CodeItem], old: &[CodeItem]) -> Option<usize> {
+    items.iter().position(|item| {
+        item.is_private_value()
+            && !old.iter().any(|own| own.name == item.name)
+            && !items
+                .iter()
+                .filter(|other| other.name != item.name)
+                .any(|other| names(&other.text).iter().any(|name| name.text == item.name))
+    })
+}
+
 fn joined(items: &[CodeItem]) -> String {
     let texts: Vec<&str> = items.iter().map(|item| item.text.as_str()).collect();
     texts.join("\n\n")
@@ -304,6 +332,7 @@ fn used_names(code: &str) -> HashSet<&str> {
     names(code)
         .into_iter()
         .filter(|token| matches!(token.before, Before::Other))
+        .filter(|token| token.after == Some('(') || !JS_FUNCTIONS.contains(&token.text))
         .map(|token| token.text)
         .collect()
 }
@@ -355,6 +384,48 @@ pub fn posts() -> Collection {
         assert_eq!(merged.text, edited);
         let again = merge(GENERATED, Some(edited), &merged.hashes, &[]);
         assert_eq!(again.text, edited);
+    }
+
+    #[test]
+    fn functions_that_only_a_replaced_function_needs_are_left_out() {
+        let lock = merge(GENERATED, None, &Hashes::new(), &[]).hashes;
+        let edited = GENERATED.replace(
+            "Err(Error::not_implemented(\"a.ts:1\"))",
+            "Err(Error::internal(\"no\"))",
+        );
+        let new = GENERATED.replace("Err(Error::not_implemented(\"a.ts:1\"))", "Ok(is_on())")
+            + "
+fn is_on() -> bool {
+    LIMIT > 1
+}
+
+const LIMIT: i64 = 2;
+";
+        let merged = merge(&new, Some(&edited), &lock, &[]);
+        assert_eq!(merged.text, edited);
+        assert!(!merged.hashes.contains_key("is_on"));
+    }
+
+    #[test]
+    fn only_imports_that_are_used_stay() {
+        let new = "use cargohold::{Result, js::random};
+
+fn read() -> Result<f64> {
+    Ok(random())
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use cargohold::{LocalApi, Req, Result};
+
+async fn read(req: Req) -> Result<f64> {
+    let random = req
+        .cms
+        .count(\"posts\")
+        .await?;
+    Ok(random as f64)
+}
+";
+        assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
     }
 
     #[test]

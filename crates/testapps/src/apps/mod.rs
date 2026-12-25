@@ -80,6 +80,7 @@ mod plugin_sentry;
 mod plugin_seo;
 mod plugin_stripe;
 mod plugins;
+mod port_example;
 mod query_presets;
 mod queues;
 mod relationships;
@@ -270,6 +271,7 @@ pub const APPS: &[(&str, App)] = &[
     ("plugin-seo", plugin_seo::config::config),
     ("plugin-stripe", plugin_stripe::config::config),
     ("plugins", plugins::config::config),
+    ("port-example", port_example::src::payload_config::config),
     ("query-presets", query_presets::config::config),
     ("queues", queues::config::config),
     (
@@ -360,6 +362,10 @@ pub const APPS: &[(&str, App)] = &[
     (
         "templates/website",
         templates::website::src::payload_config::config,
+    ),
+    (
+        "templates/with-postgres",
+        templates::with_postgres::src::payload_config::config,
     ),
     ("trailing-slash", trailing_slash::config::config),
     ("trash", trash::config::config),
