@@ -18,7 +18,7 @@ mod timezones;
 mod uploads;
 mod widgets;
 
-use std::{collections::HashSet, sync::Arc};
+use std::{cell::RefCell, collections::HashSet, sync::Arc};
 
 use cargohold_contracts::{
     Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, Result,
@@ -149,16 +149,19 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
         .chain(globals.iter().map(|one| &one.fields));
     if settings.editor.is_some() || fields.into_iter().any(|fields| has_rich_text(fields)) {
         let draft = finish(&settings, &blocks, &collections, &globals)?;
+        let translations = RefCell::default();
         let mut editors = Editors {
             config: &draft,
             default: None,
             shared: &shared,
+            translations: &translations,
         };
         if let Some(editor) = &settings.editor {
             settings.editor = Some(editors.prepare(editor, true, false)?);
             editors.default = settings.editor.as_ref();
         }
         editors.finish(&mut blocks, &mut collections, &mut globals)?;
+        settings::add_translations(&mut settings, &translations.take());
     }
     let config = finish(&settings, &blocks, &collections, &globals)?;
     Ok((config, db))
