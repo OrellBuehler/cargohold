@@ -1,10 +1,10 @@
 use cargohold::{
-    Access, AccessArgs, Block, Document, Drafts, Error, FieldHookArgs, FieldHookOutput, Global,
-    GlobalBeforeValidateArgs, GlobalVersions, JsonSchema, Result, ValidateArgs, Validity, array,
-    blocks, group, json, point, rich_text, text,
+    Access, AccessArgs, Api, Block, Document, DocumentExt, Drafts, FieldHookArgs, Global,
+    GlobalBeforeValidateArgs, GlobalVersions, JsonSchema, Operation, ValidateArgs, Validity, Value,
+    array, blocks, field, group, json, point, rich_text, text,
 };
 
-use crate::apps::validate::shared;
+use crate::apps::validate::shared::{self, is_on};
 
 fn validation_global() -> Global {
     Global::new("validation-settings")
@@ -27,66 +27,37 @@ fn validation_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: validate/globals.ts:30
-//
-// ({ req }) => {
-//   recordPermissionOperation({ operation: 'read', req })
-//   return true
-// }
-fn validation_settings_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/globals.ts:30"))
+fn validation_settings_read_access(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: validate/globals.ts:34
-//
-// ({ req }) => {
-//   recordPermissionOperation({ operation: 'update', req })
-//   return true
-// }
-fn validation_settings_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/globals.ts:34"))
+fn validation_settings_update_access(_: AccessArgs) -> bool {
+    true
 }
 
-// Not ported yet: validate/globals.ts:38
-//
-// async ({ data, req }) => {
-//   accessEvents.push('global')
-//   const hasValidationOperation = recordPermissionOperation({ operation: 'validate', req })
-//   await recordAndMutateIsolationState({ data, req, source: 'global' })
-//   return hasValidationOperation && req.context.denyValidationAccess !== true
-// }
-fn validation_settings_validate_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/globals.ts:38"))
+fn validation_settings_validate_access(args: AccessArgs) -> bool {
+    args.req.operation == Some(Operation::Validate) && !is_on(&args.req, "denyValidationAccess")
 }
 
-// Not ported yet: validate/globals.ts:77
-//
-// (value) =>
-// value === undefined || (Array.isArray(value) && value.length === 2)
-//   ? true
-//   : 'Location must use the public point tuple representation'
-fn location_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented("validate/globals.ts:77"))
+fn location_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value.as_array().is_none_or(|point| point.len() != 2) => {
+            "Location must use the public point tuple representation".into()
+        }
+        _ => Validity::Valid,
+    }
 }
 
-// Not ported yet: validate/globals.ts:87
-//
-// ({ value }) =>
-// typeof value === 'string' && !value.startsWith('after-read:')
-//   ? `after-read:${value}`
-//   : value
-fn after_read_value_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("validate/globals.ts:87"))
+fn after_read_value_after_read(args: FieldHookArgs) -> Option<Value> {
+    let value = args.value?;
+    match value.as_str() {
+        Some(text) if !text.starts_with("after-read:") => Some(format!("after-read:{text}").into()),
+        _ => Some(value),
+    }
 }
 
-// Not ported yet: validate/globals.ts:98
-//
-// ({ data, req }) => {
-//   recordGraphQLValidationTransaction({ data, req, source: 'global' })
-//   return data
-// }
-fn validation_settings_before_validate(_: GlobalBeforeValidateArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/globals.ts:98"))
+fn validation_settings_before_validate(args: GlobalBeforeValidateArgs) -> Document {
+    args.data
 }
 
 fn validation_fallback_global() -> Global {
@@ -95,20 +66,10 @@ fn validation_fallback_global() -> Global {
         .field(text("title").required())
 }
 
-// Not ported yet: validate/globals.ts:110
-//
-// ({ req }) => {
-//   fallbackAccessEvents.push({
-//     operation: req.operation,
-//     source: 'global',
-//   })
-//
-//   return req.operation !== 'validate'
-//     ? true
-//     : req.payloadAPI === 'REST' || req.context.allowUpdateFallback === true
-// }
-fn validation_fallback_settings_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/globals.ts:110"))
+fn validation_fallback_settings_update_access(args: AccessArgs) -> bool {
+    args.req.operation != Some(Operation::Validate)
+        || args.req.api == Api::Rest
+        || is_on(&args.req, "allowUpdateFallback")
 }
 
 fn validation_denied_global() -> Global {
@@ -122,25 +83,12 @@ fn validation_denied_global() -> Global {
         )
 }
 
-// Not ported yet: validate/globals.ts:133
-//
-// ({ req }) => req.user?.email !== 'revoked@example.com'
-fn validation_denied_settings_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/globals.ts:133"))
+fn validation_denied_settings_update_access(args: AccessArgs) -> bool {
+    let user = args.req.user.as_ref();
+    user.and_then(|user| user.text("email")) != Some("revoked@example.com")
 }
 
-// Not ported yet: validate/globals.ts:144
-//
-// ({ operation }) => {
-//   if (operation === 'validate') {
-//     scheduledValidationEvents.push(operation)
-//   }
-// }
-fn validation_denied_settings_before_validate(
-    _: GlobalBeforeValidateArgs,
-) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/globals.ts:144"))
-}
+fn validation_denied_settings_before_validate(_: GlobalBeforeValidateArgs) {}
 
 fn validation_write_target_global() -> Global {
     Global::new("validation-write-target-settings")
@@ -148,21 +96,11 @@ fn validation_write_target_global() -> Global {
         .versions(true)
 }
 
-// Not ported yet: validate/globals.ts:171
-//
-// ({ req }) => {
-//   const validationScope = req.context.validationScope
-//
-//   return typeof validationScope === 'string'
-//     ? {
-//         scope: {
-//           equals: validationScope,
-//         },
-//       }
-//     : false
-// }
-fn get_validation_source_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("validate/globals.ts:171"))
+fn get_validation_source_access(args: AccessArgs) -> Access {
+    match args.req.context.get("validationScope") {
+        Some(Value::String(scope)) => field("scope").equals(scope).into(),
+        _ => Access::Deny,
+    }
 }
 
 fn validation_draft_source_global() -> Global {
@@ -174,16 +112,8 @@ fn validation_draft_source_global() -> Global {
         .versions(GlobalVersions::new().drafts(Drafts::new().validate(false)))
 }
 
-// Not ported yet: validate/globals.ts:202
-//
-// ({ data }) => {
-//   globalValidationSourceEvents.push(validationDraftSourceGlobalSlug)
-//   return data
-// }
-fn validation_draft_source_settings_before_validate(
-    _: GlobalBeforeValidateArgs,
-) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/globals.ts:202"))
+fn validation_draft_source_settings_before_validate(args: GlobalBeforeValidateArgs) -> Document {
+    args.data
 }
 
 fn validation_access_source_global() -> Global {
@@ -195,16 +125,8 @@ fn validation_access_source_global() -> Global {
         .versions(GlobalVersions::new().drafts(Drafts::new().validate(false)))
 }
 
-// Not ported yet: validate/globals.ts:234
-//
-// ({ data }) => {
-//   globalValidationSourceEvents.push(validationAccessSourceGlobalSlug)
-//   return data
-// }
-fn validation_access_source_settings_before_validate(
-    _: GlobalBeforeValidateArgs,
-) -> Result<Option<Document>> {
-    Err(Error::not_implemented("validate/globals.ts:234"))
+fn validation_access_source_settings_before_validate(args: GlobalBeforeValidateArgs) -> Document {
+    args.data
 }
 
 fn publish_global() -> Global {

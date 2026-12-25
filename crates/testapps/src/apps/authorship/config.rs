@@ -1,8 +1,10 @@
 use cargohold::{
     Access, AccessArgs, AdminConfig, Authorship, Collection, CollectionVersions, Config,
-    DisabledIn, Error, FieldAccessArgs, FieldAdmin, FieldHookArgs, FieldHookOutput, Global,
-    GlobalVersions, Result, TypescriptConfig, group, relationship, text,
+    DisabledIn, DocumentExt, FieldAdmin, Global, GlobalVersions, TypescriptConfig, field, group,
+    relationship, text,
 };
+
+use cargohold_fields::{created_by, updated_by};
 
 fn users() -> Collection {
     Collection::new("users")
@@ -11,11 +13,11 @@ fn users() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: authorship/config.ts:65
-//
-// ({ req: { user } }) => (user ? { id: { equals: user.id } } : false)
-fn users_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented("authorship/config.ts:65"))
+fn users_read_access(args: AccessArgs) -> Access {
+    match &args.req.user {
+        Some(user) => field("id").equals(user.id()).into(),
+        None => Access::Deny,
+    }
 }
 
 fn admins() -> Collection {
@@ -71,80 +73,6 @@ fn updated_only() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: create of a package
-//
-// ()=>false
-fn created_by_create_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("create of a package"))
-}
-
-// Not ported yet: update of a package
-//
-// ()=>false
-fn created_by_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("update of a package"))
-}
-
-// Not ported yet: setCreatedBy of a package
-//
-// ({collection,context,data,operation,overrideAccess,previousValue,req})=>{const isFirstWrite=operation==="create"||(operation==="validate"||!collection)&&isNewDoc(context);if(!isFirstWrite){return previousValue}if(overrideAccess&&wasAuthorshipSubmitted("createdBy",context)){return data?.createdBy}return userToRelation(req)??previousValue}
-pub fn created_by_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("setCreatedBy of a package"))
-}
-
-// Not ported yet: clearCreatedByOnDuplicate of a package
-//
-// ({siblingData})=>{delete siblingData.createdBy}
-pub fn created_by_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "clearCreatedByOnDuplicate of a package",
-    ))
-}
-
-// Not ported yet:  of a package
-//
-// ({context,siblingData})=>{const submitted=getSubmittedAuthorship(context)??{};submitted[fieldName]=siblingData[fieldName]!==void 0;context[SUBMITTED_AUTHORSHIP_CONTEXT_KEY]=submitted;return void 0}
-fn created_by_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(" of a package"))
-}
-
-// Not ported yet: create of a package
-//
-// ()=>false
-fn updated_by_create_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("create of a package"))
-}
-
-// Not ported yet: update of a package
-//
-// ()=>false
-fn updated_by_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented("update of a package"))
-}
-
-// Not ported yet: setUpdatedBy of a package
-//
-// ({context,data,overrideAccess,previousValue,req})=>{if(overrideAccess&&wasAuthorshipSubmitted("updatedBy",context)){return data?.updatedBy}return userToRelation(req)??previousValue}
-fn updated_by_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("setUpdatedBy of a package"))
-}
-
-// Not ported yet: clearUpdatedByOnDuplicate of a package
-//
-// ({siblingData})=>{delete siblingData.updatedBy}
-fn updated_by_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "clearUpdatedByOnDuplicate of a package",
-    ))
-}
-
-// Not ported yet:  of a package
-//
-// ({context,siblingData})=>{const submitted=getSubmittedAuthorship(context)??{};submitted[fieldName]=siblingData[fieldName]!==void 0;context[SUBMITTED_AUTHORSHIP_CONTEXT_KEY]=submitted;return void 0}
-fn updated_by_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(" of a package"))
-}
-
 fn custom_authorship() -> Collection {
     Collection::new("custom-authorship")
         .create_access(|_| true)
@@ -153,40 +81,24 @@ fn custom_authorship() -> Collection {
         .update_access(|_| true)
         .field(text("title"))
         .field(
-            relationship("createdBy", [])
-                .label("Author")
-                .max_depth(1)
-                .admin(
-                    FieldAdmin::new()
-                        .disabled(DisabledIn {
-                            bulk_edit: Some(true),
-                            ..DisabledIn::default()
-                        })
-                        .hidden(false),
-                )
-                .create_access(created_by_create_access)
-                .update_access(created_by_update_access)
-                .before_change(created_by_before_change)
-                .before_duplicate(created_by_before_duplicate)
-                .before_validate(created_by_before_validate),
+            created_by().label("Author").admin(
+                FieldAdmin::new()
+                    .disabled(DisabledIn {
+                        bulk_edit: Some(true),
+                        ..DisabledIn::default()
+                    })
+                    .hidden(false),
+            ),
         )
         .field(
-            relationship("updatedBy", [])
-                .label("Editor")
-                .max_depth(1)
-                .admin(
-                    FieldAdmin::new()
-                        .disabled(DisabledIn {
-                            bulk_edit: Some(true),
-                            ..DisabledIn::default()
-                        })
-                        .hidden(false),
-                )
-                .create_access(updated_by_create_access)
-                .update_access(updated_by_update_access)
-                .before_change(updated_by_before_change)
-                .before_duplicate(updated_by_before_duplicate)
-                .before_validate(updated_by_before_validate),
+            updated_by().label("Editor").admin(
+                FieldAdmin::new()
+                    .disabled(DisabledIn {
+                        bulk_edit: Some(true),
+                        ..DisabledIn::default()
+                    })
+                    .hidden(false),
+            ),
         )
 }
 

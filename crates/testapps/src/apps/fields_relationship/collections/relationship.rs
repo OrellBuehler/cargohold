@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, Collection, CollectionAdmin, Error, FieldAdmin, FilterOptions, FilterOptionsArgs,
-    Result, array, collapsible, field, relationship, text,
+    Access, Collection, CollectionAdmin, FieldAdmin, FilterOptions, FilterOptionsArgs, Value,
+    Where, array, collapsible, field, relationship, text,
 };
 
 pub fn fields_relationship() -> Collection {
@@ -108,59 +108,23 @@ pub fn fields_relationship() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields-relationship/collections/Relationship/index.ts:72
-//
-// (args: FilterOptionsProps<FieldsRelationship>) => {
-//   return {
-//     id: {
-//       equals: args.data.relationship,
-//     },
-//   }
-// }
-fn relationship_filtered_by_id_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "fields-relationship/collections/Relationship/index.ts:72",
-    ))
+fn relationship_filtered_by_id_filter_options(args: FilterOptionsArgs) -> Where {
+    field("id").equals(args.data.get("relationship").cloned().unwrap_or_default())
 }
 
-// Not ported yet: fields-relationship/collections/Relationship/index.ts:149
-//
-// (args: FilterOptionsProps<FieldsRelationship>) => {
-//   return {
-//     id: {
-//       equals: args.data.relationship,
-//     },
-//   }
-// }
-fn relationship_filtered_async_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "fields-relationship/collections/Relationship/index.ts:149",
-    ))
+fn relationship_filtered_async_filter_options(args: FilterOptionsArgs) -> Where {
+    field("id").equals(args.data.get("relationship").cloned().unwrap_or_default())
 }
 
-// Not ported yet: fields-relationship/collections/Relationship/index.ts:161
-//
-// ({ relationTo, siblingData }) => {
-//   if (relationTo === relationOneSlug) {
-//     return { name: { equals: 'include' } }
-//   }
-//
-//   if (relationTo === relationTrueFilterOptionSlug) {
-//     return true
-//   }
-//
-//   if (relationTo === relationFalseFilterOptionSlug) {
-//     return false
-//   }
-//
-//   if (siblingData.filter) {
-//     return { name: { contains: siblingData.filter } }
-//   }
-//
-//   return { and: [] }
-// }
-fn relationship_many_filtered_filter_options(_: FilterOptionsArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "fields-relationship/collections/Relationship/index.ts:161",
-    ))
+fn relationship_many_filtered_filter_options(args: FilterOptionsArgs) -> Access {
+    match args.relation_to.as_deref() {
+        Some("relation-one") => return field("name").equals("include").into(),
+        Some("relation-filter-true") => return Access::Allow,
+        Some("relation-filter-false") => return Access::Deny,
+        _ => {}
+    }
+    match args.sibling_data.get("filter").and_then(Value::as_str) {
+        Some(filter) if !filter.is_empty() => field("name").contains(filter).into(),
+        _ => Where::default().into(),
+    }
 }

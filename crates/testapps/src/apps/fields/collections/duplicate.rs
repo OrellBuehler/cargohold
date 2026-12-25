@@ -1,6 +1,5 @@
 use cargohold::{
-    Block, Collection, Error, FieldHookArgs, FieldHookOutput, Result, array, blocks, group, json,
-    text,
+    Block, Collection, Error, FieldHookArgs, Result, Value, array, blocks, group, json, text,
 };
 
 pub fn duplicate_fields() -> Collection {
@@ -51,19 +50,16 @@ pub fn duplicate_fields() -> Collection {
         )
 }
 
-// Not ported yet: fields/collections/Duplicate/index.ts:30
-//
-// ({ req, value }) => {
-//   if (req.context.shouldThrowDisabledDuplicateDescendantHook) {
-//     throw new Error('disabled descendant hook should not run')
-//   }
-//
-//   return value
-// }
-fn value_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Duplicate/index.ts:30",
-    ))
+fn value_before_duplicate(args: FieldHookArgs) -> Result<Option<Value>> {
+    if args
+        .req
+        .context
+        .get("shouldThrowDisabledDuplicateDescendantHook")
+        .is_some_and(|value| value == true)
+    {
+        return Err(Error::internal("disabled descendant hook should not run"));
+    }
+    Ok(args.value)
 }
 
 fn disabled_block() -> Block {
@@ -71,17 +67,14 @@ fn disabled_block() -> Block {
         .field(text("value").default_value("duplicate-disabled-block-default"))
 }
 
-// Not ported yet: fields/collections/Duplicate/index.ts:107
-//
-// ({ req, value }) => {
-//   if (req.context.shouldThrowDisabledDuplicateHook) {
-//     throw new Error('disabled hook should not run')
-//   }
-//
-//   return value
-// }
-fn disabled_hook_text_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "fields/collections/Duplicate/index.ts:107",
-    ))
+fn disabled_hook_text_before_duplicate(args: FieldHookArgs) -> Result<Option<Value>> {
+    if args
+        .req
+        .context
+        .get("shouldThrowDisabledDuplicateHook")
+        .is_some_and(|value| value == true)
+    {
+        return Err(Error::internal("disabled hook should not run"));
+    }
+    Ok(args.value)
 }

@@ -17,6 +17,8 @@ workspace = true
 
 [dependencies]
 cargohold.workspace = true
+cargohold-fields.workspace = true
+cargohold-versions.workspace = true
 http.workspace = true
 serde.workspace = true
 serde_json.workspace = true

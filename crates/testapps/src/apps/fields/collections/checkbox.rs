@@ -1,4 +1,4 @@
-use cargohold::{Collection, Error, Result, ValidateArgs, Validity, checkbox};
+use cargohold::{Collection, ValidateArgs, Validity, checkbox};
 
 pub fn checkbox_fields() -> Collection {
     Collection::new("checkbox-fields")
@@ -12,11 +12,9 @@ pub fn checkbox_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/Checkbox/index.ts:22
-//
-// (value) => (value ? true : 'This field is required.')
-fn checkbox_requires_true_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "fields/collections/Checkbox/index.ts:22",
-    ))
+fn checkbox_requires_true_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if value == true => Validity::Valid,
+        _ => "This field is required.".into(),
+    }
 }

@@ -1,7 +1,7 @@
 pub mod custom_jsx_label;
 
 use cargohold::{
-    Collection, Error, FieldAdmin, Label, Result, SelectFilterOptionsArgs, SelectOption, array,
+    Collection, FieldAdmin, Find, Label, Result, SelectFilterOptionsArgs, SelectOption, array,
     checkbox, group, select,
 };
 
@@ -145,43 +145,33 @@ pub fn select_fields() -> Collection {
         )
 }
 
-// Not ported yet: fields/collections/Select/index.ts:268
-//
-// ({ options, data }) =>
-// data.disallowOption1
-//   ? options.filter(
-//       (option) => (typeof option === 'string' ? options : option.value) !== 'one',
-//     )
-//   : options
 fn select_with_filtered_options_filter_options(
-    _: SelectFilterOptionsArgs,
+    args: SelectFilterOptionsArgs,
 ) -> Result<Vec<SelectOption>> {
-    Err(Error::not_implemented(
-        "fields/collections/Select/index.ts:268",
-    ))
+    Ok(allowed_options("disallowOption1", args))
 }
 
-// Not ported yet: fields/collections/Select/index.ts:298
-//
-// async ({ options, data, req }) => {
-//   // real async lookup, e.g. checking another collection to decide which options are allowed
-//   await req.payload.find({
-//     collection: selectFieldsSlug,
-//     limit: 0,
-//     req,
-//     overrideAccess: true,
-//   })
-//
-//   return data.disallowOption2
-//     ? options.filter(
-//         (option) => (typeof option === 'string' ? options : option.value) !== 'one',
-//       )
-//     : options
-// }
-fn select_async_filter_options_filter_options(
-    _: SelectFilterOptionsArgs,
+async fn select_async_filter_options_filter_options(
+    args: SelectFilterOptionsArgs,
 ) -> Result<Vec<SelectOption>> {
-    Err(Error::not_implemented(
-        "fields/collections/Select/index.ts:298",
-    ))
+    let find = Find::new("select-fields").limit(0).override_access(true);
+    args.req
+        .cms
+        .operations
+        .read
+        .find(args.req.clone(), find)
+        .await?;
+    Ok(allowed_options("disallowOption2", args))
+}
+
+fn allowed_options(disallowed_by: &str, args: SelectFilterOptionsArgs) -> Vec<SelectOption> {
+    let is_disallowed = args
+        .data
+        .get(disallowed_by)
+        .is_some_and(|value| value == true);
+    let mut options = args.options;
+    options.retain(|option| {
+        !is_disallowed || !matches!(option, SelectOption::Labeled { value, .. } if value == "one")
+    });
+    options
 }

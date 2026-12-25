@@ -398,6 +398,8 @@ name = "cargohold-testapps"
 version = "0.0.0"
 dependencies = [
  "cargohold",
+ "cargohold-fields",
+ "cargohold-versions",
  "http",
  "serde",
  "serde_json",

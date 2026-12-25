@@ -1,6 +1,5 @@
 use cargohold::{
-    Block, Collection, CollectionAdmin, Error, Result, ValidateArgs, Validity, array, blocks,
-    number,
+    Block, Collection, CollectionAdmin, ValidateArgs, Validity, array, blocks, number,
 };
 
 pub fn number_fields() -> Collection {
@@ -27,18 +26,13 @@ pub fn number_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: fields/collections/Number/index.ts:63
-//
-// (value) => {
-//   if (value && !Array.isArray(value)) {
-//     return 'value should be an array'
-//   }
-//   return true
-// }
-fn validates_has_many_validate(_: ValidateArgs) -> Result<Validity> {
-    Err(Error::not_implemented(
-        "fields/collections/Number/index.ts:63",
-    ))
+fn validates_has_many_validate(args: ValidateArgs) -> Validity {
+    match args.value {
+        Some(value) if !value.is_array() && !value.is_null() && value != 0 => {
+            "value should be an array".into()
+        }
+        _ => Validity::Valid,
+    }
 }
 
 fn block_with_number() -> Block {

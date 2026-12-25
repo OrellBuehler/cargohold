@@ -1,42 +1,22 @@
 use cargohold::{
-    Block, Collection, CollectionVersions, Error, FieldHookArgs, FieldHookOutput, Result, array,
-    blocks, collapsible, json, row, tab, tabs, text, unnamed_group, unnamed_tab,
+    Block, Collection, CollectionVersions, FieldHookArgs, FieldHookOutput, array, blocks,
+    collapsible, json, row, tab, tabs, text, unnamed_group, unnamed_tab,
 };
 
-// Not ported yet: field-paths/collections/FieldPaths/index.ts:31
-//
-// (args) => attachPathsToDoc(`${fieldIdentifier}_beforeValidate`, args)
-fn top_level_named_field_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "field-paths/collections/FieldPaths/index.ts:31",
-    ))
+fn top_level_named_field_before_validate(args: FieldHookArgs) -> FieldHookOutput {
+    attach_paths("beforeValidate", args)
 }
 
-// Not ported yet: field-paths/collections/FieldPaths/index.ts:32
-//
-// (args) => attachPathsToDoc(`${fieldIdentifier}_beforeChange`, args)
-fn top_level_named_field_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "field-paths/collections/FieldPaths/index.ts:32",
-    ))
+fn top_level_named_field_before_change(args: FieldHookArgs) -> FieldHookOutput {
+    attach_paths("beforeChange", args)
 }
 
-// Not ported yet: field-paths/collections/FieldPaths/index.ts:33
-//
-// (args) => attachPathsToDoc(`${fieldIdentifier}_afterRead`, args)
-fn top_level_named_field_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "field-paths/collections/FieldPaths/index.ts:33",
-    ))
+fn top_level_named_field_after_read(args: FieldHookArgs) -> FieldHookOutput {
+    attach_paths("afterRead", args)
 }
 
-// Not ported yet: field-paths/collections/FieldPaths/index.ts:34
-//
-// (args) => attachPathsToDoc(`${fieldIdentifier}_beforeDuplicate`, args)
-fn top_level_named_field_before_duplicate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "field-paths/collections/FieldPaths/index.ts:34",
-    ))
+fn top_level_named_field_before_duplicate(args: FieldHookArgs) -> FieldHookOutput {
+    attach_paths("beforeDuplicate", args)
 }
 
 pub fn field_paths() -> Collection {
@@ -244,4 +224,19 @@ fn collapsible_block() -> Block {
             ),
         ),
     )
+}
+
+fn attach_paths(hook: &str, args: FieldHookArgs) -> FieldHookOutput {
+    let name = args.field.name().unwrap_or_default();
+    let index_path: Vec<_> = args.index_path.iter().map(ToString::to_string).collect();
+    let paths = json!({
+        "path": args.path,
+        "schemaPath": args.schema_path,
+        "indexPath": index_path,
+    });
+    FieldHookOutput {
+        value: args.value,
+        ..FieldHookOutput::default()
+    }
+    .set(format!("{name}_{hook}_FieldPaths"), paths)
 }
