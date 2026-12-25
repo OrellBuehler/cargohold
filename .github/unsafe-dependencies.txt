@@ -21,6 +21,7 @@ cow-utils replaces text without copying when nothing changes, prints parser erro
 cpufeatures asks the processor for its features
 crc32fast processor instructions for the checksums in PNG files
 either pin projection for one of two values
+errno reads and sets the operating system's error number of the thread, used by signal-hook-registry
 flate2 bindings to C libraries that are not compiled, ours uses miniz_oxide in Rust
 foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
 font-types marker traits for numbers read from fonts, maintained by Google Fonts
@@ -90,6 +91,7 @@ polyval processor instructions for the checksum of AES-GCM
 potential_utf byte slices with the same layout as strings, Unicode project
 proc-macro2 one move out of a value in the token parser, runs at build time
 rand a generator for each thread and number conversion, used for the Postgres password exchange
+regress the compiled feature prohibit-unsafe replaces its unchecked reads with checked ones, matches JavaScript patterns in JSON schemas
 rustls-pki-types keeps checked ASCII host names as text and turns address numbers into bytes, maintained by the rustls project
 scopeguard moves a value out of its guard once
 self_cell a value that borrows from its owner, tested with Miri, used by oxc
@@ -98,6 +100,7 @@ serde_core converts buffers it filled with ASCII to text
 serde_json converts checked bytes to text, the JSON values of documents
 sha2 processor instructions for SHA-2, used for the Postgres password exchange
 sharded-slab slots reused between threads behind atomic counters, tested with a model checker, keeps the open spans of the log
+signal-hook-registry installs signal handlers through the operating system, tokio's handler only sets a flag and writes one byte, stops the server cleanly
 simd-adler32 vector instructions for the checksums in PNG files
 simdutf8 vector instructions that check UTF-8, used by oxc
 siphasher reads whole numbers from checked slices, the hash of the Postgres type table
