@@ -594,6 +594,7 @@ dependencies = [
  "bytes",
  "cargohold",
  "cargohold-fields",
+ "cargohold-files",
  "cargohold-graphql",
  "cargohold-replay",
  "cargohold-versions",
