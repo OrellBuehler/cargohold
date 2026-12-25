@@ -241,5 +241,7 @@ joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should keep
 joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should populate newly created drafts with canonical document IDs
 joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should read draft memberships when the parent collection has no drafts
 joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should use the latest draft relationship when selecting joined documents
+joins/hierarchy.int.spec.ts > Localized hierarchy joins > should count and paginate published children once across all locales
+joins/hierarchy.int.spec.ts > Localized hierarchy joins > should populate hierarchy children for anonymous published-only reads
 joins/localized-group.int.spec.ts > Localized inverse joins > should match the document ID when filtering through a localized group and arrayPosts
 joins/localized-group.int.spec.ts > Localized inverse joins > should match the document ID when filtering through a localized group and relatedPosts
