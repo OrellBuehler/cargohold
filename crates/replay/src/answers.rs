@@ -282,6 +282,14 @@ impl Answer for FieldHookOutput {
             .cloned()
             .unwrap_or_default();
         let own = arguments.path();
+        let place: Vec<String> = own.iter().map(ToString::to_string).collect();
+        let place = place.join(".") + ".";
+        let mut value = self.value.or_else(|| arguments.get("value").cloned());
+        for (path, inner) in &self.data {
+            if let (Some(own), Some(path)) = (&mut value, path.strip_prefix(&place)) {
+                change(own, path, inner.clone());
+            }
+        }
         let changes = self.data.into_iter().filter_map(|(path, value)| {
             let parts: Vec<&str> = path.split('.').collect();
             let (name, parents) = parts.split_last()?;
@@ -298,7 +306,6 @@ impl Answer for FieldHookOutput {
                 None => sibling_data.shift_remove(&name),
             };
         }
-        let value = self.value.or_else(|| arguments.get("value").cloned());
         without_own(&mut sibling_data, arguments);
         json!({ "value": value, "siblingData": sibling_data })
     }
@@ -312,6 +319,20 @@ impl Answer for FieldHookOutput {
             .unwrap_or_default();
         without_own(&mut sibling_data, arguments);
         json!({ "value": value, "siblingData": sibling_data })
+    }
+}
+
+fn change(value: &mut Value, path: &str, to: Option<Value>) {
+    let (parents, name) = path.rsplit_once('.').unwrap_or(("", path));
+    let pointer = match parents {
+        "" => String::new(),
+        parents => format!("/{}", parents.replace('.', "/")),
+    };
+    if let Some(Value::Object(object)) = value.pointer_mut(&pointer) {
+        match to {
+            Some(to) => object.insert(name.into(), to),
+            None => object.shift_remove(name),
+        };
     }
 }
 

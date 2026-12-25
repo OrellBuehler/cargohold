@@ -1,42 +1,62 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{
+    Create, Document, LocalApi, Result, TaskArgs, WorkflowArgs,
+    js::{Assign, Js, Prop, run_async, sleep},
+};
 
-// Not ported yet: queues/workflows/supersedesConcurrency.ts:28
-//
-// async ({ inlineTask, job }) => {
-//   const delayMs = job.input.delayMs ?? 100
-//
-//   await inlineTask('step1', {
-//     task: async ({ req }) => {
-//       await req.payload.create({
-//         collection: 'simple',
-//         data: {
-//           title: `started:${job.input.resourceId}:${job.id}`,
-//         },
-//         overrideAccess: true,
-//       })
-//
-//       await wait(delayMs)
-//
-//       return { output: {} }
-//     },
-//   })
-//
-//   await inlineTask('step2', {
-//     task: async ({ req }) => {
-//       await req.payload.create({
-//         collection: 'simple',
-//         data: {
-//           title: `completed:${job.input.resourceId}:${job.id}`,
-//         },
-//         overrideAccess: true,
-//       })
-//
-//       return { output: {} }
-//     },
-//   })
-// }
-pub fn supersedes_concurrency_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/supersedesConcurrency.ts:28",
-    ))
+pub async fn supersedes_concurrency_handler(args: WorkflowArgs) -> Result<()> {
+    let delay_ms = args.job.prop("input").prop("delayMs").defined_or(100);
+    args.tasks
+        .inline("step1", Document::new(), {
+            let delay_ms = delay_ms.clone();
+            move |args: TaskArgs| {
+                let delay_ms = delay_ms.clone();
+                run_async(async move {
+                    args.req
+                        .cms
+                        .create(
+                            Create::new(
+                                "simple",
+                                Document::new().with(
+                                    "title",
+                                    format!(
+                                        "started:{}:{}",
+                                        args.job.prop("input").prop("resourceId").to_text(),
+                                        args.job.prop("id").to_text()
+                                    ),
+                                ),
+                            )
+                            .override_access(true),
+                        )
+                        .await?;
+                    sleep(&delay_ms).await;
+                    Ok(Document::new())
+                })
+            }
+        })
+        .await?;
+    args.tasks
+        .inline("step2", Document::new(), |args: TaskArgs| {
+            run_async(async move {
+                args.req
+                    .cms
+                    .create(
+                        Create::new(
+                            "simple",
+                            Document::new().with(
+                                "title",
+                                format!(
+                                    "completed:{}:{}",
+                                    args.job.prop("input").prop("resourceId").to_text(),
+                                    args.job.prop("id").to_text()
+                                ),
+                            ),
+                        )
+                        .override_access(true),
+                    )
+                    .await?;
+                Ok(Document::new())
+            })
+        })
+        .await?;
+    Ok(())
 }

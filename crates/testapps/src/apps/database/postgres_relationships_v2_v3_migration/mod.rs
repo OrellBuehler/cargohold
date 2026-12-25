@@ -1,1 +1,1 @@
-pub mod config_text_i_ds;
+pub mod config_text_ids;

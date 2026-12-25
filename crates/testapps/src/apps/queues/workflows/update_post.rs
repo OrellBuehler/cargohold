@@ -1,24 +1,44 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{
+    Document, Result, WorkflowArgs,
+    js::{Assign, Prop},
+};
 
-// Not ported yet: queues/workflows/updatePost.ts:20
-//
-// async ({ job, tasks }) => {
-//   await tasks.UpdatePost('1', {
-//     input: {
-//       post: job.input.post,
-//       message: job.input.message,
-//     },
-//   })
-//
-//   await tasks.UpdatePostStep2('2', {
-//     input: {
-//       // @ts-expect-error
-//       post: job.taskStatus.UpdatePost['1'].input.post,
-//       // @ts-expect-error
-//       messageTwice: job.taskStatus.UpdatePost['1'].output.messageTwice,
-//     },
-//   })
-// }
-pub fn update_post_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented("queues/workflows/updatePost.ts:20"))
+pub async fn update_post_handler(args: WorkflowArgs) -> Result<()> {
+    args.tasks
+        .run(
+            "UpdatePost",
+            "1",
+            Document::new()
+                .with("post", args.job.prop("input").prop("post"))
+                .with("message", args.job.prop("input").prop("message")),
+        )
+        .await?;
+    args.tasks
+        .run(
+            "UpdatePostStep2",
+            "2",
+            Document::new()
+                .with(
+                    "post",
+                    args.tasks
+                        .job()
+                        .prop("taskStatus")
+                        .prop("UpdatePost")
+                        .prop("1")
+                        .prop("input")
+                        .prop("post"),
+                )
+                .with(
+                    "messageTwice",
+                    args.tasks
+                        .job()
+                        .prop("taskStatus")
+                        .prop("UpdatePost")
+                        .prop("1")
+                        .prop("output")
+                        .prop("messageTwice"),
+                ),
+        )
+        .await?;
+    Ok(())
 }

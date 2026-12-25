@@ -10,6 +10,19 @@ Accepts, checks, resizes, stores and serves uploads.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context), [5. Operations](../contracts.md#5-operations) |
 | Needed by | [Official plugins](official-plugins.md) |
 
+## State
+
+- **There:** uploads by form, by the Local API and from a URL, for create, update, duplicate and delete, with one or many documents. File checks (real type against claimed type, SVG content, PDF, names, sizes and dimensions), free file names, storage on the local disk, and the removal of replaced files after the transaction ends. Files are served with access rules, range requests, versions and handlers. A URL must not reach internal addresses, also after a redirect or a name lookup. The panel can paste a URL.
+- **Missing:** image sizes, crop, focal point, formats and files built on request. There is no transformer yet, and without one Cargohold stores the original only, as Payload does. A crop is refused with 501. Files sent from the browser straight to the storage are refused with 501. Cloud storage is not there yet. Versions of upload collections are refused by [Versions and globals](versions-and-globals.md) until both sides are connected.
+- `crates/files/src/address.rs` decides which URLs may be fetched, `fetch.rs` fetches them. HTTPS checks certificates against Mozilla's list, which is built in.
+
+What it does differently from Payload:
+
+- A processing instruction in an SVG ends at the first `?>`, as XML says, and a document type with declarations inside is always unsafe.
+- An SVG in an encoding of several bytes per character that is not Unicode, such as Shift_JIS, cannot be read and is refused as unsafe.
+- A file fetched from a URL whose server does not say its length is stored with its real size. Payload saves the size 0 and stores no file.
+- Fetches ask for uncompressed content. A server that compresses anyway gets its bytes stored as they came.
+
 ## Work, in this order
 
 1. Uploads by form, by URL and directly from the browser to the storage.
@@ -42,7 +55,7 @@ Accepts, checks, resizes, stores and serves uploads.
 ## Watch out
 
 - This area owns the official `plugin-cloud-storage`, because the storage packages are built on it.
-- `image`, `zenwebp`, `ravif` and `resvg` build without C when their assembly features are off.
+- `image`, `image-webp`, `fast_image_resize`, `moxcms` and `resvg` from version 0.51 build without C when their assembly features are off, and pass the dependency checks. `ravif` does not, because it depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
 
 ## Read in Payload
 

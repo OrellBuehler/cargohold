@@ -1,6 +1,6 @@
 use std::env;
 
-use cargohold::{AdminConfig, Collection, Config, Endpoint, Error, Req, Response, Result};
+use cargohold::{AdminConfig, Collection, Config, Endpoint, Req, Response};
 
 use crate::apps::base_path::collections::posts;
 
@@ -8,13 +8,8 @@ fn media() -> Collection {
     Collection::new("media").upload(true).versions(false)
 }
 
-// Not ported yet: base-path/config.ts:25
-//
-// () => {
-//   return new Response('Custom Endpoint Response')
-// }
-fn get_custom_endpoint_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("base-path/config.ts:25"))
+fn get_custom_endpoint_handler(_: Req) -> Response {
+    Response::new("Custom Endpoint Response".into())
 }
 
 pub fn config(config: Config) -> Config {

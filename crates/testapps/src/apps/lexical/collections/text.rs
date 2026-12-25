@@ -1,7 +1,7 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, FieldAdmin,
     FieldComponents, FieldHookArgs, Label, Result, UrlArgs, Value, array, blocks,
-    js::{Js, Prop},
+    js::{Js, Prop, sleep},
     json, row, text,
 };
 
@@ -99,19 +99,9 @@ pub fn text_fields() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: lexical/collections/Text/index.ts:92
-//
-// async (): Promise<string> => {
-//   return new Promise((resolve) =>
-//     setTimeout(() => {
-//       resolve(defaultText)
-//     }, 1),
-//   )
-// }
-fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:92",
-    ))
+async fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
+    sleep(1).await;
+    Ok(Value::from("default-text"))
 }
 
 // Not ported yet: lexical/collections/Text/index.ts:109

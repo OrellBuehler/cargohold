@@ -5,7 +5,7 @@ use cargohold::{
 use crate::apps::versions::{
     collections::{
         autosave, autosave_with_draft_button, autosave_with_draft_validate,
-        autosave_with_multi_select, autosave_with_virtual, custom_i_ds, diff, disable_publish,
+        autosave_with_multi_select, autosave_with_virtual, custom_ids, diff, disable_publish,
         drafts, drafts_no_read_versions, drafts_with_change_hook, drafts_with_custom_unpublish,
         drafts_with_max, drafts_with_upload, drafts_with_upload_cloud_storage,
         drafts_with_validate, error_on_unpublish, localized, media, media2, nested_array_select,
@@ -49,7 +49,7 @@ pub fn config(config: Config) -> Config {
         .collection(error_on_unpublish::error_on_unpublish())
         .collection(localized::localized_posts())
         .collection(versions::version_posts())
-        .collection(custom_i_ds::custom_i_ds())
+        .collection(custom_ids::custom_ids())
         .collection(diff::diff())
         .collection(text::text_collection())
         .collection(point_versions::point_versions())

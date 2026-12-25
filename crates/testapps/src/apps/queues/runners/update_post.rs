@@ -1,59 +1,71 @@
-use cargohold::{Error, Result, TaskArgs, TaskOutput};
+use cargohold::{
+    Document, Error, LocalApi, Result, TaskArgs, TaskOutput, UpdateById,
+    js::{Assign, Js, Prop, add},
+};
 
-// Not ported yet: queues/runners/updatePost.ts:3
-//
-// async ({ req, input }) => {
-//   const postID =
-//     typeof input.post === 'string' || typeof input.post === 'number' ? input.post : input.post.id
-//
-//   if (!postID) {
-//     throw new Error('No post ID provided')
-//   }
-//
-//   await req.payload.update({
-//     collection: 'posts',
-//     id: postID,
-//     req,
-//     data: {
-//       jobStep1Ran: input.message,
-//     },
-//     overrideAccess: true,
-//   })
-//
-//   return {
-//     output: {
-//       messageTwice: input.message + input.message,
-//     },
-//   }
-// }
-pub fn update_post_step1(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("queues/runners/updatePost.ts:3"))
+pub async fn update_post_step1(args: TaskArgs) -> Result<TaskOutput> {
+    let post_id = if args.input.prop("post").type_of() == "string"
+        || args.input.prop("post").type_of() == "number"
+    {
+        args.input.prop("post").cloned()
+    } else {
+        args.input.prop("post").prop("id").cloned()
+    };
+    if !post_id.is_truthy() {
+        return Err(Error::internal("No post ID provided").with_name("Error"));
+    }
+    args.req
+        .cms
+        .update_by_id(
+            UpdateById::new(
+                "posts",
+                post_id.to_id(),
+                Document::new().with("jobStep1Ran", args.input.prop("message")),
+            )
+            .req(&args.req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(Document::new().with(
+        "messageTwice",
+        add(args.input.prop("message"), args.input.prop("message")),
+    ))
 }
 
-// Not ported yet: queues/runners/updatePost.ts:28
-//
-// async ({ req, input, job }) => {
-//   const postID =
-//     typeof input.post === 'string' || typeof input.post === 'number' ? input.post : input.post.id
-//
-//   if (!postID) {
-//     throw new Error('No post ID provided')
-//   }
-//
-//   await req.payload.update({
-//     collection: 'posts',
-//     id: postID,
-//     req,
-//     data: {
-//       jobStep2Ran: input.messageTwice + job.taskStatus.UpdatePost?.['1']?.output?.messageTwice,
-//     },
-//     overrideAccess: true,
-//   })
-//
-//   return {
-//     output: null,
-//   }
-// }
-pub fn update_post_step2(_: TaskArgs) -> Result<TaskOutput> {
-    Err(Error::not_implemented("queues/runners/updatePost.ts:28"))
+pub async fn update_post_step2(args: TaskArgs) -> Result<TaskOutput> {
+    let post_id = if args.input.prop("post").type_of() == "string"
+        || args.input.prop("post").type_of() == "number"
+    {
+        args.input.prop("post").cloned()
+    } else {
+        args.input.prop("post").prop("id").cloned()
+    };
+    if !post_id.is_truthy() {
+        return Err(Error::internal("No post ID provided").with_name("Error"));
+    }
+    args.req
+        .cms
+        .update_by_id(
+            UpdateById::new(
+                "posts",
+                post_id.to_id(),
+                Document::new().with(
+                    "jobStep2Ran",
+                    add(
+                        args.input.prop("messageTwice"),
+                        args.tasks
+                            .job()
+                            .prop("taskStatus")
+                            .prop("UpdatePost")
+                            .prop("1")
+                            .prop("output")
+                            .prop("messageTwice"),
+                    ),
+                ),
+            )
+            .req(&args.req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(Document::new())
 }

@@ -14,12 +14,14 @@ workspace = true
 [dependencies]
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
+cargohold-files.workspace = true
 cargohold-fields.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-translations.workspace = true
 cargohold-versions.workspace = true
 getrandom.workspace = true
+http.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 tokio.workspace = true
