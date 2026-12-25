@@ -50,3 +50,35 @@ jobs:
             packages/panel/.e2e/*/results.json
           include-hidden-files: true
           retention-days: 7
+
+  panel-on-cargohold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - run: cargo build -p cargohold-testapps --locked
+      - uses: ./.github/actions/payload
+      - run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: packages/panel
+      - run: node node_modules/@playwright/test/cli.js install --with-deps chromium
+        working-directory: compat/.payload
+      - name: the listed browser tests against Cargohold
+        run: |
+          for list in compat/pass/browser/*.txt; do
+            bun packages/panel/e2e.ts --server cargohold --jobs 3 --pass "$list" || failed=1
+          done
+          exit "${failed:-0}"
+        env:
+          CARGOHOLD_TESTAPP: ${{ github.workspace }}/target/debug/cargohold-testapp
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panel-on-cargohold
+          path: |
+            packages/panel/.e2e/*/*.log
+            packages/panel/.e2e/*/results.json
+          include-hidden-files: true
+          retention-days: 7
