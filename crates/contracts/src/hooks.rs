@@ -389,12 +389,14 @@ pub struct RefreshHookArgs {
 pub struct AfterErrorArgs {
     pub error: Arc<Error>,
     pub result: Option<Value>,
+    pub graphql_result: Option<Value>,
     pub collection: Option<Arc<SanitizedCollection>>,
     pub req: Req,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AfterErrorResult {
+    pub graphql_result: Option<Value>,
     pub response: Option<Document>,
     pub status: Option<StatusCode>,
 }

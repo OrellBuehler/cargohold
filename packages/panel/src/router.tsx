@@ -28,6 +28,7 @@ type Mode = 'pop' | 'push' | 'refresh' | 'replace'
 type Navigation = {
   hold: { current: () => () => void }
   load: (target: URL, mode: Mode, scroll?: boolean) => Promise<void>
+  refresh: () => Promise<void>
   setURL: (url: URL) => void
   state: State
 }
@@ -141,25 +142,22 @@ export const Navigator = ({
 }) => {
   const [state, setState] = useState(initial)
   const controller = useRef<AbortController>(undefined)
-  const popping = useRef<string>(undefined)
+  const pending = useRef<{ mode: Mode; scroll: boolean; signal: AbortSignal; target: URL }>(undefined)
   const current = useRef<Pick<State, 'pathname' | 'search'>>(initial)
   const hold = useRef<() => () => void>(() => () => undefined)
 
-  const load = useCallback(async (target: URL, mode: Mode, scroll = true) => {
+  const load = useCallback(async (target: URL, mode: Mode, scroll = true, fresh = false) => {
     if (!isAdmin(target)) {
       window.location[mode === 'replace' ? 'replace' : 'assign'](target)
       return
     }
-    if (mode === 'refresh' && popping.current === target.href) {
-      return
-    }
     controller.current?.abort()
     const { signal } = (controller.current = new AbortController())
-    popping.current = mode === 'pop' ? target.href : undefined
+    pending.current = { mode, scroll, signal, target }
     const release = hold.current()
     try {
       const [layout, { page, url }] = await Promise.all([
-        mode === 'refresh' ? getLayout(signal) : undefined,
+        fresh ? getLayout(signal) : undefined,
         resolve(target, signal),
       ])
       if (signal.aborted) {
@@ -195,12 +193,21 @@ export const Navigator = ({
         }
       }
     } finally {
-      if (controller.current?.signal === signal) {
-        popping.current = undefined
+      if (pending.current?.signal === signal) {
+        pending.current = undefined
       }
       release()
     }
   }, [])
+
+  const refresh = useCallback(() => {
+    const { mode, scroll, target } = pending.current ?? {
+      mode: 'refresh' as const,
+      scroll: true,
+      target: new URL(window.location.href),
+    }
+    return load(target, mode, scroll, true)
+  }, [load])
 
   const setURL = useCallback((url: URL) => {
     window.history.replaceState(window.history.state, '', url)
@@ -232,7 +239,10 @@ export const Navigator = ({
     }
   }, [state])
 
-  const value = useMemo(() => ({ hold, load, setURL, state }), [load, setURL, state])
+  const value = useMemo(
+    () => ({ hold, load, refresh, setURL, state }),
+    [load, refresh, setURL, state],
+  )
 
   return <NavigationContext value={value}>{children(state)}</NavigationContext>
 }
@@ -269,7 +279,7 @@ const Link = ({ children, href, prefetch, replace, scroll, ...rest }: LinkAdapte
 }
 
 export const RouterAdapter: RouterAdapterComponent = ({ children }) => {
-  const { hold, load, setURL, state } = use(NavigationContext)!
+  const { hold, load, refresh, setURL, state } = use(NavigationContext)!
   const { holdRouteTransition } = useRouteTransition()
   hold.current = holdRouteTransition
 
@@ -279,12 +289,12 @@ export const RouterAdapter: RouterAdapterComponent = ({ children }) => {
       push: (href: string, options?: { scroll?: boolean }) => {
         void load(toURL(href), 'push', options?.scroll)
       },
-      refresh: () => void load(new URL(window.location.href), 'refresh'),
+      refresh: () => void refresh(),
       replace: (href: string, options?: { scroll?: boolean }) =>
         load(toURL(href), 'replace', options?.scroll),
       replaceState: (href: string) => setURL(toURL(href)),
     }),
-    [load, setURL],
+    [load, refresh, setURL],
   )
 
   const value = useMemo(

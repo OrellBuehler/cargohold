@@ -68,4 +68,13 @@ bun packages/panel/e2e.ts --grep "custom css" admin/e2e/general
 packages/panel/reference.sh fields --port 3000          # only the server
 ```
 
-Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.
+With `--server cargohold` the same tests run against Cargohold on Postgres:
+
+```sh
+cargo build -p cargohold-testapps
+bun packages/panel/e2e.ts --server cargohold --retries 0 embed i18n
+```
+
+This starts `target/debug/cargohold-testapp`, or the program that `CARGOHOLD_TESTAPP` names, with a panel built for the components of the test app. The program reads the panel from the folder in `CARGOHOLD_PANEL_DIR`. A small server in front of it answers the two addresses that exist only for tests: `/api/re-initialize` runs the original seed of the test app, and `/api/local-api` calls the Local API. Everything else goes to Cargohold unchanged. `CARGOHOLD_TESTAPP=… POSTGRES_URL=… PAYLOAD_DATABASE=postgres packages/panel/reference.sh embed` starts only the servers.
+
+Payload runs these tests on MongoDB, and so does the command with the stand-in unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.
