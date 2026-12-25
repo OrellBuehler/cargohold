@@ -1,4 +1,4 @@
-import { postgresAdapter } from '@payloadcms/db-postgres'
+import { postgresAdapter, postgresUnaccent } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
 
@@ -18,7 +18,16 @@ import { subscribe } from './endpoints/subscribe'
 
 export default buildConfig({
   collections: [Users, Customers, Orders, Posts, Projects],
-  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL } }),
+  db: postgresAdapter({
+    disableCreateDatabase: true,
+    extensions: ['unaccent'],
+    pool: { connectionString: process.env.DATABASE_URL, idleTimeoutMillis: 30000, max: 20 },
+    query: { operatorHandlers: [postgresUnaccent()] },
+    readReplicas: [process.env.DATABASE_REPLICA_URL || ''],
+    readReplicasAfterWriteInterval: 5000,
+    schemaName: 'shop',
+    transactionOptions: false,
+  }),
   editor: lexicalEditor(),
   endpoints: [
     contact,

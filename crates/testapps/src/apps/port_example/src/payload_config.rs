@@ -1,4 +1,4 @@
-use std::env;
+use std::{env, time::Duration};
 
 use cargohold::{
     Config, Document, Error, Global, Jobs, LocalApi, Result, Task, TaskArgs, TaskOutput,
@@ -6,6 +6,7 @@ use cargohold::{
     js::{Assign, Fetch, Js, Prop, fetch},
     number, postgres,
     richtext::lexical,
+    sql::postgres_unaccent,
     text,
 };
 
@@ -64,7 +65,16 @@ pub fn config(config: Config) -> Config {
         .collection(orders::orders())
         .collection(posts::posts())
         .collection(projects::projects())
-        .db(postgres(env::var("DATABASE_URL").unwrap_or_default()))
+        .db(postgres(env::var("DATABASE_URL").unwrap_or_default())
+            .idle_timeout(Duration::from_millis(30000))
+            .max_connections(20)
+            .create_database(false)
+            .extension("unaccent")
+            .read_replicas_after_write_interval(Duration::from_millis(5000))
+            .schema_name("shop")
+            .transactions(false)
+            .read_replica(env::var("DATABASE_REPLICA_URL").unwrap_or_default())
+            .operator_handler(postgres_unaccent()))
         .editor(lexical())
         .endpoint(small::contact())
         .endpoint(download_orders::download_orders())

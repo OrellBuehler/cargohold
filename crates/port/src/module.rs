@@ -384,6 +384,8 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut http = BTreeSet::new();
     let mut richtext = BTreeSet::new();
     let mut uses_env = false;
+    let mut uses_duration = false;
+    let mut uses_unaccent = false;
     let code = without_std(code);
     for token in names(&code) {
         let name = token.text;
@@ -418,6 +420,8 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 richtext.insert(name);
             }
             Some(':') if name == "env" => uses_env = true,
+            Some(':') if name == "Duration" => uses_duration = true,
+            Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
             Some(':') if name == "log" => {
                 traits.insert(name);
             }
@@ -442,9 +446,13 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         library.insert("LocalApi");
     }
     let mut text = String::new();
-    if uses_env {
-        text.push_str("use std::env;\n\n");
-    }
+    let std = match (uses_env, uses_duration) {
+        (true, true) => "use std::{env, time::Duration};\n\n",
+        (true, false) => "use std::env;\n\n",
+        (false, true) => "use std::time::Duration;\n\n",
+        (false, false) => "",
+    };
+    text.push_str(std);
     if traits.contains("Assign") && code.contains(".context.assign(") {
         traits.insert("AssignShared");
         let own = code.replace(".context.assign(", "");
@@ -453,10 +461,12 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             traits.remove("Assign");
         }
     }
+    let unaccent = uses_unaccent.then_some("postgres_unaccent");
     for (package, names) in [
         ("cargohold", library),
         ("cargohold::js", traits),
         ("cargohold::richtext", richtext),
+        ("cargohold::sql", unaccent.into_iter().collect()),
         ("http", http),
     ] {
         let names: Vec<&str> = names.into_iter().collect();

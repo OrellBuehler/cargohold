@@ -131,7 +131,7 @@
     "access_relation_parent": "689dc392",
     "async_parent": "1ebca609",
     "can_create_not_update_collection": "812c5918",
-    "config": "81c1bef4",
+    "config": "33242af9",
     "doc_level_access": "d3b3820f",
     "field_restricted_update_based_on_data": "64c7188e",
     "fields_and_top_access": "80b3ddb5",
@@ -765,7 +765,7 @@
     "categories": "353f439f",
     "categories_custom_id": "760c80ba",
     "compound_indexes": "23d532e5",
-    "config": "36917292",
+    "config": "d88edcc4",
     "content": "5a1eee10",
     "cta": "c1ed227f",
     "custom_id_with_uuid": "5e3dbbfc",
@@ -1781,7 +1781,7 @@
   "joins/config.rs": {
     "categories_join_restricted": "7b996604",
     "collection_restricted": "ee868ceb",
-    "config": "d04589f1",
+    "config": "7a989159",
     "depth_joins_1": "fb394f69",
     "depth_joins_2": "87f818e2",
     "depth_joins_3": "d4d961d4",
@@ -2787,7 +2787,7 @@
     "update_post_json_workflow_handler": "a42f14c1"
   },
   "queues/config_postgreslogs.rs": {
-    "config": "01f293ee",
+    "config": "ff1b1445",
     "posts": "0f752062",
     "simple": "880e94a0"
   },
@@ -3024,7 +3024,7 @@
   },
   "select/config_postgreslogs.rs": {
     "block": "19860edf",
-    "config": "2465698e",
+    "config": "550ad744",
     "force_select_global": "d48e6792",
     "global_post": "3abd7bc4",
     "relationships_blocks": "8e5efc06",
