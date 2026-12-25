@@ -530,7 +530,7 @@ toggles!(TypescriptDeclare);
 model! {
     #[derive(Clone, Debug, Serialize)]
     pub struct UploadConfig {
-        abort_on_limit: bool,
+        abort_on_limit: Option<bool>,
         adapters: Vec<String>,
         create_parent_path: bool,
         debug: bool,
