@@ -11,13 +11,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: nightly
-  cancel-in-progress: false
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   reference:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         database: [postgres, sqlite, mongodb]
     uses: ./.github/workflows/reference.yml

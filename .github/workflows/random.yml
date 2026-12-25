@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: random
-  cancel-in-progress: false
+  group: random-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   random:
