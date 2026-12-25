@@ -238,7 +238,7 @@ fn below<'a>(prefix: &str, path: &'a str) -> Option<&'a str> {
     (path.is_empty() || path.starts_with('/')).then_some(path)
 }
 
-fn without_trailing_slash(path: &str) -> &str {
+pub(crate) fn without_trailing_slash(path: &str) -> &str {
     path.strip_suffix('/').unwrap_or(path)
 }
 

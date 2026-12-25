@@ -1,16 +1,19 @@
 use std::sync::Arc;
 
 use cargohold_contracts::db::{DbContext, Migrate, PushSchema};
+use cargohold_panel::AdminPanel;
 
 pub use cargohold_app::{default_timezones, sanitize};
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
+pub use cargohold_files::file_at;
 pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_js as js;
 pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
+pub use cargohold_panel::PanelFiles;
 pub use cargohold_services::{
     ConsoleEmail, DatabaseKv, JobQueue, RedisKv, ResendEmail, RunnableJobs, SmtpEmail, Step, Tick,
     auto_run, console_email, count_runnable_or_active_jobs, database_kv, redis_kv, resend_email,
@@ -70,8 +73,8 @@ pub async fn start_with(config: Config, mode: Start) -> Result<Cms> {
             auth: Arc::new(cargohold_auth::Logins),
             fields: Arc::new(cargohold_hooks::Fields),
             jobs: Arc::new(JobQueue::default()),
+            panel: Arc::new(AdminPanel::new(PanelFiles::from_env()?)),
             data_loader: || Arc::new(cargohold_hooks::Loader::default()),
-            ..Operations::default()
         },
     });
     if runs_migrations && migrate(&cms, Migrate::default()).await?.cancelled {

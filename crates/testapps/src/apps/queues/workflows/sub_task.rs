@@ -1,22 +1,71 @@
-use cargohold::{Error, Result, TaskArgs, WorkflowArgs, document};
-
-use crate::jobs;
+use cargohold::{
+    Create, Document, LocalApi, Result, TaskArgs, WorkflowArgs,
+    js::{Assign, Prop, run_async},
+};
 
 pub async fn sub_task_handler(args: WorkflowArgs) -> Result<()> {
-    let input = document! { "message": jobs::job_message(&args) };
-    let task = async |args: TaskArgs| {
-        let mut created = Vec::new();
-        for id in ["create doc 1", "create doc 2"] {
-            let task = async |args: TaskArgs| {
-                jobs::create_simple(&args.req, args.input["message"].clone()).await
-            };
-            created.push(args.tasks.inline(id, args.input.clone(), task).await?);
-        }
-        Ok::<_, Error>(document! {
-            "simpleID1": created[0]["simpleID"].clone(),
-            "simpleID2": created[1]["simpleID"].clone(),
-        })
-    };
-    args.tasks.inline("create two docs", input, task).await?;
+    args.tasks
+        .inline(
+            "create two docs",
+            Document::new().with("message", args.job.prop("input").prop("message")),
+            |args: TaskArgs| {
+                run_async(async move {
+                    let source = args
+                        .tasks
+                        .inline("create doc 1", Document::new(), {
+                            let input = args.input.clone();
+                            move |args: TaskArgs| {
+                                let input = input.clone();
+                                run_async(async move {
+                                    let new_simple = args
+                                        .req
+                                        .cms
+                                        .create(
+                                            Create::new(
+                                                "simple",
+                                                Document::new()
+                                                    .with("title", input.prop("message")),
+                                            )
+                                            .req(&args.req)
+                                            .override_access(true),
+                                        )
+                                        .await?;
+                                    Ok(Document::new().with("newSimple", &new_simple))
+                                })
+                            }
+                        })
+                        .await?;
+                    let source_2 = args
+                        .tasks
+                        .inline("create doc 2", Document::new(), {
+                            let input = args.input.clone();
+                            move |args: TaskArgs| {
+                                let input = input.clone();
+                                run_async(async move {
+                                    let new_simple2 = args
+                                        .req
+                                        .cms
+                                        .create(
+                                            Create::new(
+                                                "simple",
+                                                Document::new()
+                                                    .with("title", input.prop("message")),
+                                            )
+                                            .req(&args.req)
+                                            .override_access(true),
+                                        )
+                                        .await?;
+                                    Ok(Document::new().with("newSimple2", &new_simple2))
+                                })
+                            }
+                        })
+                        .await?;
+                    Ok(Document::new()
+                        .with("simpleID1", source.prop("newSimple").prop("id"))
+                        .with("simpleID2", source_2.prop("newSimple2").prop("id")))
+                })
+            },
+        )
+        .await?;
     Ok(())
 }

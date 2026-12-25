@@ -2,19 +2,18 @@ use std::env;
 
 use cargohold::{
     AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
-    ConcurrencyArgs, Config, Field, Jobs, ProcessingOrder, Result, Step, SyncFunction, Task,
-    TaskArgs, TaskOutput, TypescriptConfig, Workflow, WorkflowArgs, checkbox, document,
-    js::{Js, Prop},
-    number, postgres, relationship, rich_text, steps, text,
+    ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, SyncFunction, Task, TaskArgs,
+    TypescriptConfig, Workflow, checkbox,
+    js::{Assign, Js, Prop},
+    number, postgres, relationship, rich_text, text,
 };
 
 use crate::apps::queues::{
-    get_config,
-    runners::update_post,
+    config_crash_worker, get_config,
+    runners::{external_task, external_workflow, update_post},
     tasks::{
         create_simple_retries_undefined_task, create_simple_retries0_task, create_simple_task,
-        create_simple_with_duplicate_message_task, do_nothing_task, self_cancel_task,
-        throw_error_task,
+        create_simple_with_duplicate_message_task, self_cancel_task, throw_error_task,
     },
     workflows::{
         exclusive_concurrency, fails_immediately, fast_parallel_task_workflow, inline_task_test,
@@ -27,7 +26,6 @@ use crate::apps::queues::{
         workflow_retries2_tasks_retries0,
     },
 };
-use crate::jobs;
 
 fn posts() -> Collection {
     Collection::new("posts")
@@ -45,37 +43,6 @@ fn simple() -> Collection {
         .admin(CollectionAdmin::new().use_as_title("title"))
         .field(text("title").required())
         .versions(false)
-}
-
-async fn external_task_handler(args: TaskArgs) -> Result<TaskOutput> {
-    jobs::create_simple(&args.req, args.input["message"].clone()).await
-}
-
-async fn update_post_json_workflow_handler(args: WorkflowArgs) -> Result<()> {
-    let first = Step::task("UpdatePost", "1").input(|job| {
-        let input = &job["input"];
-        document! { "post": input["post"].clone(), "message": input["message"].clone() }
-    });
-    let second = Step::task("UpdatePostStep2", "2")
-        .input(|job| {
-            let first = &job["taskStatus"]["UpdatePost"]["1"];
-            document! {
-                "post": first["input"]["post"].clone(),
-                "messageTwice": first["output"]["messageTwice"].clone(),
-            }
-        })
-        .condition(|job| {
-            let first = job.prop("taskStatus").prop("UpdatePost").prop("1");
-            first.prop("complete").is_truthy()
-        })
-        .completes_job(true);
-    steps([first, second]).call(args).await
-}
-
-async fn external_workflow_handler(args: WorkflowArgs) -> Result<()> {
-    let input = document! { "message": jobs::job_message(&args) };
-    args.tasks.run("ExternalTask", "1", input).await?;
-    Ok(())
 }
 
 // Not ported yet: editor (lexicalEditor), queues/config.postgreslogs.ts:19
@@ -157,14 +124,14 @@ pub fn config(config: Config) -> Config {
                         .retries(2)
                         .input_schema([text("message").required()])
                         .output_schema([text("simpleID").required()])
-                        .handler(external_task_handler),
+                        .handler(external_task::external_task_handler),
                     Task::new("ThrowError")
                         .retries(0)
                         .handler(throw_error_task::throw_error_handler),
                     Task::new("DoNothingTask")
                         .retries(2)
                         .input_schema([text("message").required()])
-                        .handler(do_nothing_task::do_nothing_task_handler),
+                        .handler(|args: TaskArgs| Document::new().with("message", args.input.prop("message"))),
                     Task::new("SelfCancel")
                         .input_schema([checkbox("shouldCancel").default_value(false)])
                         .retries(4)
@@ -187,7 +154,7 @@ pub fn config(config: Config) -> Config {
                             Field::from(relationship("post", "posts").max_depth(0).required()),
                             Field::from(text("message").required()),
                         ])
-                        .handler(update_post_json_workflow_handler),
+                        .handler(config_crash_worker::update_post_json_workflow_handler),
                     Workflow::new("retriesTest")
                         .input_schema([text("message").required()])
                         .handler(retries_test::retries_test_handler),
@@ -230,7 +197,7 @@ pub fn config(config: Config) -> Config {
                         .handler(inline_task_test_delayed::inline_task_test_delayed_handler),
                     Workflow::new("externalWorkflow")
                         .input_schema([text("message").required()])
-                        .handler(external_workflow_handler),
+                        .handler(external_workflow::external_workflow_handler),
                     Workflow::new("retriesBackoffTest")
                         .input_schema([text("message").required()])
                         .handler(retries_backoff_test::retries_backoff_test_handler),

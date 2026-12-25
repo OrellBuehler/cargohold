@@ -44,6 +44,7 @@ pub use refresh::{Redeemed, redeem_refresh_token};
 pub use register::{change_password, ensure_username_or_email, register};
 pub use rotate::{RotateSecret, RotatedSecret, rotate_secret};
 pub use session::{AuthToken, NewSession, create_auth_token, revoke_session};
+pub use user::with_read_access;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Logins;

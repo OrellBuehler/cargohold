@@ -1,8 +1,10 @@
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use cargohold::{
     AccessArgs, Cms, Collection, CollectionVersions, Config, Create, Document, DocumentExt, Drafts,
     Find, FindGlobal, Function, Global, GlobalVersions, LocalApi, Memory, QueryPresetConstraint,
     QueryPresetConstraints, QueryPresets, QueueJob, Req, RequestOptions, RunJobs, UpdateById,
-    UpdateGlobal, User, Value, document, json, start, text,
+    UpdateGlobal, User, Value, document, js_date_string, json, start, text,
 };
 
 fn run<F: Future<Output = ()>>(config: Config, test: impl FnOnce(Cms) -> F) {
@@ -96,6 +98,48 @@ fn documents_are_published_on_schedule() {
             assert_eq!(failed["error"]["message"], message);
             assert_eq!(status(&cms).await, "published");
         }
+    });
+}
+
+#[test]
+fn the_panel_schedules_and_the_job_publishes() {
+    run(pages(), async |cms| {
+        let create = Create::new("pages", document! { "title": "Hi" }).draft(true);
+        let page = cms.create(create.override_access(true)).await.unwrap();
+        let editor = user(&cms, "editor").await;
+        let call = async |name: &str, args: Value| {
+            let function = serde_json::from_value(json!({ "name": name, "args": args })).unwrap();
+            let panel = &cms.operations.panel;
+            panel.call(request(&cms, &editor), function).await.unwrap()
+        };
+        let upcoming = async || {
+            let args = json!({ "collectionSlug": "pages", "id": page["id"] });
+            call("get-upcoming-scheduled-publish", args).await
+        };
+        let schedule = async |date: &str| {
+            let doc = json!({ "relationTo": "pages", "value": page["id"] });
+            let args = json!({ "date": date, "doc": doc, "type": "publish" });
+            call("schedule-publish", args).await
+        };
+
+        let date = "2100-01-01T00:00:00.000Z";
+        assert_eq!(schedule(date).await, json!({ "message": "Success" }));
+        assert!(schedule(date).await["error"].is_string());
+        let planned = upcoming().await;
+        assert_eq!(planned.as_array().unwrap().len(), 1);
+        assert_eq!(planned[0]["waitUntil"], date);
+        call("schedule-publish", json!({ "deleteID": planned[0]["id"] })).await;
+        assert_eq!(upcoming().await, json!([]));
+
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        let soon = i64::try_from(now.as_millis()).unwrap() + 500;
+        schedule(&js_date_string(soon)).await;
+        assert_eq!(upcoming().await.as_array().unwrap().len(), 1);
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        let run = RunJobs::new().override_access(true);
+        cms.run(run).await.unwrap();
+        assert_eq!(upcoming().await, json!([]));
+        assert_eq!(status(&cms).await, "published");
     });
 }
 

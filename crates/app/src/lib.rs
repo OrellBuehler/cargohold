@@ -10,6 +10,7 @@ mod joins;
 mod labels;
 mod merge;
 mod orderable;
+mod preferences;
 mod presets;
 mod settings;
 mod system;

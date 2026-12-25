@@ -1,8 +1,7 @@
 use cargohold::{
     Access, AccessArgs, Collection, CollectionAdmin, CollectionVersions, Document, Error,
-    FieldAdmin, FieldHookArgs, FieldHookOutput, Labels, Position, ReadHookArgs, Result, UrlArgs,
-    field,
-    js::{Js, Prop},
+    FieldAdmin, FieldHookArgs, Labels, Position, ReadHookArgs, Result, UrlArgs, Value, field,
+    js::{AssignShared, Js, Prop, add},
     relationship, tabs, text, unnamed_tab,
 };
 
@@ -57,19 +56,15 @@ fn pages_after_read(args: ReadHookArgs) -> Result<Option<Document>> {
     Ok(Some(args.doc))
 }
 
-// Not ported yet: plugin-seo/collections/Pages.ts:64
-//
-// ({ previousValue, value, req }) => {
-//   if (
-//     previousValue === value &&
-//     previousValue !== null &&
-//     previousValue !== undefined
-//   ) {
-//     req.context.identicalCount = ((req.context.identicalCount as number) || 0) + 1
-//   }
-//
-//   return value
-// }
-fn featured_media_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("plugin-seo/collections/Pages.ts:64"))
+fn featured_media_after_change(args: FieldHookArgs) -> Option<Value> {
+    if args.previous_value.is(&args.value)
+        && !args.previous_value.is_null()
+        && !args.previous_value.is_undefined()
+    {
+        args.req.context.assign(
+            "identicalCount",
+            add(args.req.context.get("identicalCount").truthy_or(0), 1),
+        );
+    }
+    args.value
 }

@@ -1,7 +1,9 @@
+use std::cmp::Ordering;
+
 use cargohold::{
-    Block, Collection, CollectionAdmin, ConditionArgs, Error, FieldAdmin, FieldComponents,
-    FieldHookArgs, FieldHookOutput, Result, SelectFilterOptionsArgs, SelectOption, ValidateArgs,
-    ValidateEvent, Validity, array, blocks, group,
+    Block, Collection, CollectionAdmin, ConditionArgs, FieldAdmin, FieldComponents, FieldHookArgs,
+    SelectFilterOptionsArgs, SelectOption, ValidateArgs, ValidateEvent, Validity, Value, array,
+    blocks, group,
     js::{Js, Prop},
     json, number, select, tab, tabs, text, unnamed_tab,
 };
@@ -105,19 +107,13 @@ fn number_block() -> Block {
     Block::new("number").field(number("number"))
 }
 
-// Not ported yet: form-state/collections/Posts/index.ts:159
-//
-// async ({ options }) => {
-//   await Promise.resolve()
-//
-//   return (options as string[]).filter((option) => option !== 'excluded')
-// }
 fn select_with_async_filter_options_filter_options(
-    _: SelectFilterOptionsArgs,
-) -> Result<Vec<SelectOption>> {
-    Err(Error::not_implemented(
-        "form-state/collections/Posts/index.ts:159",
-    ))
+    args: SelectFilterOptionsArgs,
+) -> Vec<SelectOption> {
+    let options = args.options.into_iter();
+    options
+        .filter(|option| option.value() != "excluded")
+        .collect()
 }
 
 fn one() -> Block {
@@ -177,12 +173,9 @@ fn three() -> Block {
         .field(text("content"))
 }
 
-// Not ported yet: form-state/collections/Posts/index.ts:190
-//
-// ({ value }: { value?: { order: number }[] }) =>
-// value?.slice().sort((a, b) => b.order - a.order)
-fn sorted_blocks_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "form-state/collections/Posts/index.ts:190",
-    ))
+fn sorted_blocks_before_change(args: FieldHookArgs) -> Option<Value> {
+    let mut blocks = args.value?.as_array()?.clone();
+    let order = |block: &Value| block.prop("order").to_number();
+    blocks.sort_by(|a, b| order(b).partial_cmp(&order(a)).unwrap_or(Ordering::Equal));
+    Some(blocks.into())
 }

@@ -1,17 +1,44 @@
-use cargohold::{Result, WorkflowArgs, document};
+use cargohold::{
+    Document, Result, WorkflowArgs,
+    js::{Assign, Prop},
+};
 
 pub async fn update_post_handler(args: WorkflowArgs) -> Result<()> {
-    let input = document! {
-        "post": args.job["input"]["post"].clone(),
-        "message": args.job["input"]["message"].clone(),
-    };
-    args.tasks.run("UpdatePost", "1", input).await?;
-    let job = args.tasks.job();
-    let status = &job["taskStatus"]["UpdatePost"]["1"];
-    let input = document! {
-        "post": status["input"]["post"].clone(),
-        "messageTwice": status["output"]["messageTwice"].clone(),
-    };
-    args.tasks.run("UpdatePostStep2", "2", input).await?;
+    args.tasks
+        .run(
+            "UpdatePost",
+            "1",
+            Document::new()
+                .with("post", args.job.prop("input").prop("post"))
+                .with("message", args.job.prop("input").prop("message")),
+        )
+        .await?;
+    args.tasks
+        .run(
+            "UpdatePostStep2",
+            "2",
+            Document::new()
+                .with(
+                    "post",
+                    args.tasks
+                        .job()
+                        .prop("taskStatus")
+                        .prop("UpdatePost")
+                        .prop("1")
+                        .prop("input")
+                        .prop("post"),
+                )
+                .with(
+                    "messageTwice",
+                    args.tasks
+                        .job()
+                        .prop("taskStatus")
+                        .prop("UpdatePost")
+                        .prop("1")
+                        .prop("output")
+                        .prop("messageTwice"),
+                ),
+        )
+        .await?;
     Ok(())
 }

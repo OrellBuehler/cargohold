@@ -1,28 +1,71 @@
 use cargohold::{
-    Error, Id, LocalApi, Result, TaskArgs, TaskOutput, UpdateById, document,
-    js::{Js, Prop},
+    Document, Error, LocalApi, Result, TaskArgs, TaskOutput, UpdateById,
+    js::{Assign, Js, Prop, add},
 };
 
 pub async fn update_post_step1(args: TaskArgs) -> Result<TaskOutput> {
-    let post = args.input.prop("post");
-    let id = post.and_then(|post| Id::from_value(post.prop("id").unwrap_or(post)));
-    let id = id.ok_or_else(|| Error::internal("No post ID provided"))?;
-    let message = args.input.prop("message").to_text();
-    let data = document! { "jobStep1Ran": message.clone() };
-    let update = UpdateById::new("posts", id, data).override_access(true);
-    args.req.cms.update_by_id(update.req(&args.req)).await?;
-    Ok(document! { "messageTwice": message.repeat(2) })
+    let post_id = if args.input.prop("post").type_of() == "string"
+        || args.input.prop("post").type_of() == "number"
+    {
+        args.input.prop("post").cloned()
+    } else {
+        args.input.prop("post").prop("id").cloned()
+    };
+    if !post_id.is_truthy() {
+        return Err(Error::internal("No post ID provided").with_name("Error"));
+    }
+    args.req
+        .cms
+        .update_by_id(
+            UpdateById::new(
+                "posts",
+                post_id.to_id(),
+                Document::new().with("jobStep1Ran", args.input.prop("message")),
+            )
+            .req(&args.req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(Document::new().with(
+        "messageTwice",
+        add(args.input.prop("message"), args.input.prop("message")),
+    ))
 }
 
-pub async fn update_post_step2(args: TaskArgs) -> Result<()> {
-    let post = args.input.prop("post");
-    let id = post.and_then(|post| Id::from_value(post.prop("id").unwrap_or(post)));
-    let id = id.ok_or_else(|| Error::internal("No post ID provided"))?;
-    let statuses = args.job.prop("taskStatus").prop("UpdatePost");
-    let output = statuses.prop("1").prop("output").prop("messageTwice");
-    let message = args.input.prop("messageTwice").to_text() + &output.to_text();
-    let data = document! { "jobStep2Ran": message };
-    let update = UpdateById::new("posts", id, data).override_access(true);
-    args.req.cms.update_by_id(update.req(&args.req)).await?;
-    Ok(())
+pub async fn update_post_step2(args: TaskArgs) -> Result<TaskOutput> {
+    let post_id = if args.input.prop("post").type_of() == "string"
+        || args.input.prop("post").type_of() == "number"
+    {
+        args.input.prop("post").cloned()
+    } else {
+        args.input.prop("post").prop("id").cloned()
+    };
+    if !post_id.is_truthy() {
+        return Err(Error::internal("No post ID provided").with_name("Error"));
+    }
+    args.req
+        .cms
+        .update_by_id(
+            UpdateById::new(
+                "posts",
+                post_id.to_id(),
+                Document::new().with(
+                    "jobStep2Ran",
+                    add(
+                        args.input.prop("messageTwice"),
+                        args.tasks
+                            .job()
+                            .prop("taskStatus")
+                            .prop("UpdatePost")
+                            .prop("1")
+                            .prop("output")
+                            .prop("messageTwice"),
+                    ),
+                ),
+            )
+            .req(&args.req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(Document::new())
 }

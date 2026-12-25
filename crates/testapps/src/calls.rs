@@ -1,6 +1,7 @@
+use base64::prelude::{BASE64_STANDARD, Engine};
 use cargohold::{
-    AuthResult, Authenticate, Cms, Document, Error, Find, LocalApi, Req, RequestOptions, Result,
-    Value, db::DbContext, json,
+    AuthResult, Authenticate, Cms, Document, DocumentExt, Error, File, Find, LocalApi, Req,
+    RequestOptions, Result, Value, db::DbContext, file_at, json,
 };
 use http::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
@@ -114,11 +115,45 @@ macro_rules! methods {
     };
 }
 
-async fn call_payload(req: &Req, method: &str, args: Value) -> Result<Value> {
+async fn take_file(args: &mut Value) -> Result<Option<File>> {
+    let Some(args) = args.as_object_mut() else {
+        return Ok(None);
+    };
+    let file: Option<Document> = take(args, "file")?;
+    let path: Option<String> = take(args, "filePath")?;
+    let Some(file) = file else {
+        return Ok(match path {
+            Some(path) => Some(file_at(path).await?),
+            None => None,
+        });
+    };
+    let text = |name: &str| file.text(name).unwrap_or_default().to_string();
+    let bytes = file.get("data").and_then(|data| data.get("$bytes"));
+    let bytes = bytes.and_then(Value::as_str).unwrap_or_default();
+    let data = BASE64_STANDARD.decode(bytes)?;
+    Ok(Some(File {
+        mimetype: text("mimetype"),
+        name: text("name"),
+        size: file.get("size").and_then(Value::as_u64).unwrap_or_default(),
+        temp_file_path: file.text("tempFilePath").map(Into::into),
+        upload_reference: file.get("uploadReference").cloned(),
+        data: data.into(),
+    }))
+}
+
+async fn call_payload(req: &Req, method: &str, mut args: Value) -> Result<Value> {
     let cms = &req.cms;
+    let file = take_file(&mut args).await?;
     macro_rules! payload {
         ($function:ident $args:ident) => {{
             let args: cargohold::$args = serde_json::from_value(args)?;
+            answer(cms.$function(args.req(req)).await?)
+        }};
+        ($function:ident $args:ident with file) => {{
+            let args = cargohold::$args {
+                file,
+                ..serde_json::from_value(args)?
+            };
             answer(cms.$function(args.req(req)).await?)
         }};
     }
@@ -135,13 +170,15 @@ async fn call_payload(req: &Req, method: &str, args: Value) -> Result<Value> {
             let value = args.get("value").cloned().unwrap_or_default();
             return answer(cms.kv.set(key(&args), value).await?);
         }
+        "create" => return payload!(create Create with file),
+        "update" if has_id(&args) => return payload!(update_by_id UpdateById with file),
+        "update" => return payload!(update Update with file),
         _ => {}
     }
     methods! { method, args, payload;
         "count" => count Count,
         "countGlobalVersions" => count_global_versions CountGlobalVersions,
         "countVersions" => count_versions CountVersions,
-        "create" => create Create,
         "delete" if has_id(&args) => delete_by_id DeleteById,
         "delete" => delete Delete,
         "duplicate" => duplicate Duplicate,
@@ -166,8 +203,6 @@ async fn call_payload(req: &Req, method: &str, args: Value) -> Result<Value> {
         "restoreGlobalVersion" => restore_global_version RestoreGlobalVersion,
         "restoreVersion" => restore_version RestoreVersion,
         "unlock" => unlock Unlock,
-        "update" if has_id(&args) => update_by_id UpdateById,
-        "update" => update Update,
         "updateGlobal" => update_global UpdateGlobal,
         "validate" => validate Validate,
         "validateGlobal" => validate_global ValidateGlobal,

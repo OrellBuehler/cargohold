@@ -1,23 +1,31 @@
-use std::time::Duration;
-
 use cargohold::{
-    Create, Document, LocalApi, Result, TaskArgs, WorkflowArgs, document,
-    js::{Js, Prop},
+    Create, Document, LocalApi, Result, TaskArgs, WorkflowArgs,
+    js::{Assign, Js, Prop, run_async, sleep},
 };
-use tokio::time::sleep;
 
 pub async fn long_running_handler(args: WorkflowArgs) -> Result<()> {
-    for id in 0..4 {
-        let task = async |_: TaskArgs| sleep(Duration::from_millis(500)).await;
+    for i in 0..4 {
         args.tasks
-            .inline(id.to_string(), Document::new(), task)
+            .inline(i.to_string().to_string(), Document::new(), |_: TaskArgs| {
+                run_async(async move {
+                    sleep(500).await;
+                    Ok(Document::new())
+                })
+            })
             .await?;
     }
-    let title = args.job.prop("input").prop("postTitle");
-    if title.is_truthy() {
-        let create = Create::new("posts", document! { "title": title.to_text() });
-        let create = create.override_access(true).req(&args.req);
-        args.req.cms.create(create).await?;
+    if args.tasks.job().prop("input").prop("postTitle").is_truthy() {
+        args.req
+            .cms
+            .create(
+                Create::new(
+                    "posts",
+                    Document::new().with("title", args.tasks.job().prop("input").prop("postTitle")),
+                )
+                .req(&args.req)
+                .override_access(true),
+            )
+            .await?;
     }
     Ok(())
 }

@@ -21,7 +21,7 @@ fn folders() -> Collection {
         .field(text("name").required().label("Folder Name"))
 }
 
-fn run(req: Req) -> bool {
+fn run_2(req: Req) -> bool {
     if req.user.is_some() {
         return true;
     }
@@ -109,5 +109,5 @@ pub fn config(config: Config) -> Config {
         .global(footer_config::footer())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .jobs(Jobs::new().access(JobAccess::new().run(run)))
+        .jobs(Jobs::new().access(JobAccess::new().run(run_2)))
 }

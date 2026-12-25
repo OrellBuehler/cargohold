@@ -1,4 +1,6 @@
 use std::{
+    collections::BTreeSet,
+    env, fs, path,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::SystemTime,
 };
@@ -159,5 +161,28 @@ async fn run_call(cms: &Cms, body: Body) -> Result<Response> {
 async fn reset(cms: &Cms) -> Result<Response> {
     cms.db.reset(&DbContext::default(), Reset).await?;
     cms.kv.clear().await?;
+    empty_upload_folders(cms)?;
     json_response(StatusCode::OK, &json!({ "ok": true }))
+}
+
+fn empty_upload_folders(cms: &Cms) -> Result<()> {
+    let base = env::current_dir()?;
+    let uploads = cms.config.collections.iter();
+    let uploads = uploads.filter_map(|collection| collection.upload.get());
+    let stored = uploads.filter(|upload| !upload.disable_local_storage);
+    let folders: BTreeSet<_> = stored
+        .filter_map(|upload| path::absolute(upload.static_dir.as_deref()?).ok())
+        .filter(|folder| folder.starts_with(&base) && *folder != base)
+        .collect();
+    for folder in folders.iter().filter(|folder| folder.is_dir()) {
+        for entry in fs::read_dir(folder)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                fs::remove_dir_all(entry.path())?;
+            } else {
+                fs::remove_file(entry.path())?;
+            }
+        }
+    }
+    Ok(())
 }

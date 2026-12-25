@@ -1,4 +1,21 @@
-# collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold
+# collections-rest/bulk-delete-rollback.int.spec.ts > Collections REST - bulk delete rollback > should roll back when the batched deleteMany fails: swaps a database method in the running JavaScript, covered by crates/ops-write/tests/delete.rs
+# collections-rest/find-by-id-req.int.spec.ts > Collections REST - findByID request > should pass the incoming request to the database adapter: reads which JavaScript object the database got, our databases never get the request
+# collections-rest/find-one.int.spec.ts > Local API - findOne > should query the database with limit 1 and pagination disabled: reads what JavaScript handed to the database, find_one in crates/local-api sets both
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should normalize legacy field errors while preferring canonical paths: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should preserve document error metadata without treating an invalid field alias as a path: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should preserve mixed error metadata and repeated localized paths: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should retain incomplete nested records without accepting malformed field metadata: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should retain serialized validation details alongside their summary: swaps a validation in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":[]}: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":null,"message":42}: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {"errors":{},"message":"Body message"}: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > API error response parser > should safely parse an overridden response {}: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > should execute afterError hook on collection level and modify result: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/int.spec.ts > collections-rest > Error Handler > should execute afterError hook on root level and modify result/status: swaps a hook in the running JavaScript, covered by crates/http/tests/errors.rs
+# collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold, covered by crates/http/tests/errors.rs
+# endpoints/tanstack.int.spec.ts > TanStack Start endpoints > should handle REST requests under a custom API route: tests a JavaScript route handler, the other tests of this suite use the same custom route
+# sdk/int.spec.ts > @payloadcms/sdk > findOne > should execute findOne with limit 1 and no count query: reads what JavaScript handed to the database, find_one in crates/local-api sets both
+# sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should reject dot segments without sending a request: tests the client and never calls Cargohold
 collections-rest/find-one.int.spec.ts > Local API - findOne > should apply field-level read access when overrideAccess is false
 collections-rest/find-one.int.spec.ts > Local API - findOne > should return null when no document matches
 collections-rest/find-one.int.spec.ts > Local API - findOne > should return only selected fields
@@ -148,33 +165,61 @@ endpoints/int.spec.ts > Endpoints > Open Graph image > should render a descripti
 endpoints/int.spec.ts > Endpoints > Root > should call custom OPTIONS endpoint with custom CORS headers
 endpoints/int.spec.ts > Endpoints > Root > should call custom root endpoint
 sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should have error data for ValidationError
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should include response object in PayloadSDKError
 sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should return null with disableErrors: true on findByID not found
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on delete with invalid id
+sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on not found (findByID with invalid id)
 sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on update with invalid data
 sdk/int.spec.ts > @payloadcms/sdk > Error Handling > should throw PayloadSDKError on validation error (duplicate unique field)
+sdk/int.spec.ts > @payloadcms/sdk > findOne > should execute findOne
+sdk/int.spec.ts > @payloadcms/sdk > findOne > should execute findOne and return null when nothing matches
+sdk/int.spec.ts > @payloadcms/sdk > findOne > should execute findOne with unique when one document matches
+sdk/int.spec.ts > @payloadcms/sdk > findOne > should return null from findOne with unique and disableErrors when more than one document matches
+sdk/int.spec.ts > @payloadcms/sdk > findOne > should throw from findOne with unique when more than one document matches
 sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep a document ID inside its own path segment
 sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep a verification token inside its own path segment
 sdk/int.spec.ts > @payloadcms/sdk > path segment encoding > should keep collection and global slugs inside their own path segment
 sdk/int.spec.ts > @payloadcms/sdk > should encode text IDs as one path segment
 sdk/int.spec.ts > @payloadcms/sdk > should execute access
+sdk/int.spec.ts > @payloadcms/sdk > should execute count
 sdk/int.spec.ts > @payloadcms/sdk > should execute count with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute create
+sdk/int.spec.ts > @payloadcms/sdk > should execute delete (bulk)
 sdk/int.spec.ts > @payloadcms/sdk > should execute delete (bulk) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute delete (by ID)
 sdk/int.spec.ts > @payloadcms/sdk > should execute delete (by ID) with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute docAccess
 sdk/int.spec.ts > @payloadcms/sdk > should execute docAccessGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute duplicate
+sdk/int.spec.ts > @payloadcms/sdk > should execute find
+sdk/int.spec.ts > @payloadcms/sdk > should execute find with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute findByID
 sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with disableErrors: true
+sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with fallbackLocale: false
 sdk/int.spec.ts > @payloadcms/sdk > should execute findByID with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute findGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should execute findGlobalVersionByID
+sdk/int.spec.ts > @payloadcms/sdk > should execute findGlobalVersions
+sdk/int.spec.ts > @payloadcms/sdk > should execute findVersionByID
+sdk/int.spec.ts > @payloadcms/sdk > should execute findVersionByID with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute findVersions
+sdk/int.spec.ts > @payloadcms/sdk > should execute findVersions with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute forgotPassword and resetPassword
 sdk/int.spec.ts > @payloadcms/sdk > should execute login
 sdk/int.spec.ts > @payloadcms/sdk > should execute logout
 sdk/int.spec.ts > @payloadcms/sdk > should execute logout with allSessions
 sdk/int.spec.ts > @payloadcms/sdk > should execute me
 sdk/int.spec.ts > @payloadcms/sdk > should execute refreshToken
+sdk/int.spec.ts > @payloadcms/sdk > should execute restoreGlobalVersion
+sdk/int.spec.ts > @payloadcms/sdk > should execute restoreVersion
 sdk/int.spec.ts > @payloadcms/sdk > should execute unlock
+sdk/int.spec.ts > @payloadcms/sdk > should execute update (bulk)
 sdk/int.spec.ts > @payloadcms/sdk > should execute update (bulk) with trash
+sdk/int.spec.ts > @payloadcms/sdk > should execute update (by ID)
 sdk/int.spec.ts > @payloadcms/sdk > should execute update (by ID) with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute updateGlobal
 sdk/int.spec.ts > @payloadcms/sdk > should execute validate
+sdk/int.spec.ts > @payloadcms/sdk > should execute validate (by ID)
 sdk/int.spec.ts > @payloadcms/sdk > should execute validate with several locales
 sdk/int.spec.ts > @payloadcms/sdk > should execute validateGlobal
+sdk/int.spec.ts > @payloadcms/sdk > should return no docs for an empty array in `in` condition

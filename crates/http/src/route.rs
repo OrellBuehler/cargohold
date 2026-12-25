@@ -46,7 +46,7 @@ fn param(pattern: &str) -> Option<(Param<'_>, &str)> {
     Some((param, &rest[modifier.map_or(0, char::len_utf8)..]))
 }
 
-fn params(pattern: &str, path: &str) -> Option<Document> {
+pub fn params(pattern: &str, path: &str) -> Option<Document> {
     let mut params = Vec::new();
     matches(pattern, path, &mut params).then(|| params.into_iter().rev().collect())
 }

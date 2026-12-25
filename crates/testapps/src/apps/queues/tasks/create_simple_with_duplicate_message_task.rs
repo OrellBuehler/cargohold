@@ -1,11 +1,26 @@
 use cargohold::{
-    Result, TaskArgs, TaskOutput,
-    js::{Js, Prop},
+    Create, Document, Error, LocalApi, Result, TaskArgs, TaskOutput,
+    js::{Assign, Js, Prop, add},
 };
 
-use crate::jobs;
-
 pub async fn create_simple_with_duplicate_message_handler(args: TaskArgs) -> Result<TaskOutput> {
-    let message = args.input.prop("message").to_text();
-    jobs::create_or_fail(args, message.repeat(2)).await
+    if args.input.prop("shouldFail").is_truthy() {
+        return Err(Error::internal("Failed on purpose").with_name("Error"));
+    }
+    let new_simple = args
+        .req
+        .cms
+        .create(
+            Create::new(
+                "simple",
+                Document::new().with(
+                    "title",
+                    add(args.input.prop("message"), args.input.prop("message")),
+                ),
+            )
+            .req(&args.req)
+            .override_access(true),
+        )
+        .await?;
+    Ok(Document::new().with("simpleID", new_simple.prop("id")))
 }
