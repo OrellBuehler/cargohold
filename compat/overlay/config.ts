@@ -62,6 +62,59 @@ const entries = (value: any, parents: any[]) =>
       .filter(([, item]) => item !== undefined),
   )
 
+const describeEditors = (config: any) => {
+  const editors: Record<string, unknown> = {}
+  const walk = (fields: any[] = [], path: string, depth = 0) => {
+    for (const field of fields) {
+      const own = field.name ? `${path}.${field.name}` : path
+      if (field.type === 'richText') {
+        describe(field.editor, own, depth)
+      }
+      for (const block of field.blocks ?? []) {
+        walk(block.fields, `${own}.${block.slug}`, depth)
+      }
+      walk(field.tabs ?? field.fields, own, depth)
+    }
+  }
+  const describe = (editor: any, path: string, depth = 0) => {
+    if (!editor?.editorConfig || depth >= 3) {
+      return
+    }
+    const { admin, views } = editor.FieldComponent.serverProps
+    const { lexical, resolvedFeatureMap } = editor.editorConfig
+    const features = [...resolvedFeatureMap.values()].sort((a: any, b: any) => a.order - b.order)
+    const schemas = features.flatMap((feature: any) => {
+      const props = feature.sanitizedServerFeatureProps
+      const own = feature.generateSchemaMap?.({ config, i18n: {}, props, schemaMap: new Map(), schemaPath: '' })
+      return [...(own ?? [])]
+        .filter(([, schema]: any) => 'fields' in schema)
+        .map(([name, schema]: any) => [`${feature.key}.${name}`, schema.fields])
+    })
+    editors[path] = toData(
+      {
+        admin,
+        config: lexical?.namespace === 'lexical' ? undefined : lexical,
+        features: features.map((feature: any) => ({
+          slug: feature.key,
+          client: feature.ClientFeature,
+          imports: Array.isArray(feature.componentImports) ? undefined : feature.componentImports,
+          props: feature.clientFeatureProps,
+        })),
+        fields: Object.fromEntries(schemas),
+        views,
+      },
+      '',
+      [],
+    )
+    schemas.forEach(([name, fields]: any) => walk(fields, `${path}.${name}`, depth + 1))
+  }
+  describe(config.editor, 'editor')
+  for (const [kind, list] of Object.entries({ blocks: config.blocks, collections: config.collections, globals: config.globals })) {
+    ;(list as any[] | undefined)?.forEach((one) => walk(one.fields, `${kind}.${one.slug}`))
+  }
+  return editors
+}
+
 const snapshots: Record<string, unknown> = {}
 
 ;(globalThis as any).__cargoholdSnapshot = (name: string, config: unknown) => {
@@ -95,6 +148,7 @@ if (!snapshots.input) {
   process.exit(4)
 }
 ;(globalThis as any).__cargoholdSnapshot('finished', config)
+snapshots.editors = describeEditors(config)
 
 const graphqlPackage = path.resolve('../packages/graphql/package.json')
 const { configToSchema } = await import('../../packages/graphql/src/index.ts')

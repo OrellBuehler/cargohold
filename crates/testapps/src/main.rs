@@ -3,6 +3,7 @@ mod calls;
 mod control;
 mod database;
 mod defaults;
+mod editors;
 mod recorded;
 mod wire;
 
@@ -27,6 +28,7 @@ use crate::{
     apps::App,
     control::{Running, control},
     defaults::with_defaults,
+    editors::describe_editors,
     recorded::finish_recorded,
 };
 
@@ -155,7 +157,11 @@ fn finish(config: Config) -> Result<Value> {
         .build()?
         .block_on(cargohold::sanitize(config));
     Ok(match finished {
-        Ok((config, db)) => describe(&config, &db),
+        Ok((config, db)) => {
+            let mut answer = describe(&config, &db);
+            answer["editors"] = describe_editors(&config).into();
+            answer
+        }
         Err(error) => json!({ "error": error.to_string() }),
     })
 }
