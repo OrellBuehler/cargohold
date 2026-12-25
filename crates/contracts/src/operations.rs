@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     CollectionPermissions, DataLoader, DistinctPage, Document, EntityConfig, Error, FallbackLocale,
-    FieldError, FieldOperation, File, GlobalPermissions, Id, Joins, Locale, Page, Permissions,
-    Populate, Req, RequestOptions, Result, Select, Sort, User, Value, Where, macros::model,
+    FieldError, FieldOperation, File, GlobalPermissions, Id, Joins, Locale, Locales, Page,
+    Permissions, Populate, Req, RequestOptions, Result, Select, Sort, User, Value, Where,
+    macros::model,
 };
 
 macro_rules! args {
@@ -240,6 +241,8 @@ args! {
         data: Option<Document>,
         draft: bool,
         id: Option<Id>,
+        #[serde(rename = "locale")]
+        locales: Option<Locales>,
         override_access: bool,
         trash: bool,
     }
@@ -326,6 +329,8 @@ args! {
     pub struct ValidateGlobal(slug: String) {
         data: Option<Document>,
         draft: bool,
+        #[serde(rename = "locale")]
+        locales: Option<Locales>,
         override_access: bool,
     }
 

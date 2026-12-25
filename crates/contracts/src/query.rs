@@ -472,6 +472,42 @@ impl<'de> Deserialize<'de> for Locale {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Locales(pub Vec<Locale>);
+
+impl From<Locale> for Locales {
+    fn from(locale: Locale) -> Self {
+        Self(vec![locale])
+    }
+}
+
+impl From<&str> for Locales {
+    fn from(locale: &str) -> Self {
+        Locale::from(locale).into()
+    }
+}
+
+impl<const N: usize> From<[&str; N]> for Locales {
+    fn from(locales: [&str; N]) -> Self {
+        Self(locales.map(Locale::from).into())
+    }
+}
+
+impl<'de> Deserialize<'de> for Locales {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match OneOrMany::deserialize(deserializer)? {
+            OneOrMany::One(locale) => locale.as_str().into(),
+            OneOrMany::Many(locales) => Self(
+                locales
+                    .iter()
+                    .map(|locale| locale.as_str().into())
+                    .collect(),
+            ),
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FallbackLocale {
     Disabled,
@@ -668,6 +704,14 @@ mod tests {
         );
         assert_eq!(from_value::<Joins>(json!(false)).unwrap(), Joins::Disabled);
         assert_eq!(from_value::<Locale>(json!("*")).unwrap(), Locale::All);
+        assert_eq!(
+            from_value::<Locales>(json!(["en", "de"])).unwrap(),
+            Locales::from(["en", "de"])
+        );
+        assert_eq!(
+            from_value::<Locales>(json!("all")).unwrap(),
+            Locale::All.into()
+        );
         assert_eq!(
             from_value::<FallbackLocale>(json!("none")).unwrap(),
             FallbackLocale::Disabled

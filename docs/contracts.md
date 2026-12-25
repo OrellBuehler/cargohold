@@ -70,7 +70,7 @@ Used by hooks, login, GraphQL, jobs, plugins and the port tool.
 
 The one entry point for REST, GraphQL, jobs and the Local API. No API talks to the storage directly.
 
-- **Collections:** create, find, find by ID, find distinct, count, update, update by ID, delete, delete by ID, duplicate, validate, rename file, and find, count and restore versions.
+- **Collections:** create, find, find by ID, find distinct, count, update, update by ID, delete, delete by ID, duplicate, validate (in one locale, several or all), rename file, and find, count and restore versions.
 - **Globals:** find, update, validate, and find, count and restore versions.
 - **Login:** login, logout, refresh, me, forgot password, reset password, verify email, unlock, first user, access results.
 - **Errors:** the types in `packages/payload/src/errors`, each with the same status code, message and data as in Payload.
