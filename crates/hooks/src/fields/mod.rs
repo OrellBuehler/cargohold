@@ -6,7 +6,7 @@ mod before_validate;
 mod paths;
 mod populate;
 mod state;
-mod values;
+pub(crate) mod values;
 
 use async_trait::async_trait;
 use cargohold_contracts::{

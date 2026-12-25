@@ -12,10 +12,16 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 
 ## State
 
-- **There:** the server, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks.
-- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)), HTTPS, configurable limits, logging, panel files, the Open Graph image. The limit for JSON bodies is fixed at 64 MiB.
+- **There:** the server, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks, the panel's start page, files and data.
+- **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)), HTTPS, configurable limits, logging, the Open Graph image. The limit for JSON bodies is fixed at 64 MiB.
 - The login routes and `GET /access` are written in [Login and access](login-and-access.md). They reach the router through `endpoints` of the collection and the app.
 - A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes.
+
+### Where other areas hook in
+
+- **Panel:** `Operations::panel`. Every address below the admin route answers with the start page of [contract 6](../contracts.md#6-panel-data), everything below `_panel` with a file from `Panel::file`.
+- **GraphQL and other routes:** an `Endpoint` in the `endpoints` of the finished config, as the login routes do it. Own endpoints win over built-in ones with the same path.
+- **Data of a request:** `read_data` reads the body into `req.data`, `req.file` and `req.files`. Built-in routes get it already, endpoints of the config call it themselves. `pick` reads known parameters from the query.
 
 ### Different from Payload
 
@@ -24,6 +30,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 - In a route pattern, `(.*)` is the only custom pattern.
 - Of the upload options, `limitHandler`, `debug`, `defCharset` and `defParamCharset` have no effect, `safeFileNames` takes no pattern of its own, and `parseNested` leaves names such as `photos[0]` as they are. `i64::MAX` as `request_size_limit` stands for no limit, `null` for any of the others.
 - A file in `req.file` has no `md5`, `encoding`, `truncated` or `mv`.
+- An address of the API works with and without a slash at the end. Next.js redirects to one of them. The panel's addresses redirect as in Next.js.
 - Without `localization`, a `locale` in the query is not kept on the request.
 
 ### Compared with Payload

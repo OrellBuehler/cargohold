@@ -15,10 +15,12 @@ workspace = true
 async-trait.workspace = true
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-query.workspace = true
 cargohold-versions.workspace = true
 http.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true

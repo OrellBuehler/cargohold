@@ -107,7 +107,7 @@ pub(super) async fn default_value(field: &Field, req: &Req) -> Result<Option<Val
     }
 }
 
-pub(super) fn find_block<'a>(
+pub(crate) fn find_block<'a>(
     config: &'a SanitizedConfig,
     blocks: &'a [BlockRef],
     slug: &Value,
@@ -141,7 +141,68 @@ pub(super) fn label_path(parent: &str, label: &str) -> String {
     }
 }
 
-pub(super) fn merge(target: &Document, source: &Document) -> Document {
+pub(crate) fn pick_locale(
+    config: &SanitizedConfig,
+    fields: &[Field],
+    data: &mut Document,
+    locale: &str,
+    is_localized: bool,
+) {
+    for field in fields {
+        let Some(name) = field.name().filter(|_| field.affects_data()) else {
+            pick_locale(config, field.fields(), data, locale, is_localized);
+            continue;
+        };
+        let Some(value) = data.get_mut(name) else {
+            continue;
+        };
+        let mut picked = Some(value.take());
+        if field.localized && !is_localized {
+            picked = picked.and_then(|value| match value {
+                Value::Object(mut values) => values.shift_remove(locale),
+                value => Some(value),
+            });
+        }
+        if matches!(field.kind, FieldKind::Point(_)) {
+            picked = picked.and_then(coordinates);
+        }
+        let Some(picked) = picked else {
+            data.shift_remove(name);
+            continue;
+        };
+        *value = picked;
+        let is_localized = is_localized || field.localized;
+        match (&field.kind, value) {
+            (FieldKind::Blocks(blocks), Value::Array(rows)) => {
+                for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+                    let kind = row.get("blockType").cloned().unwrap_or_default();
+                    if let Some(block) = find_block(config, &blocks.blocks, &kind) {
+                        pick_locale(config, &block.fields, row, locale, is_localized);
+                    }
+                }
+            }
+            (FieldKind::Array(_), Value::Array(rows)) => {
+                for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+                    pick_locale(config, field.fields(), row, locale, is_localized);
+                }
+            }
+            (_, Value::Object(group)) => {
+                pick_locale(config, field.fields(), group, locale, is_localized);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn coordinates(value: Value) -> Option<Value> {
+    if value.is_array() {
+        return Some(value);
+    }
+    let coordinates = value.get("coordinates")?;
+    (coordinates.as_array()?.len() == 2).then(|| coordinates.clone())
+}
+
+pub(crate) fn merge(target: &Document, source: &Document) -> Document {
     let mut merged = target.clone();
     for (key, value) in source {
         let value = match (merged.get(key), value) {

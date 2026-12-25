@@ -12,15 +12,22 @@ Validates, transforms and stores documents on create, update, duplicate and dele
 
 ## State
 
-- **There:** create, update and delete, for one document by ID and for many by query, with access rules, collection hooks, one transaction per call, versions, drafts and document locks. A new password of a user is hashed. `crates/fields` has the validation of every field type, default values, field access rules, groups and tabs, hidden fields and points.
-- **Missing:** calling the validation on create and update, duplicate, a status per language, `select`, uploads, and who created or changed a document.
-- A write that needs something from this list is refused with 501, so that no wrong rows are stored. Validation is the exception: values are stored unchecked.
+- **There:** create, update, duplicate and delete, for one document by ID and update and delete for many by query, with access rules, collection hooks, validation, one transaction per call, versions, drafts, a publish status per language and document locks. A new password of a user is hashed. `crates/fields` has the validation of every field type, the fields that record who created and changed a document, generated slugs, the keys of orderable collections, and the merging of languages. `crates/ops-write` has the endpoint that moves documents in an orderable collection.
+- **Missing:** the separate validate operation, checking all languages when all are published at once, and uploads. A write to a collection with uploads is refused with 501.
 - The walk over the fields with field hooks, locales and rows is written by [Hooks and Local API](hooks-and-local-api.md) in `crates/hooks`. It calls `validate` in `crates/fields` for each field. The checks and the hash for users come from [Login and access](login-and-access.md) in `crates/auth`.
 
 What a delete does differently from Payload:
 
 - If old versions or scheduled jobs of a document cannot be deleted, the call fails and nothing is deleted. Payload logs the error and deletes the document.
 - Locks, preferences and scheduled jobs are skipped as long as the config has no collection for them.
+
+What a duplicate does differently from Payload:
+
+- With `selectedLocales`, a named tab that is localized keeps its values. Payload loses them.
+
+What moving documents does differently from Payload:
+
+- A request without a target is refused with 400. Payload fails with 500.
 
 What an update of many documents does differently from Payload:
 

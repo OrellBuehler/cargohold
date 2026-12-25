@@ -234,7 +234,9 @@ dependencies = [
  "cargohold",
  "cargohold-contracts",
  "cargohold-fields",
+ "http",
  "indexmap",
+ "serde_json",
  "tokio",
 ]
 
@@ -292,10 +294,12 @@ dependencies = [
  "cargohold",
  "cargohold-auth",
  "cargohold-contracts",
+ "cargohold-fields",
  "cargohold-hooks",
  "cargohold-query",
  "cargohold-versions",
  "http",
+ "serde_json",
  "tokio",
 ]
 
@@ -370,7 +374,9 @@ name = "cargohold-versions"
 version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
+ "cargohold-fields",
  "cargohold-query",
+ "http",
 ]
 
 [[package]]

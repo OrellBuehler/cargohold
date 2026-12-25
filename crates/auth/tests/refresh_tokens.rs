@@ -2,7 +2,11 @@ mod common;
 
 use std::time::Duration;
 
-use cargohold::{Auth, DocumentExt, RefreshTokens, Value, json};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use cargohold::{
+    Auth, DocumentExt, FieldAccessArgs, RefreshHookArgs, RefreshResult, RefreshTokens, Value,
+    document, json, text,
+};
 use http::StatusCode;
 
 use crate::common::{Answer, Client, PASSWORD, add_user, change_user, run, stored_user, users};
@@ -77,5 +81,44 @@ fn an_ended_session_refuses_refresh_tokens() {
         let refreshed = refresh(&client, &login["token"]).await;
         assert_eq!(refreshed.status, StatusCode::FORBIDDEN);
         assert!(stored_user(&client).await.text("email").is_some());
+    });
+}
+
+#[test]
+fn a_refresh_returns_only_readable_fields() {
+    let restricted = text("restricted").save_to_jwt();
+    let collection = users(Auth::default())
+        .field(restricted.read_access(|_: FieldAccessArgs| false))
+        .refresh(|args: RefreshHookArgs| {
+            let token = args.req.headers.get("x-token")?.to_str().ok()?.to_owned();
+            let mut user = args.user;
+            user.insert("name".into(), user["restricted"].clone());
+            Some(RefreshResult {
+                refreshed_token: token,
+                user: user.into(),
+                ..RefreshResult::default()
+            })
+        });
+    run(collection, async |client| {
+        add_user(&client).await;
+        change_user(&client, document! { "restricted": "value" }).await;
+        let token = client.login(PASSWORD).await.body["token"].clone();
+        let mut client = client.with_token(&token);
+        let path = "/api/users/refresh-token";
+        let refreshed = client.post(path, json!({})).await.body;
+        for token in [&token, &refreshed["refreshedToken"]] {
+            let claims = token.as_str().unwrap().split('.').nth(1).unwrap();
+            let claims = URL_SAFE_NO_PAD.decode(claims).unwrap();
+            let claims: Value = serde_json::from_slice(&claims).unwrap();
+            assert_eq!(claims["restricted"], "value");
+        }
+        assert_eq!(refreshed["user"]["email"], "dev@example.com");
+        assert_eq!(refreshed["user"].get("restricted"), None);
+
+        client.headers.push(("x-token", "own".into()));
+        let refreshed = client.post(path, json!({})).await.body;
+        assert_eq!(refreshed["refreshedToken"], "own");
+        assert_eq!(refreshed["user"]["name"], "value");
+        assert_eq!(refreshed["user"].get("restricted"), None);
     });
 }

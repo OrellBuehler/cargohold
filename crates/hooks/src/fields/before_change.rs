@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use cargohold_contracts::{
     BeforeChangeFields, BlockRef, BoxFuture, ChangedFields, ConditionArgs, Document, DocumentRef,
     Error, Field, FieldError, FieldHookArgs, FieldKind, FieldOperation, Label, Locale,
-    LocaleConfig, Localization, Req, Result, RichTextArgs, SanitizedConfig, ValidateArgs,
-    ValidateEvent, Validity, Value, document, json,
+    LocaleConfig, Localization, Req, Result, RichTextArgs, ValidateArgs, ValidateEvent, Validity,
+    Value, document, json,
 };
 use cargohold_fields::{invalid_blocks, validate};
 
@@ -14,7 +14,7 @@ use super::{
     paths::Paths,
     rich_text_args,
     state::{Place, Shared, child_ref, lock, rows, stored_block, stored_row},
-    values::{find_block, float, label_path, label_text, merge},
+    values::{find_block, float, label_path, label_text, merge, pick_locale},
 };
 use crate::join::{join_all, tick};
 
@@ -156,54 +156,6 @@ impl MergeLocales {
         }
         if !values.is_empty() {
             self.data.set(&self.name, values);
-        }
-    }
-}
-
-fn project(
-    config: &SanitizedConfig,
-    fields: &[Field],
-    data: &mut Document,
-    locale: &str,
-    is_localized: bool,
-) {
-    for field in fields {
-        let Some(name) = field.name().filter(|_| field.affects_data()) else {
-            project(config, field.fields(), data, locale, is_localized);
-            continue;
-        };
-        let Some(value) = data.get_mut(name) else {
-            continue;
-        };
-        if field.localized && !is_localized {
-            if let Value::Object(values) = value {
-                match values.shift_remove(locale) {
-                    Some(own) => *value = own,
-                    None => {
-                        data.shift_remove(name);
-                    }
-                }
-            }
-            continue;
-        }
-        match (&field.kind, value) {
-            (FieldKind::Blocks(blocks), Value::Array(rows)) => {
-                for row in rows.iter_mut().filter_map(Value::as_object_mut) {
-                    let kind = row.get("blockType").cloned().unwrap_or_default();
-                    if let Some(block) = find_block(config, &blocks.blocks, &kind) {
-                        project(config, &block.fields, row, locale, is_localized);
-                    }
-                }
-            }
-            (FieldKind::Array(_), Value::Array(rows)) => {
-                for row in rows.iter_mut().filter_map(Value::as_object_mut) {
-                    project(config, field.fields(), row, locale, is_localized);
-                }
-            }
-            (_, Value::Object(group)) => {
-                project(config, field.fields(), group, locale, is_localized);
-            }
-            _ => {}
         }
     }
 }
@@ -558,7 +510,7 @@ impl Walk<'_> {
                 .map(|(locale, value)| {
                     let in_locale = |document: &Document, fields: &[Field], is_localized| {
                         let mut document = document.clone();
-                        project(config, fields, &mut document, &locale, is_localized);
+                        pick_locale(config, fields, &mut document, &locale, is_localized);
                         document
                     };
                     let previous = args.previous_value.as_ref();

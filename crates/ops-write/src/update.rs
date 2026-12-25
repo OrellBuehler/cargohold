@@ -9,35 +9,50 @@ use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::{
     QueryCheck, append_version, draft_sort, exclude_trashed, select_for, sort_for,
 };
-use cargohold_versions::{SaveVersion, has_drafts, latest_version, save_version};
+use cargohold_versions::{
+    LocalizedStatus, SaveVersion, StatusIntent, StatusRequest, has_drafts, has_status_by_locale,
+    latest_version, published_in_locale, save_version,
+};
 use http::StatusCode;
 
 use crate::{
     Collection, access_filter,
-    change::{Change, Changed, has_status_by_locale},
+    change::{Change, Changed, drafts},
     check_filter, db_context,
     delete::{bulk_error, locale},
     in_transaction,
     locks::{delete_locks, locked_ids, now_milliseconds},
     read::{ReadOptions, with_collection},
-    reject_missing,
+    reject_uploads,
     rows::with_fresh_row_ids,
 };
 
-fn reject_options(req: &Req, collection: &Collection, args: &Update) -> Result<()> {
-    if args.publish_all_locales == Some(true) && args.unpublish_all_locales {
-        return Err(Error::api(
-            "publishAllLocales and unpublishAllLocales cannot both be true.",
-            StatusCode::BAD_REQUEST,
-        ));
+fn prepare(
+    req: &Req,
+    collection: &Collection,
+    data: &mut Document,
+    request: StatusRequest,
+) -> Result<Option<StatusIntent>> {
+    request.check()?;
+    let status = request.status(req, drafts(collection), req.locale.as_ref());
+    Ok(StatusIntent::set(data, status))
+}
+
+fn reconcile(
+    req: &Req,
+    collection: &Collection,
+    data: &mut Document,
+    request: &mut StatusRequest,
+    intent: Option<StatusIntent>,
+) -> Result<()> {
+    reject_uploads(collection)?;
+    request.check()?;
+    let status = request.status(req, drafts(collection), req.locale.as_ref());
+    if StatusIntent::reconcile(intent, data, status) != status {
+        request.publish_all = Some(false);
+        request.unpublish_all = false;
     }
-    reject_missing(
-        collection,
-        &[(
-            has_status_by_locale(req, collection),
-            "a status per language",
-        )],
-    )
+    Ok(())
 }
 
 fn has_password(collection: &Collection) -> bool {
@@ -61,9 +76,15 @@ fn is_trashing(collection: &Collection, data: &Document) -> bool {
 pub(crate) async fn update_by_id(
     req: Req,
     collection: Collection,
-    args: UpdateById,
+    mut args: UpdateById,
 ) -> Result<Document> {
     let override_access = args.override_access;
+    let request = StatusRequest::new(
+        args.draft,
+        args.publish_all_locales,
+        args.unpublish_all_locales,
+    );
+    let intent = prepare(&req, &collection, &mut args.data, request)?;
     let args = before_operation(
         &req,
         &collection,
@@ -73,7 +94,19 @@ pub(crate) async fn update_by_id(
     )
     .await?;
     let operation_args = OperationArgs::from(args.clone());
-    let UpdateById { id, data, .. } = args;
+    let mut request = StatusRequest::new(
+        args.draft,
+        args.publish_all_locales,
+        args.unpublish_all_locales,
+    );
+    let UpdateById { id, mut data, .. } = args;
+    if matches!(&id, Id::Text(id) if id.is_empty()) || id == Id::Number(0) {
+        return Err(Error::api(
+            "Missing ID of document to update.",
+            StatusCode::BAD_REQUEST,
+        ));
+    }
+    reconcile(&req, &collection, &mut data, &mut request, intent)?;
     let options = Update {
         autosave: args.autosave,
         depth: args.depth,
@@ -81,20 +114,13 @@ pub(crate) async fn update_by_id(
         override_access,
         override_lock: args.override_lock,
         populate: args.populate,
-        publish_all_locales: args.publish_all_locales,
+        publish_all_locales: request.publish_all,
         select: args.select,
         show_hidden_fields: args.show_hidden_fields,
         trash: args.trash,
-        unpublish_all_locales: args.unpublish_all_locales,
+        unpublish_all_locales: request.unpublish_all,
         ..Update::new(args.collection, Document::new())
     };
-    reject_options(&req, &collection, &options)?;
-    if matches!(&id, Id::Text(id) if id.is_empty()) || id == Id::Number(0) {
-        return Err(Error::api(
-            "Missing ID of document to update.",
-            StatusCode::BAD_REQUEST,
-        ));
-    }
 
     let mut missing = Error::not_found(&req.i18n);
     let mut filter = field("id").equals(id.clone());
@@ -158,9 +184,19 @@ pub(crate) async fn update(req: Req, collection: Collection, args: Update) -> Re
     .await
 }
 
-async fn update_documents(req: Req, collection: Collection, args: Update) -> Result<BulkResult> {
+async fn update_documents(
+    req: Req,
+    collection: Collection,
+    mut args: Update,
+) -> Result<BulkResult> {
     let override_access = args.override_access;
-    let args = before_operation(
+    let request = StatusRequest::new(
+        args.draft,
+        args.publish_all_locales,
+        args.unpublish_all_locales,
+    );
+    let intent = prepare(&req, &collection, &mut args.data, request)?;
+    let mut args = before_operation(
         &req,
         &collection,
         HookOperation::Update,
@@ -169,7 +205,14 @@ async fn update_documents(req: Req, collection: Collection, args: Update) -> Res
     )
     .await?;
     let operation_args = OperationArgs::from(args.clone());
-    reject_options(&req, &collection, &args)?;
+    let mut request = StatusRequest::new(
+        args.draft,
+        args.publish_all_locales,
+        args.unpublish_all_locales,
+    );
+    reconcile(&req, &collection, &mut args.data, &mut request, intent)?;
+    args.publish_all_locales = request.publish_all;
+    args.unpublish_all_locales = request.unpublish_all;
     let Some(filter) = args.filter.clone() else {
         return Err(Error::api(
             "Missing 'where' query of documents to update.",
@@ -253,8 +296,14 @@ async fn update_document(
 ) -> Result<Document> {
     let is_draft =
         args.draft && has_drafts(collection) && data.text("_status") != Some("published");
-    if is_draft {
-        data.insert("_status".into(), "draft".into());
+    let request = StatusRequest::new(
+        args.draft,
+        args.publish_all_locales,
+        args.unpublish_all_locales,
+    );
+    let status = request.status(req, drafts(collection), req.locale.as_ref());
+    if let Some(status) = status.or_else(|| is_draft.then_some("draft")) {
+        data.insert("_status".into(), status.into());
     }
     let ids = std::slice::from_ref(&id);
     if !locked_ids(req, collection, ids, args.override_lock)
@@ -296,6 +345,7 @@ async fn update_document(
         id: Some(id.clone()),
         original_doc: Arc::new(original_doc),
         doc_with_locales: Arc::new(existing),
+        status_for_all: status,
         fields_to_validate,
         is_draft,
         override_access: args.override_access,
@@ -304,31 +354,81 @@ async fn update_document(
     let Changed {
         mut data,
         with_locales: mut doc,
+        status: changed,
     } = change.before(data).await?;
+    let stored = &change.doc_with_locales;
+    let is_localized = has_status_by_locale(req, drafts(collection));
+    if status.is_some()
+        && !changed.applies_to_all
+        && !changed.is_given
+        && let Some(statuses) = stored.get("_status").filter(|status| status.is_object())
+    {
+        doc.insert("_status".into(), statuses.clone());
+    }
+    if is_localized {
+        let resolved = LocalizedStatus {
+            req,
+            fields: &collection.fields,
+            stored,
+            is_draft,
+            applies_to_all: changed.applies_to_all,
+            is_allowed: changed.is_allowed,
+            unpublish_all: args.unpublish_all_locales,
+        };
+        match resolved.resolve(&doc).await? {
+            Some(status) => doc.insert("_status".into(), status),
+            None => doc.shift_remove("_status"),
+        };
+    }
     let password = has_password(collection)
         .then(|| doc.shift_remove("password"))
         .flatten();
     if !is_draft {
+        let locale = locale(req);
+        let one = match &locale {
+            Some(one) if is_localized && one != "all" && !changed.applies_to_all => Some(one),
+            _ => None,
+        };
+        let mut published = match one {
+            Some(one) => {
+                let current = db::FindOne {
+                    locale: Some("all".into()),
+                    filter: field("id").equals(id.clone()),
+                    ..db::FindOne::new(collection.slug.as_str())
+                };
+                let current = req.cms.db.find_one(&db_context(req), current).await?;
+                let current = current.unwrap_or_default();
+                published_in_locale(req, &collection.fields, &current, &doc, one)
+            }
+            None => doc.clone(),
+        };
         if let Some(Value::String(password)) = password.filter(|text| *text != "") {
             data.shift_remove("password");
-            let stored = &change.doc_with_locales;
-            change_password(req, collection, stored, &mut doc, &password).await?;
+            change_password(req, collection, stored, &mut published, &password).await?;
         }
         let now = js_date_string(now_milliseconds());
-        doc.insert("updatedAt".into(), now.into());
+        published.insert("updatedAt".into(), now.as_str().into());
+        let is_partial = one.is_some();
         let update = db::UpdateOne {
             id: Some(id.clone()),
-            locale: locale(req),
-            ..db::UpdateOne::new(collection.slug.as_str(), doc)
+            locale,
+            ..db::UpdateOne::new(collection.slug.as_str(), published)
         };
         let updated = req.cms.db.update_one(&db_context(req), update).await?;
-        doc = updated.ok_or_else(|| Error::not_found(&req.i18n))?;
+        let updated = updated.ok_or_else(|| Error::not_found(&req.i18n))?;
+        match is_partial {
+            true => doc.insert("updatedAt".into(), now.into()),
+            false => {
+                doc = updated;
+                None
+            }
+        };
     }
     if collection.versions.is_enabled() {
         let version = SaveVersion {
             autosave: args.autosave,
             draft: is_draft,
-            unpublish: args.unpublish_all_locales,
+            unpublish: args.unpublish_all_locales && (!is_localized || changed.applies_to_all),
             ..SaveVersion::new(id, doc)
         };
         doc = save_version(req, collection, version).await?;
