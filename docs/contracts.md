@@ -43,7 +43,7 @@ The trait `Database`, which each database implements. An app names a `DatabaseAd
 - **Globals:** create, find, update.
 - **Versions:** create, find, count, update, delete and `queryDrafts`, for collections and globals. The filter, sort and select of `queryDrafts` name the fields of the version, such as `version.title` and `parent`.
 - **Jobs and locks:** `updateJobs`, `findDocumentLocks`.
-- **Transactions:** begin, commit, roll back. Every method takes an optional transaction.
+- **Transactions:** begin, commit, roll back, abandon. Every method takes an optional transaction. Abandon is called when the work inside a transaction is dropped before it ends, for example by a time limit in app code. It cannot wait, so an adapter gives up the connection.
 - **Migrations:** create, run, roll back, reset and status.
 
 It takes documents in the form of contract 2 and knows nothing about access rules or hooks. Each method has a default that answers "not implemented", so a database can add them one by one. `Memory` is a stub that keeps documents in memory.
