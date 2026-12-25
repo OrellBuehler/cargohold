@@ -1,6 +1,7 @@
 mod apps;
 mod calls;
 mod control;
+mod database;
 mod defaults;
 mod wire;
 
@@ -8,6 +9,7 @@ use std::{
     env,
     io::{Read, Write},
     process::ExitCode,
+    sync::Arc,
     thread,
     time::Instant,
 };
@@ -15,7 +17,11 @@ use std::{
 use cargohold::{Config, Error, Result, db::PushSchema, json, postgres, serve, start};
 use tokio::{net::TcpListener, sync::oneshot};
 
-use crate::{apps::App, control::control, defaults::with_defaults};
+use crate::{
+    apps::App,
+    control::{Running, control},
+    defaults::with_defaults,
+};
 
 const NOT_PORTED: u8 = 3;
 
@@ -142,10 +148,10 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         keep_running = Some(stop);
     }
     let handler = {
-        let cms = cms.clone();
+        let running = Arc::new(Running::new(cms.clone()));
         move |request| {
-            let cms = cms.clone();
-            async move { control(&cms, request).await }
+            let running = running.clone();
+            async move { control(&running, request).await }
         }
     };
     serve(listener, handler, async {
