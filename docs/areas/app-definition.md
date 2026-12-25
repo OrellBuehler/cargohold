@@ -16,13 +16,6 @@ Turns an app written in Rust into the same finished config that Payload would bu
 - **Checked:** `bun compat/run.ts config` saves what each of Payload's 141 test apps defines, runs it through Cargohold and compares the finished configs. All are equal, apart from the exclusions listed with a reason in `compat/src/config.ts`. `config --ported` compares what the ported apps define. The wrong configs in `crates/app/tests/wrong-configs.json` get Payload's error messages, and the same command checks them against real Payload.
 - **Missing:** the command line and the generated types.
 
-Functions that answer "is not implemented yet" when they are used, and the area that writes them:
-
-| Function | Area |
-| --- | --- |
-| Query presets: the check that nobody locks themselves out (`crates/app/src/presets.rs`) | Jobs and services |
-| The task that publishes on a schedule (`crates/app/src/system.rs`) | Jobs and services |
-
 Choices:
 
 - A function of an app cannot come out of a saved config, so functions are compared by place, not by what they do.
