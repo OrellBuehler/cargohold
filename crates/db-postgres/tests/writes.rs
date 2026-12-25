@@ -4,7 +4,7 @@ use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
     Value, array, blocks, date,
     db::{Create, DbContext, Execute, Find, UpdateJobs, UpdateMany},
-    document, json, text,
+    document, field, json, text,
 };
 use common::{start_app, with_database};
 
@@ -107,6 +107,56 @@ fn claims_jobs_once_and_appends_to_their_log() {
             assert_eq!(texts(&jobs[0]["log"], "state"), ["failed", "succeeded"]);
             assert!(jobs[0]["processingToken"].is_string());
         }
+    });
+}
+
+#[test]
+fn leaves_a_job_that_another_server_finished_in_the_meantime() {
+    with_database("finished_jobs", async |db| {
+        let jobs = Collection::new("payload-jobs")
+            .versions(false)
+            .field(text("processingToken"))
+            .field(date("processingUntil"))
+            .field(date("completedAt"));
+        let cms = start_app(Config::new("secret", db).collection(jobs))
+            .await
+            .unwrap();
+        let job = create(&cms, "payload-jobs", document! {}).await;
+        let ctx = DbContext::default();
+
+        let other = cms.db.begin_transaction().await.unwrap();
+        let inner = DbContext {
+            transaction: other.clone(),
+            ..DbContext::default()
+        };
+        let mut finish = UpdateJobs::new(document! { "completedAt": "2026-01-01T00:00:00.000Z" });
+        finish.filter = field("id").equals(job).into();
+        cms.db.update_jobs(&inner, finish).await.unwrap();
+
+        let claim = {
+            let db = cms.db.clone();
+            tokio::spawn(async move {
+                let until = "2999-01-01T00:00:00.000Z";
+                let mut args =
+                    UpdateJobs::new(document! { "processingToken": "a", "processingUntil": until });
+                args.filter = field("completedAt").exists(false).into();
+                db.update_jobs(&DbContext::default(), args).await
+            })
+        };
+        let blocked = "select 1 from pg_locks where not granted";
+        while cms
+            .db
+            .execute(&ctx, Execute::new(blocked))
+            .await
+            .unwrap()
+            .is_empty()
+        {
+            assert!(!claim.is_finished());
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        cms.db.commit_transaction(&other.unwrap()).await.unwrap();
+        assert_eq!(claim.await.unwrap().unwrap().unwrap().len(), 0);
+        assert!(all(&cms, "payload-jobs").await[0]["processingToken"].is_null());
     });
 }
 
