@@ -39,8 +39,8 @@ const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
 
 pub fn endpoints() -> Vec<Endpoint> {
     vec![
-        Endpoint::get("/file/:filename", get_file),
         Endpoint::get("/paste-url/:id?", paste_url),
+        Endpoint::get("/file/:filename", get_file),
     ]
 }
 
