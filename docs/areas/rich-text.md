@@ -39,7 +39,8 @@ Stores, checks, populates and edits rich text in Payload's Lexical format.
 - `lexical()` takes the features of Payload's `lexicalEditor`, all of them. It checks every node type, fills defaults and runs the hooks of features and nodes.
 - Hooks, access rules, defaults and documents inside links, uploads and blocks go through the same walk as all other fields, in `crates/hooks/src/fields/nodes.rs`.
 - `to_html` and `to_plaintext` convert a value, `html_field` adds the HTML as a field.
-- Missing: Markdown, the JSON schema, GraphQL population, the panel's data and live preview.
+- `write_markdown` and `read_markdown` of the editor convert to and from Markdown and MDX. Blocks take part with `jsx`.
+- Missing: the JSON schema, GraphQL population, the panel's data and live preview.
 
 The files in `crates/richtext/tests/payload` hold the answers of Payload's own code. `bun <name>.ts` in that folder writes them again.
 
@@ -50,6 +51,11 @@ The files in `crates/richtext/tests/payload` hold the answers of Payload's own c
 - A block with `null` for a named tab is accepted. Payload answers with an error 500.
 - After documents are filled in, the hooks for that step run once per node.
 - A check of a field inside a node does not get the ID of the node as document ID.
+- Markdown with a tag that is never closed or a property that cannot be read is an error. Payload answers with an empty text, and the content is lost.
+- Text on the line of a block's closing tag follows the block. Payload fails there.
+- An unknown node type is an error when Markdown is written. Payload answers with an empty text.
+- Lists in Markdown nest 20 levels deep, and so do blocks. Deeper lists stay at level 20, deeper blocks are an error.
+- Apps cannot add their own rules for Markdown. No test app or template of Payload does.
 
 ## Read in Payload
 

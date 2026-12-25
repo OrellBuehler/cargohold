@@ -7,6 +7,8 @@ use cargohold_contracts::{
 use cargohold_fields::find_block;
 use indexmap::IndexMap;
 
+use crate::markdown::{Markdown, Transformer};
+
 pub type ValueHook = Function<RichTextArgs, Option<Value>>;
 
 #[derive(Clone, Debug)]
@@ -140,6 +142,7 @@ pub struct Feature {
     pub(crate) hooks: Hooks,
     pub(crate) nodes: Vec<Node>,
     pub(crate) sub_fields: Vec<(String, Vec<Field>)>,
+    pub(crate) markdown: Vec<Transformer>,
     finish: Option<Arc<Finish>>,
 }
 
@@ -172,6 +175,7 @@ impl Feature {
             hooks: Hooks::default(),
             nodes: Vec::new(),
             sub_fields: Vec::new(),
+            markdown: Vec::new(),
             finish: None,
         }
     }
@@ -207,6 +211,11 @@ impl Feature {
         self
     }
 
+    pub(crate) fn markdown(mut self, transformers: impl IntoIterator<Item = Transformer>) -> Self {
+        self.markdown.extend(transformers);
+        self
+    }
+
     pub(crate) fn finish_with(
         mut self,
         finish: impl Fn(Self, &PrepareEditor<'_>) -> Result<Self> + Send + Sync + 'static,
@@ -216,7 +225,7 @@ impl Feature {
     }
 }
 
-fn wrong(message: impl Into<String>) -> Error {
+pub(crate) fn wrong(message: impl Into<String>) -> Error {
     Error::configuration("Error", message)
 }
 
@@ -270,6 +279,7 @@ pub(crate) struct Loaded {
     pub hooks: Hooks,
     pub node_hooks: HashMap<NodeStage, NodeHooks>,
     pub nodes: HashMap<String, Node>,
+    pub markdown: Markdown,
 }
 
 pub(crate) fn load(features: Vec<Feature>, args: Option<&PrepareEditor<'_>>) -> Result<Loaded> {
@@ -314,5 +324,9 @@ pub(crate) fn load(features: Vec<Feature>, args: Option<&PrepareEditor<'_>>) -> 
         all.after_read.extend_from_slice(&own.after_read);
         loaded.features.push(feature);
     }
+    let has_italic = keys.iter().any(|key| key == "italic");
+    let transformers = loaded.features.iter().flat_map(|one| &one.markdown);
+    let transformers = transformers.filter(|one| has_italic || !one.is_italic());
+    loaded.markdown = Markdown::new(transformers.cloned(), loaded.nodes.keys().cloned());
     Ok(loaded)
 }

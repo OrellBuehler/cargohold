@@ -19,6 +19,7 @@ cargohold-hooks.workspace = true
 getrandom.workspace = true
 indexmap.workspace = true
 percent-encoding.workspace = true
+regress.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 url.workspace = true

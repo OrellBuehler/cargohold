@@ -13,6 +13,7 @@ use crate::{
     feature::{Check, Feature, Loaded, OwnHook, load},
     features::{default_features, instruction_features, options},
     form::fill_defaults,
+    markdown::Markdown,
 };
 
 pub struct FeaturesArgs {
@@ -138,6 +139,13 @@ impl Lexical {
                 })
             }
         }
+    }
+
+    fn markdown(&self) -> Result<Markdown> {
+        if self.loaded.features.is_empty() {
+            return Ok(load(self.choose(None), None)?.markdown);
+        }
+        Ok(self.loaded.markdown.clone())
     }
 
     async fn fill_nested_defaults(&self, req: &Req, nodes: &mut [Value]) {
@@ -269,6 +277,14 @@ impl RichTextEditor for Lexical {
 
     fn llm_instructions(&self) -> Option<Editor> {
         Some(lexical().features(instruction_features()).into())
+    }
+
+    fn write_markdown(&self, value: &Value) -> Result<String> {
+        self.markdown()?.write(value)
+    }
+
+    fn read_markdown(&self, markdown: &str) -> Result<Value> {
+        self.markdown()?.read(markdown)
     }
 
     async fn validate(&self, args: ValidateArgs) -> Result<Validity> {

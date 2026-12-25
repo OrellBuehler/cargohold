@@ -733,6 +733,7 @@ dependencies = [
  "getrandom 0.4.4",
  "indexmap",
  "percent-encoding",
+ "regress",
  "serde_json",
  "tokio",
  "tracing",

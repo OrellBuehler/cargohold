@@ -11,6 +11,7 @@ use crate::{
     feature::{Check, Feature, Node, NodeFields, OwnHook},
     features::{Slugs, built_in},
     filter::with_base_filter,
+    markdown::Transformer,
     tree::each_node_mut,
     url::{encode_component, validate_url, validate_url_minimal},
 };
@@ -257,7 +258,7 @@ fn default_text(fields: &[Field], name: &str, missing: &str) -> Option<Value> {
 
 impl From<LinkFeature> for Feature {
     fn from(options: LinkFeature) -> Self {
-        let mut own = built_in("link", "LinkFeature");
+        let mut own = built_in("link", "LinkFeature").markdown([Transformer::Link]);
         own.hooks
             .before_change
             .push(OwnHook::Change(strip_frontend_urls));
