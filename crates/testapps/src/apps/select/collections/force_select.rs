@@ -1,4 +1,4 @@
-use cargohold::{Collection, Select, SelectArgs, text};
+use cargohold::{Collection, Select, SelectArgs, js::Js, text};
 
 pub fn force_select() -> Collection {
     Collection::new("force-select")
@@ -10,7 +10,7 @@ pub fn force_select() -> Collection {
 
 fn force_select_select(args: SelectArgs) -> Option<Select> {
     let mut select = args.select?;
-    if select.0.get("field1") == Some(&true.into()) {
+    if select.0.get("field1").is_truthy() {
         select.0.insert("field2".into(), true.into());
     }
     Some(select)

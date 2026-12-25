@@ -1,3 +1,4 @@
+mod bulk;
 mod change;
 mod cleanup;
 mod create;
@@ -15,11 +16,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Access, AccessArgs, BulkResult, Create, Delete, DeleteById, Document, Duplicate, Error,
+    Access, AccessArgs, BulkResult, Create, Delete, DeleteById, Document, Duplicate, File,
     Function, Id, Req, Result, SanitizedCollection, Update, UpdateById, Validate, ValidationResult,
     Where, WriteOperations, db::DbContext, execute_access,
 };
 use cargohold_hooks::reject_write_in_validation;
+use cargohold_http::remove_temp_files;
 use cargohold_query::{QueryCheck, resolve_virtual_fields};
 
 pub use reorder::reorder_endpoint;
@@ -32,10 +34,13 @@ impl WriteOperations for Writes {
     async fn create(&self, req: Req, args: Create) -> Result<Document> {
         reject_write_in_validation(&req)?;
         let collection = req.cms.collection(&args.collection)?.clone();
-        in_transaction(req, args.disable_transaction, |req| {
+        let (given, file) = (req.clone(), args.file.clone());
+        let result = in_transaction(req, args.disable_transaction, |req| {
             create::create(req, collection, args)
         })
-        .await
+        .await;
+        remove_temp_files(&given, file.as_ref()).await;
+        result
     }
 
     async fn duplicate(&self, req: Req, args: Duplicate) -> Result<Document> {
@@ -58,16 +63,22 @@ impl WriteOperations for Writes {
     async fn update(&self, req: Req, args: Update) -> Result<BulkResult> {
         reject_write_in_validation(&req)?;
         let collection = req.cms.collection(&args.collection)?.clone();
-        update::update(req, collection, args).await
+        let (given, file) = (req.clone(), args.file.clone());
+        let result = update::update(req, collection, args).await;
+        remove_temp_files(&given, file.as_ref()).await;
+        result
     }
 
     async fn update_by_id(&self, req: Req, args: UpdateById) -> Result<Document> {
         reject_write_in_validation(&req)?;
         let collection = req.cms.collection(&args.collection)?.clone();
-        in_transaction(req, args.disable_transaction, |req| {
+        let (given, file) = (req.clone(), args.file.clone());
+        let result = in_transaction(req, args.disable_transaction, |req| {
             update::update_by_id(req, collection, args)
         })
-        .await
+        .await;
+        remove_temp_files(&given, file.as_ref()).await;
+        result
     }
 
     async fn delete(&self, req: Req, args: Delete) -> Result<BulkResult> {
@@ -131,11 +142,11 @@ async fn check_filter(
         .await
 }
 
-fn reject_uploads(collection: &SanitizedCollection) -> Result<()> {
-    if collection.upload.is_enabled() {
-        return Err(Error::not_implemented("writing uploads"));
+fn with_file(req: &Req, file: Option<&File>) -> Req {
+    if file.is_none() && req.file.is_none() {
+        return req.clone();
     }
-    Ok(())
+    req.with(|parts| parts.file = file.cloned().map(Arc::new))
 }
 
 fn db_context(req: &Req) -> DbContext {

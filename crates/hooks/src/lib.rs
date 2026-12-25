@@ -5,7 +5,7 @@ mod operation;
 mod validation;
 
 pub use fields::Fields;
-pub use join::join_all;
+pub use join::{join_all, tick};
 pub use loader::Loader;
 pub use operation::*;
 pub use validation::*;

@@ -356,6 +356,10 @@ impl<'a> File<'a> {
             .any(|directive| directive.directive == "use client")
     }
 
+    pub fn used_symbols(&self) -> impl Iterator<Item = SymbolId> {
+        self.references.iter().map(|reference| reference.symbol)
+    }
+
     fn specifiers(&self) -> Vec<&'a str> {
         self.program
             .body

@@ -7,7 +7,7 @@ use super::translate;
 use crate::{
     graph::{Graph, Node, NodeKind},
     project::{Project, SiteKind},
-    shapes::{ACCESS, CONDITION, ENDPOINT, FIELD_HOOK, HEADERS, Signature, VALIDATE},
+    shapes::{ACCESS, CONDITION, ENDPOINT, FIELD_HOOK, HEADERS, Signature, URL, VALIDATE},
 };
 
 fn port(signature: &Signature, source: &str) -> Result<(String, String), String> {
@@ -130,6 +130,47 @@ fn own_functions_and_constants_are_written_out() {
             "const roles = ['admin', 'editor']\nconst rule = (data) => roles.includes(data.role)"
         ),
         r#"["admin", "editor"].iter().any(|item| args.data.prop("role").is(item))"#
+    );
+}
+
+#[test]
+fn functions_with_several_steps_are_written_out_where_their_answer_is_returned() {
+    assert_eq!(
+        body(
+            &URL,
+            "const preview = ({ slug, req }) => {
+                if (slug === undefined) return null
+                const path = encodeURIComponent(slug)
+                const search = new URLSearchParams({ path, key: process.env.KEY || '' })
+                return `/preview?${search.toString()}`
+            }
+            const rule = ({ data, req }) => preview({ slug: data?.slug, req })"
+        ),
+        "if args.data.prop(\"slug\").is_undefined() {\nreturn None;\n}\n\
+         let path = encode_uri_component(args.data.prop(\"slug\"));\n\
+         let search = search_params(Document::new().with(\"path\", &path)\
+         .with(\"key\", env::var(\"KEY\").ok().truthy_or(\"\")));\n\
+         Some(format!(\"/preview?{}\", search))"
+    );
+}
+
+#[test]
+fn lists_are_searched_and_changed() {
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const hasRole = (all, user) => all.some((role) => user?.roles?.some((own) => own === role))
+            const rule = ({ req }) => hasRole(['admin'], req.user)"
+        ),
+        r#"args.req.user.prop("roles").list().is_some_and(|items| items.iter().any(|own| own.is("admin")))"#
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req: { user } }) => ({ tenant: { in: user.tenants.map(({ tenant }) => tenant) } })"
+        ),
+        "Access::Where(field(\"tenant\").is_in(args.req.user.prop(\"tenants\").list()\
+         .map(|items| items.iter().map(|item| item.prop(\"tenant\").cloned()).collect::<Value>())))"
     );
 }
 
