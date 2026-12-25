@@ -1,0 +1,12 @@
+pub mod autosave;
+pub mod autosave_with_draft_button;
+pub mod autosave_without_localization;
+pub mod disable_publish;
+pub mod draft;
+pub mod draft_unlimited;
+pub mod draft_with_max;
+pub mod localized_global;
+pub mod max_versions;
+pub mod restore_access;
+pub mod simple_draft;
+pub mod versions_disabled;

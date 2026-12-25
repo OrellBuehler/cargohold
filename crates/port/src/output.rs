@@ -1,0 +1,234 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+};
+
+use serde_json::{Value, json};
+
+use crate::{
+    Result,
+    emit::{Emitted, Left, group_left},
+    merge::{Hashes, merge},
+    module::publish,
+    rust::{align, format, write},
+};
+
+const LOCK: &str = "port.lock.json";
+const REPORT: &str = "port-report.md";
+
+pub struct Target {
+    pub folder: PathBuf,
+    pub base: String,
+    pub is_list: bool,
+    pub own_apps: Vec<(String, String)>,
+}
+
+pub fn write_data(emitted: &Emitted, folder: &Path) -> Result<()> {
+    for app in &emitted.apps {
+        let path = folder.join(format!("{}.json", app.name));
+        write(&path, &app.data.to_string())?;
+    }
+    Ok(())
+}
+
+pub struct Written {
+    pub files: usize,
+    pub kept: Vec<String>,
+}
+
+pub fn write_modules(mut emitted: Emitted, target: &Target) -> Result<Written> {
+    publish(&mut emitted.modules);
+    let temporary =
+        std::env::temp_dir().join(format!("cargohold-port-output-{}", std::process::id()));
+    let result = write_all(&emitted, target, &temporary);
+    let _ = fs::remove_dir_all(&temporary);
+    result
+}
+
+fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Written> {
+    let paths: BTreeSet<&[String]> = emitted
+        .modules
+        .iter()
+        .map(|module| module.path.as_slice())
+        .collect();
+    let mut files: BTreeMap<String, String> = BTreeMap::new();
+    for (id, module) in emitted.modules.iter().enumerate() {
+        let is_folder = paths
+            .iter()
+            .any(|path| path.split_last().is_some_and(|(_, up)| up == module.path));
+        let name = module.path.join("/");
+        let name = match is_folder {
+            true => format!("{name}/mod.rs"),
+            false => format!("{name}.rs"),
+        };
+        files.insert(name, module.render(id, &emitted.modules, &target.base));
+    }
+    let top: Vec<String> = emitted
+        .modules
+        .iter()
+        .filter(|module| module.path.len() == 1)
+        .map(|module| module.path[0].clone())
+        .collect();
+    let root: String = top
+        .iter()
+        .map(|name| format!("pub mod {name};\n"))
+        .collect();
+    for (name, text) in &files {
+        write(&temporary.join(name), text)?;
+    }
+    write(&temporary.join("mod.rs"), &root)?;
+    format(&temporary.join("mod.rs"))?;
+
+    let lock_path = target.folder.join(LOCK);
+    let lock: BTreeMap<String, Hashes> = match fs::read(&lock_path) {
+        Ok(text) => serde_json::from_slice(&text)?,
+        Err(_) => BTreeMap::new(),
+    };
+    let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
+    let mut kept = Vec::new();
+    for name in files.keys() {
+        let text = align(&fs::read_to_string(temporary.join(name))?);
+        let path = target.folder.join(name);
+        let old = fs::read_to_string(&path).ok();
+        let own = own_modules(old.as_deref(), &path, &target.folder, &lock);
+        let empty = Hashes::new();
+        let merged = merge(
+            &text,
+            old.as_deref(),
+            lock.get(name).unwrap_or(&empty),
+            &own,
+        );
+        kept.extend(merged.kept.iter().map(|item| format!("{name}: {item}")));
+        write(&path, &merged.text)?;
+        new_lock.insert(name.clone(), merged.hashes);
+    }
+    for (name, hashes) in lock {
+        if files.contains_key(&name) {
+            continue;
+        }
+        let path = target.folder.join(&name);
+        let Ok(old) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let merged = merge("", Some(&old), &hashes, &[]);
+        match merged.kept.is_empty() {
+            true => fs::remove_file(&path)?,
+            false => kept.push(format!("{name} is no longer in the app")),
+        }
+    }
+    write(
+        &target.folder.join("mod.rs"),
+        &root_module(emitted, target, top),
+    )?;
+    format(&target.folder.join("mod.rs"))?;
+    write(
+        &lock_path,
+        &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
+    )?;
+    write(&target.folder.join(REPORT), &report(emitted))?;
+    Ok(Written {
+        files: files.len(),
+        kept,
+    })
+}
+
+fn own_modules(
+    old: Option<&str>,
+    path: &Path,
+    folder: &Path,
+    lock: &BTreeMap<String, Hashes>,
+) -> Vec<String> {
+    let Some((old, parent)) = old.zip(path.parent()) else {
+        return Vec::new();
+    };
+    if path.file_name().is_none_or(|name| name != "mod.rs") {
+        return Vec::new();
+    }
+    crate::merge::read(old)
+        .modules
+        .into_iter()
+        .filter(|name| {
+            [format!("{name}.rs"), format!("{name}/mod.rs")]
+                .iter()
+                .map(|file| parent.join(file))
+                .any(|file| {
+                    let own = file.strip_prefix(folder).unwrap_or(&file);
+                    file.is_file() && !lock.contains_key(&*own.to_string_lossy())
+                })
+        })
+        .collect()
+}
+
+fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> String {
+    for (_, path) in &target.own_apps {
+        if let Some(first) = path.split("::").next()
+            && !top.iter().any(|name| name == first)
+        {
+            top.push(first.into());
+        }
+    }
+    top.sort();
+    let visibility = if target.is_list { "" } else { "pub " };
+    let mut text = String::from("#![allow(clippy::module_inception)]\n\n");
+    for name in top {
+        text.push_str(&format!("{visibility}mod {name};\n"));
+    }
+    if !target.is_list {
+        return text;
+    }
+    let mut apps: Vec<(String, String)> = emitted
+        .apps
+        .iter()
+        .map(|app| (app.name.clone(), app.config.clone()))
+        .filter(|(name, _)| !target.own_apps.iter().any(|(own, _)| own == name))
+        .chain(target.own_apps.iter().cloned())
+        .collect();
+    apps.sort();
+    text.push_str("\nuse cargohold::Config;\n\npub type App = fn(Config) -> Config;\n\n");
+    text.push_str("pub const APPS: &[(&str, App)] = &[\n");
+    for (name, config) in apps {
+        text.push_str(&format!("({}, {config}),\n", Value::from(name)));
+    }
+    text.push_str("];\n");
+    text
+}
+
+fn report(emitted: &Emitted) -> String {
+    let counts = &emitted.counts;
+    let mut text = format!(
+        "# What was ported\n\nWritten by `cargohold-port`, do not edit.\n\n\
+         | | Converted |\n| --- | --- |\n\
+         | Apps | {} |\n| Collections | {} |\n| Globals | {} |\n| Blocks | {} |\n| Fields | {} |\n\
+         | Endpoints | {} |\n| Functions | {} of {} |\n",
+        counts.apps,
+        counts.collections,
+        counts.globals,
+        counts.blocks,
+        counts.fields,
+        counts.endpoints,
+        counts.converted_functions,
+        counts.functions,
+    );
+    text.push_str("\n## Left to do\n\n");
+    for (reason, count) in group_left(&emitted.left) {
+        text.push_str(&format!("- {count} times: {reason}\n"));
+    }
+    let mut by_file: BTreeMap<&str, Vec<&Left>> = BTreeMap::new();
+    for left in &emitted.left {
+        by_file.entry(&left.file).or_default().push(left);
+    }
+    for (file, entries) in by_file {
+        text.push_str(&format!("\n### {file}\n\n"));
+        let lines: BTreeSet<String> = entries
+            .iter()
+            .map(|left| format!("- `{}` {}, `{}`\n", left.what, left.reason, left.location))
+            .collect();
+        text.extend(lines);
+    }
+    text
+}
+
+pub fn summary(emitted: &Emitted) -> Value {
+    json!({ "counts": emitted.counts, "left": group_left(&emitted.left) })
+}
