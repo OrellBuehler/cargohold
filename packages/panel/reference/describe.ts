@@ -50,7 +50,6 @@ export const Children = () => null
 
 export const RenderedList = ({ tree }: { tree: any }) => tree
 
-const clientReference = Symbol.for('react.client.reference')
 
 const orUndefined = (list?: any[]) => (list?.length ? list : undefined)
 
@@ -145,7 +144,7 @@ const describeList = (tree: any) => {
   const [, { props: hydrated }, content] = children(tree)
   const [hierarchy, view] =
     content.type === Fragment ? children(content) : [undefined, children(content)[0]]
-  if (view.type.$$typeof !== clientReference) {
+  if (!view.type.$$id) {
     return tree
   }
   const { baseFilter, collectionSlug, data, modifySearchParams, query, tableData, ...provider } = (

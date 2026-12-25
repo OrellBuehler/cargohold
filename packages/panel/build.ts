@@ -21,20 +21,33 @@ const components: Record<string, string> = options.components
 
 const entry = path.join(import.meta.dir, 'main.ts')
 
+const appFiles = Object.entries(components).map(([name, target]) => {
+  const index = target.lastIndexOf('#')
+  return { exportName: target.slice(index + 1), file: path.resolve(target.slice(0, index)), name }
+})
+
+const directiveOf = (text: string) =>
+  text.match(/^(?:\s|\/\/.*|\/\*[^]*?\*\/)*['"](use client|use server)['"]/)?.[1]
+
+const isClient = async (file: string) => directiveOf(await Bun.file(file).text()) === 'use client'
+
+const appComponents = await Promise.all(
+  appFiles.map(async ({ exportName, file, name }) => {
+    const load = `import(${JSON.stringify(file)})`
+    const component = `module[${JSON.stringify(exportName)}]`
+    const result = (await isClient(file)) ? component : `serverComponent(${component})`
+    return `  ${JSON.stringify(name)}: () => ${load}.then((module) => ${result}),`
+  }),
+)
+
 const entrySource = `
 import { setAppComponents } from ${JSON.stringify(path.join(source, 'components.ts'))}
 import { start } from ${JSON.stringify(path.join(source, 'index.tsx'))}
+import { serverComponent } from ${JSON.stringify(path.join(source, 'serverComponent.tsx'))}
 ${(options.styles ?? []).map((file) => `import ${JSON.stringify(path.resolve(file))}`).join('\n')}
 
 setAppComponents({
-${Object.entries(components)
-  .map(([name, file]) => {
-    const index = file.lastIndexOf('#')
-    const from = JSON.stringify(path.resolve(file.slice(0, index)))
-    const exportName = JSON.stringify(file.slice(index + 1))
-    return `  ${JSON.stringify(name)}: () => import(${from}).then((module) => module[${exportName}]),`
-  })
-  .join('\n')}
+${appComponents.join('\n')}
 })
 
 void start()
@@ -71,12 +84,34 @@ const lexical = path.join(import.meta.dir, 'node_modules/@payloadcms/richtext-le
 const replacements: Bun.BunPlugin = {
   name: 'browser versions of server modules',
   setup(build) {
-    build.onResolve({ filter: /^crypto$|\/payloadPopulateFn\.js$/ }, () => ({
+    build.onResolve({ filter: /^(node:)?crypto$|\/payloadPopulateFn\.js$/ }, () => ({
       path: path.join(source, 'replacements.ts'),
     }))
-    build.onResolve({ filter: /^@payloadcms\/ui\/rsc$/ }, () => ({
-      path: Bun.resolveSync('@payloadcms/ui', import.meta.dir),
+    build.onResolve({ filter: /^@payloadcms\/ui\/(rsc|views\/\w+)$/ }, ({ importer }) =>
+      importer.startsWith(source) ? undefined : { path: path.join(source, 'rsc.tsx') },
+    )
+    build.onResolve({ filter: /^next\/navigation(\.js)?$/ }, () => ({
+      path: path.join(source, 'navigation.ts'),
     }))
+  },
+}
+
+const serverFunctions: Bun.BunPlugin = {
+  name: 'server functions of the app, which only exist in Rust',
+  setup(build) {
+    const transpiler = new Bun.Transpiler({ loader: 'tsx' })
+    build.onLoad({ filter: /^(?!.*\/node_modules\/).*\.[jt]sx?$/ }, async ({ path: file }) => {
+      const text = file === entry ? '' : await Bun.file(file).text()
+      if (directiveOf(text) !== 'use server') {
+        return
+      }
+      const functions = transpiler.scan(text).exports.map((name) => {
+        const message = `${name} of ${path.basename(file)} is a server function. Port it to an endpoint.`
+        const value = `async () => { throw new Error(${JSON.stringify(message)}) }`
+        return name === 'default' ? `export default ${value}` : `export const ${name} = ${value}`
+      })
+      return { contents: functions.join('\n'), loader: 'js' }
+    })
   },
 }
 
@@ -133,7 +168,7 @@ const results = await Promise.all([
     entrypoints: [entry],
     files: { [entry]: entrySource },
     outdir: out,
-    plugins: [replacements, absoluteURLs, fontFiles, samePackages, lexicalStyles],
+    plugins: [replacements, serverFunctions, absoluteURLs, fontFiles, samePackages, lexicalStyles],
     root: import.meta.dir,
     splitting: true,
   }),

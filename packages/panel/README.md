@@ -56,6 +56,16 @@ bun build.ts --components components.json --styles custom.css --out dist
 
 `components.json` maps the name that the server sends to a file and its export: `{"/components/Logo#Logo": "app/components/Logo.tsx#Logo"}`. Each component is loaded when a page needs it. Environment variables that start with `NEXT_PUBLIC_` are replaced by their values. `--development` leaves out the minifier and turns on React's warnings.
 
+**Server components** of a Payload app, which are all components without `'use client'`, run in the browser too. The build wraps them, and they get the props that Payload gives them on the server:
+
+- `payload`, `req`, `initPageResult`, `user`, `i18n`, `locale`, `permissions`, `params`, `searchParams`, `clientConfig`, `collectionConfig`, `globalConfig`, `docID` and `server`. The configs are the ones for the browser.
+- `data`, `siblingData`, `value` and `clientField` for the parts of a field, from the form as it is when the component is drawn.
+- `payload.find` and the other methods of Payload's SDK call the REST API as the current user. `overrideAccess` has no effect.
+- `req.server.redirect`, `notFound` and the functions of `next/navigation` work, and a component can be `async`. An `async` component inside another one does not work.
+- `DefaultTemplate` and `MinimalTemplate` of `@payloadcms/ui/rsc` work, if the server sends `templateProps`.
+
+Everything in such a component is visible in the browser. The server therefore does not send the `serverProps` of the app's config. A value that the component needs belongs in `clientProps`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
+
 ## Payload's browser tests
 
 `e2e.ts` runs them unchanged against a stand-in for Cargohold: `reference/` starts real Payload with a config of its `test` folder and answers in the form of contract 6. It needs the checkout and the services of the [compatibility harness](../../compat/README.md).

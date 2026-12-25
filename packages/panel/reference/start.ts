@@ -29,7 +29,7 @@ export const dist = path.join(workDir, 'dist')
 
 process.env.PORT = port
 process.env.PAYLOAD_CONFIG_PATH = configPath
-process.env.PAYLOAD_FRAMEWORK = 'tanstack-start'
+process.env.PAYLOAD_FRAMEWORK = process.env.CARGOHOLD_TESTAPP ? 'next' : 'tanstack-start'
 process.env.PAYLOAD_DROP_DATABASE ??= 'true'
 process.chdir(workDir)
 

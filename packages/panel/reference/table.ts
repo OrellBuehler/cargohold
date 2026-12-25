@@ -6,7 +6,6 @@ import { renderTable as render } from '../../packages/ui/src/utilities/renderTab
 
 export { renderFilters } from '../../packages/ui/src/utilities/renderTable.tsx'
 
-const clientReference = Symbol.for('react.client.reference')
 
 export const tables = new WeakMap<object, any>()
 
@@ -19,7 +18,7 @@ const describeCells = ({ field: { type }, renderedCells }: any) => {
   if (custom.every((cell: any) => cell === undefined) || first?.type === DefaultCell) {
     return undefined
   }
-  if (first?.type.$$typeof !== clientReference && first?.type !== RscEntryLexicalCell) {
+  if (!first?.type.$$id && first?.type !== RscEntryLexicalCell) {
     return custom
   }
   const {
@@ -38,7 +37,7 @@ const describeCells = ({ field: { type }, renderedCells }: any) => {
 
 const describeLabel = (label: any) => {
   const { field, ...props } = label?.props ?? {}
-  return label && createElement(label.type, label.type.$$typeof === clientReference ? props : label.props)
+  return label && createElement(label.type, label.type.$$id ? props : label.props)
 }
 
 const entries = (columns: any[], value: (column: any) => unknown) => {
