@@ -9,7 +9,8 @@ use cargohold_contracts::{
     Database, DatabaseAdapter, IdType, Result, SanitizedConfig,
     db::{Migration, Migrations},
 };
-use cargohold_sql::{Dialect, IdColumn, Options, Store};
+pub use cargohold_sql::IdColumn;
+use cargohold_sql::{Dialect, Options, Store};
 
 use crate::{database::PostgresDatabase, pool::Pool};
 

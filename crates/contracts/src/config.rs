@@ -41,6 +41,11 @@ impl Config {
         }
     }
 
+    pub fn db(mut self, db: impl Into<Db>) -> Self {
+        self.db = db.into();
+        self
+    }
+
     pub fn collection(mut self, collection: Collection) -> Self {
         self.collections.push(collection);
         self
