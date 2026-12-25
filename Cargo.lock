@@ -470,6 +470,7 @@ dependencies = [
  "cargohold-ops-read",
  "cargohold-query",
  "http",
+ "serde_json",
  "tokio",
 ]
 
