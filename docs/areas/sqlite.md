@@ -14,7 +14,7 @@ Stores documents in SQLite with the same tables as Payload.
 
 1. The SQLite dialect on top of `crates/sql`.
 2. Turso as the engine, with default features off and `aegis` set to `pure-rust`.
-3. Migrations and development mode.
+3. Migrations and development mode, on top of `crates/migrate`.
 4. A check that a file written by Payload's SQLite adapter opens and works.
 
 ## Done when
