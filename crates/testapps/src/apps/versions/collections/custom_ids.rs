@@ -1,6 +1,6 @@
 use cargohold::{Collection, CollectionAdmin, CollectionVersions, text};
 
-pub fn custom_i_ds() -> Collection {
+pub fn custom_ids() -> Collection {
     Collection::new("custom-ids")
         .admin(
             CollectionAdmin::new()

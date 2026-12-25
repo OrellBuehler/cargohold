@@ -10,15 +10,14 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 8 |
 | Fields | 98 |
 | Endpoints | 0 |
-| Functions | 29 of 32 |
+| Functions | 32 of 32 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 29 of 30 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 30 of 30 |
 
 ## Left to do
 
 - 9 times: has no counterpart yet
 - 3 times: is not ported
-- 3 times: needs to be written by hand
 
 ### src/blocks/archive_block/config
 
@@ -43,15 +42,6 @@ Written by `cargohold-port`, do not edit.
 ### src/collections/media
 
 - `caption: editor (lexicalEditor)` has no counterpart yet, `src/collections/Media.ts:36`
-
-### src/collections/pages/hooks/revalidate_page
-
-- `revalidate_delete` needs to be written by hand because it calls `revalidatePath`, `src/collections/Pages/hooks/revalidatePage.ts:35`
-- `revalidate_page` needs to be written by hand because it calls `payload.logger.info`, `src/collections/Pages/hooks/revalidatePage.ts:7`
-
-### src/collections/users/hooks/ensure_first_user_is_admin
-
-- `ensure_first_user_is_admin` needs to be written by hand because it waits for `req.payload.find({`, `src/collections/Users/hooks/ensureFirstUserIsAdmin.ts:10`
 
 ### src/fields/hero
 

@@ -15,7 +15,15 @@ import {
 } from '@payloadcms/ui'
 import { PayloadSDK } from '@payloadcms/sdk'
 import { formatAdminURL } from 'payload/shared'
-import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react'
+import {
+  type ComponentType,
+  createElement,
+  isValidElement,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 
 import { boot } from './api.ts'
 import { NotFound, notFound, Redirect, redirect } from './redirect.ts'
@@ -146,32 +154,60 @@ const handle = (error: unknown) => {
 
 const AsyncFunction = (async () => undefined).constructor
 
+const asyncComponent = (component: any, useAll: (props: Props) => Props) =>
+  function AsyncServerComponent(props: Props) {
+    const all = useAll(props)
+    const [state, setState] = useState<{ error?: unknown; node?: ReactNode }>({})
+    useEffect(() => {
+      let isCurrent = true
+      const set = (next: typeof state) => isCurrent && setState(next)
+      component(all).then(
+        (node: ReactNode) => set({ node: withAsyncComponents(node) }),
+        (error: unknown) => set({ error }),
+      )
+      return () => {
+        isCurrent = false
+      }
+    }, [props])
+    return state.error ? handle(state.error) : state.node
+  }
+
+const innerComponents = new WeakMap<object, ComponentType<any>>()
+
+const innerComponent = (component: object) => {
+  const known = innerComponents.get(component) ?? asyncComponent(component, (props) => props)
+  innerComponents.set(component, known)
+  return known
+}
+
+const withAsyncComponents = (node: ReactNode): ReactNode => {
+  if (Array.isArray(node)) {
+    const nodes = node.map(withAsyncComponents)
+    return nodes.every((item, index) => item === node[index]) ? node : nodes
+  }
+  if (!isValidElement<Props>(node)) {
+    return node
+  }
+  const { key, props } = node
+  const type = (node.type as unknown) instanceof AsyncFunction ? innerComponent(node.type as any) : node.type
+  const children = withAsyncComponents(props.children)
+  if (type === node.type && children === props.children) {
+    return node
+  }
+  return createElement(type, { ...props, key }, ...(children === undefined ? [] : [children].flat()))
+}
+
 export const serverComponent = (component: unknown): ComponentType<any> => {
   if (typeof component !== 'function') {
     return component as ComponentType<any>
   }
   if (component instanceof AsyncFunction) {
-    return function AsyncServerComponent(props: Props) {
-      const all = useServerProps(props)
-      const [state, setState] = useState<{ error?: unknown; node?: ReactNode }>({})
-      useEffect(() => {
-        let isCurrent = true
-        const set = (next: typeof state) => isCurrent && setState(next)
-        component(all).then(
-          (node: ReactNode) => set({ node }),
-          (error: unknown) => set({ error }),
-        )
-        return () => {
-          isCurrent = false
-        }
-      }, [props])
-      return state.error ? handle(state.error) : state.node
-    }
+    return asyncComponent(component, useServerProps)
   }
   return function ServerComponent(props: Props) {
     const all = useServerProps(props)
     try {
-      return component(all)
+      return withAsyncComponents(component(all))
     } catch (error) {
       return handle(error)
     }

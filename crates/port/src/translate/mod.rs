@@ -1,13 +1,18 @@
 mod calls;
+mod changes;
 mod conditions;
+mod local_api;
+mod loops;
 mod members;
 mod outputs;
 mod statements;
+mod tasks;
 #[cfg(test)]
 mod tests;
 mod values;
+mod waits;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use oxc::{
     ast::{
@@ -31,17 +36,31 @@ use crate::{
     rust::{is_keyword, quote, snake},
     shapes::Signature,
 };
-use members::{Kind, Member, Parameters, REQUEST, parameters};
+use members::{CMS, Kind, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
+const OUTER_JOB: &str = "args.job";
 
 type Result<T> = std::result::Result<T, Stop>;
 
 #[derive(Debug)]
 pub enum Stop {
+    Keeps(String),
+    OwnsJob,
     Reason(String),
     Throws,
+}
+
+impl Stop {
+    fn reason(self) -> String {
+        match self {
+            Self::Keeps(place) => format!("changes `{place}`"),
+            Self::OwnsJob => "changes the job".into(),
+            Self::Reason(reason) => reason,
+            Self::Throws => "throws an error".into(),
+        }
+    }
 }
 
 pub struct Translation {
@@ -49,11 +68,12 @@ pub struct Translation {
     pub output: String,
     pub body: String,
     pub is_expression: bool,
+    pub waits: bool,
 }
 
 impl Translation {
     pub fn closure(&self, args: &str) -> Option<String> {
-        if !self.is_expression || self.body.len() >= MAX_CLOSURE_LENGTH {
+        if !self.is_expression || self.waits || self.body.len() >= MAX_CLOSURE_LENGTH {
             return None;
         }
         Some(match self.parameter.as_str() {
@@ -100,6 +120,13 @@ impl Term {
     }
 }
 
+#[derive(Clone, Default)]
+struct Mode {
+    throws: bool,
+    owns_job: bool,
+    kept: Option<String>,
+}
+
 enum Local {
     Term(Term),
     Unavailable(String),
@@ -112,9 +139,28 @@ struct Translator<'t, 'a> {
     environment: &'t [(String, Value)],
     locals: HashMap<SymbolId, Local>,
     names: HashSet<String>,
-    throws: bool,
+    variables: HashSet<String>,
+    changed: HashSet<String>,
+    captures: Option<Captures>,
+    first: Vec<String>,
+    mode: Mode,
     changes: bool,
+    ran_task: bool,
+    is_in_loop: bool,
+    is_in_callback: bool,
     depth: usize,
+}
+
+#[derive(Default)]
+struct Captures {
+    outer: HashSet<SymbolId>,
+    taken: BTreeMap<String, Capture>,
+}
+
+struct Capture {
+    code: String,
+    is_copied: bool,
+    symbol: SymbolId,
 }
 
 enum Part<'e, 'a> {
@@ -144,6 +190,7 @@ fn stop<T>(reason: impl Into<String>) -> Result<T> {
 }
 
 struct Source<'a> {
+    is_async: bool,
     parameters: &'a FormalParameters<'a>,
     body: Body<'a>,
 }
@@ -155,8 +202,13 @@ enum Body<'a> {
 }
 
 fn source<'a>(project: &Project<'a>, site: SiteId) -> Option<Source<'a>> {
-    match project.kind(site) {
+    source_of(project.kind(site))
+}
+
+fn source_of(node: AstKind<'_>) -> Option<Source<'_>> {
+    match node {
         AstKind::ArrowFunctionExpression(arrow) => Some(Source {
+            is_async: arrow.r#async,
             parameters: &arrow.params,
             body: match &arrow.body {
                 ArrowFunctionBody::FunctionBody(body) => Body::Statements(&body.statements),
@@ -164,6 +216,7 @@ fn source<'a>(project: &Project<'a>, site: SiteId) -> Option<Source<'a>> {
             },
         }),
         AstKind::Function(function) if !function.generator => Some(Source {
+            is_async: function.r#async,
             parameters: &function.params,
             body: Body::Statements(&function.body.as_ref()?.statements),
         }),
@@ -178,10 +231,6 @@ pub fn translate(
     signature: &Signature,
     is_positional: bool,
 ) -> std::result::Result<Translation, String> {
-    let reason = |stop: Stop| match stop {
-        Stop::Reason(reason) => reason,
-        Stop::Throws => "throws an error".into(),
-    };
     let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
         return Err("comes from a package".into());
     };
@@ -193,10 +242,11 @@ pub fn translate(
     };
     let mut last = format!("returns `{}`", signature.output);
     for output in Output::candidates(signature) {
-        for throws in [false, true] {
-            if throws && signature.is_sync {
-                continue;
-            }
+        let attempt = attempts(!signature.is_sync, |mode| {
+            let output_type = match mode.throws {
+                true => format!("Result<{}>", output.rust()),
+                false => output.rust().into(),
+            };
             let mut translator = Translator {
                 project,
                 graph,
@@ -204,36 +254,68 @@ pub fn translate(
                 environment,
                 locals: HashMap::new(),
                 names: HashSet::from([parameters.name.to_string()]),
-                throws,
+                variables: HashSet::new(),
+                changed: HashSet::new(),
+                captures: None,
+                first: Vec::new(),
+                mode,
                 changes: false,
+                ran_task: false,
+                is_in_loop: false,
+                is_in_callback: false,
                 depth: 0,
             };
-            match translator.function(&source, &parameters, *output) {
-                Ok((body, is_expression)) => {
-                    let is_used = mentions(&body, parameters.name);
-                    return Ok(Translation {
-                        parameter: match (is_used, translator.changes) {
-                            (false, _) => "_".into(),
-                            (true, false) => parameters.name.into(),
-                            (true, true) => format!("mut {}", parameters.name),
-                        },
-                        output: match throws {
-                            true => format!("Result<{}>", output.rust()),
-                            false => output.rust().into(),
-                        },
-                        body,
-                        is_expression,
-                    });
-                }
-                Err(Stop::Throws) if !throws => {}
-                Err(stop) => {
-                    last = reason(stop);
-                    break;
-                }
-            }
+            let (body, is_expression) = translator.function(&source, &parameters, *output)?;
+            Ok(Translation {
+                parameter: translator.parameter(&parameters, &body),
+                output: output_type,
+                waits: waits(&body),
+                body,
+                is_expression,
+            })
+        });
+        match attempt {
+            Ok(translation) => return Ok(translation),
+            Err(reason) => last = reason,
         }
     }
     Err(last)
+}
+
+fn attempts(
+    can_throw: bool,
+    mut attempt: impl FnMut(Mode) -> Result<Translation>,
+) -> std::result::Result<Translation, String> {
+    let mut mode = Mode::default();
+    loop {
+        match attempt(mode.clone()) {
+            Ok(translation) if translation.waits && !mode.throws => match can_throw {
+                true => mode.throws = true,
+                false => return Err("waits in a function that cannot wait".into()),
+            },
+            Ok(translation) => return Ok(translation),
+            Err(Stop::Throws) if !mode.throws && can_throw => mode.throws = true,
+            Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
+            Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
+            Err(stop) => return Err(stop.reason()),
+        }
+    }
+}
+
+fn ends(statements: &[Statement<'_>]) -> bool {
+    matches!(
+        statements.last(),
+        Some(
+            Statement::BreakStatement(_)
+                | Statement::ContinueStatement(_)
+                | Statement::ReturnStatement(_)
+                | Statement::ThrowStatement(_)
+        )
+    )
+}
+
+fn waits(code: &str) -> bool {
+    code.contains(".await")
 }
 
 fn inside(code: &str) -> Option<&str> {
@@ -248,6 +330,14 @@ fn mentions(code: &str, name: &str) -> bool {
 }
 
 impl<'a> Translator<'_, 'a> {
+    fn parameter(&self, parameters: &Parameters, body: &str) -> String {
+        match (mentions(body, parameters.name), self.changes) {
+            (false, _) => "_".into(),
+            (true, false) => parameters.name.into(),
+            (true, true) => format!("mut {}", parameters.name),
+        }
+    }
+
     fn function(
         &mut self,
         source: &Source<'a>,
@@ -275,6 +365,7 @@ impl<'a> Translator<'_, 'a> {
         match source.body {
             Body::Value(expression) => {
                 let code = self.output(expression, output)?;
+                let code = self.with_changes(self.with_first(code));
                 Ok(match inside(&code) {
                     Some(block) => (block.into(), false),
                     None => (code, true),
@@ -282,10 +373,57 @@ impl<'a> Translator<'_, 'a> {
             }
             Body::Statements(statements) => {
                 let code = self.block(statements, Some(output))?;
+                let code = self.with_changes(self.with_first(code));
                 let is_expression =
                     matches!(statements, [Statement::ReturnStatement(_)]) && !code.contains('\n');
                 Ok((code, is_expression))
             }
+        }
+    }
+
+    fn with_changes(&self, mut code: String) -> String {
+        for name in &self.changed {
+            code = code
+                .replace(&format!("let {name} = "), &format!("let mut {name} = "))
+                .replace(&format!("let {name}: "), &format!("let mut {name}: "))
+                .replace(&format!("for {name} in "), &format!("for mut {name} in "))
+                .replace(
+                    &format!("for mut {name} in &mut "),
+                    &format!("for {name} in &mut "),
+                );
+        }
+        match self.mode.owns_job {
+            true => {
+                let name = if self.changed.contains("job") {
+                    "mut job"
+                } else {
+                    "job"
+                };
+                format!("let {name} = Document::clone(&{OUTER_JOB});\n{code}")
+            }
+            false => code,
+        }
+    }
+
+    fn at_present(&self, term: Term) -> Term {
+        let Some(rest) = term.code.strip_prefix(OUTER_JOB) else {
+            return term;
+        };
+        match (self.mode.owns_job, self.ran_task) {
+            (true, _) => Term {
+                code: format!("job{rest}"),
+                kind: match rest {
+                    "" => Kind::Document,
+                    _ => term.kind,
+                },
+                ..term
+            },
+            (false, true) => Term {
+                code: format!("args.tasks.job(){rest}"),
+                is_place: false,
+                ..term
+            },
+            (false, false) => term,
         }
     }
 
@@ -313,21 +451,19 @@ impl<'a> Translator<'_, 'a> {
                 let symbol = identifier.symbol_id();
                 let scoping = self.project.files[self.file].semantic.scoping();
                 let local = match term {
-                    _ if scoping.symbol_is_mutated(symbol) => {
-                        Local::Unavailable(format!("changes the variable `{}`", identifier.name))
+                    Ok(term) if scoping.symbol_is_mutated(symbol) => {
+                        match self.own_variable(identifier.name.as_str(), &term) {
+                            Ok(term) => Local::Term(term),
+                            Err(stop) => Local::Unavailable(stop.reason()),
+                        }
                     }
                     Ok(term) => Local::Term(term),
-                    Err(Stop::Reason(reason)) => Local::Unavailable(reason),
-                    Err(Stop::Throws) => Local::Unavailable("throws an error".into()),
+                    Err(stop) => Local::Unavailable(stop.reason()),
                 };
                 self.locals.insert(symbol, local);
             }
             BindingPattern::ObjectPattern(pattern) => {
-                let source = match term {
-                    Ok(term) => Ok(term),
-                    Err(Stop::Reason(reason)) => Err(reason),
-                    Err(Stop::Throws) => Err("throws an error".into()),
-                };
+                let source = term.map_err(Stop::reason);
                 for property in &pattern.properties {
                     let term = match (&source, json::key(&property.key)) {
                         (Ok(term), Some(key)) => self.member(term, &key),
@@ -345,13 +481,37 @@ impl<'a> Translator<'_, 'a> {
                 self.bind(&pattern.left, term);
             }
             BindingPattern::ArrayPattern(pattern) => {
-                for element in &pattern.elements {
+                let source = term.map_err(Stop::reason);
+                for (at, element) in pattern.elements.iter().enumerate() {
                     if let Some(element) = element.as_binding_pattern() {
-                        self.bind(element, stop("takes a list apart"));
+                        let term = match &source {
+                            Ok(term) => self.computed(term, &Term::constant(at.into())),
+                            Err(reason) => stop(reason.clone()),
+                        };
+                        self.bind(element, term);
                     }
                 }
             }
         }
+    }
+
+    fn try_out<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
+        let names = self.names.clone();
+        let result = work(self);
+        self.names = names;
+        result
+    }
+
+    fn own_variable(&mut self, name: &str, term: &Term) -> Result<Term> {
+        if self.is_in_callback {
+            return stop(format!("changes the variable `{name}`"));
+        }
+        let code = self.json_option(term, false)?;
+        let name = self.name(name);
+        self.first
+            .push(format!("let {name}: Option<Value> = {code};"));
+        self.variables.insert(name.clone());
+        Ok(Term::place(name, Kind::Owned))
     }
 
     fn identifier(&mut self, identifier: &IdentifierReference<'a>) -> Result<Term> {
@@ -364,7 +524,17 @@ impl<'a> Translator<'_, 'a> {
             };
         };
         match self.locals.get(&symbol) {
-            Some(Local::Term(term)) => return Ok(term.clone()),
+            Some(Local::Term(term)) => {
+                let term = term.clone();
+                let is_outer = self
+                    .captures
+                    .as_ref()
+                    .is_some_and(|captures| captures.outer.contains(&symbol));
+                return match is_outer {
+                    true => self.capture(symbol, term),
+                    false => Ok(self.at_present(term)),
+                };
+            }
             Some(Local::Unavailable(reason)) => return stop(reason.clone()),
             None => {}
         }
@@ -409,7 +579,19 @@ impl<'a> Translator<'_, 'a> {
         };
         match term.kind {
             Kind::Fields(table) => find(table),
+            Kind::Request if key == "json" => Ok(Term::constant(true.into())),
             Kind::Request => find(REQUEST),
+            Kind::Cms => find(CMS),
+            Kind::Error if key == "message" => {
+                Ok(Term::place(format!("{}.message", term.code), Kind::Text))
+            }
+            Kind::Documents if key == "length" => {
+                Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
+            }
+            Kind::Object if key == "taskStatus" && term.code == OUTER_JOB => Ok(Term::new(
+                "args.tasks.job().prop(\"taskStatus\")",
+                Kind::Json,
+            )),
             Kind::Context => Ok(Term::new(
                 format!("{}.get({})", term.code, quote(key)),
                 Kind::Owned,

@@ -1,61 +1,70 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{
+    Create, Document, Error, Function, LocalApi, Result, Retries, RunTask, TaskArgs, TaskReference,
+    UpdateById, WorkflowArgs, document,
+    js::{Assign, Js, Prop, add, run_async},
+    json,
+};
 
-// Not ported yet: queues/workflows/retriesRollbackTest.ts:12
-//
-// async ({ job, inlineTask, req }) => {
-//   await req.payload.update({
-//     collection: 'payload-jobs',
-//     data: {
-//       input: {
-//         ...job.input,
-//         amountRetried:
-//           // @ts-expect-error amountRetried is new arbitrary data and not in the type
-//           job.input.amountRetried !== undefined ? job.input.amountRetried + 1 : 0,
-//       },
-//     },
-//     id: job.id,
-//     overrideAccess: true,
-//   })
-//
-//   await inlineTask('1', {
-//     task: async ({ req }) => {
-//       const newSimple = await req.payload.create({
-//         collection: 'simple',
-//         req,
-//         data: {
-//           title: job.input.message,
-//         },
-//         overrideAccess: true,
-//       })
-//       return {
-//         output: {
-//           simpleID: newSimple.id,
-//         },
-//       }
-//     },
-//   })
-//
-//   await inlineTask('2', {
-//     task: async ({ req }) => {
-//       await req.payload.create({
-//         collection: 'simple',
-//         req,
-//         data: {
-//           title: 'should not exist',
-//         },
-//         overrideAccess: true,
-//       })
-//       // Fail afterwards, so that we can also test that transactions work (i.e. the job is rolled back)
-//
-//       throw new Error('Failed on purpose')
-//     },
-//     retries: {
-//       attempts: 4,
-//     },
-//   })
-// }
-pub fn retries_rollback_test_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/retriesRollbackTest.ts:12",
-    ))
+pub async fn retries_rollback_test_handler(args: WorkflowArgs) -> Result<()> {
+    args.req
+        .cms
+        .update_by_id(
+            UpdateById::new(
+                "payload-jobs",
+                args.job.prop("id").to_id(),
+                Document::new().with(
+                    "input",
+                    Document::new().with_all(args.job.prop("input")).with(
+                        "amountRetried",
+                        if !args.job.prop("input").prop("amountRetried").is_undefined() {
+                            Some(add(args.job.prop("input").prop("amountRetried"), 1))
+                        } else {
+                            Some(json!(0))
+                        },
+                    ),
+                ),
+            )
+            .override_access(true),
+        )
+        .await?;
+    args.tasks
+        .inline("1", Document::new(), |args: TaskArgs| {
+            run_async(async move {
+                let new_simple = args
+                    .req
+                    .cms
+                    .create(
+                        Create::new(
+                            "simple",
+                            Document::new().with("title", args.job.prop("input").prop("message")),
+                        )
+                        .req(&args.req)
+                        .override_access(true),
+                    )
+                    .await?;
+                Ok(Document::new().with("simpleID", new_simple.prop("id")))
+            })
+        })
+        .await?;
+    args.tasks
+        .start(RunTask {
+            id: "2".into(),
+            input: Document::new(),
+            retries: Some(Retries::new().attempts(4)),
+            task: TaskReference::Inline(Function::new(|args: TaskArgs| {
+                run_async::<Document>(async move {
+                    args.req
+                        .cms
+                        .create(
+                            Create::new("simple", document! { "title": "should not exist" })
+                                .req(&args.req)
+                                .override_access(true),
+                        )
+                        .await?;
+                    Err(Error::internal("Failed on purpose").with_name("Error"))
+                })
+            })),
+        })
+        .await?;
+    Ok(())
 }
