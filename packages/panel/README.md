@@ -68,4 +68,4 @@ bun packages/panel/e2e.ts --grep "custom css" admin/e2e/general
 packages/panel/reference.sh fields --port 3000          # only the server
 ```
 
-Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout. A test that fails with `waiting for event "filechooser"` is not a fault of the panel: Playwright starts to listen for the dialog too late, which also happens on a page with only a button and a file input.
+Payload runs these tests on MongoDB, and so does this command unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.

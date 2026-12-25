@@ -18,7 +18,7 @@ if (layout) {
   root.lang = layout.languageCode
   root.dir = layout.dir
   root.dataset.theme = layout.theme
-  root.toggleAttribute('data-enhanced-contrast', layout.highContrastMode)
+  root.toggleAttribute('data-enhanced-contrast', Boolean(layout.highContrastMode))
 }
 if (!layout || layout.themeSource === 'fallback') {
   root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
