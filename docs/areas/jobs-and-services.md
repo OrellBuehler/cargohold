@@ -13,7 +13,7 @@ Runs background jobs and schedules, sends email and keeps key-value data.
 ## State
 
 - **There:** the job queue with tasks, workflows, retries, concurrency keys, cancelling, leases, schedules, crons and its two endpoints, scheduled publishing, email by SMTP, Resend and to the log, the key-value store in the database, on Redis and in memory, and for query presets the check that nobody locks themselves out. `start` in `crates/cargohold` connects all of it, with the same defaults as Payload: the key-value store in the database, and email that is only logged.
-- **Missing:** the commands `jobs:run` and `jobs:handle-schedules`, which belong to the command line in [App definition](app-definition.md). The panel's functions that schedule a publish and list what is scheduled are in [Panel, server side](panel-server.md).
+- The commands `jobs:run` and `jobs:handle-schedules` belong to the command line in [App definition](app-definition.md), the panel's functions that schedule a publish and list what is scheduled to [Panel, server side](panel-server.md).
 - `compat/pass/jobs-and-services.txt` lists what passes.
 
 ### Jobs
@@ -25,7 +25,7 @@ Runs background jobs and schedules, sends email and keeps key-value data.
 
 ### Where other areas hook in
 
-- **Command line and panel:** the Local API has `queue`, `run`, `cancel` and `handle_schedules`. To run crons, call `auto_run(&cms, crons, tick)`. `count_runnable_or_active_jobs` counts as Payload's function of the same name.
+- **Command line and panel:** the Local API has `queue`, `run`, `cancel` and `handle_schedules`. To run crons, call `auto_run(&cms, crons, tick)`. `on_schedule(pattern, run)` repeats anything else. `count_runnable_or_active_jobs` counts as Payload's function of the same name.
 - **Plugins:** `cms.send_email(message)` sends with the adapter of the config. A new adapter implements `EmailAdapter` or `KvAdapter`.
 - **Tests:** `JobQueue::with_clock` gives the queue another clock. The test apps for email log their messages and never send one.
 
