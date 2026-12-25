@@ -1,4 +1,5 @@
 # Payload's browser tests that e2e.ts leaves out. An entry names a suite, a group of tests or a test.
+# With `database` or `server` (`payload` or `cargohold`) it counts only for runs with that one.
 
 [[excluded]]
 reason = "Payload itself cannot load this file at the pinned commit: it imports `ensureCompilationIsDone` from a helper that no longer has it."

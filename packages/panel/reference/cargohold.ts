@@ -99,6 +99,7 @@ http
     const url = `http://localhost:${port}${incoming.url}`
     const answer = endpoints[new URL(url).pathname]
     if (!answer) {
+      await resets
       return pass(incoming, outgoing)
     }
     const chunks: Buffer[] = []
