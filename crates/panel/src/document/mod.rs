@@ -291,7 +291,10 @@ impl DocumentPage<'_> {
         let has_live_url = live_url.as_ref().is_some_and(|url| !url.is_empty());
 
         let has_published = versions.has_published;
-        let Some(content) = self.content(view, slots, &form_state, has_published).await? else {
+        let Some(content) = self
+            .content(view, slots, &form_state, has_published)
+            .await?
+        else {
             return Ok(Outcome::NotFound);
         };
         let mut live_provider = ui("LivePreviewProvider")

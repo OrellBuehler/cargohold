@@ -1,11 +1,13 @@
 use cargohold_contracts::{
-    Avatar, Document, Element, Label, Node, Req, Result, Value, VisibleEntities, json,
+    Avatar, Document, Element, Label, Node, RenderTab, RenderedComponent, Req, Result, Value,
+    VisibleEntities, json,
 };
 use indexmap::IndexMap;
 use serde::Deserialize;
 
 use crate::{
     component::{self, Props},
+    context::Context,
     preferences,
     route::Route,
 };
@@ -120,6 +122,17 @@ pub(crate) async fn template(
         props: template,
         actions: actions.into_values().collect(),
     })
+}
+
+pub(crate) fn render_tab(context: &Context, args: &RenderTab) -> RenderedComponent {
+    let req = &context.req;
+    let tab = tabs(req).into_iter().find(|tab| tab.slug == args.tab_slug);
+    let params = args.search_params.clone();
+    let params = params.unwrap_or_else(|| Document::clone(&req.query));
+    let props = component::props([("searchParams", params.into())]);
+    RenderedComponent {
+        component: tab.map(|tab| tab.content(&props)).unwrap_or_default(),
+    }
 }
 
 fn view_type(route: &Route) -> Node {

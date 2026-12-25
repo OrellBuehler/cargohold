@@ -1,7 +1,8 @@
 use cargohold_contracts::{
-    BlockRef, Collection, Field, FieldAdmin, FieldKind, Label, Req, SanitizedConfig, Toggle, text,
+    BlockRef, Collection, Field, FieldKind, Label, Req, SanitizedConfig, Toggle, ValidateArgs,
+    Validity, text,
 };
-use cargohold_fields::validate_password;
+use cargohold_fields::{js::is_truthy, validate_password};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Paths {
@@ -67,6 +68,17 @@ impl Paths {
     }
 }
 
+fn validate_confirmation(args: ValidateArgs) -> Validity {
+    if !is_truthy(args.value.as_ref()) {
+        return args.req.t("validation:required").into();
+    }
+    if args.value.as_ref() == args.sibling_data.get("password") {
+        Validity::Valid
+    } else {
+        args.req.t("fields:passwordsDoNotMatch").into()
+    }
+}
+
 pub(crate) fn auth_fields(req: &Req) -> [Field; 2] {
     let label = |key: &str| Label::from(req.t(key));
     let password = text("password")
@@ -76,7 +88,7 @@ pub(crate) fn auth_fields(req: &Req) -> [Field; 2] {
     let confirm = text("confirm-password")
         .label(label("authentication:confirmPassword"))
         .required()
-        .admin(FieldAdmin::new());
+        .validate(validate_confirmation);
     [password.into(), confirm.into()]
 }
 

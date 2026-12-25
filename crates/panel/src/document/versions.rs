@@ -146,7 +146,10 @@ impl Versions<'_> {
             operations.versions.find_version_by_id(req, find).await
         } else {
             let find = FindGlobalVersionById::new(slug, id).depth(1);
-            operations.globals.find_global_version_by_id(req, find).await
+            operations
+                .globals
+                .find_global_version_by_id(req, find)
+                .await
         };
         found.unwrap_or_else(|error| {
             error!("the version {id} of {slug} could not be read: {error}");

@@ -4,6 +4,7 @@ mod client_config;
 mod columns;
 mod component;
 mod context;
+mod copy_locale;
 mod dashboard;
 mod date;
 mod document;
@@ -20,8 +21,12 @@ mod nav;
 mod page;
 mod preferences;
 mod preview;
+mod render_field;
 mod route;
+mod schedule;
 mod schema;
+mod slug;
+mod switch_language;
 mod table;
 mod table_state;
 mod thumbnail;
@@ -81,6 +86,7 @@ impl Panel for AdminPanel {
             ServerFunction::FormState(args) => {
                 return build_form_state::call(req, *args).await;
             }
+            ServerFunction::SwitchLanguage { lang } => return switch_language::switch(&req, &lang),
             call if req.user.is_some() => call,
             _ => return Err(Error::unauthorized(&req.i18n)),
         };
@@ -104,7 +110,17 @@ impl Panel for AdminPanel {
             ServerFunction::RenderDocumentSlots(args) => {
                 document::render_slots(&context, args).await
             }
-            _ => Err(Error::not_implemented("this function of the panel")),
+            ServerFunction::CopyDataFromLocale(args) => copy_locale::copy(&req, args).await,
+            ServerFunction::GetUpcomingScheduledPublish(args) => {
+                schedule::upcoming(&req, args).await
+            }
+            ServerFunction::SchedulePublish(args) => schedule::change(&req, args).await,
+            ServerFunction::RenderField(args) => render_field::render(&req, *args).await,
+            ServerFunction::RenderTab(args) => Ok(json!(nav::render_tab(&context, &args))),
+            ServerFunction::Slugify(args) => slug::slugify(&req, *args).await,
+            ServerFunction::FormState(_) | ServerFunction::SwitchLanguage { .. } => {
+                unreachable!("answered above")
+            }
         }
     }
 }

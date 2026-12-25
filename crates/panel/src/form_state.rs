@@ -832,35 +832,49 @@ impl<'a> Walk<'a> {
             _ => None,
         };
         let mut client_props = None;
-        let mut render = |component: &Component, key: String| {
+        let mut element = |component: &Component, key: String| {
             let props =
                 client_props.get_or_insert_with(|| self.props(field, paths, level, permissions));
             let mut element = component::element(component, props);
             if let Some(element) = &mut element {
                 element.key = Some(key);
             }
-            element.map_or_else(Node::default, Node::from)
+            element
         };
         let key = |name: &str| format!("field.admin.components.{name}");
         let config = &self.build.req.cms.config;
+        let i18n = &self.build.req.i18n;
         for (index, row) in state.rows.iter_mut().flatten().enumerate() {
             let path = format!("{}.{index}", paths.path);
             if !needs_render(&row.last_rendered_path, &path) {
                 continue;
             }
             row.last_rendered_path = Some(path);
-            let label = match blocks {
-                None => field.admin.components.row_label.as_ref(),
-                Some(blocks) => {
-                    let block = row.block_type.as_deref();
-                    let block = block.and_then(|slug| block_of(config, blocks, slug));
+            let block_type = row.block_type.as_deref();
+            let (label, labels) = match (&field.kind, blocks) {
+                (FieldKind::Array(kind), _) => (
+                    field.admin.components.row_label.as_ref(),
+                    kind.labels.as_ref(),
+                ),
+                (_, blocks) => {
+                    let blocks = blocks.map(Vec::as_slice).unwrap_or_default();
+                    let block = block_type.and_then(|slug| block_of(config, blocks, slug));
                     let admin = block.and_then(|block| block.admin.as_ref());
-                    admin.and_then(|admin| admin.components.get("Label"))
+                    let label = admin.and_then(|admin| admin.components.get("Label"));
+                    (label, block.and_then(|block| block.labels.as_ref()))
                 }
             };
-            if let Some(label) = label {
-                let label = render(label, index.to_string());
-                row.custom_components.insert("RowLabel".into(), label);
+            if let Some(mut label) = label.and_then(|label| element(label, index.to_string())) {
+                let number = index + 1;
+                let singular = labels.and_then(|labels| labels.singular.resolve(i18n));
+                let text = format!("{} {number:02}", singular.unwrap_or_default());
+                label.props.insert("rowLabel".into(), text.into());
+                label.props.insert("rowNumber".into(), number.into());
+                if let Some(block_type) = block_type {
+                    label.props.insert("blockType".into(), block_type.into());
+                }
+                row.custom_components
+                    .insert("RowLabel".into(), label.into());
             }
         }
         if !is_needed {
@@ -868,6 +882,9 @@ impl<'a> Walk<'a> {
         }
         state.last_rendered_path = Some(paths.path.clone());
 
+        let mut render = |component: &Component, key: String| {
+            element(component, key).map_or_else(Node::default, Node::from)
+        };
         let watch = |node: Node| {
             let watch = ui("WatchCondition").prop("path", paths.path.as_str());
             Node::from(watch.prop("children", node))
