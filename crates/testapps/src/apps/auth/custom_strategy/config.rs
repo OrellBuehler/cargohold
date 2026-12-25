@@ -1,41 +1,25 @@
 use cargohold::{
     AdminConfig, Auth, AuthStrategy, AuthStrategyArgs, AuthStrategyResult, Collection, Config,
-    Error, Function, Result, TypescriptConfig, json, select, text,
+    Find, Function, LocalApi, Result, TypescriptConfig, User, field, json, select, text,
 };
+use http::{HeaderMap, HeaderValue};
 
-// Not ported yet: auth/custom-strategy/config.ts:12
-//
-// async ({ headers, payload }) => {
-//   const usersQuery = await payload.find({
-//     collection: usersSlug,
-//     where: {
-//       code: {
-//         equals: headers.get('code'),
-//       },
-//       secret: {
-//         equals: headers.get('secret'),
-//       },
-//     },
-//     overrideAccess: true,
-//   })
-//
-//   const user = usersQuery.docs[0] || null
-//   if (!user) {
-//     return { user: null }
-//   }
-//
-//   return {
-//     responseHeaders: new Headers({
-//       'Smile-For-Me': 'please',
-//     }),
-//     user: {
-//       ...user,
-//       collection: usersSlug,
-//     },
-//   }
-// }
-fn custom_authentication_strategy(_: AuthStrategyArgs) -> Result<AuthStrategyResult> {
-    Err(Error::not_implemented("auth/custom-strategy/config.ts:12"))
+async fn custom_authentication_strategy(args: AuthStrategyArgs) -> Result<AuthStrategyResult> {
+    let header = |name| args.headers.get(name).and_then(|value| value.to_str().ok());
+    let filter = field("code").equals(header("code"));
+    let find = Find::new("users")
+        .filter(filter.and(field("secret").equals(header("secret"))))
+        .override_access(true);
+    let users = args.req.cms.find(find).await?;
+    let Some(user) = users.docs.into_iter().next() else {
+        return Ok(AuthStrategyResult::default());
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert("smile-for-me", HeaderValue::from_static("please"));
+    Ok(AuthStrategyResult {
+        user: Some(User::new("users", user)),
+        response_headers: Some(headers),
+    })
 }
 
 fn users() -> Collection {

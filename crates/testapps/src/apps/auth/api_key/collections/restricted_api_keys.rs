@@ -1,4 +1,4 @@
-use cargohold::{Access, AccessArgs, Auth, Collection, Error, FieldAccessArgs, Result, text};
+use cargohold::{AccessArgs, Auth, Collection, FieldAccessArgs, Req, text};
 
 pub fn restricted_api_keys() -> Collection {
     Collection::new("restricted-api-keys")
@@ -11,32 +11,20 @@ pub fn restricted_api_keys() -> Collection {
         )
 }
 
-// Not ported yet: auth/api-key/collections/RestrictedAPIKeys.ts:8
-//
-// ({ req }) =>
-// req.user?.collection === adminUsersSlug && req.user.canUpdateAPIKeys === true
-fn restricted_api_keys_update_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "auth/api-key/collections/RestrictedAPIKeys.ts:8",
-    ))
+fn restricted_api_keys_update_access(args: AccessArgs) -> bool {
+    is_allowed(&args.req, "canUpdateAPIKeys")
 }
 
-// Not ported yet: auth/api-key/collections/RestrictedAPIKeys.ts:20
-//
-// ({ req }) =>
-// req.user?.collection === adminUsersSlug && req.user.canManageAPIKeys === true
-fn api_key_create_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "auth/api-key/collections/RestrictedAPIKeys.ts:20",
-    ))
+fn api_key_create_access(args: FieldAccessArgs) -> bool {
+    is_allowed(&args.req, "canManageAPIKeys")
 }
 
-// Not ported yet: auth/api-key/collections/RestrictedAPIKeys.ts:22
-//
-// ({ req }) =>
-// req.user?.collection === adminUsersSlug && req.user.canManageAPIKeys === true
-fn api_key_update_access(_: FieldAccessArgs) -> Result<bool> {
-    Err(Error::not_implemented(
-        "auth/api-key/collections/RestrictedAPIKeys.ts:22",
-    ))
+fn api_key_update_access(args: FieldAccessArgs) -> bool {
+    is_allowed(&args.req, "canManageAPIKeys")
+}
+
+fn is_allowed(req: &Req, name: &str) -> bool {
+    let user = req.user.as_ref();
+    let user = user.filter(|user| user.collection() == "admin-users");
+    user.is_some_and(|user| user.get(name) == Some(&true.into()))
 }

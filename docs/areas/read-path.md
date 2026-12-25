@@ -23,6 +23,7 @@ What a query does differently from Payload:
 - Virtual fields also work in access rules of related collections and in filters of joins.
 - A path with more than 100 segments is rejected, so that a long one cannot exhaust the stack.
 - `findDistinct` also works on a virtual field inside a group. Payload fails there.
+- When two versions of a document were saved in the same millisecond, the one with the higher ID is the newest draft. Payload leaves the choice to the database.
 
 `crates/query/tests/payload` holds about 1,200 filters, sort keys and joins with the answers of Payload's own checks, and a test compares Cargohold with them. To write the answers again after a change in `answers.ts` (needs the checkout that `bun compat/run.ts services` downloads):
 

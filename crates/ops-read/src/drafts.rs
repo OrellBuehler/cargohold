@@ -1,6 +1,6 @@
 use cargohold_contracts::{
-    Access, Document, Drafts, EntityConfig, Id, Locale, Req, Result, Select, Value, Where, db,
-    field,
+    Access, Document, Drafts, EntityConfig, Id, Locale, Req, Result, Select, Sort, Value, Where,
+    db, field,
 };
 use cargohold_query::{append_version, draft_select, resolve_virtual_fields};
 
@@ -65,6 +65,10 @@ impl DraftOf<'_> {
     }
 }
 
+fn newest() -> Sort {
+    Sort(vec!["-updatedAt".into(), "-id".into()])
+}
+
 pub async fn find_draft(req: &Req, draft: DraftOf<'_>) -> Result<Option<Document>> {
     let db = &req.cms.db;
     let context = db_context(req);
@@ -78,7 +82,7 @@ pub async fn find_draft(req: &Req, draft: DraftOf<'_>) -> Result<Option<Document
                 locale,
                 pagination: false,
                 select,
-                sort: Some("-updatedAt".into()),
+                sort: Some(newest()),
                 filter,
                 ..db::Find::new(collection.slug.as_str())
             };
@@ -90,7 +94,7 @@ pub async fn find_draft(req: &Req, draft: DraftOf<'_>) -> Result<Option<Document
                 locale,
                 pagination: false,
                 select,
-                sort: Some("-updatedAt".into()),
+                sort: Some(newest()),
                 filter,
                 ..db::FindGlobalVersions::new(global.slug.as_str())
             };

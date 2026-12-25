@@ -8,6 +8,7 @@ use cargohold_contracts::{
     db::{FindOne, UpdateOne},
     document, execute_access, field, now_iso,
 };
+use cargohold_fields::validate;
 use cargohold_hooks::{after_operation, before_operation, run_hooks};
 use http::{StatusCode, header::USER_AGENT};
 
@@ -319,7 +320,7 @@ async fn check_password(
         .flattened_fields
         .iter()
         .find(|field| field.name() == Some("password"));
-    let Some((own, validate)) = own.and_then(|own| Some((own, own.validate.as_ref()?))) else {
+    let Some(own) = own else {
         return Ok(());
     };
     let mut data = user.clone();
@@ -340,7 +341,7 @@ async fn check_password(
         sibling_data: DocumentRef::from(data),
         block_data: None,
     };
-    match validate.call(args).await? {
+    match validate(args).await? {
         Validity::Valid => Ok(()),
         Validity::Invalid(message) => Err(invalid(req, collection, [("password", message)])),
     }
