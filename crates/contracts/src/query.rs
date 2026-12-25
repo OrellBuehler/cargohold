@@ -551,7 +551,7 @@ pub struct PageInfo {
 impl PageInfo {
     pub fn new(total_docs: i64, limit: i64, page: i64) -> Self {
         if total_docs == 0 {
-            return Self::unpaged(0, limit);
+            return Self::unpaged(0, limit, page);
         }
         let total_pages = if limit > 0 {
             (total_docs + limit - 1) / limit
@@ -571,17 +571,25 @@ impl PageInfo {
         }
     }
 
-    pub fn unpaged(total_docs: i64, limit: i64) -> Self {
+    pub fn unpaged(total_docs: i64, limit: i64, page: i64) -> Self {
         Self {
             has_next_page: false,
             has_prev_page: false,
             limit,
             next_page: None,
-            page: 1,
+            page,
             paging_counter: 1,
             prev_page: None,
             total_docs,
             total_pages: 1,
+        }
+    }
+
+    pub fn empty(limit: i64) -> Self {
+        Self {
+            paging_counter: 0,
+            total_pages: 0,
+            ..Self::unpaged(0, limit, 1)
         }
     }
 }

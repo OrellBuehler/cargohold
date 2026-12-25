@@ -2,9 +2,9 @@ macro_rules! model {
     ($(#[$meta:meta])* pub struct $name:ident { $($body:tt)* }) => {
         $crate::macros::model! { @field [$(#[$meta])*] $name [$name] [] [] [] [] [] $($body)* }
     };
-    ($(#[$meta:meta])* pub struct $name:ident($($req:ident: $req_ty:ty),* $(,)?) { $($body:tt)* }) => {
+    ($(#[$meta:meta])* pub struct $name:ident($($(#[$req_attr:meta])* $req:ident: $req_ty:ty),* $(,)?) { $($body:tt)* }) => {
         $crate::macros::model! {
-            @field [$(#[$meta])*] $name [$name] [] [$($req: $req_ty),*] [] [] [] $($body)*
+            @field [$(#[$meta])*] $name [$name] [] [$($(#[$req_attr])* $req: $req_ty),*] [] [] [] $($body)*
         }
     };
     ($(#[$meta:meta])* pub struct $name:ident on $builder:ident.$on:ident { $($body:tt)* }) => {
@@ -152,13 +152,13 @@ macro_rules! model {
     };
 
     (@field [$($meta:tt)*] $name:ident [$target:ty] [$($via:tt)*]
-        [$($req:ident: $req_ty:ty),*]
+        [$($(#[$req_attr:meta])* $req:ident: $req_ty:ty),*]
         [$($fields:tt)*] [$($defaults:tt)*] [$($setters:tt)*]
     ) => {
         $($meta)*
         #[serde(rename_all = "camelCase", default)]
         pub struct $name {
-            $(pub $req: $req_ty,)*
+            $($(#[$req_attr])* pub $req: $req_ty,)*
             $($fields)*
         }
 
@@ -170,7 +170,7 @@ macro_rules! model {
 
         impl $name {
             pub fn new($($req: impl Into<$req_ty>),*) -> Self {
-                Self { $($req: $req.into(),)* ..Self::default() }
+                Self { $($req: $req.into(),)* $($defaults)* }
             }
         }
 

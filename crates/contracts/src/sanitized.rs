@@ -7,8 +7,8 @@ use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
 
 use crate::{
-    Authorship, Block, Collection, Endpoint, Field, FieldParts, Global, IdType, Locale, Settings,
-    Toggle,
+    Authorship, Block, BlockRef, Collection, Endpoint, Field, FieldKind, FieldParts, Global,
+    IdType, Locale, Settings, Toggle,
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -57,6 +57,19 @@ pub struct SanitizedCollection {
     pub custom_id_type: Option<IdType>,
 }
 
+impl From<Collection> for SanitizedCollection {
+    fn from(config: Collection) -> Self {
+        Self {
+            flattened_fields: flatten_fields(&config.fields),
+            config,
+            joins: IndexMap::new(),
+            polymorphic_joins: Vec::new(),
+            sanitized_indexes: Vec::new(),
+            custom_id_type: None,
+        }
+    }
+}
+
 impl Deref for SanitizedCollection {
     type Target = Collection;
 
@@ -77,6 +90,15 @@ pub struct SanitizedGlobal {
     #[serde(flatten)]
     pub config: Global,
     pub flattened_fields: Vec<FlattenedField>,
+}
+
+impl From<Global> for SanitizedGlobal {
+    fn from(config: Global) -> Self {
+        Self {
+            flattened_fields: flatten_fields(&config.fields),
+            config,
+        }
+    }
 }
 
 impl Deref for SanitizedGlobal {
@@ -125,11 +147,48 @@ impl Deref for FlattenedField {
     }
 }
 
+pub fn flatten_fields(fields: &[Field]) -> Vec<FlattenedField> {
+    let mut flattened = Vec::new();
+    for field in fields {
+        let nested = field.fields();
+        match &field.kind {
+            FieldKind::Ui(_) => {}
+            FieldKind::Row(_) | FieldKind::Collapsible(_) => {
+                flattened.extend(flatten_fields(nested));
+            }
+            FieldKind::Group(_) | FieldKind::Tab(_) if field.name().is_none() => {
+                flattened.extend(flatten_fields(nested));
+            }
+            FieldKind::Tabs(tabs) => flattened.extend(flatten_fields(&tabs.tabs)),
+            FieldKind::Blocks(blocks) => flattened.push(FlattenedField {
+                blocks: blocks.blocks.iter().map(FlattenedBlockRef::from).collect(),
+                ..FlattenedField::new(field.clone())
+            }),
+            _ => flattened.push(FlattenedField {
+                fields: flatten_fields(nested),
+                ..FlattenedField::new(field.clone())
+            }),
+        }
+    }
+    flattened
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(untagged)]
 pub enum FlattenedBlockRef {
     Slug(String),
     Block(Arc<FlattenedBlock>),
+}
+
+impl From<&BlockRef> for FlattenedBlockRef {
+    fn from(block: &BlockRef) -> Self {
+        match block {
+            BlockRef::Slug(slug) => Self::Slug(slug.clone()),
+            BlockRef::Block(block) => {
+                Self::Block(Arc::new(FlattenedBlock::from(Block::clone(block))))
+            }
+        }
+    }
 }
 
 impl FlattenedBlockRef {
@@ -154,6 +213,15 @@ pub struct FlattenedBlock {
     #[serde(flatten)]
     pub block: Block,
     pub flattened_fields: Vec<FlattenedField>,
+}
+
+impl From<Block> for FlattenedBlock {
+    fn from(block: Block) -> Self {
+        Self {
+            flattened_fields: flatten_fields(&block.fields),
+            block,
+        }
+    }
 }
 
 impl Deref for FlattenedBlock {

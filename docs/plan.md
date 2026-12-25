@@ -82,8 +82,8 @@ pub fn posts() -> Collection {
         .before_change(set_published_at)
 }
 
-fn logged_in_or_published(ctx: &AccessContext) -> Access {
-    match ctx.user() {
+fn logged_in_or_published(args: AccessArgs) -> Access {
+    match args.user() {
         Some(_) => Access::Allow,
         None => Access::Where(field("_status").equals("published")),
     }

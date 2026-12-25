@@ -2,6 +2,8 @@
 
 Writes the seven shared interfaces as Rust types with stub implementations, so that every other area can compile against them.
 
+**State:** interfaces 1 to 6 are in `crates/contracts`, together with an in-memory database. [Its README](../../crates/contracts/README.md) explains how the code is put together. The program for interface 7 comes with the first slice. The options `bin`, `cli`, `telemetry`, `logger`, `localAPI` and `importMap` are left out, the README says why.
+
 | | |
 | --- | --- |
 | Stage | 0 |
@@ -13,7 +15,7 @@ Writes the seven shared interfaces as Rust types with stub implementations, so t
 ## Work, in this order
 
 1. Keep the workspace small: shared versions in `[workspace.dependencies]`, `unsafe_code = "forbid"`, a pinned stable toolchain, one crate for each part of the system.
-2. Write the seven contracts in the order of [contracts.md](../contracts.md), one pull request each.
+2. Write the seven contracts in the order of [contracts.md](../contracts.md). The first version of 1 to 6 is one pull request, because the types refer to each other.
 3. Give every trait a stub that returns a clear "not implemented" error, so that dependent crates compile and can test against it.
 4. Add an in-memory storage stub that the hooks, operations and panel areas can use before Postgres is ready.
 

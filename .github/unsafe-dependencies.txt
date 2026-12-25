@@ -1,0 +1,16 @@
+async-trait only reads the keyword in signatures, runs at build time
+bytes shared byte buffers with their own reference counting, maintained by the Tokio project
+foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
+futures-core pin projection for streams and an internal waker cell
+hashbrown the hash table of Rust's standard library
+http header map pointers and text checked before conversion, the common HTTP types of the ecosystem
+indexmap converts slices with the same memory layout, keeps document keys in order
+itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
+memchr vector instructions for byte search, used by serde_json
+proc-macro2 one move out of a value in the token parser, runs at build time
+serde converts buffers it filled with ASCII to text
+serde_core converts buffers it filled with ASCII to text
+serde_json converts checked bytes to text, the JSON values of documents
+syn a pointer cursor over parsed tokens, runs at build time
+unicode-ident one table lookup without a bounds check, runs at build time
+zmij writes floating point numbers into a fixed buffer, used by serde_json

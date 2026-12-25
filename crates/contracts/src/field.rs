@@ -456,7 +456,7 @@ impl From<&str> for DbName {
 #[serde(untagged)]
 pub enum BlockRef {
     Slug(String),
-    Block(Block),
+    Block(Box<Block>),
 }
 
 impl From<&str> for BlockRef {
@@ -467,7 +467,7 @@ impl From<&str> for BlockRef {
 
 impl From<Block> for BlockRef {
     fn from(block: Block) -> Self {
-        Self::Block(block)
+        Self::Block(Box::new(block))
     }
 }
 

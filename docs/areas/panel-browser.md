@@ -44,6 +44,7 @@ Ships Payload's React panel as plain browser files that talk to the Rust API.
 
 ## Watch out
 
+- Every rendered component arrives as an `Element`, described in [contract 6](../contracts.md#6-panel-data). One function that looks up the component and turns nested elements into React covers all answers.
 - This area can start during the core stage. Until the server side is ready, a real Payload app with two extra JSON endpoints can stand in for it. A trial of this worked for login and for editing a document with rich text.
 - `@payloadcms/ui` needs React 19.3.1 or later. Bun installs older versions without an error.
 - The build must replace `process.env`, and the views need `EntityVisibilityProvider` and `ActionsProvider` around them.

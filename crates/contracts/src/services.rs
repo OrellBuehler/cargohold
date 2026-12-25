@@ -233,11 +233,11 @@ pub trait RichTextEditor: Send + Sync {
         }
     }
 
-    fn to_markdown(&self, _value: &Value) -> Result<String> {
+    fn write_markdown(&self, _value: &Value) -> Result<String> {
         Err(Error::not_implemented("rich text to markdown"))
     }
 
-    fn from_markdown(&self, _markdown: &str) -> Result<Value> {
+    fn read_markdown(&self, _markdown: &str) -> Result<Value> {
         Err(Error::not_implemented("markdown to rich text"))
     }
 

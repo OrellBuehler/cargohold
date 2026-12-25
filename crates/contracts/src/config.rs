@@ -1,7 +1,7 @@
 use std::{fmt, ops::Deref, sync::Arc};
 
 use indexmap::IndexMap;
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     Access, AccessArgs, AfterErrorArgs, AfterErrorResult, Block, Cms, Collection, Component, Db,
@@ -689,7 +689,7 @@ pub struct WidgetInstance {
     pub width: WidgetWidth,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WidgetWidth {
     XSmall,

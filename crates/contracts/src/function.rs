@@ -116,8 +116,9 @@ macro_rules! outputs {
     ($($from:ty => $to:ty: |$value:pat_param| $convert:expr;)+) => {
         $(impl $crate::IntoOutput<$to> for $from {
             fn into_output(self) -> $crate::Result<$to> {
-                let $value = self;
-                Ok($convert)
+                match self {
+                    $value => Ok($convert),
+                }
             }
         })+
     };
@@ -163,6 +164,18 @@ pub enum Validity {
     Invalid(String),
 }
 
+impl From<&str> for Validity {
+    fn from(message: &str) -> Self {
+        Self::Invalid(message.into())
+    }
+}
+
+impl From<String> for Validity {
+    fn from(message: String) -> Self {
+        Self::Invalid(message)
+    }
+}
+
 outputs! {
     () => (): |value| value;
     bool => bool: |value| value;
@@ -173,6 +186,7 @@ outputs! {
     Document => Option<Document>: |value| Some(value);
     Option<Document> => Option<Document>: |value| value;
     Validity => Validity: |value| value;
+    Option<String> => Validity: |message| message.map_or(Validity::Valid, Validity::Invalid);
     Value => Value: |value| value;
     String => Value: |value| value.into();
     &'static str => Value: |value| value.into();
@@ -193,21 +207,19 @@ outputs! {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) fn run<T>(future: impl Future<Output = T>) -> T {
     use std::task::{Context, Poll, Waker};
 
-    use super::*;
-    use crate::field;
-
-    fn run<T>(mut future: BoxFuture<'static, T>) -> T {
-        match future
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
-        {
-            Poll::Ready(value) => value,
-            Poll::Pending => panic!("not ready"),
-        }
+    match std::pin::pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(value) => value,
+        Poll::Pending => panic!("not ready"),
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{field, run};
 
     fn direct(user: Option<String>) -> Access {
         match user {

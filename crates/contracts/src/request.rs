@@ -8,11 +8,11 @@ use std::{
 
 use async_trait::async_trait;
 use http::{HeaderMap, Method, Uri};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Body, Cms, Document, FallbackLocale, File, Find, I18n, Id, Locale, Page, Populate, Result,
-    Select, TransactionId, Value, macros::model,
+    Select, TransactionId, Value, macros::model, present,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,10 +209,7 @@ impl Deref for User {
 pub struct RequestOptions {
     #[serde(skip)]
     pub req: Option<Req>,
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "null_is_some"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub user: Option<Option<User>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locale: Option<Locale>,
@@ -220,12 +217,6 @@ pub struct RequestOptions {
     pub fallback_locale: Option<FallbackLocale>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<Document>,
-}
-
-fn null_is_some<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Option<User>>, D::Error> {
-    Option::deserialize(deserializer).map(Some)
 }
 
 #[async_trait]

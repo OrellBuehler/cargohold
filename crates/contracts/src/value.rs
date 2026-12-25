@@ -1,6 +1,10 @@
-use std::{fmt, sync::Arc, sync::LazyLock};
+use std::{
+    fmt,
+    sync::{Arc, LazyLock},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 pub type Document = Map<String, Value>;
@@ -252,6 +256,45 @@ pub fn js_number_to_string(number: f64) -> String {
     format!("{sign}{text}")
 }
 
+pub fn js_date_string(milliseconds: i64) -> String {
+    const DAY: i64 = 86_400_000;
+    let time = milliseconds.rem_euclid(DAY);
+    let shifted = milliseconds.div_euclid(DAY) + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted.rem_euclid(146_097);
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted_month = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
+    let month = (shifted_month + 2) % 12 + 1;
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let year = match year {
+        0..=9999 => format!("{year:04}"),
+        _ => format!("{year:+07}"),
+    };
+    format!(
+        "{year}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",
+        time / 3_600_000,
+        time / 60_000 % 60,
+        time / 1000 % 60,
+        time % 1000
+    )
+}
+
+pub fn now_iso() -> String {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    js_date_string(i64::try_from(now.as_millis()).unwrap_or(i64::MAX))
+}
+
+pub(crate) fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
+
 struct JavaScriptNumbers;
 
 impl serde_json::ser::Formatter for JavaScriptNumbers {
@@ -306,6 +349,19 @@ mod tests {
             to_json(&serde_json::json!({"b": 1e21, "a": 2.0})).unwrap(),
             br#"{"b":1e+21,"a":2}"#
         );
+    }
+
+    #[test]
+    fn dates_print_like_javascript() {
+        for (milliseconds, expected) in [
+            (0, "1970-01-01T00:00:00.000Z"),
+            (1_709_251_199_999, "2024-02-29T23:59:59.999Z"),
+            (-1, "1969-12-31T23:59:59.999Z"),
+            (-62_198_755_200_000, "-000001-01-01T00:00:00.000Z"),
+            (253_402_300_800_000, "+010000-01-01T00:00:00.000Z"),
+        ] {
+            assert_eq!(js_date_string(milliseconds), expected);
+        }
     }
 
     #[test]
