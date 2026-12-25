@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: contents
-        run: .github/scripts/contents.sh >> "$GITHUB_OUTPUT"
+        run: .github/scripts/contents.sh | tee -a "$GITHUB_OUTPUT"
       - run: .github/scripts/pinned.sh
       - run: .github/scripts/test_dependencies.py
       - run: .github/scripts/test_pass_lists.py
@@ -152,16 +152,3 @@ jobs:
     uses: ./.github/workflows/reference.yml
     with:
       database: postgres
-
-  ci:
-    if: ${{ !cancelled() }}
-    needs: [checks, rust, pass-lists, reference]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: result
-        run: |
-          jq -r '"| job | result |", "| --- | --- |", (to_entries[] | "| \(.key) | \(if .value.result == "skipped" then "not run, nothing to check" else .value.result end) |")' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
-          jq -e '(.reference.result == "skipped" or .reference.result == "success") and all(del(.reference)[]; .result == "success")' <<< "$NEEDS" > /dev/null
-        env:
-          NEEDS: ${{ toJSON(needs) }}
