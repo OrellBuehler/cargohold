@@ -12,10 +12,11 @@ const usage = `bun crates/storage-check/run.ts <command>
   schema [config...]   compare the tables Payload and Cargohold build for Payload's test configs,
                        PAYLOAD_DATABASE names another entry of test/dbAdapters.ts
   writes [config...]   make the same random writes with Payload's storage and with Cargohold's and
-                       compare every answer and every stored row
+                       compare every answer and every stored row, PAYLOAD_DATABASE as above
   tests [suite...]     run Payload's suites with Payload working on Cargohold's storage
 
-STORAGE_CHECK_SEED   other random writes, STORAGE_CHECK_STEPS more of them (80 per config)
+STORAGE_CHECK_SEED   other random writes, STORAGE_CHECK_STEPS sets how many per config (80),
+                     STORAGE_CHECK_BLOCKS_AS_JSON keeps the blocks in one column
 STORAGE_CHECK_TEST   only run the tests whose name matches
 STORAGE_CHECK_LOG    write every call of the storage and its answer to this file
 STORAGE_CHECK_SQL    write every SQL statement to compat/.payload/.storage-check/tests-<n>.log`
@@ -128,7 +129,6 @@ const compareWrites = async () => {
       )
       return vitest(['__storage_check/writes.int.spec.ts'], `writes-${job}`, {
         ...own,
-        PAYLOAD_DROP_DATABASE: 'true',
         PAYLOAD_FORCE_DRIZZLE_PUSH: 'true',
         STORAGE_CHECK_CONFIGS: configs.filter((_, index) => index % jobs === job).join(','),
         STORAGE_CHECK_OTHER_URL: other!.POSTGRES_URL!,
@@ -142,6 +142,12 @@ const compareWrites = async () => {
     console.log(`differs  ${id?.split(' > ')[1] ?? file}\n${error}\n`)
   }
   const tests = lines.filter(({ type }) => type === 'test')
+  const refused = await Promise.all(
+    results.map((_, job) => readFile(path.join(outputDir, `writes-${job}.log`), 'utf8')),
+  )
+  for (const [line] of refused.join('\n').matchAll(/^.*: Payload does not start.*$/gm)) {
+    console.log(line)
+  }
   console.log(`${tests.length - failed.length} of ${tests.length} configs store the same`)
   process.exit(failed.length ? 1 : 0)
 }

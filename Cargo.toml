@@ -60,7 +60,7 @@ rustls = { version = "0.23.49", default-features = false, features = ["std", "tl
 rustls-graviola = "0.4.6"
 regress = { version = "0.12", default-features = false, features = ["prohibit-unsafe", "std"] }
 serde = { version = "1", features = ["derive", "rc"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = { version = "0.11", default-features = false }
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
 tiny-skia = { version = "0.12", default-features = false, features = ["png-format"] }

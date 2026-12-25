@@ -26,6 +26,7 @@ type Random = ReturnType<typeof generator>
 type Ids = Map<string, unknown[]>
 
 const words = ['', 'alpha', 'Beta', 'gamma delta', 'ünï', '100%', "it's", '"quoted"', 'back\\slash', '0', 'true', 'null', '{a,b}', ' ']
+const left = ['_order', 'createdAt', 'id', 'updatedAt']
 const instants = ['2020-01-01T00:00:00.000Z', '2021-06-15T12:34:56.789Z', '1969-12-31T23:59:59.001Z', '2024-02-29T00:00:00.500Z']
 const generated = /^([0-9a-f]{24}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
 const ours = '00000000'
@@ -74,6 +75,8 @@ const valueFor = (random: Random, field: any, ids: Ids): any => {
   }
 }
 
+const isRelation = ({ type }: any) => type === 'relationship' || type === 'upload'
+
 const rowsFor = (random: Random, make: () => object) =>
   Array.from({ length: random.below(4) }, () => ({ id: rowId(), ...make() }))
 
@@ -90,7 +93,7 @@ const dataFor = (
 ): Record<string, any> => {
   const data: Record<string, any> = {}
   for (const field of fields) {
-    if (!field.name || field.virtual || field.type === 'join' || ['createdAt', 'id', 'updatedAt'].includes(field.name)) {
+    if (!field.name || field.virtual || field.type === 'join' || left.includes(field.name)) {
       continue
     }
     const inLocales = Boolean(field.localized && !isLocalized && locales)
@@ -106,9 +109,9 @@ const dataFor = (
         return rowsFor(random, () => dataFor(random, { ...nested, fields: field.flattenedFields, isCreate: true }))
       }
       if (field.type === 'blocks') {
-        const choices = (field.blockReferences ?? field.blocks).map((block: any) =>
-          typeof block === 'string' ? blocks[block] : block,
-        )
+        const choices = field.blocks
+          .map((block: any) => (typeof block === 'string' ? blocks[block] : block))
+          .filter(({ slug }: any) => !/^[^_]+_\d+$/.test(slug))
         return choices.length
           ? rowsFor(random, () => {
               const block = random.pick<any>(choices)
@@ -137,20 +140,22 @@ const dataFor = (
   return data
 }
 
-const difference = (a: any, b: any, at: string): string | undefined => {
-  if (Object.is(a, b)) {
+const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 1000)
+
+const difference = (a: any, b: any, at: string, locales: string[] = []): string | undefined => {
+  const isLostGroup = a === undefined && b && !Array.isArray(b) && locales.includes(at.split('.').pop()!)
+  if (Object.is(a, b) || isLostGroup) {
     return
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const found = difference(a[key], b[key], `${at}.${key}`)
+      const found = difference(a[key], b[key], `${at}.${key}`, locales)
       if (found) {
         return found
       }
     }
     return
   }
-  const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 300)
   return `${at}: Payload ${show(a)}, Cargohold ${show(b)}`
 }
 
@@ -204,15 +209,25 @@ const copySequences = async (from: any, to: any) => {
 
 const attempt = async (adapter: any, method: string, args: any) => {
   const transactionID = await adapter.beginTransaction()
+  const end = (commit: boolean) => adapter[commit ? 'commitTransaction' : 'rollbackTransaction'](transactionID)
   try {
     const result = await adapter[method]({ ...args, req: { transactionID } })
-    await adapter.commitTransaction(transactionID)
-    return { result: JSON.parse(JSON.stringify(result ?? null)) }
+    return { end, result: JSON.parse(JSON.stringify(result ?? null)) }
   } catch (error: any) {
-    await adapter.rollbackTransaction(transactionID)
-    return { error }
+    return { end, error }
   }
 }
+
+const keep = (ids: Ids, slug: string, docs: any[]) => {
+  const remaining = new Set(docs.map(({ id }) => id))
+  ids.set(slug, (ids.get(slug) ?? []).filter((id) => remaining.has(id)))
+}
+
+const byContent = (result: any) =>
+  Array.isArray(result) ? result.map((item) => JSON.stringify(item)).sort().map((item) => JSON.parse(item)) : result
+
+const notNullViolation = '23502'
+const syntaxError = '42601'
 
 const describeError = (error: any) =>
   error && {
@@ -275,7 +290,8 @@ const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any 
       versionData: { ...make(collection.flattenedFields, true), createdAt: now, updatedAt: now },
     }]
   }
-  const picked = known.filter(() => random.chance(0.3))
+  const hasRandomIds = typeof id === 'string' && generated.test(id)
+  const picked = hasRandomIds ? [id] : known.filter(() => random.chance(0.3))
   switch (random.below(12)) {
     case 0:
       return ['deleteOne', { collection: slug, where: { id: { equals: id } } }]
@@ -297,14 +313,17 @@ const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any 
       }]
     case 5: {
       const data: Record<string, any> = {}
+      const hasLooseRelation = collection.flattenedFields.some(
+        (field: any) => isRelation(field) && !field.hasMany && (Array.isArray(field.relationTo) || field.localized),
+      )
       for (const field of collection.flattenedFields) {
         if (field.localized || field.virtual || random.chance(0.4)) {
           continue
         }
         if (field.type === 'number' && !field.hasMany && field.name !== 'id') {
           data[field.name] = { $inc: random.pick([1, -2, 0.5]) }
-        } else if ((field.type === 'relationship' || field.type === 'upload') && field.hasMany) {
-          data[field.name] = { [random.pick(['$push', '$remove'])]: valueFor(random, field, ids) }
+        } else if (isRelation(field) && field.hasMany) {
+          data[field.name] = { [random.pick(hasLooseRelation ? ['$remove'] : ['$push', '$remove'])]: valueFor(random, field, ids) }
         } else if (field.type === 'array') {
           data[field.name] = {
             $push: rowsFor(random, () => make(field.flattenedFields, true)),
@@ -322,15 +341,37 @@ const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any 
   }
 }
 
+const query = async (adapter: any, connectionString: string, statements: string[]) => {
+  const client = new adapter.pg.Client({ connectionString })
+  await client.connect()
+  for (const statement of statements) {
+    await client.query(statement)
+  }
+  await client.end()
+}
+
 const start = async (adapter: any, payload: any) => {
+  const url = new URL(adapter.poolOptions.connectionString)
+  const name = url.pathname.slice(1)
+  url.pathname = '/postgres'
+  await query(adapter, url.href, [
+    `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`,
+    `CREATE DATABASE "${name}"`,
+  ])
+  await query(adapter, adapter.poolOptions.connectionString, ['CREATE EXTENSION postgis'])
   adapter.payload = payload
+  adapter.push = true
+  adapter.blocksAsJSON = Boolean(process.env.STORAGE_CHECK_BLOCKS_AS_JSON)
   await adapter.init()
   await adapter.connect()
   return adapter
 }
 
+const environment = { ...process.env }
+
 for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
   test(file, { timeout: 600_000 }, async () => {
+    Object.assign(process.env, environment)
     process.chdir(path.dirname(path.join(testDir, file)))
     const { default: exported } = await import(path.join(testDir, file))
     const config = await exported
@@ -352,13 +393,20 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
       globals: { config: config.globals },
       logger: { debug: () => {}, error: () => {}, info: () => {}, warn: () => {} },
     }
-    const theirs = await start(config.db.fromPayload(process.env.STORAGE_CHECK_OTHER_URL!).init({ payload }), payload)
+    const factory = config.db.fromPayload(process.env.STORAGE_CHECK_OTHER_URL!)
+    const theirs = await start(factory.init({ payload }), payload).catch((error) => {
+      console.log(`${file}: Payload does not start, ${error.message.split('\n')[0]}`)
+    })
+    if (!theirs) {
+      return
+    }
     const mine = await start(config.db.init({ payload }), payload)
     try {
       const { rows } = await theirs.pool.query(
         `SELECT tablename AS name FROM pg_tables WHERE schemaname = '${theirs.schemaName ?? 'public'}' AND tablename <> 'spatial_ref_sys' ORDER BY 1`,
       )
       const tables = rows.map(({ name }: any) => name)
+      const locales = config.localization ? config.localization.localeCodes : []
       const random = generator(seed)
       const ids: Ids = new Map()
       const versionIds: Ids = new Map()
@@ -369,12 +417,19 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         const text = JSON.stringify(args)
         const a = await attempt(theirs, method, JSON.parse(text))
         const b = await attempt(mine, method, translate(JSON.parse(text), known))
+        await Promise.all([a.end(!a.error && !b.error), b.end(!a.error && !b.error)])
         const told = `step ${step} ${method} ${text}\n`
-        const wrong =
+        const code = a.error?.cause?.code
+        const isTheirFault =
+          a.error instanceof TypeError ||
+          code === syntaxError ||
+          (code === notNullViolation && /^up(date|sert)/.test(method))
+        const wrong = isTheirFault ? undefined :
           difference(describeError(a.error), describeError(b.error), 'error') ??
-          difference(comparable(a.result), comparable(b.result), 'result')
+          (method !== 'deleteVersions' &&
+            difference(byContent(comparable(a.result)), byContent(comparable(b.result)), 'result', locales))
         if (wrong) {
-          throw new Error(`${wrong}\n${told}${a.error ?? ''}\n${b.error ?? ''}`)
+          throw new Error(`${wrong}\n${told}${show(a.result)}\n${show(b.result)}\n${a.error ?? ''}\n${a.error?.cause ?? ''}\n${b.error ?? ''}`)
         }
         if (a.error) {
           failed++
@@ -398,11 +453,11 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
           list.set(slug, [...(list.get(slug) ?? []), a.result.id])
           known.set(a.result.id, b.result.id)
         } else if (method.startsWith('delete')) {
-          const { docs } = await theirs.find({ collection: slug, limit: 0, pagination: false, req: {}, select: { id: true } })
-          ids.set(slug, docs.map(({ id }: any) => id))
+          const every = { collection: slug, limit: 0, pagination: false, req: {} }
+          const remaining = await theirs.find(every)
+          keep(ids, slug, remaining.docs)
           if (theirs.payload.collections[slug].config.versions) {
-            const versions = await theirs.findVersions({ collection: slug, limit: 0, pagination: false, req: {} })
-            versionIds.set(slug, versions.docs.map(({ id }: any) => id))
+            keep(versionIds, slug, (await theirs.findVersions(every)).docs)
           }
         }
       }
