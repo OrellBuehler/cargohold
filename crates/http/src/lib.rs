@@ -11,6 +11,7 @@ mod params;
 mod query;
 mod route;
 mod server;
+mod temp_files;
 mod tls;
 
 pub use body::read_data;
@@ -20,4 +21,5 @@ pub use params::pick;
 pub use query::parse_query;
 pub use route::params as path_params;
 pub use server::{Server, serve};
+pub use temp_files::remove_temp_files;
 pub use tls::Tls;
