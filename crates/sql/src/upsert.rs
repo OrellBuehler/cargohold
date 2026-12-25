@@ -90,7 +90,7 @@ fn any_locale(column: &str, locales: &[&str]) -> Sql {
 
 fn delete_children(table: &str, parent_column: &str, parent: &Value) -> Sql {
     let mut sql = Sql::from("delete from ");
-    sql.name(table).push(" where ");
+    sql.table(table).push(" where ");
     equals(&mut sql, parent_column, parent);
     sql
 }
@@ -123,7 +123,7 @@ impl Store {
     pub(crate) fn select_by_id(entity: &Entity, plan: &Plan<'_>, id: &Value) -> Sql {
         let mut sql = Sql::from("select ");
         sql.append(plan.expression()).push(" from ");
-        sql.name(&entity.rows.table).push(" doc where doc.");
+        sql.table(&entity.rows.table).push(" doc where doc.");
         equals(&mut sql, "id", id);
         sql
     }
@@ -535,7 +535,7 @@ impl Store {
         for relation in pushed {
             let column = column(&relation.to)?;
             let mut sql = Sql::from("insert into ");
-            sql.name(&target.table)
+            sql.table(&target.table)
                 .push(" (\"parent_id\", \"path\", \"order\", ")
                 .name(&column.name);
             if target.has_locale {
@@ -545,23 +545,23 @@ impl Store {
             sql.push("::").push(&self.id_type(&target.table, "parent")?);
             sql.push(", ").bind(Some(relation.spot.path.clone()));
             sql.push(", (select coalesce(max(\"order\"), 0) + 1 from ");
-            sql.name(&target.table).push(" where ");
+            sql.table(&target.table).push(" where ");
             equals(&mut sql, "parent_id", id);
             sql.push("), ").bind(value_text(&relation.id));
-            sql.push("::").push(&column.kind.type_name());
+            sql.cast(&column.kind);
             if target.has_locale {
                 sql.push(", ").bind(relation.spot.locale.clone());
-                sql.push("::").push(&ColumnKind::Locale.type_name());
+                sql.cast(&ColumnKind::Locale);
             }
             sql.push(" where not exists (select 1 from ");
-            sql.name(&target.table).push(" where ");
+            sql.table(&target.table).push(" where ");
             matches(&mut sql, &relation, column);
             sql.push(")");
             batch.add(sql);
         }
         for relation in removed {
             let mut sql = Sql::from("delete from ");
-            sql.name(&target.table).push(" where ");
+            sql.table(&target.table).push(" where ");
             matches(&mut sql, &relation, column(&relation.to)?);
             batch.add(sql);
         }
@@ -591,7 +591,7 @@ impl Store {
             let locale = if has_locale { "\"_locale\"" } else { "null" };
             let mut sql = Sql::from("select json_build_array(");
             sql.push(locale);
-            sql.push(", max(\"_order\"), count(*)) from ").name(table);
+            sql.push(", max(\"_order\"), count(*)) from ").table(table);
             sql.push(" where ");
             equals(&mut sql, "_parent_id", id);
             if has_locale {
@@ -737,7 +737,7 @@ impl Store {
             })
             .collect();
         let mut head = Sql::from("insert into ");
-        head.name(&table.name).push(alias);
+        head.table(&table.name).push(alias);
         if columns.is_empty() {
             head.push(" default values");
             return vec![head];
@@ -782,11 +782,11 @@ impl Store {
     pub(crate) fn update(table: &Table, row: Option<&Row<'_>>) -> Sql {
         let Some(row) = row.filter(|row| !row.is_empty()) else {
             let mut sql = Sql::from(" from ");
-            sql.name(&table.name).push(" as doc");
+            sql.table(&table.name).push(" as doc");
             return sql;
         };
         let mut sql = Sql::from("update ");
-        sql.name(&table.name).push(" as doc set ");
+        sql.table(&table.name).push(" as doc set ");
         let values = row.iter().filter_map(|(key, cell)| {
             let column = table.columns.get(*key)?;
             let mut value = Sql::default();
@@ -795,10 +795,7 @@ impl Store {
                 Cell::Value(new) => bind_column(&mut value, column, new),
                 Cell::Add(amount) => {
                     value.column("doc", &column.name).push(" + ");
-                    value
-                        .bind(value_text(&json!(amount)))
-                        .push("::")
-                        .push(&column.kind.type_name());
+                    value.bind(value_text(&json!(amount))).cast(&column.kind);
                 }
             }
             Some(value)

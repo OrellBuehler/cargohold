@@ -17,9 +17,9 @@ use tokio_postgres::{
     error::SqlState,
     types::{Format, FromSql, IsNull, ToSql, Type, private::BytesMut, to_sql_checked},
 };
-use tracing::{trace, warn};
+use tracing::{info, trace, warn};
 
-use crate::{tls::Tls, url::parse};
+use crate::{schema::quote, tls::Tls, url::parse};
 
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -28,12 +28,14 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(crate) struct Pool {
     config: Config,
     tls: Tls,
+    schema: Option<Arc<str>>,
     idle: Arc<Mutex<Vec<Client>>>,
     permits: Arc<Semaphore>,
 }
 
 pub(crate) struct Connection {
     client: Option<Client>,
+    schema: Option<Arc<str>>,
     idle: Arc<Mutex<Vec<Client>>>,
     permit: OwnedSemaphorePermit,
     is_open: AtomicBool,
@@ -84,16 +86,51 @@ impl<'a> FromSql<'a> for Json {
 }
 
 impl Pool {
-    pub async fn connect(url: &str, max_connections: usize) -> Result<Self> {
+    pub fn new(url: &str, max_connections: usize, schema: Option<&str>) -> Result<Self> {
         let (config, tls) = parse(url)?;
-        let pool = Self {
+        Ok(Self {
             config,
             tls,
+            schema: schema.map(Into::into),
             idle: Arc::default(),
             permits: Arc::new(Semaphore::new(max_connections)),
+        })
+    }
+
+    async fn open(&self, config: &Config) -> Result<Client, tokio_postgres::Error> {
+        let (client, connection) = config.connect(self.tls.clone()).await?;
+        tokio::spawn(async move {
+            if let Err(error) = connection.await {
+                warn!("Lost a connection to Postgres: {}", reason(&error));
+            }
+        });
+        Ok(client)
+    }
+
+    pub async fn create_missing_database(&self) -> Result<()> {
+        let Err(error) = self.open(&self.config).await else {
+            return Ok(());
         };
-        pool.get().await?;
-        Ok(pool)
+        if error.code() != Some(&SqlState::INVALID_CATALOG_NAME) {
+            return Err(cannot_connect(&error));
+        }
+        let name = self.config.get_dbname().or(self.config.get_user());
+        let name = name.unwrap_or_default();
+        info!("The database {name} does not exist, creating it");
+        let client = self.open(self.config.clone().dbname("postgres")).await;
+        let client = client.map_err(|error| cannot_connect(&error))?;
+        let created = client
+            .batch_execute(&format!("create database {}", quote(name)))
+            .await;
+        match created {
+            Err(error) if error.code() != Some(&SqlState::DUPLICATE_DATABASE) => {
+                Err(Error::internal(format!(
+                    "Cannot create the database {name}: {}",
+                    reason(&error)
+                )))
+            }
+            _ => Ok(()),
+        }
     }
 
     pub async fn get(&self) -> Result<Connection> {
@@ -102,21 +139,13 @@ impl Pool {
         let client = match idle {
             Some(client) => client,
             None => {
-                let connected = self.config.connect(self.tls.clone()).await;
-                let (client, connection) = connected.map_err(|error| {
-                    let reason = reason(&error);
-                    Error::internal(format!("Cannot connect to Postgres: {reason}"))
-                })?;
-                tokio::spawn(async move {
-                    if let Err(error) = connection.await {
-                        warn!("Lost a connection to Postgres: {}", reason(&error));
-                    }
-                });
-                client
+                let client = self.open(&self.config).await;
+                client.map_err(|error| cannot_connect(&error))?
             }
         };
         Ok(Connection {
             client: Some(client),
+            schema: self.schema.clone(),
             idle: self.idle.clone(),
             permit,
             is_open: AtomicBool::new(false),
@@ -137,7 +166,10 @@ impl Connection {
         needs_transaction: bool,
     ) -> Result<Vec<Rows>, Failure> {
         let begin = Sql::from("begin");
-        let mut rendered: Vec<_> = statements.iter().map(Sql::render).collect();
+        let mut rendered: Vec<_> = statements
+            .iter()
+            .map(|sql| sql.render(self.schema.as_deref()))
+            .collect();
         let mut has_sent = false;
         let mut added = 0;
         let mut pending: Vec<Running<'_>> = Vec::new();
@@ -153,7 +185,7 @@ impl Connection {
                     .is_open
                     .swap(needs_transaction || starts, Ordering::AcqRel);
                 if needs_transaction && !was_open {
-                    rendered.insert(0, begin.render());
+                    rendered.insert(0, begin.render(None));
                     added = 1;
                 } else if was_open {
                     self.is_open.store(true, Ordering::Release);
@@ -219,19 +251,29 @@ fn reason(error: &tokio_postgres::Error) -> String {
     }
 }
 
+fn cannot_connect(error: &tokio_postgres::Error) -> Error {
+    Error::internal(format!("Cannot connect to Postgres: {}", reason(error)))
+}
+
 fn failure(error: tokio_postgres::Error) -> Failure {
-    let database_error = error.as_db_error();
-    let unique = database_error
+    let unique = error
+        .as_db_error()
         .filter(|error| *error.code() == SqlState::UNIQUE_VIOLATION)
         .map(|error| Unique {
             constraint: error.constraint().map(Into::into),
             detail: error.detail().map(Into::into),
         });
-    let error = match database_error {
+    Failure {
+        unique,
+        error: self::database_error(error),
+    }
+}
+
+pub(crate) fn database_error(error: tokio_postgres::Error) -> Error {
+    match error.as_db_error() {
         Some(error) => Error::internal(error.message()),
         None => Error::internal(reason(&error)),
-    };
-    Failure { unique, error }
+    }
 }
 
 impl Deref for Connection {

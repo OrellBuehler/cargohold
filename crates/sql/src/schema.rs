@@ -32,6 +32,7 @@ pub struct Options {
     pub relations_suffix: String,
     pub versions_suffix: String,
     pub blocks_as_json: bool,
+    pub schema_name: Option<String>,
 }
 
 impl Options {
@@ -43,6 +44,7 @@ impl Options {
             relations_suffix: "_rels".into(),
             versions_suffix: "_v".into(),
             blocks_as_json: false,
+            schema_name: None,
         }
     }
 }

@@ -38,7 +38,7 @@ impl Join {
 
     fn source(&self) -> Sql {
         let mut sql = Sql::default();
-        sql.name(&self.table).push(" ").push(&self.alias);
+        sql.table(&self.table).push(" ").push(&self.alias);
         sql
     }
 }
@@ -122,7 +122,7 @@ impl Filter {
 
     pub fn source(&self) -> Sql {
         let mut sql = Sql::from(" from ");
-        sql.name(&self.table).push(" as ").push(&self.alias);
+        sql.table(&self.table).push(" as ").push(&self.alias);
         for join in &self.joins {
             sql.push(" left join ").append(join.source());
             sql.push(" on ").append(join.condition());
@@ -212,7 +212,7 @@ impl Filter {
         }
         sql.append(self.source()).append(self.group());
         sql.append(self.ordered(self.order())).append(limits.sql());
-        sql.push(") page join ").name(&self.table);
+        sql.push(") page join ").table(&self.table);
         sql.push(" as ").push(&self.alias).push(" on ");
         sql.push(&self.alias).push(".\"id\" = page.\"id\"");
         let names = (0..).map(|index| Sql::from(format!("page.s{index}").as_str()));
@@ -1058,7 +1058,7 @@ impl<'a> Builder<'a> {
             let related = At::new(entity, &alias, at.locale.as_deref());
             let condition = nested.filter(&related, filter)?;
             let mut sql = Sql::from("exists (select 1 from ");
-            sql.name(&entity.rows.table).push(" ").push(&alias);
+            sql.table(&entity.rows.table).push(" ").push(&alias);
             for join in &nested.joins {
                 sql.push(" left join ").append(join.source());
                 sql.push(" on ").append(join.condition());

@@ -19,7 +19,6 @@ Runs app code at the right moments, and lets app code call every operation.
   - Rich text: "should avoid infinite loops" of `dataloader`.
   - Versions and globals: the names of the four version operations in `beforeOperation`.
   - App definition: the four "hook parameter data" tests, which compare the finished config.
-- A transaction whose local call is cancelled half way stays open until the connection is dropped.
 
 Different from Payload, on purpose:
 

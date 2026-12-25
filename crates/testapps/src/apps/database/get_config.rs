@@ -1,6 +1,8 @@
+use std::hash::{BuildHasher, Hasher, RandomState};
+
 use cargohold::{
-    BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldHookOutput, OperationArgs,
-    Result, Value, js::Js, rich_text, text,
+    BeforeOperationArgs, Block, Error, Field, FieldHookArgs, FieldOperation, Id, OperationArgs,
+    Result, Value, db::IdType, js::Js, rich_text, text,
 };
 
 pub fn default_value_field() -> Field {
@@ -23,38 +25,36 @@ pub fn throw_after_change_after_change(args: FieldHookArgs) -> Result<Option<Val
     Ok(None)
 }
 
-// Not ported yet: database/getConfig.ts:549
-//
-// ({ args, operation, req }) => {
-//   if (operation === 'update') {
-//     const defaultIDType = req.payload.db.defaultIDType
-//
-//     if (defaultIDType === 'number' && typeof args.id === 'string') {
-//       throw new Error('ID was not sanitized to a number properly')
-//     }
-//   }
-//
-//   return args
-// }
-pub fn posts_before_operation(_: BeforeOperationArgs) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented("database/getConfig.ts:549"))
+pub fn posts_before_operation(args: BeforeOperationArgs) -> Result<()> {
+    let uses_numbers = args.req.cms.db.default_id_type() == IdType::Number;
+    match &args.args {
+        OperationArgs::UpdateById(update) if uses_numbers && matches!(update.id, Id::Text(_)) => {
+            Err(Error::internal("ID was not sanitized to a number properly"))
+        }
+        _ => Ok(()),
+    }
 }
 
-// Not ported yet: database/getConfig.ts:812
-//
-// ({ tableName }) => `${tableName}_customSelect`
 pub fn select_db_name(args: Option<String>) -> String {
-    args.unwrap_or_default()
+    format!("{}_customSelect", args.unwrap_or_default())
 }
 
-// Not ported yet: database/getConfig.ts:1044
-//
-// ({ operation, value }) => {
-//   if (operation === 'create') {
-//     return randomUUID()
-//   }
-//   return value
-// }
-pub fn id_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented("database/getConfig.ts:1044"))
+pub fn id_before_change(args: FieldHookArgs) -> Option<Value> {
+    if args.operation == Some(FieldOperation::Create) {
+        return Some(uuid().into());
+    }
+    args.value
+}
+
+fn uuid() -> String {
+    let random = || RandomState::new().build_hasher().finish();
+    let (high, low) = (random(), random());
+    format!(
+        "{:08x}-{:04x}-4{:03x}-8{:03x}-{:012x}",
+        high >> 32,
+        (high >> 16) & 0xffff,
+        high & 0xfff,
+        low >> 52,
+        low & 0xffff_ffff_ffff
+    )
 }

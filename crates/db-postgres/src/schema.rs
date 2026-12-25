@@ -4,6 +4,8 @@ use cargohold_contracts::{Result, Value};
 use cargohold_sql::{Column, ColumnDefault, ColumnKind, OnDelete, Schema, Table};
 use tokio_postgres::Client;
 
+use crate::pool::database_error;
+
 pub(crate) fn quote(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
@@ -24,6 +26,10 @@ fn default_expression(default: &ColumnDefault, kind: &ColumnKind) -> String {
         }
         ColumnDefault::Value(Value::String(text)) if !matches!(kind, ColumnKind::Json) => {
             literal(text)
+        }
+        ColumnDefault::Value(Value::Array(point)) if matches!(kind, ColumnKind::Geometry) => {
+            let point: Vec<_> = point.iter().map(ToString::to_string).collect();
+            return literal(&format!("SRID=4326;POINT({})", point.join(" ")));
         }
         ColumnDefault::Value(value) => literal(&value.to_string()),
     };
@@ -141,7 +147,7 @@ fn missing(schema: &Schema, known_tables: &[String], known_types: &[String]) -> 
 }
 
 async fn names(client: &Client, query: &str) -> Result<Vec<String>> {
-    let rows = client.query(query, &[]).await?;
+    let rows = client.query(query, &[]).await.map_err(database_error)?;
     let names = rows.iter().map(|row| row.try_get(0));
     Ok(names.collect::<Result<_, _>>()?)
 }
@@ -154,7 +160,8 @@ pub(crate) async fn create_missing(
     if drop_database {
         client
             .batch_execute("drop schema if exists public cascade; create schema public")
-            .await?;
+            .await
+            .map_err(database_error)?;
     }
     let tables = names(
         client,
@@ -166,7 +173,7 @@ pub(crate) async fn create_missing(
     );
     let sql = missing(schema, &tables.await?, &types.await?);
     if !sql.is_empty() {
-        client.batch_execute(&sql).await?;
+        client.batch_execute(&sql).await.map_err(database_error)?;
     }
     Ok(())
 }

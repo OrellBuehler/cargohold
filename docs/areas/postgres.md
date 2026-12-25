@@ -20,8 +20,11 @@ The work below is written. Migrations and changes to existing tables are an area
 - **Check with Payload:** `bun crates/storage-check/run.ts tests <suite>` runs Payload's own operations and tests above this storage. It finds differences before the other areas are ready.
 - **Filters of the app:** `.operator_handler(..)` changes or replaces a comparison, as `query.operatorHandlers` does in Payload. `postgres_unaccent()` is there, and `.extension("unaccent")` installs what it needs.
 - **Encrypted connections:** `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslnegotiation`, `uselibpqcompat` and `PGSSLMODE` work as in node-postgres, with Mozilla's certificate authorities by default. For `ssl: { rejectUnauthorized: false }` in the app's config, write `sslmode=no-verify` in the URL.
-- **Missing:** a custom schema name, read replicas, creating the database when it does not exist, and the message for a value that has to be unique in every language.
-- **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`. `crates/db-postgres/tests` covers the filter handlers of the app in Rust. The three on updates that compete with another transaction, and the one on a database that cannot be reached when a transaction starts, still need Rust tests.
+- **Schema name:** `.schema_name("cms")` keeps the tables in a schema of their own. Reads, writes and `drop_database` use it, creating and changing the tables there is still open in [Migrations](migrations.md).
+- **Read replicas:** `.read_replica(url)`, once for each. Reads outside a transaction go to the replicas in turn. For two seconds after a write they go to the primary (`.read_replicas_after_write_interval(..)`). When a replica cannot be reached, the primary answers.
+- **Missing database:** it is created when the app starts, unless `.create_database(false)` is set.
+- **Missing:** the message for a value that has to be unique in every language.
+- **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`. `crates/db-postgres/tests` covers the filter handlers, competing updates and failing transactions in Rust.
 
 ### What differs from Payload on purpose
 

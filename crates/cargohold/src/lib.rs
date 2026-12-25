@@ -10,6 +10,12 @@ pub use cargohold_js as js;
 pub use cargohold_local_api::{AuthResult, LocalApi};
 pub use cargohold_translations as languages;
 
+pub mod sql {
+    pub use cargohold_db_postgres::{
+        Comparison, IdColumn, Operand, OperatorHandler, Sql, postgres_unaccent,
+    };
+}
+
 #[derive(Clone, Debug)]
 pub enum Start {
     Production,
