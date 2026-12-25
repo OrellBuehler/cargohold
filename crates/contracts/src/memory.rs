@@ -230,6 +230,11 @@ fn versions_of(slug: &str) -> String {
     format!("_{slug}_v")
 }
 
+fn with_type(slug: &str, mut doc: Document) -> Document {
+    doc.insert("globalType".into(), slug.into());
+    doc
+}
+
 fn global(slug: &str) -> String {
     format!("global:{slug}")
 }
@@ -460,18 +465,20 @@ impl Database for MemoryDatabase {
     }
 
     async fn find_global(&self, _ctx: &DbContext, args: FindGlobal) -> Result<Option<Document>> {
-        self.select(&global(&args.slug), &args.filter, args.locale.as_deref())
-            .map(first)
+        let found = self.select(&global(&args.slug), &args.filter, args.locale.as_deref())?;
+        Ok(first(found).map(|doc| with_type(&args.slug, doc)))
     }
 
     async fn create_global(&self, _ctx: &DbContext, args: CreateGlobal) -> Result<Document> {
-        Ok(self.insert(global(&args.slug), None, args.data, true))
+        let created = self.insert(global(&args.slug), None, args.data, true);
+        Ok(with_type(&args.slug, created))
     }
 
     async fn update_global(&self, _ctx: &DbContext, args: UpdateGlobal) -> Result<Document> {
         let table = global(&args.slug);
         let changed = self.change(&table, &Where::default(), None, 1, &args.data, true)?;
-        Ok(first(changed).unwrap_or_else(|| self.insert(table, None, args.data, true)))
+        let updated = first(changed).unwrap_or_else(|| self.insert(table, None, args.data, true));
+        Ok(with_type(&args.slug, updated))
     }
 
     async fn create_global_version(

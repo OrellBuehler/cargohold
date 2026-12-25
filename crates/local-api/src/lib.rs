@@ -95,7 +95,7 @@ local_api! {
         restore_version(RestoreVersion) -> Document: collection "Restore Version Operation.";
     }
     globals {
-        find_global(FindGlobal) -> Document: global "";
+        find_global(FindGlobal) -> Option<Document>: global "";
         update_global(UpdateGlobal) -> Document: global "";
         validate_global(ValidateGlobal) -> ValidationResult: global "Validate Operation.";
         find_global_versions(FindGlobalVersions) -> Page: global "";
