@@ -144,7 +144,9 @@ fn conditions(filter: &Value, found: &mut Vec<String>) {
             }
             (path, Value::Object(operators)) => {
                 for (operator, value) in operators {
-                    let value = if value.is_object() {
+                    let value = if let ("sort", Some(key)) = (operator.as_str(), value.get(0)) {
+                        key.to_string()
+                    } else if value.is_object() {
                         format!("{:?}", simple(value))
                     } else {
                         value.to_string()

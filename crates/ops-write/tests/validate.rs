@@ -303,7 +303,8 @@ fn publishing_all_languages_checks_each_one() {
         let cms = localized(posts).await;
         let publish = document! { "title": "one", "_status": "published" };
         let args = Create::new("posts", publish).override_access(true);
-        let error = cms.create(args.clone()).await.unwrap_err();
+        let all = args.clone().publish_all_locales(true);
+        let error = cms.create(all).await.unwrap_err();
         assert_eq!(error.status, StatusCode::BAD_REQUEST);
         let errors = &error.data.as_ref().unwrap()["errors"];
         assert_eq!(errors.as_array().unwrap().len(), 1);
@@ -321,7 +322,8 @@ fn publishing_all_languages_checks_each_one() {
             .await
             .unwrap();
 
-        let publish = || update("en", document! { "_status": "published" });
+        let publish =
+            || update("en", document! { "_status": "published" }).publish_all_locales(true);
         let failed = async || {
             let error = cms.update_by_id(publish()).await.unwrap_err();
             let errors = error.data.as_ref().unwrap()["errors"].clone();

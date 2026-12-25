@@ -181,7 +181,12 @@ version = "0.0.0"
 dependencies = [
  "cargohold-auth",
  "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-ops-write",
  "cargohold-translations",
+ "getrandom 0.4.4",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
