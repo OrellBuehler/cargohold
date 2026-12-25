@@ -12,8 +12,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 cargohold-app.workspace = true
 cargohold-auth.workspace = true
+cargohold-cli.workspace = true
 cargohold-contracts.workspace = true
 cargohold-db-postgres.workspace = true
 cargohold-files.workspace = true
@@ -30,11 +32,14 @@ cargohold-richtext.workspace = true
 cargohold-services.workspace = true
 cargohold-translations.workspace = true
 cargohold-versions.workspace = true
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
 http.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
+tokio = { workspace = true, features = ["io-util", "macros"] }
 tokio-postgres.workspace = true

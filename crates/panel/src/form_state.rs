@@ -890,9 +890,6 @@ impl<'a> Walk<'a> {
         }
         state.last_rendered_path = Some(paths.path.clone());
 
-        let mut render = |component: &Component, key: String| {
-            element(component, key).map_or_else(Node::default, Node::from)
-        };
         let watch = |node: Node| {
             let watch = ui("WatchCondition").prop("path", paths.path.as_str());
             Node::from(watch.prop("children", node))
@@ -905,11 +902,21 @@ impl<'a> Walk<'a> {
         if let FieldKind::RichText(kind) = &field.kind
             && let Some(editor) = &kind.editor
         {
-            add(
-                "Field",
-                watch(render(&editor.components().field, key("Field"))),
-            );
+            let field = element(&editor.components().field, key("Field"));
+            let field = field.map(|field| {
+                [
+                    "clientFeatures",
+                    "featureClientSchemaMap",
+                    "initialLexicalFormState",
+                ]
+                .into_iter()
+                .fold(field, |field, name| field.prop(name, json!({})))
+            });
+            add("Field", watch(field.map_or_else(Node::default, Node::from)));
         }
+        let mut render = |component: &Component, key: String| {
+            element(component, key).map_or_else(Node::default, Node::from)
+        };
         if matches!(field.kind, FieldKind::Ui(_)) {
             for (name, component) in &own.other {
                 add(name, render(component, key(name)));

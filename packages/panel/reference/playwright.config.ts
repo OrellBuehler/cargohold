@@ -4,13 +4,15 @@ import path from 'node:path'
 
 import base from '../playwright.config.ts'
 
+const replaced: Record<string, string> = {
+  './databaseAdapter.js': 'export const databaseAdapter = undefined',
+  seroval: 'export const fromJSON = (data) => ({ data })',
+}
+
 registerHooks({
   resolve: (specifier, context, nextResolve) =>
-    specifier === 'seroval'
-      ? {
-          shortCircuit: true,
-          url: 'data:text/javascript,export const fromJSON = (data) => ({ data })',
-        }
+    replaced[specifier]
+      ? { shortCircuit: true, url: `data:text/javascript,${replaced[specifier]}` }
       : nextResolve(specifier, context),
 })
 

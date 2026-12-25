@@ -13,14 +13,22 @@ Turns an app written in Rust into the same finished config that Payload would bu
 ## State
 
 - **There:** `start(config)` in `crates/cargohold` puts all crates together. `sanitize(config)` in `crates/app` builds the finished config: plugins in order, checks with Payload's error messages, defaults, base fields, Payload's own collections (locks, preferences, migrations, jobs, query presets, LLM instructions, upload sessions), joins, folders and tags, orderable lists, dashboard widgets and login rules. All languages of Payload exist, English is the default.
-- **Checked:** `bun compat/run.ts config` saves what each of Payload's 141 test apps defines, runs it through Cargohold and compares the finished configs. All are equal, apart from the exclusions listed with a reason in `compat/src/config.ts`. `config --ported` compares what the ported apps define. The wrong configs in `crates/app/tests/wrong-configs.json` get Payload's error messages, and the same command checks them against real Payload.
-- **Missing:** the command line and the generated types.
+- **Types:** `generate_types(config, id_type)` writes `payload-types.ts`. `input_schema` describes what a collection or global accepts, `check_input` checks data against it with Payload's messages.
+- **Checked:** `bun compat/run.ts config` saves what each of Payload's 141 test apps defines, runs it through Cargohold and compares the finished configs, `payload-types.ts` and the input schemas. All are equal, apart from the exclusions listed with a reason in `compat/src/config.ts`: 22 apps change their types with functions or adapters that saved data cannot hold. `config --ported` compares what the ported apps define. The answers in `crates/app/tests/wrong-configs.json`, `crates/app/tests/input.json` and `crates/fields/tests/schemas.json` are Payload's, and the same command checks that they still are.
+- **Rust types:** `generate:rust-types` writes structs for all collections, globals and blocks to `src/generated_types.rs`. `cargohold::from_document` and `to_document` turn documents into them and back. `crates/cargohold/tests/typed` shows what they look like.
+- **Command line:** `cargohold::run(config::config)` is the `main` of an app. It serves the app (`start`), and has Payload's commands with the same options, help texts, output and errors. `generate:graphQLSchema` replaces `payload-graphql generate:schema`. Commands of the app itself are added with `Config::command`. `bun crates/cli/update.ts` copies the definitions of Payload's commands and records what they print.
+- **Tool:** `cargohold new <folder>` creates an app from `crates/cli/template`, with the same dependency checks as this repository. `cargohold dev` builds and starts it, and again when a file changes. `cargohold build` makes the program for a server. All other commands are run by the app. `.github/scripts/template.sh` takes a new app through all of this in CI.
 
 Choices:
 
 - A function of an app cannot come out of a saved config, so functions are compared by place, not by what they do.
 - Payload refuses an own field named `salt` or `hash` only if `auth` is an object. Here it is always refused in a collection with a login.
 - Time zones: names that Node 24 knows are accepted (`crates/app/src/timezones.txt`), written in any case, and offsets.
+- Fields of the type rich text get their TypeScript types from `RichTextEditor::json_schema`. The comparison plays back what Payload's editors answered.
+- `payload-types.ts` ignores what no config of Payload's tests uses: `extends`, `tsEnumNames` and references to web addresses in an app's own schemas.
+- Generated Rust types leave out what the config does not describe, so a document with more fields loses them on the way through a struct. `None` means "not there", and `to_document` leaves it out. To set a field to null, use a `Document`.
+- `generate:importmap`, `generate:db-schema`, `run` and `build` of Payload's CLI have no counterpart in an app: there is no import map and no Drizzle schema, scripts are commands of the app, and the panel comes with Cargohold.
+- `cargohold new` takes files from this repository into the program (`Cargo.lock`, the toolchain and the dependency rules), so apps start with the versions tested here.
 - `created_by()` and `updated_by()` replace `getAuthorshipFields`. `folder_field` and `tag_field` replace `createFolderField` and `createTagField`.
 
 ## Work, in this order

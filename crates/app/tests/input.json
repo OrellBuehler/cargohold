@@ -1,0 +1,1890 @@
+{
+  "config": {
+    "collections": [
+      {
+        "slug": "media",
+        "upload": true,
+        "fields": [
+          {
+            "name": "alt",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "slug": "pages",
+        "fields": [
+          {
+            "name": "id",
+            "type": "text"
+          },
+          {
+            "name": "title",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "slug": "posts",
+        "versions": {
+          "drafts": true
+        },
+        "fields": [
+          {
+            "name": "title",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "count",
+            "type": "number",
+            "min": 1,
+            "max": 9
+          },
+          {
+            "name": "email",
+            "type": "email"
+          },
+          {
+            "name": "date",
+            "type": "date"
+          },
+          {
+            "name": "done",
+            "type": "checkbox"
+          },
+          {
+            "name": "code",
+            "type": "code"
+          },
+          {
+            "name": "data",
+            "type": "json"
+          },
+          {
+            "name": "point",
+            "type": "point"
+          },
+          {
+            "name": "tags",
+            "type": "text",
+            "hasMany": true
+          },
+          {
+            "name": "sizes",
+            "type": "number",
+            "hasMany": true
+          },
+          {
+            "name": "color",
+            "type": "select",
+            "options": [
+              "red",
+              "blue"
+            ]
+          },
+          {
+            "name": "colors",
+            "type": "select",
+            "hasMany": true,
+            "options": [
+              "red",
+              {
+                "label": "Blue",
+                "value": "blue"
+              }
+            ]
+          },
+          {
+            "name": "size",
+            "type": "radio",
+            "options": [
+              "s",
+              "m"
+            ]
+          },
+          {
+            "name": "page",
+            "type": "relationship",
+            "relationTo": "pages"
+          },
+          {
+            "name": "media",
+            "type": "upload",
+            "relationTo": "media"
+          },
+          {
+            "name": "related",
+            "type": "relationship",
+            "relationTo": [
+              "pages",
+              "posts"
+            ]
+          },
+          {
+            "name": "others",
+            "type": "relationship",
+            "relationTo": [
+              "pages",
+              "posts"
+            ],
+            "hasMany": true
+          },
+          {
+            "name": "links",
+            "type": "array",
+            "fields": [
+              {
+                "name": "url",
+                "type": "text",
+                "required": true
+              },
+              {
+                "name": "label",
+                "type": "text"
+              }
+            ],
+            "maxRows": 2
+          },
+          {
+            "name": "meta",
+            "type": "group",
+            "fields": [
+              {
+                "name": "description",
+                "type": "textarea",
+                "required": true
+              },
+              {
+                "name": "nested",
+                "type": "group",
+                "fields": [
+                  {
+                    "name": "deep",
+                    "type": "number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "label": "Open",
+            "fields": [
+              {
+                "name": "inside",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "fields": [
+              {
+                "name": "first",
+                "type": "text"
+              },
+              {
+                "name": "last",
+                "type": "text",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": "tabs",
+            "tabs": [
+              {
+                "name": "seo",
+                "fields": [
+                  {
+                    "name": "keywords",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "label": "More",
+                "fields": [
+                  {
+                    "name": "more",
+                    "type": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "collapsible",
+            "label": "Folded",
+            "fields": [
+              {
+                "name": "folded",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "ui",
+            "name": "button",
+            "admin": {}
+          },
+          {
+            "name": "content",
+            "type": "blocks",
+            "blocks": [
+              {
+                "slug": "quote",
+                "fields": [
+                  {
+                    "name": "quote",
+                    "type": "text",
+                    "required": true
+                  },
+                  {
+                    "name": "author",
+                    "type": "relationship",
+                    "relationTo": "pages"
+                  }
+                ]
+              },
+              {
+                "slug": "columns",
+                "fields": [
+                  {
+                    "name": "items",
+                    "type": "array",
+                    "fields": [
+                      {
+                        "name": "size",
+                        "type": "select",
+                        "required": true,
+                        "options": [
+                          "half",
+                          "full"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "secret",
+            "type": "text",
+            "virtual": true
+          },
+          {
+            "name": "note",
+            "type": "text",
+            "localized": false
+          }
+        ]
+      }
+    ]
+  },
+  "data": [
+    {
+      "data": {
+        "title": "a",
+        "last": "b"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "count": 3
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "count": 0
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "count": "3"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.count"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "count": null
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "email": "no"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "email": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.email"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "date": "2026-01-01"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "date": 5
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.date"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "done": "yes"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected boolean, received string",
+          "path": "data.done"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "done": null
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "code": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.code"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "data": {
+          "a": [
+            1
+          ]
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "data": "text"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "data": 5
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "point": [
+          1,
+          2
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received array",
+          "path": "data.point"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "point": [
+          1
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received array",
+          "path": "data.point"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "point": {
+          "longitude": 1,
+          "latitude": 2
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "point": "1,2"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received string",
+          "path": "data.point"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "tags": [
+          "a"
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "tags": "a"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected array, received string",
+          "path": "data.tags"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "tags": [
+          1
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.tags[0]"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "sizes": [
+          1
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "sizes": [
+          "a"
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.sizes[0]"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "color": "red"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "color": "green"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid option: expected one of \"red\"|\"blue\"",
+          "path": "data.color"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "color": null
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid option: expected one of \"red\"|\"blue\"",
+          "path": "data.color"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "colors": [
+          "red",
+          "blue"
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "colors": [
+          "red",
+          "green"
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid option: expected one of \"red\"|\"blue\"",
+          "path": "data.colors[1]"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "colors": "red"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected array, received string",
+          "path": "data.colors"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "size": "s"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "size": "xl"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid option: expected one of \"s\"|\"m\"",
+          "path": "data.size"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "page": "a"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "page": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.page"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "page": {
+          "id": "a"
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received object",
+          "path": "data.page"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "page": {
+          "id": "a",
+          "title": "b"
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received object",
+          "path": "data.page"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "media": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "media": "a"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.media"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "related": {
+          "relationTo": "pages",
+          "value": "a"
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "related": {
+          "relationTo": "posts",
+          "value": "a"
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected null, received object",
+          "path": "data.related"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "related": {
+          "relationTo": "no",
+          "value": 1
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected null, received object",
+          "path": "data.related"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "related": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received number",
+          "path": "data.related"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "others": [
+          {
+            "relationTo": "posts",
+            "value": 1
+          },
+          {
+            "relationTo": "posts",
+            "value": "a"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.others[1].value"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": [
+          {
+            "url": "a"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": [
+          {
+            "label": "a"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received undefined",
+          "path": "data.links[0].url"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": [
+          {
+            "url": "a",
+            "id": "x"
+          },
+          {
+            "url": 2
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.links[1].url"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": [
+          {
+            "url": "a",
+            "other": 1
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Unrecognized key: \"other\"",
+          "path": "data.links[0]"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": {}
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected array, received object",
+          "path": "data.links"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": null
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": [
+          1
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received number",
+          "path": "data.links[0]"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "links": [
+          {
+            "url": "a"
+          },
+          {
+            "url": "a"
+          },
+          {
+            "url": "a"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "meta": {}
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received undefined",
+          "path": "data.meta.description"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "meta": {
+          "description": "a"
+        }
+      },
+      "partial": false,
+      "errors": null
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "meta": {
+          "description": 1,
+          "nested": {
+            "deep": "a"
+          }
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.meta.description"
+        },
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.meta.nested.deep"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "meta": null
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received null",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "inside": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.inside"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "first": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.first"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.last"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "seo": {
+          "keywords": 1
+        }
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.seo.keywords"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "more": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.more"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "folded": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.folded"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "button": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Unrecognized key: \"button\"",
+          "path": "data"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "quote",
+            "quote": "a"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "quote"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received undefined",
+          "path": "data.content[0].quote"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "no"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected \"columns\"",
+          "path": "data.content[0].blockType"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "quote": "a"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected \"quote\"",
+          "path": "data.content[0].blockType"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "quote",
+            "quote": "a",
+            "author": 1
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.content[0].author"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "columns",
+            "items": [
+              {
+                "size": "third"
+              }
+            ]
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid option: expected one of \"half\"|\"full\"",
+          "path": "data.content[0].items[0].size"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "columns",
+            "items": [
+              {
+                "size": "half"
+              }
+            ],
+            "blockName": "x"
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": [
+          {
+            "blockType": "quote",
+            "quote": 1
+          },
+          {
+            "blockType": "columns",
+            "items": 5
+          }
+        ]
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.content[0].quote"
+        },
+        {
+          "message": "Invalid input: expected array, received number",
+          "path": "data.content[1].items"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "content": null
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "secret": "a"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Unrecognized key: \"secret\"",
+          "path": "data"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "unknown": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Unrecognized key: \"unknown\"",
+          "path": "data"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "unknown": 1,
+        "another": 2
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Unrecognized keys: \"unknown\", \"another\"",
+          "path": "data"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "_status": "draft"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "_status": "no"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid option: expected one of \"draft\"|\"published\"",
+          "path": "data._status"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "id": 5
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "id": "a"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.id"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "createdAt": "2026-01-01"
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Unrecognized key: \"createdAt\"",
+          "path": "data"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": "a",
+        "last": "b",
+        "a": 1,
+        "count": "a",
+        "email": 1,
+        "done": 1,
+        "code": 1,
+        "tags": 1,
+        "sizes": 1,
+        "color": 1,
+        "colors": 1,
+        "size": 1,
+        "page": 1,
+        "media": "a",
+        "links": 1
+      },
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected number, received string",
+          "path": "data.count"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.email"
+        },
+        {
+          "message": "Invalid input: expected boolean, received number",
+          "path": "data.done"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.code"
+        },
+        {
+          "message": "Invalid input: expected array, received number",
+          "path": "data.tags"
+        },
+        {
+          "message": "Invalid input: expected array, received number",
+          "path": "data.sizes"
+        },
+        {
+          "message": "Invalid option: expected one of \"red\"|\"blue\"",
+          "path": "data.color"
+        },
+        {
+          "message": "Invalid input: expected array, received number",
+          "path": "data.colors"
+        },
+        {
+          "message": "Invalid option: expected one of \"s\"|\"m\"",
+          "path": "data.size"
+        },
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.page"
+        }
+      ]
+    },
+    {
+      "data": {},
+      "partial": false,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received undefined",
+          "path": "data.title"
+        },
+        {
+          "message": "Invalid input: expected object, received undefined",
+          "path": "data.meta"
+        },
+        {
+          "message": "Invalid input: expected string, received undefined",
+          "path": "data.last"
+        }
+      ]
+    },
+    {
+      "data": {},
+      "partial": true,
+      "errors": null
+    },
+    {
+      "data": {
+        "links": [
+          {}
+        ]
+      },
+      "partial": true,
+      "errors": null
+    },
+    {
+      "data": {
+        "meta": {}
+      },
+      "partial": true,
+      "errors": null
+    },
+    {
+      "data": {
+        "content": [
+          {}
+        ]
+      },
+      "partial": true,
+      "errors": [
+        {
+          "message": "Invalid input: more than one option matched",
+          "path": "data.content[0]"
+        }
+      ]
+    },
+    {
+      "data": {
+        "content": [
+          {
+            "blockType": "quote"
+          }
+        ]
+      },
+      "partial": true,
+      "errors": null
+    },
+    {
+      "data": {
+        "title": null
+      },
+      "partial": true,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received null",
+          "path": "data.title"
+        }
+      ]
+    },
+    {
+      "data": {
+        "title": 1
+      },
+      "partial": true,
+      "errors": [
+        {
+          "message": "Invalid input: expected string, received number",
+          "path": "data.title"
+        }
+      ]
+    },
+    {
+      "data": {
+        "related": {
+          "value": 1
+        }
+      },
+      "partial": true,
+      "errors": null
+    }
+  ]
+}
