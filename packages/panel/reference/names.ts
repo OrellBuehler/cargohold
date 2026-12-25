@@ -35,10 +35,13 @@ for (const folder of readdirSync(packagesDir)) {
 
 const appNames = new Map<string, string>()
 
+const appSources: Record<string, string> = {}
+
 export const setAppNames = (importMap: Record<string, any>) => {
   for (const [name, component] of Object.entries(importMap)) {
     if (component?.$$id && !packageNames.has(component.$$id)) {
       appNames.set(component.$$id, name)
+      appSources[name] = component.$$id
     }
   }
 }
@@ -54,7 +57,7 @@ export const nameOf = (id: string): string => {
 const included = ['richtext-lexical', 'ui'].map((folder) => `${path.join(packagesDir, folder)}/`)
 
 export const appComponents = () => {
-  const components: Record<string, string> = {}
+  const components = { ...appSources }
   for (const file of (globalThis as any).clientFiles as Set<string>) {
     if (!included.some((folder) => file.startsWith(folder))) {
       for (const name of exportsOf(file).keys()) {

@@ -326,3 +326,25 @@ fn the_sidebar_opens_the_tree_at_the_selected_document() {
         assert_eq!(titles, ["Shoes", "Boots", "Rubber boots"]);
     });
 }
+
+#[test]
+fn drawers_and_tables_answer_partial_requests() {
+    run(vec![posts()], async |client| {
+        let client = client.login().await;
+        let args = json!({ "collectionSlug": "posts", "redirectAfterDelete": false });
+        let drawer = client.call("render-document", args).await.body.to_string();
+        assert!(
+            drawer.contains(r#""redirectAfterDelete":false"#),
+            "{drawer}"
+        );
+        assert!(!drawer.contains("redirectAfterDuplicate"));
+
+        let args = json!({
+            "collectionSlug": "posts",
+            "data": { "docs": [{ "id": 1, "title": "One" }] },
+        });
+        let table = client.call("table-state", args).await;
+        assert_eq!(table.status, StatusCode::OK, "{}", table.body);
+        assert_eq!(table.body["data"]["docs"][0]["title"], "One");
+    });
+}

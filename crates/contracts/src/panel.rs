@@ -499,8 +499,8 @@ model! {
         override_entity_visibility: bool,
         params_override: Option<Document>,
         redirect_after_create: Option<bool>,
-        redirect_after_delete: bool,
-        redirect_after_duplicate: bool,
+        redirect_after_delete: Option<bool>,
+        redirect_after_duplicate: Option<bool>,
         redirect_after_restore: Option<bool>,
         search_params: Document,
         versions: Option<Document>,
@@ -551,8 +551,8 @@ model! {
         enable_row_selections: bool,
         override_entity_visibility: bool,
         query: ListQuery,
-        redirect_after_delete: bool,
-        redirect_after_duplicate: bool,
+        redirect_after_delete: Option<bool>,
+        redirect_after_duplicate: Option<bool>,
     }
 }
 
