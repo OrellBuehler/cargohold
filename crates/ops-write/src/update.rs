@@ -25,7 +25,7 @@ use crate::{
 };
 
 fn reject_options(req: &Req, collection: &Collection, args: &Update) -> Result<()> {
-    if args.publish_all_locales && args.unpublish_all_locales {
+    if args.publish_all_locales == Some(true) && args.unpublish_all_locales {
         return Err(Error::api(
             "publishAllLocales and unpublishAllLocales cannot both be true.",
             StatusCode::BAD_REQUEST,
