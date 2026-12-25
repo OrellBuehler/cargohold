@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { configIn } from './suites.ts'
+import { configIn, split } from './suites.ts'
 
 test('finds the config of a suite', () => {
   expect(configIn("test.suite('Sort', { config: './config.ts' }, () => {")).toBe('./config.ts')
@@ -22,4 +22,12 @@ test('knows a suite without a config', () => {
 test('refuses to guess', () => {
   expect(() => configIn("test.suite('Sort', getOptions(), () => {")).toThrow()
   expect(() => configIn("test.suite('Sort', { config: getPath() }, () => {")).toThrow()
+})
+
+test('keeps the suites together that share a storage service', async () => {
+  const files = ['sort/int.spec.ts', 'storage-s3/int.spec.ts', 'kv/int.spec.ts', 'plugin-cloud-storage/int.spec.ts']
+  const parts = await split(files, 2)
+  expect(parts.flat().sort()).toEqual([...files].sort())
+  const storage = parts.find((part) => part.includes('storage-s3/int.spec.ts'))
+  expect(storage).toContain('plugin-cloud-storage/int.spec.ts')
 })

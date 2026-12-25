@@ -1,0 +1,339 @@
+# Payload skips these on sqlite: they are written for another database, or marked todo or skip.
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - same where queries > should cache identical where queries across operations, with passing data (1 DB call total)
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - same where queries > should cache identical where queries across operations, without passing data (2 DB calls total)
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > ensure no db calls when fetchData is false
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should handle unique where queries per operation (1 DB call per operation)
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should handle unique where queries per operation (1 DB call per operation), no data fetch when passing data
+access-control/postgres-logs.int.spec.ts > Access Control - postgres logs > Tests > where query cache - unique where queries > should return correct permissions with mixed results
+cli/int.spec.ts > CLI > jobs:run --all-queues --limit 1 --json
+cli/int.spec.ts > CLI > jobs:run --help
+cli/int.spec.ts > CLI > migrate --help
+cli/int.spec.ts > CLI > migrate --json
+cli/int.spec.ts > CLI > migrate:down --help
+cli/int.spec.ts > CLI > migrate:down --json
+cli/int.spec.ts > CLI > migrate:fresh --force-accept-warning --json
+cli/int.spec.ts > CLI > migrate:fresh --help
+cli/int.spec.ts > CLI > migrate:refresh --help
+cli/int.spec.ts > CLI > migrate:refresh --json
+cli/int.spec.ts > CLI > migrate:reset --help
+cli/int.spec.ts > CLI > migrate:reset --json
+collections-rest/int.spec.ts > collections-rest > Querying > Relationships > relationTo multi hasMany > nested by property value
+collections-rest/int.spec.ts > collections-rest > Querying > should allow querying by a field within a group
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should allow multiple documents missing an indexed field in the same tenant
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should create partial indexes for each locale in MongoDB
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should detect uncommitted unique conflicts with a present index key
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should detect uncommitted unique conflicts with an existence filter outside the index keys
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should detect uncommitted unique conflicts with an explicit null index key
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should enforce uniqueness in one locale without requiring the other locale
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should enforce uniqueness when a filtered document is updated to include the field
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should exclude the document being validated from raw candidates
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should filter nested field paths
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should ignore array rows without the filter path and exclude itself
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should ignore excluded documents when validating a filter-only field
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should include explicit null in the existence filter
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should preserve nested null values when selecting required paths
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should reject duplicate present values but allow the same value in another tenant
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should retain distinct locale values and exclude itself during shared key validation
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should treat a null filter-only field as present
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate a changed current locale alongside stored locales
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate existence filters when a later array row contains null
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate localized explicit null against the stored locale path
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate multiple compound indexes as the first operation in a transaction
+compound-index-require-exists/int.spec.ts > Compound index existence filters > should validate shared key updates against indexes in other locales
+config/int.spec.ts > Config > bin config > should execute a custom script
+database/batch-processing.int.spec.ts > Database batch processing > should leave commit and rollback to the caller transaction
+database/batch-processing.int.spec.ts > Database batch processing > should stop a later batch failure without resolving the caller transaction
+database/conditional-update.int.spec.ts > Conditional database updates > should allow an atomic update while another transaction inserts a referencing document
+database/conditional-update.int.spec.ts > Conditional database updates > should claim another matching document after a competing PostgreSQL update commits
+database/conditional-update.int.spec.ts > Conditional database updates > should claim the original document after a competing PostgreSQL update rolls back
+database/copy.int.spec.ts > Database copy > should leave rollback to the caller transaction
+database/d1-bound-parameters-limit.int.spec.ts > database - d1 bound parameters limit > should bulk update and delete documents while checking their locks
+database/d1-bound-parameters-limit.int.spec.ts > database - d1 bound parameters limit > should find and delete documents matched through a joined table
+database/d1-bound-parameters-limit.int.spec.ts > database - d1 bound parameters limit > should query `in` and `not_in` lists longer than the limit
+database/int.spec.ts > database > Data strictness > should not return related documents used for sorting even with allowAdditionalKeys true
+database/int.spec.ts > database > array $push > should stay within D1 query limits when clearing 49 locales alongside a localized array append
+database/int.spec.ts > database > connection pool > should not leave a client checked out after connecting
+database/int.spec.ts > database > drizzle: schema hooks > should add tables with hooks
+database/int.spec.ts > database > ensure mongodb collation works with draft pagination without sort
+database/int.spec.ts > database > ensure mongodb query sanitization does not duplicate IDs
+database/int.spec.ts > database > ensure mongodb respects collation when using collection in the config
+database/int.spec.ts > database > id type > uuidv7 > defaultIDType should be text for uuidv7
+database/int.spec.ts > database > id type > uuidv7 > should findByID with uuidv7
+database/int.spec.ts > database > id type > uuidv7 > should generate chronologically ordered IDs
+database/int.spec.ts > database > id type > uuidv7 > should generate valid UUID with version 7
+database/int.spec.ts > database > id type > uuidv7 > should handle relationships with uuidv7 IDs
+database/int.spec.ts > database > id type > uuidv7 > should query with where clause on uuidv7 id
+database/int.spec.ts > database > id type > uuidv7 > should work with versions and uuidv7 adapter
+database/int.spec.ts > database > locale table indexes (Postgres) > should lead the _customs_v_locales unique index with _parent_id
+database/int.spec.ts > database > locale table indexes (Postgres) > should lead the customs_locales unique index with _parent_id
+database/int.spec.ts > database > migrations > should run migrate:down
+database/int.spec.ts > database > migrations > should run migrate:refresh
+database/int.spec.ts > database > schema > partial localized updates > should clear large locale maps within D1 query limits
+database/int.spec.ts > database > should generate createdAt when a raw operator sets it to undefined
+database/int.spec.ts > database > should keep a createdAt written by a raw operator on upsert
+database/int.spec.ts > database > should keep raw update operators when upsert matches a document
+database/int.spec.ts > database > should run migrate:reset
+database/int.spec.ts > database > timestamps > ensure timestamps are not created in db adapter update or create when timestamps are disabled even with allowAdditionalKeys true
+database/int.spec.ts > database > timestamps > ensure timestamps are not created in update or create when timestamps are disabled even with allowAdditionalKeys true
+database/int.spec.ts > database > transactions > local api > should throw error when beginTransaction fails to connect (drizzle)
+database/int.spec.ts > database > transactions > local api > should throw error when beginTransaction fails to connect (mongo)
+database/int.spec.ts > database > transactions > pagination > should run paginated find operations inside a transaction session
+database/long-identifiers/int.spec.ts > Long identifiers > should not change anything when the same schema is pushed again
+database/long-identifiers/int.spec.ts > Long identifiers > should store every generated index and foreign key name in full
+database/migrations-cli.int.spec.ts > migrations CLI > should create migration from @payloadcms/db-* adapter predefinedMigrations folder
+database/pg-replica/int.spec.ts > postgres read replicas > adapter wiring > should have primaryDrizzle set when replicas are configured
+database/pg-replica/int.spec.ts > postgres read replicas > adapter wiring > should set lastWriteTimestamp after a create
+database/pg-replica/int.spec.ts > postgres read replicas > adapter wiring > should set lastWriteTimestamp after a delete
+database/pg-replica/int.spec.ts > postgres read replicas > adapter wiring > should set lastWriteTimestamp after an update
+database/pg-replica/int.spec.ts > postgres read replicas > delete operations use primary for pre-delete read > should delete a document and return the deleted data without errors
+database/pg-replica/int.spec.ts > postgres read replicas > expired write window falls back to replica routing > should route to replica when lastWriteTimestamp is old
+database/pg-replica/int.spec.ts > postgres read replicas > global operations use primary for read-back > should create and update a global without errors
+database/pg-replica/int.spec.ts > postgres read replicas > global operations use primary for read-back > should create and update a versioned global without errors
+database/pg-replica/int.spec.ts > postgres read replicas > read-after-write consistency (default window) > should find a document immediately after creating it
+database/pg-replica/int.spec.ts > postgres read replicas > read-after-write consistency (default window) > should find updated data immediately after updating
+database/pg-replica/int.spec.ts > postgres read replicas > read-after-write consistency (default window) > should not find a document after deleting it
+database/pg-replica/int.spec.ts > postgres read replicas > read-after-write consistency (default window) > should return correct count immediately after creating documents
+database/pg-replica/int.spec.ts > postgres read replicas > readReplicasAfterWriteInterval = 0 disables the consistency window > should respect interval=0 by not routing reads to primary after the window
+database/pg-replica/int.spec.ts > postgres read replicas > version operations use primary for read-back > should create a document with a version without errors
+database/pg-replica/int.spec.ts > postgres read replicas > version operations use primary for read-back > should restore a version without errors
+database/pg-replica/int.spec.ts > postgres read replicas > version operations use primary for read-back > should update a draft and create a new version without errors
+database/postgres-logs.int.spec.ts > database - postgres logs > appends an array row in five SQL statements
+database/postgres-logs.int.spec.ts > database - postgres logs > ensure bulk delete uses a constant number of db queries regardless of how many documents match
+database/postgres-logs.int.spec.ts > database - postgres logs > ensure deleteMany is done in single db query - no where query
+database/postgres-logs.int.spec.ts > database - postgres logs > ensure deleteMany is done in single db query while respecting where query
+database/postgres-logs.int.spec.ts > database - postgres logs > ensure simple update of complex collection uses optimized upsertRow without returning()
+database/postgres-logs.int.spec.ts > database - postgres logs > ensure simple update uses optimized upsertRow with returning()
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > defaults operatorHandlers to an empty array when no query option is supplied
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > does not reject at initialization when a handler requires an extension that is installed in the database but absent from the adapter extensions option
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > rejects at initialization when a handler requires a Postgres extension that is not configured, naming the handler and the extension
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - config surface > rejects at initialization when two replacement handlers target the same operator, naming both handlers and the operator
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > does not wrap a native PgUUID id column in unaccent() when idType is uuid
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > does not wrap a native PgUUID id column in unaccent() when idType is uuidv7
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > keeps Postgres accent-sensitive by default, without any handler configured
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > passes a build handler a %-wrapped value for the contains operator
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > rejects at initialization when postgresUnaccent() is configured without the unaccent extension, naming the handler and the extension
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > routes not_equals through a custom operator handler, while still matching null values on top of it
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > supports a custom transformOperands handler calling a different SQL function
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > does not wrap a hasMany number field's contains query in unaccent()
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > leaves numeric and null comparisons unchanged
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > leaves relationship field queries unaffected
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > makes contains match accent-insensitively
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > makes like match accent-insensitively
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > makes not_like exclude the accented match while including the others
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches a genuine custom text-type id field accent-insensitively
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches a hasMany text field value accent-insensitively
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches localized text content for the requested locale
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches nested group text content
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches relational array sub-field text content
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > matches relational blocks sub-field text content
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > remains case-insensitive together with accent normalization
+database/postgres-operator-handlers.int.spec.ts > postgres operator handlers - postgresUnaccent() behavior > with postgresUnaccent() configured > transforms every word of a multi-word like query
+database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > defaults operatorHandlers to an empty array when no query option is supplied
+database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > does not reject at initialization when a handler requires an extension that is installed in the database but absent from the adapter extensions option
+database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > rejects at initialization when a handler requires a Postgres extension that is not configured, naming the handler and the extension
+database/postgres-operator-handlers.int.spec.ts > vercel postgres operator handlers - config surface > rejects at initialization when two replacement handlers target the same operator, naming both handlers and the operator
+database/postgres-relationships-v2-v3-migration/int.spec.ts > Postgres relationships v2-v3 migration > should execute relationships v2-v3 migration
+database/postgres-relationships-v2-v3-migration/textIDs.int.spec.ts > Postgres relationships v2-v3 migration with text IDs > should move relationships of documents whose IDs contain SQL without running it
+database/postgres-vector.int.spec.ts > postgres vector custom column > should add a binaryvec column and query it
+database/postgres-vector.int.spec.ts > postgres vector custom column > should add a halfvec column and query it
+database/postgres-vector.int.spec.ts > postgres vector custom column > should add a sparsevec column and query it
+database/postgres-vector.int.spec.ts > postgres vector custom column > should add a vector column and query it
+database/row-id-migration.int.spec.ts > SQL row ID migration > D1 call budget > preserves children within the D1 call budget on a large schema with number keys
+database/row-id-migration.int.spec.ts > SQL row ID migration > D1 call budget > preserves children within the D1 call budget on a large schema with uuid keys
+database/row-id-migration.int.spec.ts > SQL row ID migration > D1 call budget > preserves children within the D1 call budget on a large schema with uuidv7 keys
+database/row-id-migration.int.spec.ts > SQL row ID migration > cross-schema references > should preserve cross-schema references to public row tables when removing array localization
+database/row-id-storage.int.spec.ts > row ID storage > MongoDB can save an array after appending a row with an existing ID
+database/up-down-migration/int.spec.ts > SQL migrations > should up and down migration successfully
+field-access-context/int.spec.ts > field access collection context > MongoDB > should preserve raw operators in direct collection adapter updates
+field-access-context/int.spec.ts > field access collection context > MongoDB > should preserve raw operators in direct global adapter updates
+fields/int.spec.ts > Fields > array > should query exists false
+fields/int.spec.ts > Fields > array > should query exists true
+fields/int.spec.ts > Fields > blocks > should query based on richtext data within a block
+fields/int.spec.ts > Fields > blocks > should query based on richtext data within a localized block, specifying locale
+fields/int.spec.ts > Fields > blocks > should query based on richtext data within a localized block, without specifying locale
+fields/int.spec.ts > Fields > indexes > should have 2dsphere indexes on point fields
+fields/int.spec.ts > Fields > indexes > should have 2dsphere indexes on point fields in groups
+fields/int.spec.ts > Fields > indexes > should have a sparse index on a unique localized field in a group
+fields/int.spec.ts > Fields > indexes > should have indexes
+fields/int.spec.ts > Fields > indexes > should have unique indexes in a collapsible
+fields/int.spec.ts > Fields > indexes > should have unique indexes that are not sparse when field is required
+fields/int.spec.ts > Fields > indexes > should have unique sparse indexes when field is not required
+fields/int.spec.ts > Fields > version indexes > should have versions indexes
+file-versioning/int.spec.ts > File versioning fields > should compensate nested uploads when a bulk update rolls back
+file-versioning/int.spec.ts > File versioning fields > should compensate nested uploads when a version restore rolls back
+file-versioning/int.spec.ts > File versioning fields > should compensate staged objects when a later hook rejects the upload
+file-versioning/int.spec.ts > File versioning fields > should keep files committed by an earlier document when a later bulk update document fails
+file-versioning/int.spec.ts > File versioning fields > should keep files when an afterDelete hook rejects the operation
+file-versioning/int.spec.ts > File versioning fields > should keep files when an outer transaction rolls back a nested delete
+file-versioning/int.spec.ts > File versioning fields > should roll back an archived revision when a later hook rejects replacement
+file-versioning/rename.int.spec.ts > File rename > should retain local sources and remove new copies when the rename commit fails
+file-versioning/transformState.int.spec.ts > File transform state > should clear transform state when restoring a version saved before it existed
+hooks/int.spec.ts > Hooks > transform actions > should create and not throw an error
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add all the joins to the aggregation
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add all the joins to the aggregation with versions
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (exclude)
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (exclude) with versions
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (include)
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should add only 1 join because of the projection (include) with versions
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should not add any joins because of the projection
+joins/buildJoinAggregation.int.spec.ts > buildJoinAggregation > should not add any joins because of the projection with versions
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should preserve MongoDB array ordering for draft joins sorted by -tags
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should preserve MongoDB array ordering for draft joins sorted by tags
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should preserve ascending draft timestamps before pagination
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should resolve localized draft memberships without changing published memberships
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should sort draft and unversioned join results by document ID
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should sort multiple draft rows by canonical document ID in both directions
+joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should use document timestamps to break ties across draft and unversioned targets
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should apply localized and has-many filters to the latest draft
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should combine latest drafts with unversioned documents before filtering and paging
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should count each joined draft once when sorting across locales
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should keep private draft memberships out of another workspace’s counts
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should keep published membership after a draft move
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should populate newly created drafts with canonical document IDs
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should preserve MongoDB array ordering for draft joins sorted by -tags
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should preserve MongoDB array ordering for draft joins sorted by tags
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should preserve ascending draft timestamps before pagination
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should read draft memberships when the parent collection has no drafts
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should resolve localized draft memberships without changing published memberships
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should sort draft and unversioned join results by document ID
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should sort multiple draft rows by canonical document ID in both directions
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should use document timestamps to break ties across draft and unversioned targets
+joins/drafts.int.spec.ts > Polymorphic join drafts > MongoDB fallback joins > should use the latest draft relationship when selecting joined documents
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to custom IDs in polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to null-only in join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to system IDs in polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should preserve field-specific operator handling across polymorphic join targets
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join access constraints that cannot be applied
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators and not delay response
+joins/int.spec.ts > Joins Field > should count filtered totalDocs from the matching index entries instead of reading every doc
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should exclude trashed join targets before pagination at depth 0
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should exclude trashed join targets before pagination at depth 1
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should intersect read access on the join field with the parent restriction
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should keep an outer document constraint when a nested OR matches the collection
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should keep pagination metadata unchanged when unreadable documents are added
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller nested collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller not_equals collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve caller not_in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve readable targets when access-join-articles denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should preserve readable targets when access-join-notes denies access
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > fallback > should scope each target access constraint before counting and pagination
+joins/polymorphicConditions.int.spec.ts > Polymorphic fallback query conditions > should enforce nested read constraints before returning pagination metadata
+joins/polymorphicConditions.int.spec.ts > Polymorphic fallback query conditions > should not match a nested path through a text field
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=false > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=false, count=true > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=false > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should detect another page after a mixed second page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should detect another page when only one target has results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should report counts and next pages separately for each parent
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should return all mixed results with an unlimited join
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should return an empty page past the mixed results
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should return empty results without another page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > aggregations=true, count=true > should stop on an exactly full final mixed page
+joins/polymorphicPagination.int.spec.ts > Polymorphic join pagination > should return each document once when multiple pages share a sort value
+joins/queryPath.int.spec.ts > mongodb read path selection > should still use Model.aggregate when a join field is actually selected
+joins/queryPath.int.spec.ts > mongodb read path selection > should use Model.findOne for findByID when a select excludes every join field
+joins/queryPath.int.spec.ts > mongodb read path selection > should use Model.paginate when a select excludes every join field
+joins/queryPath.int.spec.ts > mongodb read path selection > should use Model.paginate when every join is disabled individually
+llm-instructions/int.spec.ts > LLM instructions > should keep initialized instructions when a caller rolls back its transaction
+localization/localizeStatus.int.spec.ts > localizeStatus migration > MongoDB > MongoDB version status migration > should handle publishedLocale when migrating
+localization/localizeStatus.int.spec.ts > localizeStatus migration > MongoDB > MongoDB version status migration > should migrate version._status from string to per-locale object
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 1: Creating new locales table > should migrate non-localized _status to localized
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should add _status column to existing locales table
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should create localized status columns with the enum types the schema generator declares
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 2: Adding to existing locales table > should migrate with the Drizzle transaction handle a migration receives
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 3: Demonstrate version history migration > should show how version rows are transformed
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 4: Test publishedLocale handling > should handle publishedLocale correctly
+localization/localizeStatus.int.spec.ts > localizeStatus migration > PostgreSQL > Scenario 5: Skip collections without versions > should skip migration for collections without versions enabled
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should bulk delete documents using its existing transaction
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should commit a save and its nested hook update with a full pool
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first read committed read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first repeatable read read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should reject a save locked after the first serializable read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should save a document using an automatically managed transaction with a full pool
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should save a document using its existing transaction
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first read committed read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first repeatable read read
+locked-documents/int.spec.ts > Locked documents > Postgres lock transactions > should skip a bulk delete locked after the first serializable read
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should create and read a version with nested referenced blocks
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should create and read nested referenced blocks
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should keep localized nested blocks independent in en and de
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should preserve numeric relationship values inside cached blocks
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should preserve unique and geospatial index definitions
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should rebuild block templates after a configuration reload
+mongodb-schema-build-cache/int.spec.ts > MongoDB schema build cache > should update a value inside a nested referenced block
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > Azure > can upload to Azure
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > GCS > can upload to GCS
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep unversioned cloud sources readable until the rename commits
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should remove staged cloud bytes when a later hook fails with a transaction
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should remove staged cloud bytes when the document write fails
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain cloud sources and remove new copies when the rename commit fails
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > S3 storage > should export to S3 and verify file is accessible
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > S3 storage > should handle import errors gracefully when file is in S3
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > S3 storage > should import CSV file stored in S3
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > S3 storage > should import JSON file stored in S3
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file from a large set of collection documents
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject subscription streams without opening SSE
+plugin-sentry/int.spec.ts > @payloadcms/plugin-sentry > tests > plugin-sentry tests
+plugin-stripe/int.spec.ts > Stripe Plugin > should auto-sync data based on config
+plugin-stripe/int.spec.ts > Stripe Plugin > should handle incoming Stripe webhook events
+plugin-stripe/int.spec.ts > Stripe Plugin > should open REST API proxy
+query-presets/int.spec.ts > Query Presets > should disable query presets when "enabledQueryPresets" is not true on the collection
+queues/int.spec.ts > Queues - Payload > ensure failed tasks are rolled back via transactions
+queues/int.spec.ts > Queues - Payload > transaction test against payload-jobs collection
+queues/postgres-logs.int.spec.ts > queues - postgres logs > ensure running jobs uses minimal db calls
+queues/postgres-logs.int.spec.ts > queues - postgres logs > transaction cleanup > should release the transaction when claiming jobs fails
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > has-many relationship operators > should support equals with a geospatial nested query
+relationships/int.spec.ts > Relationships > Querying > Relationships > hasMany relationships > should treat an ObjectId as a relationship ID
+relationships/int.spec.ts > Relationships > Querying > Relationships > should not duplicate IDs in $in when querying through a relationship
+select/postgreslogs.int.spec.ts > Select - with postgres logs > Local API - Base > ensure optimized db update is still used when using select
+select/postgreslogs.int.spec.ts > Select - with postgres logs > Local API - Base > ensure simple update of complex collection uses optimized upsertRow with optimized returning() if only simple fields are selected
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should migrate inside the transaction payload migrate runs it in
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should move a legacy sizes field to variants without losing data
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should re-key indexes on the legacy sizes field
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should re-key text indexes on the legacy sizes field
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should reject an incompatible destination index before removing the source index
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should reject documents with both source and destination fields before changing indexes
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > MongoDB > should rewrite partial filters and preserve index options
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should be safe to re-run once the columns are renamed
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should migrate quoted PostgreSQL identifiers
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should move legacy sizes columns to variants in Postgres without losing data
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject a PostgreSQL source and destination column collision before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject disjoint custom variants columns in PostgreSQL before changing the table
+sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should rename the variant indexes to the names the current schema expects
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > R2 > can upload via R2 multipart
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should retain shared source at the client-upload document write
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should rollback at the client-upload document write
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should remove the original and derived blobs when a server upload fails after writing
+trash/int.spec.ts > trash > GRAPHQL API > delete endpoint > should only perma delete normal docs when trash: false
+trash/int.spec.ts > trash > GRAPHQL API > delete endpoint > should perma delete all docs including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > update endpoint > should only update soft-deleted documents when trash: true and where[deletedAt][exists]=true
+trash/int.spec.ts > trash > GRAPHQL API > update endpoint > should update all documents including soft-deleted documents when trash: true
+trash/int.spec.ts > trash > GRAPHQL API > update endpoint > should update only normal document when trash: false
+uuid-v7/int.spec.ts > UUID v7 idType (postgres) > should create a document with a valid UUID v7 default id
+uuid-v7/int.spec.ts > UUID v7 idType (postgres) > should expose uuidv7 adapter idType
+uuid-v7/int.spec.ts > UUID v7 idType (postgres) > should findByID with generated id
+uuid-v7/int.spec.ts > UUID v7 idType (postgres) > should order ids lexicographically for consecutive creates
+uuid-v7/int.spec.ts > UUID v7 idType (postgres) > should query by id equals
+uuid-v7/int.spec.ts > UUID v7 idType (postgres) > should resolve relationship to category
+validate/int.spec.ts > validate Local API > collections > should report an uncommitted unique field conflict in the caller transaction
+validate/int.spec.ts > validate Local API > collections > should validate multiple unique fields as the first operation in a transaction

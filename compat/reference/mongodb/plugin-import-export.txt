@@ -1,0 +1,268 @@
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > edge cases > should use default flattening when export hook returns undefined
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > execution order > should run field-level export hooks before collection-level hooks
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should receive format: csv during CSV export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should receive format: json during JSON export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should transform CSV output using field-level export hook
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should transform deeply nested fields (group > named tab > field)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should transform deeply nested fields in CSV preview (group > named tab > field)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeExport hook to its doc during CSV export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeExport hook to its doc during JSON export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeImport hook to its row during CSV import
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeImport hook to its row during JSON import
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level export hook on array item sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level export hook on array item sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level import hook on array item sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level import hook on array item sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level export hook on block sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level export hook on block sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level import hook on block sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level import hook on block sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire export hook on a field nested in a collapsible wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire export hook on a field nested in a row wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire import hook on a field nested in a collapsible wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire import hook on a field nested in a row wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hook receives sibling-level data > should pass the nested parent object as siblingData to hooks inside a group (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hook receives top-level data > should pass the full top-level doc to hooks on nested fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hooks > should transform value during CSV import using field-level import hook
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hooks > should transform value during JSON import using field-level import hook
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > reusable field configs > should apply field-level hooks from a shared field definition
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > synthetic import hooks should not clobber existing data with empty cells > should preserve existing number value when CSV update row has a blank count cell
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should reflect collection-level export.hooks.before in CSV export preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should reflect collection-level export.hooks.before in JSON export preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should rename CSV columns via collection-level export.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should rename JSON keys via collection-level export.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should rename a single CSV column via field-level beforeExport mutation
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should drop foreign columns not present in the rename map
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should import a CSV with foreign column names via collection-level import.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should import a JSON file with foreign keys via collection-level import.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should reflect collection-level import.hooks.before in CSV import preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should reflect collection-level import.hooks.before in JSON import preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.after with correct args after write
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before for JSON exports with nested docs
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before once per batch when multiple batches occur
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before via streaming download
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > export hooks > should call export.hooks.before with correct args and apply its return value to CSV output
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.after with per-batch ImportResult
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.before for JSON imports
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.before once per batch
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should call import.hooks.before with correct args and apply its return value to DB write
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should pass originalData (raw pre-transform rows) to import.hooks.after
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > import hooks > should pass originalData as raw parsed JSON (before field hooks) to import hooks
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should let the before hook apply an exportDoc value to the rows it writes
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should not let a submitted id make the download path look like a saved document
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the after hook on the download path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the after hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the before hook on the download path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc carrying the submitted form values, without an id, to the before hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc to the after hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass exportDoc with an id to the before hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should pass the same exportDoc to every batch
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should preserve submitted fields named like authentication values on download
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should let the before hook apply an importDoc value to the documents it creates
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the after hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the after hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the before hook on the synchronous path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass importDoc to the before hook when run through the jobs queue
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should pass the same importDoc to every batch
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should keep export preview options separate from same-named form fields
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should keep import preview options separate from same-named form fields
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should not let a submitted id make the export preview path look like a saved document
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should pass exportDoc carrying the submitted form values, without an id, on the export preview path
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > preview > should pass importDoc carrying the submitted form values, without an id, on the import preview path
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > JSON-specific tests > should handle JSON export and import roundtrip with all field types
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > JSON-specific tests > should import deeply nested JSON objects
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > access control with jobs queue > should respect access control when export uses jobs queue
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > access control with jobs queue > should respect access control when import uses jobs queue
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > custom export collection should only have its target collection slug
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > custom import collection should only have its target collection slug
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > should exclude collections with custom export collections from base exports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > should exclude collections with custom import collections from base imports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > collection configuration > should exclude disabled default columns from the export field selection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > concurrent operations > should handle export during active import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > concurrent operations > should handle multiple simultaneous imports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > custom field functions edge cases > should apply beforeImport hook to reconstruct relationships
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > custom field functions edge cases > should handle beforeExport hook that returns undefined
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > disabled fields in complex structures > should exclude disabled fields from export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > error recovery > should continue processing after individual document errors
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > error recovery > should handle malformed CSV gracefully
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > error recovery > should report accurate error counts on partial failure
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should correctly encode UTF-8 characters for Excel
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should handle special CSV characters that could break Excel parsing
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should include UTF-8 BOM at the start of CSV files
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve Hebrew characters in CSV download via streaming endpoint
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve Hebrew characters in hook-created CSV export (no jobs queue)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve Hebrew characters in job-created CSV export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve formula-prefixed values as text in CSV files
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should keep derived columns before trailing fields and match preview column order
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should position derived columns at the base field position and remove the original column
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should remove original column when beforeExport hook writes _id and _locationName
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should remove original column when beforeExport hook writes _name and _email (no _id)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should respect custom field order with beforeExport field first and match preview column order
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > custom ID exports > should export documents with custom text IDs to CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > custom ID exports > should export documents with custom text IDs to JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should export date fields as ISO strings
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should handle null date values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should not create duplicate columns when selecting both date and timezone fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should not include timezone column when only date field is selected
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should apply format and disableSave options to custom export collection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should apply per-collection overrideCollection to create custom export collection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should apply submitted export options in a synchronous export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should not replace the file of an existing export when a synchronous export is submitted with its ID
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should reject download request with mismatched format when format is forced
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export checkbox field as true/false strings
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export code field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export email field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export hasMany text field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export point field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export radio field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export select field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export select hasMany field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export textarea field with multiline content
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export upload field values as IDs
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should handle json and richText fields in upsert mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should handle json fields in deeply nested array structures
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should handle multiple imports updating the same json fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should import json fields from manually created CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should roundtrip a block containing a nested array with richText through CSV export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should roundtrip json and richText fields through CSV export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should serialize json and richText fields as JSON strings in single columns
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should update json and richText fields in update mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should generate columns from schema without scanning documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should generate correct columns for empty export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should include all locale columns when locale is all
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should include virtual fields in export columns (they have values)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a CSV file with columns matching the order of the fields array
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a CSV file with virtual fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a JSON file for collection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a csv of all fields when fields is empty
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from array
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from array.subfield
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from blocks field
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from defined fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from hasMany field
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from limit and page 1
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from limit and page 2
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from multiple locales
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from one locale
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with all documents when limit 0
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with all documents when no limit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with any positive limit value
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with draft data
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create an export with every field when no fields are defined
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create jobs task for exports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should download an existing export JSON file
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export a large dataset without any duplicates
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export hasMany monomorphic relationship fields to CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export polymorphic relationship fields to CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export results sorted ASC by title when sort="title"
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export results sorted DESC by title when sort="-title"
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should not create a file for collection csv when limit < 0
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should not produce duplicate columns for hasOne polymorphic relationship export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should only include selected fields in CSV export, nothing else
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should preserve user-specified field order in CSV export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should run beforeExport hook on a field
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > graphql > should not break graphql
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > i18n scoping > should only merge plugin translations for supportedLanguages
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should create draft documents when explicit _status:draft is in CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should create published documents in upsert mode when document does not exist
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should handle batch processing with localized fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should handle errors in batch processing and continue
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should handle manual CSV with localized fields without locale suffix
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should process large imports in batches
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should report row numbers in errors correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should respect defaultVersionStatus configuration and create published documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should import documents with custom text IDs from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should import documents with custom text IDs in create mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should preserve custom IDs in upsert mode when creating new documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should report issue for non-existing documents in update mode with custom IDs
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should update existing documents with custom IDs in update mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should update existing documents with custom IDs in upsert mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import checkbox field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import code field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import email field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import point field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import radio field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import select field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import selectHasMany field from CSV with indexed format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import textHasMany field from CSV with indexed format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import textarea field with multiline content from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import upload field from CSV with media ID
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a hasMany monomorphic relationship through CSV export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a hasMany monomorphic relationship through JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a hasMany polymorphic relationship through JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a single polymorphic relationship through JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should correctly handle draft/published status when creating documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should create jobs task for imports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should default to creating published documents when no _status specified
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle all field types in export/import roundtrip
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle error scenarios gracefully
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle explicit null vs empty polymorphic relationships in import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle partial import success correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle tabs and collapsible fields during import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle upsert mode correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import array fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import blocks fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import collection documents from CSV with defined fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import collection documents from JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import hasMany number fields from CSV with various formats
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import localized fields correctly regardless of CSV column order
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import localized fields from CSV with multiple locales
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import localized fields from CSV with single locale
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import nested group fields correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import polymorphic relationship fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import relationship fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should skip disabled fields during import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should skip virtual fields during import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should successfully roundtrip export and import with beforeExport/beforeImport hooks
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should update existing documents in update mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > limit and pagination edge cases > should export correctly with limit=1
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > limit and pagination edge cases > should handle page exceeding total pages
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > limit and pagination edge cases > should handle very large limit values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should allow export with limit below dynamic maxLimit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should clamp request limit to dynamic maxLimit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should export up to 7 documents when user limit is set to 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should have preview match exactly what is exported with dynamic limit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should have preview pagination respect dynamic maxLimit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should reflect dynamic maxLimit of 7 in export preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > import limit remains static despite user limit change > should allow import within static limit of 5 even with user limit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > import limit remains static despite user limit change > should reject import with 7 documents when static import limit is 5
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > import limit remains static despite user limit change > should show static maxLimit of 5 in import preview despite user limit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should clamp user limit to maxLimit when user limit exceeds maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should have preview match exactly what is exported
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should have preview pagination respect maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should include maxLimit in export preview response
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should limit export to maxLimit when no user limit specified
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should use user limit when it is below maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should allow import when document count equals maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should allow import when document count is below maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should have import preview accurately predict import outcome
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should include maxLimit and limitExceeded in import preview response
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should reject import when document count exceeds maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-exports-only > should export from posts-exports-only collection (no jobs queue)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-exports-only > should not allow restricted user to export from posts-exports-only (access control)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should create draft documents when defaultVersionStatus is draft in plugin config
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should import synchronously when the file is in a temp file and data is empty
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should import to posts-imports-only collection (no jobs queue, synchronous)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should not allow restricted user to import to posts-imports-only (access control)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > rejects an invalid preview field path and keeps collection access unchanged
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should apply beforeExport hook customizations in export preview and remove replaced columns
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should default to previewLimit 10 and previewPage 1 for import preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should handle invalid collection slug in export preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should handle invalid collection slug in import preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should handle missing file data in import preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should have matching column order between preview and export when no fields selected
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should have matching column order between preview and export with selected fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should paginate import preview data for CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should paginate import preview data for JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should remove replaced columns from preview when no fields are selected
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should respect export limit when paginating preview (limit 11, per page 10)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should respect preview limit (max 10)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return empty docs when preview page exceeds export limit boundary
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return export preview data for CSV format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return export preview data for JSON format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return import preview data for CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return import preview data for JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > rich text field handling > should export rich text inside blocks to CSV and import back
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > rich text field handling > should preserve Lexical numeric properties on JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > streaming export edge cases > should handle empty result set in streaming export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > streaming export edge cases > should stream large exports without memory issues

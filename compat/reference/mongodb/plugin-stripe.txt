@@ -1,0 +1,7 @@
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should allow an admin to invoke an exactly listed Stripe method
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should deny anonymous requests before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should deny regular authenticated users before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should reject an unlisted Stripe method before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > should create products
+plugin-stripe/int.spec.ts > Stripe Plugin > should generate Stripe-managed fields during API creates
+plugin-stripe/int.spec.ts > Stripe Plugin > should preserve Stripe-managed fields during API updates

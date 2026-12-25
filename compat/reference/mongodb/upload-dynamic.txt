@@ -1,0 +1,52 @@
+upload-dynamic/history.int.spec.ts > Historical request-time files > should apply read constraints in the requested locale before transforming a historical file
+upload-dynamic/history.int.spec.ts > Historical request-time files > should apply readVersions constraints in the requested locale before transforming a historical file
+upload-dynamic/history.int.spec.ts > Historical request-time files > should apply request params to an old request-time version
+upload-dynamic/history.int.spec.ts > Historical request-time files > should deny a trashed version before executing its request transformer
+upload-dynamic/history.int.spec.ts > Historical request-time files > should deny request params on an old version without transform access
+upload-dynamic/history.int.spec.ts > Historical request-time files > should not let transform-only access read a historical file, with or without request parameters
+upload-dynamic/history.int.spec.ts > Historical request-time files > should pass the parent ID to inherited version access and enforce its saved-field constraint
+upload-dynamic/history.int.spec.ts > Historical request-time files > should reject a historical size removed from the current configuration before reading its original
+upload-dynamic/history.int.spec.ts > Historical request-time files > should render the historical main file without changing its saved state or files
+upload-dynamic/history.int.spec.ts > Historical request-time files > should serve version API URLs when the main file and original share a filename
+upload-dynamic/history.int.spec.ts > Historical request-time files > should use historical cloud storage identity and reject another prefix
+upload-dynamic/int.spec.ts > Dynamic default file > should apply the saved crop on the plain URL and serve the original with ?original=true
+upload-dynamic/int.spec.ts > Dynamic default file > should build a size from the original, with the size name, for an upload with a saved crop
+upload-dynamic/int.spec.ts > Dynamic default file > should build a size from the original, with the size name, for an upload with no saved transforms
+upload-dynamic/int.spec.ts > Dynamic default file > should give a size a free name when another file already uses it
+upload-dynamic/int.spec.ts > Dynamic default file > should keep a duplicate dynamic, with its own copy of the original
+upload-dynamic/int.spec.ts > Dynamic default file > should keep the Payload route of a file built at request time when only its URL is selected
+upload-dynamic/int.spec.ts > Dynamic default file > should keep the folder in the URL of a file built at request time, so a file with the same name in another folder is not served
+upload-dynamic/int.spec.ts > Dynamic default file > should name a size with no extension when the original has none
+upload-dynamic/int.spec.ts > Dynamic default file > should reject an upload outside the MIME types the collection allows
+upload-dynamic/int.spec.ts > Dynamic default file > should rename a size with no stored file with the document
+upload-dynamic/int.spec.ts > Dynamic default file > should rename the main file and the stored original of a dynamic document together
+upload-dynamic/int.spec.ts > Dynamic default file > should replace the size entries when a new file is uploaded
+upload-dynamic/int.spec.ts > Dynamic default file > should save a crop that only a request-time transformer applies, storing only the original
+upload-dynamic/int.spec.ts > Dynamic default file > should save a request-time variant when the collection restricts MIME types
+upload-dynamic/int.spec.ts > Dynamic default file > should sign a variant with saved edits and request overrides without reading or rewriting its original
+upload-dynamic/int.spec.ts > Dynamic default file > should store the default file again when the saved crop is removed
+upload-dynamic/int.spec.ts > Dynamic default file > should store the file when an upload-time and a request-time transformer both apply the crop
+upload-dynamic/int.spec.ts > Dynamic default file > should switch a stored cloud default to the Payload route and retain it on metadata updates
+upload-dynamic/int.spec.ts > Dynamic default file > should treat a plain read of a dynamic file as an ordinary read, and query parameters as a transform
+upload-dynamic/int.spec.ts > Dynamic default file > should update the default file metadata when the crop changes, without writing a file
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file for an upload with a saved crop
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file for an upload with no saved transforms
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file when an upload stage is planned but does not run
+upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file when an upload stage that does not own the size runs
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should copy a replaced original on restore and build the version at request time
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should fail with 400 and write nothing when the current config cannot build a request-time variant of a stored main
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should fail with 400 and write nothing when the current config cannot build an entry and it has no stored output
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should fail with 400 when a request-time variant of the version has no owner for its MIME type
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep a request-time version request-time on restore, with no new stored files
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep a stored main stored and its variants request-time on restore, with focal-only transforms
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep caller upload bytes out of cloud restore hooks
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep stored entries stored and request-time entries request-time when restoring a mixed version
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should keep the old stored output on restore when the current config cannot build that entry at request time
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should leave out a request-time variant of the version whose name is no longer configured
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should leave out a size the version never had when the current config cannot build it at request time
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should name a restored request-time variant apart from the stored main file
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should not let a caller cloud storage context reach the restore and should keep the caller cloud keys after it
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should put back the caller cloud storage context when the restore fails
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should reconcile virtual variants with the current size declarations
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should restore a request-time variant its owner can build when another owner cannot build its own variant
+upload-dynamic/restore.int.spec.ts > Restore request-time files > should save the full upload data as a new draft when a draft restore selects one field

@@ -1,0 +1,178 @@
+validate/int.spec.ts > validate Local API > GraphQL API > should accept partial global validation data at every nesting level
+validate/int.spec.ts > validate Local API > GraphQL API > should enforce explicit global validate access before running validation hooks
+validate/int.spec.ts > validate Local API > GraphQL API > should isolate transaction IDs between GraphQL validation resolvers
+validate/int.spec.ts > validate Local API > GraphQL API > should not backfill API key metadata during GraphQL validation
+validate/int.spec.ts > validate Local API > GraphQL API > should return a validation result for a global document
+validate/int.spec.ts > validate Local API > GraphQL API > should return a validation result for an invalid collection create candidate without persisting it
+validate/int.spec.ts > validate Local API > GraphQL API > should validate a collection create candidate with a custom ID
+validate/int.spec.ts > validate Local API > GraphQL API > should validate a stored collection document by id without persisting the candidate
+validate/int.spec.ts > validate Local API > GraphQL API > should validate an empty collection create candidate without a data argument
+validate/int.spec.ts > validate Local API > REST API > should accept repeated and all locale selectors
+validate/int.spec.ts > validate Local API > REST API > should deny REST validation when explicit validate access denies it
+validate/int.spec.ts > validate Local API > REST API > should keep body control-shaped fields as data without changing trusted access inputs
+validate/int.spec.ts > validate Local API > REST API > should merge by-ID validation data without persisting it
+validate/int.spec.ts > validate Local API > REST API > should not backfill API key metadata during REST validation
+validate/int.spec.ts > validate Local API > REST API > should not backfill API key metadata during REST validation with a trailing slash
+validate/int.spec.ts > validate Local API > REST API > should remove multipart temp files when REST validation access is denied
+validate/int.spec.ts > validate Local API > REST API > should remove multipart temp files when the validation locale is invalid
+validate/int.spec.ts > validate Local API > REST API > should remove multipart temp files when validation data is malformed
+validate/int.spec.ts > validate Local API > REST API > should return 400 for invalid REST input
+validate/int.spec.ts > validate Local API > REST API > should return 404 for a nonexistent collection document
+validate/int.spec.ts > validate Local API > REST API > should return invalid collection create validation without creating a document
+validate/int.spec.ts > validate Local API > REST API > should validate global data without persisting it
+validate/int.spec.ts > validate Local API > collection input schema > should accept [ 10, 20 ] for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept [ 180, -90 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional content
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional exclusive
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional location
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional metadata
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional rows
+validate/int.spec.ts > validate Local API > collection input schema > should accept null for optional settings
+validate/int.spec.ts > validate Local API > collection input schema > should accept populated optional fields
+validate/int.spec.ts > validate Local API > collection input schema > should accept { coords: [ 10, 20 ] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should accept { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should accept { latitude: -90, longitude: 180 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should accept { latitude: 20, longitude: 10 } for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should keep the default tool schema compact
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid 42 for exclusive
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ 10 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ 10, 'invalid' ] for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ 10, 91 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid [ { label: 42 } ] for rows
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid null for requiredContent
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid null for requiredSettings
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { coords: [ 10, 'invalid' ] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { count: 'invalid' } for metadata
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { count: 'invalid' } for settings
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { latitude: 20, longitude: 'invalid' } for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { latitude: 20, longitude: -181 } for coordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { latitude: 91, longitude: 10 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > collection input schema > should reject invalid { root: { children: 'invalid' } } for content
+validate/int.spec.ts > validate Local API > collections > should accept null localized arrays and blocks when saving a secondary collection locale
+validate/int.spec.ts > validate Local API > collections > should apply defaults before validating required fields
+validate/int.spec.ts > validate Local API > collections > should apply required createdBy authorship during create validation
+validate/int.spec.ts > validate Local API > collections > should apply update access fallback constraints to stored collection validation
+validate/int.spec.ts > validate Local API > collections > should apply validation access to the latest collection draft before the main document
+validate/int.spec.ts > validate Local API > collections > should cap concurrent locale passes at three with isolated request state
+validate/int.spec.ts > validate Local API > collections > should classify errors using data returned from collection hooks
+validate/int.spec.ts > validate Local API > collections > should deduplicate explicit locales in deterministic order
+validate/int.spec.ts > validate Local API > collections > should exclude the stored document from configured uniqueness checks
+validate/int.spec.ts > validate Local API > collections > should execute first-class collection validation access and throw on denial
+validate/int.spec.ts > validate Local API > collections > should expose operation-sensitive validation permissions without changing the caller request
+validate/int.spec.ts > validate Local API > collections > should fall back to field update access with the validate operation
+validate/int.spec.ts > validate Local API > collections > should isolate mutable access data and request state between collection locale passes
+validate/int.spec.ts > validate Local API > collections > should let an explicit null user override an authenticated reused collection request
+validate/int.spec.ts > validate Local API > collections > should merge partial update data over the stored locale without persisting it
+validate/int.spec.ts > validate Local API > collections > should not add locale metadata to normal create validation errors
+validate/int.spec.ts > validate Local API > collections > should not add locale metadata to normal update validation errors
+validate/int.spec.ts > validate Local API > collections > should not duplicate a non-localized field error once per resolved locale
+validate/int.spec.ts > validate Local API > collections > should not fall back to an allowed main document when the latest draft is denied
+validate/int.spec.ts > validate Local API > collections > should not honor fallbackLocale when the checked locale has no value of its own
+validate/int.spec.ts > validate Local API > collections > should pass the validate operation into nested Lexical field hooks
+validate/int.spec.ts > validate Local API > collections > should prefer explicit collection validate access over its update access fallback
+validate/int.spec.ts > validate Local API > collections > should prefer explicit field validate access over its update access fallback
+validate/int.spec.ts > validate Local API > collections > should preserve different messages for one non-localized path
+validate/int.spec.ts > validate Local API > collections > should preserve locale information for a stored localized field inside an omitted array
+validate/int.spec.ts > validate Local API > collections > should preserve locale information when an omitted array hook returns a nested localized error
+validate/int.spec.ts > validate Local API > collections > should preserve the locale when a non-localized field fails for one locale
+validate/int.spec.ts > validate Local API > collections > should prevent clearing both username and email during auth collection validation
+validate/int.spec.ts > validate Local API > collections > should reject a Where policy for collection create-candidate validation
+validate/int.spec.ts > validate Local API > collections > should reject a malformed point instead of restoring the stored collection value
+validate/int.spec.ts > validate Local API > collections > should reject an explicit null point instead of restoring the stored collection value
+validate/int.spec.ts > validate Local API > collections > should reject empty, unknown, and unavailable locale selectors
+validate/int.spec.ts > validate Local API > collections > should reject missing required runtime arguments
+validate/int.spec.ts > validate Local API > collections > should reject null localized rows when validating a secondary collection locale
+validate/int.spec.ts > validate Local API > collections > should report a compound unique index conflict with a trashed document
+validate/int.spec.ts > validate Local API > collections > should report a configured compound unique index conflict for a partial update
+validate/int.spec.ts > validate Local API > collections > should report a configured unique field conflict
+validate/int.spec.ts > validate Local API > collections > should report a localized unique field conflict
+validate/int.spec.ts > validate Local API > collections > should report a unique field conflict with a trashed document
+validate/int.spec.ts > validate Local API > collections > should report an uncommitted unique field conflict in the caller transaction
+validate/int.spec.ts > validate Local API > collections > should require a username or email for auth collection create validation
+validate/int.spec.ts > validate Local API > collections > should resolve all to every available locale through locale filtering
+validate/int.spec.ts > validate Local API > collections > should restore the caller request operation after a collection hook throws
+validate/int.spec.ts > validate Local API > collections > should return a validation result instead of throwing when a collection hook throws a ValidationError
+validate/int.spec.ts > validate Local API > collections > should return a validation result when a collection field beforeValidate hook throws a ValidationError
+validate/int.spec.ts > validate Local API > collections > should return field errors for invalid create data without creating a document
+validate/int.spec.ts > validate Local API > collections > should run validation hooks in order with the validate operation and unchanged context
+validate/int.spec.ts > validate Local API > collections > should use after-read values from a stored collection document
+validate/int.spec.ts > validate Local API > collections > should use collection update access as the validate fallback
+validate/int.spec.ts > validate Local API > collections > should use the default locale when locale is omitted
+validate/int.spec.ts > validate Local API > collections > should use the published collection as the validation base unless draft is true
+validate/int.spec.ts > validate Local API > collections > should validate explicit locales and tag only the invalid locale
+validate/int.spec.ts > validate Local API > collections > should validate multiple unique fields as the first operation in a transaction
+validate/int.spec.ts > validate Local API > global input schema > should accept [ 10, 20 ] for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept [ 180, -90 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional content
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional coordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional exclusive
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional location
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional metadata
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional rows
+validate/int.spec.ts > validate Local API > global input schema > should accept null for optional settings
+validate/int.spec.ts > validate Local API > global input schema > should accept populated optional fields
+validate/int.spec.ts > validate Local API > global input schema > should accept { coords: [ 10, 20 ] } for location
+validate/int.spec.ts > validate Local API > global input schema > should accept { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > global input schema > should accept { latitude: -90, longitude: 180 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should accept { latitude: 20, longitude: 10 } for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should keep the default tool schema compact
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid 42 for exclusive
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ 10 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ 10, 'invalid' ] for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ 10, 91 ] for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid [ { label: 42 } ] for rows
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid null for requiredContent
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid null for requiredSettings
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { coords: [ 10, 'invalid' ] } for location
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { coords: [Object] } for location
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { count: 'invalid' } for metadata
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { count: 'invalid' } for settings
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { latitude: 20, longitude: 'invalid' } for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { latitude: 20, longitude: -181 } for coordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { latitude: 91, longitude: 10 } for nullableCoordinates
+validate/int.spec.ts > validate Local API > global input schema > should reject invalid { root: { children: 'invalid' } } for content
+validate/int.spec.ts > validate Local API > globals > should execute first-class global validation access and throw on denial
+validate/int.spec.ts > validate Local API > globals > should load a draft-only global only when draft validation is requested
+validate/int.spec.ts > validate Local API > globals > should not fall back to an allowed main global when the latest draft is denied
+validate/int.spec.ts > validate Local API > globals > should prefer explicit global validate access over its update access fallback
+validate/int.spec.ts > validate Local API > globals > should reject a Where policy that filters out the persisted main global
+validate/int.spec.ts > validate Local API > globals > should reject the newest global draft when only an older draft satisfies access
+validate/int.spec.ts > validate Local API > globals > should resolve an access-constrained draft when no matching main global exists
+validate/int.spec.ts > validate Local API > globals > should return errors for invalid partial global data without persisting it
+validate/int.spec.ts > validate Local API > globals > should use after-read values from a stored global document
+validate/int.spec.ts > validate Local API > globals > should use global update access as the validate fallback
+validate/int.spec.ts > validate Local API > globals > should use the default locale for global validation when locale is omitted
+validate/int.spec.ts > validate Local API > globals > should use the published global as the validation base unless draft is true
+validate/int.spec.ts > validate Local API > globals > should validate valid partial global data without persisting it
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should not rerun afterRead hooks while checking the final publish candidate
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should not rerun beforeChange hooks while checking the final publish candidate
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should preserve the stored upload when final locale validation fails
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection create when another locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection create with default draft settings when another locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish through REST with default draft settings
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all through the REST API
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all when a sibling changes after precheck
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all when a sibling uses a null localized fallback
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish with default draft settings when another locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish-all when a sibling locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject scheduled publish-all when a sibling locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should use the publication operation when filtering final validation locales
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should write a managed upload replacement once
+validate/int.spec.ts > validate Local API > should reject missing required fields in the collection input schema
+validate/int.spec.ts > validate Local API > should reuse a named group in the collection input schema and Lexical blocks, links and uploads
+validate/int.spec.ts > validate Local API > write safety > should reject a collection version restore before the document is written
+validate/int.spec.ts > validate Local API > write safety > should reject a create that reuses the validation request before a row is written
+validate/int.spec.ts > validate Local API > write safety > should reject a global update that reuses the validation request before data is written
+validate/int.spec.ts > validate Local API > write safety > should reject a global version restore before the global is written
+validate/int.spec.ts > validate Local API > write safety > should reject a job queue call that reuses the validation request before a job is written
+validate/int.spec.ts > validate Local API > write safety > should reject a login that reuses the validation request before login attempts are recorded
+validate/int.spec.ts > validate Local API > write safety > should reject a version save that reuses the validation request before a version is written
+validate/int.spec.ts > validate Local API > write safety > should reject an upload that reuses the validation request before a row or file is written
+validate/int.spec.ts > validate Local API > write safety > should reject auth writes that reuse the validation request
+validate/int.spec.ts > validate Local API > write safety > should reject document writes that reuse the validation request
+validate/int.spec.ts > validate Local API > write safety > should reject forgot password before the request interval reservation is written
+validate/int.spec.ts > validate Local API > write safety > should reject schedule handling before job statistics are written

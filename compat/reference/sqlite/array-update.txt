@@ -1,0 +1,5 @@
+array-update/int.spec.ts > array-update > should assign fresh row IDs for localized arrays, groups and blocks on bulk update
+array-update/int.spec.ts > array-update > should assign fresh row IDs to each doc on bulk update when row IDs are reused
+array-update/int.spec.ts > array-update > should disregard existing array-based data while updating and NOT passing row ID
+array-update/int.spec.ts > array-update > should persist existing array-based data while updating and passing row ID
+array-update/int.spec.ts > array-update > should preserve existing row IDs of the matching doc during bulk update

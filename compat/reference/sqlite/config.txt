@@ -1,0 +1,14 @@
+config/int.spec.ts > Config > collection config > allows a custom field in blocks in collection fields
+config/int.spec.ts > Config > collection config > allows a custom field in collection endpoints
+config/int.spec.ts > Config > collection config > allows a custom field in collection fields
+config/int.spec.ts > Config > collection config > allows a custom field in collections
+config/int.spec.ts > Config > collection config > properly merges collection.labels with defaults
+config/int.spec.ts > Config > collection config > should generate the frontend URL of a document
+config/int.spec.ts > Config > cors config > includes a custom header in Access-Control-Allow-Headers
+config/int.spec.ts > Config > global config > allows a custom field in global endpoints
+config/int.spec.ts > Config > global config > allows a custom field in global fields
+config/int.spec.ts > Config > global config > allows a custom field in globals
+config/int.spec.ts > Config > global config > should generate the frontend URL of a global
+config/int.spec.ts > Config > payload config > allows a custom field at the config root
+config/int.spec.ts > Config > payload config > allows a custom field in the root endpoints
+config/int.spec.ts > Config > payload config > should allow multiple getPayload calls using different configs in same process
