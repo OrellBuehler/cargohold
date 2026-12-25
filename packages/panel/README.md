@@ -54,7 +54,7 @@ The server sends these as `@cargohold/panel#<name>`. A prop with a capital first
 bun build.ts --components components.json --styles custom.css --out dist
 ```
 
-`components.json` maps the name that the server sends to a file and its export: `{"/components/Logo#Logo": "app/components/Logo.tsx#Logo"}`. Each component is loaded when a page needs it. Environment variables that start with `NEXT_PUBLIC_` are replaced by their values. `--development` leaves out the minifier and turns on React's warnings.
+`components.json` maps the name that the server sends to a file and its export: `{"/components/Logo#Logo": "app/components/Logo.tsx#Logo"}`. The file is relative to `components.json`, or an import from a package such as `@acme/plugin/rsc#Banner`. Each component is loaded when a page needs it. Environment variables that start with `NEXT_PUBLIC_` are replaced by their values. `--development` leaves out the minifier and turns on React's warnings.
 
 ### Server components
 
@@ -64,7 +64,7 @@ Components without `'use client'` run on the server in Payload. Here they run in
 { "/components/Logo#Logo": { "component": "app/components/Logo.tsx#Logo", "browserSafe": true } }
 ```
 
-The build names every file of the app that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
+The build names every file of the app, or of the component's own package, that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
 
 These components get the props that Payload gives them on the server:
 

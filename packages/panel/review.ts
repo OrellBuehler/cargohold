@@ -31,24 +31,40 @@ const importsOf = (file: string, text: string) => {
 export const directiveOf = (text: string) =>
   text.match(/^(?:\s|\/\/.*|\/\*[^]*?\*\/)*['"](use client|use server)['"]/)?.[1]
 
-export const split = (component: Component) => {
-  const target = typeof component === 'string' ? component : component.component
-  const index = target.lastIndexOf('#')
-  return { exportName: target.slice(index + 1), file: path.resolve(target.slice(0, index)) }
-}
-
 const lineOf = (text: string, index: number) => text.slice(0, index).split('\n').length
 
-const resolve = (name: string, file: string) => {
+const resolve = (name: string, folder: string) => {
   try {
-    return Bun.resolveSync(name, path.dirname(file))
+    return Bun.resolveSync(name, folder)
   } catch {
     return undefined
   }
 }
 
-const inspect = async (file: string, files: Set<string>): Promise<Finding[]> => {
-  if (files.has(file) || !sources.test(file) || file.includes('/node_modules/')) {
+export const split = (component: Component, folder: string) => {
+  const target = typeof component === 'string' ? component : component.component
+  const index = target.lastIndexOf('#')
+  const name = target.slice(0, index)
+  const file = resolve(path.resolve(folder, name), folder) ?? Bun.resolveSync(name, folder)
+  return { exportName: target.slice(index + 1), file }
+}
+
+const packageOf = (file: string) => file.match(/^.*\/node_modules\/(@[^/]+\/)?[^/]+\//)?.[0]
+
+const onlyPassesOn = (text: string) =>
+  !text
+    .replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
+    .replace(/\bexport\s*(type\s*)?(\{[^}]*\}|\*(\s*as\s+\w+)?)\s*from\s*(['"])[^'"]+\4;?/g, '')
+    .trim()
+
+const inspect = async (file: string, files: Set<string>, seen: Set<string>): Promise<Finding[]> => {
+  const isOutside = packageOf(file) !== packageOf([...seen][0] ?? file)
+  if (seen.has(file) || isOutside) {
+    return []
+  }
+  seen.add(file)
+  if (!sources.test(file)) {
+    files.add(file)
     return []
   }
   const text = await Bun.file(file).text()
@@ -56,7 +72,9 @@ const inspect = async (file: string, files: Set<string>): Promise<Finding[]> => 
   if (directive === 'use client') {
     return []
   }
-  files.add(file)
+  if (!onlyPassesOn(text)) {
+    files.add(file)
+  }
   if (directive === 'use server') {
     return [{ file, line: 1, reason: 'has server functions, which need a port to endpoints' }]
   }
@@ -77,9 +95,9 @@ const inspect = async (file: string, files: Set<string>): Promise<Finding[]> => 
     if (ownPackages.test(name)) {
       continue
     }
-    const target = resolve(name, file)
+    const target = resolve(name, path.dirname(file))
     if (target) {
-      findings.push(...(await inspect(target, files)))
+      findings.push(...(await inspect(target, files, seen)))
     } else {
       findings.push({ file, line, reason: `imports ${name}, which was not found` })
     }
@@ -87,11 +105,14 @@ const inspect = async (file: string, files: Set<string>): Promise<Finding[]> => 
   return findings
 }
 
-export const review = async (components: Record<string, Component>): Promise<Review[]> => {
+export const review = async (
+  components: Record<string, Component>,
+  folder: string,
+): Promise<Review[]> => {
   const reviews = await Promise.all(
     Object.entries(components).map(async ([name, component]) => {
       const files = new Set<string>()
-      const findings = await inspect(split(component).file, files)
+      const findings = await inspect(split(component, folder).file, files, new Set())
       const browserSafe = typeof component !== 'string' && component.browserSafe === true
       return { name, browserSafe, files: [...files], findings }
     }),

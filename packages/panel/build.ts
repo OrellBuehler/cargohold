@@ -22,9 +22,11 @@ const components: Record<string, Component> = options.components
   ? await Bun.file(options.components).json()
   : {}
 
+const folder = path.dirname(path.resolve(options.components ?? '.'))
+
 const entry = path.join(import.meta.dir, 'main.ts')
 
-const reviews = await review(components)
+const reviews = await review(components, folder)
 if (options.list) {
   console.log(JSON.stringify(reviews, null, 2))
   process.exit(0)
@@ -48,7 +50,7 @@ if (withFindings.length) {
 const onServer = new Set(reviews.map(({ name }) => name))
 
 const appComponents = Object.entries(components).map(([name, target]) => {
-  const { exportName, file } = split(target)
+  const { exportName, file } = split(target, folder)
   const load = `import(${JSON.stringify(file)})`
   const component = `module[${JSON.stringify(exportName)}]`
   const result = onServer.has(name) ? `serverComponent(${component})` : component

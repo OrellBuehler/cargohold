@@ -11,8 +11,11 @@ afterAll(() => rm(folder, { recursive: true }))
 const write = (name: string, text: string) => Bun.write(path.join(folder, name), text)
 
 const reviewOne = async (name: string, browserSafe?: boolean) => {
-  const component = `${path.join(folder, name)}#Test`
-  const [result] = await review({ Test: browserSafe ? { browserSafe, component } : component })
+  const component = `${name}#Test`
+  const [result] = await review(
+    { Test: browserSafe ? { browserSafe, component } : component },
+    folder,
+  )
   return (
     result && {
       browserSafe: result.browserSafe,
@@ -21,6 +24,14 @@ const reviewOne = async (name: string, browserSafe?: boolean) => {
     }
   )
 }
+
+const plugin = 'node_modules/@acme/plugin'
+await write(`${plugin}/package.json`, `{ "name": "@acme/plugin", "exports": { "./*": "./*.js" } }`)
+await write(`${plugin}/client.js`, `/* note */\nexport { Test } from './button.js'\n`)
+await write(`${plugin}/button.js`, `'use client'\nexport const Test = () => null`)
+await write(`${plugin}/rsc.js`, `export { Test } from './view.js'`)
+await write(`${plugin}/view.js`, `import 'other'\nexport const Test = () => process.env.KEY`)
+await write('node_modules/other/index.js', `export const other = process.env.OTHER`)
 
 test('a client component needs no check', async () => {
   await write('client.tsx', `// note\n'use client'\nexport const Test = () => process.env.SECRET`)
@@ -37,6 +48,8 @@ test('a harmless server component still needs a mark', async () => {
 test('finds secrets, server modules and skipped access checks in all files it brings along', async () => {
   await write('client.tsx', `'use client'\nexport const Client = () => null`)
   await write('actions.ts', `'use server'\nexport const act = async () => {}`)
+  await write('keys.json', `{}`)
+  await write('tsconfig.json', `{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }`)
   await write(
     'data.ts',
     `import { readFile } from 'fs/promises'
@@ -52,26 +65,36 @@ export const file = () => readFile('x')`,
     `import type { Payload } from 'payload'
 import { getPayload } from 'payload'
 import { Client } from './client'
-import { load } from './data'
+import { load } from '@/data'
+import keys from './keys.json'
 import { act } from './actions'
 import { gone } from './gone'
 const { SECRET } = process.env
 export const Test = async ({ payload }) => {
   payload.db.drizzle
-  await load(getPayload(), act, gone, SECRET)
+  await load(getPayload(), act, gone, keys, SECRET)
   return <Client />
 }`,
   )
   const result = await reviewOne('server.tsx', true)
-  expect(result!.files).toEqual(['server.tsx', 'data.ts', 'actions.ts'])
-  expect(result!.findings.sort()).toEqual([
+  expect(result!.files).toEqual(['server.tsx', 'data.ts', 'keys.json', 'actions.ts'])
+  expect(result!.findings.toSorted()).toEqual([
     'actions.ts:1',
     'data.ts:1',
     'data.ts:2',
     'data.ts:6',
+    'server.tsx:10',
     'server.tsx:2',
-    'server.tsx:6',
     'server.tsx:7',
-    'server.tsx:9',
+    'server.tsx:8',
   ])
+})
+
+test('looks into the package of a component', async () => {
+  expect(await reviewOne('@acme/plugin/client')).toBeUndefined()
+  expect(await reviewOne('@acme/plugin/rsc')).toEqual({
+    browserSafe: false,
+    files: ['view.js'],
+    findings: ['view.js:2'],
+  })
 })
