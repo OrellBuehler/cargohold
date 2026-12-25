@@ -1,0 +1,379 @@
+use cargohold::{
+    Block, BlockAdmin, Collection, Component, ConditionArgs, Error, Field, FieldAdmin,
+    FieldComponents, FieldHookArgs, FieldHookOutput, Label, Labels, Position, Result, array,
+    blocks, checkbox, collapsible, document, group, json, number, rich_text, row, tab, tabs, text,
+    textarea, ui, unnamed_tab,
+};
+
+// Not ported yet: rich_text: editor (lexicalEditor), fields/collections/Blocks/index.ts:30
+fn content() -> Block {
+    Block::new("content")
+        .image_url("/api/uploads/file/payload480x320.jpg")
+        .interface_name("ContentBlock")
+        .admin(BlockAdmin::new().components([(
+            "Label".to_string(),
+            Component::from("./collections/Blocks/components/CustomBlockLabel.tsx"),
+        )]))
+        .field(text("text").required())
+        .field(rich_text("richText"))
+}
+
+fn with_icon() -> Block {
+    Block::new("withIcon")
+        .interface_name("WithIconBlock")
+        .admin(BlockAdmin::new().images(document! {
+            "icon": { "url": "/api/uploads/file/payload20x20.png", "alt": "Block icon" },
+            "thumbnail": {
+                "url": "/api/uploads/file/payload480x320.jpg",
+                "alt": "Block thumbnail",
+            },
+        }))
+        .field(text("title").required())
+}
+
+fn no_blockname() -> Block {
+    Block::new("noBlockname")
+        .interface_name("NoBlockname")
+        .admin(BlockAdmin::new().disable_block_name(true))
+        .field(text("text"))
+}
+
+fn number_block() -> Block {
+    Block::new("number")
+        .interface_name("NumberBlock")
+        .field(number("number").required())
+}
+
+fn text_required() -> Block {
+    Block::new("textRequired").field(text("text").required())
+}
+
+fn sub_blocks() -> Block {
+    Block::new("subBlocks")
+        .interface_name("SubBlocksBlock")
+        .field(
+            collapsible("Collapsible within Block").field(
+                blocks("subBlocks")
+                    .block(text_required())
+                    .block(number_block()),
+            ),
+        )
+}
+
+fn tabs_block() -> Block {
+    Block::new("tabs").interface_name("TabsBlock").field(
+        tabs().tab(
+            unnamed_tab("Tab with Collapsible")
+                .field(collapsible("Collapsible within Block").field(text("textInCollapsible")))
+                .field(row().field(text("textInRow"))),
+        ),
+    )
+}
+
+fn blocks_field() -> Field {
+    blocks("blocks")
+        .block(content())
+        .block(with_icon())
+        .block(no_blockname())
+        .block(number_block())
+        .block(sub_blocks())
+        .block(tabs_block())
+        .default_value(json!([
+            {
+                "blockName": "First block",
+                "blockType": "content",
+                "text": "first block",
+                "richText": {
+                    "root": {
+                        "type": "root",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [],
+                                "direction": null,
+                                "format": "",
+                                "indent": 0,
+                                "textFormat": 0,
+                                "textStyle": "",
+                                "version": 1,
+                            },
+                        ],
+                        "direction": null,
+                        "format": "",
+                        "indent": 0,
+                        "version": 1,
+                    },
+                },
+            },
+            {
+                "blockName": "Second block",
+                "blockType": "number",
+                "number": 342,
+            },
+            {
+                "blockName": "Sub-block demonstration",
+                "blockType": "subBlocks",
+                "subBlocks": [
+                    {
+                        "blockName": "First sub block",
+                        "blockType": "number",
+                        "number": 123,
+                    },
+                    {
+                        "blockName": "Second sub block",
+                        "blockType": "textRequired",
+                        "text": "second sub block",
+                    },
+                ],
+            },
+            { "blockType": "noBlockname", "text": "Hello world" },
+        ]))
+        .required()
+        .into()
+}
+
+fn tabs_field() -> Field {
+    tabs()
+.tab(tab("conditionalTab")
+.label("Conditional Tab")
+.description("This tab should only be visible when the conditional field is checked.")
+.field(text("conditionalTabField")
+.label("Conditional Tab Field")
+.default_value("This field should only be visible when the conditional tab is visible."))
+.field(checkbox("nestedConditionalTabVisible")
+.label("Toggle Nested Conditional Tab")
+.default_value(true)
+.admin(FieldAdmin::new()
+.description("When active, the nested conditional tab should be visible. When \
+        inactive, it should be hidden.")))
+.field(group("conditionalTabGroup")
+.field(text("conditionalTabGroupTitle"))
+.field(tabs()
+.tab(tab("conditionalTab")
+.label("Duplicate conditional tab")
+.admin(FieldAdmin::new()
+.condition(conditional_tab_condition)))))
+.field(tabs()
+.tab(unnamed_tab("Nested Unconditional Tab")
+.description("Description for a nested unconditional tab")
+.field(text("nestedUnconditionalTabInput")))
+.tab(unnamed_tab("Nested Conditional Tab")
+.description("Here is a description for a nested conditional tab")
+.field(textarea("nestedConditionalTabInput")
+.default_value("This field should only be visible when the nested conditional \
+        tab is visible."))
+.admin(FieldAdmin::new()
+.condition(nested_conditional_tab_condition))))
+.admin(FieldAdmin::new()
+.condition(tabs_fields_conditional_tab_condition)))
+.tab(unnamed_tab("Tab with Array")
+.description("This tab has an array.")
+.field(ui("demoUIField")
+.label("Demo UI Field")
+.admin(FieldAdmin::new()
+.components(FieldComponents { field: Some("/collections/Tabs/UIField.js#UIField".into()), ..FieldComponents::default() })))
+.field(array("array")
+.labels(Labels::new("Item", "Items"))
+.required()
+.field(text("text")
+.required())))
+.tab(unnamed_tab("Tab with Blocks")
+.description("Blocks are rendered here to ensure they populate and render correctly.")
+.field(blocks_field()))
+.tab(unnamed_tab("Tab with Group")
+.description("This tab has a group, which should not render its top border or margin.")
+.field(group("group")
+.label("Group")
+.field(number("number")
+.required())))
+.tab(unnamed_tab("Tab with Row")
+.description("This tab has a row field.")
+.field(row()
+.field(text("textInRow")
+.required()
+.admin(FieldAdmin::new()
+.width("50%")))
+.field(number("numberInRow")
+.required()
+.admin(FieldAdmin::new()
+.width("50%"))))
+.field(json("json")))
+.tab(tab("tab")
+.label("Tab with Name")
+.interface_name("TabWithName")
+.description("This tab has a name, which should namespace the contained fields.")
+.field(array("array")
+.labels(Labels::new("Item", "Items"))
+.required()
+.field(text("text")
+.required()))
+.field(text("text"))
+.field(text("defaultValue")
+.default_value("default text inside of a named tab"))
+.field(row()
+.field(array("arrayInRow")
+.field(text("textInArrayInRow")))))
+.tab(tab("namedTabWithDefaultValue")
+.description("This tab has a name, which should namespace the contained fields.")
+.field(text("defaultValue")
+.default_value("default text inside of a named tab")))
+.tab(tab("localizedTab")
+.label(Label::languages([("en", "Localized Tab en"), ("es", "Localized Tab es")]))
+.localized()
+.description("This tab is localized and requires a name")
+.field(text("text")))
+.tab(tab("accessControlTab")
+.read_access(|_| false)
+.description("This tab is cannot be read")
+.field(text("text")))
+.tab(tab("hooksTab")
+.label("Hooks Tab")
+.before_validate(hooks_tab_before_validate)
+.before_change(hooks_tab_before_change)
+.after_change(hooks_tab_after_change)
+.after_read(hooks_tab_after_read)
+.description("This tab has hooks")
+.field(checkbox("beforeValidate"))
+.field(checkbox("beforeChange"))
+.field(checkbox("afterChange"))
+.field(checkbox("afterRead")))
+.tab(tab("camelCaseTab")
+.field(array("array")
+.field(text("text")
+.localized())
+.field(array("array")
+.field(text("text"))))).into()
+}
+
+pub fn tabs_fields() -> Collection {
+    Collection::new("tabs-fields")
+        .read_access(|_| true)
+        .field(text("sidebarField").label("Sidebar Field").admin(
+            FieldAdmin::new().position(Position::Sidebar).description(
+                "This should not collapse despite there being many tabs pushing \
+        the main fields open.",
+            ),
+        ))
+        .field(
+            checkbox("conditionalTabVisible")
+                .label("Toggle Conditional Tab")
+                .admin(FieldAdmin::new().position(Position::Sidebar).description(
+                    "When active, the conditional tab should be visible. When inactive, \
+        it should be hidden.",
+                )),
+        )
+        .field(tabs_field())
+        .field(
+            collapsible("Tabs within Collapsible").field(
+                tabs()
+                    .tab(
+                        unnamed_tab("Nested Tab One")
+                            .description("Here is a description for a nested tab")
+                            .field(textarea("textarea")),
+                    )
+                    .tab(
+                        unnamed_tab("Nested Tab Two")
+                            .description("Description for tab two")
+                            .field(text("anotherText").required()),
+                    )
+                    .tab(
+                        tab("nestedTab")
+                            .label("Nested Tab with Name")
+                            .description(
+                                "This tab has a name, which should namespace the contained fields.",
+                            )
+                            .field(text("text")),
+                    ),
+            ),
+        )
+        .field(
+            ui("activeTabButton").admin(
+                FieldAdmin::new()
+                    .components(FieldComponents {
+                        field: Some("/collections/Tabs/ActiveTabButton.js#ActiveTabButton".into()),
+                        ..FieldComponents::default()
+                    })
+                    .position(Position::Sidebar),
+            ),
+        )
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:75
+//
+// ({ conditionalTab }) =>
+// !!conditionalTab?.nestedConditionalTabVisible
+fn conditional_tab_condition(_: ConditionArgs) -> bool {
+    true
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:109
+//
+// ({ conditionalTab }) =>
+// !!conditionalTab?.nestedConditionalTabVisible
+fn nested_conditional_tab_condition(_: ConditionArgs) -> bool {
+    true
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:117
+//
+// ({ conditionalTabVisible }) => !!conditionalTabVisible
+fn tabs_fields_conditional_tab_condition(_: ConditionArgs) -> bool {
+    true
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:297
+//
+// ({ data = {} }) => {
+//   if (!data.hooksTab) {
+//     data.hooksTab = {}
+//   }
+//   data.hooksTab.beforeValidate = true
+//   return data.hooksTab
+// }
+fn hooks_tab_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
+    Err(Error::not_implemented(
+        "fields/collections/Tabs/index.ts:297",
+    ))
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:306
+//
+// ({ data = {} }) => {
+//   if (!data.hooksTab) {
+//     data.hooksTab = {}
+//   }
+//   data.hooksTab.beforeChange = true
+//   return data.hooksTab
+// }
+fn hooks_tab_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
+    Err(Error::not_implemented(
+        "fields/collections/Tabs/index.ts:306",
+    ))
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:315
+//
+// ({ originalDoc }) => {
+//   originalDoc.hooksTab.afterChange = true
+//   return originalDoc.hooksTab
+// }
+fn hooks_tab_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
+    Err(Error::not_implemented(
+        "fields/collections/Tabs/index.ts:315",
+    ))
+}
+
+// Not ported yet: fields/collections/Tabs/index.ts:321
+//
+// ({ data = {} }) => {
+//   if (!data.hooksTab) {
+//     data.hooksTab = {}
+//   }
+//   data.hooksTab.afterRead = true
+//   return data.hooksTab
+// }
+fn hooks_tab_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
+    Err(Error::not_implemented(
+        "fields/collections/Tabs/index.ts:321",
+    ))
+}

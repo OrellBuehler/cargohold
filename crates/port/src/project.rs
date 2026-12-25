@@ -1,0 +1,566 @@
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    fs,
+    path::{Path, PathBuf},
+};
+
+use oxc::{
+    allocator::Allocator,
+    ast::{
+        AstKind,
+        ast::{
+            Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
+            Program, Statement,
+        },
+    },
+    parser::Parser,
+    semantic::{AstNodes, NodeId, Semantic, SemanticBuilder, SymbolId},
+    span::{GetSpan, SourceType, Span},
+};
+
+use crate::Result;
+
+pub type FileId = usize;
+pub type SiteId = usize;
+
+pub struct Project<'a> {
+    pub root: PathBuf,
+    pub files: Vec<File<'a>>,
+    pub sites: Vec<Site>,
+    by_path: HashMap<PathBuf, FileId>,
+}
+
+pub struct File<'a> {
+    pub path: PathBuf,
+    pub name: String,
+    pub source: &'a str,
+    pub program: &'a Program<'a>,
+    pub semantic: Semantic<'a>,
+    pub imports: HashMap<SymbolId, Import>,
+    pub exports: HashMap<String, Export>,
+    pub sites: HashMap<u32, Vec<SiteId>>,
+    references: Vec<Use>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Import {
+    pub from: Source,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    File(FileId),
+    Package(String),
+}
+
+#[derive(Clone, Debug)]
+pub enum Export {
+    Local(SymbolId),
+    From(Source, String),
+    Default,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Site {
+    pub file: FileId,
+    pub node: NodeId,
+    pub span: Span,
+    pub kind: SiteKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SiteKind {
+    Array,
+    Call,
+    Function,
+    Object,
+}
+
+#[derive(Clone, Copy)]
+struct Use {
+    start: u32,
+    symbol: SymbolId,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Binding {
+    pub file: FileId,
+    pub name: String,
+}
+
+impl<'a> Project<'a> {
+    pub fn load(allocator: &'a Allocator, root: &Path, entries: &[PathBuf]) -> Result<Self> {
+        let aliases = Aliases::read(root)?;
+        let mut project = Self {
+            root: root.to_path_buf(),
+            files: Vec::new(),
+            sites: Vec::new(),
+            by_path: HashMap::new(),
+        };
+        let mut queue: VecDeque<PathBuf> = VecDeque::new();
+        let mut seen = HashSet::new();
+        for entry in entries {
+            if seen.insert(entry.clone()) {
+                queue.push_back(entry.clone());
+            }
+        }
+        while let Some(path) = queue.pop_front() {
+            let file = File::parse(allocator, root, &path)?;
+            for specifier in file.specifiers() {
+                if let Some(found) = aliases.resolve(&path, specifier)
+                    && seen.insert(found.clone())
+                {
+                    queue.push_back(found);
+                }
+            }
+            project.by_path.insert(path, project.files.len());
+            project.files.push(file);
+        }
+        for id in 0..project.files.len() {
+            let path = project.files[id].path.clone();
+            let by_path = &project.by_path;
+            let locate = |specifier: &str| match aliases.resolve(&path, specifier) {
+                Some(found) => Source::File(by_path[&found]),
+                None => Source::Package(specifier.into()),
+            };
+            let (imports, exports) = project.files[id].links(&locate);
+            project.files[id].imports = imports;
+            project.files[id].exports = exports;
+        }
+        for id in 0..project.files.len() {
+            project.add_sites(id);
+        }
+        Ok(project)
+    }
+
+    fn add_sites(&mut self, id: FileId) {
+        let file = &mut self.files[id];
+        for node in file.semantic.nodes().iter() {
+            let kind = match node.kind() {
+                AstKind::ArrayExpression(_) => SiteKind::Array,
+                AstKind::ObjectExpression(_) => SiteKind::Object,
+                AstKind::ArrowFunctionExpression(_) => SiteKind::Function,
+                AstKind::Function(function) if function.body.is_some() => SiteKind::Function,
+                AstKind::CallExpression(_) => SiteKind::Call,
+                _ => continue,
+            };
+            let span = node.kind().span();
+            let site = self.sites.len();
+            self.sites.push(Site {
+                file: id,
+                node: node.id(),
+                span,
+                kind,
+            });
+            file.sites.entry(span.start).or_default().push(site);
+        }
+    }
+
+    pub fn file(&self, path: &Path) -> Option<FileId> {
+        self.by_path.get(path).copied()
+    }
+
+    pub fn kind(&self, site: SiteId) -> AstKind<'a> {
+        let site = self.sites[site];
+        self.files[site.file].semantic.nodes().kind(site.node)
+    }
+
+    pub fn text(&self, site: SiteId) -> &'a str {
+        let site = self.sites[site];
+        site.span.source_text(self.files[site.file].source)
+    }
+
+    pub fn location(&self, site: SiteId) -> String {
+        let Site { file, span, .. } = self.sites[site];
+        self.line(file, span.start)
+    }
+
+    pub fn line(&self, file: FileId, at: u32) -> String {
+        let file = &self.files[file];
+        let line = file.source[..at as usize].matches('\n').count() + 1;
+        format!("{}:{line}", file.name)
+    }
+
+    pub fn site_of(&self, file: FileId, span: Span) -> Option<SiteId> {
+        let sites = self.files[file].sites.get(&span.start)?;
+        sites
+            .iter()
+            .copied()
+            .find(|site| self.sites[*site].span == span)
+    }
+
+    pub fn binding(&self, site: SiteId) -> Option<Binding> {
+        let Site { file, node, .. } = self.sites[site];
+        let nodes = self.files[file].semantic.nodes();
+        let name = binding_name(nodes, node)?;
+        Some(Binding { file, name })
+    }
+
+    pub fn resolve(&self, file: FileId, symbol: SymbolId) -> Resolved {
+        let own = &self.files[file];
+        match own.imports.get(&symbol) {
+            Some(import) => self.resolve_export(&import.from, &import.name, 0),
+            None => Resolved::Local(file, symbol),
+        }
+    }
+
+    fn resolve_export(&self, from: &Source, name: &str, depth: usize) -> Resolved {
+        let file = match from {
+            Source::File(file) => *file,
+            Source::Package(package) => {
+                return Resolved::Package(package.clone(), name.into());
+            }
+        };
+        let exports = &self.files[file].exports;
+        match exports.get(name) {
+            Some(Export::Local(symbol)) => self.resolve(file, *symbol),
+            Some(Export::From(source, name)) if depth < 20 => {
+                self.resolve_export(source, name, depth + 1)
+            }
+            Some(Export::Default) => Resolved::Default(file),
+            _ => exports
+                .iter()
+                .filter(|(key, _)| key.starts_with('*') && depth < 20)
+                .find_map(|(_, export)| match export {
+                    Export::From(source, _) => match self.resolve_export(source, name, depth + 1) {
+                        Resolved::Unknown | Resolved::Package(..) => None,
+                        found => Some(found),
+                    },
+                    _ => None,
+                })
+                .unwrap_or(Resolved::Unknown),
+        }
+    }
+
+    pub fn free_variables(&self, site: SiteId) -> Vec<SymbolId> {
+        let Site { file, span, .. } = self.sites[site];
+        let file = &self.files[file];
+        let scoping = file.semantic.scoping();
+        let from = file
+            .references
+            .partition_point(|reference| reference.start < span.start);
+        let mut symbols: Vec<SymbolId> = Vec::new();
+        for reference in &file.references[from..] {
+            if reference.start >= span.end {
+                break;
+            }
+            let declared = scoping.symbol_span(reference.symbol);
+            let is_inside = declared.start >= span.start && declared.end <= span.end;
+            if !is_inside && !symbols.contains(&reference.symbol) {
+                symbols.push(reference.symbol);
+            }
+        }
+        symbols
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolved {
+    Local(FileId, SymbolId),
+    Default(FileId),
+    Package(String, String),
+    Unknown,
+}
+
+fn binding_name(nodes: &AstNodes<'_>, node: NodeId) -> Option<String> {
+    if let AstKind::Function(function) = nodes.kind(node)
+        && function.is_declaration()
+    {
+        let is_default = matches!(
+            nodes.parent_kind(node),
+            AstKind::ExportDefaultDeclaration(_)
+        );
+        return is_top_level(nodes, node).then(|| match &function.id {
+            Some(id) if !is_default => id.name.to_string(),
+            _ => "default".into(),
+        });
+    }
+    let mut current = node;
+    loop {
+        current = nodes.parent_id(current);
+        match nodes.kind(current) {
+            AstKind::TSAsExpression(_)
+            | AstKind::TSSatisfiesExpression(_)
+            | AstKind::TSNonNullExpression(_)
+            | AstKind::AwaitExpression(_)
+            | AstKind::ParenthesizedExpression(_) => {}
+            AstKind::ExportDefaultDeclaration(_) => return Some("default".into()),
+            AstKind::VariableDeclarator(declarator) => {
+                let name = declarator.id.get_binding_identifier()?.name.to_string();
+                let declaration = nodes.parent_id(current);
+                return is_top_level(nodes, declaration).then_some(name);
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn is_top_level(nodes: &AstNodes<'_>, node: NodeId) -> bool {
+    let parent = nodes.parent_id(node);
+    match nodes.kind(parent) {
+        AstKind::Program(_) | AstKind::ExportDefaultDeclaration(_) => true,
+        AstKind::ExportDeclaration(_) => {
+            matches!(nodes.parent_kind(parent), AstKind::Program(_))
+        }
+        _ => false,
+    }
+}
+
+impl<'a> File<'a> {
+    fn parse(allocator: &'a Allocator, root: &Path, path: &Path) -> Result<Self> {
+        let source =
+            fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let source = allocator.alloc_str(&source);
+        let kind = SourceType::from_path(path).map_err(|error| error.to_string())?;
+        let parsed = Parser::new(allocator, source, kind).parse();
+        if let Some(error) = parsed.diagnostics.first() {
+            return Err(format!("{}: {error}", path.display()).into());
+        }
+        let program: &'a Program<'a> = allocator.alloc(parsed.program);
+        let semantic = SemanticBuilder::new()
+            .with_build_nodes(true)
+            .build(program)
+            .semantic;
+        let scoping = semantic.scoping();
+        let mut references = Vec::new();
+        for symbol in scoping.symbol_ids() {
+            for reference in scoping.get_resolved_references(symbol) {
+                if !reference.is_type() || reference.is_value() {
+                    references.push(Use {
+                        start: semantic.reference_span(reference).start,
+                        symbol,
+                    });
+                }
+            }
+        }
+        references.sort_by_key(|reference| reference.start);
+        let name = path.strip_prefix(root).unwrap_or(path);
+        Ok(Self {
+            path: path.to_path_buf(),
+            name: name.to_string_lossy().into_owned(),
+            source,
+            program,
+            semantic,
+            imports: HashMap::new(),
+            exports: HashMap::new(),
+            sites: HashMap::new(),
+            references,
+        })
+    }
+
+    pub fn is_client(&self) -> bool {
+        self.program
+            .directives
+            .iter()
+            .any(|directive| directive.directive == "use client")
+    }
+
+    fn specifiers(&self) -> Vec<&'a str> {
+        self.program
+            .body
+            .iter()
+            .filter_map(|statement| match statement {
+                Statement::ImportDeclaration(import) if !import.import_kind.is_type() => {
+                    Some(import.source.value.as_str().unwrap_or_default())
+                }
+                Statement::ExportFromDeclaration(export) if !export.export_kind.is_type() => {
+                    Some(export.source.value.as_str().unwrap_or_default())
+                }
+                Statement::ExportAllDeclaration(export) if !export.export_kind.is_type() => {
+                    Some(export.source.value.as_str().unwrap_or_default())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn links(
+        &self,
+        locate: &dyn Fn(&str) -> Source,
+    ) -> (HashMap<SymbolId, Import>, HashMap<String, Export>) {
+        let mut imports = HashMap::new();
+        let mut exports = HashMap::new();
+        let scoping = self.semantic.scoping();
+        let root = scoping.root_scope_id();
+        let local = |name: &str| scoping.get_binding(root, name.into());
+        for statement in &self.program.body {
+            match statement {
+                Statement::ImportDeclaration(import) if !import.import_kind.is_type() => {
+                    let from = locate(import.source.value.as_str().unwrap_or_default());
+                    for specifier in import.specifiers.iter().flatten() {
+                        let (binding, name) = match specifier {
+                            ImportDeclarationSpecifier::ImportSpecifier(specifier) => {
+                                if specifier.import_kind.is_type() {
+                                    continue;
+                                }
+                                (&specifier.local, specifier.imported.name().to_string())
+                            }
+                            ImportDeclarationSpecifier::ImportDefaultSpecifier(specifier) => {
+                                (&specifier.local, "default".into())
+                            }
+                            ImportDeclarationSpecifier::ImportNamespaceSpecifier(specifier) => {
+                                (&specifier.local, "*".into())
+                            }
+                        };
+                        imports.insert(
+                            binding.symbol_id(),
+                            Import {
+                                from: from.clone(),
+                                name,
+                            },
+                        );
+                    }
+                }
+                Statement::ExportFromDeclaration(export) if !export.export_kind.is_type() => {
+                    let from = locate(export.source.value.as_str().unwrap_or_default());
+                    for specifier in &export.specifiers {
+                        exports.insert(
+                            specifier.exported.name().to_string(),
+                            Export::From(from.clone(), specifier.local.name().to_string()),
+                        );
+                    }
+                }
+                Statement::ExportAllDeclaration(export) if !export.export_kind.is_type() => {
+                    let from = locate(export.source.value.as_str().unwrap_or_default());
+                    let name = match &export.exported {
+                        Some(name) => name.name().to_string(),
+                        None => format!("*{}", exports.len()),
+                    };
+                    exports.insert(name, Export::From(from, "*".into()));
+                }
+                Statement::ExportNamedDeclaration(export) if !export.export_kind.is_type() => {
+                    for specifier in &export.specifiers {
+                        if let Some(symbol) = local(&specifier.local.name()) {
+                            exports.insert(
+                                specifier.exported.name().to_string(),
+                                Export::Local(symbol),
+                            );
+                        }
+                    }
+                }
+                Statement::ExportDeclaration(export) => match &export.declaration {
+                    Declaration::VariableDeclaration(declaration) => {
+                        for declarator in &declaration.declarations {
+                            for binding in declarator.id.get_binding_identifiers() {
+                                exports.insert(
+                                    binding.name.to_string(),
+                                    Export::Local(binding.symbol_id()),
+                                );
+                            }
+                        }
+                    }
+                    Declaration::FunctionDeclaration(function) => {
+                        if let Some(id) = &function.id {
+                            exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));
+                        }
+                    }
+                    _ => {}
+                },
+                Statement::ExportDefaultDeclaration(export) => {
+                    let symbol = match &export.declaration {
+                        ExportDefaultDeclarationKind::Identifier(name) => local(&name.name),
+                        _ => None,
+                    };
+                    exports.insert(
+                        "default".into(),
+                        symbol.map_or(Export::Default, Export::Local),
+                    );
+                }
+                _ => {}
+            }
+        }
+        (imports, exports)
+    }
+
+    pub fn initializer(&self, symbol: SymbolId) -> Option<&'a Expression<'a>> {
+        let nodes = self.semantic.nodes();
+        let declaration = self.semantic.scoping().symbol_declaration(symbol);
+        match nodes.kind(declaration) {
+            AstKind::VariableDeclarator(declarator)
+                if declarator.id.get_binding_identifier().is_some()
+                    && is_top_level(nodes, nodes.parent_id(declaration)) =>
+            {
+                declarator.init.as_ref()
+            }
+            _ => None,
+        }
+    }
+}
+
+struct Aliases {
+    base: PathBuf,
+    paths: Vec<(String, String)>,
+}
+
+impl Aliases {
+    fn read(root: &Path) -> Result<Self> {
+        let mut aliases = Self {
+            base: root.to_path_buf(),
+            paths: Vec::new(),
+        };
+        let Ok(text) = fs::read_to_string(root.join("tsconfig.json")) else {
+            return Ok(aliases);
+        };
+        let allocator = Allocator::default();
+        let text = format!("({text}\n)");
+        let parsed = Parser::new(&allocator, &text, SourceType::ts()).parse();
+        let Some(Statement::ExpressionStatement(statement)) = parsed.program.body.first() else {
+            return Err("tsconfig.json is not an object".into());
+        };
+        let config = crate::json::literal(&statement.expression).unwrap_or_default();
+        let options = &config["compilerOptions"];
+        if let Some(base) = options["baseUrl"].as_str() {
+            aliases.base = root.join(base);
+        }
+        for (from, to) in options["paths"].as_object().into_iter().flatten() {
+            if let Some(to) = to.get(0).and_then(|to| to.as_str()) {
+                aliases.paths.push((from.clone(), to.into()));
+            }
+        }
+        Ok(aliases)
+    }
+
+    fn resolve(&self, from: &Path, specifier: &str) -> Option<PathBuf> {
+        if specifier.starts_with('.') {
+            return find_file(&from.parent()?.join(specifier));
+        }
+        if specifier == "payload" || specifier.starts_with("@payloadcms/") {
+            return None;
+        }
+        self.paths.iter().find_map(|(alias, target)| {
+            let path = match alias.split_once('*') {
+                Some((before, after)) => {
+                    target.replacen('*', specifier.strip_prefix(before)?.strip_suffix(after)?, 1)
+                }
+                None if alias == specifier => target.clone(),
+                None => return None,
+            };
+            find_file(&self.base.join(path))
+        })
+    }
+}
+
+fn find_file(path: &Path) -> Option<PathBuf> {
+    const EXTENSIONS: [&str; 5] = ["ts", "tsx", "js", "jsx", "mjs"];
+    let extension = path
+        .extension()
+        .map(|extension| extension.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut candidates = Vec::new();
+    match extension.as_str() {
+        "js" | "jsx" | "mjs" => {
+            candidates.extend(["ts", "tsx"].map(|extension| path.with_extension(extension)));
+            candidates.push(path.to_path_buf());
+        }
+        "ts" | "tsx" => candidates.push(path.to_path_buf()),
+        _ => {}
+    }
+    let text = path.to_string_lossy().into_owned();
+    candidates.extend(EXTENSIONS.map(|extension| PathBuf::from(format!("{text}.{extension}"))));
+    candidates.extend(EXTENSIONS.map(|extension| path.join(format!("index.{extension}"))));
+    candidates
+        .into_iter()
+        .find(|candidate| candidate.is_file() && !candidate.to_string_lossy().ends_with(".d.ts"))
+        .and_then(|found| found.canonicalize().ok())
+}
