@@ -184,6 +184,7 @@ sdk/int.spec.ts > @payloadcms/sdk > should execute access
 sdk/int.spec.ts > @payloadcms/sdk > should execute count
 sdk/int.spec.ts > @payloadcms/sdk > should execute count with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute create
+sdk/int.spec.ts > @payloadcms/sdk > should execute create with file
 sdk/int.spec.ts > @payloadcms/sdk > should execute delete (bulk)
 sdk/int.spec.ts > @payloadcms/sdk > should execute delete (bulk) with trash
 sdk/int.spec.ts > @payloadcms/sdk > should execute delete (by ID)
