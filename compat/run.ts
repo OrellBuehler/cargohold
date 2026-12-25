@@ -218,8 +218,12 @@ const reference = async () => {
 
 const chooseFiles = async () => {
   const { owners } = await readAreas()
-  const chosen = area ? [...owners].filter(([, owner]) => owner === area).map(([suite]) => suite) : []
-  return selectFiles([...suites, ...chosen])
+  const owned = area ? [...owners].filter(([, owner]) => owner === area).map(([suite]) => suite) : []
+  const tested = new Set((await findFiles()).map(suiteOf))
+  for (const suite of owned.filter((name) => !tested.has(name))) {
+    console.log(`not run  ${suite}: Payload has no integration tests for it`)
+  }
+  return selectFiles([...suites, ...owned.filter((name) => tested.has(name))])
 }
 
 const tryOut = async (target: Target = 'cargohold') => {
