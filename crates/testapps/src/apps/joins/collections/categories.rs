@@ -1,6 +1,8 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents, FieldHookArgs,
-    FieldHookOutput, Result, checkbox, field, group, join, text,
+    Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents, FieldError, FieldHookArgs,
+    Result, Value, checkbox, field, group, join,
+    js::{Js, Prop},
+    text,
 };
 
 pub fn categories() -> Collection {
@@ -95,23 +97,16 @@ pub fn categories() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: joins/collections/Categories.ts:207
-//
-// ({ data }) => {
-//   if (data?.enableErrorOnJoin) {
-//     throw new ValidationError({
-//       collection: 'categories',
-//       errors: [
-//         {
-//           message: 'enableErrorOnJoin is true',
-//           path: 'joinWithError',
-//         },
-//       ],
-//     })
-//   }
-// }
-fn join_with_error_before_validate(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "joins/collections/Categories.ts:207",
-    ))
+fn join_with_error_before_validate(args: FieldHookArgs) -> Result<Option<Value>> {
+    if args.data.prop("enableErrorOnJoin").is_truthy() {
+        let error = FieldError {
+            label: None,
+            locale: None,
+            message: "enableErrorOnJoin is true".into(),
+            path: "joinWithError".into(),
+            table_name: None,
+        };
+        return Err(Error::validation(&args.req.i18n, None, None, vec![error]));
+    }
+    Ok(args.value)
 }
