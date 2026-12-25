@@ -12,11 +12,16 @@ Turns queries into documents: filter, sort, page, select, populate and localize.
 
 ## State
 
-From the first slice:
+- **There:** `find`, `find_by_id`, `find_distinct` and `count` with access rules, hooks, sort, pages, trash, drafts, joins and lock status. `crates/query` checks every filter, sort and join against hidden fields, field access rules and the read rules of related collections, and has the helpers for `select`, drafts, version fields and paths that other areas use.
+- **Missing:** the walk over a found document (`select`, `depth`, `populate`, locales) comes from [Hooks and Local API](hooks-and-local-api.md). Filters on relationships, `select`, joins and drafts in SQL come from [Postgres](postgres.md).
 
-- **There:** `find` with access rules, hooks, sort and pages. `crates/query` refuses a filter or sort on a hidden field, so that password hashes cannot be guessed through queries.
-- **Missing:** find by ID, find one, count, distinct, joins, `select`, `populate`, drafts, trash, locales. Relationships are returned as IDs at every depth. A query on a field with a read rule is refused with 501.
-- `compare` with real Payload shows no difference in the rows of `collections-rest`, only in relationships that Payload populates.
+What a query does differently from Payload:
+
+- Field access rules run only for the fields in the query, not for all fields of the collection. A rule that only looks at the request gives the same answer.
+- In a path over several relationships, each step keeps to the documents the user may read. Payload applies the later rules to the wrong document.
+- Virtual fields also work in access rules of related collections and in filters of joins.
+- A path with more than 100 segments is rejected, so that a long one cannot exhaust the stack.
+- `findDistinct` also works on a virtual field inside a group. Payload fails there.
 
 ## Work, in this order
 
