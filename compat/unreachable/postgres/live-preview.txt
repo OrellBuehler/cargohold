@@ -1,0 +1,2 @@
+# it never calls Cargohold, so it says nothing about it
+live-preview/int.spec.ts > Collections - Live Preview > should reuse the frontendURL passed to the preview functions

@@ -15,7 +15,7 @@ export type TestResult = {
   error?: string
   flaky?: boolean
   id: string
-  state: 'failed' | 'passed' | 'pending' | 'skipped' | 'todo'
+  state: 'failed' | 'passed' | 'pending' | 'skipped' | 'todo' | 'untouched'
 }
 
 export type Results = {
@@ -50,9 +50,38 @@ export const findFiles = async () => {
   return files.sort()
 }
 
+const valueOf = (source: string, name: string, pattern: string) =>
+  source.match(new RegExp(`const ${name}\\b.*=\\s*(${pattern})`))?.[1]
+
+export const configIn = (source: string): string | undefined => {
+  const text = `'[^']*'|"[^"]*"|\`[^\`]*\``
+  const object = '\\{[^}]*\\}'
+  let options = source.match(new RegExp(`test\\.suite\\(\\s*(?:${text}),\\s*(${object}|\\w+)`))?.[1]
+  if (options && !options.startsWith('{')) {
+    options = valueOf(source, options, object)
+  }
+  if (!options) {
+    throw new Error('the options of test.suite are written in a way the harness cannot read')
+  }
+  const config = options.match(new RegExp(`\\bconfig:\\s*(${text}|\\w+)`))?.[1]
+  if (!config) {
+    return undefined
+  }
+  const quoted = /^['"`]/.test(config) ? config : valueOf(source, config, text)
+  if (!quoted) {
+    throw new Error('the config of test.suite is written in a way the harness cannot read')
+  }
+  return quoted.slice(1, -1)
+}
+
 const configOf = async (file: string) => {
   const source = await readFile(path.join(payloadDir, 'test', file), 'utf8')
-  const config = source.match(/test\.suite\([^{]*\{[^}]*?config:\s*['"]([^'"]+)['"]/)?.[1]
+  let config: string | undefined
+  try {
+    config = configIn(source)
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`)
+  }
   return config && path.join(path.dirname(file), config)
 }
 
@@ -77,11 +106,18 @@ export const split = async (files: string[], jobs: number) => {
   return parts.map((part) => part.files)
 }
 
-const readTranscript = async (file: string): Promise<Entry[]> =>
+const readLines = async <T>(file: string): Promise<T[]> =>
   (await readFile(file, 'utf8').catch(() => ''))
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
+
+const idOf = ({ test, testPath }: { test: string; testPath: string }) =>
+  [path.relative(path.join(payloadDir, 'test'), testPath), test]
+    .join(' > ')
+    .replaceAll(payloadDir, '.')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 const environment = {
   AWS_ACCESS_KEY_ID: 'localstack',
@@ -125,7 +161,7 @@ export const runSuites = async ({
       const config = await configOf(file)
       const app = config?.replace(/\.[jt]s$/, '').replace(/\/config$/, '')
       if (!app) {
-        results.notRun.set(file, 'it starts no app')
+        results.notRun.set(file, 'it starts no app from a config file')
       } else if (!ported.has(app)) {
         results.notRun.set(file, `${app} is not ported to Rust yet`)
       } else {
@@ -144,6 +180,7 @@ export const runSuites = async ({
       const name = `${databasePrefix}_${target}_${index}`
       const output = path.join(folder, `${index}.jsonl`)
       const log = path.join(folder, `${index}.log`)
+      const touchedFile = path.join(folder, `${index}.touched.jsonl`)
       const transcriptFile = path.join(folder, `${index}.transcript.jsonl`)
       const child = Bun.spawn(
         [
@@ -167,6 +204,7 @@ export const runSuites = async ({
             CARGOHOLD_RESULTS: output,
             CARGOHOLD_RETRY: String(retry),
             CARGOHOLD_TARGET: target,
+            CARGOHOLD_TOUCHED: target === 'payload' ? '' : touchedFile,
             CARGOHOLD_TRANSCRIPT: transcript ? transcriptFile : '',
             CI: '',
             PAYLOAD_DATABASE: database,
@@ -176,10 +214,7 @@ export const runSuites = async ({
         },
       )
       const code = await child.exited
-      const lines = (await readFile(output, 'utf8').catch(() => ''))
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line))
+      const lines = await readLines<any>(output)
 
       for (const line of lines) {
         if (line.type === 'test') {
@@ -195,14 +230,24 @@ export const runSuites = async ({
         }
       }
 
+      if (target !== 'payload') {
+        const calls = await readLines<{ missing: boolean; test: string; testPath: string }>(touchedFile)
+        const touched = new Set(calls.map(idOf))
+        const missing = new Set(calls.filter((call) => call.missing).map(idOf))
+        for (const test of lines.filter((line) => line.type === 'test')) {
+          const id = test.id.replace(/ #\d+$/, '')
+          if (test.state === 'passed' && missing.has(id)) {
+            test.state = 'failed'
+            test.error = 'Cargohold answered "is not implemented yet" during this test'
+          } else if (target === 'cargohold' && test.state === 'passed' && !touched.has(id)) {
+            test.state = 'untouched'
+          }
+        }
+      }
+
       if (transcript) {
-        for (const entry of await readTranscript(transcriptFile)) {
-          const file = path.relative(path.join(payloadDir, 'test'), entry.testPath)
-          const id = [file, entry.test]
-            .join(' > ')
-            .replaceAll(payloadDir, '.')
-            .replace(/\s+/g, ' ')
-            .trim()
+        for (const entry of await readLines<Entry>(transcriptFile)) {
+          const id = idOf(entry)
           results.transcripts.set(id, [...(results.transcripts.get(id) ?? []), entry])
         }
       }

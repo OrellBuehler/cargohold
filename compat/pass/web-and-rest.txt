@@ -1,6 +1,6 @@
+# collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response: tests a JavaScript function and never calls Cargohold
 collections-rest/int.spec.ts > collections-rest > CRUD > should create
 collections-rest/int.spec.ts > collections-rest > CRUD > should find
 collections-rest/int.spec.ts > collections-rest > CRUD > should find where id
 collections-rest/int.spec.ts > collections-rest > CRUD > should find with pagination false
 collections-rest/int.spec.ts > collections-rest > CRUD > should return 400 when request body contains malformed JSON
-collections-rest/tanstack-server-adapter.int.spec.ts > TanStack server adapter > should preserve multiple cookies in one response

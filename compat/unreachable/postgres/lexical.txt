@@ -1,0 +1,37 @@
+# expected '/text-fields/1' to be '/en/text-fields/1' // Object.is equality
+lexical/lexical.int.spec.ts > Lexical > Localization > should generate the frontend URL of internal links in each locale
+
+# expected 200 to be 403 // Object.is equality
+lexical/lexical.int.spec.ts > Lexical > basic > should not populate relationships to collections outside enabledCollections
+
+# expected undefined to be 'create' // Object.is equality
+lexical/lexical.int.spec.ts > Lexical > Autosave > should populate previousValue in afterChange hooks for fields inside lexical
+
+# it never calls Cargohold, so it says nothing about it
+lexical/lexical.int.spec.ts > Lexical block interface generation > content-hashes a colliding lexical block instead of silently overwriting it
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > aliases the shared input name when input and output are the same
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > generates schemas quickly across many fields using multiple named editors
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > generates the alias as a TypeScript type alias
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > includes the content of an aliased editor once in the CLI and MCP input schema
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > keeps $ characters in the name
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > keeps separate types for named editors that generate different types
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > keeps separate types for named editors with different custom link fields
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > makes a second name for the same editor an alias of the first
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > names the node union after the editor
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > shares the name between editors that generate the same type
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > shares the name between editors whose features are in a different order
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when editors with the same name generate different types
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the input name is also the interface of a collection
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also a collection definition
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also a type written as raw TypeScript
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also the generated name of an unnamed editor
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also the interface of a collection
+lexical/lexical.int.spec.ts > Lexical editor interfaceName > throws when the name is also the select interface of a group
+lexical/lexical.int.spec.ts > Lexical inline block node type generation > generates a named block used in both a blocks field and the editor
+lexical/lexical.int.spec.ts > Lexical inline block node type generation > omits the inline-block node type when no inline blocks are configured
+lexical/lexical.int.spec.ts > Lexical link fields interface generation > gives editors with identical nodes but different custom link fields distinct interfaces
+lexical/lexical.int.spec.ts > Lexical node union naming > gives editors that reference different collections distinct node unions
+lexical/lexical.int.spec.ts > Lexical node union naming > keeps the node union name when collections are added
+lexical/lexical.int.spec.ts > Lexical node union naming > keeps the output node union name when the first collections are added
+lexical/lexical.int.spec.ts > Lexical root editor sanitization > should resolve referenced blocks after their fields are sanitized
+lexical/lexical.int.spec.ts > Lexical upload node type generation > reflects UploadFeature extra fields in the generated upload node type

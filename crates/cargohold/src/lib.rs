@@ -4,6 +4,7 @@ pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{Postgres, postgres};
 pub use cargohold_http::{handle, read_data, serve};
 pub use cargohold_local_api::LocalApi;
+pub use cargohold_translations as languages;
 
 pub async fn start(config: Config) -> Result<Cms> {
     if config.settings.secret.is_empty() {

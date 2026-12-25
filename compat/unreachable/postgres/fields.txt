@@ -1,0 +1,28 @@
+# expected false to be true // Object.is equality
+fields/int.spec.ts > Fields > blocks > should use the inline block configuration for matching block types
+
+# it never calls Cargohold, so it says nothing about it
+fields/date-title.int.spec.ts > Date titles > should format a date in the configured time zone
+fields/date-title.int.spec.ts > Date titles > should format the Unix epoch as a valid date
+fields/date-title.int.spec.ts > Date titles > should keep the original title when a date field contains invalid text
+fields/date-title.int.spec.ts > Date titles > should omit the invalid date Infinity with and without a time zone
+fields/date-title.int.spec.ts > Date titles > should omit the invalid date Invalid Date with and without a time zone
+fields/date-title.int.spec.ts > Date titles > should omit the invalid date NaN with and without a time zone
+fields/date-title.int.spec.ts > Date titles > should omit the invalid date invalid with and without a time zone
+fields/date-title.int.spec.ts > Date titles > should omit the invalid date undefined with and without a time zone
+fields/date-title.int.spec.ts > Date titles > should omit the invalid date with and without a time zone
+fields/date-title.int.spec.ts > Date titles > should omit the invalid relative date
+fields/date-title.int.spec.ts > Date titles > should omit the invalid relative date Infinity
+fields/date-title.int.spec.ts > Date titles > should omit the invalid relative date Invalid Date
+fields/date-title.int.spec.ts > Date titles > should omit the invalid relative date NaN
+fields/date-title.int.spec.ts > Date titles > should omit the invalid relative date invalid
+fields/date-title.int.spec.ts > Date titles > should omit the invalid relative date undefined
+fields/int.spec.ts > Fields > date fields with timezones > should generate timezone field label from parent date field label
+fields/int.spec.ts > Fields > date fields with timezones > should use the sole supported timezone for calendar-day boundaries
+fields/int.spec.ts > Fields > relationships > querying > should query non-polymorphic hasMany - equals
+fields/int.spec.ts > Fields > relationships > querying > should query non-polymorphic hasMany - not_equals
+fields/int.spec.ts > Fields > relationships > querying > should query polymorphic hasMany - equals
+fields/int.spec.ts > Fields > relationships > querying > should query polymorphic hasMany - not_equals
+
+# payload.bin is not available when testing Cargohold
+fields/int.spec.ts > Fields > tabs > should hot module reload and still be able to create

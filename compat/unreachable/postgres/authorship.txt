@@ -1,0 +1,4 @@
+# it never calls Cargohold, so it says nothing about it
+authorship/int.spec.ts > Authorship > should not inject authorship fields when authorship is false
+authorship/int.spec.ts > Authorship > should only inject createdBy when updatedBy is disabled
+authorship/int.spec.ts > Authorship > should only inject updatedBy when createdBy is disabled

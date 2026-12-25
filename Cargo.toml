@@ -24,6 +24,7 @@ cargohold-ops-read = { path = "crates/ops-read" }
 cargohold-ops-write = { path = "crates/ops-write" }
 cargohold-query = { path = "crates/query" }
 cargohold-sql = { path = "crates/sql" }
+cargohold-translations = { path = "crates/translations" }
 aes = { version = "0.9", default-features = false }
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 async-trait = "0.1"

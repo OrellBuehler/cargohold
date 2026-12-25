@@ -7,7 +7,7 @@ The work is split into 22 areas. Each has one owner at a time and its own folder
 | 0 Foundation | [Contracts](contracts.md) | `crates/contracts`, `Cargo.toml` | Can start now |
 | 0 Foundation | [Test harness and CI](test-harness.md) | `compat/`, `.github/`, `deny.toml` | Can start now |
 | 1 First slice | [First slice](first-slice.md) | A thin path through nine crates | Contracts, Test harness and CI |
-| 2 Core | [App definition](app-definition.md) | `crates/cargohold`, `crates/app`, `crates/cli` | First slice |
+| 2 Core | [App definition](app-definition.md) | `crates/cargohold`, `crates/app`, `crates/cli`, `crates/translations` | First slice |
 | 2 Core | [Port tool](port-tool.md) | `crates/port`, `packages/recorder` | First slice |
 | 2 Core | [Web and REST](web-and-rest.md) | `crates/http` | First slice |
 | 2 Core | [Hooks and Local API](hooks-and-local-api.md) | `crates/hooks`, `crates/local-api` | First slice |

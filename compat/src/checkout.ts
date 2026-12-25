@@ -68,6 +68,29 @@ export const fetchPayload = async ({ updateLock = false } = {}) => {
   await writeFile(stampFile, stamp)
 }
 
+export const pinNewest = async () => {
+  const answer = await fetch('https://registry.npmjs.org/-/package/payload/dist-tags')
+  const tags = (await answer.json()) as Record<string, string>
+  const version = [pin.version, tags.beta!, tags.latest!]
+    .filter((tag) => tag.startsWith('4.'))
+    .sort(Bun.semver.order)
+    .at(-1)!
+  if (version === pin.version) {
+    console.log(`payload.json already has the newest release, ${version}`)
+    return
+  }
+  const refs = await $`git ls-remote ${pin.repository} ${`refs/tags/v${version}`} ${`refs/tags/v${version}^{}`}`.text()
+  const commit = refs.trim().split('\n').at(-1)!.split('\t')[0]
+  if (!commit) {
+    throw new Error(`Payload has no tag v${version}`)
+  }
+  await writeFile(
+    path.join(compatDir, 'payload.json'),
+    JSON.stringify({ ...pin, commit, version }, null, 2) + '\n',
+  )
+  console.log(`payload.json changed from ${pin.version} to ${version}`)
+}
+
 export const installOverlay = async () => {
   const target = path.join(payloadDir, 'test/__cargohold')
   await rm(target, { force: true, recursive: true })

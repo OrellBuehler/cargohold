@@ -1,0 +1,6 @@
+# expected "log" to be called 1 times, but got 0 times
+select/postgreslogs.int.spec.ts > Select - with postgres logs > Local API - Base > ensure optimized db update is still used when using select
+select/postgreslogs.int.spec.ts > Select - with postgres logs > Local API - Base > ensure simple update of complex collection uses optimized upsertRow with optimized returning() if only simple fields are selected
+
+# expected [] to include 'create'
+select/int.spec.ts > Select > should pass req + select context to the select function
