@@ -13,8 +13,20 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 ## State
 
 - **There:** `crates/versions` saves a version on every write, with drafts, autosave, unpublish and the limit per document, reads the latest version of a document, and works out the publish status per language. [Write path](write-path.md) wrote this, because Payload turns versions on for every collection. `src/globals` finds, updates and validates globals, with access rules, all hooks, locks, drafts, a status per language and a saved version per update. [Hooks and Local API](hooks-and-local-api.md) wrote that.
-- **Missing:** finding, counting and restoring versions.
+- `src/collections` finds, counts and restores the versions of documents, and `src/globals` those of globals. Rules for reading are taken over for versions as in Payload.
+- **Missing:** versions of uploads are refused with 501 until [Files](files.md) has them.
+
+What versions do differently from Payload:
+
 - If old versions cannot be deleted, the write fails. Payload logs the error and keeps the write.
+- `beforeRead` of a global works when one version is found by its ID. Payload loses the content of the version there.
+- A virtual field that is selected inside a version is filled in. Payload leaves it empty.
+
+As in Payload, easy to miss:
+
+- With `select` on the versions of a global, the names below `version` are lost, because the fields are looked up one level too high. By ID it works.
+- `count` includes the versions of trashed documents, `find` leaves them out.
+- What a `beforeOperation` hook changes is ignored when a version is found by its ID or restored.
 
 ## Work, in this order
 

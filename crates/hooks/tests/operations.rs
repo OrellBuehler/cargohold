@@ -5,11 +5,11 @@ use std::{
 
 use cargohold::{
     AfterChangeArgs, Auth, Authenticate, BeforeChangeArgs, BeforeDeleteArgs, BeforeOperationArgs,
-    BeforeValidateArgs, Cms, Collection, Config, Count, Create, Delete, DeleteById, Document,
-    DocumentExt, EntityConfig, Field, FieldAccessArgs, FieldHookArgs, Find, FindById, FindDistinct,
-    FindGlobal, ForgotPassword, Global, GlobalBeforeValidateArgs, HookOperation, Id, LocalApi,
-    LoginHookArgs, Memory, Plugin, ReadHookArgs, RequestOptions, ResetPassword, Update, UpdateById,
-    UpdateGlobal,
+    BeforeValidateArgs, Cms, Collection, Config, Count, CountVersions, Create, Delete, DeleteById,
+    Document, DocumentExt, EntityConfig, Field, FieldAccessArgs, FieldHookArgs, Find, FindById,
+    FindDistinct, FindGlobal, FindVersionById, FindVersions, ForgotPassword, Global,
+    GlobalBeforeValidateArgs, HookOperation, Id, LocalApi, LoginHookArgs, Memory, Plugin,
+    ReadHookArgs, RequestOptions, ResetPassword, RestoreVersion, Update, UpdateById, UpdateGlobal,
     db::{self, DbContext},
     document, field, group, json, relationship, start, text,
 };
@@ -156,6 +156,36 @@ fn before_operation_hooks_get_the_name_of_the_operation() {
             .await
             .unwrap();
         assert_eq!(log.take(), [HookOperation::Delete; 2]);
+    });
+}
+
+#[test]
+fn before_operation_hooks_get_the_name_of_the_version_operation() {
+    run(async {
+        let log = Log::new();
+        let posts = posts().versions(true).before_operation({
+            let log = log.clone();
+            move |args: BeforeOperationArgs| log.add(args.operation)
+        });
+        let config = Config::new("secret", Memory).collection(posts);
+        let cms = start(config).await.unwrap();
+        create(&cms, "posts", titled("a")).await;
+        log.take();
+
+        let args = CountVersions::new("posts").override_access(true);
+        cms.count_versions(args).await.unwrap();
+        assert_eq!(log.take(), [HookOperation::CountVersions]);
+
+        let args = FindVersions::new("posts").override_access(true);
+        let found = cms.find_versions(args).await.unwrap();
+        let id = found.docs[0].id().unwrap();
+        let args = FindVersionById::new("posts", id.clone()).override_access(true);
+        cms.find_version_by_id(args).await.unwrap();
+        assert_eq!(log.take(), [HookOperation::Read; 2]);
+
+        let args = RestoreVersion::new("posts", id).override_access(true);
+        cms.restore_version(args).await.unwrap();
+        assert_eq!(log.take(), [HookOperation::RestoreVersion]);
     });
 }
 
