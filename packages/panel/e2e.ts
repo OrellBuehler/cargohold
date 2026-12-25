@@ -134,11 +134,21 @@ const run = async (target: string, index: number): Promise<Result[]> => {
     if (shard || onlyListed) {
       const [number, total] = (shard ?? '1/1').split('/').map(Number) as [number, number]
       const list = Bun.spawn([...command, '--list', '--reporter', 'list'], settings)
+      const titles = new Set(
+        [...listed]
+          .filter((id) => onlyListed && id.startsWith(`${suite}/`))
+          .map((id) => id.split(' > ').slice(1).join(' › ')),
+      )
+      const titleOf = (line: string) => line.split(' › ').slice(2).join(' › ')
       const tests = (await new Response(list.stdout).text())
         .split('\n')
         .filter((line) => line.startsWith('  ['))
         .map((line) => line.trim().replace(/(\.spec\.ts):\d+:\d+/, '$1'))
-        .filter((line) => !onlyListed || listed.has(line.split(' › ').slice(1).join(' > ')))
+        .filter((line) => !onlyListed || titles.has(titleOf(line)))
+      const missing = titles.difference(new Set(tests.map(titleOf)))
+      if (missing.size && !options.grep) {
+        throw new Error(`Listed, but not found: ${[...missing].join(', ')}`)
+      }
       const size = Math.ceil(tests.length / total)
       const listFile = path.join(work, 'tests.txt')
       const files = [...new Bun.Glob(`${suite}/**/*.spec.ts`).scanSync(path.join(checkout, 'test'))]
