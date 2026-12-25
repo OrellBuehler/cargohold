@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use crate::{
     Result,
-    emit::{Emitted, Left, group_left},
-    merge::{Hashes, merge},
+    emit::{Edited, Emitted, Left, group_left},
+    merge::{Hashes, hash, merge, read},
     module::publish,
     rust::{align, format, write},
 };
@@ -80,11 +80,7 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
     write(&temporary.join("mod.rs"), &root)?;
     format(&temporary.join("mod.rs"))?;
 
-    let lock_path = target.folder.join(LOCK);
-    let lock: BTreeMap<String, Hashes> = match fs::read(&lock_path) {
-        Ok(text) => serde_json::from_slice(&text)?,
-        Err(_) => BTreeMap::new(),
-    };
+    let lock = read_lock(target)?;
     let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
     let mut kept = Vec::new();
     for name in files.keys() {
@@ -123,7 +119,7 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
     )?;
     format(&target.folder.join("mod.rs"))?;
     write(
-        &lock_path,
+        &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
     )?;
     write(&target.folder.join(REPORT), &report(emitted))?;
@@ -131,6 +127,31 @@ fn write_all(emitted: &Emitted, target: &Target, temporary: &Path) -> Result<Wri
         files: files.len(),
         kept,
     })
+}
+
+fn read_lock(target: &Target) -> Result<BTreeMap<String, Hashes>> {
+    Ok(match fs::read(target.folder.join(LOCK)) {
+        Ok(text) => serde_json::from_slice(&text)?,
+        Err(_) => BTreeMap::new(),
+    })
+}
+
+pub fn edited(target: &Target) -> Result<Edited> {
+    let mut edited = Edited::new();
+    for (file, hashes) in read_lock(target)? {
+        let Ok(text) = fs::read_to_string(target.folder.join(&file)) else {
+            continue;
+        };
+        let names = read(&text)
+            .items
+            .into_iter()
+            .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
+            .map(|item| item.name)
+            .collect();
+        let module = file.trim_end_matches(".rs").trim_end_matches("/mod");
+        edited.insert(module.into(), names);
+    }
+    Ok(edited)
 }
 
 fn own_modules(
@@ -145,7 +166,7 @@ fn own_modules(
     if path.file_name().is_none_or(|name| name != "mod.rs") {
         return Vec::new();
     }
-    crate::merge::read(old)
+    read(old)
         .modules
         .into_iter()
         .filter(|name| {
@@ -200,7 +221,7 @@ fn report(emitted: &Emitted) -> String {
         "# What was ported\n\nWritten by `cargohold-port`, do not edit.\n\n\
          | | Converted |\n| --- | --- |\n\
          | Apps | {} |\n| Collections | {} |\n| Globals | {} |\n| Blocks | {} |\n| Fields | {} |\n\
-         | Endpoints | {} |\n| Functions | {} of {} |\n\
+         | Endpoints | {} |\n| Functions | {} of {} |\n| Others that are written by hand | {} |\n\
          | Functions of up to 15 lines without a package, a promise or a call of Payload | {} of {} |\n",
         counts.apps,
         counts.collections,
@@ -210,6 +231,7 @@ fn report(emitted: &Emitted) -> String {
         counts.endpoints,
         counts.converted_functions,
         counts.functions,
+        counts.functions_by_hand,
         counts.converted_short_functions,
         counts.short_functions,
     );

@@ -34,6 +34,8 @@ use crate::{
 use members::{Kind, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
 
+const MAX_CLOSURE_LENGTH: usize = 200;
+
 type Result<T> = std::result::Result<T, Stop>;
 
 #[derive(Debug)]
@@ -47,6 +49,18 @@ pub struct Translation {
     pub output: String,
     pub body: String,
     pub is_expression: bool,
+}
+
+impl Translation {
+    pub fn closure(&self, args: &str) -> Option<String> {
+        if !self.is_expression || self.body.len() >= MAX_CLOSURE_LENGTH {
+            return None;
+        }
+        Some(match self.parameter.as_str() {
+            "_" => format!("|_| {}", self.body),
+            parameter => format!("|{parameter}: {args}| {}", self.body),
+        })
+    }
 }
 
 #[derive(Clone, Debug)]

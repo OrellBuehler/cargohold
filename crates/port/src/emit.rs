@@ -147,6 +147,7 @@ pub struct Counts {
     pub endpoints: usize,
     pub functions: usize,
     pub converted_functions: usize,
+    pub functions_by_hand: usize,
     pub short_functions: usize,
     pub converted_short_functions: usize,
 }
@@ -179,9 +180,12 @@ pub struct Emitter<'e, 'a> {
     left: Vec<Left>,
     counts: Counts,
     folder: PathBuf,
+    edited: Edited,
 }
 
 const SHORT_LINES: usize = 15;
+
+pub type Edited = HashMap<String, HashSet<String>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum FunctionKey {
@@ -190,7 +194,7 @@ enum FunctionKey {
 }
 
 impl<'e, 'a> Emitter<'e, 'a> {
-    pub fn new(project: &'e Project<'a>, graph: &'e Graph) -> Self {
+    pub fn new(project: &'e Project<'a>, graph: &'e Graph, edited: Edited) -> Self {
         let mut uses = vec![0; graph.nodes.len()];
         for node in &graph.nodes {
             let children: Vec<&Value> = match &node.kind {
@@ -230,6 +234,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             left: Vec::new(),
             counts: Counts::default(),
             folder: project.root.clone(),
+            edited,
         }
     }
 
@@ -1832,23 +1837,20 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .map(|binding| snake(&binding.name));
         let is_positional = matches!(name, "external_file_header_filter" | "preview");
         let translated = translate(self.project, self.graph, node, signature, is_positional);
-        if let Ok(function) = &translated
-            && function.is_expression
-            && binding.is_none()
-            && function.body.len() < 200
-        {
-            self.count(node, true);
-            return Some(match function.parameter.as_str() {
-                "_" => format!("|_| {}", function.body),
-                parameter => format!("|{parameter}: {}| {}", signature.args, function.body),
-            });
-        }
         let body = translated
             .as_ref()
             .map_or(String::new(), |function| function.body.clone());
+        let closure = translated
+            .as_ref()
+            .ok()
+            .filter(|_| binding.is_none())
+            .and_then(|function| function.closure(signature.args));
         let id = (id, signature.args, signature.output, body);
         if let Some((module, name)) = self.functions.get(&id) {
-            return Some(reference(*module, name));
+            return Some(match closure {
+                Some(closure) if !self.is_edited(*module, name) => closure,
+                _ => reference(*module, name),
+            });
         }
         self.count(node, translated.is_ok());
         let (module, at, location, original) = match node.site {
@@ -1885,6 +1887,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
         }
         let name = self.modules[module].name(&candidates);
+        if let Some(closure) = closure
+            && !self.is_edited(module, &name)
+        {
+            self.functions.insert(id, (module, name));
+            return Some(closure);
+        }
         match translated {
             Ok(function) => {
                 self.modules[module].add(Definition {
@@ -1902,8 +1910,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 });
             }
             Err(reason) => {
+                let is_new = !self.is_edited(module, &name);
                 self.stub(module, at, name.clone(), location, original, signature);
-                if let Some(left) = self.left.last_mut() {
+                if is_new && let Some(left) = self.left.last_mut() {
                     left.detail = Some(reason);
                 }
             }
@@ -1911,6 +1920,13 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let call = reference(module, &name);
         self.functions.insert(id, (module, name));
         Some(call)
+    }
+
+    fn is_edited(&self, module: ModuleId, name: &str) -> bool {
+        let path = self.modules[module].path.join("/");
+        self.edited
+            .get(&path)
+            .is_some_and(|names| names.contains(name))
     }
 
     fn count(&mut self, node: &Node, is_converted: bool) {
@@ -2001,7 +2017,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             true => signature.output.to_string(),
             false => format!("Result<{}>", signature.output),
         };
-        self.leave_at(module, &name, &location, "needs to be written by hand");
+        match self.is_edited(module, &name) {
+            true => self.counts.functions_by_hand += 1,
+            false => self.leave_at(module, &name, &location, "needs to be written by hand"),
+        }
         self.modules[module].add(Definition {
             name,
             at,

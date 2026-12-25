@@ -70,6 +70,16 @@ const TRAITS: &[(&str, &[&str])] = &[
     ("Prop", &["has", "prop"]),
 ];
 
+pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
+    let methods = match name {
+        "AssignShared" => &["assign"],
+        name => TRAITS.iter().find(|(own, _)| *own == name)?.1,
+    };
+    Some(names(code).iter().any(|token| {
+        token.before == Before::Dot && token.after == Some('(') && methods.contains(&token.text)
+    }))
+}
+
 const PRELUDE: &[&str] = &[
     "Box", "Default", "Err", "From", "Into", "None", "Ok", "Option", "Self", "Some", "String",
     "Vec",

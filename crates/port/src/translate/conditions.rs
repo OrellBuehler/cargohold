@@ -378,7 +378,7 @@ impl<'a> Translator<'_, 'a> {
         }
         if let (Kind::Enumeration(name, is_optional), Kind::Constant) = (left.kind, right.kind) {
             let Some(variant) = variant(name, &right.constant) else {
-                return Ok(Condition::constant(false));
+                return stop(format!("compares with {}", right.constant));
             };
             let variant = match is_optional {
                 true => format!("Some({name}::{variant})"),
