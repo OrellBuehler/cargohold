@@ -8,6 +8,7 @@
         "@fontsource-variable/inter": "5.2.8",
         "@fontsource-variable/roboto-mono": "5.2.8",
         "@payloadcms/richtext-lexical": "4.0.0-beta.15",
+        "@payloadcms/sdk": "4.0.0-beta.15",
         "@payloadcms/translations": "4.0.0-beta.15",
         "@payloadcms/ui": "4.0.0-beta.15",
         "payload": "4.0.0-beta.15",
@@ -223,6 +224,8 @@
     "@next/env": ["@next/env@16.5.0", "", {}, "sha512-OjJ76ZNpTqioAHu8DI2MEx5J0hmHwaRHq/rN7KHb0HkjNiryFwvcQ+6hg3WrrFaIBrA7CyyeYm0Sbsy2FQw5uA=="],
 
     "@payloadcms/richtext-lexical": ["@payloadcms/richtext-lexical@4.0.0-beta.15", "", { "dependencies": { "@lexical/clipboard": "0.53.0", "@lexical/headless": "0.53.0", "@lexical/html": "0.53.0", "@lexical/link": "0.53.0", "@lexical/list": "0.53.0", "@lexical/mark": "0.53.0", "@lexical/markdown": "0.53.0", "@lexical/react": "0.53.0", "@lexical/rich-text": "0.53.0", "@lexical/selection": "0.53.0", "@lexical/table": "0.53.0", "@lexical/utils": "0.53.0", "@payloadcms/translations": "4.0.0-beta.15", "@payloadcms/ui": "4.0.0-beta.15", "acorn": "8.16.0", "csstype": "3.2.3", "dequal": "2.0.3", "escape-html": "1.0.3", "jsox": "1.2.125", "lexical": "0.53.0", "mdast-util-from-markdown": "2.0.3", "mdast-util-mdx-jsx": "3.2.0", "micromark-extension-mdx-jsx": "3.0.2", "qs-esm": "8.0.1", "react-error-boundary": "6.1.1", "ts-essentials": "10.0.3", "uuid": "14.0.0" }, "peerDependencies": { "@faceless-ui/modal": "3.0.2", "@faceless-ui/scroll-info": "2.0.0", "payload": "4.0.0-beta.15", "react": "^19.3.1", "react-dom": "^19.3.1" } }, "sha512-2RrdHPn03kSujF81i13G10f+vWJFQOKiOxvJX9/aEfLUc8Pu63xP3nR7iUzaqYPZZPluTWTZcElKqbsWy7XxPA=="],
+
+    "@payloadcms/sdk": ["@payloadcms/sdk@4.0.0-beta.15", "", { "dependencies": { "payload": "4.0.0-beta.15", "qs-esm": "8.0.1", "ts-essentials": "10.0.3" } }, "sha512-x3plT0/iIx4kRmEvlwvegfnJYU7DPknZcXGBD9rMgD4Tt202icao36J6reuxxw9NW/1Ga8D7A/u+PT1GAdLcAQ=="],
 
     "@payloadcms/translations": ["@payloadcms/translations@4.0.0-beta.15", "", { "dependencies": { "date-fns": "4.4.0" } }, "sha512-Wb/dC7Qjrkd5a346kJ0AUKzkan/1TuBkOKFzZBsMzY20qv2Zkll50WCPvhsCaDqwmWcUiDf9WW4ABshUkp0l7A=="],
 

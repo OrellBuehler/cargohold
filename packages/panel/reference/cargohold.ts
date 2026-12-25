@@ -1,11 +1,26 @@
-import { rm } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
+import path from 'node:path'
 
 import { app, config, configPath, dist, port } from './start.ts'
 
 import { getUploadDirectories } from '../__helpers/shared/clearAndSeed/getUploadDirectories.ts'
 import { getTestDataConfig } from '../__helpers/shared/clearAndSeed/testDataConfig.ts'
 import { localAPIEndpoint } from '../__helpers/shared/sdk/endpoint.ts'
+
+const requestsAsInTests = `<script>
+  {
+    const element = document.getElementById('cargohold')
+    const boot = JSON.parse(element.textContent)
+    boot.routes.panel = '/_serverFn'
+    element.textContent = JSON.stringify(boot)
+  }
+</script>
+</body>`
+
+const startPage = path.join(dist, 'index.html')
+const html = await readFile(startPage, 'utf8')
+await writeFile(startPage, html.replace('</body>', () => requestsAsInTests))
 
 process.env.CARGOHOLD_PANEL_DIR = dist
 process.env.CARGOHOLD_TARGET = 'cargohold'
@@ -16,7 +31,9 @@ const { getServer } = await import(`${overlay}/server.ts`)
 
 const payload = await getPayload({ config, configPath })
 const server = getServer(config)
-const api = `${process.env.NEXT_BASE_PATH ?? ''}${config.routes.api}`
+const basePath = process.env.NEXT_BASE_PATH ?? ''
+const api = `${basePath}${config.routes.api}`
+const panel = `${basePath}/_serverFn/`
 
 const reset = async (url: URL) => {
   await server.reset()
@@ -56,8 +73,15 @@ const endpoints: Record<string, (request: Request) => Promise<Response> | Respon
 
 const pass = (incoming: http.IncomingMessage, outgoing: http.ServerResponse) => {
   const { hostname, port } = server.url
+  const url = incoming.url!
   const request = http.request(
-    { headers: incoming.rawHeaders as any, hostname, method: incoming.method, path: incoming.url, port },
+    {
+      headers: incoming.rawHeaders as any,
+      hostname,
+      method: incoming.method,
+      path: url.startsWith(panel) ? `${api}/panel/${url.slice(panel.length)}` : url,
+      port,
+    },
     (answer) => {
       outgoing.writeHead(answer.statusCode!, answer.statusMessage, answer.rawHeaders)
       answer.pipe(outgoing)
