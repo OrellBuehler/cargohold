@@ -1,12 +1,9 @@
 use std::path::PathBuf;
 
 use cargohold::{
-    Block, Cms, Collection, Config, Document, DocumentExt, Error, LocalApi, Localization, Req,
-    RequestOptions, Sqlite, Start, UpdateById, Value, array, blocks, date,
-    db::{
-        Create, DbContext, DeleteMany, Execute, Find, IdColumn, PushSchema, Reset, UpdateJobs,
-        UpdateMany,
-    },
+    Block, Cms, Collection, Config, Document, DocumentExt, Error, IdColumn, LocalApi, Localization,
+    Req, RequestOptions, Sqlite, Start, UpdateById, Value, array, blocks, date,
+    db::{Create, DbContext, DeleteMany, Execute, Find, PushSchema, Reset, UpdateJobs, UpdateMany},
     document, json, relationship, sqlite, start_with, text,
 };
 
@@ -54,8 +51,9 @@ async fn create(cms: &Cms, ctx: &DbContext, collection: &str, data: Document) ->
 }
 
 async fn all(cms: &Cms, collection: &str) -> Vec<Document> {
-    let found = cms.db.find(&DbContext::default(), Find::new(collection));
-    found.await.unwrap().docs
+    let ctx = DbContext::default();
+    let found = cms.db.find(&ctx, Find::new(collection)).await;
+    found.unwrap().docs
 }
 
 fn texts(rows: &Value, name: &str) -> Vec<String> {
@@ -192,8 +190,9 @@ async fn claims_jobs_once_and_appends_to_their_log() {
         let data = document! { "processingToken": token, "processingUntil": until };
         let db = cms.db.clone();
         tokio::spawn(async move {
-            let jobs = db.update_jobs(&DbContext::default(), UpdateJobs::new(data));
-            jobs.await.unwrap().unwrap().len()
+            let ctx = DbContext::default();
+            let jobs = db.update_jobs(&ctx, UpdateJobs::new(data)).await;
+            jobs.unwrap().unwrap().len()
         })
     });
     let mut claimed = 0;
@@ -237,6 +236,7 @@ async fn stores_blocks_as_json() {
     assert_eq!(post["translated"]["en"][0]["text"], "text");
     assert_eq!(post["translated"]["es"][0]["text"], "texto");
     let tables = "select name from sqlite_master where name like '%blocks%'";
-    let tables = cms.db.execute(&DbContext::default(), Execute::new(tables));
-    assert!(tables.await.unwrap().is_empty());
+    let ctx = DbContext::default();
+    let tables = cms.db.execute(&ctx, Execute::new(tables)).await;
+    assert!(tables.unwrap().is_empty());
 }
