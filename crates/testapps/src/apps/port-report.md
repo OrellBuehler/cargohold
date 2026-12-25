@@ -1048,3 +1048,53 @@ Written by `cargohold-port`, do not edit.
 - `title_after_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:41`
 - `title_before_change` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:35`
 - `title_before_validate` needs to be written by hand because it calls `recordDraftHook`, `versions/globals/SimpleDraft.ts:29`
+
+## Packages
+
+| Package | What to do | Used in |
+| --- | --- | --- |
+| `@aws-sdk/client-s3` | look for a crate, or write the part you need | `plugin-cloud-storage/utils.ts` |
+| `@modelcontextprotocol/server` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |
+| `@opennextjs/cloudflare` | look for a crate, or write the part you need | `storage-r2/config.ts` |
+| `@payloadcms/db-postgres` | choose the database where the app starts, such as `cargohold::postgres` | `access-control/config.postgreslogs.ts`, `database/config.postgreslogs.ts`, `databaseAdapter.js`, 3 other files |
+| `@payloadcms/db-sqlite` | choose the database where the app starts, such as `cargohold::postgres` | `queues/config.crashWorker.ts` |
+| `@payloadcms/email-nodemailer` | use Cargohold's own adapter | `email-nodemailer/config.ts`, `email/config.ts` |
+| `@payloadcms/email-resend` | use Cargohold's own adapter | `email-resend/config.ts` |
+| `@payloadcms/graphql` | use Cargohold's version | `custom-graphql/config.ts`, `graphql/config.ts` |
+| `@payloadcms/payload-cloud` | use Cargohold's version | `payload-cloud/config.ts` |
+| `@payloadcms/plugin-cloud-storage` | use Cargohold's version of the plugin | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `upload-dynamic/config.ts`, `versions/config.ts` |
+| `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `plugin-ecommerce/config.ts` |
+| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `plugin-form-builder/config.ts` |
+| `@payloadcms/plugin-import-export` | use Cargohold's version of the plugin | `plugin-import-export/config.ts` |
+| `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `buildConfigWithDefaults.ts`, `plugin-mcp/config.ts` |
+| `@payloadcms/plugin-multi-tenant` | use Cargohold's version of the plugin | `plugin-multi-tenant/collections/MenuItems.ts`, `plugin-multi-tenant/config.base.ts` |
+| `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `plugin-nested-docs/collections/Categories.ts`, `plugin-nested-docs/config.ts` |
+| `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `plugin-redirects/config.ts` |
+| `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `plugin-search/config.ts`, `storage-s3/searchBeforeS3.config.ts` |
+| `@payloadcms/plugin-sentry` | use Cargohold's version of the plugin | `plugin-sentry/config.ts` |
+| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
+| `@payloadcms/plugin-stripe` | use Cargohold's version of the plugin | `plugin-stripe/config.ts` |
+| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
+| `@payloadcms/storage-azure` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
+| `@payloadcms/storage-gcs` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
+| `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
+| `@payloadcms/storage-s3` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
+| `@payloadcms/storage-vercel-blob` | use Cargohold's own adapter | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
+| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
+| `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
+| `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |
+| `@sentry/nextjs` | look for a crate, or write the part you need | `plugin-sentry/config.ts` |
+| `dequal` | look for a crate, or write the part you need | `__helpers/shared/autoDedupeBlocksPlugin/index.ts` |
+| `dotenv` | look for a crate, or write the part you need | `payload-cloud/config.ts`, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, 16 other files |
+| `drizzle-orm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/snapshot.ts`, `database/row-id-migration/config.ts` |
+| `http-status` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/sdk/endpoint.ts` |
+| `node:crypto` | part of Node, use Rust's standard library | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
+| `node:fs` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/removeFiles.ts`, `dbAdapters.ts`, 8 other files |
+| `node:os` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts` |
+| `node:path` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |
+| `node:url` | part of Node, use Rust's standard library | `_community/config.ts`, `a11y/config.ts`, `access-control/getConfig.ts`, 171 other files |
+| `nodemailer` | look for a crate, or write the part you need | `email-nodemailer/config.ts` |
+| `qs-esm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/clearAndSeed/reInitializeDB.ts`, `field-error-states/collections/PrevValue/index.ts` |
+| `sharp` | look for a crate, or write the part you need | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 6 other files |
+| `uuid` | look for a crate, or write the part you need | `auth/seed.ts` |
+| `zod` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |

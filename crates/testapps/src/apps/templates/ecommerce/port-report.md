@@ -64,3 +64,16 @@ Written by `cargohold-port`, do not edit.
 - `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
 - `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:26`
 - `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:23`
+
+## Packages
+
+| Package | What to do | Used in |
+| --- | --- | --- |
+| `@payloadcms/db-mongodb` | choose the database where the app starts, such as `cargohold::postgres` | `src/payload.config.ts` |
+| `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
+| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
+| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
+| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
+| `next` | belongs to the browser or the website, not to the server | `src/app/(app)/next/preview/route.ts`, `src/collections/Pages/hooks/revalidatePage.ts` |
+| `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
+| `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |

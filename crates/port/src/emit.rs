@@ -18,6 +18,7 @@ use crate::{
     graph::{Graph, Item, Node, NodeIndex, NodeKind},
     json::key,
     module::{Definition, Module},
+    packages::{Packages, packages},
     project::{FileId, Project, Resolved, SiteId},
     rust::{is_keyword, json, quote, snake},
     shapes::{
@@ -163,6 +164,7 @@ pub struct Emitted {
     pub apps: Vec<App>,
     pub left: Vec<Left>,
     pub counts: Counts,
+    pub packages: Packages,
 }
 
 pub struct Emitter<'e, 'a> {
@@ -261,6 +263,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             apps,
             left: self.left,
             counts: self.counts,
+            packages: packages(self.project),
         }
     }
 

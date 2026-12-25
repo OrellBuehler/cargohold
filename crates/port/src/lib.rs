@@ -6,6 +6,7 @@ pub mod json;
 pub mod merge;
 pub mod module;
 pub mod output;
+pub mod packages;
 pub mod project;
 pub mod rust;
 pub mod shapes;

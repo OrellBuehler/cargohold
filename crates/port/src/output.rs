@@ -11,6 +11,7 @@ use crate::{
     emit::{Edited, Emitted, Left, group_left},
     merge::{Hashes, hash, merge, read},
     module::publish,
+    packages::advice,
     rust::{align, format, format_wide_lines, write},
 };
 
@@ -266,6 +267,21 @@ fn report(emitted: &Emitted) -> String {
             })
             .collect();
         text.extend(lines);
+    }
+    if !emitted.packages.is_empty() {
+        text.push_str("\n## Packages\n\n| Package | What to do | Used in |\n| --- | --- | --- |\n");
+    }
+    for (package, files) in &emitted.packages {
+        let mut names: Vec<String> = files.iter().map(|file| format!("`{file}`")).collect();
+        if names.len() > 4 {
+            let others = names.split_off(3).len();
+            names.push(format!("{others} other files"));
+        }
+        let advice = advice(package);
+        text.push_str(&format!(
+            "| `{package}` | {advice} | {} |\n",
+            names.join(", ")
+        ));
     }
     text
 }

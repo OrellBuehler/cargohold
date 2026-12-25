@@ -1,0 +1,86 @@
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use crate::project::{File, Project, Source};
+
+pub type Packages = BTreeMap<String, BTreeSet<String>>;
+
+const BUILT_IN: &[&str] = &[
+    "assert",
+    "buffer",
+    "child_process",
+    "crypto",
+    "events",
+    "fs",
+    "http",
+    "https",
+    "module",
+    "net",
+    "os",
+    "path",
+    "process",
+    "stream",
+    "timers",
+    "url",
+    "util",
+    "zlib",
+];
+
+const BROWSER: &[&str] = &[
+    "admin-bar",
+    "live-preview",
+    "next",
+    "react",
+    "tanstack-start",
+    "ui",
+];
+
+pub fn packages(project: &Project<'_>) -> Packages {
+    let mut packages = Packages::new();
+    let is_own = |file: &&File| !file.is_client() && file.path.starts_with(&project.root);
+    for file in project.files.iter().filter(is_own) {
+        let used: HashSet<_> = file.used_symbols().collect();
+        for (symbol, import) in &file.imports {
+            let Source::Package(specifier) = &import.from else {
+                continue;
+            };
+            let name = name(specifier);
+            if used.contains(symbol) && name != "payload" && !name.starts_with('.') {
+                packages.entry(name).or_default().insert(file.name.clone());
+            }
+        }
+    }
+    packages
+}
+
+fn name(specifier: &str) -> String {
+    let parts = match specifier.starts_with('@') {
+        true => 2,
+        false => 1,
+    };
+    let name: Vec<&str> = specifier.split('/').take(parts).collect();
+    let name = name.join("/");
+    match BUILT_IN.contains(&name.as_str()) {
+        true => format!("node:{name}"),
+        false => name,
+    }
+}
+
+pub fn advice(name: &str) -> &'static str {
+    if name.starts_with("node:") {
+        return "part of Node, use Rust's standard library";
+    }
+    let is_website = |own: &str| BROWSER.iter().any(|browser| own.starts_with(browser));
+    let own = match name.strip_prefix("@payloadcms/") {
+        Some(own) if !is_website(own) => own,
+        None if !is_website(name) => return "look for a crate, or write the part you need",
+        _ => return "belongs to the browser or the website, not to the server",
+    };
+    match own.split('-').next().unwrap_or_default() {
+        "db" => "choose the database where the app starts, such as `cargohold::postgres`",
+        "drizzle" => "write the query in SQL",
+        "email" | "storage" | "transformer" => "use Cargohold's own adapter",
+        "plugin" => "use Cargohold's version of the plugin",
+        "richtext" => "use Cargohold's rich text",
+        _ => "use Cargohold's version",
+    }
+}
