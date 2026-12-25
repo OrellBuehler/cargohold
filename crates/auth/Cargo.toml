@@ -17,8 +17,10 @@ aes-gcm.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
 cargohold-hooks.workspace = true
 cargohold-http.workspace = true
+indexmap.workspace = true
 ctr.workspace = true
 getrandom.workspace = true
 hkdf.workspace = true
@@ -29,6 +31,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true

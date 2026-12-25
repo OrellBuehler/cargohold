@@ -13,7 +13,8 @@ Turns queries into documents: filter, sort, page, select, populate and localize.
 ## State
 
 - **There:** `find`, `find_by_id`, `find_distinct` and `count` with access rules, hooks, sort, pages, trash, drafts, joins and lock status. `crates/query` checks every filter, sort and join against hidden fields, field access rules and the read rules of related collections, and has the helpers for `select`, drafts, version fields and paths that other areas use.
-- **Missing:** the walk over a found document (`select`, `depth`, `populate`, locales) comes from [Hooks and Local API](hooks-and-local-api.md). Filters on relationships, `select`, joins and drafts in SQL come from [Postgres](postgres.md).
+- **Missing:** filters on relationships, `select`, joins and drafts in SQL, which come from [Postgres](postgres.md). Until then only collections without them work on a real database.
+- The walk over a found document (`select`, `depth`, `populate`, locales) is in `crates/hooks`. The documents of a page go through it side by side, so that their related documents are loaded together.
 
 What a query does differently from Payload:
 

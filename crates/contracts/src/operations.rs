@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     CollectionPermissions, DataLoader, DistinctPage, Document, EntityConfig, Error, FallbackLocale,
-    FieldError, FieldOperation, File, GlobalPermissions, Id, Joins, Locale, Locales, Page,
+    FieldError, FieldOperation, File, GlobalPermissions, Id, Joins, Locale, Locales, Page, Panel,
     Permissions, Populate, Req, RequestOptions, Result, Select, Sort, User, Value, Where,
     macros::model,
 };
@@ -152,7 +152,7 @@ args! {
         override_access: bool,
         overwrite_existing_files: bool,
         populate: Option<Populate>,
-        publish_all_locales: bool,
+        publish_all_locales: Option<bool>,
         select: Option<Select>,
         selected_locales: Option<Vec<String>>,
         show_hidden_fields: bool,
@@ -184,7 +184,7 @@ args! {
         override_lock: bool = true,
         overwrite_existing_files: bool,
         populate: Option<Populate>,
-        publish_all_locales: bool,
+        publish_all_locales: Option<bool>,
         select: Option<Select>,
         show_hidden_fields: bool,
         sort: Option<Sort>,
@@ -206,7 +206,7 @@ args! {
         override_lock: bool = true,
         overwrite_existing_files: bool,
         populate: Option<Populate>,
-        publish_all_locales: bool,
+        publish_all_locales: Option<bool>,
         select: Option<Select>,
         show_hidden_fields: bool,
         trash: bool,
@@ -320,7 +320,7 @@ args! {
         override_access: bool,
         override_lock: bool = true,
         populate: Option<Populate>,
-        publish_all_locales: bool,
+        publish_all_locales: Option<bool>,
         select: Option<Select>,
         show_hidden_fields: bool,
         unpublish_all_locales: bool,
@@ -511,7 +511,7 @@ operations! {
     }
 
     pub trait GlobalOperations {
-        find_global(FindGlobal) -> Document;
+        find_global(FindGlobal) -> Option<Document>;
         update_global(UpdateGlobal) -> Document;
         validate_global(ValidateGlobal) -> ValidationResult;
         find_global_versions(FindGlobalVersions) -> Page;
@@ -562,6 +562,7 @@ pub struct Operations {
     pub auth: Arc<dyn AuthOperations>,
     pub jobs: Arc<dyn JobOperations>,
     pub fields: Arc<dyn FieldPipeline>,
+    pub panel: Arc<dyn Panel>,
     pub data_loader: fn() -> Arc<dyn DataLoader>,
 }
 
@@ -575,6 +576,7 @@ impl Default for Operations {
             auth: Arc::new(NotImplemented),
             jobs: Arc::new(NotImplemented),
             fields: Arc::new(NotImplemented),
+            panel: Arc::new(NotImplemented),
             data_loader: || Arc::new(NotImplemented),
         }
     }

@@ -1,11 +1,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use cargohold_contracts::{
-    Access, AccessArgs, DistinctPage, Document, EntityConfig, Error, FieldAccessArgs, FieldKind,
-    FindDistinct, FlattenedField, HookOperation, Id, Load, OperationArgs, PageInfo, Relation, Req,
-    Result, SanitizedCollection, Value, Virtual, db, execute_access, field,
+    Access, AccessArgs, BoxFuture, DistinctPage, Document, EntityConfig, Error, FieldAccessArgs,
+    FieldKind, FindDistinct, FlattenedField, HookOperation, Id, Load, OperationArgs, PageInfo,
+    Relation, Req, Result, SanitizedCollection, Value, Virtual, db, execute_access, field,
 };
-use cargohold_hooks::{after_operation, before_operation};
+use cargohold_hooks::{after_operation, before_operation, join_all};
 use cargohold_query::{
     PathStart, Paths, QueryCheck, field_by_path, prefix_paths, resolve_virtual_fields,
 };
@@ -119,9 +119,11 @@ pub(crate) async fn find_distinct(req: Req, args: FindDistinct) -> Result<Distin
     };
     let mut page = req.cms.db.find_distinct(&db_context(&req), query).await?;
     if distinct.relation_to().is_some() {
-        for value in &mut page.values {
-            populate(&req, distinct, &args, value).await?;
-        }
+        page.values =
+            join_all(page.values.into_iter().map(|value| -> BoxFuture<'_, _> {
+                Box::pin(populate(&req, distinct, &args, value))
+            }))
+            .await?;
     }
     after_operation(
         &req,
@@ -221,8 +223,8 @@ async fn populate(
     req: &Req,
     field: &FlattenedField,
     args: &FindDistinct,
-    row: &mut Document,
-) -> Result<()> {
+    mut row: Document,
+) -> Result<Document> {
     let depth = args.depth.unwrap_or(0);
     let max_depth = match &field.kind {
         FieldKind::Relationship(field) => field.max_depth,
@@ -231,23 +233,23 @@ async fn populate(
     };
     let depth = max_depth.map_or(depth, |max| max.min(depth));
     let Some(value) = field.name().and_then(|name| row.get_mut(name)) else {
-        return Ok(());
+        return Ok(row);
     };
     let (slug, value) = match field.relation_to() {
         Some(Relation::One(slug)) => (slug.clone(), value),
         _ => {
             let slug = value.get("relationTo").and_then(Value::as_str);
             let (Some(slug), Some(_)) = (slug, value.get("value")) else {
-                return Ok(());
+                return Ok(row);
             };
             (slug.to_string(), &mut value["value"])
         }
     };
     let Some(related) = req.cms.config.collection(&slug) else {
-        return Ok(());
+        return Ok(row);
     };
     let Some(id) = Id::from_value(value).filter(|_| depth > 0) else {
-        return Ok(());
+        return Ok(row);
     };
     let populate = args.populate.as_ref();
     let load = Load {
@@ -264,5 +266,5 @@ async fn populate(
         let is_trashed = related.trash && doc.get("deletedAt").is_some_and(|time| !time.is_null());
         *value = if is_trashed { Value::Null } else { doc.into() };
     }
-    Ok(())
+    Ok(row)
 }
