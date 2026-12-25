@@ -164,11 +164,7 @@ impl Attempt<'_> {
 
     async fn auto_login(&self) -> Result<Option<Document>> {
         let admin = &self.req.cms.config.admin;
-        let Some(login) = admin
-            .auto_login
-            .as_ref()
-            .filter(|login| !login.prefill_only)
-        else {
+        let Some(login) = admin.auto_login.get().filter(|login| !login.prefill_only) else {
             return Ok(None);
         };
         let given = |value: &Option<String>| value.clone().filter(|value| !value.is_empty());

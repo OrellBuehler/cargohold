@@ -235,15 +235,6 @@ pub(crate) fn unless_list<'de, T: DeserializeOwned, D: Deserializer<'de>>(
     }
 }
 
-pub(crate) fn unless_false<'de, T: DeserializeOwned, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<T>, D::Error> {
-    match Value::deserialize(deserializer)? {
-        Value::Null | Value::Bool(false) => Ok(None),
-        value => read::<_, D>(value).map(Some),
-    }
-}
-
 pub(crate) fn method<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Method, D::Error> {
     let method = String::deserialize(deserializer)?;
     method.to_uppercase().parse().map_err(D::Error::custom)

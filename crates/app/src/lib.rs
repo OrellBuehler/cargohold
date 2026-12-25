@@ -27,6 +27,7 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
     }
     let users = user_slugs(&config.collections);
     add_languages(&mut settings.i18n);
+    settings.endpoints.extend(cargohold_auth::root_endpoints());
 
     let sanitized = SanitizedConfig {
         settings,
@@ -101,6 +102,11 @@ fn sanitize_collection(mut collection: Collection, users: &[String]) -> Sanitize
     if let Some(auth) = collection.auth.get().cloned() {
         for field in auth_fields(&auth) {
             add(&mut collection, field);
+        }
+        for endpoint in cargohold_auth::endpoints(&auth) {
+            if !matches!(collection.endpoints, Toggle::Disabled) {
+                collection = collection.endpoint(endpoint);
+            }
         }
     }
     if collection.labels.is_none() {
@@ -184,6 +190,9 @@ mod tests {
             ]
         );
         assert_eq!(names("events"), ["id"]);
+        assert!(!config.collection("posts").unwrap().endpoints.is_enabled());
+        assert!(config.collection("users").unwrap().endpoints.is_enabled());
+        assert_eq!(config.endpoints.len(), 1);
         assert_eq!(
             config.collection("events").unwrap().custom_id_type,
             Some(IdType::Number)
