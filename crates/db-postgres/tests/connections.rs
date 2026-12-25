@@ -137,3 +137,35 @@ fn reads_from_replicas_apart_from_recent_writes() {
         assert_eq!(posts(&cms).await[0]["title"]["en"], "primary");
     });
 }
+
+#[test]
+fn closes_connections_that_have_nothing_to_do() {
+    with_url("idle_connections", async |url, client| {
+        let timeout = Duration::from_millis(200);
+        let cms = start_app(config(postgres(&url).idle_timeout(timeout)))
+            .await
+            .unwrap();
+        posts(&cms).await;
+        let count = async || {
+            let count = "select count(*) from pg_stat_activity where datname = $1";
+            let name = url.rsplit_once('/').unwrap().1;
+            let row = client.query_one(count, &[&name]).await.unwrap();
+            row.get::<_, i64>(0)
+        };
+        assert_eq!(count().await, 1);
+        tokio::time::sleep(3 * timeout).await;
+        assert_eq!(count().await, 0);
+        assert!(posts(&cms).await.is_empty());
+    });
+}
+
+#[test]
+fn passes_options_to_the_server() {
+    with_url("server_options", async |url, _| {
+        let url = format!("{url}?options=-c%20default_transaction_isolation%3Dserializable");
+        let cms = start_app(config(postgres(url))).await.unwrap();
+        let show = Execute::new("select current_setting('transaction_isolation') as level");
+        let level = cms.db.execute(&DbContext::default(), show).await.unwrap();
+        assert_eq!(level[0]["level"], "serializable");
+    });
+}

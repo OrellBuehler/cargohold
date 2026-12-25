@@ -23,14 +23,19 @@ The work below is written. Migrations and changes to existing tables are an area
 - **Schema name:** `.schema_name("cms")` keeps the tables in a schema of their own. Reads, writes and `drop_database` use it, creating and changing the tables there is still open in [Migrations](migrations.md).
 - **Read replicas:** `.read_replica(url)`, once for each. Reads outside a transaction go to the replicas in turn. For two seconds after a write they go to the primary (`.read_replicas_after_write_interval(..)`). When a replica cannot be reached, the primary answers.
 - **Missing database:** it is created when the app starts, unless `.create_database(false)` is set.
-- **On Cargohold alone:** 245 of the tests of this area pass, listed in `compat/pass/postgres.txt`. The largest suite, `joins`, uploads a file before its first test, so it waits for [Files](files.md).
+- **Own tables and columns:** `.after_schema_init(|schema| ..)` changes the tables before they are created, for both of Payload's schema hooks. It adds tables, columns of any type, indexes, unique constraints and checks, and it changes existing columns. Write expressions as Postgres prints them, otherwise development mode sets a default again at every start. Foreign keys over several columns, policies and views belong in a migration.
+- **Vectors:** add the column with that hook, such as `ColumnKind::custom("vector(3)")`, and `.extension("vector")`. A JSON field with the same name reads and writes it, `cms.db.execute(..)` searches it.
+- **Connections:** idle ones are closed after ten seconds as in node-postgres (`.idle_timeout(..)`). `.transactions(false)` stands for `transactionOptions: false`. For an isolation level, add `options=-c%20default_transaction_isolation%3Dserializable` to the URL.
+- **Log of all SQL statements:** start the app with `LOG_LEVEL=trace` instead of `logger: true`.
+- **On Cargohold alone:** 247 of the tests of this area pass, listed in `compat/pass/postgres.txt`. Tests that change JavaScript objects while they run, or that need Payload's database library, are listed there with the Rust test that covers them. The largest suite, `joins`, uploads a file before its first test, so it waits for [Files](files.md).
 - **Not run on Postgres by Payload:** `compound-index-require-exists` covers MongoDB only. `uuid-v7` needs a separate setting, `crates/db-postgres/tests/ids.rs` checks the same things.
 - **Missing:** the message for a value that has to be unique in every language.
-- **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`. `crates/db-postgres/tests` covers the filter handlers, competing updates and failing transactions in Rust.
+- **Known failures:** 16 of 3,339 tests in about 60 of Payload's suites fail in that check. They count Payload's own SQL statements or look into its drizzle objects and sessions, which do not exist here: eight of `database`, five of `access-control`, two of `select` and one of `queues`.
 
 ### What differs from Payload on purpose
 
 - A write that needs several statements runs in its own transaction when the request has none. A bulk update is one transaction.
+- Committing a transaction in which a statement failed is an error. Postgres saves nothing then, and Payload does not say so.
 - Updating a document that does not exist returns nothing. Payload inserts it.
 - All operators on one path count. Payload skips the later ones in some cases.
 - A value that cannot be stored in the column, such as an unknown option of a select field, matches nothing. Payload answers with a database error.
@@ -43,6 +48,10 @@ The work below is written. Migrations and changes to existing tables are an area
 - `skip` moves the start of `find`. Payload ignores it on SQL databases.
 - New documents get their UUID v7 from the database.
 - A certificate needs the name of the server as alternative name and version 3. Node also accepts a name that is only in the subject.
+
+### Left out
+
+- `generateSchemaOutputFile` and `payload.db.drizzle`: they are for Payload's JavaScript database library. `cms.db.execute(..)` runs SQL with parameters.
 
 ## Work, in this order
 

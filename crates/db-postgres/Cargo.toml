@@ -28,3 +28,4 @@ webpki-roots.workspace = true
 [dev-dependencies]
 cargohold.workspace = true
 tokio = { workspace = true, features = ["io-util"] }
+tracing-subscriber.workspace = true

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cargohold::{
     Cms, Collection, Config, Document, Error, Req, RequestOptions, TransactionId, Value,
-    db::{Create, DbContext, Execute, Find, UpdateOne},
+    db::{Count, Create, DbContext, Execute, Find, UpdateOne},
     document, field, relationship, text,
 };
 use cargohold_db_postgres::Postgres;
@@ -190,5 +190,51 @@ fn says_when_a_transaction_cannot_start() {
             .await
             .unwrap();
         assert!(cms.db.begin_transaction().await.is_ok());
+    });
+}
+
+#[test]
+fn says_when_nothing_was_saved() {
+    with_database("failed_statement", async |db| {
+        let cms = app(db).await;
+        for statement in ["select 1 / 0", "insert into unknown values (1)"] {
+            let (id, inner) = begin(&cms).await;
+            create(&cms, &inner, "posts", document! { "title": "lost" }).await;
+            let failed = cms.db.execute(&inner, Execute::new(statement)).await;
+            let reason = failed.unwrap_err().message.clone();
+            assert!(cms.db.count(&inner, Count::new("posts")).await.is_err());
+            let error = cms.db.commit_transaction(&id).await.unwrap_err();
+            assert_eq!(
+                error.message,
+                format!(
+                    "Nothing was saved, because a statement in the transaction failed: {reason}"
+                )
+            );
+            assert!(titles(&cms).await.is_empty());
+        }
+        let (id, inner) = begin(&cms).await;
+        create(&cms, &inner, "posts", document! { "title": "kept" }).await;
+        cms.db.commit_transaction(&id).await.unwrap();
+        assert_eq!(titles(&cms).await.len(), 1);
+    });
+}
+
+#[test]
+fn undoes_everything_when_one_step_fails() {
+    with_database("one_step_fails", async |db| {
+        for (transactions, left) in [(true, 0), (false, 1)] {
+            let cms = app(db.clone().transactions(transactions)).await;
+            let req: Req = cms.request(RequestOptions::default());
+            let work = req.transaction(|req| async move {
+                let ctx = DbContext {
+                    transaction: req.transaction.clone(),
+                    ..DbContext::default()
+                };
+                create(&req.cms, &ctx, "posts", document! { "title": "first" }).await;
+                Err::<(), _>(Error::internal("the second step failed"))
+            });
+            assert!(work.await.is_err());
+            assert_eq!(titles(&cms).await.len(), left);
+        }
     });
 }

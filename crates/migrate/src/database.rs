@@ -26,7 +26,7 @@ const COLUMNS: &str = "
                 and t.typcategory <> 'A'
                 and t.typname not in ('vector', 'geometry', 'halfvec', 'sparsevec', 'bit')
             then t.typname else format_type(a.atttypid, a.atttypmod) end as kind,
-        'e' in (t.typtype, item.typtype) and t.typnamespace = c.relnamespace as is_enum,
+        'e' in (t.typtype, coalesce(item.typtype, 'b')) and t.typnamespace = c.relnamespace as is_enum,
         case when t.typcategory = 'A' then a.attndims else 0 end as dimensions,
         a.attidentity as identity, a.attgenerated as generated,
         pg_get_expr(d.adbin, d.adrelid) as expression,

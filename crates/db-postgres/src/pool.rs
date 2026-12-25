@@ -3,15 +3,19 @@ use std::{
     ops::Deref,
     pin::Pin,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard, PoisonError, Weak,
         atomic::{AtomicBool, Ordering},
     },
     task::Poll,
+    time::{Duration, Instant},
 };
 
 use cargohold_contracts::{Error, Result, Value};
 use cargohold_sql::{Failure, Rows, Sql, Unique};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    time::sleep,
+};
 use tokio_postgres::{
     Client, Config,
     error::SqlState,
@@ -27,20 +31,26 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+struct Idle {
+    client: Client,
+    since: Instant,
+}
+
 pub(crate) struct Pool {
     config: Config,
     tls: Tls,
     schema: Option<Arc<str>>,
-    idle: Arc<Mutex<Vec<Client>>>,
+    idle: Arc<Mutex<Vec<Idle>>>,
     permits: Arc<Semaphore>,
 }
 
 pub(crate) struct Connection {
     client: Option<Client>,
     schema: Option<Arc<str>>,
-    idle: Arc<Mutex<Vec<Client>>>,
+    idle: Arc<Mutex<Vec<Idle>>>,
     permit: OwnedSemaphorePermit,
     is_open: AtomicBool,
+    failure: Mutex<Option<String>>,
     sending: Mutex<()>,
 }
 
@@ -88,13 +98,22 @@ impl<'a> FromSql<'a> for Json {
 }
 
 impl Pool {
-    pub fn new(url: &str, max_connections: usize, schema: Option<&str>) -> Result<Self> {
+    pub fn new(
+        url: &str,
+        max_connections: usize,
+        idle_timeout: Duration,
+        schema: Option<&str>,
+    ) -> Result<Self> {
         let (config, tls) = parse(url)?;
+        let idle = Arc::default();
+        if !idle_timeout.is_zero() {
+            tokio::spawn(close_idle(Arc::downgrade(&idle), idle_timeout));
+        }
         Ok(Self {
             config,
             tls,
             schema: schema.map(Into::into),
-            idle: Arc::default(),
+            idle,
             permits: Arc::new(Semaphore::new(max_connections)),
         })
     }
@@ -151,9 +170,9 @@ impl Pool {
 
     pub async fn get(&self) -> Result<Connection> {
         let permit = self.permits.clone().acquire_owned().await?;
-        let idle = std::iter::from_fn(|| lock(&self.idle).pop()).find(|client| !client.is_closed());
-        let client = match idle {
-            Some(client) => client,
+        let mut idle = std::iter::from_fn(|| lock(&self.idle).pop());
+        let client = match idle.find(|idle| !idle.client.is_closed()) {
+            Some(idle) => idle.client,
             None => {
                 let client = self.open(&self.config).await;
                 client.map_err(|error| cannot_connect(&error))?
@@ -165,6 +184,7 @@ impl Pool {
             idle: self.idle.clone(),
             permit,
             is_open: AtomicBool::new(false),
+            failure: Mutex::default(),
             sending: Mutex::default(),
         })
     }
@@ -172,6 +192,16 @@ impl Pool {
     pub fn close(&self) {
         self.permits.close();
         lock(&self.idle).clear();
+    }
+}
+
+async fn close_idle(idle: Weak<Mutex<Vec<Idle>>>, timeout: Duration) {
+    loop {
+        sleep(timeout).await;
+        let Some(idle) = idle.upgrade() else {
+            return;
+        };
+        lock(&idle).retain(|idle| idle.since.elapsed() < timeout);
     }
 }
 
@@ -230,6 +260,10 @@ impl Connection {
         .await;
         if ends {
             self.is_open.store(false, Ordering::Release);
+            *lock(&self.failure) = None;
+        }
+        if let Some(Err(failure)) = results.iter().flatten().find(|result| result.is_err()) {
+            self.failed(&failure.error);
         }
         let rows = results.into_iter().flatten();
         let mut rows = rows.collect::<Result<Vec<_>, _>>()?;
@@ -251,6 +285,21 @@ impl Connection {
         });
         rows.collect::<Result<_, tokio_postgres::Error>>()
             .map_err(failure)
+    }
+
+    pub async fn run_script(&self, sql: &str) -> Result<()> {
+        let result = self.batch_execute(sql).await.map_err(database_error);
+        result.inspect_err(|error| self.failed(error))
+    }
+
+    fn failed(&self, error: &Error) {
+        if self.is_open() {
+            lock(&self.failure).get_or_insert_with(|| error.message.clone());
+        }
+    }
+
+    pub fn failure(&self) -> Option<String> {
+        lock(&self.failure).clone()
     }
 
     pub fn is_open(&self) -> bool {
@@ -309,7 +358,8 @@ impl Drop for Connection {
             && !self.is_open()
             && !self.permit.semaphore().is_closed()
         {
-            lock(&self.idle).push(client);
+            let since = Instant::now();
+            lock(&self.idle).push(Idle { client, since });
         }
     }
 }

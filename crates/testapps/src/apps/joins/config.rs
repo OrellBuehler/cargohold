@@ -301,20 +301,19 @@ fn database() -> Postgres {
         [Operator::In],
         empty_in_availability,
     );
-    postgres(
-        env::var("POSTGRES_URL")
-            .or_else(|_| env::var("DATABASE_URL"))
-            .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
-    )
-    .extension("unaccent")
-    .operator_handler(postgres_unaccent())
-    .operator_handler(case_insensitive.field_types(["text"]))
-    .operator_handler(empty_in.field_types(["text"]))
-    .operator_handler(OperatorHandler::transform(
-        "system-id-constraint",
-        [Operator::NotEquals],
-        system_id_constraint,
-    ))
+    let url = env::var("POSTGRES_URL")
+        .or_else(|_| env::var("DATABASE_URL"))
+        .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into());
+    postgres(url)
+        .extension("unaccent")
+        .operator_handler(postgres_unaccent())
+        .operator_handler(case_insensitive.field_types(["text"]))
+        .operator_handler(empty_in.field_types(["text"]))
+        .operator_handler(OperatorHandler::transform(
+            "system-id-constraint",
+            [Operator::NotEquals],
+            system_id_constraint,
+        ))
 }
 
 pub fn config(config: Config) -> Config {

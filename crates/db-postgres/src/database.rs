@@ -8,7 +8,7 @@ use std::{
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Database, DistinctPage, Document, IdType, Page, Result, TotalDocs, TransactionId, Value,
+    Database, DistinctPage, Document, Error, IdType, Page, Result, TotalDocs, TransactionId, Value,
     db::{self, DbContext, Migrations},
 };
 use cargohold_migrate::{TablesFilter, migrate_predefined, push, quote};
@@ -18,7 +18,7 @@ use crate::{
     connections::Connections,
     handlers::create_extensions,
     id_type,
-    pool::{Connection, database_error, lock},
+    pool::{Connection, lock},
 };
 
 pub(crate) struct PostgresDatabase {
@@ -27,6 +27,7 @@ pub(crate) struct PostgresDatabase {
     extensions: Vec<String>,
     migrations: Migrations,
     tables_filter: TablesFilter,
+    has_transactions: bool,
     transactions: Mutex<HashMap<TransactionId, Arc<Connection>>>,
     next_transaction: AtomicU64,
 }
@@ -54,6 +55,7 @@ impl PostgresDatabase {
         extensions: Vec<String>,
         migrations: Migrations,
         tables_filter: TablesFilter,
+        has_transactions: bool,
     ) -> Self {
         Self {
             connections,
@@ -61,6 +63,7 @@ impl PostgresDatabase {
             extensions,
             migrations,
             tables_filter,
+            has_transactions,
             transactions: Mutex::default(),
             next_transaction: AtomicU64::new(1),
         }
@@ -101,7 +104,18 @@ impl PostgresDatabase {
         if let Some(connection) = connection
             && connection.is_open()
         {
+            let failure = connection.failure().filter(|_| statement == "commit");
+            let statement = if failure.is_some() {
+                "rollback"
+            } else {
+                statement
+            };
             connection.run(vec![statement.into()], false).await?;
+            if let Some(failure) = failure {
+                return Err(Error::internal(format!(
+                    "Nothing was saved, because a statement in the transaction failed: {failure}"
+                )));
+            }
         }
         self.connections.written();
         Ok(())
@@ -143,6 +157,9 @@ macro_rules! stored {
             }
 
             async fn begin_transaction(&self) -> Result<Option<TransactionId>> {
+                if !self.has_transactions {
+                    return Ok(None);
+                }
                 let connection = self.connections.primary().await?;
                 let number = self.next_transaction.fetch_add(1, Ordering::Relaxed);
                 let id = TransactionId::from(number.to_string());
@@ -235,7 +252,7 @@ macro_rules! stored {
                 let tables: Vec<_> = tables.collect();
                 if !tables.is_empty() {
                     let sql = format!("truncate {} restart identity cascade", tables.join(", "));
-                    session.connection.batch_execute(&sql).await.map_err(database_error)?;
+                    session.connection.run_script(&sql).await?;
                 }
                 Ok(())
             }
@@ -282,7 +299,7 @@ stored! {
 async fn script(session: &Session, sql: &str) -> Result<()> {
     let connection = &session.connection;
     connection.run(Vec::new(), session.in_transaction).await?;
-    connection.batch_execute(sql).await.map_err(database_error)
+    connection.run_script(sql).await
 }
 
 async fn execute(session: &Session, args: db::Execute) -> Result<Vec<Document>> {

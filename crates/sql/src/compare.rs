@@ -156,7 +156,7 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
         }
         ColumnKind::Json => Some(value.to_string()),
         ColumnKind::Geometry => None,
-        ColumnKind::Locale | ColumnKind::Text | ColumnKind::Varchar => {
+        ColumnKind::Custom(_) | ColumnKind::Locale | ColumnKind::Text | ColumnKind::Varchar => {
             value_text(value).filter(|_| !is_related || !value.is_object())
         }
     };
