@@ -16,13 +16,12 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 3 times: has no counterpart yet
+- 2 times: has no counterpart yet
 - 1 times: is not ported
 
 ### src/payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:30`
-- `editor (lexicalEditor)` has no counterpart yet, `src/payload.config.ts:25`
 - `plugins (mcpPlugin)` is not ported, `src/payload.config.ts:38`
 - `upload.transformers` has no counterpart yet, `src/payload.config.ts:40`
 
@@ -36,3 +35,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+
+## Components of the admin panel
+
+`components.json` lists one component for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.

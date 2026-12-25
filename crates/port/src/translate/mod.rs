@@ -9,8 +9,10 @@ mod statements;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod texts;
 mod values;
 mod waits;
+mod web;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -36,7 +38,7 @@ use crate::{
     rust::{is_keyword, quote, snake},
     shapes::Signature,
 };
-use members::{CMS, Kind, Member, Parameters, REQUEST, parameters};
+use members::{ADDRESS, CMS, FETCHED, Kind, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
@@ -46,6 +48,7 @@ type Result<T> = std::result::Result<T, Stop>;
 
 #[derive(Debug)]
 pub enum Stop {
+    Fills(String),
     Keeps(String),
     OwnsJob,
     Reason(String),
@@ -55,6 +58,7 @@ pub enum Stop {
 impl Stop {
     fn reason(self) -> String {
         match self {
+            Self::Fills(place) => format!("sets a property of `{place}`"),
             Self::Keeps(place) => format!("changes `{place}`"),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
@@ -122,6 +126,7 @@ impl Term {
 
 #[derive(Clone, Default)]
 struct Mode {
+    fills_output: bool,
     throws: bool,
     owns_job: bool,
     kept: Option<String>,
@@ -138,10 +143,12 @@ struct Translator<'t, 'a> {
     file: FileId,
     environment: &'t [(String, Value)],
     locals: HashMap<SymbolId, Local>,
+    root: &'static str,
     names: HashSet<String>,
     variables: HashSet<String>,
     changed: HashSet<String>,
     captures: Option<Captures>,
+    filled: HashSet<String>,
     first: Vec<String>,
     mode: Mode,
     changes: bool,
@@ -241,11 +248,16 @@ pub fn translate(
         return Err(format!("takes `{}`", signature.args));
     };
     let mut last = format!("returns `{}`", signature.output);
+    let can_fill = signature.output == "FieldHookOutput";
     for output in Output::candidates(signature) {
-        let attempt = attempts(!signature.is_sync, |mode| {
+        let attempt = attempts(!signature.is_sync, can_fill, |mode| {
+            let output_type = match mode.fills_output {
+                true => signature.output,
+                false => output.rust(),
+            };
             let output_type = match mode.throws {
-                true => format!("Result<{}>", output.rust()),
-                false => output.rust().into(),
+                true => format!("Result<{output_type}>"),
+                false => output_type.into(),
             };
             let mut translator = Translator {
                 project,
@@ -253,10 +265,12 @@ pub fn translate(
                 file: project.sites[site].file,
                 environment,
                 locals: HashMap::new(),
+                root: parameters.name,
                 names: HashSet::from([parameters.name.to_string()]),
                 variables: HashSet::new(),
                 changed: HashSet::new(),
                 captures: None,
+                filled: HashSet::new(),
                 first: Vec::new(),
                 mode,
                 changes: false,
@@ -284,6 +298,7 @@ pub fn translate(
 
 fn attempts(
     can_throw: bool,
+    can_fill: bool,
     mut attempt: impl FnMut(Mode) -> Result<Translation>,
 ) -> std::result::Result<Translation, String> {
     let mut mode = Mode::default();
@@ -295,6 +310,7 @@ fn attempts(
             },
             Ok(translation) => return Ok(translation),
             Err(Stop::Throws) if !mode.throws && can_throw => mode.throws = true,
+            Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
             Err(stop) => return Err(stop.reason()),
@@ -314,12 +330,39 @@ fn ends(statements: &[Statement<'_>]) -> bool {
     )
 }
 
+fn filled(code: &str) -> Option<String> {
+    let lines: Vec<&str> = code.lines().collect();
+    let (last, changes) = lines.split_last()?;
+    let mut output = String::from("FieldHookOutput::default()");
+    for line in changes {
+        output += line.strip_prefix("output = output")?.strip_suffix(';')?;
+    }
+    match *last {
+        "output" => Some(output),
+        "Ok(output)" => Some(format!("Ok({output})")),
+        _ => None,
+    }
+}
+
 fn waits(code: &str) -> bool {
     code.contains(".await")
 }
 
 fn inside(code: &str) -> Option<&str> {
     code.strip_prefix("{\n")?.strip_suffix("\n}")
+}
+
+fn passed(code: &str, name: &str) -> String {
+    let mut code = code.to_string();
+    for before in ["(", ", "] {
+        for after in [")", ","] {
+            code = code.replace(
+                &format!("{before}&{name}{after}"),
+                &format!("{before}{name}{after}"),
+            );
+        }
+    }
+    code
 }
 
 fn mentions(code: &str, name: &str) -> bool {
@@ -383,14 +426,28 @@ impl<'a> Translator<'_, 'a> {
 
     fn with_changes(&self, mut code: String) -> String {
         for name in &self.changed {
-            code = code
-                .replace(&format!("let {name} = "), &format!("let mut {name} = "))
+            let taken = format!("let {name} = {name}.clone();");
+            let declared: Vec<String> = code
+                .split('\n')
+                .map(|line| match line == taken {
+                    true => line.into(),
+                    false => line.replace(&format!("let {name} = "), &format!("let mut {name} = ")),
+                })
+                .collect();
+            code = declared
+                .join("\n")
                 .replace(&format!("let {name}: "), &format!("let mut {name}: "))
                 .replace(&format!("for {name} in "), &format!("for mut {name} in "))
                 .replace(
                     &format!("for mut {name} in &mut "),
                     &format!("for {name} in &mut "),
                 );
+        }
+        if self.mode.fills_output {
+            code = match filled(&code) {
+                Some(code) => code,
+                None => format!("let mut output = FieldHookOutput::default();\n{code}"),
+            };
         }
         match self.mode.owns_job {
             true => {
@@ -562,6 +619,13 @@ impl<'a> Translator<'_, 'a> {
             Item::Undefined => Ok(Term::undefined()),
             Item::Plain(Value::String(text)) if is_from_environment(text) => unknown(),
             Item::Plain(value) => Ok(Term::constant(value.clone())),
+            Item::Node(
+                _,
+                Node {
+                    kind: NodeKind::Other { name, text },
+                    ..
+                },
+            ) if name == "RegExp" => texts::pattern_of(text),
             Item::Node(..) => Ok(Term {
                 constant: value.clone(),
                 ..Term::new(name, Kind::Data)
@@ -570,6 +634,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn member(&mut self, term: &Term, key: &str) -> Result<Term> {
+        if self.filled.contains(&format!("{}.{key}", term.code)) {
+            return stop(format!("reads `{key}` after it changed"));
+        }
         let find = |table: &'static [Member]| match table.iter().find(|(name, ..)| *name == key) {
             Some((_, code, kind)) => Ok(Term {
                 is_place: term.is_place && !code.contains('('),
@@ -579,7 +646,9 @@ impl<'a> Translator<'_, 'a> {
         };
         match term.kind {
             Kind::Fields(table) => find(table),
-            Kind::Request if key == "json" => Ok(Term::constant(true.into())),
+            Kind::Address => find(ADDRESS),
+            Kind::Fetched => find(FETCHED),
+            Kind::Request if matches!(key, "json" | "text") => Ok(Term::constant(true.into())),
             Kind::Request => find(REQUEST),
             Kind::Cms => find(CMS),
             Kind::Error if key == "message" => {
@@ -596,6 +665,16 @@ impl<'a> Translator<'_, 'a> {
                 format!("{}.get({})", term.code, quote(key)),
                 Kind::Owned,
             )),
+            Kind::Localization => {
+                let part = match key {
+                    "defaultLocale" => "&localization.default_locale",
+                    _ => return stop(format!("reads `{key}` of the localization")),
+                };
+                Ok(Term::new(
+                    format!("{}.as_ref().map(|localization| {part})", term.code),
+                    Kind::Scalar,
+                ))
+            }
             Kind::I18n if key == "language" => {
                 Ok(Term::place(format!("{}.language", term.code), Kind::Scalar))
             }
@@ -606,6 +685,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Optional
             | Kind::Document
             | Kind::Item
+            | Kind::Found
             | Kind::Scalar
             | Kind::Text
                 if key == "length" =>
@@ -642,6 +722,7 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
+            Kind::Found => stop(format!("reads `{key}` of a match")),
             _ => stop(format!("reads `{key}`")),
         }
     }

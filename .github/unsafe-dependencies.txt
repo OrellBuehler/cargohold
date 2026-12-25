@@ -34,6 +34,7 @@ crossbeam-epoch frees memory once no thread reads it any more, used by turso
 crossbeam-utils locks and cells shared between threads, used by turso
 either pin projection for one of two values
 errno reads and sets the operating system's error number of the thread, used by signal-hook-registry
+fast_image_resize vector instructions for resizing images, chosen after asking the processor
 find-msvc-tools looks for Windows compilers, runs at build time, part of cc
 flate2 bindings to C libraries that are not compiled, ours uses miniz_oxide in Rust
 foldhash unaligned reads inside a slice and a shared random seed, used by hashbrown
@@ -44,9 +45,11 @@ futures-core pin projection for streams and an internal waker cell
 futures-sink pin projection for two standard collections
 futures-task wakers built from reference counted pointers
 futures-util list of running futures with raw nodes, maintained by the Rust async team
+gamut-codec-abi interface for image codecs from other libraries, of which none are used
 generic-array arrays whose length is a type, used by the RustCrypto ciphers of turso
 getrandom asks the operating system for random bytes
 graviola the cryptography of HTTPS, formally verified assembly from s2n-bignum and vector instructions for AES, GCM, ChaCha20 and SHA
+half vector instructions and views of number slices for 16 bit floats in TIFF files
 hashbrown the hash table of Rust's standard library
 http header map pointers and text checked before conversion, the common HTTP types of the ecosystem
 http-body pin projection for bodies
@@ -64,6 +67,7 @@ icu_normalizer cuts text at checked positions, Unicode project, used for domain 
 icu_provider shares loaded tables between owners, Unicode project
 icu_segmenter vector instructions of a line break model, Unicode project
 idna text conversions of checked ASCII bytes, domain names in email addresses, maintained by Servo
+image views of pixel slices as colours after a length check, maintained by the image-rs project
 indexmap converts slices with the same memory layout, keeps document keys in order
 inout pairs of input and output pointers with checked lengths, used by the RustCrypto ciphers
 intrusive-collections lists that link through their items, holds the page cache of turso
@@ -71,6 +75,7 @@ itertools reads arrays that are filled item by item
 itoa writes integers into a fixed buffer without bounds checks, used by serde_json and http
 jiff time zones kept in a tagged pointer, tested with Miri, used for cron schedules
 jiff-core one conversion of checked bytes to text, part of jiff
+jpeg-encoder vector instructions for colours and transforms, writes JPEG files
 lazy_static one value set once behind a lock, used by sharded-slab
 libc declarations of the operating system calls that the standard library uses too
 libloading loads SQLite extensions, which turso leaves off unless its own command line turns them on
@@ -84,6 +89,7 @@ memchr vector instructions for byte search, used by serde_json
 memoffset position of a field inside a structure, used by intrusive-collections
 miette erases the type of an error, used by the parser of turso
 mio waits for sockets through the operating system, used by Tokio
+moxcms vector instructions for colour profiles of images, used by image
 nom cuts input at checked positions, parses answers of mail servers
 nonmax numbers that are never the maximum, node numbers in oxc
 nu-ansi-term one call to the Windows console, not compiled elsewhere, colours in the log
@@ -115,6 +121,7 @@ polyval processor instructions for the checksum of AES-GCM
 potential_utf byte slices with the same layout as strings, Unicode project
 ppv-lite86 vector instructions of the random number generator
 proc-macro2 one move out of a value in the token parser, runs at build time
+pxfm vector instructions and float conversions for math functions, used by moxcms
 rand a generator for each thread and number conversion, used for the Postgres password exchange
 rand_core random numbers written as bytes
 rapidhash reads eight bytes at once inside a checked slice, hash tables of turso
@@ -150,6 +157,7 @@ syn a pointer cursor over parsed tokens, runs at build time
 synstructure only writes the keyword into generated code, runs at build time
 tempfile only for Windows calls
 thread_local buckets of one value per thread, maintained by a member of the Rust library team
+tiff views of number slices as bytes, reads and writes TIFF files
 tiny-skia pixels as plain numbers and vector instructions, draws the Open Graph image
 tiny-skia-path constants and numbers that are in range by construction
 tinystr short checked ASCII strings, Unicode project
@@ -180,6 +188,8 @@ whoami name of the current system user, never called because the adapter always 
 writeable cuts a string at a position that was compared before, Unicode project
 yoke keeps borrowed data together with its owner, tested with Miri, Unicode project
 yoke-derive writes implementations for yoke, runs at build time
+zerocopy checked conversions between plain types and bytes, maintained by Google, used by half
+zerocopy-derive only writes the keyword into generated code, runs at build time
 zerocopy checked conversions between bytes and plain types, maintained by Google
 zeroize volatile writes that clear keys from memory, maintained by RustCrypto
 zerotrie a lookup table with the same layout as its bytes, Unicode project
@@ -187,3 +197,4 @@ zerovec number lists read from unaligned bytes, Unicode project
 zerovec-derive writes implementations for zerovec, runs at build time
 zmij writes floating point numbers into a fixed buffer, used by serde_json
 zmij_ecma prints numbers into a fixed buffer the way JavaScript does
+zune-jpeg vector instructions for colours and transforms, reads JPEG files, used by image

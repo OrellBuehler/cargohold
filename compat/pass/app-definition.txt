@@ -42,6 +42,7 @@ cli/int.spec.ts > CLI > countDocuments --slug pages --where @where.json
 cli/int.spec.ts > CLI > createDocuments --help
 cli/int.spec.ts > CLI > createDocuments --help --json
 cli/int.spec.ts > CLI > createDocuments --input @input.json --returning --json
+cli/int.spec.ts > CLI > createDocuments --slug media --documents <external-url-json> --json
 cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{"title":"created"}},{"data":{"title":null}}]' --json
 cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{"title":"not created"}}]' --select '{"title":true}' --json
 cli/int.spec.ts > CLI > createDocuments --slug pages --documents '[{"data":{"title":"one","location":{"longitude":1,"latitude":2}}},{"data":{"title":"two"}}]' --json
@@ -73,6 +74,7 @@ cli/int.spec.ts > CLI > payload (PAYLOAD_CLI_JSON=1)
 cli/int.spec.ts > CLI > updateDocument --help --json
 cli/int.spec.ts > CLI > updateDocument --input '{"slug":"custom-ids","id":123,"data":{"title":"Updated"},"overrideAccess":false}' --json
 cli/int.spec.ts > CLI > updateDocument --slug custom-ids --id 1e5 --data '{"title":"Updated"}' --json
+cli/int.spec.ts > CLI > updateDocument --slug media --id <seeded-media-id> --data '{"title":"External media"}' --file <external-url-json>
 cli/int.spec.ts > CLI > updateDocument --slug media --id <seeded-media-id> --data '{"title":"Updated media"}' --file ./test/uploads/image.png
 cli/int.spec.ts > CLI > updateDocument --slug pages --id <page-id> --data '{"metadata":{"title":"Updated"}}' --json
 cli/int.spec.ts > CLI > updateDocument --slug pages --id <page-id> --data '{"title":"Updated"}' --override-access false --json

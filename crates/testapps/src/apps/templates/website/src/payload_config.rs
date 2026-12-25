@@ -10,6 +10,7 @@ use cargohold::{
 
 use crate::apps::templates::website::src::{
     collections::{categories, media, pages, posts, users},
+    fields::default_lexical,
     footer::config as footer_config,
     header::config,
 };
@@ -33,7 +34,6 @@ fn run_2(req: Req) -> bool {
     auth_header.is(format!("Bearer {}", secret.to_text()))
 }
 
-// Not ported yet: editor (lexicalEditor), src/payload.config.ts:75
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:76
 // Not ported yet: plugins (redirectsPlugin), src/plugins/index.ts:20
 // Not ported yet: plugins (nestedDocsPlugin), src/plugins/index.ts:42
@@ -98,6 +98,7 @@ pub fn config(config: Config) -> Config {
                     },
                 ])),
         )
+        .editor(default_lexical::default_lexical())
         .collection(folders())
         .collection(pages::pages())
         .collection(posts::posts())

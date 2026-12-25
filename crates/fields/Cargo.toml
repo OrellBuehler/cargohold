@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64.workspace = true
 cargohold-contracts.workspace = true
 http.workspace = true
 regress.workspace = true

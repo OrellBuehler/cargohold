@@ -1,14 +1,19 @@
 use cargohold::{
     Block, ConditionArgs, FieldAdmin, Labels,
     js::{Js, Prop},
-    number, relationship, rich_text, select,
+    number, relationship, rich_text,
+    richtext::lexical,
+    select,
 };
 
-// Not ported yet: intro_content: editor (lexicalEditor), live-preview/blocks/ArchiveBlock/index.ts:16
 pub fn archive() -> Block {
     Block::new("archive")
         .labels(Labels::new("Archive", "Archives"))
-        .field(rich_text("introContent").label("Intro Content"))
+        .field(
+            rich_text("introContent")
+                .label("Intro Content")
+                .editor(lexical()),
+        )
         .field(
             select(
                 "populateBy",

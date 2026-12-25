@@ -1,6 +1,7 @@
-use cargohold::{Collection, CollectionAdmin, FieldAdmin, FieldComponents, rich_text, text};
+use cargohold::{
+    Collection, CollectionAdmin, FieldAdmin, FieldComponents, rich_text, richtext::lexical, text,
+};
 
-// Not ported yet: rich_text_field: editor (lexicalEditor), lexical/collections/LexicalCustomCell/index.ts:27
 pub fn lexical_custom_cell() -> Collection {
     Collection::new("lexical-custom-cell")
         .admin(
@@ -17,10 +18,12 @@ pub fn lexical_custom_cell() -> Collection {
                 })),
         )
         .field(
-            rich_text("richTextField").admin(FieldAdmin::new().components(FieldComponents {
-                cell: Some("./components/CustomCell.js#CustomCell".into()),
-                ..FieldComponents::default()
-            })),
+            rich_text("richTextField")
+                .editor(lexical())
+                .admin(FieldAdmin::new().components(FieldComponents {
+                    cell: Some("./components/CustomCell.js#CustomCell".into()),
+                    ..FieldComponents::default()
+                })),
         )
         .versions(false)
 }

@@ -115,7 +115,7 @@ Everything here except MongoDB and GraphQL was built together with the C compile
 | MongoDB | The official driver | Does not build without an encryption library that contains C. Needs a change or a fork |
 | HTTPS | `rustls` with `rustls-graviola` | Very new |
 | Passwords, tokens | RustCrypto crates | No C |
-| Images | `image`, `image-webp`, `fast_image_resize`, `moxcms`, `resvg` | No C with the right settings. AVIF is open: its encoder `ravif` depends on an abandoned crate, and no safe decoder exists. `zenwebp` is out, because its licence is the AGPL |
+| Images | `image`, `fast_image_resize`, `moxcms`, `jpeg-encoder`, `gamut-webp`, `gamut-avif` | No C. SVG files are stored as they are, as in Payload, so no SVG crate is needed. `jpeg-encoder` is based in part on the work of the Independent JPEG Group. `ravif` is out, because it depends on an abandoned crate, and `zenwebp`, because its licence is the AGPL |
 | File storage | `object_store` with its `*-base` features | No C with these features |
 | Email | `lettre` | No C |
 | GraphQL | Our own parser and executor | `async-graphql` needs a C toolchain at build time |

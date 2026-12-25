@@ -3,6 +3,7 @@ use cargohold::{
     GlobalAdmin, Hidden, HiddenArgs, LocaleConfig, Localization, SyncFunction, TypescriptConfig,
     WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
+    richtext::lexical,
     text,
 };
 
@@ -35,7 +36,6 @@ fn workflow_menu() -> Global {
 }
 
 // Not ported yet: upload.transformers, a11y/config.ts:44
-// Not ported yet: editor (lexicalEditor), a11y/config.ts:105
 // Not ported yet: plugins (seoPlugin), a11y/config.ts:135
 pub fn config(config: Config) -> Config {
     config
@@ -106,6 +106,7 @@ pub fn config(config: Config) -> Config {
         .collection(posts::posts_collection())
         .collection(media::media_collection())
         .collection(media_alt_collection())
+        .editor(lexical())
         .global(menu::menu_global())
         .global(workflow_menu())
         .index_sortable_fields(true)
