@@ -32,6 +32,7 @@ Stores, checks, populates and edits rich text in Payload's Lexical format.
 
 - The server half needs only the read and write path, so it can start before the panel is done.
 - The website template depends on this area.
+- Until the editor exists, the test apps use `PlainEditor` in `crates/testapps/src/defaults.rs`. It stores the value unchanged and does not look at its nodes.
 
 ## Read in Payload
 
