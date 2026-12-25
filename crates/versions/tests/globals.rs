@@ -460,3 +460,26 @@ fn languages_are_published_one_by_one() {
         );
     });
 }
+
+#[test]
+fn unpublishing_ignores_missing_languages() {
+    run(async {
+        let global = Global::new("menu")
+            .versions(GlobalVersions::new().drafts(true))
+            .field(text("title").localized().required());
+        let config = Config::new("secret", Memory)
+            .localization(Localization::new(vec!["en".into(), "de".into()], "en"))
+            .global(global);
+        let cms = start(config).await.unwrap();
+        let draft = update(document! { "title": "Menu" }).draft(true);
+        cms.update_global(draft).await.unwrap();
+
+        let publish = update(Document::new()).publish_all_locales(true);
+        let error = cms.update_global(publish).await.unwrap_err();
+        assert_eq!(error.message, "The following field is invalid: Title");
+
+        let unpublish = update(Document::new()).unpublish_all_locales(true);
+        let unpublished = cms.update_global(unpublish).await.unwrap();
+        assert_eq!(unpublished.get("title"), Some(&"Menu".into()));
+    });
+}
