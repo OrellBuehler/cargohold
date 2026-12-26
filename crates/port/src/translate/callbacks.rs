@@ -1,0 +1,362 @@
+use oxc::ast::ast::{Argument, BindingPattern, Expression};
+use serde_json::Value;
+
+use super::{
+    Body, Kind, Output, Result, Source, Term, Translator,
+    calls::single,
+    conditions::Condition,
+    mentions, passed, stop,
+    values::{bare, boolean},
+};
+
+struct Items {
+    name: String,
+    index: Option<String>,
+}
+
+impl Items {
+    fn counted(&self) -> &'static str {
+        match self.index {
+            Some(_) => ".zip(0i64..)",
+            None => "",
+        }
+    }
+
+    fn pattern(&self) -> String {
+        match &self.index {
+            Some(index) => format!("({}, {index})", self.name),
+            None => self.name.clone(),
+        }
+    }
+
+    fn borrowed(&self, is_owned: bool) -> String {
+        match (&self.index, is_owned) {
+            (Some(index), true) => format!("&(ref {}, {index})", self.name),
+            (Some(index), false) => format!("&({}, {index})", self.name),
+            (None, _) => self.name.clone(),
+        }
+    }
+
+    fn alone(&self) -> String {
+        match self.index {
+            Some(_) => format!(".map(|({0}, _)| {0})", self.name),
+            None => String::new(),
+        }
+    }
+}
+
+impl<'a> Translator<'_, 'a> {
+    fn visited(
+        &mut self,
+        callback: &Expression<'a>,
+        kind: Kind,
+        all: &Term,
+        work: impl FnOnce(&mut Self, &[Term]) -> Result<String>,
+    ) -> Result<(String, Items)> {
+        let name = self.name(parameter_name(
+            self.function_at(callback).as_ref(),
+            0,
+            "item",
+        ));
+        let index = self.name(parameter_name(
+            self.function_at(callback).as_ref(),
+            1,
+            "index",
+        ));
+        let terms = [
+            Term::place(&*name, kind),
+            Term::place(&*index, Kind::Integer),
+            all.clone(),
+        ];
+        let is_in_loop = std::mem::replace(&mut self.is_in_loop, false);
+        let code = self.inside_callback(|own| work(own, &terms));
+        self.is_in_loop = is_in_loop;
+        self.names.remove(&name);
+        self.names.remove(&index);
+        let code = passed(bare(&code?), &name);
+        let index = mentions(&code, &index).then_some(index);
+        Ok((code, Items { name, index }))
+    }
+
+    fn called<T>(
+        &mut self,
+        callback: &Expression<'a>,
+        given: &[Term],
+        work: impl FnOnce(&mut Self, &Source<'a>) -> Result<T>,
+    ) -> Result<T> {
+        let unknown = |own: &Self| stop(format!("calls a list with {}", own.snippet(callback)));
+        if let Some(source) = self.function_at(callback) {
+            self.bind_given(&source, given)?;
+            return work(self, &source);
+        }
+        let Expression::Identifier(name) = callback.get_inner_expression() else {
+            return unknown(self);
+        };
+        if self.is_global(callback) || self.package_function(callback).is_some() {
+            return unknown(self);
+        }
+        let (mut inner, source) = self.helper_named(name.name.as_str())?;
+        inner.bind_given(&source, given)?;
+        let result = work(&mut inner, &source)?;
+        self.changes |= inner.changes;
+        self.changed.extend(inner.changed);
+        Ok(result)
+    }
+
+    fn bind_given(&mut self, source: &Source<'a>, given: &[Term]) -> Result<()> {
+        if source.is_async || source.parameters.rest.is_some() {
+            return stop("calls a list with an unusual function");
+        }
+        for (at, parameter) in source.parameters.items.iter().enumerate() {
+            let term = given.get(at).cloned().unwrap_or_else(Term::undefined);
+            let term = match &parameter.initializer {
+                Some(default) => self.with_default(term, default),
+                None => Ok(term),
+            };
+            self.bind(&parameter.pattern, term);
+        }
+        Ok(())
+    }
+
+    fn steps(&mut self, source: &Source<'a>, output: Output) -> Result<String> {
+        let mode = self.mode.clone();
+        self.mode.throws = false;
+        self.mode.fills_output = false;
+        let code = self.body(source.body, output);
+        self.mode = mode;
+        Ok(format!("{{\n{}\n}}", code?))
+    }
+
+    fn test(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Condition> {
+        if self.is_global(callback) && self.snippet(callback) == "`Boolean`" {
+            return self.truthy(&given[0]);
+        }
+        self.called(callback, given, |own, source| {
+            if let Some(body) = single(source.body) {
+                return own.condition(body);
+            }
+            if let Body::Statements(statements) = source.body
+                && let Some(condition) = own.guarded(statements)?
+            {
+                return Ok(condition);
+            }
+            own.steps(source, Output::Condition).map(Condition::new)
+        })
+    }
+
+    fn converted(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Term> {
+        if self.is_global(callback) {
+            let item = &given[0];
+            return match self.snippet(callback).as_str() {
+                "`Boolean`" => Ok(boolean(self.truthy(item)?.into_code())),
+                "`Number`" => Ok(Term::new(self.number(item)?, Kind::Number)),
+                "`String`" => Ok(Term::new(self.text(item)?, Kind::Text)),
+                _ => stop(format!("calls a list with {}", self.snippet(callback))),
+            };
+        }
+        self.called(callback, given, |own, source| match single(source.body) {
+            Some(body) => own.value(body),
+            None => {
+                let code = own.steps(source, Output::FieldValue)?;
+                Ok(Term::new(code, Kind::Owned))
+            }
+        })
+    }
+
+    pub fn compared_by(&mut self, order: &Expression<'a>) -> Result<String> {
+        let source = self.function_at(order);
+        let one = self.name(parameter_name(source.as_ref(), 0, "one"));
+        let two = self.name(parameter_name(source.as_ref(), 1, "two"));
+        let given = [
+            Term::place(&*one, Kind::Item),
+            Term::place(&*two, Kind::Item),
+        ];
+        let is_in_loop = std::mem::replace(&mut self.is_in_loop, false);
+        let code = self.inside_callback(|own| {
+            own.called(order, &given, |own, source| {
+                if single(source.body).is_none() {
+                    return own.steps(source, Output::Number);
+                }
+                let mode = std::mem::take(&mut own.mode);
+                let code = own.body(source.body, Output::Number);
+                own.mode = mode;
+                code
+            })
+        });
+        self.is_in_loop = is_in_loop;
+        self.names.remove(&one);
+        self.names.remove(&two);
+        Ok(format!("|{one}, {two}| {}", bare(&code?)))
+    }
+
+    pub fn any_or_all(
+        &mut self,
+        object: &Term,
+        callback: &Expression<'a>,
+        is_all: bool,
+    ) -> Result<Condition> {
+        if let Value::Array(items) = &object.constant {
+            let mut all = Condition::constant(is_all);
+            for (at, item) in items.iter().enumerate() {
+                let given = [
+                    Term::constant(item.clone()),
+                    Term::constant(at.into()),
+                    object.clone(),
+                ];
+                let own = self.test(callback, &given)?;
+                all = match is_all {
+                    true => all.and(own),
+                    false => all.or(own),
+                };
+            }
+            return Ok(all);
+        }
+        let method = if is_all { "all" } else { "any" };
+        let is_documents = object.kind == Kind::Documents;
+        let (kind, all) = match is_documents {
+            true => (Kind::Object, object.clone()),
+            false => (Kind::Item, Term::place("items", Kind::Item)),
+        };
+        let (test, items) = self.visited(callback, kind, &all, |own, given| {
+            Ok(own.test(callback, given)?.into_code())
+        })?;
+        let (counted, pattern) = (items.counted(), items.pattern());
+        Ok(Condition::new(match is_documents {
+            true => format!(
+                "{}.iter(){counted}.{method}(|{pattern}| {test})",
+                object.code
+            ),
+            false => format!(
+                "{}.list().is_some_and(|items| items.iter(){counted}.{method}(|{pattern}| {test}))",
+                self.reference(object)?
+            ),
+        }))
+    }
+
+    pub fn list(&mut self, object: &Term, method: &str, callback: &Expression<'a>) -> Result<Term> {
+        if matches!(method, "flatMap" | "map") {
+            let term = match self.function_at(callback) {
+                Some(source) if source.is_async || single(source.body).is_none() => {
+                    self.mapped(object, &source)?
+                }
+                _ => self.all_converted(object, callback)?,
+            };
+            return Ok(match method {
+                "map" => term,
+                _ => Term::new(format!("{}.flat()", term.code), Kind::Owned),
+            });
+        }
+        let is_documents = object.kind == Kind::Documents;
+        let (kind, all) = match is_documents {
+            true => (Kind::Object, object.clone()),
+            false => (Kind::Item, Term::place("items", Kind::Item)),
+        };
+        let (test, items) = self.visited(callback, kind, &all, |own, given| {
+            Ok(own.test(callback, given)?.into_code())
+        })?;
+        let is_owned = is_documents && !object.is_place;
+        let (counted, alone) = (items.counted(), items.alone());
+        let borrowed = items.borrowed(is_owned);
+        if method == "findIndex" {
+            let position = format!("position(|{}| {test})", items.pattern());
+            let code = match is_documents {
+                true => format!("{}.iter(){counted}.{position}", object.code),
+                false => format!(
+                    "{}.list().and_then(|items| items.iter(){counted}.{position})",
+                    self.reference(object)?
+                ),
+            };
+            let code = format!("{code}.map_or(-1, |at| at as i64)");
+            return Ok(Term::new(code, Kind::Integer));
+        }
+        if method == "findLast" && items.index.is_some() {
+            return stop("counts the items of a list from its end");
+        }
+        let find = match method {
+            "findLast" => "rfind",
+            _ => "find",
+        };
+        let iter = if is_owned { "into_iter" } else { "iter" };
+        let own = &object.code;
+        Ok(match (method, is_documents, is_owned) {
+            ("find" | "findLast", true, _) => Term::new(
+                format!("{own}.{iter}(){counted}.{find}(|{borrowed}| {test}){alone}"),
+                Kind::Optional,
+            ),
+            ("find" | "findLast", false, _) => Term::new(
+                format!(
+                    "{}.list().and_then(|items| items.iter(){counted}.{find}(|{borrowed}| {test}){alone})",
+                    self.reference(object)?
+                ),
+                Kind::Json,
+            ),
+            (_, true, true) => Term::new(
+                format!(
+                    "{own}.into_iter(){counted}.filter(|{borrowed}| {test}){alone}.collect::<Vec<_>>()"
+                ),
+                Kind::Documents,
+            ),
+            (_, true, false) => Term::new(
+                format!(
+                    "{own}.iter(){counted}.filter(|{borrowed}| {test}){alone}.cloned().collect::<Vec<_>>()"
+                ),
+                Kind::Documents,
+            ),
+            (_, false, _) => Term::new(
+                format!(
+                    "{}.list().map(|items| items.iter(){counted}.filter(|{borrowed}| {test}){alone}.cloned().collect::<Value>())",
+                    self.reference(object)?
+                ),
+                Kind::Owned,
+            ),
+        })
+    }
+
+    fn all_converted(&mut self, object: &Term, callback: &Expression<'a>) -> Result<Term> {
+        let is_documents = object.kind == Kind::Documents;
+        let (kind, all) = match is_documents {
+            true => (Kind::Object, object.clone()),
+            false => (Kind::Item, Term::place("items", Kind::Item)),
+        };
+        let (value, items) = self.visited(callback, kind, &all, |own, given| {
+            let term = own.converted(callback, given)?;
+            own.json_option(&term, !is_documents)
+        })?;
+        let (counted, pattern) = (items.counted(), items.pattern());
+        Ok(match is_documents {
+            true => Term::new(
+                format!(
+                    "{}.iter(){counted}.map(|{pattern}| {value}).collect::<Value>()",
+                    object.code
+                ),
+                Kind::Item,
+            ),
+            false => Term::new(
+                format!(
+                    "{}.list().map(|items| items.iter(){counted}.map(|{pattern}| {value}).collect::<Value>())",
+                    self.reference(object)?
+                ),
+                Kind::Owned,
+            ),
+        })
+    }
+
+    pub fn inside_callback<T>(&mut self, work: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let is_in_callback = std::mem::replace(&mut self.is_in_callback, true);
+        let result = work(self);
+        self.is_in_callback = is_in_callback;
+        result
+    }
+}
+
+fn parameter_name<'a>(source: Option<&Source<'a>>, at: usize, default: &'a str) -> &'a str {
+    let parameter = source.and_then(|source| source.parameters.items.get(at));
+    match parameter.map(|parameter| &parameter.pattern) {
+        Some(BindingPattern::BindingIdentifier(name)) => name.name.as_str(),
+        _ => default,
+    }
+}
+
+pub fn only_expressions<'e, 'a>(arguments: &'e [Argument<'a>]) -> Option<Vec<&'e Expression<'a>>> {
+    arguments.iter().map(Argument::as_expression).collect()
+}

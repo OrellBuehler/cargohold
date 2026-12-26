@@ -19,8 +19,11 @@
   "src/collections/posts.rs": {
     "posts": "57c63ebf"
   },
+  "src/collections/projects.rs": {
+    "projects": "70f48780"
+  },
   "src/collections/users.rs": {
-    "users": "0224efd5"
+    "users": "9e6ffcaa"
   },
   "src/endpoints/download_orders.rs": {
     "download_orders": "a79110c1",
@@ -30,10 +33,20 @@
     "import_orders": "dc9bb762",
     "import_orders_handler": "abff6340"
   },
+  "src/endpoints/members.rs": {
+    "invite_member": "7314eb65",
+    "invite_member_handler": "39da6293",
+    "show_member": "5d069551",
+    "show_member_handler": "ec7aecaa"
+  },
   "src/endpoints/mod.rs": {},
   "src/endpoints/paid.rs": {
     "paid": "f8c70211",
     "paid_handler": "a7a3fb23"
+  },
+  "src/endpoints/revenue.rs": {
+    "revenue": "4497437c",
+    "revenue_handler": "d0f16e43"
   },
   "src/endpoints/search.rs": {
     "search": "b310d54b",
@@ -71,6 +84,9 @@
     "log_state": "1e7975b8"
   },
   "src/hooks/mod.rs": {},
+  "src/hooks/plan_project.rs": {
+    "plan_project": "6f4f1f2d"
+  },
   "src/hooks/queue_sync.rs": {
     "queue_sync": "5c6a02d6"
   },
@@ -83,8 +99,14 @@
   "src/hooks/slug_from_title.rs": {
     "slug_from_title": "2cc02fa2"
   },
+  "src/hooks/sync_members.rs": {
+    "sync_members": "9fff7149"
+  },
   "src/hooks/tell_website.rs": {
     "tell_website": "22f7b559"
+  },
+  "src/hooks/tidy_project.rs": {
+    "tidy_project": "766b2425"
   },
   "src/hooks/unique_slug.rs": {
     "unique_slug": "0fc7ee82"
@@ -92,9 +114,12 @@
   "src/hooks/welcome.rs": {
     "welcome": "96059b85"
   },
+  "src/hooks/welcome_members.rs": {
+    "welcome_members": "cba73ac4"
+  },
   "src/mod.rs": {},
   "src/payload_config.rs": {
-    "config": "e1fd63e8",
+    "config": "7a3c493b",
     "settings": "84dfca0d",
     "sync_handler": "5fda5440"
   }

@@ -47,7 +47,7 @@ fn simple() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: db.logger, queues/config.postgreslogs.ts:14
+// Not ported yet: db, queues/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().auto_login(AutoLogin {
