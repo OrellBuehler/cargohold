@@ -1,5 +1,5 @@
 import { $ } from 'bun'
-import { cp, mkdir, rm } from 'node:fs/promises'
+import { cp, mkdir, rm, symlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
@@ -426,6 +426,7 @@ export const withServers = async <T>(
   await mkdir(folder, { recursive: true })
   if (app === 'lexical-mdx') {
     await $`git clean -fdq test/lexical-mdx`.cwd(payloadDir)
+    ownDatabases || (await symlink(path.join(payloadDir, 'test', app, 'sampleDocs'), path.join(folder, 'sampleDocs')))
   }
   if (app === 'upload-transformers') {
     await cp(path.join(payloadDir, 'test', app, 'image.png'), path.join(folder, 'image.png'))
