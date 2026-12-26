@@ -82,6 +82,7 @@ pub struct Node {
     pub site: Option<SiteId>,
     pub call: Option<Call>,
     pub changes: Option<Value>,
+    pub place: Option<(usize, usize)>,
     pub result: Option<Value>,
 }
 

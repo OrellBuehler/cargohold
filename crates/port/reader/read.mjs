@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import module from 'node:module'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { types } from 'node:util'
 
 const { entries, files, root } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 
@@ -20,6 +21,7 @@ const environments = new WeakMap()
 const results = new WeakMap()
 const given = new WeakMap()
 const changes = new WeakMap()
+const defaultFields = new WeakMap()
 const choices = new Map()
 const decisions = new Set()
 const timers = []
@@ -206,6 +208,22 @@ const isLink = (value) =>
   isFeature(value) &&
   typeof value.serverFeatureProps?.fields === 'function'
 
+const schemaOf = (value) => {
+  const convert = value['~standard']?.jsonSchema?.input
+  if (typeof convert !== 'function') {
+    return undefined
+  }
+  const { $schema, ...schema } = convert({ target: 'draft-2020-12' })
+  return schema
+}
+
+const textOf = (value) => {
+  if (value instanceof Date) {
+    return value.toISOString()
+  }
+  return value instanceof RegExp ? String(value) : String(value.uriTemplate ?? '')
+}
+
 const nodes = []
 const indexes = new Map()
 
@@ -278,6 +296,19 @@ const describe = (value, node) => {
   if (changes.has(value)) {
     node.changes = dump(changes.get(value))
   }
+  if (defaultFields.has(value)) {
+    node.place = defaultFields.get(value)
+  }
+  if (types.isModuleNamespaceObject(value)) {
+    Object.assign(node, { kind: 'other', name: 'Module', text: '' })
+    return
+  }
+  const schema = schemaOf(value)
+  if (schema) {
+    node.kind = 'object'
+    node.properties = entriesOf(schema)
+    return
+  }
   if (calls.has(value)) {
     const { args, site } = calls.get(value)
     node.call = { args: args.map(dump), site }
@@ -320,8 +351,7 @@ const describe = (value, node) => {
   if (value instanceof Map || value instanceof Set) {
     node.items = dump([...value])
   }
-  node.text =
-    value instanceof Date ? value.toISOString() : value instanceof RegExp ? String(value) : ''
+  node.text = textOf(value)
 }
 
 const isPlain = (value) =>
@@ -347,7 +377,7 @@ const startsWith = (list, start) =>
   Array.isArray(start) &&
   start.every((item, at) => isSame(item, list[at]))
 
-const PARTS = ['access', 'admin', 'hooks']
+const PARTS = ['access', 'admin', 'hooks', 'upload']
 
 const copyWith = (value, entries) => {
   const copy = Object.fromEntries(entries)
@@ -371,8 +401,8 @@ const changesOf = (before, after) => {
     } else if (PARTS.includes(key) && isPlain(old) && isPlain(own)) {
       const isKept = (part) => key !== 'hooks' || startsWith(own[part], old[part])
       const lost = Object.keys(old).filter((part) => own[part] === undefined || !isKept(part))
-      if (key === 'admin' && lost.length > 0) {
-        set.admin = own
+      if (['admin', 'upload'].includes(key) && lost.length > 0) {
+        set[key] = own
         continue
       }
       change.extended.push(key)
@@ -398,6 +428,17 @@ const changesOf = (before, after) => {
     : change
 }
 
+const holdsDefaults = (value, depth = 0) => {
+  if (!isObject(value) || depth > 20) {
+    return false
+  }
+  if (defaultFields.has(value)) {
+    return true
+  }
+  const inner = Array.isArray(value) ? value : isPlain(value) ? Object.values(value) : []
+  return inner.some((item) => holdsDefaults(item, depth + 1))
+}
+
 const changesIn = (before, after) => {
   const pairs = after.map((field) => before.find((old) => isSame(old, field)))
   after.forEach((field, at) => {
@@ -409,6 +450,7 @@ const changesIn = (before, after) => {
   const change = {
     added: [],
     changed: [],
+    isInside: !pairs.some(Boolean) && holdsDefaults(after),
     isMoved: places.some((place, at) => place <= (places[at - 1] ?? -1)),
     removed: before.filter((old) => !pairs.includes(old)).map(({ name }) => name ?? null),
   }
@@ -431,6 +473,8 @@ const OVERRIDES = {
   '@payloadcms/plugin-redirects': ['overrides'],
   '@payloadcms/plugin-search': ['searchOverrides'],
 }
+const COLLECTION_CHANGE = /^override(Export|Import)?Collection$|CollectionOverride$/
+const WHOLE_CHANGES = ['@payloadcms/plugin-ecommerce', '@payloadcms/plugin-import-export']
 const FORM_FIELDS =
   'checkbox country email message number payment select state text textarea upload'.split(' ')
 
@@ -446,6 +490,45 @@ const runWith = async (plugin, options, config) => {
   } finally {
     plugin.options = own
   }
+}
+
+const deepCopy = (value, depth = 0) => {
+  if (depth > 20) {
+    return value
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => deepCopy(item, depth + 1))
+  }
+  return isPlain(value)
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, deepCopy(item, depth + 1)]))
+    : value
+}
+
+const watchedChange = (choose) => (args) => {
+  const collection = args.defaultCollection ?? args.collection
+  const fields = args.defaultFields ?? collection.fields ?? []
+  const before = deepCopy(collection ?? fields)
+  fields.forEach((field, at) => defaultFields.set(field, [at, fields.length]))
+  const keep = (own) => {
+    const change = collection ? changesOf(before, own) : changesIn(before, own)
+    const isClear = !changes.has(choose) || isSame(changes.get(choose), change)
+    changes.set(choose, isClear ? change : null)
+    return own
+  }
+  const own = choose(args)
+  return own instanceof Promise ? own.then(keep) : keep(own)
+}
+
+const withWatched = (value, key = '') => {
+  if (typeof value === 'function') {
+    return key === 'addressFields' || COLLECTION_CHANGE.test(key) ? watchedChange(value) : value
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => withWatched(item))
+  }
+  return isPlain(value)
+    ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, withWatched(item, name)]))
+    : value
 }
 
 const watched = (holder) => {
@@ -481,6 +564,10 @@ const formBlock = async (plugin, name, value, config) => {
 
 const compareWithDefaults = async (plugin, config) => {
   if (!isPlain(plugin.options)) {
+    return
+  }
+  if (WHOLE_CHANGES.includes(plugin.slug)) {
+    await runWith(plugin, withWatched(plugin.options), config)
     return
   }
   const parts = [plugin.options, ...(OVERRIDES[plugin.slug] ?? []).map((name) => plugin.options[name])]

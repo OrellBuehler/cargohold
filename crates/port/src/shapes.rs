@@ -1,7 +1,10 @@
 mod plugins;
 pub mod storage;
 
-pub use plugins::{OfficialPlugin, PLUGIN_NAMES, PLUGINS, PRIORITY};
+pub use plugins::{
+    BEFORE_EXPORT, BEFORE_IMPORT, BUILTIN_OAUTH, CURRENCY, EXTERNAL_OAUTH, MCP_TOOL,
+    OfficialPlugin, PAYMENT_ADAPTER, PLUGIN_NAMES, PLUGINS, PRIORITY, STRIPE_ADAPTER,
+};
 
 pub struct Prop {
     pub key: &'static str,
@@ -24,6 +27,7 @@ pub struct Signature {
     pub args: &'static str,
     pub output: &'static str,
     pub fallback: Option<&'static str>,
+    pub can_throw: bool,
     pub is_sync: bool,
 }
 
@@ -32,6 +36,7 @@ const fn asynchronous(args: &'static str, output: &'static str) -> Signature {
         args,
         output,
         fallback: None,
+        can_throw: true,
         is_sync: false,
     }
 }
@@ -45,7 +50,15 @@ const fn synchronous(
         args,
         output,
         fallback: Some(fallback),
+        can_throw: false,
         is_sync: true,
+    }
+}
+
+const fn throwing(args: &'static str, output: &'static str, fallback: &'static str) -> Signature {
+    Signature {
+        can_throw: true,
+        ..synchronous(args, output, fallback)
     }
 }
 
@@ -53,15 +66,20 @@ const fn synchronous(
 pub enum Change {
     Blocks,
     Collection(&'static str),
+    Field(&'static str),
     Fields(&'static str),
+    Override(&'static str),
     Priorities,
     Select,
 }
 
 #[derive(Clone, Copy)]
 pub enum Kind {
+    Always(&'static Signature),
+    Args(&'static [(&'static str, Kind)]),
     Block,
     Bool,
+    Called(&'static str, &'static Signature),
     Changes(Change),
     CloudCollections,
     Collation,
@@ -71,6 +89,8 @@ pub enum Kind {
     Concurrency,
     Cors,
     Count,
+    Currency,
+    Custom,
     Database,
     DbName,
     DefaultValue,
@@ -80,6 +100,7 @@ pub enum Kind {
     Email,
     Endpoint,
     Endpoints,
+    Entries(&'static Kind),
     Enumeration(&'static str, &'static [(&'static str, &'static str)]),
     Field,
     FilterOptions,
@@ -89,6 +110,7 @@ pub enum Kind {
     Global,
     Group(&'static [Prop]),
     Handler(&'static Signature),
+    Handlers(&'static Signature),
     Int,
     Json,
     JsonSchema,
@@ -105,13 +127,16 @@ pub enum Kind {
     MongodbClient,
     Not,
     Or(&'static Kind, &'static Kind),
+    Oauth,
     Path,
+    PaymentMethods,
     Plugin,
     Port,
     Present,
     ProcessingOrder,
     SaveToJwt,
     Select,
+    Sentry,
     Shape(&'static Shape),
     Skip,
     SmtpLogin,
@@ -125,7 +150,10 @@ pub enum Kind {
     Texts,
     Timezone,
     Toggle(&'static Kind),
+    Tools,
     Transformers,
+    Uri,
+    Usize,
     Variant(&'static str, &'static Kind),
     Virtual,
     Where,
@@ -199,6 +227,7 @@ pub static STARTED: Signature = Signature {
     args: "Cms",
     output: "()",
     fallback: Some("Ok(())"),
+    can_throw: true,
     is_sync: false,
 };
 
@@ -584,7 +613,7 @@ static AUTH_STRATEGY: Shape = Shape {
     ],
 };
 
-static UPLOAD: Shape = Shape {
+pub static UPLOAD: Shape = Shape {
     name: "Upload",
     new: &[],
     props: &[
@@ -975,6 +1004,17 @@ pub static FIELD_ADMIN: Shape = Shape {
     ],
 };
 
+static FIELD_ACCESS_GROUP: Shape = Shape {
+    name: "FieldAccess",
+    new: &[],
+    props: &[
+        prop("create", "create", Maybe(&Function(&FIELD_ACCESS))),
+        prop("read", "read", Maybe(&Function(&FIELD_ACCESS))),
+        prop("update", "update", Maybe(&Function(&FIELD_ACCESS))),
+        prop("validate", "validate", Maybe(&Function(&FIELD_ACCESS))),
+    ],
+};
+
 pub static JSON_SCHEMA_OPTIONS: Shape = Shape {
     name: "JsonSchema",
     new: &[],
@@ -1025,7 +1065,7 @@ pub static FIELD: &[Prop] = &[
     ),
     prop("admin", "admin", Kind::Shape(&FIELD_ADMIN)),
     prop("blocks", "block", Each(&Kind::Block)),
-    prop("custom", "custom", Document),
+    prop("custom", "custom", Kind::Custom),
     prop("dbName", "db_name", Kind::DbName),
     prop("defaultLimit", "default_limit", Int),
     prop("defaultSort", "default_sort", Sort),

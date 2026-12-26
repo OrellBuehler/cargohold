@@ -581,7 +581,7 @@ impl<'a> Translator<'_, 'a> {
                 waits: false,
             };
             let mut done = None;
-            let result = attempts(true, false, |mode| {
+            let result = attempts((true, true), false, |mode| {
                 function.throws = mode.throws;
                 loop {
                     self.functions.insert(key, function.clone());

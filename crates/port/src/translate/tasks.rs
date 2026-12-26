@@ -377,7 +377,7 @@ impl<'a> Translator<'_, 'a> {
         let mut taken = None;
         let mut changed = HashSet::new();
         let mut is_fallible = false;
-        let translation = attempts(true, false, |mode| {
+        let translation = attempts((true, true), false, |mode| {
             is_fallible = mode.throws;
             let mut inner = Translator {
                 functions: BTreeMap::new(),

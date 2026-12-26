@@ -414,7 +414,8 @@ pub fn translate(
     let mut last = format!("returns `{}`", signature.output);
     let can_fill = signature.output == "FieldHookOutput";
     for output in Output::candidates(signature) {
-        let attempt = attempts(!signature.is_sync, can_fill, |mode| {
+        let allowed = (signature.can_throw, !signature.is_sync);
+        let attempt = attempts(allowed, can_fill, |mode| {
             let output_type = match mode.fills_output {
                 true => signature.output,
                 false => output.rust(),
@@ -477,7 +478,7 @@ pub fn configured<'a>(
     is_opposite: bool,
 ) -> std::result::Result<Translation, String> {
     let attempt = |is_direct: bool| {
-        attempts(false, false, |mode| {
+        attempts((false, false), false, |mode| {
             let mut translator = Translator::new(project, graph, file, "args", mode);
             let code = match (is_opposite, is_direct) {
                 (true, _) => translator.condition(expression)?.negate().into_code(),
@@ -534,14 +535,14 @@ fn finished(body: &str) -> String {
 }
 
 fn attempts(
-    can_throw: bool,
+    (can_throw, can_wait): (bool, bool),
     can_fill: bool,
     mut attempt: impl FnMut(Mode) -> Result<Translation>,
 ) -> std::result::Result<Translation, String> {
     let mut mode = Mode::default();
     loop {
         match attempt(mode.clone()) {
-            Ok(translation) if translation.waits && !mode.throws => match can_throw {
+            Ok(translation) if translation.waits && !(mode.throws && can_wait) => match can_wait {
                 true => mode.throws = true,
                 false => return Err("waits in a function that cannot wait".into()),
             },

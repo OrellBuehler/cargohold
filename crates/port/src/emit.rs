@@ -206,6 +206,7 @@ pub struct Emitter<'e, 'a> {
     constants: HashMap<Constant, (ModuleId, String)>,
     states: BTreeMap<String, State>,
     locks: HashMap<String, (ModuleId, String)>,
+    overrides: HashMap<NodeIndex, String>,
     pending: Vec<((ModuleId, String), Definition)>,
     helpers: Vec<Shared>,
     reason: Option<String>,
@@ -284,6 +285,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             constants: HashMap::new(),
             states: BTreeMap::new(),
             locks: HashMap::new(),
+            overrides: HashMap::new(),
             pending: Vec::new(),
             helpers: Vec::new(),
             reason: None,
@@ -543,6 +545,17 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Changes(change) => self.change(scope, change, item, (parent, prop, path), out),
             Kind::Skip => {}
             Kind::Editor if item.is_null() => {}
+            Kind::Custom => self.custom(scope, item, path, out),
+            Kind::Entries(kind) => self.entries(scope, name, kind, (item, parent, path), out),
+            Kind::Handlers(signature) => self.handlers(scope, name, signature, item, out),
+            Kind::Oauth => self.oauth(scope, item, path, out),
+            Kind::PaymentMethods => self.payment_methods(scope, item, path, out),
+            Kind::Sentry => {
+                let reason = "is built in, set `SENTRY_DSN`";
+                self.leave(scope, parent, path, prop.key, reason);
+                set(closure::variable_or_empty("SENTRY_DSN"));
+            }
+            Kind::Tools => self.tools(scope, name, (item, parent, path), out),
             Kind::WithMetadata if self.graph.is_function(item) => {
                 if let Some(keeps) = self.function(scope, name, &WITH_METADATA, item) {
                     out.push_str(&format!("\n.with_metadata_when({keeps})"));
@@ -653,6 +666,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             None if list.is_null() => return,
             None => single.to_vec(),
         };
+        if items.iter().any(|item| self.place_of(item).is_some()) {
+            return self.with_default_fields(scope, setter, &items, out);
+        }
         let entity = entity_of(kind);
         let is_top_block =
             entity == Some(Entity::Block) && scope.entity.is_none() && scope.field.is_none();
@@ -853,9 +869,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let is_bound = node
             .site
             .is_some_and(|site| self.project.binding(site).is_some());
-        let is_named = is_bound
+        let is_named = (is_bound
             || self.uses[index] > 1
-            || matches!(entity, Entity::Collection | Entity::Global | Entity::Block);
+            || matches!(entity, Entity::Collection | Entity::Global | Entity::Block))
+            && !self.holds_default_fields(value);
         if is_named || self.entities.contains_key(&(index, entity)) {
             let call = self.named(scope, entity, index, |this, scope| {
                 this.entity_body(scope, entity, value)
@@ -876,6 +893,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if entity == Entity::Field
             && expr.text.len() > LONG_FIELD
             && has_children(self.graph, value)
+            && !self.holds_default_fields(value)
         {
             let call = self.define(scope, entity, index, Vec::new(), expr.into_exact());
             return Some(Expr::exact(call));
@@ -1421,9 +1439,23 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .all(|(_, language)| self.graph.text(language, "dateFNSKey").is_some())
             }),
             Kind::Handler(_) => is_function() || is_array() || value.is_string(),
-            Kind::Int | Kind::Count | Kind::Milliseconds | Kind::Port => value.is_i64(),
+            Kind::Int | Kind::Count | Kind::Milliseconds | Kind::Port | Kind::Usize => {
+                value.is_i64()
+            }
             Kind::Float => value.is_number(),
-            Kind::Function(_) => is_function(),
+            Kind::Function(_) | Kind::Called(..) => is_function(),
+            Kind::Always(_) => value.is_string() || is_array(),
+            Kind::Args(parts) => parts.iter().all(|(name, kind)| {
+                self.graph
+                    .get(value, name)
+                    .is_some_and(|part| self.fits(kind, part))
+            }),
+            Kind::Uri => {
+                value.is_string()
+                    || matches!(self.graph.item(value), Item::Node(_, node)
+                        if matches!(&node.kind, NodeKind::Other { name, .. } if name == "ResourceTemplate"))
+            }
+            Kind::Currency => is_object(),
             Kind::List(kind) => self
                 .graph
                 .array(value)
@@ -1489,18 +1521,25 @@ impl<'e, 'a> Emitter<'e, 'a> {
             | Kind::Changes(_)
             | Kind::CloudCollections
             | Kind::Collection
+            | Kind::Custom
             | Kind::Each(_)
             | Kind::Editor
             | Kind::Endpoint
             | Kind::Endpoints
+            | Kind::Entries(_)
             | Kind::Field
             | Kind::Global
             | Kind::Group(_)
+            | Kind::Handlers(_)
+            | Kind::Oauth
+            | Kind::PaymentMethods
             | Kind::Plugin
             | Kind::SaveToJwt
             | Kind::Jsx
+            | Kind::Sentry
             | Kind::Skip
             | Kind::Storage
+            | Kind::Tools
             | Kind::Virtual => true,
         }
     }
@@ -1530,6 +1569,35 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Bool | Kind::WithMetadata => value.as_bool()?.to_string(),
             Kind::Transformers => self.transformers(scope, value, path)?,
             Kind::Int | Kind::Count | Kind::Port => integer(value),
+            Kind::Usize => format!("{value}_usize"),
+            Kind::Always(_) => match value {
+                Value::String(text) => format!("|_| {}", quote(text)),
+                _ => format!("|_| list_of::<String>({})", json(&self.graph.json(value))),
+            },
+            Kind::Called(function, signature) => {
+                format!(
+                    "{function}({})",
+                    self.function(scope, name, signature, value)?
+                )
+            }
+            Kind::Args(parts) => {
+                let mut arguments = Vec::new();
+                for (key, kind) in *parts {
+                    arguments.push(self.positional(scope, kind, value, key, path)?);
+                }
+                arguments.join(", ")
+            }
+            Kind::Currency => self.currency(scope, value, path)?,
+            Kind::Uri => match self.graph.item(value) {
+                Item::Node(
+                    _,
+                    Node {
+                        kind: NodeKind::Other { text, .. },
+                        ..
+                    },
+                ) => quote(text),
+                _ => quote(value.as_str()?),
+            },
             Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
             Kind::Not => (!value.as_bool()?).to_string(),
             Kind::Present => value.is_object().to_string(),
@@ -1681,6 +1749,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 })
             }
             Kind::Shape(shape) => Some(self.shape(scope, shape, value, path)?.0),
+            Kind::Args(_) => {
+                let arguments = self.argument(scope, kind, value, name, path)?;
+                Some(format!("({arguments})"))
+            }
             Kind::Text => Some(quote(value.as_str()?)),
             _ => self.exact(scope, kind, value, name, path),
         }
@@ -1809,7 +1881,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::FilterOptions => self.filter_options(scope, value)?,
             Kind::ProcessingOrder => self.processing_order(scope, value)?,
             Kind::JsonSchema => self.literal(scope, &JSON_SCHEMA_OPTIONS, value, path)?,
-            Kind::Bool | Kind::Int | Kind::DefaultValue => {
+            Kind::Bool | Kind::Currency | Kind::Int | Kind::DefaultValue => {
                 self.argument(scope, kind, value, name, path)?
             }
             _ => return None,
@@ -2494,6 +2566,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         {
             let node = Node {
                 changes: None,
+                place: None,
                 kind: NodeKind::Function {
                     name: export.into(),
                     source: None,

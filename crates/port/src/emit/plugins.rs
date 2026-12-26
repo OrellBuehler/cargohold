@@ -8,14 +8,18 @@ use super::{
 use crate::{
     rust::{json, quote},
     shapes::{
-        BLOCK_SHAPE, COLLECTION_ADMIN, COLLECTION_SHAPE, Change, FIELD, FIELD_ADMIN, PLUGIN,
-        PLUGINS, PRIORITY, Prop,
+        BEFORE_EXPORT, BEFORE_IMPORT, BLOCK_SHAPE, BUILTIN_OAUTH, COLLECTION_ADMIN,
+        COLLECTION_SHAPE, CURRENCY, Change, EXTERNAL_OAUTH, FIELD, FIELD_ACCESS, FIELD_ADMIN,
+        MCP_TOOL, PAYMENT_ADAPTER, PLUGIN, PLUGINS, PRIORITY, Prop, STRIPE_ADAPTER, Signature,
+        UPLOAD,
     },
 };
 
 const MAX_CLOSURE: usize = 80;
 const BY_HAND: &str = "needs to be written by hand";
 const REMOVED: &str = "was removed, which has no counterpart yet";
+const PARTLY_MOVED: &str = "are placed elsewhere in parts, which needs to be written by hand";
+const IMPORT_EXPORT: &str = "plugin-import-export";
 
 #[derive(Default)]
 struct Patch {
@@ -119,7 +123,9 @@ impl<'e> Emitter<'e, '_> {
             Change::Blocks => return self.form_fields(scope, item, prop.setter, path, out),
             Change::Priorities => return self.priorities(scope, item, prop.setter, path, out),
             Change::Collection(slug) => self.changed_collection(scope, slug, item, path),
+            Change::Field(name) => self.changed_options(scope, name, item, path),
             Change::Fields(name) => self.changed_fields(scope, name, item, parent, path),
+            Change::Override(slug) => self.overridden(scope, slug, item, (parent, prop, path)),
             Change::Select => self.changed_select(scope, item, path),
         };
         if let Some(argument) = argument {
@@ -224,6 +230,53 @@ impl<'e> Emitter<'e, '_> {
         self.changing_function(&scope, &name, notes, kind, &patch)
     }
 
+    fn overridden(
+        &mut self,
+        scope: &Scope,
+        slug: &str,
+        item: &'e Value,
+        (parent, prop, path): (&'e Value, &'static Prop, &str),
+    ) -> Option<String> {
+        let Item::Node(index, node) = self.graph.item(item) else {
+            return None;
+        };
+        let NodeKind::Function { name, .. } = &node.kind else {
+            return None;
+        };
+        if let Some(function) = self.overrides.get(&index) {
+            return Some(function.clone());
+        }
+        self.count(node, node.changes.is_some());
+        let Some(change) = &node.changes else {
+            self.leave(scope, parent, path, prop.key, BY_HAND);
+            return None;
+        };
+        let set = self.graph.get(change, "set")?;
+        let own_slug = self.graph.text(set, "slug");
+        let entity = snake(own_slug.unwrap_or(slug));
+        let mut scope = self.scope_at(scope, item);
+        scope.entity = Some(entity.clone());
+        self.notes.push(Vec::new());
+        let mut patch = self.patch(&scope, change, COLLECTION_SHAPE.props, "collection");
+        self.walk(
+            &scope,
+            change,
+            "collection.fields",
+            "",
+            &mut patch.statements,
+        );
+        self.listed(&scope, change, "collection.fields", "field", &mut patch);
+        let notes = self.notes.pop().unwrap_or_default();
+        let name = match name.is_empty() || name == prop.key {
+            true => format!("{entity}_overrides"),
+            false => snake(name),
+        };
+        let kind = ("collection", "Collection");
+        let function = self.changing_function(&scope, &name, notes, kind, &patch)?;
+        self.overrides.insert(index, function.clone());
+        Some(function)
+    }
+
     fn changed_fields(
         &mut self,
         scope: &Scope,
@@ -311,14 +364,22 @@ impl<'e> Emitter<'e, '_> {
         setter: &str,
         patch: &mut Patch,
     ) {
-        if self.graph.get(change, "isMoved") == Some(&Value::Bool(true)) {
+        let is = |name: &str| self.graph.get(change, name) == Some(&Value::Bool(true));
+        let is_inside = is("isInside");
+        if is("isMoved") {
             self.leave(scope, change, "the order of the fields", "", BY_HAND);
         }
         let removed: Option<Vec<String>> = self
             .items(change, "removed")
             .iter()
+            .filter(|_| !is_inside)
             .map(|name| name.as_str().map(quote))
             .collect();
+        if is_inside {
+            patch.statements.push(format!(
+                "let default_fields = std::mem::take(&mut {fields});"
+            ));
+        }
         match removed.as_deref() {
             Some([]) => {}
             Some([name]) => patch.statements.push(format!(
@@ -368,9 +429,28 @@ impl<'e> Emitter<'e, '_> {
                 .iter()
                 .any(|own| own.as_str() == Some(key));
             match key.as_str() {
+                "slug" if owner == "collection" => {
+                    let slug = quote(item.as_str().unwrap_or_default());
+                    patch
+                        .statements
+                        .push(format!("{owner}.slug = {slug}.into();"));
+                }
+                "upload" if is_extended => {
+                    let mut chain = String::new();
+                    self.setters(scope, UPLOAD.props, item, "upload", &[], &mut chain);
+                    if !chain.is_empty() {
+                        patch.statements.push(format!(
+                            "if let Some(upload) = {owner}.upload.get_mut() {{\n*upload = std::mem::take(upload){chain};\n}}"
+                        ));
+                    }
+                }
                 "admin" if is_extended => {
                     let mut chain = String::new();
-                    self.setters(scope, FIELD_ADMIN.props, item, "admin", &[], &mut chain);
+                    let props = match owner {
+                        "collection" => COLLECTION_ADMIN.props,
+                        _ => FIELD_ADMIN.props,
+                    };
+                    self.setters(scope, props, item, "admin", &[], &mut chain);
                     if !chain.is_empty() {
                         patch
                             .statements
@@ -421,6 +501,246 @@ impl<'e> Emitter<'e, '_> {
             });
         }
         patch
+    }
+
+    fn changed_options(
+        &mut self,
+        scope: &Scope,
+        name: &str,
+        item: &'e Value,
+        path: &str,
+    ) -> Option<String> {
+        let mut inner = scope.clone();
+        inner.field = Some(name.into());
+        let mut chain = String::new();
+        self.setters(&inner, FIELD, item, path, &["access"], &mut chain);
+        if let Some(access) = self.graph.get(item, "access") {
+            let access = self.graph.object(access).unwrap_or_default();
+            for (name, function) in access {
+                if let Some(function) = self.function(&inner, name, &FIELD_ACCESS, function) {
+                    chain.push_str(&format!("\n.{}_access({function})", snake(name)));
+                }
+            }
+        }
+        (!chain.is_empty()).then(|| format!("|field| field{chain}"))
+    }
+
+    pub(super) fn place_of(&self, value: &Value) -> Option<(usize, usize)> {
+        match self.graph.item(value) {
+            Item::Node(_, node) => node.place,
+            _ => None,
+        }
+    }
+
+    pub(super) fn holds_default_fields(&self, field: &'e Value) -> bool {
+        ["fields", "tabs"]
+            .iter()
+            .filter_map(|key| self.graph.array(self.graph.get(field, key)?))
+            .flatten()
+            .any(|item| self.place_of(item).is_some() || self.holds_default_fields(item))
+    }
+
+    pub(super) fn with_default_fields(
+        &mut self,
+        scope: &Scope,
+        setter: &str,
+        items: &[&'e Value],
+        out: &mut String,
+    ) {
+        let mut at = 0;
+        while let Some(item) = items.get(at) {
+            if let Some((_, count)) = self.place_of(item) {
+                let run = items.get(at..at + count).unwrap_or_default();
+                let mut places = run.iter().enumerate();
+                let is_whole = !run.is_empty()
+                    && places.all(|(place, item)| self.place_of(item) == Some((place, count)));
+                if is_whole {
+                    out.push_str(&format!("\n.{setter}s(default_fields)"));
+                    at += count;
+                    continue;
+                }
+                self.leave(scope, item, "the default fields", "", PARTLY_MOVED);
+            } else if let Some(expr) = self.entity(scope, &Kind::Field, item) {
+                out.push_str(&format!("\n.{setter}({})", expr.text));
+            }
+            at += 1;
+        }
+    }
+
+    pub(super) fn custom(&mut self, scope: &Scope, item: &'e Value, path: &str, out: &mut String) {
+        let own = self.graph.get(item, IMPORT_EXPORT);
+        let hooks = own.and_then(|own| self.graph.get(own, "hooks"));
+        for (key, setter, signature) in [
+            ("beforeExport", "before_export", &BEFORE_EXPORT),
+            ("beforeImport", "before_import", &BEFORE_IMPORT),
+        ] {
+            let hook = hooks.and_then(|hooks| self.graph.get(hooks, key));
+            if let Some(hook) = hook.filter(|hook| !hook.is_null())
+                && let Some(hook) = self.function(scope, setter, signature, hook)
+            {
+                out.push_str(&format!("\n.{setter}({hook})"));
+            }
+        }
+        if own.and_then(|own| self.graph.get(own, "disabled")) == Some(&Value::Bool(true)) {
+            out.push_str("\n.disable_import_export()");
+        }
+        if own.is_none() {
+            let custom = self.json(scope, item);
+            return out.push_str(&format!("\n.custom(document! {custom})"));
+        }
+        for (key, value) in self.graph.object(item).unwrap_or_default() {
+            if key != IMPORT_EXPORT {
+                self.leave_value(scope, value, item, &join(path, key), BY_HAND);
+            }
+        }
+    }
+
+    pub(super) fn currency(
+        &mut self,
+        scope: &Scope,
+        currency: &'e Value,
+        path: &str,
+    ) -> Option<String> {
+        let known = [
+            ("EUR", "Euro", "€"),
+            ("GBP", "British Pound", "£"),
+            ("USD", "US Dollar", "$"),
+        ];
+        let text = |key: &str| self.graph.text(currency, key);
+        let is_own = known.iter().find(|(code, label, symbol)| {
+            text("code") == Some(code)
+                && text("label") == Some(label)
+                && text("symbol") == Some(symbol)
+                && self.graph.get(currency, "decimals") == Some(&2.into())
+        });
+        match is_own {
+            Some((code, ..)) if self.graph.get(currency, "symbolDisplay").is_none() => {
+                Some(format!("Currency::{}()", code.to_lowercase()))
+            }
+            _ => Some(self.shape(scope, &CURRENCY, currency, path)?.0),
+        }
+    }
+
+    pub(super) fn entries(
+        &mut self,
+        scope: &Scope,
+        setter: &str,
+        kind: &'static Kind,
+        (item, parent, path): (&'e Value, &'e Value, &str),
+        out: &mut String,
+    ) {
+        for (key, value) in self.graph.object(item).unwrap_or_default() {
+            let path = join(path, key);
+            if !self.fits(kind, value) {
+                self.leave(scope, parent, &path, key, "has an unknown form");
+                continue;
+            }
+            let mut inner = scope.clone();
+            inner.field = Some(snake(key));
+            let entry = match kind {
+                Kind::Document => self.exact(&inner, kind, value, setter, &path),
+                _ => self.argument(&inner, kind, value, setter, &path),
+            };
+            if let Some(entry) = entry {
+                out.push_str(&format!("\n.{setter}({}, {entry})", quote(key)));
+            }
+        }
+    }
+
+    pub(super) fn handlers(
+        &mut self,
+        scope: &Scope,
+        setter: &str,
+        signature: &'static Signature,
+        item: &'e Value,
+        out: &mut String,
+    ) {
+        if self.graph.is_function(item) {
+            if let Some(handler) = self.function(scope, setter, signature, item) {
+                out.push_str(&format!("\n.{setter}s({handler})"));
+            }
+            return;
+        }
+        for (event, handler) in self.graph.object(item).unwrap_or_default() {
+            let name = snake(event);
+            if let Some(handler) = self.function(scope, &name, signature, handler) {
+                out.push_str(&format!("\n.{setter}({}, {handler})", quote(event)));
+            }
+        }
+    }
+
+    pub(super) fn tools(
+        &mut self,
+        scope: &Scope,
+        setter: &str,
+        (item, parent, path): (&'e Value, &'e Value, &str),
+        out: &mut String,
+    ) {
+        for (name, tool) in self.graph.object(item).unwrap_or_default() {
+            match tool {
+                Value::Bool(true) => {
+                    out.push_str(&format!("\n.{setter}({}, McpTool::new())", quote(name)));
+                }
+                Value::Bool(false) => {
+                    out.push_str(&format!("\n.without_{setter}({})", quote(name)));
+                }
+                Value::Null => {}
+                _ if !self.fits(&MCP_TOOL, tool) => {
+                    let path = join(path, name);
+                    self.leave(scope, parent, &path, name, "has an unknown form");
+                }
+                _ => {
+                    let path = join(path, name);
+                    let mut inner = scope.clone();
+                    inner.field = Some(snake(name));
+                    if let Some(tool) = self.argument(&inner, &MCP_TOOL, tool, setter, &path) {
+                        out.push_str(&format!("\n.{setter}({}, {tool})", quote(name)));
+                    }
+                }
+            }
+        }
+    }
+
+    pub(super) fn oauth(&mut self, scope: &Scope, item: &'e Value, path: &str, out: &mut String) {
+        let shape = match self.graph.text(item, "type") {
+            Some("external") => &EXTERNAL_OAUTH,
+            _ => &BUILTIN_OAUTH,
+        };
+        let oauth = match item {
+            Value::Bool(is_on) => Some(is_on.to_string()),
+            _ => self.shape(scope, shape, item, path).map(|(text, _)| text),
+        };
+        if let Some(oauth) = oauth {
+            out.push_str(&format!("\n.oauth({oauth})"));
+        }
+    }
+
+    pub(super) fn payment_methods(
+        &mut self,
+        scope: &Scope,
+        list: &'e Value,
+        path: &str,
+        out: &mut String,
+    ) {
+        let mut methods = Vec::new();
+        for item in self.graph.array(list).unwrap_or_default() {
+            let (function, options) = self.adapter(item);
+            let method = match function.as_str() {
+                "stripeAdapter" => self
+                    .shape(scope, &STRIPE_ADAPTER, options, path)
+                    .map(|(options, _)| format!("stripe_adapter({options})")),
+                _ => self
+                    .shape(scope, &PAYMENT_ADAPTER, item, path)
+                    .map(|(adapter, _)| adapter),
+            };
+            match method {
+                Some(method) => methods.push(method),
+                None => self.leave_value(scope, item, list, path, "has no counterpart yet"),
+            }
+        }
+        if !methods.is_empty() {
+            out.push_str(&format!("\n.payment_methods([{}])", methods.join(", ")));
+        }
     }
 
     fn changed_select(&mut self, scope: &Scope, item: &'e Value, path: &str) -> Option<String> {

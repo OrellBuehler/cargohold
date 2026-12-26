@@ -102,8 +102,24 @@ const ADAPTERS: &[(&str, &str)] = &[
         "done, the config uses `cargohold::sharp_transformer`",
     ),
     (
+        "@payloadcms/plugin-ecommerce",
+        "done, the config uses `cargohold::plugins::ecommerce`",
+    ),
+    (
         "@payloadcms/plugin-form-builder",
         "done, the config uses `cargohold::plugins::form_builder`",
+    ),
+    (
+        "@payloadcms/plugin-import-export",
+        "done, the config uses `cargohold::plugins::import_export`",
+    ),
+    (
+        "@payloadcms/plugin-mcp",
+        "done, the config uses `cargohold::plugins::mcp`",
+    ),
+    (
+        "@payloadcms/plugin-multi-tenant",
+        "done, the config uses `cargohold::plugins::multi_tenant`",
     ),
     (
         "@payloadcms/plugin-nested-docs",
@@ -118,8 +134,16 @@ const ADAPTERS: &[(&str, &str)] = &[
         "done, the config uses `cargohold::plugins::search`",
     ),
     (
+        "@payloadcms/plugin-sentry",
+        "done, the config uses `cargohold::plugins::sentry`",
+    ),
+    (
         "@payloadcms/plugin-seo",
         "done, the config uses `cargohold::plugins::seo`",
+    ),
+    (
+        "@payloadcms/plugin-stripe",
+        "done, the config uses `cargohold::plugins::stripe`",
     ),
     (
         "@payloadcms/richtext-lexical",
