@@ -26,8 +26,6 @@ Provides Rust versions of Payload's official plugins.
 | SEO | `seo` |
 | Stripe | `stripe` |
 
-Missing: uploads in two steps through MCP (`uploadReference` and `getUploadInstructions`), which wait for them in [Files](files.md).
-
 ```rust
 use cargohold::plugins::redirects::{RedirectsOptions, redirects_plugin};
 
