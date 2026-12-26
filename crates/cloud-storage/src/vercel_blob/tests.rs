@@ -12,10 +12,15 @@ use cargohold::{
 };
 use cargohold_contracts::{
     CompletedUpload, Document, FileContent, Req, ReservedObject, SegmentedUpload, SegmentedUploads,
+    UploadHandlerArgs,
     db::{self, DbContext},
 };
-use cargohold_files::{Client, CloudCollection, CloudFolder};
-use http::{Method, StatusCode};
+use cargohold_files::{Client, CloudCollection, CloudFolder, serve_object};
+use http::{
+    HeaderMap, Method, StatusCode,
+    header::{CONTENT_DISPOSITION, ETAG, IF_NONE_MATCH},
+};
+use percent_encoding::percent_decode_str;
 
 use super::{
     VercelBlobStorage,
@@ -63,7 +68,8 @@ fn answer(value: Value) -> Reply {
 impl State {
     fn place(&self, url: &str) -> String {
         let path = url.strip_prefix(&format!("{}/", self.address));
-        path.unwrap_or(url).replace("%20", " ")
+        let path = path.unwrap_or(url);
+        percent_decode_str(path).decode_utf8().unwrap().into()
     }
 
     fn describe(&self, asked: &Asked) -> Reply {
@@ -71,7 +77,7 @@ impl State {
         match self.objects.get(&key) {
             Some(object) => answer(json!({
                 "cacheControl": format!("public, max-age={}", object.max_age),
-                "contentDisposition": "inline",
+                "contentDisposition": format!("inline; filename=\"{key}\""),
                 "contentType": object.kind,
                 "etag": "\"1\"",
                 "pathname": key,
@@ -229,6 +235,40 @@ async fn files_are_stored_at_once_or_in_parts() {
     store.delete(&place, None).await.unwrap();
     store.delete(&place, None).await.unwrap();
     assert_eq!(service.keys(), ["large"]);
+}
+
+#[tokio::test]
+async fn a_file_with_umlauts_in_its_name_and_folder_is_served() {
+    let service = Service::default();
+    let (store, _) = service.start().await;
+    let media = Collection::new("media").upload(Upload::new());
+    let site = Site::start(Config::new("secret", Memory).collection(media)).await;
+    for (key, name) in [
+        ("ü/ö.txt", &b"\xfc/\xf6"[..]),
+        ("日/本.txt", "日/本".as_bytes()),
+    ] {
+        put(&store, key, "text").await;
+        let mut args = UploadHandlerArgs {
+            collection: "media".into(),
+            doc: None,
+            filename: key.into(),
+            is_original: false,
+            prefix: None,
+            req: site.cms.request(Default::default()),
+            transform: false,
+            upload_reference: None,
+        };
+        let response = serve_object(&store, key, &args).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let headers = response.headers();
+        let shown = [b"inline; filename=\"", name, b".txt\""].concat();
+        assert_eq!(headers[CONTENT_DISPOSITION].as_bytes(), shown);
+
+        let known = HeaderMap::from_iter([(IF_NONE_MATCH, headers[ETAG].clone())]);
+        args.req = args.req.with(|parts| parts.headers = known.into());
+        let response = serve_object(&store, key, &args).await;
+        assert_eq!(response.status(), StatusCode::NOT_MODIFIED);
+    }
 }
 
 #[tokio::test]
