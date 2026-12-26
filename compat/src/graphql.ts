@@ -176,7 +176,7 @@ export const withoutOrder = (value: any): any => {
     return value
   }
   return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => {
+    Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([key, inner]) => {
       const items = withoutOrder(inner)
       const isSorted = key === 'docs' || !Array.isArray(items)
       return [key, isSorted ? items : items.toSorted((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))]
