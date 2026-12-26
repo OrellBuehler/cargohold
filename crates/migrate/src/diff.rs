@@ -12,10 +12,10 @@ pub enum Mode {
     Push,
 }
 
-struct Difference<'a, T> {
-    deleted: Vec<&'a T>,
-    added: Vec<&'a T>,
-    changed: Vec<(&'a T, &'a T)>,
+pub(crate) struct Difference<'a, T> {
+    pub deleted: Vec<&'a T>,
+    pub added: Vec<&'a T>,
+    pub changed: Vec<(&'a T, &'a T)>,
 }
 
 fn difference<'a, T: PartialEq>(
@@ -25,7 +25,7 @@ fn difference<'a, T: PartialEq>(
     difference_by(before, after, |before, after| before == after)
 }
 
-fn difference_by<'a, T>(
+pub(crate) fn difference_by<'a, T>(
     before: &'a IndexMap<String, T>,
     after: &'a IndexMap<String, T>,
     is_same: impl Fn(&T, &T) -> bool,
@@ -50,24 +50,24 @@ impl<'a, T> Difference<'a, T> {
         self.deleted.is_empty() && self.added.is_empty() && self.changed.is_empty()
     }
 
-    fn dropped(&self) -> impl Iterator<Item = &'a T> {
+    pub fn dropped(&self) -> impl Iterator<Item = &'a T> {
         let changed = self.changed.iter().map(|(before, _)| *before);
         self.deleted.iter().copied().chain(changed)
     }
 
-    fn created(&self) -> impl Iterator<Item = &'a T> {
+    pub fn created(&self) -> impl Iterator<Item = &'a T> {
         let changed = self.changed.iter().map(|(_, after)| *after);
         self.added.iter().copied().chain(changed)
     }
 }
 
-struct Resolved<T> {
-    created: Vec<T>,
-    deleted: Vec<T>,
-    renamed: Vec<(T, T)>,
+pub(crate) struct Resolved<T> {
+    pub created: Vec<T>,
+    pub deleted: Vec<T>,
+    pub renamed: Vec<(T, T)>,
 }
 
-fn resolve<T: Clone>(
+pub(crate) fn resolve<T: Clone>(
     added: Vec<&T>,
     deleted: Vec<&T>,
     prompt: Option<&dyn Prompt>,

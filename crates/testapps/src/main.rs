@@ -17,8 +17,8 @@ use std::{
 };
 
 use cargohold::{
-    Config, Db, Error, Program, Result, SanitizedConfig, Start, Value, db::PushSchema, json,
-    log_to_stderr, postgres, run_command, serve, start_with,
+    Config, Db, Error, IdColumn, Program, Result, SanitizedConfig, Start, Value, db::PushSchema,
+    json, log_to_stderr, postgres, run_command, serve, sqlite, start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -110,7 +110,7 @@ fn run() -> Result<ExitCode> {
     }
     if let Some(arguments) = &options.command {
         let url = env::var("DATABASE_URL").unwrap_or_default();
-        let config = app(Config::new("TEST_SECRET", postgres(url)));
+        let config = with_database(*app, url);
         let program = Program {
             name: "payload".into(),
             description: "Manage and operate a local Payload project.".into(),
@@ -174,14 +174,20 @@ fn read_config() -> Result<Config> {
     Ok(serde_json::from_str(&data)?)
 }
 
+fn with_database(app: App, url: String) -> Config {
+    let sqlite = match env::var("PAYLOAD_DATABASE").unwrap_or_default().as_str() {
+        "sqlite" => sqlite(url).auto_increment(true),
+        "sqlite-uuid" => sqlite(url).id_type(IdColumn::Uuid),
+        "sqlite-uuidv7" => sqlite(url).id_type(IdColumn::UuidV7),
+        _ => return app(Config::new("TEST_SECRET", postgres(url))),
+    };
+    app(Config::new("TEST_SECRET", sqlite.clone())).db(sqlite)
+}
+
 async fn serve_app(options: &Options, app: App) -> Result<()> {
     log_to_stderr();
     let started = Instant::now();
     let variable = |name: &str| env::var(name).unwrap_or_default();
-    let database = variable("PAYLOAD_DATABASE");
-    if !["", "postgres"].contains(&database.as_str()) {
-        return Err(Error::not_implemented(&format!("the database {database}")));
-    }
     let url = env::var("DATABASE_URL").map_err(|_| Error::internal("DATABASE_URL is not set"))?;
     let mode = match variable("PAYLOAD_DROP_DATABASE") == "true" {
         true => Start::Development(PushSchema {
@@ -190,7 +196,7 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         }),
         false => Start::Production,
     };
-    let config = app(Config::new("TEST_SECRET", postgres(url)));
+    let config = with_database(app, url);
     let cms = start_with(with_defaults(&options.app, config), mode).await?;
 
     let listener = TcpListener::bind(("127.0.0.1", options.port)).await?;

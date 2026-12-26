@@ -308,9 +308,13 @@ pub fn config(value: &Value) -> Result<SanitizedConfig> {
 }
 
 pub fn options(value: &Value) -> Result<Options> {
-    let mut options = Options::new(Dialect::Postgres);
+    let mut options = Options::new(match value["name"].as_str() {
+        Some("sqlite") => Dialect::Sqlite,
+        _ => Dialect::Postgres,
+    });
+    options.auto_increment = flag(&value["autoIncrement"]);
     options.id = match value["idType"].as_str() {
-        None | Some("serial") => IdColumn::Serial,
+        None | Some("serial" | "number") => IdColumn::Serial,
         Some("uuid") => IdColumn::Uuid,
         Some("uuidv7") => IdColumn::UuidV7,
         Some(_) => return Err(invalid("Unknown ID type", &value["idType"])),

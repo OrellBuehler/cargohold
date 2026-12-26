@@ -451,7 +451,9 @@ impl Entity {
 }
 
 impl Rows {
-    pub fn id_kind<'a>(&self, schema: &'a Schema) -> Option<&'a ColumnKind> {
-        Some(&schema.table(&self.table)?.columns.get("id")?.kind)
+    pub fn id_kind<'a>(&self, schema: &'a Schema) -> &'a ColumnKind {
+        let table = schema.table(&self.table);
+        let id = table.and_then(|table| table.columns.get("id"));
+        id.map_or(&ColumnKind::Varchar, |id| &id.kind)
     }
 }

@@ -10,8 +10,9 @@ use crate::{
     handler::{Comparison, Operand as Handled, OperatorHandler, handle, is_handled},
     layout::Stored,
     read::{convert, output},
-    schema::ColumnKind,
-    sql::{Sql, array_literal, value_text},
+    schema::{ColumnKind, Dialect},
+    sql::{Sql, value_text},
+    sqlite,
 };
 
 #[derive(Clone, Debug)]
@@ -36,7 +37,9 @@ impl Target {
                 let mut sql = Sql::from("case");
                 for (index, (_, column, _)) in targets.iter().enumerate() {
                     sql.push(" when ").append(column.clone());
-                    sql.push(&format!(" is not null then jsonb_build_array({index}, "));
+                    sql.push(" is not null then ");
+                    sql.either("jsonb_build_array(", "json_array(");
+                    sql.push(&format!("{index}, "));
                     sql.append(column.clone()).push(")");
                 }
                 sql.push(" end");
@@ -72,13 +75,6 @@ enum Operand {
     Null,
     Text(String),
     Never,
-}
-
-fn sql(parts: &[&str], column: &Sql, value: String) -> Sql {
-    let mut sql = Sql::default();
-    sql.append(column.clone()).push(parts[0]).bind(Some(value));
-    sql.push(parts.get(1).copied().unwrap_or_default());
-    sql
 }
 
 fn suffixed(column: &Sql, suffix: &str) -> Sql {
@@ -127,12 +123,14 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
     }
     let is_related = matches!(stored, Stored::Related(_));
     let text = match kind {
-        ColumnKind::Boolean => match value {
-            Value::Bool(value) => Some(value.to_string()),
-            _ => value_text(value)
-                .map(|text| text.to_lowercase())
-                .filter(|text| ["true", "false", "1", "0"].contains(&text.as_str())),
-        },
+        ColumnKind::Boolean => {
+            let text = value_text(value).map(|text| text.to_lowercase());
+            text.and_then(|text| match text.as_str() {
+                "true" | "1" => Some("1".into()),
+                "false" | "0" => Some("0".into()),
+                _ => None,
+            })
+        }
         ColumnKind::Integer | ColumnKind::Serial => {
             let number = to_number(value);
             let is_valid = number.fract() == 0.0
@@ -155,7 +153,7 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
             value_text(value).filter(|text| options.iter().any(|option| option == text))
         }
         ColumnKind::Json => Some(value.to_string()),
-        ColumnKind::Geometry => None,
+        ColumnKind::Geometry => Some(sqlite::point_text(value)),
         ColumnKind::Custom(_) | ColumnKind::Locale | ColumnKind::Text | ColumnKind::Varchar => {
             value_text(value).filter(|_| !is_related || !value.is_object())
         }
@@ -200,6 +198,7 @@ pub(crate) struct Rules<'a> {
     pub handlers: &'a [OperatorHandler],
     pub locale: Option<&'a str>,
     pub path: &'a str,
+    pub dialect: Dialect,
 }
 
 pub(crate) fn compare(
@@ -218,7 +217,7 @@ pub(crate) fn compare(
             json_path,
         } => {
             if !json_path.is_empty() {
-                return json_condition(column, json_path, operator, value);
+                return json_condition(column, json_path, operator, value, rules.dialect);
             }
             let column = Column {
                 column,
@@ -317,7 +316,9 @@ fn related(
                 });
                 let ids: Vec<_> = ids.collect();
                 if !ids.is_empty() {
-                    conditions.push(sql(&[" = any(", ")"], column, array_literal(ids)));
+                    let mut own = column.clone();
+                    own.is_any(ids);
+                    conditions.push(own);
                 }
             }
             if operator == Operator::In && values.iter().any(Value::is_null) {
@@ -349,7 +350,9 @@ impl Column<'_> {
         if matches!(self.kind, ColumnKind::Varchar | ColumnKind::Text) {
             self.column.clone()
         } else {
-            suffixed(self.column, "::text")
+            let mut text = self.column.clone();
+            text.either("::text", "");
+            text
         }
     }
 
@@ -359,18 +362,9 @@ impl Column<'_> {
     }
 
     fn compared(&self, operator: Operator, value: Value) -> Sql {
-        let (symbol, end) = match operator {
-            Operator::NotEquals => (" <> ", ""),
-            Operator::In => (" = any(", ")"),
-            Operator::NotIn => (" <> all(", ")"),
-            Operator::Contains | Operator::Like => (" ilike ", ""),
-            Operator::NotLike => (" not ilike ", ""),
-            operator => (comparison(operator).unwrap_or(" = "), ""),
-        };
-        let mut column = if symbol.contains("like") {
-            self.text()
-        } else {
-            self.column.clone()
+        let mut column = match operator {
+            Operator::Contains | Operator::Like | Operator::NotLike => self.text(),
+            _ => self.column.clone(),
         };
         let mut value = Handled::Value(value);
         if let Some(field) = self.field {
@@ -389,7 +383,18 @@ impl Column<'_> {
             }
             (column, value) = (comparison.column, comparison.value);
         }
-        column.push(symbol).append(value.sql()).push(end);
+        match operator {
+            Operator::NotEquals => column.push(" <> "),
+            Operator::In => column.either(" = any(", " in ("),
+            Operator::NotIn => column.either(" <> all(", " not in ("),
+            Operator::Contains | Operator::Like => column.either(" ilike ", " like "),
+            Operator::NotLike => column.either(" not ilike ", " not like "),
+            operator => column.push(comparison(operator).unwrap_or(" = ")),
+        };
+        column.append(value.sql());
+        if let Operator::In | Operator::NotIn = operator {
+            column.push(")");
+        }
         column
     }
 
@@ -405,12 +410,13 @@ impl Column<'_> {
         let is_not_null = || suffixed(column, " is not null");
         let operand = |value: &Value| operand(self.kind, stored, value);
         if let Stored::DateOnly(timezone) = stored
-            && let Some(condition) = on_day(column, timezone, operator, value)
+            && let Some(condition) = on_day(column, timezone, operator, value, self.rules.dialect)
         {
             return Ok(Some(condition));
         }
         let is_shape = matches!(operator, Operator::Within | Operator::Intersects);
-        if self.kind == &ColumnKind::Geometry {
+        let is_sqlite = self.rules.dialect == Dialect::Sqlite;
+        if self.kind == &ColumnKind::Geometry && !is_sqlite {
             match operator {
                 Operator::Exists | Operator::Within | Operator::Intersects => {}
                 Operator::Like => return Ok(Some("false".into())),
@@ -543,15 +549,34 @@ fn comparison(operator: Operator) -> Option<&'static str> {
     })
 }
 
-fn on_day(column: &Sql, timezone: &str, operator: Operator, value: &Value) -> Option<Sql> {
+fn on_day(
+    column: &Sql,
+    timezone: &str,
+    operator: Operator,
+    value: &Value,
+    dialect: Dialect,
+) -> Option<Sql> {
     let day = value.as_str().filter(|day| day.len() == 10)?;
     if !js_date_string(parse_date(day)?).starts_with(day) {
         return None;
     }
     let is_offset = timezone.starts_with(['+', '-']);
+    let starts = match dialect {
+        Dialect::Postgres => None,
+        Dialect::Sqlite => {
+            let start = |days| sqlite::day_start(day, days, timezone);
+            Some([start(0)?, start(1)?])
+        }
+    };
     let bound = |symbol: &str, days: &str| {
         let mut sql = column.clone();
-        sql.push(symbol).push("(").bind(Some(day.into()));
+        sql.push(symbol);
+        if let Some([start, end]) = &starts {
+            let bound = if days.is_empty() { start } else { end };
+            sql.bind(Some(bound.clone()));
+            return sql;
+        }
+        sql.push("(").bind(Some(day.into()));
         sql.push("::date").push(days);
         sql.push(")::timestamp at time zone ")
             .bind(Some(timezone.into()));
@@ -605,8 +630,18 @@ fn json_condition(
     segments: &[String],
     operator: Operator,
     value: &Value,
+    dialect: Dialect,
 ) -> Result<Option<Sql>> {
     let path = json_path(segments)?;
+    if dialect == Dialect::Sqlite {
+        return Ok(sqlite::json_condition(
+            column,
+            segments,
+            operator,
+            value,
+            list(value),
+        ));
+    }
     let exists = |filter: &str, value: Option<&Value>| {
         let mut sql = Sql::from("jsonb_path_exists(");
         sql.append(column.clone());

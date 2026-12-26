@@ -9,8 +9,9 @@ use cargohold_contracts::{
 use crate::{
     layout::{Entity, Node, NodeKind, Rows},
     query::{At, Builder, Filter, Limits, segments},
-    read::{Plan, Reading},
-    sql::{Sql, array_literal, value_text},
+    read::{Plan, Reading, convert, returned},
+    sql::{Sql, value_text},
+    sqlite::new_uuid,
     store::{Batch, Connection, Context, Failure, Store},
     upsert::Save,
     write::{Mode, is_main_row_only, is_single_row_update, writes},
@@ -105,7 +106,9 @@ impl Store {
         let filter = self.matching(entity, filter, None, locale)?;
         let mut sql = Sql::from("(select doc.\"id\"");
         sql.append(filter.source());
-        sql.push(" limit 1 for no key update of doc)");
+        sql.push(" limit 1")
+            .either(" for no key update of doc", "")
+            .push(")");
         Ok(sql)
     }
 
@@ -309,8 +312,9 @@ impl Store {
             )
         };
         let value = target.value();
-        let mut sql = Sql::from("select json_build_array(");
-        sql.append(target.output())
+        let mut sql = Sql::from("select ");
+        sql.array()
+            .append(target.output())
             .push(")")
             .append(filter.source());
         sql.push(" group by ").append(value.clone());
@@ -333,8 +337,10 @@ impl Store {
         );
         let mut statements = vec![sql];
         if limit > 0 {
-            let mut count = Sql::from("select count(*)::int8::text::json from (select 1");
+            let mut count = Sql::from("select count(*)");
             count
+                .either("::int8::text::json", "")
+                .push(" from (select 1")
                 .append(filter.source())
                 .push(" group by ")
                 .append(value);
@@ -377,7 +383,8 @@ impl Store {
 
     async fn insert_one(&self, ctx: Context<'_>, save: Save<'_>) -> Result<Document> {
         let saved = self.save(ctx, save).await?;
-        let saved = saved.ok_or_else(|| Error::internal("Postgres did not return the new row."))?;
+        let saved =
+            saved.ok_or_else(|| Error::internal("The database did not return the new row."))?;
         Ok(saved.document.unwrap_or_else(|| with_id(&saved.id)))
     }
 
@@ -519,34 +526,54 @@ impl Store {
             .table(&entity.rows.table)
             .ok_or_else(|| Error::internal(format!("There is no table for {slug}.")))?;
         let mut sql = Sql::from(if row.is_empty() { "select " } else { "" });
+        let id_kind = entity.rows.id_kind(&self.schema);
         let output = match returning {
-            Some(_) => plan.expression(),
-            None => "json_build_array(doc.\"id\")".into(),
+            Some(_) if !self.is_sqlite() => plan.expression(),
+            _ => {
+                let mut id = Sql::default();
+                id.either("doc.", "").push("\"id\"");
+                returned(&[(id_kind, id)])
+            }
         };
         if row.is_empty() {
             sql.append(output.clone());
         }
         sql.append(Self::update(table, Some(&row)));
-        sql.push(" where doc.\"id\" = any(");
-        sql.bind(Some(array_literal(ids.iter().map(value_text))))
-            .push(")");
+        sql.push(" where doc.\"id\"")
+            .is_any(ids.iter().map(value_text));
         if let Some(guard) = guard {
             sql.push(" and ").append(guard);
         }
         if !row.is_empty() {
             sql.push(" returning ").append(output);
         }
-        let mut batch = Batch::new(ctx.connection);
-        let rows = match batch.finish(Some(sql)).await {
+        let mut batch = self.new_batch(ctx);
+        let updated = async {
+            if returning.is_none() || !self.is_sqlite() {
+                return batch.finish(Some(sql)).await;
+            }
+            batch.begin();
+            let updated = batch.fetch(vec![sql]).await?.into_iter().flatten();
+            let updated: Vec<_> = updated
+                .map(|mut row| value_text(&convert(id_kind, row[0].take())))
+                .collect();
+            let mut select = Sql::from("select ");
+            select.append(plan.expression()).push(" from ");
+            select.table(&table.name).push(" as doc where doc.\"id\"");
+            select.is_any(updated);
+            batch.finish(Some(select)).await
+        };
+        let rows = match updated.await {
             Ok(rows) => rows,
             Err(failure) => {
+                batch.abort().await;
                 let owner = Owner::Collection(slug);
                 return Err(self.explain(ctx, entity, owner, None, failure));
             }
         };
-        let documents = rows.into_iter().map(|row| match returning {
+        let documents = rows.into_iter().map(|mut row| match returning {
             Some(_) => plan.document(row),
-            None => with_id(&row[0]),
+            None => with_id(&convert(id_kind, row[0].take())),
         });
         let mut documents: Vec<_> = documents.collect();
         let position = |document: &Document| {
@@ -567,7 +594,8 @@ impl Store {
         locale: Option<&str>,
     ) -> Result<Vec<Value>> {
         let filter = self.matching(entity, filter, Some(sort), locale)?;
-        let id = "json_build_array(doc.\"id\")".into();
+        let id_kind = entity.rows.id_kind(&self.schema);
+        let id = returned(&[(id_kind, "doc.\"id\"".into())]);
         let limits = Limits {
             limit: limit.filter(|&limit| limit > 0),
             offset: 0,
@@ -575,7 +603,9 @@ impl Store {
         let statement = filter.documents(id, &limits);
         let rows = ctx.connection.run(vec![statement]).await?;
         let rows = rows.into_iter().flatten();
-        Ok(rows.map(|mut row| row[0].take()).collect())
+        Ok(rows
+            .map(|mut row| convert(id_kind, row[0].take()))
+            .collect())
     }
 
     pub async fn update_many(
@@ -710,6 +740,18 @@ impl Store {
     ) -> Result<Option<Document>> {
         let entity = self.collection(&args.collection)?;
         let plan = Plan::new(self, entity, Reading::new(args.select.as_ref()))?;
+        if self.is_sqlite() {
+            let mut batch = self.new_batch(ctx);
+            let deleted = self.read_and_delete(&mut batch, entity, &plan, &args.filter);
+            let document = match deleted.await {
+                Ok(document) => document,
+                Err(failure) => {
+                    batch.abort().await;
+                    return Err(failure.into());
+                }
+            };
+            return Ok(document.filter(|_| args.returning));
+        }
         let mut sql = Sql::from("delete from ");
         sql.table(&entity.rows.table)
             .push(" as doc where doc.\"id\" = ");
@@ -720,6 +762,33 @@ impl Store {
         Ok(document
             .filter(|_| args.returning)
             .map(|row| plan.document(row)))
+    }
+
+    async fn read_and_delete(
+        &self,
+        batch: &mut Batch<'_>,
+        entity: &Entity,
+        plan: &Plan<'_>,
+        filter: &Where,
+    ) -> Result<Option<Document>, Failure> {
+        batch.begin();
+        let mut select = Sql::from("select ");
+        select.append(plan.expression()).push(" from ");
+        select
+            .table(&entity.rows.table)
+            .push(" as doc where doc.\"id\" = ")
+            .append(self.one_match(entity, filter, None)?);
+        let rows = batch.fetch(vec![select]).await?;
+        let document = rows.into_iter().flatten().next();
+        let document = document.map(|row| plan.document(row));
+        if let Some(document) = &document {
+            let mut sql = Sql::from("delete from ");
+            sql.table(&entity.rows.table).push(" where \"id\" = ");
+            sql.bind(value_text(&document["id"]));
+            batch.add(sql);
+        }
+        batch.finish(None).await?;
+        Ok(document)
     }
 
     async fn delete_matching(
@@ -769,6 +838,10 @@ impl Store {
         let mut version = args.version_data;
         version.shift_remove("id");
         let parent = Value::from(args.parent);
+        let updated_at = match args.updated_at {
+            time if time.is_empty() => now_iso(),
+            time => time,
+        };
         let has_drafts = self.has_drafts(slug);
         let mut before = Vec::new();
         if has_drafts {
@@ -777,7 +850,7 @@ impl Store {
             sql.push(" set \"latest\" = false where \"latest\" is distinct from false");
             sql.push(" and \"parent_id\" = ").bind(value_text(&parent));
             sql.push(" and \"updated_at\" < ")
-                .bind(Some(args.updated_at.clone()));
+                .bind(Some(updated_at.clone()));
             before.push(sql);
         }
         let select = args.select.map(|mut select| {
@@ -791,7 +864,7 @@ impl Store {
             created_at: args.created_at,
             published_locale: args.published_locale,
             snapshot: args.snapshot,
-            updated_at: args.updated_at,
+            updated_at,
         };
         let mut data = data.document(version);
         data.insert("parent".into(), parent);
@@ -971,7 +1044,7 @@ impl Store {
             return if is_update {
                 Ok(None)
             } else {
-                Err(Error::internal("Postgres did not return the new row."))
+                Err(Error::internal("The database did not return the new row."))
             };
         };
         let mut document = saved.document.unwrap_or_default();
@@ -1147,7 +1220,7 @@ fn renew_node(kind: &NodeKind, is_localized: bool, value: Option<&mut Value>) ->
         (NodeKind::Array(rows), Value::Array(values)) => {
             for value in values {
                 if let Value::Object(row) = value {
-                    row.insert("id".into(), new_id()?.into());
+                    row.insert("id".into(), new_uuid(false)?.into());
                     renew_rows(rows, row)?;
                 }
             }
@@ -1155,7 +1228,7 @@ fn renew_node(kind: &NodeKind, is_localized: bool, value: Option<&mut Value>) ->
         (NodeKind::Blocks(blocks), Value::Array(values)) => {
             for value in values {
                 if let Value::Object(row) = value {
-                    row.insert("id".into(), new_id()?.into());
+                    row.insert("id".into(), new_uuid(false)?.into());
                     let slug = row.get("blockType").and_then(Value::as_str);
                     let block = blocks.iter().find(|block| slug == Some(&block.slug));
                     if let Some(block) = block {
@@ -1167,19 +1240,4 @@ fn renew_node(kind: &NodeKind, is_localized: bool, value: Option<&mut Value>) ->
         _ => {}
     }
     Ok(())
-}
-
-fn new_id() -> Result<String> {
-    let mut bytes = [0; 16];
-    getrandom::fill(&mut bytes).map_err(|error| Error::internal(error.to_string()))?;
-    bytes[6] = bytes[6] & 0x0f | 0x40;
-    bytes[8] = bytes[8] & 0x3f | 0x80;
-    let mut id = String::with_capacity(36);
-    for (index, byte) in bytes.iter().enumerate() {
-        if matches!(index, 4 | 6 | 8 | 10) {
-            id.push('-');
-        }
-        id.push_str(&format!("{byte:02x}"));
-    }
-    Ok(id)
 }

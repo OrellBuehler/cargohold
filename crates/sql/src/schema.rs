@@ -39,6 +39,7 @@ impl fmt::Debug for SchemaHook {
 pub struct Options {
     pub dialect: Dialect,
     pub id: IdColumn,
+    pub auto_increment: bool,
     pub locales_suffix: String,
     pub relations_suffix: String,
     pub versions_suffix: String,
@@ -52,6 +53,7 @@ impl Options {
         Self {
             dialect,
             id: IdColumn::default(),
+            auto_increment: false,
             locales_suffix: "_locales".into(),
             relations_suffix: "_rels".into(),
             versions_suffix: "_v".into(),
