@@ -364,6 +364,5 @@ difference = ': body\.[\w.]+: Payload nothing, Cargohold '
 
 [[on_purpose]]
 area = "login-and-access"
-reason = "A new password that is not text is refused as missing, Payload fails or counts the entries of a list"
-request = '^ *create .*"password":(?!"|null)'
-difference = '^create: (body\.errors\.0\.|status: Payload 500, Cargohold 400 )'
+reason = "The user has the stored values, Payload changes the groups that hold fields with `saveToJWT` while it writes the token"
+difference = '^(login|reset-password): body\.user\.(groupSaveToJWT|saveToJWTTab)\b'

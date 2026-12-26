@@ -9,8 +9,9 @@ use cargohold_contracts::{
     Access, AccessArgs, AdminAccessArgs, AllOr, Block, BlockPermissions, BlockRef,
     BlocksPermissions, CollectionPermissions, Document, DocumentPermission, EntityConfig,
     FallbackLocale, Field, FieldAccessArgs, FieldKind, FieldPermissions, FieldsPermissions,
-    FindById, FindGlobal, Function, GlobalPermission, GlobalPermissions, Id, Permissions,
-    Permitted, Req, Result, SanitizedCollection, SanitizedGlobal, Where, db, execute_access, field,
+    FindById, FindGlobal, Function, GlobalPermission, GlobalPermissions, Id, Operation,
+    Permissions, Permitted, Req, Result, SanitizedCollection, SanitizedGlobal, Where, db,
+    execute_access, field,
 };
 use indexmap::IndexMap;
 
@@ -55,6 +56,7 @@ type BlockKey = (usize, Grants, Vec<usize>);
 
 struct FieldWalk<'a> {
     req: &'a Req,
+    requests: [Req; 4],
     entity: EntityConfig,
     id: Option<Id>,
     data: Option<Arc<Document>>,
@@ -78,6 +80,13 @@ impl<'a> FieldWalk<'a> {
     ) -> Result<Option<AllOr<FieldsPermissions>>> {
         let mut walk = Self {
             req,
+            requests: [
+                Operation::Create,
+                Operation::Read,
+                Operation::Update,
+                Operation::Validate,
+            ]
+            .map(|operation| request_for(req, operation)),
             entity,
             id,
             data,
@@ -102,17 +111,17 @@ impl<'a> FieldWalk<'a> {
             &access.validate,
         ];
         let mut grants = parent;
-        for (grant, rule) in grants.iter_mut().zip(rules) {
+        for ((grant, rule), req) in grants.iter_mut().zip(rules).zip(&self.requests) {
             if let (Some(grant), Some(rule)) = (grant, rule) {
-                *grant = self.call(rule).await?;
+                *grant = self.call(rule, req).await?;
             }
         }
         Ok(grants)
     }
 
-    async fn call(&self, rule: &Function<FieldAccessArgs, bool>) -> Result<bool> {
+    async fn call(&self, rule: &Function<FieldAccessArgs, bool>, req: &Req) -> Result<bool> {
         let args = FieldAccessArgs {
-            req: self.req.clone(),
+            req: req.clone(),
             entity: self.entity.clone(),
             id: self.id.clone(),
             data: self.data.clone(),
@@ -346,6 +355,10 @@ fn granted(permitted: &Permitted) -> Option<bool> {
     Some(*permitted != Permitted::No)
 }
 
+fn request_for(req: &Req, operation: Operation) -> Req {
+    req.with(|parts| parts.operation = Some(operation))
+}
+
 fn plain(req: &Req) -> Req {
     req.with(|parts| parts.fallback_locale = Some(FallbackLocale::Disabled))
 }
@@ -386,14 +399,22 @@ async fn collection_permissions(
     };
     let access = &collection.access;
     let mut permissions = CollectionPermissions::default();
-    for (permitted, rule) in [
-        (&mut permissions.create, &access.create),
-        (&mut permissions.read, &access.read),
-        (&mut permissions.update, &access.update),
-        (&mut permissions.delete, &access.delete),
-        (&mut permissions.validate, &access.validate),
+    for (permitted, rule, operation) in [
+        (&mut permissions.create, &access.create, Operation::Create),
+        (&mut permissions.read, &access.read, Operation::Read),
+        (&mut permissions.update, &access.update, Operation::Update),
+        (&mut permissions.delete, &access.delete, Operation::Delete),
+        (
+            &mut permissions.validate,
+            &access.validate,
+            Operation::Validate,
+        ),
     ] {
-        let access = execute_access(rule.as_ref(), args.clone(), true).await?;
+        let args = AccessArgs {
+            req: request_for(req, operation),
+            ..args.clone()
+        };
+        let access = execute_access(rule.as_ref(), args, true).await?;
         *permitted = rules.check(access, false).await?;
     }
     if collection
@@ -453,12 +474,20 @@ async fn all_global_permissions(
     };
     let access = &global.access;
     let mut permissions = GlobalPermissions::default();
-    for (permitted, rule) in [
-        (&mut permissions.read, &access.read),
-        (&mut permissions.update, &access.update),
-        (&mut permissions.validate, &access.validate),
+    for (permitted, rule, operation) in [
+        (&mut permissions.read, &access.read, Operation::Read),
+        (&mut permissions.update, &access.update, Operation::Update),
+        (
+            &mut permissions.validate,
+            &access.validate,
+            Operation::Validate,
+        ),
     ] {
-        let access = execute_access(rule.as_ref(), args.clone(), true).await?;
+        let args = AccessArgs {
+            req: request_for(req, operation),
+            ..args.clone()
+        };
+        let access = execute_access(rule.as_ref(), args, true).await?;
         *permitted = rules.check(access, false).await?;
     }
     if global.versions.is_enabled() {
