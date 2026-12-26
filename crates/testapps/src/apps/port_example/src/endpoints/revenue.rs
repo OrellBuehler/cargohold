@@ -1,7 +1,7 @@
 use cargohold::{
     Document, Endpoint, Find, LocalApi, Req, Response, Result, Value,
     js::{
-        Append, Assign, Js, Map, Prop, add, from_entries, iso_date, log, run, set_utc_hours,
+        Append, Assign, Js, Map, Prop, Take, add, from_entries, iso_date, log, run, set_utc_hours,
         time_of,
     },
     json, json_response,
@@ -47,12 +47,14 @@ async fn revenue_handler(req: Req) -> Result<Response> {
             })
             .collect::<Value>()
     });
-    days = days.sorted(|a, b| {
-        if a.prop("day").is_below(b.prop("day")) {
-            -1.0
-        } else {
-            1.0
-        }
+    days.rearrange(|list| {
+        list.sorted(|a, b| {
+            if a.prop("day").is_below(b.prop("day")) {
+                -1.0
+            } else {
+                1.0
+            }
+        })
     });
     for item in by_state.entries().list().into_iter().flatten() {
         log::info(format!(

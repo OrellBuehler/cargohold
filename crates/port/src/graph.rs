@@ -23,6 +23,16 @@ pub struct Loaded {
     #[serde(default)]
     pub config: Value,
     pub error: Option<String>,
+    #[serde(default)]
+    pub plugins: Vec<Plugin>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Plugin {
+    pub name: String,
+    #[serde(default)]
+    pub after: Vec<String>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,6 +68,7 @@ pub enum NodeKind {
     Other {
         name: String,
         text: String,
+        items: Option<Value>,
     },
 }
 
@@ -73,6 +84,8 @@ pub enum Item<'g> {
     Plain(&'g Value),
     Node(NodeIndex, &'g Node),
 }
+
+const MAX_DEPTH: usize = 20;
 
 impl Graph {
     pub fn read(entries: &[PathBuf], files: BTreeMap<String, String>) -> Result<Self> {
@@ -159,6 +172,42 @@ impl Graph {
 
     pub fn text<'g>(&'g self, value: &'g Value, key: &str) -> Option<&'g str> {
         self.get(value, key)?.as_str()
+    }
+
+    pub fn plain(&self, value: &Value, depth: usize) -> Option<Value> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        match self.item(value) {
+            Item::Plain(Value::Object(_) | Value::Array(_)) | Item::Undefined => None,
+            Item::Plain(value) => Some(value.clone()),
+            Item::Node(_, node) => match &node.kind {
+                NodeKind::Array { items } => items
+                    .iter()
+                    .map(|item| self.plain(item, depth + 1))
+                    .collect(),
+                NodeKind::Object { properties } => {
+                    let parts = properties
+                        .iter()
+                        .map(|(key, value)| Some((key.clone(), self.plain(value, depth + 1)?)));
+                    parts.collect::<Option<Map<_, _>>>().map(Value::from)
+                }
+                _ => None,
+            },
+        }
+    }
+
+    pub fn collection<'g>(&'g self, value: &'g Value) -> Option<(&'g str, Value)> {
+        match self.item(value) {
+            Item::Node(
+                _,
+                Node {
+                    kind: NodeKind::Other { name, items, .. },
+                    ..
+                },
+            ) => Some((name, self.plain(items.as_ref()?, 0)?)),
+            _ => None,
+        }
     }
 
     pub fn json(&self, value: &Value) -> Value {

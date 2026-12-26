@@ -246,3 +246,22 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
     drop(keep_running);
     cms.db.disconnect().await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converted_functions_answer_like_the_original() -> Result<()> {
+        let (_, app) = apps::APPS
+            .iter()
+            .find(|(name, _)| *name == "port-samples")
+            .unwrap();
+        let config = app(Config::new("TEST_SECRET", postgres("")));
+        let answers = concat!(env!("CARGO_MANIFEST_DIR"), "/../port/samples/answers.jsonl");
+        let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+        let report = runtime.block_on(replay(config, Path::new(answers)))?;
+        assert_eq!(report.differences(), 0, "{report}");
+        Ok(())
+    }
+}

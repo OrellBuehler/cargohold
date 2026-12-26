@@ -1,6 +1,6 @@
 use cargohold::{
     BeforeChangeArgs, Document, Value,
-    js::{Assign, Js, Prop, Set, objects_mut, recode, without},
+    js::{Assign, Js, Prop, Set, Take, objects_mut, recode, without},
     json,
 };
 
@@ -46,18 +46,16 @@ pub fn tidy_project(args: BeforeChangeArgs) -> Option<Document> {
         });
     project.assign("links", value);
     let mut items = project.prop("steps").cloned();
-    for (step, index) in objects_mut(&mut items).zip(0i64..) {
+    for (step, index) in objects_mut(items.as_mut()).zip(0i64..) {
         step.assign("position", (index as f64) + 1.0);
         let value =
             step.prop("hours").to_number() * project.prop("rate").truthy_or(100).to_number();
         step.assign("cost", value);
     }
     project.assign("steps", items);
-    let mut items_2 = project.prop("links").cloned();
-    for link in objects_mut(&mut items_2) {
+    for link in objects_mut(project.place_at(&["links"])) {
         link.assign("checked", true);
     }
-    project.assign("links", items_2);
     let value = project
         .prop("steps")
         .truthy_or(json!([]))

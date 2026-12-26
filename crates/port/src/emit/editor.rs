@@ -225,7 +225,7 @@ impl<'e> Emitter<'e, '_> {
                 Item::Node(
                     _,
                     Node {
-                        kind: NodeKind::Other { name, text },
+                        kind: NodeKind::Other { name, text, .. },
                         ..
                     },
                 ) => Some((name.as_str(), text.as_str())),

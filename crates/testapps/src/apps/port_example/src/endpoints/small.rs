@@ -17,14 +17,14 @@ pub fn contact() -> Endpoint {
 async fn contact_handler(req: Req) -> Result<Response> {
     let data = read_json(&req).await?;
     req.cms
-        .send_email(
-            EmailMessage::default()
+        .send_email(EmailMessage {
+            reply_to: data.prop("email").string(),
+            subject: data.prop("subject").truthy_or("Contact").string(),
+            text: data.prop("message").string(),
+            ..EmailMessage::default()
                 .cc(["sales@example.com"])
-                .reply_to(data.prop("email").to_text())
-                .subject(data.prop("subject").truthy_or("Contact").to_text())
-                .text(data.prop("message").to_text())
-                .to(addresses(env::var("CONTACT_ADDRESS").ok())),
-        )
+                .to(addresses(env::var("CONTACT_ADDRESS").ok()))
+        })
         .await?;
     json_response(StatusCode::OK, &json!({ "success": true }))
 }

@@ -1,12 +1,10 @@
 pub mod hooks;
 
-use std::env;
-
 use cargohold::{
-    Collection, CollectionAdmin, CollectionVersions, Component, Document, Drafts, Field,
-    FieldAdmin, FieldComponents, FieldHookArgs, Function, LivePreview, Position, PreviewUrl,
-    UrlArgs, Value, blocks, date, document,
-    js::{Assign, Js, Prop, encode_uri_component, search_params},
+    Collection, CollectionAdmin, CollectionVersions, Component, Drafts, Field, FieldAdmin,
+    FieldComponents, FieldHookArgs, Function, LivePreview, Position, PreviewUrl, UrlArgs, Value,
+    blocks, date, document,
+    js::{Js, Prop, encode_uri_component},
     now_iso, slug, tab, tabs, text, textarea, ui, unnamed_tab, upload,
 };
 
@@ -21,6 +19,7 @@ use crate::apps::templates::ecommerce::src::{
     },
     collections::pages::hooks::revalidate_page,
     fields::hero,
+    utilities::generate_preview_path,
 };
 
 fn meta() -> Field {
@@ -107,10 +106,22 @@ pub fn pages() -> Collection {
             CollectionAdmin::new()
                 .group("Content")
                 .default_columns(["title", "slug", "updatedAt"])
-                .live_preview(
-                    LivePreview::new().url(PreviewUrl::Function(Function::new(pages_url))),
-                )
-                .preview(pages_preview)
+                .live_preview(LivePreview::new().url(PreviewUrl::Function(Function::new(
+                    |args: UrlArgs| {
+                        generate_preview_path::generate_preview_path(
+                            Some(&Value::from("pages")),
+                            args.data.prop("slug"),
+                        )
+                        .string()
+                    },
+                ))))
+                .preview(|args: UrlArgs| {
+                    generate_preview_path::generate_preview_path(
+                        Some(&Value::from("pages")),
+                        args.data.prop("slug"),
+                    )
+                    .string()
+                })
                 .use_as_title("title"),
         )
         .field(text("title").required())
@@ -161,40 +172,6 @@ fn pages_frontend_url(args: UrlArgs) -> Option<String> {
     } else {
         Some(format!("/{}", encode_uri_component(args.data.prop("slug"))))
     }
-}
-
-fn pages_url(args: UrlArgs) -> Option<String> {
-    if args.data.prop("slug").is_undefined() || args.data.prop("slug").is_null() {
-        return None;
-    }
-    let encoded_slug = encode_uri_component(args.data.prop("slug"));
-    let encoded_params = search_params(
-        Document::new()
-            .with("path", format!("/{}", encoded_slug))
-            .with(
-                "previewSecret",
-                env::var("PREVIEW_SECRET").ok().truthy_or(""),
-            ),
-    );
-    let url = format!("/next/preview?{}", encoded_params);
-    Some(url.to_string())
-}
-
-fn pages_preview(args: UrlArgs) -> Option<String> {
-    if args.data.prop("slug").is_undefined() || args.data.prop("slug").is_null() {
-        return None;
-    }
-    let encoded_slug = encode_uri_component(args.data.prop("slug"));
-    let encoded_params = search_params(
-        Document::new()
-            .with("path", format!("/{}", encoded_slug))
-            .with(
-                "previewSecret",
-                env::var("PREVIEW_SECRET").ok().truthy_or(""),
-            ),
-    );
-    let url = format!("/next/preview?{}", encoded_params);
-    Some(url.to_string())
 }
 
 fn published_on_before_change(args: FieldHookArgs) -> Option<Value> {
