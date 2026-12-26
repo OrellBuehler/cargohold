@@ -25,3 +25,17 @@ Nothing.
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/endpoints/paid.ts`, `src/hooks/addToken.ts` |
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `CONTACT_ADDRESS`
+- `DATABASE_REPLICA_URL`
+- `DATABASE_URL`
+- `PAYLOAD_SECRET`
+- `PAYMENT_SECRET`
+- `STOCK_KEY`
+- `STOCK_URL`
+- `WEBSITE_SECRET`
+- `WEBSITE_URL`

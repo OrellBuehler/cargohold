@@ -64,7 +64,11 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         result: None,
     });
     let graph = Graph {
+        choices: Default::default(),
+        decisions: Default::default(),
+        files: Vec::new(),
         configs: Vec::new(),
+        used: nodes.len(),
         nodes,
         references: Vec::new(),
     };
@@ -1576,5 +1580,25 @@ Some(Value::from(format!("{}{}", letters_of([65.0 + f64::from((to_int32(&hash) a
             "const rule = ({ value }) => JSON.stringify(value, null, 2).trimEnd()"
         ),
         "stringify_with(&args.value, 2).trimmed_end().to_json()"
+    );
+}
+
+#[test]
+fn environment_variables_are_read_while_the_server_runs() {
+    assert_eq!(
+        body(
+            &DEFAULT_VALUE,
+            "const { STAGE = 'test' } = process.env
+            const isOn = (name: string) => ['1', 'true'].includes(process.env[name] ?? '')
+            const rule = () => {
+                if (process.env.NODE_ENV === 'production' && isOn('LIVE')) return process.env.SITE
+                return process.env.NODE_ENV !== 'test' ? STAGE : 'none'
+            }"
+        ),
+        "if node_env() == \"production\" && [\"1\", \"true\"].iter()\
+         .any(|item| env::var(\"LIVE\").ok().defined_or(\"\").is(item)) {\n\
+         return env::var(\"SITE\").ok().to_json().unwrap_or_default();\n}\n\
+         if node_env() != \"test\" { env::var(\"STAGE\").ok().defined_or(\"test\").unwrap_or_default() } \
+         else { Value::from(\"none\") }"
     );
 }

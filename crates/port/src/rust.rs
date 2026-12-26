@@ -311,8 +311,17 @@ pub fn format_wide_lines(path: &Path) -> Result<bool> {
     if !code.lines().any(|line| line.starts_with('.')) {
         return Ok(false);
     }
+    let output = formatted_by(&["--config", WIDE], &code)?;
+    if let Some(code) = &output {
+        fs::write(path, code)?;
+    }
+    Ok(output.is_some())
+}
+
+fn formatted_by(options: &[&str], code: &str) -> Result<Option<String>> {
     let mut child = Command::new("rustfmt")
-        .args(["--edition", "2024", "--config", WIDE])
+        .args(["--edition", "2024"])
+        .args(options)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -321,10 +330,24 @@ pub fn format_wide_lines(path: &Path) -> Result<bool> {
         input.write_all(code.as_bytes())?;
     }
     let output = child.wait_with_output()?;
-    if output.status.success() {
-        fs::write(path, output.stdout)?;
+    let is_done = output.status.success();
+    Ok(is_done.then(|| String::from_utf8_lossy(&output.stdout).into_owned()))
+}
+
+pub fn formatted(code: &str) -> String {
+    if code.len() < 60 {
+        return code.into();
     }
-    Ok(output.status.success())
+    let text = formatted_by(&[], &format!("fn code() {{\n{code}\n}}\n"));
+    let lines = |text: String| {
+        let inner = text.strip_prefix("fn code() {\n")?.strip_suffix("}\n")?;
+        let lines = inner
+            .lines()
+            .map(|line| line.strip_prefix("    ").unwrap_or(line));
+        Some(lines.collect::<Vec<_>>().join("\n"))
+    };
+    let text = text.ok().flatten().and_then(lines);
+    text.unwrap_or_else(|| code.into())
 }
 
 pub fn align(code: &str) -> String {
@@ -337,8 +360,9 @@ pub fn align(code: &str) -> String {
         if is_string {
             indent = data.last().map_or(8, |base| base + 4).max(8);
         } else if let Some(base) = data.last().copied() {
-            let closes = trimmed.starts_with([']', '}']);
+            let closes = trimmed.starts_with([']', '}', ')']);
             indent = if closes { base } else { base + 4 };
+            indent += if trimmed.starts_with('.') { 4 } else { 0 };
             if closes {
                 data.pop();
             }
@@ -351,7 +375,7 @@ pub fn align(code: &str) -> String {
         is_string = trimmed.ends_with('\\') && !trimmed.starts_with("//");
         let opens_data = (trimmed.contains("json!(") || trimmed.contains("document! "))
             && trimmed.ends_with(['{', '[']);
-        let is_nested = !data.is_empty() && trimmed.ends_with(['{', '[']);
+        let is_nested = !data.is_empty() && trimmed.ends_with(['{', '[', '(']);
         if opens_data || is_nested {
             data.push(indent);
         }

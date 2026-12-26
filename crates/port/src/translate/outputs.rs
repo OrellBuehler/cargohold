@@ -180,7 +180,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
+    pub fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
         if output == Output::Condition {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));

@@ -5,10 +5,10 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 139 |
-| Collections | 993 |
+| Collections | 994 |
 | Globals | 125 |
 | Blocks | 401 |
-| Fields | 5607 |
+| Fields | 5617 |
 | Endpoints | 35 |
 | Functions | 1208 of 1459 |
 | Others that are written by hand | 222 |
@@ -17,12 +17,14 @@ Written by `cargohold-port`, do not edit.
 ## Left to do
 
 - 2 times: changes a field that Payload adds
+- 1 times: depends on environment variables and has the value from the port
 - 2 times: has an unknown form
 - 43 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
 - 34 times: needs to be written by hand
+- 14 times: was decided by an environment variable while porting
 
 ### a11y/config
 
@@ -40,6 +42,7 @@ Written by `cargohold-port`, do not edit.
 
 - `cli` has no counterpart yet, `cli/config.ts:23`
 - `db` has no counterpart yet, `cli/config.ts:129`
+- `process.env.PAYLOAD_TEST_CLI_CONFIG_LOG === 'true'` was decided by an environment variable while porting, `cli/config.ts:10`
 
 ### collections_graphql/config
 
@@ -63,6 +66,11 @@ Written by `cargohold-port`, do not edit.
 
 - `db` has no counterpart yet, `database/row-id-migration/config.ts:17`
 
+### db_adapters
+
+- `dbAdapter && Object.keys(dbAdapters).includes(dbAdapter)` was decided by an environment variable while porting, `dbAdapters.ts:307`
+- `dbAdapter` was decided by an environment variable while porting, `dbAdapters.ts:307`
+
 ### email/config
 
 - `email (nodemailerAdapter)` has no counterpart yet, `email/config.ts:25`
@@ -70,6 +78,7 @@ Written by `cargohold-port`, do not edit.
 ### email_nodemailer/config
 
 - `email (nodemailerAdapter)` has no counterpart yet, `email-nodemailer/config.ts:21`
+- `process.env.VITEST === 'true'` was decided by an environment variable while porting, `email-nodemailer/config.ts:22`
 
 ### email_resend/config
 
@@ -86,6 +95,15 @@ Written by `cargohold-port`, do not edit.
 ### fields/config_blockreferences
 
 - `admin.timezones.supportedTimezones` has an unknown form, `fields/baseConfig.ts:133`
+
+### file_versioning/config
+
+- `migrationDir` was decided by an environment variable while porting, `file-versioning/config.ts:26`
+
+### helpers/shared/get_test_suite_dir
+
+- `process.env.PAYLOAD_FRAMEWORK === 'tanstack-start' && proces…` was decided by an environment variable while porting, `__helpers/shared/getTestSuiteDir.ts:21`
+- `process.env.PAYLOAD_FRAMEWORK === 'tanstack-start'` was decided by an environment variable while porting, `__helpers/shared/getTestSuiteDir.ts:21`
 
 ### helpers/shared/prove_source_hash_transformer
 
@@ -165,6 +183,13 @@ Written by `cargohold-port`, do not edit.
 ### payload_cloud/config
 
 - `plugins (payloadCloudPlugin)` is not ported, `payload-cloud/config.ts:30`
+
+### plugin_cloud_storage/build_plugin_cloud_storage_int_config
+
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'azure'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:85`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'gcs'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:101`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'r2'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:169`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 's3' ||…` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:119`
 
 ### plugin_cloud_storage/collections/versioned_cloud_media
 
@@ -302,6 +327,9 @@ Written by `cargohold-port`, do not edit.
 ### queues/config_crash_worker
 
 - `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
+- `idType` was decided by an environment variable while porting, `queues/config.crashWorker.ts:21`
+- `process.env.PAYLOAD_DATABASE === 'sqlite-uuid'` was decided by an environment variable while porting, `queues/config.crashWorker.ts:7`
+- `process.env.PAYLOAD_DATABASE === 'sqlite-uuidv7'` was decided by an environment variable while porting, `queues/config.crashWorker.ts:9`
 
 ### queues/config_postgreslogs
 
@@ -349,6 +377,7 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_r2/config
 
+- `getPlatformProxy({ configPath: path.resolve(dirname, 'wrangl…` depends on environment variables and has the value from the port, `storage-r2/config.ts:107`
 - `storage` has no counterpart yet, `storage-r2/config.ts:48`
 
 ### storage_r2/upload_sessions/config

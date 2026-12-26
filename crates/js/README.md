@@ -49,6 +49,9 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `_.get(doc, path)`, `_.isEqual(a, b)`, `_.groupBy(items, 'status')` of `lodash` | `lodash::get(&doc, path)`, `lodash::is_equal(a, b)`, `lodash::group_by(items, "status")` |
 | `slugify(title, { lower: true, strict: true })` | `Slug::new().lower().strict().of(title)?` |
 | `nanoid()`, `escapeHtml(text)` | `nanoid(21)`, `escaped_html(text)` |
+| `process.env.SITE_URL \|\| 'http://localhost'` | `env::var("SITE_URL").ok().truthy_or("http://localhost")` |
+| `process.env.NODE_ENV` | `node_env()`, `production` in a release build and `development` in a debug build unless it is set |
+| `{ slug: 'posts', ...(isOn && { versions: true }) }` | `Collection::new("posts").when(is_on, \|options\| options.versions(true))` |
 | `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |

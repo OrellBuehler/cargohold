@@ -5,7 +5,7 @@ use cargohold_contracts::{
 };
 use cargohold_js::{
     Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Query, Set,
-    Take, Url, add, date_text, entries, field_errors, from_entries, get_date, get_day,
+    Take, Url, When, add, date_text, entries, field_errors, from_entries, get_date, get_day,
     get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date, join_lists,
     keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random,
     random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
@@ -688,4 +688,18 @@ fn lists_are_sorted_like_in_node_even_without_a_real_order() {
     let mut known = long.as_array().unwrap().clone();
     known.sort_by_key(|pair| pair[0].as_i64());
     assert_eq!(sorted, Some(known.into()));
+}
+
+#[test]
+fn settings_are_added_when_a_condition_holds() {
+    let names = |is_on: bool, title: Option<&str>| {
+        Vec::from(["users"])
+            .when(is_on, |own| [own, vec!["notes"]].concat())
+            .when_some(title, move |mut own, title| {
+                own.push(title);
+                own
+            })
+    };
+    assert_eq!(names(true, Some("posts")), ["users", "notes", "posts"]);
+    assert_eq!(names(false, None), ["users"]);
 }

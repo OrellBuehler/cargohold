@@ -1,3 +1,5 @@
+use std::env;
+
 use cargohold::{
     Config, ImageSize, SharpCollection, TypescriptConfig, UploadConfig, sharp_transformer,
 };
@@ -10,6 +12,7 @@ pub fn config(config: Config) -> Config {
         .collection(documents::documents())
         .collection(media::media())
         .collection(users::users())
+        .server_url(env::var("PAYLOAD_PUBLIC_SERVER_URL").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .upload(
             UploadConfig::new()

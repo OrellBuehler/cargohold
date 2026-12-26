@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Result,
+    closure::NODE_ENV,
     components::Components,
     emit::{Edited, Emitted, Left, group_left},
     merge::{Hashes, REMOVED, hash, merge, read},
@@ -16,7 +17,7 @@ use crate::{
     module::publish,
     packages::advice,
     project::Project,
-    rust::{align, format, format_wide_lines, write},
+    rust::{align, format, format_wide_lines, quote, write},
 };
 
 const LOCK: &str = "port.lock.json";
@@ -190,6 +191,7 @@ fn write_all(
         let components = Components::read(project, &emitted.apps, &folder);
         components.write(&folder)?;
         report += &components.report(&project.root, target.panel.as_deref())?;
+        report += &environment(project, &folder)?;
     }
     write(&target.folder.join(REPORT), &report)?;
     Ok(Written {
@@ -382,6 +384,54 @@ fn report(emitted: &Emitted) -> String {
         ));
     }
     text
+}
+
+fn environment(project: &Project<'_>, folder: &Path) -> Result<String> {
+    let mut code = String::new();
+    add_code(folder, &mut code)?;
+    let is_read = |name: &str| match name {
+        NODE_ENV => code.contains("node_env()"),
+        name => code.contains(&quote(name)),
+    };
+    let (read, unread): (Vec<_>, Vec<_>) = project
+        .variables()
+        .into_iter()
+        .partition(|(name, _)| is_read(name));
+    let mut text = String::new();
+    if read.is_empty() && unread.is_empty() {
+        return Ok(text);
+    }
+    text.push_str("\n## Environment variables\n");
+    if !read.is_empty() {
+        text.push_str("\nThe Rust code reads the same variables as the app:\n\n");
+    }
+    for (name, _) in &read {
+        text.push_str(&format!("- `{name}`\n"));
+    }
+    if read.iter().any(|(name, _)| name == NODE_ENV) {
+        text.push_str(
+            "\nWithout `NODE_ENV`, a release build is in `production` and a debug build in `development`, like `next start` and `next dev`.\n",
+        );
+    }
+    if !unread.is_empty() {
+        text.push_str("\nThe app reads these variables too, but the Rust code does not:\n\n");
+    }
+    for (name, location) in unread {
+        text.push_str(&format!("- `{name}`, `{location}`\n"));
+    }
+    Ok(text)
+}
+
+fn add_code(folder: &Path, code: &mut String) -> Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            add_code(&path, code)?;
+        } else if path.extension().is_some_and(|own| own == "rs") {
+            code.push_str(&fs::read_to_string(&path)?);
+        }
+    }
+    Ok(())
 }
 
 pub fn summary(emitted: &Emitted) -> Value {

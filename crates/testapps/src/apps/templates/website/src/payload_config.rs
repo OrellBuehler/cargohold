@@ -1,9 +1,9 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout,
-    ImageSize, JobAccess, Jobs, LivePreview, Req, SharpCollection, TypescriptConfig, UploadConfig,
-    Widget, WidgetInstance, WidgetWidth, document,
+    AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Cors, Dashboard, DashboardLayout,
+    ImageSize, JobAccess, Jobs, LivePreview, Origins, Req, SharpCollection, TypescriptConfig,
+    UploadConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Header, Js},
     json, sharp_transformer, text,
 };
@@ -14,6 +14,7 @@ use crate::apps::templates::website::src::{
     footer::config as footer_config,
     header::config,
     plugins::plugins,
+    utilities::get_url,
 };
 
 fn folders() -> Collection {
@@ -101,7 +102,16 @@ pub fn config(config: Config) -> Config {
         .collection(media::media())
         .collection(categories::categories())
         .collection(users::users())
-        .cors(["http://localhost:3000"])
+        .cors(Cors {
+            origins: Origins::List(
+                [get_url::get_server_side_url().string()]
+                    .into_iter()
+                    .flatten()
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<String>>(),
+            ),
+            headers: Vec::new(),
+        })
         .global(config::header())
         .global(footer_config::footer())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())

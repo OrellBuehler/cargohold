@@ -1,0 +1,55 @@
+# What was ported
+
+Written by `cargohold-port`, do not edit.
+
+| | Converted |
+| --- | --- |
+| Apps | 1 |
+| Collections | 4 |
+| Globals | 1 |
+| Blocks | 0 |
+| Fields | 9 |
+| Endpoints | 0 |
+| Functions | 1 of 1 |
+| Others that are written by hand | 0 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1 of 1 |
+
+## Left to do
+
+Nothing.
+
+## Packages
+
+| Package | What to do | Used in |
+| --- | --- | --- |
+| `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
+| `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `API_KEYS`
+- `AUTO_LOGIN`
+- `CONNECTIONS`
+- `COOKIE_DOMAIN`
+- `COOKIE_PREFIX`
+- `DATABASE_URL`
+- `DEFAULT_TITLE`
+- `DEPTH`
+- `DRAFTS`
+- `LOCK_MINUTES`
+- `NODE_ENV`
+- `ORIGINS`
+- `PAYLOAD_SECRET`
+- `PREVIEW_SECRET`
+- `SERVER_URL`
+- `SESSION`
+- `SHOP_URL`
+- `SUPPORT_EMAIL`
+- `UPLOAD_MB`
+- `WITH_PRICES`
+- `WITH_REPORTS`
+
+Without `NODE_ENV`, a release build is in `production` and a debug build in `development`, like `next start` and `next dev`.

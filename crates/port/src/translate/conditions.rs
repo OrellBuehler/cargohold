@@ -1,7 +1,7 @@
 use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperator, UnaryOperator};
 use serde_json::Value;
 
-use super::{Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop};
+use super::{Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop, values::bare};
 use crate::rust::quote;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,6 +28,17 @@ fn method_of(operator: BinaryOperator, is_swapped: bool) -> &'static str {
         }
         _ => "is_at_least",
     }
+}
+
+fn comparison(code: &str) -> Option<Condition> {
+    let inner = bare(code);
+    let is_plain = [" && ", " || ", "if ", "{"]
+        .iter()
+        .all(|part| !inner.contains(part));
+    let (left, right) = inner.split_once(" == ")?;
+    let is_one = !right.contains(" == ") && !inner.contains(" != ");
+    (inner.len() < code.len() && is_plain && is_one)
+        .then(|| Condition::pair(inner.into(), format!("{left} != {right}"), Level::Compare))
 }
 
 fn opposite(left: &str, operator: BinaryOperator, right: &str) -> String {
@@ -229,7 +240,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn truthy(&mut self, term: &Term) -> Result<Condition> {
         let code = &term.code;
         Ok(match term.kind {
-            Kind::Bool => Condition::new(code),
+            Kind::Bool => comparison(code).unwrap_or_else(|| Condition::new(code)),
             Kind::Constant => Condition::constant(match &term.constant {
                 Value::Null => false,
                 Value::Bool(value) => *value,
@@ -256,6 +267,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
+            | Kind::Environment
             | Kind::Collator
             | Kind::Error
             | Kind::Fetched

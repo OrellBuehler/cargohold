@@ -27,3 +27,10 @@ Nothing.
 | `escape-html` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `lodash` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts` |
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `DATABASE_URL`
+- `PAYLOAD_SECRET`

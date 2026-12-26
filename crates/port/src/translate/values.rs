@@ -40,9 +40,8 @@ impl<'a> Translator<'_, 'a> {
         match part(expression) {
             Some(Part::Call(call)) => return self.call(call),
             Some(Part::Static(member)) => {
-                if self.snippet(&member.object) == "`process.env`" {
-                    let name = quote(member.property.name.as_str());
-                    return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
+                if self.snippet(expression) == "`process.env`" {
+                    return Ok(Term::place("env", Kind::Environment));
                 }
                 if self.is_global(&member.object)
                     && let Some(code) = known_number(&self.snippet(expression))
@@ -256,6 +255,10 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn dynamic(&mut self, object: &Term, key: &Term) -> Result<Term> {
+        if object.kind == Kind::Environment {
+            let name = self.text(key)?;
+            return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
+        }
         let term_kind = key.kind;
         if object.kind == Kind::Documents && object.is_place && key.kind == Kind::Integer {
             let code = format!("{}.get({} as usize)", object.code, key.code);
@@ -664,6 +667,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
             Kind::Collator => stop("uses an order as a value"),
+            Kind::Environment => stop("uses `process.env` as a value"),
             Kind::DateFormat | Kind::NumberFormat => stop("uses a format as a value"),
             Kind::Documents => Ok(match term.is_place {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),

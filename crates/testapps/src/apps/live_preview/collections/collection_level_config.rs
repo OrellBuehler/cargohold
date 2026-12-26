@@ -1,6 +1,6 @@
 use std::env;
 
-use cargohold::{Collection, CollectionAdmin, LivePreview, PreviewUrl, text};
+use cargohold::{Collection, CollectionAdmin, LivePreview, PreviewUrl, js::Js, text};
 
 pub fn collection_level_config() -> Collection {
     Collection::new("collection-level-config")
@@ -13,7 +13,7 @@ pub fn collection_level_config() -> Collection {
                 .use_as_title("title")
                 .live_preview(LivePreview::new().url(PreviewUrl::Url(format!(
                     "http://localhost:{}/live-preview",
-                    env::var("PORT").unwrap_or_else(|_| "3000".into())
+                    env::var("PORT").ok().truthy_or("3000").to_text()
                 )))),
         )
         .read_access(|_| true)

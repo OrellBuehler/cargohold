@@ -14,15 +14,15 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::{
-    closure::{self, Environment},
+    closure,
     components::relative,
     graph::{Graph, Item, Node, NodeIndex, NodeKind, Plugin},
     json::key,
     migrations::{self, Migrations},
     module::{Definition, Module},
     packages::{Packages, packages},
-    project::{FileId, Project, Resolved, SiteId},
-    rust::{is_keyword, json, quote, snake, value_code},
+    project::{FileId, Project, Resolved, Site, SiteId},
+    rust::{formatted, is_keyword, json, quote, snake, value_code},
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
@@ -160,6 +160,9 @@ pub struct Counts {
 }
 
 mod editor;
+mod environment;
+
+use environment::{Given, Step};
 
 pub struct App {
     pub name: String,
@@ -200,6 +203,10 @@ pub struct Emitter<'e, 'a> {
     constants: HashMap<Constant, (ModuleId, String)>,
     pending: Vec<((ModuleId, String), Definition)>,
     helpers: Vec<Shared>,
+    reason: Option<String>,
+    chosen: Vec<(SiteId, bool)>,
+    settled: HashSet<SiteId>,
+    variables: Vec<String>,
 }
 
 struct Shared {
@@ -224,7 +231,11 @@ enum FunctionKey {
 impl<'e, 'a> Emitter<'e, 'a> {
     pub fn new(project: &'e Project<'a>, graph: &'e Graph, edited: Edited, base: &'e str) -> Self {
         let mut uses = vec![0; graph.nodes.len()];
-        for node in &graph.nodes {
+        let taken = environment::spread(project, graph);
+        for (index, node) in graph.nodes[..graph.used].iter().enumerate() {
+            if taken.contains(&index) {
+                continue;
+            }
             let children: Vec<&Value> = match &node.kind {
                 NodeKind::Array { items } => items.iter().collect(),
                 NodeKind::Object { properties } => {
@@ -238,8 +249,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 }
             }
         }
-        let bound = graph
-            .nodes
+        let bound = graph.nodes[..graph.used]
             .iter()
             .enumerate()
             .filter_map(|(index, node)| {
@@ -269,6 +279,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             constants: HashMap::new(),
             pending: Vec::new(),
             helpers: Vec::new(),
+            reason: None,
+            chosen: Vec::new(),
+            settled: HashSet::new(),
+            variables: project.known_values(),
         }
     }
 
@@ -298,6 +312,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             );
             apps.push(self.app(&loaded.config, file));
         }
+        self.leave_decisions();
         self.counts.apps = apps.len();
         self.add_helpers();
         Emitted {
@@ -412,19 +427,26 @@ impl<'e, 'a> Emitter<'e, 'a> {
         skip: &[&str],
         out: &mut String,
     ) {
-        let Some(properties) = self.graph.object(value) else {
-            return;
-        };
         let mut others = Map::new();
-        for (name, item) in properties {
-            if skip.contains(&name.as_str()) {
+        for step in self.steps(value) {
+            let (name, item) = match step {
+                Step::Property(name, item) => (name, item),
+                Step::Choice(site) => {
+                    self.choose(scope, site, value, owner, out, |this, value, out| {
+                        this.setters(scope, props, value, owner, skip, out);
+                    });
+                    continue;
+                }
+            };
+            let name = name.as_str();
+            if skip.contains(&name) {
                 continue;
             }
             let path = join(owner, name);
             let Some(prop) = props.iter().find(|prop| prop.key == name) else {
                 match props.iter().find(|prop| prop.key == "*") {
                     Some(_) => {
-                        others.insert(name.clone(), self.graph.json(item));
+                        others.insert(name.into(), self.graph.json(item));
                     }
                     None => self.leave(scope, value, &path, name, "has no counterpart yet"),
                 }
@@ -446,10 +468,50 @@ impl<'e, 'a> Emitter<'e, 'a> {
         path: &str,
         out: &mut String,
     ) {
-        let name = if prop.setter.is_empty() {
-            prop.key
-        } else {
-            prop.setter
+        let name = match prop.setter {
+            "" => prop.key,
+            setter => setter,
+        };
+        match self.environment(&prop.kind, parent, prop.key, item) {
+            Given::Unused if item.is_null() && !takes_null(&prop.kind) => {}
+            Given::Unused => self.set(scope, prop, item, parent, path, out),
+            Given::Code(code) => out.push_str(&match prop.kind {
+                Kind::Flag => format!("\n.when({code}, |options| options.{name}())"),
+                _ => format!("\n.{name}({code})"),
+            }),
+            Given::Optional(code) => {
+                let owner = environment::name_of(out);
+                out.push_str(&format!(
+                    "\n.when_some({code}, |{owner}, value| {owner}.{name}(value))"
+                ));
+            }
+            Given::Choice(site) => {
+                self.choose(scope, site, parent, path, out, |this, value, out| {
+                    if value.is_object() || this.fits(&prop.kind, value) {
+                        this.set(scope, prop, value, parent, path, out);
+                    }
+                });
+            }
+            Given::Kept => {
+                self.leave_kept(scope, parent, path, prop.key);
+                self.set(scope, prop, item, parent, path, out);
+            }
+            Given::Unclear => self.leave_unclear(scope, parent, path, prop.key),
+        }
+    }
+
+    fn set(
+        &mut self,
+        scope: &Scope,
+        prop: &'static Prop,
+        item: &'e Value,
+        parent: &'e Value,
+        path: &str,
+        out: &mut String,
+    ) {
+        let name = match prop.setter {
+            "" => prop.key,
+            setter => setter,
         };
         let mut set = |argument: String| {
             out.push_str("\n.");
@@ -487,8 +549,19 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Endpoints if item == &Value::Bool(false) => {
                 out.push_str("\n.endpoints(false)");
             }
-            Kind::Endpoints => self.each(scope, name, &Kind::Endpoint, item, path, out),
-            Kind::Each(kind) => self.each(scope, name, kind, item, path, out),
+            Kind::Endpoints => {
+                self.each_chosen(
+                    scope,
+                    name,
+                    &Kind::Endpoint,
+                    item,
+                    (parent, prop.key, path),
+                    out,
+                );
+            }
+            Kind::Each(kind) => {
+                self.each_chosen(scope, name, kind, item, (parent, prop.key, path), out);
+            }
             Kind::SaveToJwt => match item {
                 Value::Bool(true) => out.push_str("\n.save_to_jwt()"),
                 Value::Bool(false) => out.push_str("\n.leave_out_of_jwt()"),
@@ -526,16 +599,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     self.leave(scope, parent, path, prop.key, "has an unknown form");
                     return;
                 }
-                let argument = match self.environment(parent, prop.key, item) {
-                    Environment::Unused => self.argument(scope, &prop.kind, item, name, path),
-                    Environment::Variable(text) => Some(wrap(&prop.kind, text)),
-                    Environment::Unclear => {
-                        let reason = "depends on environment variables";
-                        self.leave(scope, parent, path, prop.key, reason);
-                        None
-                    }
-                };
-                if let Some(argument) = argument {
+                if let Some(argument) = self.argument(scope, &prop.kind, item, name, path) {
                     set(argument);
                 }
             }
@@ -963,6 +1027,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 .iter()
                 .map(|(name, kind)| {
                     let item = self.graph.get(value, name).unwrap_or(&Value::Null);
+                    match self.environment(kind, value, name, item) {
+                        Given::Code(code) => return code,
+                        Given::Optional(code) => return format!("{code}.unwrap_or_default()"),
+                        _ => {}
+                    }
                     match self.fits(kind, item) {
                         true => match kind {
                             Kind::List(_) => self.exact(scope, kind, item, name, path),
@@ -992,7 +1061,13 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut fields = Vec::new();
         let mut others = Vec::new();
         let named = shape.props.iter().filter(|prop| prop.key != "*").count();
-        for (name, item) in self.graph.object(value)? {
+        self.graph.object(value)?;
+        for step in self.steps(value) {
+            let Step::Property(name, item) = step else {
+                self.leave_unclear(scope, value, path, "");
+                continue;
+            };
+            let name = name.as_str();
             let own = join(path, name);
             let Some(prop) = shape.props.iter().find(|prop| prop.key == name) else {
                 match shape.props.iter().find(|prop| prop.key == "*") {
@@ -1007,22 +1082,27 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 }
                 continue;
             };
-            if item.is_null() && !takes_null(&prop.kind) {
-                continue;
-            }
             if matches!(prop.kind, Kind::Skip) {
                 continue;
             }
-            if !self.fits(&prop.kind, item) {
-                self.leave(scope, value, &own, name, "has an unknown form");
-                continue;
-            }
-            let text = match self.environment(value, prop.key, item) {
-                Environment::Unused => self.exact(scope, &prop.kind, item, prop.setter, &own),
-                Environment::Variable(text) => Some(wrap(&prop.kind, text)),
-                Environment::Unclear => {
-                    let reason = "depends on environment variables";
-                    self.leave(scope, value, &own, name, reason);
+            let text = match self.environment(&prop.kind, value, prop.key, item) {
+                Given::Unused if item.is_null() && !takes_null(&prop.kind) => continue,
+                Given::Unused | Given::Kept if !self.fits(&prop.kind, item) => {
+                    self.leave(scope, value, &own, name, "has an unknown form");
+                    continue;
+                }
+                Given::Unused => self.exact(scope, &prop.kind, item, prop.setter, &own),
+                Given::Kept => {
+                    self.leave_kept(scope, value, &own, name);
+                    self.exact(scope, &prop.kind, item, prop.setter, &own)
+                }
+                Given::Code(code) => Some(code),
+                Given::Optional(code) => Some(format!("{code}.unwrap_or_default()")),
+                Given::Choice(site) => self.either(site, |this, item| {
+                    this.exact(scope, &prop.kind, item, prop.setter, &own)
+                }),
+                Given::Unclear => {
+                    self.leave_unclear(scope, value, &own, name);
                     None
                 }
             };
@@ -1479,7 +1559,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .all(|(_, language)| self.graph.text(language, "dateFNSKey").is_some())
             }),
             Kind::Handler(_) => is_function() || is_array() || value.is_string(),
-            Kind::Int | Kind::Milliseconds => value.is_i64(),
+            Kind::Int | Kind::Count | Kind::Milliseconds => value.is_i64(),
             Kind::Float => value.is_number(),
             Kind::Function(_) => is_function(),
             Kind::List(kind) => self
@@ -1575,7 +1655,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Kind::Bool | Kind::WithMetadata => value.as_bool()?.to_string(),
             Kind::Transformers => self.transformers(scope, value, path)?,
-            Kind::Int => integer(value),
+            Kind::Int | Kind::Count => integer(value),
             Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
             Kind::Not => (!value.as_bool()?).to_string(),
             Kind::Float => value.to_string(),
@@ -1881,10 +1961,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
     fn json(&mut self, scope: &Scope, value: &'e Value) -> String {
         let mut data = self.graph.json(value);
         self.fill_conditions(value, &mut data);
+        let mut codes = Vec::new();
+        self.fill_environment(scope, value, &mut data, &mut codes);
         if contains_function(&data) {
             self.leave(scope, value, "a function in data", "", "is not ported");
         }
-        json(&data)
+        let mut text = json(&data);
+        for (at, code) in codes.iter().enumerate() {
+            text = text.replace(&quote(&environment::token(at)), &formatted(code));
+        }
+        text
     }
 
     fn fill_conditions(&self, value: &Value, data: &mut Value) {
@@ -2157,6 +2243,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .filter(|binding| binding.name != "default")
             .map(|binding| snake(&binding.name));
         let is_positional = name == "preview";
+        if let Some(site) = node.site {
+            let Site { file, span, .. } = self.project.sites[site];
+            self.settle(file, span);
+        }
         let mut translated = translate(self.project, self.graph, node, signature, is_positional);
         let mut used = Vec::new();
         if let Ok(function) = &mut translated {
@@ -2604,15 +2694,6 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 &property.value,
             ))
         })
-    }
-
-    fn environment(&self, parent: &Value, name: &str, value: &Value) -> Environment {
-        match self.property(parent, name) {
-            Some((file, _, expression)) if value.is_string() => {
-                closure::environment(self.project, file, expression)
-            }
-            _ => Environment::Unused,
-        }
     }
 
     fn leave(

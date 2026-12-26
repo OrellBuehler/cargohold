@@ -1,8 +1,8 @@
 use std::env;
 
 use cargohold::{
-    Block, Collection, Config, Global, Localization, TypescriptConfig, Upload, blocks, number,
-    postgres, relationship, richtext::lexical, text, upload,
+    Block, Collection, Config, Global, Localization, TypescriptConfig, Upload, blocks, js::Js,
+    number, postgres, relationship, richtext::lexical, text, upload,
 };
 
 use crate::apps::select::{
@@ -89,7 +89,9 @@ pub fn config(config: Config) -> Config {
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .db(postgres(
             env::var("POSTGRES_URL")
-                .or_else(|_| env::var("DATABASE_URL"))
-                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+                .ok()
+                .truthy_or(env::var("DATABASE_URL").ok())
+                .truthy_or("postgres://payload:payload@localhost:5433/payload")
+                .to_text(),
         ))
 }

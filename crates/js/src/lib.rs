@@ -5,6 +5,7 @@ mod crypto;
 mod date;
 pub mod date_fns;
 mod email;
+mod environment;
 mod error;
 mod fetch;
 mod form;
@@ -29,6 +30,7 @@ mod sort;
 mod transaction;
 mod uri;
 mod view;
+mod when;
 
 pub use address::Url;
 pub use assign::{Append, Assign, AssignShared, Take};
@@ -39,6 +41,7 @@ pub use crypto::{
 };
 pub use date::*;
 pub use email::addresses;
+pub use environment::node_env;
 pub use error::{field_error, field_errors, status_code};
 pub use fetch::{Fetch, Fetched, fetch};
 pub use form::{FormData, FormEntry, read_form};
@@ -72,3 +75,4 @@ pub use slug::Slug;
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
 pub use view::{Js, View};
+pub use when::When;

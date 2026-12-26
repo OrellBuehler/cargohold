@@ -1,9 +1,17 @@
-use std::{collections::BTreeMap, fs, path::PathBuf, process::Command};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    fs,
+    path::PathBuf,
+    process::Command,
+};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Result, project::SiteId};
+use crate::{
+    Result,
+    project::{FileId, SiteId},
+};
 
 const READER: &str = include_str!("../reader/read.mjs");
 
@@ -11,10 +19,32 @@ pub type NodeIndex = usize;
 
 #[derive(Debug, Deserialize)]
 pub struct Graph {
+    #[serde(default, deserialize_with = "by_site")]
+    pub choices: HashMap<SiteId, Choice>,
     pub configs: Vec<Loaded>,
+    #[serde(default)]
+    pub decisions: BTreeSet<SiteId>,
     pub nodes: Vec<Node>,
+    pub used: usize,
+    #[serde(default)]
+    pub files: Vec<(FileId, Vec<(String, Value)>)>,
     #[serde(skip)]
     pub references: Vec<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Choice {
+    pub is: bool,
+    pub site: SiteId,
+    pub yes: Value,
+    pub no: Value,
+}
+
+fn by_site<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<HashMap<SiteId, Choice>, D::Error> {
+    let choices = Vec::<Choice>::deserialize(deserializer)?.into_iter();
+    Ok(choices.map(|choice| (choice.site, choice)).collect())
 }
 
 #[derive(Debug, Deserialize)]
@@ -111,6 +141,12 @@ impl Graph {
             .map(|index| serde_json::json!({ "$": index }))
             .collect();
         Ok(graph)
+    }
+
+    pub fn known<'g>(&'g self, file: FileId, name: &str) -> Option<&'g Value> {
+        let (_, known) = self.files.iter().find(|(id, _)| *id == file)?;
+        let (_, value) = known.iter().find(|(own, _)| own == name)?;
+        Some(value)
     }
 
     pub fn item<'g>(&'g self, value: &'g Value) -> Item<'g> {

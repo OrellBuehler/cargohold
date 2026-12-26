@@ -56,6 +56,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - The tool reads the running config and the source together. The config says what the values are, the source says which file, variable and function they come from. So spreads, helpers and generated fields come out right without guessing.
 - One Rust file for each original file. A collection, global or block becomes a function, and so does a field that is used more than once.
 - A setting from `process.env` becomes `env::var`. No value of the machine that runs the tool ends up in the code.
+- Both sides of a choice that depends on the environment are read and written, such as `process.env.PREVIEW ? a : b`. So the Rust code does not depend on the variables that are set while the tool runs. A choice inside of a function that builds a config, or an `if`, is read as it is during the port, and the report names it.
+- `NODE_ENV` is `production` in a release build and `development` in a debug build unless it is set, because `next start` and `next dev` set it. Otherwise a rule such as `secure: process.env.NODE_ENV === 'production'` would be off on the server, and nobody would notice.
 - A function that is not converted answers 501 and names its original, so a test that needs it fails with a clear reason. The original stands above it as a comment.
 - A function is converted as a whole or not at all, so nobody has to look for a gap inside of one.
 - `Promise.all` runs its calls one after the other. Rust would need every one of them to own its data, and calls in one transaction wait for each other anyway.

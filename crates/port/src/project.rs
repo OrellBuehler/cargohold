@@ -1,6 +1,6 @@
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    fs,
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
+    env, fs,
     path::{Path, PathBuf},
 };
 
@@ -9,17 +9,19 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
-            Program, Statement,
+            Argument, BindingPattern, CallExpression, Declaration, ExportDefaultDeclarationKind,
+            Expression, ImportDeclarationSpecifier, Program, Statement,
         },
     },
     parser::Parser,
     semantic::{AstNodes, NodeId, Semantic, SemanticBuilder, SymbolId},
     span::{GetSpan, SourceType, Span},
-    syntax::operator::UnaryOperator,
+    syntax::operator::{LogicalOperator, UnaryOperator},
 };
 
-use crate::Result;
+use crate::{Result, closure::NODE_ENV, json};
+
+const ENVIRONMENT: &str = "process.env";
 
 pub type FileId = usize;
 pub type SiteId = usize;
@@ -42,6 +44,7 @@ pub struct File<'a> {
     pub imports: HashMap<SymbolId, Import>,
     pub exports: HashMap<String, Export>,
     pub sites: HashMap<u32, Vec<SiteId>>,
+    environment: Vec<u32>,
     references: Vec<Use>,
 }
 
@@ -76,6 +79,8 @@ pub struct Site {
 pub enum SiteKind {
     Array,
     Call,
+    Choice,
+    Decision,
     Function,
     Object,
 }
@@ -195,6 +200,9 @@ impl<'a> Project<'a> {
         for id in 0..project.files.len() {
             project.add_sites(id);
         }
+        for id in 0..project.files.len() {
+            project.add_choices(id);
+        }
         project.aliases = aliases;
         project.changed = project.find_changed();
         Ok(project)
@@ -252,6 +260,162 @@ impl<'a> Project<'a> {
         }
     }
 
+    fn add_choices(&mut self, id: FileId) {
+        let file = &self.files[id];
+        if file.is_client() {
+            return;
+        }
+        let nodes = file.semantic.nodes();
+        let mut choices = Vec::new();
+        for node in nodes.iter() {
+            let kind = node.kind();
+            if let AstKind::CallExpression(call) = kind
+                && self.gives_environment(id, call)
+            {
+                choices.push(Site {
+                    file: id,
+                    node: node.id(),
+                    span: call.span,
+                    kind: SiteKind::Decision,
+                });
+            }
+            let (test, is_value) = match kind {
+                AstKind::ConditionalExpression(choice) => (&choice.test, true),
+                AstKind::LogicalExpression(choice) if choice.operator == LogicalOperator::And => {
+                    (&choice.left, true)
+                }
+                AstKind::IfStatement(choice) => (&choice.test, false),
+                AstKind::SwitchStatement(choice) => (&choice.discriminant, false),
+                _ => continue,
+            };
+            if !self.reads_environment(id, test.span()) {
+                continue;
+            }
+            let span = kind.span();
+            let is_choice = is_value
+                && !is_in_function(nodes, node.id())
+                && !span.source_text(file.source).contains("await ");
+            let (span, kind) = match is_choice {
+                true => (span, SiteKind::Choice),
+                false => (test.span(), SiteKind::Decision),
+            };
+            choices.push(Site {
+                file: id,
+                node: node.id(),
+                span,
+                kind,
+            });
+        }
+        for choice in choices {
+            let sites = self.files[id].sites.entry(choice.span.start);
+            sites.or_default().push(self.sites.len());
+            self.sites.push(choice);
+        }
+    }
+
+    fn gives_environment(&self, id: FileId, call: &CallExpression<'_>) -> bool {
+        let Expression::Identifier(callee) = &call.callee else {
+            return false;
+        };
+        let scoping = self.files[id].semantic.scoping();
+        let reference = scoping.get_reference(callee.reference_id());
+        let is_own = reference
+            .symbol_id()
+            .is_some_and(|symbol| matches!(self.resolve(id, symbol), Resolved::Local(..)));
+        let mut arguments = call.arguments.iter();
+        is_own
+            && arguments.any(|argument| {
+                let is_plain = !matches!(
+                    argument,
+                    Argument::ArrayExpression(_)
+                        | Argument::ObjectExpression(_)
+                        | Argument::ArrowFunctionExpression(_)
+                        | Argument::FunctionExpression(_)
+                );
+                is_plain && self.reads_environment(id, argument.span())
+            })
+    }
+
+    pub fn is_run_later(&self, site: SiteId) -> bool {
+        let Site { file, node, .. } = self.sites[site];
+        is_in_function(self.files[file].semantic.nodes(), node)
+    }
+
+    pub fn known_values(&self) -> Vec<String> {
+        let names = self.variables().into_keys();
+        names
+            .filter(|name| name != NODE_ENV)
+            .filter_map(|name| env::var(name).ok())
+            .filter(|value| value.len() > 5)
+            .collect()
+    }
+
+    pub fn reads_environment(&self, file: FileId, span: Span) -> bool {
+        self.reaches(file, span, &mut HashSet::new(), &mut |id, span| {
+            let positions = &self.files[id].environment;
+            let first = positions.partition_point(|at| *at < span.start);
+            positions.get(first).is_some_and(|at| *at < span.end)
+        })
+    }
+
+    pub fn decisions(&self, file: FileId, span: Span) -> Vec<SiteId> {
+        let mut found = Vec::new();
+        self.reaches(file, span, &mut HashSet::new(), &mut |id, span| {
+            let sites = self.files[id].sites.iter();
+            let own = sites
+                .filter(|(at, _)| (span.start..span.end).contains(at))
+                .flat_map(|(_, sites)| sites)
+                .filter(|site| {
+                    matches!(
+                        self.sites[**site].kind,
+                        SiteKind::Choice | SiteKind::Decision
+                    )
+                });
+            found.extend(own);
+            false
+        });
+        found
+    }
+
+    fn reaches(
+        &self,
+        id: FileId,
+        span: Span,
+        seen: &mut HashSet<(FileId, SymbolId)>,
+        is_found: &mut impl FnMut(FileId, Span) -> bool,
+    ) -> bool {
+        if is_found(id, span) {
+            return true;
+        }
+        let file = &self.files[id];
+        let from = file
+            .references
+            .partition_point(|reference| reference.start < span.start);
+        file.references[from..]
+            .iter()
+            .take_while(|reference| reference.start < span.end)
+            .any(|reference| {
+                let Resolved::Local(id, symbol) = self.resolve(id, reference.symbol) else {
+                    return false;
+                };
+                let semantic = &self.files[id].semantic;
+                let declared = semantic.scoping().symbol_declaration(symbol);
+                let span = semantic.nodes().kind(declared).span();
+                seen.insert((id, symbol)) && self.reaches(id, span, seen, is_found)
+            })
+    }
+
+    pub fn variables(&self) -> BTreeMap<String, String> {
+        let mut variables = BTreeMap::new();
+        for (id, file) in self.files.iter().enumerate() {
+            for (name, at) in file.variables() {
+                let location = || self.line(id, at);
+                variables.entry(name).or_insert_with(location);
+            }
+        }
+        variables
+    }
+
     pub fn file(&self, path: &Path) -> Option<FileId> {
         self.by_path.get(path).copied()
     }
@@ -294,6 +458,25 @@ impl<'a> Project<'a> {
         let nodes = self.files[file].semantic.nodes();
         let name = binding_name(nodes, node)?;
         Some(Binding { file, name })
+    }
+
+    pub fn known_names(&self, id: FileId) -> Vec<&str> {
+        let file = &self.files[id];
+        let scoping = file.semantic.scoping();
+        let mut symbols: Vec<SymbolId> = file.used_symbols().collect();
+        symbols.sort_unstable();
+        symbols.dedup();
+        symbols
+            .into_iter()
+            .filter(|symbol| {
+                let is_package = matches!(
+                    file.imports.get(symbol),
+                    Some(import) if matches!(import.from, Source::Package(_)) || import.name == "*"
+                );
+                !is_package && scoping.symbol_scope_id(*symbol) == scoping.root_scope_id()
+            })
+            .map(|symbol| scoping.symbol_name(symbol))
+            .collect()
     }
 
     pub fn resolve(&self, file: FileId, symbol: SymbolId) -> Resolved {
@@ -403,6 +586,15 @@ fn binding_name(nodes: &AstNodes<'_>, node: NodeId) -> Option<String> {
     }
 }
 
+fn is_in_function(nodes: &AstNodes<'_>, node: NodeId) -> bool {
+    nodes.ancestors(node).any(|parent| {
+        matches!(
+            parent.kind(),
+            AstKind::ArrowFunctionExpression(_) | AstKind::Function(_) | AstKind::Class(_)
+        )
+    })
+}
+
 fn is_top_level(nodes: &AstNodes<'_>, node: NodeId) -> bool {
     let parent = nodes.parent_id(node);
     match nodes.kind(parent) {
@@ -442,6 +634,22 @@ impl<'a> File<'a> {
             }
         }
         references.sort_by_key(|reference| reference.start);
+        let mut environment: Vec<u32> = semantic
+            .nodes()
+            .iter()
+            .filter(|node| {
+                node.kind()
+                    .as_member_expression_kind()
+                    .is_some_and(|member| {
+                        member.object().is_specific_id("process")
+                            && member
+                                .static_property_name()
+                                .is_some_and(|name| name == "env")
+                    })
+            })
+            .map(|node| node.kind().span().start)
+            .collect();
+        environment.sort_unstable();
         let name = path.strip_prefix(root).unwrap_or(path);
         Ok(Self {
             path: path.to_path_buf(),
@@ -452,6 +660,7 @@ impl<'a> File<'a> {
             imports: HashMap::new(),
             exports: HashMap::new(),
             sites: HashMap::new(),
+            environment,
             references,
         })
     }
@@ -606,6 +815,53 @@ impl<'a> File<'a> {
             }
         }
         (imports, exports)
+    }
+
+    fn variables(&self) -> Vec<(String, u32)> {
+        let is_environment =
+            |own: &Expression<'_>| own.span().source_text(self.source) == ENVIRONMENT;
+        let mut found = Vec::new();
+        for node in self.semantic.nodes().iter() {
+            let at = node.kind().span().start;
+            if let Some(member) = node.kind().as_member_expression_kind()
+                && is_environment(member.object())
+                && let Some(name) = member.static_property_name()
+                && let Some(name) = name.as_str()
+            {
+                found.push((name.into(), at));
+            }
+            if let AstKind::VariableDeclarator(declarator) = node.kind()
+                && declarator.init.as_ref().is_some_and(is_environment)
+                && let BindingPattern::ObjectPattern(pattern) = &declarator.id
+            {
+                let names = pattern.properties.iter();
+                found.extend(names.filter_map(|own| Some((json::key(&own.key)?, at))));
+            }
+        }
+        found
+    }
+
+    pub fn variable_of(&self, symbol: SymbolId) -> Option<(String, Option<&'a Expression<'a>>)> {
+        let nodes = self.semantic.nodes();
+        let declaration = self.semantic.scoping().symbol_declaration(symbol);
+        let AstKind::VariableDeclarator(declarator) = nodes.kind(declaration) else {
+            return None;
+        };
+        let BindingPattern::ObjectPattern(pattern) = &declarator.id else {
+            return None;
+        };
+        if declarator.init.as_ref()?.span().source_text(self.source) != ENVIRONMENT {
+            return None;
+        }
+        pattern.properties.iter().find_map(|property| {
+            let (name, default) = match &property.value {
+                BindingPattern::AssignmentPattern(own) => (&own.left, Some(&own.right)),
+                own => (own, None),
+            };
+            let name = name.get_binding_identifier()?;
+            let is_own = name.symbol_id() == symbol;
+            is_own.then_some((json::key(&property.key)?, default))
+        })
     }
 
     pub fn initializer(&self, symbol: SymbolId) -> Option<&'a Expression<'a>> {

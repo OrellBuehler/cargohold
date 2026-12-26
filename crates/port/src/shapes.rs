@@ -53,6 +53,7 @@ pub enum Kind {
     Components,
     Concurrency,
     Cors,
+    Count,
     Database,
     DbName,
     DefaultValue,
@@ -1674,7 +1675,7 @@ pub static BLOCK_SHAPE: Shape = Shape {
 
 pub static POOL: &[Prop] = &[
     prop("idleTimeoutMillis", "idle_timeout", Kind::Milliseconds),
-    prop("max", "max_connections", Int),
+    prop("max", "max_connections", Kind::Count),
 ];
 
 pub static POSTGRES: &[Prop] = &[

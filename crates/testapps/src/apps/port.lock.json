@@ -131,7 +131,7 @@
     "access_relation_parent": "689dc392",
     "async_parent": "1ebca609",
     "can_create_not_update_collection": "812c5918",
-    "config": "33242af9",
+    "config": "1c48bd3e",
     "doc_level_access": "d3b3820f",
     "field_restricted_update_based_on_data": "64c7188e",
     "fields_and_top_access": "80b3ddb5",
@@ -316,7 +316,7 @@
     "with300_documents": "b3ba0ec5"
   },
   "admin/config.rs": {
-    "config": "e89fcfd0"
+    "config": "f79afce7"
   },
   "admin/globals/custom_document_controls.rs": {
     "global_custom_document_controls": "8c6e094f"
@@ -366,7 +366,7 @@
     "posts_collection": "e887d85c"
   },
   "admin_root/config.rs": {
-    "config": "b85a9ead"
+    "config": "590554fe"
   },
   "admin_root/globals/menu.rs": {
     "menu_global": "cdfb2f78"
@@ -415,7 +415,7 @@
     "api_keys": "c3829c5b",
     "api_keys_read_access": "83bec04c",
     "api_keys_with_field_read_access": "ae0c35f4",
-    "config": "53d5dbfd",
+    "config": "4222ac33",
     "disable_local_strategy_password": "8c5f53b3",
     "partial_disable_local_strategies": "7578ec63",
     "password_custom_validate": "f2d738a2",
@@ -574,7 +574,7 @@
     "posts": "dce14e5d"
   },
   "base_path/config.rs": {
-    "config": "e217c597",
+    "config": "46084ae7",
     "get_custom_endpoint_handler": "73c56155",
     "media": "5e5fb17b"
   },
@@ -765,7 +765,7 @@
     "categories": "353f439f",
     "categories_custom_id": "760c80ba",
     "compound_indexes": "23d532e5",
-    "config": "d88edcc4",
+    "config": "53538da0",
     "content": "5a1eee10",
     "cta": "c1ed227f",
     "custom_id_with_uuid": "5e3dbbfc",
@@ -820,7 +820,7 @@
   "database/migrate_to_blocks_as_json/config.rs": {
     "block_second": "218c2656",
     "block_third": "61f34337",
-    "config": "ea09f4a4",
+    "config": "81b666fc",
     "global": "ce5c95d9",
     "global_versioned": "3b8f3947",
     "posts": "c0b02158",
@@ -835,7 +835,7 @@
   "database/migrate_to_blocks_as_json/generated_after_migration_config.rs": {
     "block_second": "218c2656",
     "block_third": "61f34337",
-    "config": "ea09f4a4",
+    "config": "81b666fc",
     "global": "ce5c95d9",
     "global_versioned": "3b8f3947",
     "posts": "c0b02158",
@@ -942,7 +942,7 @@
   },
   "email_resend/mod.rs": {},
   "embed/config.rs": {
-    "config": "12cb65b3"
+    "config": "5a8be7f2"
   },
   "embed/mod.rs": {},
   "endpoints/config.rs": {
@@ -1404,6 +1404,9 @@
   "file_versioning/collections/draft_media.rs": {
     "draft_media": "80168516"
   },
+  "file_versioning/collections/legacy_media.rs": {
+    "legacy_media": "af057ce3"
+  },
   "file_versioning/collections/localized_media.rs": {
     "localized_media": "156b99e9"
   },
@@ -1423,7 +1426,7 @@
   },
   "file_versioning/config.rs": {
     "can_transform": "removed",
-    "config": "c692f849",
+    "config": "7a0c660a",
     "transform_file": "removed"
   },
   "file_versioning/mod.rs": {},
@@ -1786,7 +1789,7 @@
   "joins/config.rs": {
     "categories_join_restricted": "7b996604",
     "collection_restricted": "ee868ceb",
-    "config": "7a989159",
+    "config": "9046c2b6",
     "depth_joins_1": "fb394f69",
     "depth_joins_2": "87f818e2",
     "depth_joins_3": "d4d961d4",
@@ -2066,7 +2069,7 @@
     "posts_collection": "7d747c5a"
   },
   "lexical_mdx/config.rs": {
-    "config": "47bd76d6",
+    "config": "7ea458fc",
     "simple": "4865e342"
   },
   "lexical_mdx/mdx/hooks.rs": {
@@ -2115,7 +2118,7 @@
     "categories": "ae6b42c3"
   },
   "live_preview/collections/collection_level_config.rs": {
-    "collection_level_config": "121f72e9"
+    "collection_level_config": "d6b7dae4"
   },
   "live_preview/collections/conditional_url.rs": {
     "conditional_url": "ed1235db"
@@ -2131,7 +2134,7 @@
   },
   "live_preview/collections/mod.rs": {},
   "live_preview/collections/open_by_default.rs": {
-    "open_by_default": "47bf4c79"
+    "open_by_default": "f55f3882"
   },
   "live_preview/collections/pages.rs": {
     "pages": "4e8e548d",
@@ -2156,7 +2159,7 @@
     "users": "d08eeefd"
   },
   "live_preview/config.rs": {
-    "config": "8bf43baa"
+    "config": "682048e8"
   },
   "live_preview/fields/hero.rs": {
     "hero": "18aab909"
@@ -2413,7 +2416,7 @@
     "users": "e1b6970c"
   },
   "payload_cloud/config.rs": {
-    "config": "31decf30"
+    "config": "4c4cba78"
   },
   "payload_cloud/mod.rs": {},
   "plugin_cloud_storage/collections/media.rs": {
@@ -2736,7 +2739,7 @@
   },
   "plugin_seo/mod.rs": {},
   "plugin_stripe/collections/customers.rs": {
-    "customers": "b401fffc"
+    "customers": "15e404e9"
   },
   "plugin_stripe/collections/mod.rs": {},
   "plugin_stripe/collections/products.rs": {
@@ -2789,7 +2792,7 @@
     "update_post_json_workflow_handler": "a42f14c1"
   },
   "queues/config_postgreslogs.rs": {
-    "config": "ff1b1445",
+    "config": "85aa1fb5",
     "posts": "0f752062",
     "simple": "880e94a0"
   },
@@ -3014,7 +3017,7 @@
   },
   "select/config.rs": {
     "block": "19860edf",
-    "config": "09358b54",
+    "config": "4b2c4718",
     "force_select_global": "d48e6792",
     "global_post": "3abd7bc4",
     "relationships_blocks": "8e5efc06",
@@ -3025,7 +3028,7 @@
   },
   "select/config_postgreslogs.rs": {
     "block": "19860edf",
-    "config": "550ad744",
+    "config": "43bbb043",
     "force_select_global": "d48e6792",
     "global_post": "3abd7bc4",
     "relationships_blocks": "8e5efc06",
@@ -3039,7 +3042,7 @@
   },
   "select/mod.rs": {},
   "server_url/config.rs": {
-    "config": "adc8ab5a"
+    "config": "19560006"
   },
   "server_url/mod.rs": {},
   "sizes_to_variants/config.rs": {
@@ -3071,7 +3074,7 @@
     "posts_collection": "38b47871"
   },
   "sort/config.rs": {
-    "config": "95f5d9db",
+    "config": "be99b707",
     "post_seed_handler": "3c151409"
   },
   "sort/mod.rs": {},
@@ -3324,7 +3327,7 @@
     "posts": "225427be"
   },
   "trailing_slash/config.rs": {
-    "config": "593a9f39"
+    "config": "ec661500"
   },
   "trailing_slash/mod.rs": {},
   "trailing_slash/seed.rs": {
@@ -3623,7 +3626,7 @@
   "uuid_v7/config.rs": {
     "articles": "753d0176",
     "categories": "70603c33",
-    "config": "dc33aeff",
+    "config": "384bc27e",
     "posts": "01a61b03"
   },
   "uuid_v7/mod.rs": {},

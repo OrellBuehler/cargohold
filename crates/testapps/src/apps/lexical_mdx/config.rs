@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
-    Collection, Config, ImageSize, SharpCollection, TypescriptConfig, UploadConfig,
-    richtext::lexical, sharp_transformer, text,
+    Collection, Config, Cors, ImageSize, Origins, SharpCollection, TypescriptConfig, UploadConfig,
+    js::Js, richtext::lexical, sharp_transformer, text,
 };
 
 use crate::apps::lexical_mdx::collections::{media, posts};
@@ -29,7 +31,16 @@ pub fn config(config: Config) -> Config {
         .collection(posts::posts_collection())
         .collection(simple())
         .collection(media::media_collection())
-        .cors(["http://localhost:3000", "http://localhost:3001"])
+        .cors(Cors {
+            origins: Origins::List(vec![
+                format!(
+                    "http://localhost:{}",
+                    env::var("PORT").ok().truthy_or("3000").to_text()
+                ),
+                "http://localhost:3001".to_string(),
+            ]),
+            headers: Vec::new(),
+        })
         .editor(lexical())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

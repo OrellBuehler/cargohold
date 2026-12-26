@@ -32,6 +32,14 @@ fn is_optional(callee: &Expression<'_>) -> bool {
 }
 
 impl<'t, 'a> Translator<'t, 'a> {
+    pub fn known(&self, name: &str) -> Option<&'t Value> {
+        let own = self.environment.iter().find(|(own, _)| own == name);
+        match own {
+            Some((_, value)) => Some(value),
+            None => self.graph.known(self.file, name),
+        }
+    }
+
     pub fn outside(&self, file: FileId, environment: &'t [(String, Value)]) -> Self {
         Self {
             project: self.project,
@@ -673,7 +681,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn helper_named(&mut self, name: &str) -> Result<(Self, Source<'a>)> {
         let unknown = || stop(format!("calls `{name}`"));
-        let Some((_, value)) = self.environment.iter().find(|(own, _)| own == name) else {
+        let Some(value) = self.known(name) else {
             return unknown();
         };
         let Item::Node(_, node) = self.graph.item(value) else {

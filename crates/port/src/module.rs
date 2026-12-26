@@ -99,6 +99,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "list_of",
     "local_time",
     "nanoid",
+    "node_env",
     "now_ms",
     "numbers",
     "objects_mut",
@@ -277,6 +278,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "take_last_at",
         ],
     ),
+    ("When", &["when", "when_some"]),
     ("WithHeader", &["with_header", "with_headers"]),
 ];
 
@@ -483,6 +485,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 library.insert(name);
             }
             Some('(') if JS_FUNCTIONS.contains(&name) => {
+                traits.insert(name);
+            }
+            Some(':') if name == "list_of" => {
                 traits.insert(name);
             }
             Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {

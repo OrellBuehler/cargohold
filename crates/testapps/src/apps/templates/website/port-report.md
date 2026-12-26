@@ -54,3 +54,17 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 
 - `@/components/BeforeLogin#default`: `src/components/BeforeLogin/index.tsx`
 - `@/components/GettingStarted#default`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `CRON_SECRET`
+- `NEXT_PUBLIC_SERVER_URL`
+- `PAYLOAD_SECRET`
+- `PREVIEW_SECRET`
+- `VERCEL_PROJECT_PRODUCTION_URL`
+
+The app reads these variables too, but the Rust code does not:
+
+- `DATABASE_URL`, `src/payload.config.ts:77`

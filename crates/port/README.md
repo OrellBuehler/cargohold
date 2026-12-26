@@ -30,7 +30,7 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`. A constant that comes from `process.env` is read from the environment where it is used, so its value does not end up in the code.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`.
 
 Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
 
@@ -94,6 +94,27 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+
+## Settings from the environment
+
+Settings that depend on `process.env` still do after the port, also through constants and functions of the app:
+
+```ts
+cors: [getServerSideURL(), process.env.SHOP_URL || ''].filter(Boolean),
+debug: process.env.NODE_ENV !== 'production',
+collections: [Users, ...(process.env.WITH_NOTES ? [Notes] : [])],
+```
+
+```rust
+.cors(Cors { origins: Origins::List([get_url::get_server_side_url().string(), …]…), … })
+.debug(node_env() != "production")
+.collection(users::users())
+.when(env::var("WITH_NOTES").ok().is_truthy(), |config| config.collection(notes::notes()))
+```
+
+The tool reads both sides of a choice such as `test ? a : b` or `...(test && { … })` in a config, so it writes the same Rust whatever is set on the machine that runs it. No value of a variable ends up in the code. A setting that it cannot convert keeps the value from the port when that holds nothing of the environment, and is left out otherwise. The report lists both, every `if` or `switch` that a variable decided while the config was read, and the variables that the app reads but the Rust code does not.
+
+`next dev` and `next start` set `NODE_ENV` themselves. `node_env()` does the same: `production` in a release build, `development` in a debug build, unless the variable is set.
 
 ## npm packages
 
@@ -239,7 +260,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt`, the three small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
 [`samples`](samples/src) holds 185 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 

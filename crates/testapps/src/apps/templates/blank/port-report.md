@@ -38,3 +38,13 @@ Written by `cargohold-port`, do not edit.
 ## Components of the admin panel
 
 `components.json` lists one component for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `PAYLOAD_SECRET`
+
+The app reads these variables too, but the Rust code does not:
+
+- `DATABASE_URL`, `src/payload.config.ts:31`

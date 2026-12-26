@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export NODE_ENV=development
 root=$(cd "$(dirname "$0")/../.." && pwd)
 data=$root/target/port
 apps=$root/crates/testapps/src/apps
@@ -31,7 +32,7 @@ for folder in "${templates[@]}"; do
   own+=(--app "templates/$folder=templates::$template::src::payload_config::config")
 done
 
-for folder in example booking store samples; do
+for folder in example booking store settings samples; do
   (
     cd "$root/crates/port/$folder"
     [ -e node_modules ] || ln -s ../../../compat/.payload/test/node_modules node_modules
@@ -46,6 +47,18 @@ mapfile -t configs < <(sed 's#^#test/#' "$root/crates/port/testapps.txt")
 PAYLOAD_DATABASE=postgres "$port" test "${configs[@]}" --capture buildConfigWithDefaults \
   --out "$apps" --module crate::apps --data "$data" --list "${own[@]}"
 
+cd "$root/crates/port/settings"
+others=(API_KEYS=true AUTO_LOGIN=true CONNECTIONS=4 COOKIE_DOMAIN=example.com DEFAULT_TITLE=New
+  DRAFTS=off NODE_ENV=production ORIGINS=https://a.example.com,https://b.example.com
+  PREVIEW_SECRET=secret SERVER_URL=https://example.com SESSION=long
+  SUPPORT_EMAIL=help@example.com UPLOAD_MB=7 WITH_NOTES=1 WITH_PRICES=1 WITH_REPORTS=1)
+rm -rf "$data-others"
+env "${others[@]}" "$port" . src/payload.config.ts --out "$data-others/apps" \
+  --module crate::apps::port_settings --data "$data-others/data"
+diff -r "$data-others/apps" "$apps/port_settings"
+mv "$data-others/data/src/payload.config.json" "$data-others/data/port-settings.json"
+
 cd "$root"
 cargo build --quiet -p cargohold-testapps
 crates/port/compare.py "$data" target/debug/cargohold-testapp
+env "${others[@]}" crates/port/compare.py "$data-others/data" target/debug/cargohold-testapp

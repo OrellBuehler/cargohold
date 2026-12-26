@@ -16,6 +16,7 @@ pub enum Kind {
     Documents,
     Entry,
     Enumeration(&'static str, bool),
+    Environment,
     Error,
     Fetched,
     Fields(&'static [Member]),

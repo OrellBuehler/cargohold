@@ -24,3 +24,12 @@ Nothing.
 | --- | --- | --- |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `DATABASE_URL`
+- `EMAIL_FROM`
+- `PAYLOAD_SECRET`
+- `WEBSITE_URL`

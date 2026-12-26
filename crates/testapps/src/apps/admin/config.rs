@@ -3,7 +3,7 @@ use std::env;
 use cargohold::{
     AdminConfig, AdminMeta, AdminRoutes, Config, I18nOptions, ImageSize, Label, LivePreview,
     LocaleConfig, Localization, PreviewUrl, SharpCollection, TypescriptConfig, UploadConfig,
-    document, sharp_transformer,
+    document, js::Js, sharp_transformer,
 };
 
 use crate::apps::admin::{
@@ -157,7 +157,7 @@ pub fn config(config: Config) -> Config {
                         .collections(["reorder-tabs", "edit-menu-items"])
                         .url(PreviewUrl::Url(format!(
                             "http://localhost:{}",
-                            env::var("PORT").unwrap_or_else(|_| "3000".into())
+                            env::var("PORT").ok().truthy_or("3000").to_text()
                         ))),
                 )
                 .meta(

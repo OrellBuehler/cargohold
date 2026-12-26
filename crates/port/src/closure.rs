@@ -1,9 +1,6 @@
-use oxc::{
-    ast::{
-        AstKind,
-        ast::{ArrowFunctionBody, ChainElement, Expression, LogicalOperator, Statement},
-    },
-    span::GetSpan,
+use oxc::ast::{
+    AstKind,
+    ast::{ArrowFunctionBody, ChainElement, Expression, LogicalOperator, Statement},
 };
 use serde_json::Value;
 
@@ -99,29 +96,10 @@ pub fn label(node: &Node, signature: &Signature) -> Option<String> {
         .then(|| format!("|i18n: I18n| i18n.t({})", quote(key)))
 }
 
-pub enum Environment {
-    Unused,
-    Variable(String),
-    Unclear,
-}
-
-pub fn environment(
-    project: &Project<'_>,
-    file: FileId,
-    expression: &Expression<'_>,
-) -> Environment {
-    match text(project, file, expression) {
-        Text::Variable(text) => Environment::Variable(text),
-        Text::Literal(_) => Environment::Unused,
-        Text::Other(true) => Environment::Unclear,
-        Text::Other(false) => Environment::Unused,
-    }
-}
-
 enum Text {
     Literal(String),
     Variable(String),
-    Other(bool),
+    Other,
 }
 
 fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Text {
@@ -129,8 +107,6 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
     if let Some(name) = variable(expression) {
         return Text::Variable(variable_or_empty(name));
     }
-    let source = expression.span().source_text(project.files[file].source);
-    let other = Text::Other(source.contains("process.env"));
     match expression {
         Expression::LogicalExpression(logical)
             if matches!(
@@ -138,25 +114,31 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
                 LogicalOperator::Or | LogicalOperator::Coalesce
             ) =>
         {
-            let Some(names) = variables(&logical.left) else {
-                return other;
+            let is_or = logical.operator == LogicalOperator::Or;
+            let right = text(project, file, &logical.right);
+            if let (Text::Literal(default), Some(name)) = (&right, variable(&logical.left))
+                && default.is_empty()
+            {
+                return Text::Variable(variable_or_empty(name));
+            }
+            let Some(left) = optional(&logical.left) else {
+                return Text::Other;
             };
-            let default = match text(project, file, &logical.right) {
-                Text::Literal(text) => format!("{}.into()", quote(&text)),
-                Text::Variable(text) => text,
-                Text::Other(_) => return other,
+            let right = match (right, optional(&logical.right)) {
+                (Text::Literal(default), _) => quote(&default),
+                (_, Some(right)) => right,
+                (Text::Variable(right), _) => right,
+                (Text::Other, _) => return Text::Other,
             };
-            Text::Variable(match default == "\"\".into()" {
-                true => format!("{names}.unwrap_or_default()"),
-                false => format!("{names}.unwrap_or_else(|_| {default})"),
-            })
+            let method = if is_or { "truthy_or" } else { "defined_or" };
+            Text::Variable(format!("{left}.{method}({right}).to_text()"))
         }
         Expression::TemplateLiteral(template) if !template.expressions.is_empty() => {
             let mut format = String::new();
             let mut arguments = Vec::new();
             for (at, part) in template.quasis.iter().enumerate() {
                 let Some(part) = part.value.cooked.as_ref().and_then(|part| part.as_str()) else {
-                    return other;
+                    return Text::Other;
                 };
                 format.push_str(&part.replace('{', "{{").replace('}', "}}"));
                 match template
@@ -171,7 +153,7 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
                         format.push_str("{}");
                         arguments.push(text);
                     }
-                    Some(Text::Other(_)) => return other,
+                    Some(Text::Other) => return Text::Other,
                     None => {}
                 }
             }
@@ -186,31 +168,31 @@ fn text(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Tex
         }
         Expression::Identifier(_) => match initializer(project, file, expression) {
             Some((file, value)) => text(project, file, value),
-            None => other,
+            None => Text::Other,
         },
         Expression::StaticMemberExpression(member) => {
             let Some((file, value)) = initializer(project, file, &member.object) else {
-                return other;
+                return Text::Other;
             };
             let Expression::ObjectExpression(object) = value.get_inner_expression() else {
-                return other;
+                return Text::Other;
             };
             let value = object.properties.iter().rev().find_map(|property| {
                 let property = property.as_property()?;
                 (key(&property.key)?.as_str() == member.property.name.as_str())
                     .then_some(&property.value)
             });
-            value.map_or(other, |value| text(project, file, value))
+            value.map_or(Text::Other, |value| text(project, file, value))
         }
         _ => match literal(expression) {
             Some(Value::String(text)) => Text::Literal(text),
             Some(Value::Number(number)) => Text::Literal(number.to_string()),
-            _ => other,
+            _ => Text::Other,
         },
     }
 }
 
-fn initializer<'a>(
+pub fn initializer<'a>(
     project: &Project<'a>,
     file: FileId,
     expression: &Expression<'_>,
@@ -228,30 +210,59 @@ fn initializer<'a>(
     }
 }
 
+pub const NODE_ENV: &str = "NODE_ENV";
+
 pub fn variable_or_empty(name: &str) -> String {
-    format!("env::var({}).unwrap_or_default()", quote(name))
+    match name {
+        NODE_ENV => "node_env()".into(),
+        name => format!("env::var({}).unwrap_or_default()", quote(name)),
+    }
+}
+
+pub fn read_variable(name: &str) -> String {
+    match name {
+        NODE_ENV => "Some(node_env())".into(),
+        name => format!("env::var({}).ok()", quote(name)),
+    }
+}
+
+pub fn variable_text(
+    project: &Project<'_>,
+    file: FileId,
+    expression: &Expression<'_>,
+) -> Option<String> {
+    match text(project, file, expression) {
+        Text::Variable(text) => Some(text),
+        Text::Literal(_) | Text::Other => None,
+    }
 }
 
 pub fn address(project: &Project<'_>, file: FileId, expression: &Expression<'_>) -> Option<String> {
     match text(project, file, expression) {
         Text::Literal(text) => Some(quote(&text)),
         Text::Variable(text) => Some(text),
-        Text::Other(_) => None,
+        Text::Other => None,
     }
 }
 
-fn variables(expression: &Expression<'_>) -> Option<String> {
-    match expression.get_inner_expression() {
-        Expression::LogicalExpression(logical) => Some(format!(
-            "{}.or_else(|_| {})",
-            variables(&logical.left)?,
-            variables(&logical.right)?
-        )),
-        expression => Some(format!("env::var({})", quote(variable(expression)?))),
-    }
+fn optional(expression: &Expression<'_>) -> Option<String> {
+    let expression = expression.get_inner_expression();
+    let Expression::LogicalExpression(logical) = expression else {
+        return Some(read_variable(variable(expression)?));
+    };
+    let method = match logical.operator {
+        LogicalOperator::Or => "truthy_or",
+        LogicalOperator::Coalesce => "defined_or",
+        LogicalOperator::And => return None,
+    };
+    Some(format!(
+        "{}.{method}({})",
+        optional(&logical.left)?,
+        optional(&logical.right)?
+    ))
 }
 
-fn variable<'e>(expression: &'e Expression<'_>) -> Option<&'e str> {
+pub fn variable<'e>(expression: &'e Expression<'_>) -> Option<&'e str> {
     let member = match expression {
         Expression::StaticMemberExpression(member) => member,
         Expression::ChainExpression(chain) => match &chain.expression {

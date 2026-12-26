@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
-    Config, Create, Delete, Endpoint, LocalApi, Localization, Req, Response, Result,
-    TypescriptConfig, Where, document, json, json_response,
+    Config, Cors, Create, Delete, Endpoint, LocalApi, Localization, Origins, Req, Response, Result,
+    TypescriptConfig, Where, document, js::Js, json, json_response,
 };
 use http::StatusCode;
 
@@ -46,7 +48,16 @@ pub fn config(config: Config) -> Config {
         .collection(localized::localized_collection())
         .collection(orderable::orderable_collection())
         .collection(orderable_join::orderable_join_collection())
-        .cors(["http://localhost:3000", "http://localhost:3001"])
+        .cors(Cors {
+            origins: Origins::List(vec![
+                format!(
+                    "http://localhost:{}",
+                    env::var("PORT").ok().truthy_or("3000").to_text()
+                ),
+                "http://localhost:3001".to_string(),
+            ]),
+            headers: Vec::new(),
+        })
         .endpoint(Endpoint::post("/seed", post_seed_handler))
         .localization(Localization::new(vec!["en".into(), "nb".into()], "en"))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))

@@ -2,7 +2,7 @@ use std::env;
 
 use cargohold::{
     Block, Collection, CollectionVersions, Config, Global, GlobalVersions, Localization, blocks,
-    postgres, relationship, select, text,
+    js::Js, postgres, relationship, select, text,
 };
 
 fn relation() -> Collection {
@@ -93,8 +93,10 @@ pub fn config(config: Config) -> Config {
         .secret("__")
         .db(postgres(
             env::var("POSTGRES_URL")
-                .or_else(|_| env::var("DATABASE_URL"))
-                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+                .ok()
+                .truthy_or(env::var("DATABASE_URL").ok())
+                .truthy_or("postgres://payload:payload@localhost:5433/payload")
+                .to_text(),
         ))
         .localization(Localization::new(vec!["en".into(), "fr".into()], "en"))
         .collection(relation())
