@@ -3,8 +3,8 @@ use std::env;
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, CompoundIndex, Config, DbName,
     FieldAdmin, FieldHookArgs, Global, Labels, Localization, SyncFunction, TypescriptConfig, Value,
-    array, blocks, checkbox, collapsible, date, field, group, join, json, number, point, postgres,
-    relationship, rich_text, row, select, tab, tabs, text, unnamed_tab,
+    array, blocks, checkbox, collapsible, date, field, group, join, js::Js, json, number, point,
+    postgres, relationship, rich_text, row, select, tab, tabs, text, unnamed_tab,
 };
 
 use crate::apps::database::{collections::write_input, get_config};
@@ -676,7 +676,9 @@ pub fn config(config: Config) -> Config {
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .db(postgres(
             env::var("POSTGRES_URL")
-                .or_else(|_| env::var("DATABASE_URL"))
-                .unwrap_or_else(|_| "postgres://payload:payload@localhost:5433/payload".into()),
+                .ok()
+                .truthy_or(env::var("DATABASE_URL").ok())
+                .truthy_or("postgres://payload:payload@localhost:5433/payload")
+                .to_text(),
         ))
 }

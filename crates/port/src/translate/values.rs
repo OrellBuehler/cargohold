@@ -6,8 +6,8 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    HELPER, Kind, Part, Result, Term, Translator, changes::is_field_data, is_empty_object,
-    is_whole, members::is_answer, part, stop, texts,
+    HELPER, Kind, Part, Result, Term, Translator, changes::is_field_data, intl::intl_name,
+    is_empty_object, is_whole, members::is_answer, part, stop, texts,
 };
 use crate::{
     json,
@@ -20,6 +20,18 @@ pub enum Property<'e, 'a> {
     Value(String, &'e Expression<'a>),
 }
 
+fn known_number(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "`Math.E`" => "std::f64::consts::E",
+        "`Math.PI`" => "std::f64::consts::PI",
+        "`Number.MAX_SAFE_INTEGER`" => "9_007_199_254_740_991.0",
+        "`Number.MAX_VALUE`" => "f64::MAX",
+        "`Number.MIN_SAFE_INTEGER`" => "-9_007_199_254_740_991.0",
+        "`Number.POSITIVE_INFINITY`" => "f64::INFINITY",
+        _ => return None,
+    })
+}
+
 impl<'a> Translator<'_, 'a> {
     pub fn value(&mut self, expression: &Expression<'a>) -> Result<Term> {
         if let Some(constant) = json::literal(expression) {
@@ -28,9 +40,13 @@ impl<'a> Translator<'_, 'a> {
         match part(expression) {
             Some(Part::Call(call)) => return self.call(call),
             Some(Part::Static(member)) => {
-                if self.snippet(&member.object) == "`process.env`" {
-                    let name = quote(member.property.name.as_str());
-                    return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
+                if self.snippet(expression) == "`process.env`" {
+                    return Ok(Term::place("env", Kind::Environment));
+                }
+                if self.is_global(&member.object)
+                    && let Some(code) = known_number(&self.snippet(expression))
+                {
+                    return Ok(Term::new(code, Kind::Number));
                 }
                 if let Some(term) = self.environment_part(member)? {
                     return Ok(term);
@@ -83,6 +99,9 @@ impl<'a> Translator<'_, 'a> {
                     .arguments
                     .first()
                     .and_then(|first| first.as_expression());
+                if let Some(name) = intl_name(&new.callee) {
+                    return self.intl(name, &new.arguments);
+                }
                 let name = self.snippet(&new.callee);
                 if let Some(term) = self.new_collection(&name, first)? {
                     return Ok(term);
@@ -98,17 +117,17 @@ impl<'a> Translator<'_, 'a> {
                         }
                     }
                     ("`Date`", _) => self.date(new),
+                    ("`Uint8Array`", Some(first)) if new.arguments.len() == 1 => {
+                        match self.value(first)? {
+                            term if term.kind == Kind::Raw => Ok(term),
+                            _ => stop("creates a list of bytes"),
+                        }
+                    }
                     ("`RegExp`", _) => self.new_pattern(new),
-                    ("`Intl.Collator`", _) => self.collator(&new.arguments),
                     ("`URLSearchParams`", None) if new.arguments.is_empty() => {
                         Ok(Term::new("SearchParams::default()", Kind::Params))
                     }
-                    ("`URLSearchParams`", Some(first))
-                        if matches!(
-                            first.get_inner_expression(),
-                            Expression::ObjectExpression(_)
-                        ) =>
-                    {
+                    ("`URLSearchParams`", Some(first)) => {
                         let term = self.value(first)?;
                         let code = self.by_reference(&term)?;
                         Ok(Term::new(format!("search_params({code})"), Kind::Params))
@@ -236,6 +255,10 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn dynamic(&mut self, object: &Term, key: &Term) -> Result<Term> {
+        if object.kind == Kind::Environment {
+            let name = self.text(key)?;
+            return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
+        }
         let term_kind = key.kind;
         if object.kind == Kind::Documents && object.is_place && key.kind == Kind::Integer {
             let code = format!("{}.get({} as usize)", object.code, key.code);
@@ -426,7 +449,12 @@ impl<'a> Translator<'_, 'a> {
             )
         };
         Ok(Term::new(
-            format!("(if {test} {{ {yes} }} else {{ {no} }})"),
+            match bare(&no) {
+                inner if inner.starts_with("if ") && inner.ends_with('}') => {
+                    format!("(if {test} {{ {} }} else {inner})", bare(&yes))
+                }
+                inner => format!("(if {test} {{ {} }} else {{ {inner} }})", bare(&yes)),
+            },
             kind,
         ))
     }
@@ -467,37 +495,38 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Number,
                 ))
             }
-            operator if operator.is_bitwise() => {
-                let (left, right) = (self.by_reference(&left)?, self.by_reference(&right)?);
-                let number = |code: &str| format!("to_int32({code})");
-                let code = match operator {
-                    BinaryOperator::BitwiseAnd
-                    | BinaryOperator::BitwiseOR
-                    | BinaryOperator::BitwiseXOR => {
-                        format!("{} {} {}", number(&left), operator.as_str(), number(&right))
-                    }
-                    BinaryOperator::ShiftLeft | BinaryOperator::ShiftRight => {
-                        let method = if operator == BinaryOperator::ShiftLeft {
-                            "shl"
-                        } else {
-                            "shr"
-                        };
-                        format!(
-                            "{}.wrapping_{method}({} as u32)",
-                            number(&left),
-                            number(&right)
-                        )
-                    }
-                    _ => format!(
-                        "({} as u32).wrapping_shr({} as u32)",
-                        number(&left),
-                        number(&right)
-                    ),
-                };
-                Ok(Term::new(format!("f64::from({code})"), Kind::Number))
-            }
+            operator if operator.is_bitwise() => self.bitwise(operator, &left, &right),
             _ => stop(format!("uses {}", self.snippet(binary))),
         }
+    }
+
+    pub fn bitwise(&mut self, operator: BinaryOperator, left: &Term, right: &Term) -> Result<Term> {
+        use BinaryOperator::{BitwiseOR, BitwiseXOR, ShiftLeft, ShiftRight, ShiftRightZeroFill};
+        let shifts = matches!(operator, ShiftLeft | ShiftRight | ShiftRightZeroFill);
+        let known = right.constant.as_i64().filter(|number| *number >= 0);
+        let known = known.and_then(|number| i32::try_from(number).ok());
+        let mut number = |term: &Term| Ok(format!("to_int32({})", self.by_reference(term)?));
+        let left = number(left)?;
+        let right = match known {
+            Some(0) if shifts || matches!(operator, BitwiseOR | BitwiseXOR) => {
+                let end = if operator == ShiftRightZeroFill {
+                    " as u32"
+                } else {
+                    ""
+                };
+                return Ok(Term::new(format!("f64::from({left}{end})"), Kind::Number));
+            }
+            Some(number) => number.to_string(),
+            None if shifts => format!("{} as u32", number(right)?),
+            None => number(right)?,
+        };
+        let code = match operator {
+            ShiftLeft => format!("{left}.wrapping_shl({right})"),
+            ShiftRight => format!("{left}.wrapping_shr({right})"),
+            ShiftRightZeroFill => format!("({left} as u32).wrapping_shr({right})"),
+            _ => format!("{left} {} {right}", operator.as_str()),
+        };
+        Ok(Term::new(format!("f64::from({code})"), Kind::Number))
     }
 
     pub fn properties<'e>(
@@ -643,6 +672,8 @@ impl<'a> Translator<'_, 'a> {
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
             Kind::Collator => stop("uses an order as a value"),
+            Kind::Environment => stop("uses `process.env` as a value"),
+            Kind::DateFormat | Kind::NumberFormat => stop("uses a format as a value"),
             Kind::Documents => Ok(match term.is_place {
                 true => format!("{}.iter().cloned().collect::<Value>()", term.code),
                 false => format!("{}.into_iter().collect::<Value>()", term.code),
@@ -657,6 +688,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Fetched
             | Kind::Fields(_)
             | Kind::Flag
+            | Kind::Form
             | Kind::Headers
             | Kind::I18n
             | Kind::InlineTask
@@ -665,6 +697,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Logger
             | Kind::Map
             | Kind::Query
+            | Kind::Raw
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Set
@@ -728,6 +761,7 @@ fn is_owned_text(code: &str) -> bool {
         || code.starts_with(HELPER)
         || code.ends_with(".to_text()")
         || code.ends_with(".to_string()")
+        || code.contains(".format(") && code.ends_with(')')
 }
 
 pub fn boolean(code: String) -> Term {

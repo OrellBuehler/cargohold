@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
-    AdminConfig, Breakpoint, Config, Function, LivePreview, Localization, PreviewUrl,
-    TypescriptConfig, json,
+    AdminConfig, Breakpoint, Config, Cors, Function, LivePreview, Localization, Origins,
+    PreviewUrl, TypescriptConfig, js::Js, json,
 };
 
 use crate::apps::live_preview::{
@@ -60,8 +62,23 @@ pub fn config(config: Config) -> Config {
         .collection(custom_live_preview::custom_live_preview())
         .collection(conditional_url::conditional_url())
         .collection(forbidden_url::forbidden_url())
-        .cors(["http://localhost:3000", "http://localhost:3001"])
-        .csrf(["http://localhost:3000", "http://localhost:3001"])
+        .cors(Cors {
+            origins: Origins::List(vec![
+                format!(
+                    "http://localhost:{}",
+                    env::var("PORT").ok().truthy_or("3000").to_text()
+                ),
+                "http://localhost:3001".to_string(),
+            ]),
+            headers: Vec::new(),
+        })
+        .csrf(vec![
+            format!(
+                "http://localhost:{}",
+                env::var("PORT").ok().truthy_or("3000").to_text()
+            ),
+            "http://localhost:3001".to_string(),
+        ])
         .global(header::header())
         .global(footer::footer())
         .localization(Localization::new(vec!["en".into(), "es".into()], "en"))

@@ -1,7 +1,7 @@
 use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperator, UnaryOperator};
 use serde_json::Value;
 
-use super::{Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop};
+use super::{Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop, values::bare};
 use crate::rust::quote;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -30,6 +30,26 @@ fn method_of(operator: BinaryOperator, is_swapped: bool) -> &'static str {
     }
 }
 
+fn comparison(code: &str) -> Option<Condition> {
+    let inner = bare(code);
+    let is_plain = [" && ", " || ", "if ", "{"]
+        .iter()
+        .all(|part| !inner.contains(part));
+    let (left, operator, right) = match (inner.split_once(" == "), inner.split_once(" != ")) {
+        (Some((left, right)), None) => (left, "!=", right),
+        (None, Some((left, right))) => (left, "==", right),
+        _ => return None,
+    };
+    let is_one = !right.contains(" == ") && !right.contains(" != ");
+    (inner.len() < code.len() && is_plain && is_one).then(|| {
+        Condition::pair(
+            inner.into(),
+            format!("{left} {operator} {right}"),
+            Level::Compare,
+        )
+    })
+}
+
 fn opposite(left: &str, operator: BinaryOperator, right: &str) -> String {
     let is_literal = left.starts_with(|letter: char| letter.is_ascii_digit() || letter == '-');
     match is_literal {
@@ -53,6 +73,14 @@ impl Condition {
             opposite: None,
             level: Level::Unary,
         }
+    }
+
+    pub fn ordered(left: &str, operator: BinaryOperator, right: &str) -> Self {
+        Self::pair(
+            format!("{left} {} {right}", operator.as_str()),
+            opposite(left, operator, right),
+            Level::Compare,
+        )
     }
 
     fn pair(code: String, opposite: String, level: Level) -> Self {
@@ -221,7 +249,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn truthy(&mut self, term: &Term) -> Result<Condition> {
         let code = &term.code;
         Ok(match term.kind {
-            Kind::Bool => Condition::new(code),
+            Kind::Bool => comparison(code).unwrap_or_else(|| Condition::new(code)),
             Kind::Constant => Condition::constant(match &term.constant {
                 Value::Null => false,
                 Value::Bool(value) => *value,
@@ -244,16 +272,20 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Cookies
             | Kind::Data
             | Kind::Date
+            | Kind::DateFormat
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
+            | Kind::Environment
             | Kind::Collator
             | Kind::Error
             | Kind::Fetched
             | Kind::Fields(_)
+            | Kind::Form
             | Kind::Headers
             | Kind::I18n
             | Kind::InlineTask
+            | Kind::NumberFormat
             | Kind::Jobs
             | Kind::Link
             | Kind::LinkParams
@@ -263,6 +295,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Params
             | Kind::Pattern
             | Kind::Query
+            | Kind::Raw
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Set
@@ -272,7 +305,8 @@ impl<'a> Translator<'_, 'a> {
                 compared(code, BinaryOperator::GreaterThan, 0)
             }
             Kind::Integer => compared(code, BinaryOperator::StrictEquality, 0).negate(),
-            Kind::Found
+            Kind::Entry
+            | Kind::Found
             | Kind::Header
             | Kind::Item
             | Kind::Json
@@ -311,11 +345,7 @@ impl<'a> Translator<'_, 'a> {
                     return Ok(Some(Condition::new(format!("{left}.{method}({right})"))));
                 }
                 let (left, right) = (self.number(&left)?, self.number(&right)?);
-                Condition {
-                    code: format!("{left} {} {right}", binary.operator.as_str()),
-                    opposite: Some(opposite(&left, binary.operator, &right)),
-                    level: Level::Compare,
-                }
+                Condition::ordered(&left, binary.operator, &right)
             }
             In => {
                 let object = self.value(&binary.right)?;
@@ -336,6 +366,9 @@ impl<'a> Translator<'_, 'a> {
                 let object = self.value(&binary.left)?;
                 match (self.snippet(&binary.right).as_str(), object.kind) {
                     ("`Error`", Kind::Error) | ("`Date`", Kind::Date) => Condition::constant(true),
+                    ("`Blob`" | "`File`", Kind::Entry) => {
+                        Condition::new(format!("{}.is_file()", object.code))
+                    }
                     ("`Array`", _) => {
                         Condition::new(format!("{}.is_array()", self.reference(&object)?))
                     }
@@ -390,7 +423,7 @@ impl<'a> Translator<'_, 'a> {
         self.same(&left, &right, is_loose)
     }
 
-    fn type_check(&mut self, term: &Term, name: &str) -> Result<Condition> {
+    pub fn type_check(&mut self, term: &Term, name: &str) -> Result<Condition> {
         let code = &term.code;
         Ok(match (term.kind, name) {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
@@ -409,7 +442,10 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar, "undefined") => {
                 Condition::new(format!("{code}.is_undefined()"))
             }
-            (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Header, _) => {
+            (
+                Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Entry | Kind::Header,
+                _,
+            ) => {
                 let name = quote(name);
                 Condition::pair(
                     format!("{code}.type_of() == {name}"),
@@ -444,7 +480,7 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Optional | Kind::Flag | Kind::Localization | Kind::Enumeration(_, true) => {
                     missing()
                 }
-                Kind::Header => match is_null || is_loose {
+                Kind::Entry | Kind::Header => match is_null || is_loose {
                     true => missing(),
                     false => Condition::constant(false),
                 },
@@ -508,7 +544,7 @@ fn integers(left: &Term, operator: BinaryOperator, right: &Term) -> Option<Condi
     }
 }
 
-fn relation(left: &str, operator: BinaryOperator, right: &str) -> Condition {
+pub fn relation(left: &str, operator: BinaryOperator, right: &str) -> Condition {
     let pair = |own: &str, opposite: &str| {
         Condition::pair(
             format!("{left} {own} {right}"),

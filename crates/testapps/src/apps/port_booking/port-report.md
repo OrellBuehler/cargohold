@@ -16,16 +16,11 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: has no counterpart yet
 - 1 times: needs to be written by hand
 
-### src/endpoints/rooms
+### endpoints/rooms
 
 - `export_bookings` needs to be written by hand because it calls `toCSV`, which contains a function, `src/endpoints/rooms.ts:38`
-
-### src/payload_config
-
-- `db (sqliteAdapter)` has no counterpart yet, `src/payload.config.ts:37`
 
 ## Plugins
 
@@ -35,7 +30,20 @@ Written by `cargohold-port`, do not edit.
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
-| `node:crypto` | part of Node, use Rust's standard library | `src/lib/notify.ts` |
+| `@payloadcms/db-sqlite` | done, the config uses `cargohold::sqlite` | `src/payload.config.ts` |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/notify.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+
+## Types for the website
+
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../booking/src/payload-types.ts`.
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `DATABASE_URL`
+- `MAX_BOOKINGS`
+- `PAYLOAD_SECRET`
+- `WEBSITE_URL`

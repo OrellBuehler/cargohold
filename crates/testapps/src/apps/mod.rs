@@ -83,6 +83,7 @@ mod plugins;
 mod port_booking;
 mod port_example;
 mod port_samples;
+mod port_settings;
 mod port_store;
 mod query_presets;
 mod queues;
@@ -274,10 +275,11 @@ pub const APPS: &[(&str, App)] = &[
     ("plugin-seo", plugin_seo::config::config),
     ("plugin-stripe", plugin_stripe::config::config),
     ("plugins", plugins::config::config),
-    ("port-booking", port_booking::src::payload_config::config),
-    ("port-example", port_example::src::payload_config::config),
-    ("port-samples", port_samples::src::payload_config::config),
-    ("port-store", port_store::src::payload_config::config),
+    ("port-booking", port_booking::payload_config::config),
+    ("port-example", port_example::payload_config::config),
+    ("port-samples", port_samples::payload_config::config),
+    ("port-settings", port_settings::payload_config::config),
+    ("port-store", port_store::payload_config::config),
     ("query-presets", query_presets::config::config),
     ("queues", queues::config::config),
     (
@@ -357,21 +359,18 @@ pub const APPS: &[(&str, App)] = &[
         storage_vercel_blob::upload_sessions::config::config,
     ),
     ("tags", tags::config::config),
-    (
-        "templates/blank",
-        templates::blank::src::payload_config::config,
-    ),
+    ("templates/blank", templates::blank::payload_config::config),
     (
         "templates/ecommerce",
-        templates::ecommerce::src::payload_config::config,
+        templates::ecommerce::payload_config::config,
     ),
     (
         "templates/website",
-        templates::website::src::payload_config::config,
+        templates::website::payload_config::config,
     ),
     (
         "templates/with-postgres",
-        templates::with_postgres::src::payload_config::config,
+        templates::with_postgres::payload_config::config,
     ),
     ("trailing-slash", trailing_slash::config::config),
     ("trash", trash::config::config),

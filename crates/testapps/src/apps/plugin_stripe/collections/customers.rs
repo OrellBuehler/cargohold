@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
-    Auth, Collection, CollectionAdmin, FieldAdmin, FieldComponents, array, document, relationship,
-    select, text, ui,
+    Auth, Collection, CollectionAdmin, FieldAdmin, FieldComponents, Value, array, document, js::Js,
+    relationship, select, text, ui,
 };
 
 pub fn customers() -> Collection {
@@ -30,7 +32,11 @@ pub fn customers() -> Collection {
                                     ..FieldComponents::default()
                                 })
                                 .custom(document! {
-                                    "isTestKey": false,
+                                    "isTestKey": Value::from(
+                                        env::var("PAYLOAD_PUBLIC_IS_STRIPE_TEST_KEY")
+                                            .ok()
+                                            .is("true"),
+                                    ),
                                     "nameOfIDField": "stripeSubscriptionID",
                                     "stripeResourceType": "subscriptions",
                                 }),

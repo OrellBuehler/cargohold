@@ -3,11 +3,16 @@ mod assign;
 mod collator;
 mod crypto;
 mod date;
+pub mod date_fns;
 mod email;
+mod environment;
 mod error;
 mod fetch;
+mod form;
 mod header;
+mod intl;
 mod listed;
+pub mod lodash;
 pub mod log;
 mod next;
 mod number;
@@ -20,40 +25,54 @@ mod request;
 mod response;
 mod run;
 mod set;
+mod slug;
+mod sort;
 mod transaction;
 mod uri;
 mod view;
+mod when;
 
 pub use address::Url;
 pub use assign::{Append, Assign, AssignShared, Take};
 pub use collator::Collator;
-pub use crypto::{hmac_sha256_hex, random_hex, sha256_hex};
+pub use crypto::{
+    Content, hmac_sha256, hmac_sha256_hex, hmac_sha512, is_same_secret, random_bytes, random_hex,
+    sha256, sha256_hex, sha512,
+};
 pub use date::*;
 pub use email::addresses;
+pub use environment::node_env;
 pub use error::{field_error, field_errors, status_code};
 pub use fetch::{Fetch, Fetched, fetch};
+pub use form::{FormData, FormEntry, read_form};
 pub use header::{
     Header, add_response_header, add_response_headers, generate_cookie, headers,
     set_response_header,
 };
+pub use intl::{
+    DateFormat, NumberFormat, has_known_dates, is_known_currency, is_known_locale,
+    is_known_time_zone,
+};
 pub use listed::{Entities, Listed, list_of};
-pub use next::{revalidate_path, revalidate_tag};
+pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
-    in_radix, largest, numbers, parse_float, parse_int, random, random_uuid, smallest, to_fixed,
-    to_int32,
+    hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,
+    random_int, random_uuid, sign, smallest, to_fixed, to_int32,
 };
 pub use object::{
     add, empty_list, entries, join_lists, keys, objects_mut, parse_json, sort_documents, stringify,
-    sum_of, values, without,
+    stringify_with, sum_of, values, without,
 };
 pub use or_null::OrNull;
 pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};
-pub use recode::recode;
+pub use recode::{bytes_of, recode, text_of};
 pub use request::{read_json, read_text};
-pub use response::{WithHeader, empty_response, text_response};
+pub use response::{WithHeader, bytes_response, empty_response, text_response};
 pub use run::{in_background, now_ms, run, run_async, settled, sleep};
 pub use set::{Map, Set, from_entries};
+pub use slug::Slug;
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
-pub use uri::{Query, SearchParams, encode_uri_component, search_params};
+pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
 pub use view::{Js, View, is_space};
+pub use when::When;

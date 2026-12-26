@@ -1,6 +1,6 @@
 use std::env;
 
-use cargohold::{Collection, CollectionAdmin, LivePreview, PreviewUrl, text};
+use cargohold::{Collection, CollectionAdmin, LivePreview, PreviewUrl, js::Js, text};
 
 pub fn open_by_default() -> Collection {
     Collection::new("open-by-default")
@@ -13,7 +13,7 @@ pub fn open_by_default() -> Collection {
                         .open_by_default(true)
                         .url(PreviewUrl::Url(format!(
                             "http://localhost:{}/live-preview",
-                            env::var("PORT").unwrap_or_else(|_| "3000".into())
+                            env::var("PORT").ok().truthy_or("3000").to_text()
                         ))),
                 ),
         )

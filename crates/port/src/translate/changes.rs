@@ -36,6 +36,7 @@ const COPYING_METHODS: &[&str] = &[
     "flat",
     "flatMap",
     "from",
+    "fromEntries",
     "keys",
     "map",
     "parse",
@@ -271,6 +272,9 @@ impl<'a> Translator<'_, 'a> {
             }
             Expression::LogicalExpression(logical) => {
                 self.is_new(&logical.left) && self.is_new(&logical.right)
+            }
+            Expression::CallExpression(call) if self.package_of(&call.callee).is_some() => {
+                !self.snippet(&call.callee).ends_with("get`")
             }
             Expression::CallExpression(_) | Expression::ChainExpression(_) => match part(value) {
                 Some(Part::Call(call)) => match part(&call.callee) {
@@ -1140,7 +1144,10 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Owned,
                 ))
             }
-            _ => stop("changes a value with an unusual operator"),
+            _ => match operator.to_binary_operator() {
+                Some(operator) => self.bitwise(operator, &own, &value),
+                None => stop("changes a value with an unusual operator"),
+            },
         }
     }
 
