@@ -6,15 +6,15 @@ use std::{
 use base64::{Engine, prelude::BASE64_STANDARD};
 use bytes::Bytes;
 use cargohold::{
-    Access, AccessArgs, Body, Cms, Collection, Config, Create, LocalApi, Login, Memory, Start,
-    Upload, Value, checkbox, document, field, handle, json, start_with,
+    Access, AccessArgs, Cms, Collection, Config, Memory, Start, Upload, Value, checkbox, document,
+    field, json, start_with,
 };
 use cargohold_contracts::{
     FileContent,
     db::{self, DbContext},
 };
 use cargohold_files::{Client, CloudCollection};
-use http::{Method, Request, StatusCode};
+use http::{Method, StatusCode};
 use jiff::Timestamp;
 
 use super::{
@@ -24,7 +24,7 @@ use super::{
 };
 use crate::{
     ClientUpload, ClientUploads,
-    service::{Asked, Reply, Requests, reply, serve},
+    service::{Asked, Reply, Requests, Site, reply, serve},
 };
 
 const TOKEN: &str = "vercel_blob_rw_Store1_secret";
@@ -312,29 +312,6 @@ async fn add_file(cms: &Cms, slug: &str, filename: &str, prefix: &str) {
     created.unwrap();
 }
 
-async fn ask(
-    cms: &Cms,
-    token: &str,
-    slug: &str,
-    filename: &str,
-    prefix: &str,
-) -> (StatusCode, Value) {
-    let body = json!({
-        "collectionSlug": slug, "docPrefix": prefix, "filename": filename, "filesize": 3,
-        "mimeType": "image/png",
-    });
-    let request = Request::builder()
-        .method(Method::POST)
-        .uri("/api/upload-instructions")
-        .header("authorization", format!("JWT {token}"))
-        .header("content-type", "application/json")
-        .body(Body::from(Bytes::from(body.to_string())))
-        .unwrap();
-    let (head, body) = handle(cms, request).await.into_parts();
-    let body = body.collect(usize::MAX).await.unwrap();
-    (head.status, serde_json::from_slice(&body).unwrap())
-}
-
 #[tokio::test]
 async fn only_the_owner_of_a_file_can_have_it_overwritten() {
     let storage = |token: &str| {
@@ -360,30 +337,25 @@ async fn only_the_owner_of_a_file_can_have_it_overwritten() {
         .collection(collection("nested"))
         .collection(collection("elsewhere"))
         .collection(collection("off"))
-        .collection(Collection::new("users").auth(true))
         .storage([same, nested, elsewhere, off]);
-    let cms = start_with(config, Start::Command).await.unwrap();
-    let login = document! { "email": "dev@example.com", "password": "test" };
-    let user = Create::new("users", login.clone()).override_access(true);
-    cms.create(user).await.unwrap();
-    let token = cms.login(Login::new("users", login)).await.unwrap().token;
-    let token = token.unwrap();
+    let site = Site::start(config).await;
+    let cms = &site.cms;
 
-    add_file(&cms, "media", "a.png", "media").await;
-    add_file(&cms, "media", "locked.png", "media").await;
-    add_file(&cms, "media", "nested.png", "media/deep").await;
-    add_file(&cms, "nested", "nested.png", "deep").await;
-    add_file(&cms, "elsewhere", "b.png", "media").await;
-    add_file(&cms, "off", "b.png", "media").await;
+    add_file(cms, "media", "a.png", "media").await;
+    add_file(cms, "media", "locked.png", "media").await;
+    add_file(cms, "media", "nested.png", "media/deep").await;
+    add_file(cms, "nested", "nested.png", "deep").await;
+    add_file(cms, "elsewhere", "b.png", "media").await;
+    add_file(cms, "off", "b.png", "media").await;
 
-    let (status, body) = ask(&cms, &token, "media", "a.png", "").await;
+    let (status, body) = site.ask("media", "a.png", "").await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["data"]["pathname"], "media/a.png");
     assert_eq!(body["name"], "uploadToVercelBlob");
     let reference = &body["file"]["uploadReference"];
     assert!(reference.get("_objectKey").is_none() && reference["signedReceipt"].is_string());
 
-    let (status, body) = ask(&cms, &token, "media", "b.png", "").await;
+    let (status, body) = site.ask("media", "b.png", "").await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let key = &body["file"]["uploadReference"]["_objectKey"];
     let path = format!("media/{}/b.png", key.as_str().unwrap());
@@ -395,7 +367,7 @@ async fn only_the_owner_of_a_file_can_have_it_overwritten() {
         ("media", "nested.png", "deep"),
         ("nested", "nested.png", "deep"),
     ] {
-        let (status, _) = ask(&cms, &token, slug, filename, prefix).await;
+        let (status, _) = site.ask(slug, filename, prefix).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{slug} {filename}");
     }
 }

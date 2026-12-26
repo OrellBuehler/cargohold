@@ -5,7 +5,11 @@ use std::{
 };
 
 use bytes::Bytes;
-use http::{HeaderMap, Method, Response, StatusCode, request::Parts};
+use cargohold::{
+    Body, Cms, Collection, Config, Create, LocalApi, Login, Start, Value, document, handle, json,
+    start_with,
+};
+use http::{HeaderMap, Method, Request, Response, StatusCode, request::Parts};
 use http_body_util::{BodyExt, Full};
 use hyper::{body::Incoming, server::conn::http1, service::service_fn};
 use hyper_util::rt::TokioIo;
@@ -64,7 +68,7 @@ pub async fn serve(answer: impl Fn(Asked) -> Reply + Send + Sync + 'static) -> (
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             let (answer, seen) = (answer.clone(), seen.clone());
-            let service = service_fn(move |request: http::Request<Incoming>| {
+            let service = service_fn(move |request: Request<Incoming>| {
                 let (answer, seen) = (answer.clone(), seen.clone());
                 async move {
                     let (parts, body) = request.into_parts();
@@ -81,4 +85,41 @@ pub async fn serve(answer: impl Fn(Asked) -> Reply + Send + Sync + 'static) -> (
         }
     });
     (address, requests)
+}
+
+pub struct Site {
+    pub cms: Cms,
+    token: String,
+}
+
+impl Site {
+    pub async fn start(config: Config) -> Self {
+        let config = config.collection(Collection::new("users").auth(true));
+        let cms = start_with(config, Start::Command).await.unwrap();
+        let login = document! { "email": "dev@example.com", "password": "test" };
+        let user = Create::new("users", login.clone()).override_access(true);
+        cms.create(user).await.unwrap();
+        let token = cms.login(Login::new("users", login)).await.unwrap().token;
+        Self {
+            cms,
+            token: token.unwrap(),
+        }
+    }
+
+    pub async fn ask(&self, slug: &str, filename: &str, prefix: &str) -> (StatusCode, Value) {
+        let body = json!({
+            "collectionSlug": slug, "docPrefix": prefix, "filename": filename, "filesize": 3,
+            "mimeType": "image/png",
+        });
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/upload-instructions")
+            .header("authorization", format!("JWT {}", self.token))
+            .header("content-type", "application/json")
+            .body(Body::from(Bytes::from(body.to_string())))
+            .unwrap();
+        let (head, body) = handle(&self.cms, request).await.into_parts();
+        let body = body.collect(usize::MAX).await.unwrap();
+        (head.status, serde_json::from_slice(&body).unwrap())
+    }
 }

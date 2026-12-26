@@ -4,7 +4,7 @@ use cargohold_contracts::{Config, Result, StorageAdapter};
 use cargohold_files::CloudStorage;
 use indexmap::IndexMap;
 
-use super::{Acl, S3Collection, S3Config, adapter::S3Adapter, bucket::Bucket};
+use super::{Acl, S3Collection, S3Config, adapter::S3Adapter};
 use crate::{ClientUploads, s3::SignedDownloads};
 
 #[derive(Clone)]
@@ -57,7 +57,11 @@ impl StorageAdapter for S3Storage {
     }
 
     fn init(&self, config: Config) -> Result<Config> {
-        let bucket = Arc::new(Bucket::new(self.bucket.clone(), self.config.clone()));
+        let adapter = S3Adapter {
+            acl: self.acl,
+            client_uploads: self.client_uploads.clone(),
+            ..S3Adapter::new(&self.bucket, &self.config)
+        };
         let mut storage = CloudStorage::new()
             .enabled(self.is_enabled)
             .use_composite_prefixes(self.uses_composite_prefixes);
@@ -66,10 +70,8 @@ impl StorageAdapter for S3Storage {
             if self.is_enabled {
                 let own_downloads = collection.signed_downloads.as_ref();
                 options.adapter = Some(Arc::new(S3Adapter {
-                    acl: self.acl,
-                    bucket: bucket.clone(),
-                    client_uploads: self.client_uploads.clone(),
                     downloads: own_downloads.unwrap_or(&self.signed_downloads).clone(),
+                    ..adapter.clone()
                 }));
             }
             storage = storage.collection(slug, options);

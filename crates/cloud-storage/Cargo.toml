@@ -1,6 +1,6 @@
 [package]
 name = "cargohold-cloud-storage"
-description = "Storage providers for uploads: S3, Google Cloud Storage, Azure Blob Storage and Vercel Blob"
+description = "Storage providers for uploads: S3, R2, Google Cloud Storage, Azure Blob Storage and Vercel Blob"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

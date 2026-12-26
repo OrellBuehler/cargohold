@@ -11,6 +11,7 @@ mod upload;
 use cargohold_contracts::{Function, IntoFunction, Req};
 use cargohold_files::CloudCollection;
 
+pub(crate) use adapter::S3Adapter;
 pub use credentials::CredentialSource;
 pub use sign::Credentials;
 pub use storage::S3Storage;

@@ -1,7 +1,7 @@
 use std::env;
 
 use cargohold::storage::{
-    AzureStorage, GcsStorage, S3Storage, VercelBlobStorage,
+    AzureStorage, GcsStorage, R2Storage, S3Storage, VercelBlobStorage,
     gcs::GcsConfig,
     s3::{Credentials, S3Config},
 };
@@ -15,11 +15,15 @@ fn variable(name: &str, default: &str) -> String {
     env::var(name).unwrap_or_else(|_| default.into())
 }
 
-pub fn s3_config() -> S3Config {
+fn s3_credentials() -> Credentials {
     let id = variable("S3_ACCESS_KEY_ID", "payloadAccessKey");
     let secret = variable("S3_SECRET_ACCESS_KEY", "alwiejglaiwhewlihgawe");
+    Credentials::new(id, secret)
+}
+
+pub fn s3_config() -> S3Config {
     S3Config::new()
-        .credentials(Credentials::new(id, secret))
+        .credentials(s3_credentials())
         .endpoint(variable("S3_ENDPOINT", "http://localhost:4566"))
         .force_path_style(variable("S3_FORCE_PATH_STYLE", "true") == "true")
         .region(variable("S3_REGION", "us-east-1"))
@@ -27,6 +31,11 @@ pub fn s3_config() -> S3Config {
 
 pub fn s3_storage() -> S3Storage {
     S3Storage::new(variable("S3_BUCKET", "payload-bucket")).config(s3_config())
+}
+
+pub fn r2_storage() -> R2Storage {
+    R2Storage::new("payload-bucket", "account", s3_credentials())
+        .endpoint(variable("S3_ENDPOINT", "http://localhost:4566"))
 }
 
 pub fn gcs_storage() -> GcsStorage {

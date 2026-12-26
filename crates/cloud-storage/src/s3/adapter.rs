@@ -9,7 +9,7 @@ use cargohold_files::{CloudAdapter, CloudFile, CloudFolder, CloudUpload, serve_o
 use http::{HeaderValue, Method, StatusCode, header::LOCATION};
 
 use super::{
-    Acl, Download, SignedDownloads,
+    Acl, Download, S3Config, SignedDownloads,
     bucket::{Bucket, Call},
     copy::copy,
     upload::{acl, upload},
@@ -24,9 +24,22 @@ pub struct S3Adapter {
     pub bucket: Arc<Bucket>,
     pub client_uploads: ClientUploads,
     pub downloads: SignedDownloads,
+    pub has_public_address: bool,
+    pub name: &'static str,
 }
 
 impl S3Adapter {
+    pub fn new(bucket: &str, config: &S3Config) -> Self {
+        Self {
+            acl: None,
+            bucket: Arc::new(Bucket::new(bucket.into(), config.clone())),
+            client_uploads: ClientUploads::default(),
+            downloads: false.into(),
+            has_public_address: true,
+            name: "s3",
+        }
+    }
+
     async fn uses_signed_url(&self, args: &UploadHandlerArgs) -> Result<bool> {
         if !self.downloads.is_enabled || args.upload_reference.is_some() || args.transform {
             return Ok(false);
@@ -74,7 +87,7 @@ impl S3Adapter {
 #[async_trait]
 impl CloudAdapter for S3Adapter {
     fn name(&self) -> &str {
-        "s3"
+        self.name
     }
 
     async fn upload(&self, file: CloudUpload) -> Result<Document> {
@@ -112,7 +125,8 @@ impl CloudAdapter for S3Adapter {
     }
 
     fn url(&self, file: &CloudFile) -> Option<String> {
-        let endpoint = self.bucket.endpoint().ok()?;
+        let endpoint = self.bucket.endpoint().ok();
+        let endpoint = endpoint.filter(|_| self.has_public_address)?;
         let bucket = encode_path(self.bucket.name());
         Some(format!("{endpoint}/{bucket}/{}", file.path()))
     }
