@@ -54,7 +54,7 @@
   },
   "src/endpoints/small.rs": {
     "contact": "e0ac2ae5",
-    "contact_handler": "abc412b9",
+    "contact_handler": "25d80de9",
     "echo": "d3531f2e",
     "echo_handler": "7897333c",
     "home": "cc803400",

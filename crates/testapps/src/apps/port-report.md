@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5607 |
 | Endpoints | 35 |
 | Functions | 1179 of 1376 |
-| Others that are written by hand | 131 |
+| Others that are written by hand | 139 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1123 of 1243 |
 
 ## Left to do
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 71 times: needs to be written by hand
+- 63 times: needs to be written by hand
 
 ### a11y/config
 
@@ -253,6 +253,10 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
 - `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
 - `upload.transformers` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300`
+
+### plugin_cloud_storage/r2
+
+- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:11`
 
 ### plugin_ecommerce/config
 
@@ -520,31 +524,10 @@ Written by `cargohold-port`, do not edit.
 - `users_plural` needs to be written by hand because it comes from a package, `plural of a package`
 - `users_singular` needs to be written by hand because it comes from a package, `singular of a package`
 
-### upload_dynamic/collections/dynamic_media
-
-- `dynamic_media_handlers` needs to be written by hand because it takes `UploadHandlerArgs`, `upload-dynamic/collections/DynamicMedia.ts:19`
-- `dynamic_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-dynamic/collections/DynamicMedia.ts:13`
-
 ### upload_dynamic/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `upload-dynamic/config.ts:40`
 - `upload.transformers` has no counterpart yet, `upload-dynamic/config.ts:57`
-
-### upload_transformers/collections/contract_media
-
-- `contract_media_before_change` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
-- `contract_media_before_validate` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
-
-### upload_transformers/collections/no_local_storage_hook_variant_media
-
-- `store_variant_files` needs to be written by hand because it reads `payloadUploadSizes`, `upload-transformers/collections/NoLocalStorageHookVariantMedia/index.ts:9`
-
-### upload_transformers/collections/transformer_media
-
-- `transformer_media_after_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:37`
-- `transformer_media_before_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:42`
-- `transformer_media_before_delete` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:48`
-- `transformer_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-transformers/collections/TransformerMedia/index.ts:17`
 
 ### upload_transformers/config
 
