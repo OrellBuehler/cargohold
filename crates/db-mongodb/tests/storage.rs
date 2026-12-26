@@ -236,6 +236,7 @@ async fn other_servers_give_the_same_answers() {
             let mut find = Find::new("categories").sort(Sort::from("title"));
             let counted = Join {
                 count: true,
+                sort: Some(Sort::from("-rank")),
                 ..Join::default()
             };
             find.joins = Some(Joins::Paths([("posts".into(), Some(counted))].into()));
