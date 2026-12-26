@@ -213,6 +213,7 @@ const measureUpload = async (side: Side) => {
   const result = {
     login: await repeat(server, 20, () => post(server, app.login.path, app.login.body)),
     uploadWithSizes: await repeat(server, 8, upload),
+    memoryAfterUploadsMB: round(await memory(await server.pids())),
   }
   await server.stop()
   return result

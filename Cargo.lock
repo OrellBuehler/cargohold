@@ -392,7 +392,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -432,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-app"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold-auth",
  "cargohold-contracts",
@@ -452,7 +452,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-auth"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm 0.11.1",
@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-cli"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold-app",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-cloud-storage"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-compare"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-graphql",
@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-contracts"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -553,7 +553,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-db-mongodb"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -576,7 +576,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-db-postgres"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -596,7 +596,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-db-sqlite"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -613,7 +613,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-fields"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-files"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -668,7 +668,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-graphql"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold",
  "cargohold-app",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-hooks"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -702,7 +702,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-http"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -728,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-images"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "cargohold-contracts",
@@ -753,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-js"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -786,7 +786,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-local-api"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -797,7 +797,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-migrate"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold",
  "cargohold-contracts",
@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-ops-read"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-ops-write"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-panel"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-plugins"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -886,7 +886,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-port"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold-js",
  "indexmap",
@@ -897,7 +897,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-query"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold",
  "cargohold-contracts",
@@ -909,7 +909,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-replay"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold-app",
  "cargohold-contracts",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-richtext"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -941,7 +941,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-services"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -974,7 +974,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-sql"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold-contracts",
@@ -989,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-storage-check"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold-contracts",
  "cargohold-db-mongodb",
@@ -1005,7 +1005,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-testapps"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -1026,7 +1026,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-translations"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "cargohold-contracts",
  "serde_json",
@@ -1034,7 +1034,7 @@ dependencies = [
 
 [[package]]
 name = "cargohold-versions"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "cargohold",
@@ -4928,7 +4928,7 @@ dependencies = [
 
 [[package]]
 name = "website"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "cargohold",

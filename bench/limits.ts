@@ -25,8 +25,8 @@ for (let run = 0; run < 10; run += 1) {
   await server.stop()
 }
 
-const { server } = await start()
-const pids = await server.pids()
+let { server } = await start()
+let pids = await server.pids()
 const memoryAfterStartMB = await memory(pids)
 
 const send = async (address: string, init: RequestInit = {}, token?: string) => {
@@ -38,7 +38,11 @@ const send = async (address: string, init: RequestInit = {}, token?: string) => 
 const body = JSON.stringify(app.user)
 const { token } = await send('/api/users/first-register', { body, method: 'POST' })
 await send(app.seed.ported, { method: 'POST' }, token)
+const memoryAfterUploadsMB = await memory(pids)
+await server.stop()
 
+server = (await start()).server
+pids = await server.pids()
 const cpuOf = async (name: string) => {
   const request = app.requests.find((one) => one.name === name)!
   const init = {
@@ -64,6 +68,7 @@ await $`cargo build --locked -p ${app.crate}`.cwd(repository)
 const found: Record<keyof typeof limits, number> = {
   startMs: median(starts),
   memoryAfterStartMB,
+  memoryAfterUploadsMB,
   memoryAfterRequestsMB,
   listCpuMs,
   changeCpuMs,

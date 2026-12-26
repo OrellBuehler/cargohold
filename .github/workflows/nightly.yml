@@ -63,7 +63,7 @@ jobs:
           POSTGRES_DB: website
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U cargohold"
+          --health-cmd "pg_isready -U cargohold -d website"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30

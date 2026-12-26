@@ -12,7 +12,7 @@ A tag such as `v0.1.0` starts [`release.yml`](../.github/workflows/release.yml).
 
 ## Make a release
 
-1. Set `version` in `[workspace.package]` of `Cargo.toml`, run `cargo check`, and merge that.
+1. Set `version` in `[workspace.package]` of `Cargo.toml` and run `cargo check`. Write `docs/release-notes/v0.1.0.md`. Merge both.
 2. `git tag v0.1.0 && git push origin v0.1.0`
 3. Look at the draft on the releases page and publish it.
 

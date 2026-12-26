@@ -3,6 +3,12 @@ set -euo pipefail
 
 failed=0
 
+run() {
+  if jq --exit-status --arg name "$1" '.scripts[$name]' package.json > /dev/null; then
+    bun run "$1"
+  fi
+}
+
 for manifest in $(git ls-files 'package.json' '*/package.json'); do
   folder=$(dirname "$manifest")
   while [[ ! -f $folder/bun.lock && $folder != . ]]; do
@@ -32,9 +38,9 @@ for lock in $(git ls-files 'bun.lock' '*/bun.lock'); do
     ' &&
     bun install --frozen-lockfile --ignore-scripts &&
     bun audit &&
-    bun run --if-present check &&
-    bun run --if-present test &&
-    if [[ $folder != examples/*/web ]]; then bun run --if-present build; fi
+    run check &&
+    run test &&
+    if [[ $folder != examples/*/web ]]; then run build; fi
   ); then
     failed=1
   fi
