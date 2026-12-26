@@ -318,7 +318,18 @@ impl<'a> Translator<'_, 'a> {
             });
         }
         if format == "{}" {
-            return Ok(Term::new(arguments.concat(), Kind::Text));
+            let needs_text = |part: &Term| {
+                matches!(
+                    part.kind,
+                    Kind::Error | Kind::Integer | Kind::Link | Kind::Params
+                )
+            };
+            let end = if parts.iter().any(needs_text) {
+                ".to_string()"
+            } else {
+                ""
+            };
+            return Ok(Term::new(arguments.concat() + end, Kind::Text));
         }
         Ok(match arguments.is_empty() {
             true => Term::constant(format.replace("{{", "{").replace("}}", "}").into()),

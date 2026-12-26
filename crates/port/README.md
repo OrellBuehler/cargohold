@@ -30,7 +30,7 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A list or an object at the top of a file becomes a function that gives it, such as `labels()`.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`. A constant that comes from `process.env` is read from the environment where it is used, so its value does not end up in the code.
 
 Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
 
@@ -66,6 +66,11 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `fetch(url, { method: 'POST', headers, body })` | `fetch(Fetch::new(url)…)`, an HTTPS client without C |
 | `initTransaction(req)`, `commitTransaction`, `killTransaction` | the same names in `cargohold::js` |
 | `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")` |
+| `const link = new URL(path, site)`, `link.searchParams.set('token', token)` | `let mut link = Url::based(path, site)?`, `link.set_param("token", token)` |
+| `throw new QuotaError(5)` with `class QuotaError extends APIError` | `return Err(Error::api("…", StatusCode::TOO_MANY_REQUESTS).with_name("QuotaError"))` |
+| `error instanceof QuotaError` | `error.is("QuotaError")` |
+| `errors.push({ path, message })`, `throw new ValidationError({ errors })` | `errors.append(…)`, `Err(Error::validation(…, field_errors(&errors)))` |
+| `await Promise.allSettled(hooks.map(send))` | a list of `settled(run_async(async { … }).await)` |
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
@@ -79,11 +84,15 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
 | `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
 
-[`example`](example/src) is a small shop with such functions, and [its port](../testapps/src/apps/port_example/src) is part of the test apps.
+[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking/src).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+
+## Plugins
+
+A plugin changes the config. The tool runs the app's own plugins while it reads the config, so their fields, hooks and endpoints are part of the Rust config like everything else, and the plugin itself is gone. The report names each plugin that ran. Payload's official plugins do not run, because Cargohold has its own version of them. A plugin of the app that builds on what an official one added has to be checked by hand.
 
 ## Rich text
 
@@ -183,9 +192,9 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt`, the example, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the three small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
-[`samples`](samples/src) holds 151 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 161 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

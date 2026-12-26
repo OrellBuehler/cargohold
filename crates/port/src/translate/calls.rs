@@ -106,6 +106,11 @@ impl<'a> Translator<'_, 'a> {
                         self.reference(&term)?
                     ))))
                 }
+                ("URL", "canParse", Some(first)) => {
+                    let address = self.value(first)?;
+                    let address = self.by_reference(&address)?;
+                    Ok(Some(Condition::new(format!("Url::is_known({address})"))))
+                }
                 _ => Ok(None),
             };
         }
@@ -128,18 +133,11 @@ impl<'a> Translator<'_, 'a> {
         }
         let (Some(first), true) = (
             first,
-            matches!(
-                method,
-                "canParse" | "endsWith" | "has" | "includes" | "startsWith"
-            ) && call.arguments.len() == 1,
+            matches!(method, "endsWith" | "has" | "includes" | "startsWith")
+                && call.arguments.len() == 1,
         ) else {
             return Ok(None);
         };
-        if method == "canParse" && self.snippet(&callee.object) == "`URL`" {
-            let address = self.value(first)?;
-            let address = self.by_reference(&address)?;
-            return Ok(Some(Condition::new(format!("Url::is_known({address})"))));
-        }
         let object = self.value(&callee.object)?;
         let item = self.value(first)?;
         let method = match (method, object.kind) {

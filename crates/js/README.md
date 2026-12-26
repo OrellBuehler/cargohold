@@ -27,7 +27,9 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `await new Promise((resolve) => setTimeout(resolve, 50))` | `sleep(50).await` |
 | `await req.json()` | `read_json(&req).await?` |
 | `try { … } catch (error) { … }` around calls that wait | `if let Err(error) = run_async(async { …; Ok(()) }).await { … }` |
-| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])` |
+| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])`, or `field_errors(errors)` for a computed list |
+| `new APIError(message, status)` with a computed status | `Error::api(message, status_code(status)?)` |
+| `await Promise.allSettled([…])` | a list of `settled(run_async(async { … }).await)` |
 | `encodeURIComponent(slug)`, `new URLSearchParams({ slug })` | `encode_uri_component(slug)`, `search_params(…)` |
 | `title.replace(/[^\w-]+/g, '-')`, `title.replaceAll(' ', '-')` | `title.replaced(pattern!(r"[^\w-]+", "g"), "-")`, `title.replaced_all(" ", "-")` |
 | `title.replace(/\b\w/g, (letter) => letter.toUpperCase())` | `title.replaced_with(pattern!(r"\b\w", "g"), \|found\| found.group(0).upper_case().to_text())` |
@@ -35,6 +37,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `title.slice(0, 10)`, `title.charAt(0)`, `code.padStart(3, '0')` | `title.slice(0, 10)`, `title.char_at(0)`, `code.pad_start(3, "0")` |
 | `title.normalize('NFD')`, `title.indexOf('a')` | `title.normalized("NFD")`, `title.index_of("a")` |
 | `parseInt(text, 10)`, `parseFloat(text)`, `price.toFixed(2)` | `parse_int(text, 10)`, `parse_float(text)`, `to_fixed(price, 2)` |
+| `Math.random().toString(36)`, `size.toString(16)` | `in_radix(random(), 36)`, `in_radix(size, 16)` |
 | `Math.max(a, b)`, `Math.random()`, `crypto.randomUUID()` | `largest([a, b])`, `random()`, `random_uuid()` |
 | `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
 | `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
@@ -53,6 +56,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
 | `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
 | `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")`, also `null` when it is missing |
+| `new URL('/a', site)`, `url.hostname`, `url.searchParams.set('a', 'b')`, `URL.canParse(text)` | `Url::based("/a", site)?`, `url.hostname()`, `url.set_param("a", "b")`, `Url::is_known(text)` |
 | `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")` |

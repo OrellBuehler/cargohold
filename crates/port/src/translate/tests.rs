@@ -807,9 +807,9 @@ fn other_servers_are_called_and_emails_sent() {
          if !answer.is_ok() {\n\
          return Err(Error::internal(answer.text()).with_name(\"Error\"));\n}\n\
          let source = answer.json()?;\n\
-         args.req.cms.send_email(EmailMessage::default()\
-         .to(addresses(args.doc.prop(\"email\"))).subject(\"Done\")\
-         .text(source.prop(\"url\").to_text())).await?;\n\
+         args.req.cms.send_email(EmailMessage { text: source.prop(\"url\").string(), \
+         ..EmailMessage::default().to(addresses(args.doc.prop(\"email\")))\
+         .subject(\"Done\") }).await?;\n\
          Ok(None)"
     );
 }
