@@ -87,7 +87,7 @@ pub(crate) fn expiration(token: &str) -> Option<i64> {
     decode(token.split('.').nth(1)?)?.get("exp")?.as_i64()
 }
 
-pub(crate) fn claims(
+pub fn claims(
     collection: &SanitizedCollection,
     user: &Document,
     email: Option<&str>,
