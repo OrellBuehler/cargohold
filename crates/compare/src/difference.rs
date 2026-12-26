@@ -48,6 +48,26 @@ fn is_session_key(key: &str) -> bool {
     SESSION_KEYS.contains(&name)
 }
 
+fn related_id(value: &Value) -> Option<String> {
+    let own = value.as_object()?;
+    match own.get("relationTo") {
+        Some(collection) => Some(format!("{collection} {}", own.get("value")?.get("id")?)),
+        None => Some(own.get("id")?.to_string()),
+    }
+}
+
+fn in_order_of(original: &[Value], ported: &[Value]) -> Option<Vec<Value>> {
+    let mut rest: Vec<_> = ported.iter().collect();
+    let sorted = original.iter().map(|one| {
+        let id = related_id(one)?;
+        let index = rest
+            .iter()
+            .position(|other| related_id(other).as_ref() == Some(&id))?;
+        Some(rest.remove(index).clone())
+    });
+    sorted.collect()
+}
+
 struct Comparison {
     phase: Phase,
     found: Vec<Difference>,
@@ -106,6 +126,10 @@ impl Comparison {
         match (original, ported) {
             (Value::Object(one), Value::Object(other)) => self.objects(place, one, other),
             (Value::Array(one), Value::Array(other)) if one.len() == other.len() => {
+                let is_loaded_by_graphql = place.starts_with("data.") && !place.ends_with(".docs");
+                let sorted = is_loaded_by_graphql.then(|| in_order_of(one, other));
+                let sorted = sorted.flatten();
+                let other = sorted.as_ref().unwrap_or(other);
                 for (index, (one, other)) in one.iter().zip(other).enumerate() {
                     self.values(&format!("{place}[{index}]"), one, other);
                 }
@@ -270,6 +294,25 @@ mod tests {
         assert_eq!(found[0].original, "1, 2");
         assert_eq!(found[0].ported, "1, 3");
         assert_eq!(found.len(), 1);
+    }
+
+    #[test]
+    fn related_documents_of_graphql_may_come_in_another_order() {
+        let page = |ids: [i64; 2]| {
+            let tags = ids.map(|id| json!({ "id": id, "value": id }));
+            json!({ "data": { "Posts": { "docs": [{ "tags": tags }] } } })
+        };
+        assert!(places(Phase::Read, page([1, 2]), page([2, 1])).is_empty());
+        let found = places(Phase::Read, page([1, 2]), page([1, 3]));
+        assert_eq!(
+            found,
+            [
+                "data.Posts.docs[0].tags[1].id",
+                "data.Posts.docs[0].tags[1].value"
+            ]
+        );
+        let docs = |ids: [i64; 2]| json!({ "data": { "Posts": { "docs": ids.map(|id| json!({ "id": id })) } } });
+        assert_eq!(places(Phase::Read, docs([1, 2]), docs([2, 1])).len(), 1);
     }
 
     #[test]
