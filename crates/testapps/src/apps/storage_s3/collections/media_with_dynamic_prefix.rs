@@ -1,5 +1,7 @@
 use cargohold::{
-    BeforeOperationArgs, Collection, DocumentExt, OperationArgs, Result, Upload, text,
+    BeforeOperationArgs, Collection, OperationArgs, Result, Upload,
+    js::{Js, Prop},
+    text,
 };
 
 pub fn media_with_dynamic_prefix() -> Collection {
@@ -21,8 +23,7 @@ fn media_with_dynamic_prefix_before_operation(
     let OperationArgs::Create(mut create) = args.args else {
         return Ok(None);
     };
-    let tenant = create.data.text("tenant").unwrap_or("undefined");
-    let prefix = format!("tenant-{tenant}");
+    let prefix = format!("tenant-{}", create.data.prop("tenant").to_text());
     create.data.insert("prefix".into(), prefix.into());
     Ok(Some(OperationArgs::Create(create)))
 }
