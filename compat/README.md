@@ -28,6 +28,7 @@ Every integration test in Payload starts through one helper, `test/__helpers/int
 - The rest of that object, such as `payload.config`, `payload.logger` and the Drizzle tables in `payload.db`, comes from a Payload that runs no operations. With it a test can look at the rows that Cargohold wrote. Parts that would do Cargohold's work, such as `payload.authStrategies` and migrations, throw an error.
 - REST and GraphQL requests go to the server as they are.
 - The command line tests run `cargohold-testapp <app> --cli -- <arguments>`.
+- The tests of `lexical-mdx` call two functions of their app instead of an operation. They run `cargohold-testapp lexical-mdx --markdown`.
 - Some tests change a plain value of the config, such as `jobs.deleteJobOnComplete`. Those listed in `overlay/server.ts` are sent to `POST /__test/config`.
 - The reset between tests calls `POST /__test/reset`, then runs the suite's seed through the stand-in.
 

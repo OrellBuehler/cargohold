@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, path::PathBuf, sync::Arc};
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Id, Outcome, Req, Result, SanitizedCollection, Select, Value,
-    Where,
+    Document, DocumentExt, Error, FileRole, Id, Outcome, Req, Result, SanitizedCollection, Select,
+    Value, Where,
     db::{DbContext, Find},
     field, json,
 };
@@ -11,7 +11,7 @@ use tracing::error;
 use crate::{
     content::blocking,
     local::{directory, remove},
-    stored::{Role, StoredFile, stored_files, with_original},
+    stored::{StoredFile, stored_files, with_original},
 };
 
 const PAGE: usize = 100;
@@ -146,8 +146,8 @@ async fn unreferenced(
     files: Vec<StoredFile>,
 ) -> Result<Vec<String>> {
     let variants = variant_names(collection);
-    let is_known = |role: &Role| match role {
-        Role::Variant(name) => variants.contains(&name.as_str()),
+    let is_known = |role: &FileRole| match role {
+        FileRole::Variant(name) => variants.contains(&name.as_str()),
         _ => true,
     };
     let mut left: BTreeSet<String> = files

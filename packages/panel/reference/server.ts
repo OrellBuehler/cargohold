@@ -6,6 +6,7 @@ import { app, config, dist, importMap, port } from './start.ts'
 
 import { type App, callServerFunction, getLayout, getPage } from './page.ts'
 import { notes } from './serialize.ts'
+import { answerSite } from './site.ts'
 
 const { getPayload } = await import('payload')
 const { handleAPIRoute } = await import(
@@ -122,7 +123,7 @@ const answer = async (original: Request): Promise<Response> => {
   if (pathname === (admin || '/') || pathname.startsWith(`${admin}/`)) {
     return answerDocument(request, url)
   }
-  return new Response('Not found', { status: 404 })
+  return answerSite(pathname) ?? new Response('Not found', { status: 404 })
 }
 
 http

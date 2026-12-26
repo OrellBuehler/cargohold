@@ -5,7 +5,7 @@ use futures_core::Stream;
 use http::{HeaderValue, StatusCode, header::CONTENT_TYPE};
 use serde::Serialize;
 
-use crate::{Error, Result, Value, to_json};
+use crate::{Error, ProviderOriginal, Result, Value, to_json};
 
 pub type ByteStream = Pin<Box<dyn Stream<Item = Result<Bytes>> + Send>>;
 
@@ -92,4 +92,5 @@ pub struct File {
     pub size: u64,
     pub temp_file_path: Option<PathBuf>,
     pub upload_reference: Option<Value>,
+    pub provider_original: Option<ProviderOriginal>,
 }

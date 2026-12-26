@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "@payloadcms/live-preview": ["../../packages/live-preview/src/index.ts"],
+      "@payloadcms/live-preview-react": ["../../packages/live-preview-react/src/index.ts"]
+    }
+  }
+}

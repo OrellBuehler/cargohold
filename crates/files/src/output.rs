@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use bytes::Bytes;
 use cargohold_contracts::{
-    Document, DocumentExt, File, Id, ImageNameArgs, ImageSize, Req, Result, SanitizedCollection,
-    Upload, Value, db, document, field,
+    Document, DocumentExt, File, FileContent, FileToSave, Id, ImageNameArgs, ImageSize, Req,
+    Result, SanitizedCollection, Upload, Value, db, document, field,
 };
 
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
     content::{Content, blocking, is_complete, temp_path},
     detect::{FileType, detect},
     edits::{Point, set_focal_point},
-    local::{Source, directory, path_in},
+    local::{directory, path_in},
     names::{can_resize, extension, extension_of_type, is_image, next_name, parts, safe_name},
     plan::Planner,
     probe::{Dimensions, dimensions},
@@ -21,21 +21,6 @@ use crate::{
     svg::inspect,
     variants::{hook_owners, owners},
 };
-
-#[derive(Clone, Debug)]
-pub struct FileToSave {
-    pub(crate) name: String,
-    pub(crate) source: Source,
-}
-
-impl FileToSave {
-    pub fn new(name: impl Into<String>, data: impl Into<Bytes>) -> Self {
-        Self {
-            name: name.into(),
-            source: Source::Bytes(data.into()),
-        }
-    }
-}
 
 pub struct Output<'a> {
     pub current: &'a Document,
@@ -382,8 +367,9 @@ impl Output<'_> {
         } else if reused.is_none() {
             match temp_path(&self.file) {
                 Some(path) if is_local => files.push(FileToSave {
-                    name: filename.clone(),
-                    source: Source::Path(path.into()),
+                    filename: filename.clone(),
+                    role: None,
+                    content: FileContent::Path(path.into()),
                 }),
                 Some(_) => {}
                 None if is_complete(&self.file) => {

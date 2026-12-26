@@ -18,6 +18,7 @@ use crate::{
 };
 
 const MAX_NAME: usize = 63;
+const GROUP: usize = 100;
 
 pub async fn push(
     db: &dyn Database,
@@ -96,12 +97,12 @@ impl Plan {
     }
 
     pub async fn apply(&self, db: &dyn Database, ctx: &DbContext) -> Result<()> {
-        let (one_by_one, together) = self.statements.split_at(self.one_by_one);
+        let (one_by_one, others) = self.statements.split_at(self.one_by_one);
         for statement in one_by_one {
             run(db, ctx, statement).await?;
         }
-        if !together.is_empty() {
-            run(db, ctx, &together.join("\n")).await?;
+        for group in others.chunks(GROUP) {
+            run(db, ctx, &group.join("\n")).await?;
         }
         Ok(())
     }
