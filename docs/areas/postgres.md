@@ -44,7 +44,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - `within` and `intersects` refuse a value that is no GeoJSON geometry with status 400. Payload answers with a database error.
 - A condition on a field that several block types have, such as `layout.title` or `layout.id`, asks all of them. Payload asks only the first type, and it also finds documents that have such a block in another field.
 - `in` and `not_in` work with a single `true` or `false`. Payload ignores them.
-- Conditions inside JSON take any value, also with commas, brackets or quotes, and `in` works there. Payload refuses such values. `near`, `within` and `intersects` inside JSON are refused by both.
+- Conditions inside JSON take any value, also with commas, brackets or quotes, and `in` works there. Payload refuses such values. `like` and `not_like` look for the text as it is, in Payload `.` and `+` have a meaning of their own there, as in a pattern. A zero byte is refused. `near`, `within` and `intersects` inside JSON are refused by both.
 - `exists=false` in a URL also works inside JSON. Payload takes the text `false` for true there.
 - Conditions on a has-many field inside an array look only into that array. Payload reads a `_` or `%` in a name as "any character", so `related_sections` also finds `relatedXsections`.
 - A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.

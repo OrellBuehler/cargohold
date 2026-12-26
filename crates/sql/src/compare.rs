@@ -702,6 +702,15 @@ fn json_path(segments: &[String]) -> Result<String> {
     Ok(path)
 }
 
+fn text_with_nul(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(text) => Some(text.as_str()).filter(|text| text.contains('\0')),
+        Value::Array(values) => values.iter().find_map(text_with_nul),
+        Value::Object(values) => values.values().find_map(text_with_nul),
+        _ => None,
+    }
+}
+
 fn json_condition(
     column: &Sql,
     segments: &[String],
@@ -719,6 +728,12 @@ fn json_condition(
             list(value),
         ));
     }
+    if let Some(text) = text_with_nul(value) {
+        return Err(Error::api(
+            format!("{text} is not allowed as a JSON query value"),
+            StatusCode::BAD_REQUEST,
+        ));
+    }
     let exists = |filter: &str, value: Option<&Value>| {
         let mut sql = Sql::from("jsonb_path_exists(");
         sql.append(column.clone());
@@ -731,10 +746,10 @@ fn json_condition(
         sql.push(")");
         sql
     };
-    let like = |flag: &str| {
+    let like = || {
         let text = value_text(value).unwrap_or_else(|| "null".into());
         let text = Value::from(text);
-        exists(&format!(" ? (@ like_regex {text} flag \"{flag}\")"), None)
+        exists(&format!(" ? (@ like_regex {text} flag \"iq\")"), None)
     };
     let not = |condition: Sql| {
         let mut sql = Sql::from("not ");
@@ -755,9 +770,8 @@ fn json_condition(
         Operator::NotEquals => Some(exists(" ? (@ != $value)", Some(value))),
         Operator::In | Operator::All => each(" ? (@ == $value)", " or ", "false"),
         Operator::NotIn => each(" ? (@ != $value)", " and ", "true"),
-        Operator::Like => Some(like("i")),
-        Operator::NotLike => Some(not(like("i"))),
-        Operator::Contains => Some(like("iq")),
+        Operator::Like | Operator::Contains => Some(like()),
+        Operator::NotLike => Some(not(like())),
         operator => {
             comparison(operator).map(|symbol| exists(&format!(" ? (@{symbol}$value)"), Some(value)))
         }
