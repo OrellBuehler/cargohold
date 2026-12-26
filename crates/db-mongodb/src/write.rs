@@ -3,7 +3,7 @@ use cargohold_fields::js::{is_truthy, to_json_text};
 use mongodb::bson::{Bson, Document, doc};
 
 use crate::{
-    schema::{IdKind, Kind, Level, Model, Node, Related, Source},
+    schema::{IdKind, Kind, Level, Model, Node, Related},
     values::{number_to_bson, object_id, to_bson, to_document},
 };
 
@@ -124,19 +124,28 @@ impl<'a> Writer<'a> {
         level: &Level,
         mut data: Data,
         path: &str,
-        base: Document,
+        mut stored: Document,
     ) -> Result<Document> {
         expand_dotted_keys(&mut data);
-        let mut stored = base;
         for (name, node) in &level.nodes {
-            if let Some(value) = &node.default
-                && !node.is_localized
-                && let Some(value) = self.plain(node, value.clone(), &joined(path, name))?
-            {
+            let path = joined(path, name);
+            let value = match data.swap_remove(name) {
+                Some(value) => self.node(node, value, &path)?,
+                None if node.is_localized => None,
+                None => self.missing(node, &path)?,
+            };
+            if let Some(value) = value {
                 stored.insert(name, value);
             }
         }
-        self.entries(level, data, path, stored)
+        Ok(stored)
+    }
+
+    fn missing(&mut self, node: &Node, path: &str) -> Result<Option<Bson>> {
+        match &node.default {
+            Some(value) => self.plain(node, value.clone(), path),
+            None => Ok(matches!(node.kind, Kind::Point).then(|| Document::new().into())),
+        }
     }
 
     fn entries(
@@ -177,7 +186,7 @@ impl<'a> Writer<'a> {
         if !node.is_localized {
             return self.plain(node, value, path);
         }
-        let values = match value {
+        let mut values = match value {
             Value::Null => return Ok(Some(Bson::Null)),
             Value::Object(values) => values,
             value => {
@@ -186,27 +195,19 @@ impl<'a> Writer<'a> {
             }
         };
         let known = self.operator_count();
-        let is_given = !values.is_empty();
+        let given = values.len();
         let mut stored = Document::new();
-        let locales = self.locales;
-        for locale in locales {
+        for locale in self.locales {
             let path = joined(path, locale);
-            if let Some(value) = &node.default
-                && let Some(value) = self.plain(node, value.clone(), &path)?
-            {
-                stored.insert(locale, value);
-            } else if matches!(node.kind, Kind::Point) {
-                stored.insert(locale, doc! {});
-            }
-        }
-        for (locale, value) in values {
-            if locales.contains(&locale)
-                && let Some(value) = self.plain(node, value, &joined(path, &locale))?
-            {
+            let value = match values.swap_remove(locale) {
+                Some(value) => self.plain(node, value, &path)?,
+                None => self.missing(node, &path)?,
+            };
+            if let Some(value) = value {
                 stored.insert(locale, value);
             }
         }
-        let is_moved = is_given && stored.is_empty() && self.operator_count() > known;
+        let is_moved = given > 0 && self.operator_count() >= known + given;
         Ok((!is_moved).then_some(Bson::Document(stored)))
     }
 
@@ -293,14 +294,14 @@ impl<'a> Writer<'a> {
                     return Ok(None);
                 };
                 let known = self.operator_count();
-                let is_given = !data.is_empty();
-                let stored = self.level(level, data, path, skeleton(level))?;
-                let is_moved = is_given && stored.is_empty() && self.operator_count() > known;
+                let given = data.len();
+                let stored = self.level(level, data, path, Document::new())?;
+                let is_moved = given > 0 && self.operator_count() >= known + given;
                 Ok((!is_moved).then_some(Bson::Document(stored)))
             }
             Kind::Rows(level) => match object(value) {
                 Some(row) => {
-                    let stored = self.level(level, row, path, skeleton(level))?;
+                    let stored = self.level(level, row, path, Document::new())?;
                     Ok(Some(Bson::Document(stored)))
                 }
                 None => Ok(None),
@@ -309,14 +310,13 @@ impl<'a> Writer<'a> {
                 let Some(row) = object(value) else {
                     return Ok(None);
                 };
-                let Some(Value::String(slug)) = row.get("blockType") else {
+                let Some(Value::String(slug)) = row.get("blockType").cloned() else {
                     return Ok(Some(Bson::Document(Document::new())));
                 };
-                let Some(level) = levels.get(slug) else {
+                let Some(level) = levels.get(&slug) else {
                     return Ok(Some(Bson::Document(doc! { "blockType": slug })));
                 };
-                let mut base = skeleton(level);
-                base.insert("blockType", slug);
+                let base = doc! { "blockType": slug };
                 let stored = self.level(level, row, path, base)?;
                 Ok(Some(Bson::Document(stored)))
             }
@@ -432,14 +432,6 @@ impl<'a> Writer<'a> {
     }
 }
 
-fn skeleton(level: &Level) -> Document {
-    let nodes = level.nodes.iter();
-    nodes
-        .filter(|(_, node)| matches!(node.kind, Kind::Point) && !node.is_localized)
-        .map(|(name, _)| (name.clone(), Bson::Document(Document::new())))
-        .collect()
-}
-
 pub(crate) fn add_dates(data: &mut Data, is_new: bool) {
     if is_new && !data.get("createdAt").is_some_and(truthy) {
         data.insert("createdAt".into(), now_iso().into());
@@ -463,12 +455,7 @@ pub(crate) fn new_document(
 ) -> Result<Document> {
     add_dates(&mut data, true);
     let mut writer = Writer::new(locales, true);
-    let mut base = doc! { "_id": id };
-    if model.source == Source::Global {
-        base.insert("globalType", &model.slug);
-    }
-    base.extend(skeleton(&model.level));
-    let mut stored = writer.level(&model.level, data, "", base)?;
+    let mut stored = writer.level(&model.level, data, "", doc! { "_id": id })?;
     writer.check(model)?;
     stored.insert("__v", 0);
     Ok(stored)

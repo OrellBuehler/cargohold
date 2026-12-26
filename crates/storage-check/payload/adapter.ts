@@ -144,7 +144,7 @@ class Storage {
       return answer.result
     }
     const error = errorFromWire(answer.error)
-    if (error instanceof ValidationError) {
+    if (error instanceof ValidationError && answer.error.data) {
       const { collection, errors, global, id } = answer.error.data
       throw new ValidationError(
         {
@@ -210,6 +210,10 @@ export const onStorage = (
         if (isFile) {
           await stop()
           adapter.client = undefined
+        }
+        if (outer.name === 'mongoose') {
+          adapter.ensureIndexes = false
+          adapter.connectOptions = { ...adapter.connectOptions, autoIndex: false }
         }
         await connect.apply(this, parameters)
         if (isFile) {

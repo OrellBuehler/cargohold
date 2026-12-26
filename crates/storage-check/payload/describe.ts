@@ -51,6 +51,7 @@ const describeVersions = (versions: any) =>
 
 export const describeConfig = (config: any) => ({
   timezones: config.admin?.timezones,
+  indexSortableFields: config.indexSortableFields,
   blocks: (config.blocks ?? []).map(describeBlock),
   collections: config.collections.map((collection: any) => ({
     slug: collection.slug,
@@ -64,6 +65,7 @@ export const describeConfig = (config: any) => ({
         path,
         pathHasLocalized,
       })),
+      requireExists: index.requireExists,
       unique: index.unique,
     })),
     timestamps: collection.timestamps,
@@ -83,9 +85,14 @@ export const describeConfig = (config: any) => ({
 
 export const describeAdapter = (adapter: any) => ({
   name: adapter.name,
+  allowAdditionalKeys: adapter.allowAdditionalKeys,
   allowIDOnCreate: adapter.allowIDOnCreate,
   autoIncrement: adapter.autoIncrement,
+  autoPluralization: adapter.autoPluralization,
   blocksAsJSON: adapter.blocksAsJSON,
+  collation: adapter.collation,
+  disableFallbackSort: adapter.disableFallbackSort,
+  disableIndexHints: adapter.disableIndexHints,
   extensions: Object.keys(adapter.extensions ?? {}),
   hasTransactions: Boolean(adapter.transactionOptions),
   idType: adapter.idType,
@@ -93,5 +100,8 @@ export const describeAdapter = (adapter: any) => ({
   operatorHandlers: (adapter.operatorHandlers ?? []).map(({ name }: any) => name),
   relationshipsSuffix: adapter.relationshipsSuffix,
   schemaName: adapter.schemaName,
+  useAlternativeDropDatabase: adapter.useAlternativeDropDatabase,
+  useBigIntForNumberIDs: adapter.useBigIntForNumberIDs,
+  useJoinAggregations: adapter.useJoinAggregations,
   versionsSuffix: adapter.versionsSuffix,
 })

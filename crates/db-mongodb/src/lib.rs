@@ -24,7 +24,7 @@ use cargohold_contracts::{
 use mongodb::{
     Client,
     bson::doc,
-    options::{ClientOptions, TransactionOptions},
+    options::{ClientOptions, Collation, TransactionOptions},
 };
 use tracing::info;
 
@@ -35,7 +35,7 @@ use crate::{
     schema::{ModelOptions, Models},
 };
 
-pub use mongodb::options::Collation;
+pub use mongodb::options;
 
 const LONGEST_WAIT_FOR_INDEXES: Duration = Duration::from_secs(10);
 

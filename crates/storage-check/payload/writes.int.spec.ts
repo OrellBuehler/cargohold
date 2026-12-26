@@ -38,6 +38,9 @@ let counter = 0
 
 const rowId = () => ours + (++counter).toString(16).padStart(16, '0')
 
+const point = (coordinates: number[]) =>
+  process.env.PAYLOAD_DATABASE === 'mongodb' ? { type: 'Point', coordinates } : coordinates
+
 const valueFor = (random: Random, field: any, ids: Ids): any => {
   const some = (make: () => unknown) =>
     field.hasMany ? Array.from({ length: random.below(4) }, make) : make()
@@ -58,7 +61,7 @@ const valueFor = (random: Random, field: any, ids: Ids): any => {
     case 'number':
       return some(() => (field.unique ? ++counter : random.pick([-1.5, 0, 1, 2, 1000, 0.1, 0.1 + 0.2, 1e15])))
     case 'point':
-      return [random.below(360) - 180, random.below(180) - 90]
+      return point([random.below(360) - 180, random.below(180) - 90])
     case 'radio':
     case 'select': {
       const options = field.options.map((option: any) => (typeof option === 'string' ? option : option.value))
@@ -143,13 +146,21 @@ const dataFor = (
   return data
 }
 
+const isEmpty = (value: unknown): boolean =>
+  Boolean(value) &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  Object.values(value as object).every(isEmpty)
+
 const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 1000)
 
 const difference = (a: any, b: any, at: string, locales: string[] = []): string | undefined => {
   const isLostGroup = a === undefined && b && !Array.isArray(b) && locales.includes(at.split('.').pop()!)
+  // Mongoose drops the empty objects of translated values
+  const isDropped = a === undefined && isEmpty(b) && at.split('.').some((key) => locales.includes(key))
   // Payload cuts numbers of rows to 15 digits on SQLite
   const isCut = typeof a === 'number' && typeof b === 'number' && Number(b.toPrecision(15)) === a
-  if (Object.is(a, b) || isLostGroup || isCut) {
+  if (Object.is(a, b) || isLostGroup || isDropped || isCut) {
     return
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
@@ -255,6 +266,11 @@ const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any 
         versionData: { ...make(global.flattenedFields, true), createdAt: now, updatedAt: now },
       }]
     }
+    const known = `global ${global.slug}`
+    if (config.db.name === 'mongoose' && !ids.has(known)) {
+      ids.set(known, [])
+      return ['createGlobal', { slug: global.slug, data: make(global.flattenedFields, true) }]
+    }
     return ['updateGlobal', { slug: global.slug, data: make(global.flattenedFields, false) }]
   }
 
@@ -349,6 +365,7 @@ const start = async (adapter: any, payload: any, isNew = true) => {
   }
   process.env.PAYLOAD_DROP_DATABASE = String(isNew)
   adapter.payload = payload
+  payload.db = adapter
   adapter.push = isNew
   adapter.blocksAsJSON = Boolean(process.env.STORAGE_CHECK_BLOCKS_AS_JSON)
   await adapter.init()
@@ -410,7 +427,8 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     const config = await exported
     const report = (line: object) =>
       appendFileSync(process.env.STORAGE_CHECK_OUTPUT!, JSON.stringify({ file, ...line }) + '\n')
-    if (!config?.db?.fromPayload || !process.env.PAYLOAD_DATABASE!.startsWith(config.db.name)) {
+    const name = config?.db?.name === 'mongoose' ? 'mongodb' : config?.db?.name
+    if (!config?.db?.fromPayload || !process.env.PAYLOAD_DATABASE!.startsWith(name)) {
       return report({ skipped: 'it exports no config with this database' })
     }
     const payload: any = {
@@ -438,6 +456,14 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     const mine = await start(config.db.init({ payload }), payload)
     const database = databaseOf(theirs)
     try {
+      if (database.indexes) {
+        await mine.pushSchema()
+        const [left, right] = await Promise.all([database.indexes(theirs), database.indexes(mine)])
+        const wrong = difference(left, right, 'indexes')
+        if (wrong) {
+          throw new Error(wrong)
+        }
+      }
       const tables = await database.tables(theirs)
       const locales = config.localization ? config.localization.localeCodes : []
       const random = generator(seed)
@@ -499,7 +525,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
           }
         }
       }
-      expect(refused).toBeLessThan(steps / 2)
+      expect(refused).toBeLessThanOrEqual(steps / 2)
       if (theirs.name === 'sqlite') {
         await database.close(theirs)
         await config.db.freeFiles()

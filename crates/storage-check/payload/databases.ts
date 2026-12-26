@@ -8,6 +8,7 @@ type Database = {
   empty: (adapter: any) => Promise<void>
   isMissingValue: (error: any) => boolean
   isSyntaxError: (error: any) => boolean
+  indexes?: (adapter: any) => Promise<Record<string, unknown>>
   rows: (adapter: any, tables: string[]) => Promise<Rows>
   tables: (adapter: any) => Promise<string[]>
 }
@@ -106,4 +107,84 @@ const sqlite: Database = {
   },
 }
 
-export const databaseOf = ({ name }: { name: string }) => (name === 'sqlite' ? sqlite : postgres)
+const typed = (value: any): any => {
+  if (Array.isArray(value)) {
+    return value.map(typed)
+  }
+  if (value instanceof Date) {
+    return { date: value.toISOString() }
+  }
+  if (value?._bsontype) {
+    return { [value._bsontype]: typed(value.toJSON()) }
+  }
+  return value && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, typed(item)]))
+    : value
+}
+
+const isObject = (value: any) => value && typeof value === 'object' && !Array.isArray(value)
+
+const withoutEmpty = (value: any): any =>
+  isObject(value)
+    ? Object.fromEntries(
+        Object.entries(value)
+          .map(([key, item]) => [key, withoutEmpty(item)])
+          .filter(([, item]) => !isObject(item) || Object.keys(item).length),
+      )
+    : value
+
+// Mongoose drops the empty objects of translated values
+const translated = (value: any, locales: string[]): any => {
+  if (Array.isArray(value)) {
+    return value.map((item) => translated(item, locales))
+  }
+  if (!isObject(value)) {
+    return value
+  }
+  const keys = Object.keys(value)
+  const isTranslated = keys.length && keys.every((key) => locales.includes(key))
+  return Object.fromEntries(
+    Object.entries(isTranslated ? withoutEmpty(value) : value).map(([key, item]) => [
+      key,
+      translated(item, locales),
+    ]),
+  )
+}
+
+const mongodb: Database = {
+  close: (adapter) => adapter.connection.close(),
+  copySequences: async () => {},
+  empty: async () => {},
+  indexes: async (adapter) => {
+    const found: Record<string, unknown> = {}
+    for (const name of await mongodb.tables(adapter)) {
+      const indexes = await adapter.connection.db.collection(name).indexes()
+      // Payload loses globals and collections without indexes when it drops the database
+      if (name !== 'globals' && indexes.length > 1) {
+        found[name] = Object.fromEntries(
+          indexes.map(({ background: _, name, v: __, ...index }: any) => [name, JSON.stringify(index)]),
+        )
+      }
+    }
+    return found
+  },
+  isMissingValue: () => false,
+  isSyntaxError: () => false,
+  rows: async (adapter, tables) => {
+    const { localization } = adapter.payload.config
+    const locales = localization ? localization.localeCodes : []
+    const rows = tables.map(async (name) => {
+      const found = adapter.connection.db.collection(name).find({}, { promoteValues: false })
+      return (await found.toArray()).map((row: any) => ({ name, row: translated(typed(row), locales) }))
+    })
+    return (await Promise.all(rows)).flat()
+  },
+  tables: async (adapter) => {
+    const found = await adapter.connection.db.listCollections().toArray()
+    return found.map(({ name }: any) => name).sort()
+  },
+}
+
+const databases: Record<string, Database> = { mongoose: mongodb, sqlite }
+
+export const databaseOf = ({ name }: { name: string }) => databases[name] ?? postgres

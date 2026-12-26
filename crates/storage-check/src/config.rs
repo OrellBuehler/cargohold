@@ -5,10 +5,10 @@ use cargohold_contracts::{
     Collection, CollectionVersions, Config, DateField, DbName, DefaultValue, DefaultValueArgs,
     Drafts, EmailField, Error, Field, FieldBase, FieldKind, FlattenedField, Global, GlobalVersions,
     GroupField, IdType, IndexedField, JoinField, JsonField, LocaleConfig, Localization, Memory,
-    NumberField, PointField, RadioField, Relation, RelationshipField, Result, RichTextField,
-    RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SelectField, SlugField, Sort,
-    SyncFunction, TabField, TabsField, TextField, TextareaField, UiField, Upload, UploadField,
-    Value, Virtual, json,
+    NumberField, PointField, RadioField, Relation, RelationshipField, RequiredPath, Result,
+    RichTextField, RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SelectField,
+    SlugField, Sort, SyncFunction, TabField, TabsField, TextField, TextareaField, UiField, Upload,
+    UploadField, Value, Virtual, json,
 };
 use cargohold_sql::{Dialect, IdColumn, Options};
 use serde::de::DeserializeOwned;
@@ -258,7 +258,14 @@ fn collection(value: &Value) -> Result<SanitizedCollection> {
         let index = SanitizedIndex {
             fields: fields.collect::<Result<_>>()?,
             unique: flag(&index["unique"]),
-            require_exists: Vec::new(),
+            require_exists: list(&index["requireExists"])
+                .iter()
+                .map(|required| RequiredPath {
+                    localized_path: text(&required["localizedPath"]),
+                    path: text(&required["path"]),
+                    path_has_localized: flag(&required["pathHasLocalized"]),
+                })
+                .collect(),
         };
         collection.sanitized_indexes.push(index);
     }
@@ -281,6 +288,7 @@ pub fn config(value: &Value) -> Result<SanitizedConfig> {
     if value["timezones"].is_object() {
         settings.admin.timezones = serde_json::from_value(value["timezones"].clone())?;
     }
+    settings.index_sortable_fields = flag(&value["indexSortableFields"]);
     let localization = &value["localization"];
     if localization.is_object() {
         let locales = texts(&localization["locales"]);

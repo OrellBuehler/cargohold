@@ -56,8 +56,13 @@ pub(crate) struct Related {
 #[derive(Clone, Copy, Debug)]
 enum FieldIndex {
     Plain,
-    Unique { is_sparse: bool },
-    Sphere { is_unique: bool },
+    Unique {
+        is_sparse: bool,
+    },
+    Sphere {
+        is_unique: bool,
+        has_coordinates: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -174,6 +179,11 @@ impl Models {
             let slug = global.slug.clone();
             let mut level = compiler.level(&global.fields, Mode::default(), false, false);
             level.add_timestamps();
+            let kind = Node {
+                default: Some(slug.clone().into()),
+                ..Node::plain(Kind::Text { options: vec![] })
+            };
+            level.nodes.shift_insert(2, "globalType".into(), kind);
             let model = Model {
                 name: slug.clone(),
                 collection: "globals".into(),
@@ -181,7 +191,7 @@ impl Models {
                 source: Source::Global,
                 fields: global.flattened_fields.clone(),
                 id: IdKind::ObjectId,
-                indexes: compiler.indexes(&level, &[], Mode::default()),
+                indexes: Vec::new(),
                 level,
             };
             models.globals.insert(slug.clone(), Arc::new(model));
@@ -222,9 +232,10 @@ impl Models {
 
 impl Level {
     fn add_timestamps(&mut self) {
-        for name in ["createdAt", "updatedAt"] {
-            let node = || Node::plain(Kind::Date);
-            self.nodes.entry(name.into()).or_insert_with(node);
+        for name in ["updatedAt", "createdAt"] {
+            let node = self.nodes.shift_remove(name);
+            let node = node.unwrap_or_else(|| Node::plain(Kind::Date));
+            self.nodes.shift_insert(0, name.into(), node);
         }
     }
 }
@@ -306,7 +317,8 @@ impl Compiler<'_> {
             indexes_sortable: self.config.index_sortable_fields,
         };
         let mut level = self.level(&collection.fields, mode, false, false);
-        if collection.custom_id_type.is_some() {
+        let mut fields = collection.fields.iter();
+        if fields.any(|field| field.name.as_deref() == Some("id")) {
             level.nodes.shift_remove("id");
         }
         if collection.timestamps {
@@ -499,7 +511,10 @@ impl Compiler<'_> {
         };
         let is_unique = field.unique && !mode.disables_unique;
         let index = match &kind {
-            Kind::Point => Some(FieldIndex::Sphere { is_unique }),
+            Kind::Point => Some(FieldIndex::Sphere {
+                is_unique,
+                has_coordinates: field.unique && mode.disables_unique && is_localized,
+            }),
             Kind::Rows(_) | Kind::Blocks(_) | Kind::Join => None,
             Kind::Group(_) if matches!(field.kind, FieldKind::Tab(_)) => None,
             _ if is_unique => Some(FieldIndex::Unique {
@@ -602,11 +617,22 @@ fn node_indexes(node: &Node, path: &str, locales: &[String], indexes: &mut Vec<I
             is_sparse,
             ..Index::new(doc! { path: 1 })
         },
-        Some(FieldIndex::Sphere { is_unique }) => Index {
+        Some(FieldIndex::Sphere {
             is_unique,
-            is_sparse: is_unique,
-            ..Index::new(doc! { path: "2dsphere" })
-        },
+            has_coordinates,
+        }) => {
+            if has_coordinates {
+                indexes.push(Index {
+                    is_sparse: true,
+                    ..Index::new(doc! { format!("{path}.coordinates"): 1 })
+                });
+            }
+            Index {
+                is_unique,
+                is_sparse: is_unique,
+                ..Index::new(doc! { path: "2dsphere" })
+            }
+        }
     };
     indexes.push(index);
 }

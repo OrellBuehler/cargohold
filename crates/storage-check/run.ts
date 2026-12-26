@@ -15,7 +15,7 @@ const usage = `bun crates/storage-check/run.ts <command>
                        compare every answer and every stored row, PAYLOAD_DATABASE as above
   tests [suite...]     run Payload's suites with Payload working on Cargohold's storage
 
-PAYLOAD_DATABASE     sqlite instead of postgres
+PAYLOAD_DATABASE     sqlite or mongodb instead of postgres, writes compares the indexes of MongoDB too
 STORAGE_CHECK_SEED   other random writes, STORAGE_CHECK_STEPS sets how many per config (80),
                      STORAGE_CHECK_BLOCKS_AS_JSON keeps the blocks in one column
 STORAGE_CHECK_TEST   only run the tests whose name matches
@@ -23,7 +23,7 @@ STORAGE_CHECK_LOG    write every call of the storage and its answer to this file
 STORAGE_CHECK_SQL    write every SQL statement to compat/.payload/.storage-check/tests-<n>.log`
 
 const kind = process.env.PAYLOAD_DATABASE ?? 'postgres'
-const database = kind.startsWith('sqlite') ? 'sqlite' : 'postgres'
+const database = ['sqlite', 'mongodb'].find((name) => kind.startsWith(name)) ?? 'postgres'
 const [command, ...names] = process.argv.slice(2)
 const testDir = path.join(payloadDir, 'test')
 const outputDir = path.join(payloadDir, '.storage-check')
@@ -35,6 +35,19 @@ const prepare = async () => {
   await rm(target, { force: true, recursive: true })
   await cp(path.join(import.meta.dir, 'payload'), target, { recursive: true })
   await $`cargo build -q -p cargohold-storage-check`.cwd(repositoryDir)
+  if (database === 'mongodb') {
+    // The server keeps the files of dropped collections open, until it has too many
+    const settings = {
+      maxNumActiveUserIndexBuilds: 20,
+      minSnapshotHistoryWindowInSeconds: 0,
+      wiredTigerEngineRuntimeConfig:
+        'file_manager=(close_idle_time=5,close_scan_interval=2,close_handle_minimum=500)',
+    }
+    for (const [name, value] of Object.entries(settings)) {
+      const command = `db.adminCommand(${JSON.stringify({ setParameter: 1, [name]: value })})`
+      await $`docker exec mongodb-payload-test mongosh mongodb://payload:payload@127.0.0.1/admin --eval ${command}`.quiet()
+    }
+  }
   await mkdir(outputDir, { recursive: true })
   await rm(program, { force: true })
   await cp(path.join(repositoryDir, 'target/debug/cargohold-storage-check'), program)
