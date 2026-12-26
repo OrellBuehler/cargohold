@@ -430,6 +430,9 @@ export const normalize = (value: any, names: Map<unknown, string>, slug?: string
     names.set(value, `new id ${names.size + 1}`)
     return names.get(value)
   }
+  if (/^v1:[\da-f]{16}:[\da-f]{24}:[\da-f]{32}:/.test(value)) {
+    return 'an encrypted token'
+  }
   return value
     .replace(/(?<![\da-z])[pc](?=-[\da-z]{8}-\d+-)/g, 'file')
     .replace(/(?<=\/)\d+(?=\/)/, (id) => names.get(Number(id)) ?? id)
@@ -437,11 +440,11 @@ export const normalize = (value: any, names: Map<unknown, string>, slug?: string
     .replace(/\d{4}-\d\d-\d\dT\d{6}\.\d{3}Z/, 'now')
     .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
     .replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'random')
-    .replace(/(?<=-)([\da-f]{32}|[\da-f]{24})(?=[-\w]*\.\w+|\?|$)/g, 'random')
+    .replace(/(?<=-)([\da-f]{32}|[\da-f]{24})(?![\da-z])/g, 'random')
     .replace(/(?<=(\/|%2F)doc-)[\da-z]{8}(?![\da-z])/g, 'random')
     .replace(/(?<=\bID |")[\da-f]{24}(?="|$)/g, 'random')
     .replace(/(?<=boundary=)[-\w]+/, 'random')
-    .replace(/(?<=-no-ending)-\d+/, '-version')
+    .replace(/(?<=-no-ending)-\d+(?![\da-z])/, '-version')
     .replace(/(?<=\w)-\d{2,}(?=(-random(-\d+)?)?\.\w+(\?|$))/g, '-version')
 }
 

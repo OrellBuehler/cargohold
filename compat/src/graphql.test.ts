@@ -57,4 +57,6 @@ test('names the type of each condition', () => {
 test('keeps only the order of documents', () => {
   expect(withoutOrder({ docs: [{ tags: ['b', 'a'] }, { tags: [] }] })).toEqual({ docs: [{ tags: ['a', 'b'] }, { tags: [] }] })
   expect(withoutOrder({ rows: [{ b: 1, a: 2 }, { a: 1, b: 2 }] })).toEqual({ rows: [{ a: 1, b: 2 }, { a: 2, b: 1 }] })
+  const keys = ['f0000000-0000-4000-8000-000000000000', 'a0000000-0000-4000-8000-000000000000'].map((key) => ({ key }))
+  expect(withoutOrder({ files: keys })).toEqual({ files: keys })
 })
