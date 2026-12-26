@@ -272,6 +272,10 @@ fn numbers() {
             (json!([null, null]), ""),
             (json!(["bad", "input"]), "validation:invalidInput"),
             (json!([0.1]), "validation:invalidInput"),
+            (json!("0"), "validation:invalidInput"),
+            (json!("xy"), "validation:invalidInput"),
+            (json!({ "0": 1 }), "validation:invalidInput"),
+            (json!({}), ""),
             (json!(["180", "0"]), ""),
             (json!(["-180", "-90"]), ""),
             (json!(["-181", "0"]), "validation:longitudeOutOfBounds"),
@@ -449,6 +453,14 @@ fn relations() {
             }))
         };
         let to = || Relation::from(["images", "videos", "broken"]);
+        for link in [
+            json!({ "value": "shared-id" }),
+            json!({ "value": null }),
+            json!({ "relationTo": "", "value": "shared-id" }),
+        ] {
+            let result = app.check(relationship("a", to()), link).await;
+            assert_eq!(result, format!("{invalid} [object Object] 0"));
+        }
         let relation: Field = relationship("a", to())
             .has_many(true)
             .filter_options(filter())
