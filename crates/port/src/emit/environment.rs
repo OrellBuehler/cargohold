@@ -23,7 +23,7 @@ use crate::{
     json::{key, literal},
     project::{Project, Site},
     rust::quote,
-    translate::{Output, configured},
+    translate::{Constant, Output, checked_environment, configured, environment_guards},
 };
 
 const DEPENDS: &str = "depends on environment variables";
@@ -296,7 +296,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .collect();
         for (file, _) in &self.graph.files {
             let own = timers.iter().filter(|site| site.file == *file);
-            let known: Vec<Span> = own.map(|site| site.span).collect();
+            let mut known: Vec<Span> = own.map(|site| site.span).collect();
+            let is_checked = |constant: &Constant| {
+                constant.file == *file
+                    && constant.symbol.is_some_and(|symbol| {
+                        checked_environment(self.project, self.graph, *file, symbol).is_some()
+                    })
+            };
+            if self.constants.keys().any(is_checked) {
+                known.extend(environment_guards(self.project, *file));
+            }
             for span in effects(self.project, *file, &known) {
                 self.leave_code(*file, span, STARTS);
             }
@@ -328,7 +337,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let data = data.to_string();
         let mut known = self.graph.environment.iter();
         known.any(|(name, own)| {
-            own.len() > 5 && self.variables.contains(name) && data.contains(own.as_str())
+            own.len() > 5
+                && self.variables.contains_key(name)
+                && name != closure::NODE_ENV
+                && data.contains(own.as_str())
         })
     }
 
@@ -381,6 +393,19 @@ impl<'e, 'a> Emitter<'e, 'a> {
         })
     }
 
+    pub(super) fn text_at(
+        &mut self,
+        file: FileId,
+        expression: &'a Expression<'a>,
+    ) -> Option<String> {
+        closure::variable_text(self.project, file, expression)
+            .or_else(|| self.configured(file, expression, Output::String))
+            .or_else(|| {
+                let text = self.configured(file, expression, Output::OptionalString)?;
+                Some(format!("{text}.unwrap_or_default()"))
+            })
+    }
+
     fn texts(&mut self, file: FileId, expression: &'a Expression<'a>) -> Option<String> {
         if let Expression::ArrayExpression(array) = expression
             && let Some(items) = expressions(array)
@@ -389,8 +414,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 .into_iter()
                 .map(|item| match literal(item) {
                     Some(Value::String(text)) => Some(format!("{}.to_string()", quote(&text))),
-                    _ => closure::variable_text(self.project, file, item)
-                        .or_else(|| self.configured(file, item, Output::String)),
+                    _ => self.text_at(file, item),
                 })
                 .collect();
             return items.map(|items| format!("vec![{}]", items.join(", ")));

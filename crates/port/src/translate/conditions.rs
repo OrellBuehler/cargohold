@@ -270,6 +270,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Optional
             | Kind::Failure
             | Kind::Flag
+            | Kind::SchemaError
             | Kind::Upload
             | Kind::Localization
             | Kind::Enumeration(_, true)
@@ -308,8 +309,10 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Pattern
             | Kind::Query
             | Kind::Raw
+            | Kind::Refinement
             | Kind::Request
             | Kind::ResponseHeaders
+            | Kind::Schema
             | Kind::Set
             | Kind::Stripe
             | Kind::Tasks
@@ -319,7 +322,8 @@ impl<'a> Translator<'_, 'a> {
                 compared(code, BinaryOperator::GreaterThan, 0)
             }
             Kind::Integer => compared(code, BinaryOperator::StrictEquality, 0).negate(),
-            Kind::Entry
+            Kind::Dated
+            | Kind::Entry
             | Kind::Found
             | Kind::Header
             | Kind::Item
@@ -402,10 +406,12 @@ impl<'a> Translator<'_, 'a> {
                     ("`Array`", _) => {
                         Condition::new(format!("{}.is_array()", self.reference(&object)?))
                     }
-                    (_, Kind::Error) => match self.is_error(&object, &binary.right)? {
-                        Some(code) => Condition::new(code),
-                        None => return stop(format!("uses {}", self.snippet(binary))),
-                    },
+                    (_, Kind::Error | Kind::SchemaError) => {
+                        match self.is_error(&object, &binary.right)? {
+                            Some(code) => Condition::new(code),
+                            None => return stop(format!("uses {}", self.snippet(binary))),
+                        }
+                    }
                     _ => return stop(format!("uses {}", self.snippet(binary))),
                 }
             }
@@ -505,19 +511,23 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Failure
                 | Kind::Flag
                 | Kind::Localization
+                | Kind::SchemaError
                 | Kind::Upload
                 | Kind::Enumeration(_, true) => missing(),
                 Kind::Entry | Kind::Header => match is_null || is_loose {
                     true => missing(),
                     false => Condition::constant(false),
                 },
-                Kind::Found | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Item => {
-                    Condition::new(match (is_loose, is_null) {
-                        (true, _) => format!("{code}.is_nullish()"),
-                        (false, true) => format!("{code}.is_null()"),
-                        (false, false) => format!("{code}.is_undefined()"),
-                    })
-                }
+                Kind::Dated
+                | Kind::Found
+                | Kind::Json
+                | Kind::Owned
+                | Kind::Scalar
+                | Kind::Item => Condition::new(match (is_loose, is_null) {
+                    (true, _) => format!("{code}.is_nullish()"),
+                    (false, true) => format!("{code}.is_null()"),
+                    (false, false) => format!("{code}.is_undefined()"),
+                }),
                 Kind::Unknown(name) => return stop(format!("reads `{name}`")),
                 _ => Condition::constant(false),
             });

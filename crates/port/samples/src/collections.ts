@@ -12,6 +12,7 @@ import { lists } from './lists'
 import { order } from './order'
 import { packages } from './packages'
 import { recursion } from './recursion'
+import { schemas } from './schemas'
 import { services } from './services'
 import { shared } from './shared'
 import { values } from './values'
@@ -31,6 +32,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'order', fields: [], hooks: { beforeChange: order } },
   { slug: 'packages', fields: [], hooks: { beforeChange: packages } },
   { slug: 'recursion', fields: [], hooks: { beforeChange: recursion } },
+  { slug: 'schemas', fields: [], hooks: { beforeChange: schemas } },
   { slug: 'services', fields: [], hooks: { beforeChange: services } },
   { slug: 'shared', fields: [], hooks: { beforeChange: shared } },
   { slug: 'waiting', fields: [], hooks: { beforeChange: waiting } },

@@ -21,6 +21,7 @@ pub mod order;
 pub mod packages;
 pub mod payload_config;
 pub mod recursion;
+pub mod schemas;
 pub mod services;
 pub mod shared;
 pub mod values;

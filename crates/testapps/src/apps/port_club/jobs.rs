@@ -2,8 +2,8 @@ use cargohold::{
     Delete, Document, EmailMessage, Error, Find, LocalApi, Result, TaskArgs, TaskOutput, Value,
     WorkflowArgs, field,
     js::{
-        Assign, DateFormat, Js, Listed, Prop, add, addresses, entries, get_date, iso_date,
-        join_lists, now_ms, set_date, sleep, sum_of, time_of, valid_iso_date,
+        Assign, DateFormat, Js, Listed, Prop, When, add, addresses, count_of, entries, get_date,
+        iso_date, join_lists, now_ms, set_date, sleep, sum_of, time_of, valid_iso_date,
     },
     json,
 };
@@ -24,7 +24,7 @@ pub async fn remind_members_handler(args: TaskArgs) -> Result<TaskOutput> {
             .find(
                 Find::new("users")
                     .limit(100)
-                    .page(page.to_number() as i64)
+                    .when_some(count_of(&page), |query, own| query.page(own))
                     .filter(
                         field("memberUntil")
                             .less_than_equal(valid_iso_date(until)?)

@@ -466,6 +466,10 @@ impl<'a> Translator<'_, 'a> {
             (Output::Access, Kind::Document) => format!("Access::Where({code}.into())"),
             (Output::OptionalWhere, Kind::Document) => format!("Some({code}.into())"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),
+            (
+                Output::Validity,
+                Kind::Entry | Kind::Item | Kind::Json | Kind::Optional | Kind::Owned | Kind::Scalar,
+            ) => format!("validity({})", self.by_reference(term)?),
             (Output::FieldValue, _) => {
                 let value = self.json_option(term, true)?;
                 self.field_value(value)

@@ -19,7 +19,7 @@ use oxc::{
     syntax::operator::{LogicalOperator, UnaryOperator},
 };
 
-use crate::{Result, json};
+use crate::{Result, json, translate::is_zod};
 
 const ENVIRONMENT: &str = "process.env";
 
@@ -85,6 +85,7 @@ pub enum SiteKind {
     Decision,
     Function,
     Object,
+    Schema,
 }
 
 #[derive(Clone, Copy)]
@@ -98,6 +99,38 @@ pub struct Binding {
     pub file: FileId,
     pub name: String,
 }
+
+const SCHEMA_CHANGES: &[&str] = &[
+    "array",
+    "catchall",
+    "extend",
+    "keyof",
+    "loose",
+    "merge",
+    "nullable",
+    "nullish",
+    "omit",
+    "optional",
+    "partial",
+    "passthrough",
+    "pick",
+    "refine",
+    "required",
+    "safeExtend",
+    "strict",
+    "strip",
+];
+
+const SCHEMA_USES: &[&str] = &[
+    "flattenError",
+    "formatError",
+    "parse",
+    "parseAsync",
+    "prettifyError",
+    "safeParse",
+    "safeParseAsync",
+    "treeifyError",
+];
 
 const CHANGING: &[&str] = &[
     "add",
@@ -225,6 +258,7 @@ impl<'a> Project<'a> {
         }
         for id in 0..project.files.len() {
             project.add_choices(id);
+            project.add_schemas(id);
         }
         project.aliases = aliases;
         project.changed = project.find_changed();
@@ -383,6 +417,95 @@ impl<'a> Project<'a> {
             sites.or_default().push(self.sites.len());
             self.sites.push(choice);
         }
+    }
+
+    fn add_schemas(&mut self, id: FileId) {
+        let file = &self.files[id];
+        if file.is_client() {
+            return;
+        }
+        let nodes = file.semantic.nodes();
+        let mut schemas: Vec<(NodeId, Span)> = Vec::new();
+        for node in nodes.iter() {
+            if let AstKind::CallExpression(call) = node.kind()
+                && !schemas
+                    .iter()
+                    .any(|(_, span)| span.contains_inclusive(call.span))
+                && (is_in_function(nodes, node.id()) || is_used_at_once(nodes, node.id()))
+                && self.makes_schema(id, call)
+                && self.can_run_first(id, call.span)
+            {
+                schemas.push((node.id(), call.span));
+            }
+        }
+        for (node, span) in schemas {
+            let sites = self.files[id].sites.entry(span.start);
+            sites.or_default().push(self.sites.len());
+            self.sites.push(Site {
+                file: id,
+                node,
+                span,
+                kind: SiteKind::Schema,
+            });
+        }
+    }
+
+    fn makes_schema(&self, id: FileId, call: &CallExpression<'_>) -> bool {
+        let mut callee = &call.callee;
+        let mut method = None;
+        let root = loop {
+            match callee.get_inner_expression() {
+                Expression::CallExpression(call) => callee = &call.callee,
+                Expression::StaticMemberExpression(member) => {
+                    method.get_or_insert(member.property.name.as_str());
+                    callee = &member.object;
+                }
+                Expression::Identifier(root) => break root,
+                _ => return false,
+            }
+        };
+        let file = &self.files[id];
+        let scoping = file.semantic.scoping();
+        let Some(symbol) = scoping.get_reference(root.reference_id()).symbol_id() else {
+            return false;
+        };
+        let root = self.resolve(id, symbol);
+        let is_zod = matches!(&root, Resolved::Package(package, name) if is_zod(package, name));
+        match method {
+            Some(method) if is_zod => !SCHEMA_USES.contains(&method),
+            Some(method) => {
+                matches!(root, Resolved::Local(..))
+                    && SCHEMA_CHANGES.contains(&method)
+                    && scoping.symbol_scope_id(symbol) == scoping.root_scope_id()
+            }
+            None => is_zod,
+        }
+    }
+
+    fn can_run_first(&self, id: FileId, span: Span) -> bool {
+        let file = &self.files[id];
+        let scoping = file.semantic.scoping();
+        let is_at_top =
+            |symbol: &SymbolId| scoping.symbol_scope_id(*symbol) == scoping.root_scope_id();
+        let mut nodes = file.semantic.nodes().iter();
+        self.free_variables_in(id, span, None).iter().all(is_at_top)
+            && !nodes.any(|node| {
+                let kind = node.kind();
+                span.contains_inclusive(kind.span())
+                    && matches!(
+                        kind,
+                        AstKind::AwaitExpression(_)
+                            | AstKind::Super(_)
+                            | AstKind::ThisExpression(_)
+                            | AstKind::YieldExpression(_)
+                    )
+            })
+    }
+
+    pub fn schema_site(&self, file: FileId, span: Span) -> Option<SiteId> {
+        let sites = self.files[file].sites.get(&span.start)?.iter().copied();
+        let mut sites = sites.filter(|site| self.sites[*site].kind == SiteKind::Schema);
+        sites.find(|site| self.sites[*site].span == span)
     }
 
     fn gives_environment(&self, id: FileId, call: &CallExpression<'_>) -> bool {
@@ -594,17 +717,21 @@ impl<'a> Project<'a> {
 
     pub fn free_variables(&self, site: SiteId) -> Vec<SymbolId> {
         let Site { file, span, .. } = self.sites[site];
-        let file = &self.files[file];
-        let scoping = file.semantic.scoping();
-        let from = file
-            .references
-            .partition_point(|reference| reference.start < span.start);
         let own_name = match self.kind(site) {
             AstKind::Function(function) if function.is_declaration() => {
                 function.id.as_ref().map(|name| name.span)
             }
             _ => None,
         };
+        self.free_variables_in(file, span, own_name)
+    }
+
+    fn free_variables_in(&self, file: FileId, span: Span, own_name: Option<Span>) -> Vec<SymbolId> {
+        let file = &self.files[file];
+        let scoping = file.semantic.scoping();
+        let from = file
+            .references
+            .partition_point(|reference| reference.start < span.start);
         let mut symbols: Vec<SymbolId> = Vec::new();
         for reference in &file.references[from..] {
             if reference.start >= span.end {
@@ -661,6 +788,11 @@ fn binding_name(nodes: &AstNodes<'_>, node: NodeId) -> Option<String> {
             _ => return None,
         }
     }
+}
+
+fn is_used_at_once(nodes: &AstNodes<'_>, node: NodeId) -> bool {
+    matches!(nodes.parent_kind(node), AstKind::StaticMemberExpression(member)
+        if matches!(&*member.property.name, "parse" | "safeParse"))
 }
 
 fn is_in_function(nodes: &AstNodes<'_>, node: NodeId) -> bool {
@@ -895,8 +1027,7 @@ impl<'a> File<'a> {
     }
 
     fn variables(&self) -> Vec<(String, u32)> {
-        let is_environment =
-            |own: &Expression<'_>| own.span().source_text(self.source) == ENVIRONMENT;
+        let is_environment = |own: &Expression<'_>| self.is_environment(own);
         let mut found = Vec::new();
         for node in self.semantic.nodes().iter() {
             let at = node.kind().span().start;
@@ -927,7 +1058,7 @@ impl<'a> File<'a> {
         let BindingPattern::ObjectPattern(pattern) = &declarator.id else {
             return None;
         };
-        if declarator.init.as_ref()?.span().source_text(self.source) != ENVIRONMENT {
+        if !self.is_environment(declarator.init.as_ref()?) {
             return None;
         }
         pattern.properties.iter().find_map(|property| {
@@ -939,6 +1070,10 @@ impl<'a> File<'a> {
             let is_own = name.symbol_id() == symbol;
             is_own.then_some((json::key(&property.key)?, default))
         })
+    }
+
+    pub fn is_environment(&self, expression: &Expression<'_>) -> bool {
+        expression.span().source_text(self.source) == ENVIRONMENT
     }
 
     pub fn initializer(&self, symbol: SymbolId) -> Option<&'a Expression<'a>> {

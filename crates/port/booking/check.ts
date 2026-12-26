@@ -123,6 +123,24 @@ await step('login with a prefix', {
   path: '/users/login',
 })
 await step('login of spam', { body: { email: 'a@spam.test', password: 'x' }, method: 'POST', path: '/users/login' })
+const wish = { email: 'uma@rooms.test', message: '  A room with a view  ', name: ' Uma ', topic: 'rooms' }
+const stay = { from: '2099-03-02', guests: 2, to: '2099-03-05T10:00:00+02:00' }
+const requests: [string, unknown[]][] = [
+  ['request', [wish, { ...wish, phone: '' }, { ...wish, phone: 'x', topic: 'food' }, { email: 1, name: ' ' }, {}, [], 'text']],
+  ['stay', [stay, { ...stay, guests: '3', notes: null }, { ...stay, guests: 9 }, { ...stay, to: '2099-06-01' }]],
+  ['stay', [{ ...stay, to: '2099-03-01' }, { ...stay, from: 'soon', guests: 0 }, { ...stay, notes: 'x'.repeat(21) }, null]],
+  ['code', [{ code: 'abcd', repeat: 'abcd' }, { code: '1234', repeat: '12' }, { code: 'a' }, null]],
+  ['menu', [{ label: 'a' }, { items: [{ items: [{ label: 'c' }], label: 'b' }], label: 'a' }, { items: [{ items: [{ label: '' }] }] }]],
+  ['menu', [{ items: [{ label: 'a' }, { label: 'b' }, { label: 'c' }], label: 'd' }, 3]],
+]
+for (const [path, bodies] of requests) {
+  for (const body of bodies) {
+    await step(`${path} ${JSON.stringify(body)}`, { body: () => body, method: 'POST', path: `/${path}` })
+  }
+}
+for (const query of ['', '?q=a&limit=1&page=2&sort=-name', '?sort=name', '?limit=0&page=x', '?limit=2.5', '?q=a&q=Saal']) {
+  await step(`find ${query}`, { path: `/find${query}` })
+}
 await step('delete', { as: 'uma', method: 'DELETE', path: '/bookings/1' })
 await step('delete the past', { as: 'uma', method: 'DELETE', path: '/bookings/4' })
 await step('delete many', { as: 'admin', method: 'DELETE', path: '/bookings?where[room][equals]=2' })

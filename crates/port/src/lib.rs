@@ -13,6 +13,7 @@ pub mod output;
 pub mod packages;
 pub mod project;
 pub mod rust;
+pub mod schemas;
 pub mod shapes;
 pub mod tool;
 pub mod translate;

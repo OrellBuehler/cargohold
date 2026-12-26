@@ -62,7 +62,7 @@
   "hooks/mod.rs": {},
   "jobs.rs": {
     "clean_up_handler": "cd867437",
-    "remind_members_handler": "af56afec",
+    "remind_members_handler": "5fa3d852",
     "report_handler": "44e83549"
   },
   "lib/list.rs": {

@@ -23,7 +23,7 @@ use tokio::{
 use tokio_rustls::TlsConnector;
 use url::Url;
 
-use crate::{Header, Js, SearchParams};
+use crate::{Header, Js, SearchParams, syntax::json_of};
 
 const ANSWER_LIMIT: usize = 64 * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -117,7 +117,7 @@ impl Fetched {
     }
 
     pub fn json(&self) -> Result<Value> {
-        Ok(serde_json::from_slice(&self.body)?)
+        json_of(&self.body)
     }
 
     pub fn text(&self) -> String {

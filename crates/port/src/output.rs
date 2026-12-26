@@ -198,7 +198,7 @@ fn write_all(
         &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
     )?;
-    let read = read_variables(project, &target.folder)?;
+    let read = read_variables(&emitted.variables, &target.folder)?;
     let mut report = report(emitted);
     if !target.is_list {
         let folder = target.folder.canonicalize()?;
@@ -206,7 +206,7 @@ fn write_all(
         components.write(&folder)?;
         report += &components.report(&project.root, target.panel.as_deref())?;
         report += &types(emitted, project);
-        report += &environment(project, &read);
+        report += &environment(&emitted.variables, &read);
     }
     write(&target.folder.join(REPORT), &report)?;
     Ok(Written {
@@ -420,19 +420,19 @@ fn types(emitted: &Emitted, project: &Project<'_>) -> String {
     )
 }
 
-fn read_variables(project: &Project<'_>, folder: &Path) -> Result<Vec<String>> {
+fn read_variables(variables: &BTreeMap<String, String>, folder: &Path) -> Result<Vec<String>> {
     let mut code = String::new();
     add_code(folder, &mut code)?;
     let is_read = |name: &str| match name {
-        NODE_ENV => code.contains("node_env()"),
+        NODE_ENV => code.contains("node_env()") || code.contains(&quote(name)),
         name => code.contains(&quote(name)),
     };
-    let names = project.variables().into_keys();
-    Ok(names.filter(|name| is_read(name)).collect())
+    let names = variables.keys().filter(|name| is_read(name));
+    Ok(names.cloned().collect())
 }
 
-fn environment(project: &Project<'_>, read: &[String]) -> String {
-    let mut unread = project.variables();
+fn environment(variables: &BTreeMap<String, String>, read: &[String]) -> String {
+    let mut unread = variables.clone();
     unread.retain(|name, _| !read.contains(name));
     let mut text = String::new();
     if read.is_empty() && unread.is_empty() {

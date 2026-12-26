@@ -9,10 +9,10 @@ Written by `cargohold-port`, do not edit.
 | Globals | 1 |
 | Blocks | 0 |
 | Fields | 45 |
-| Endpoints | 2 |
-| Functions | 30 of 30 |
+| Endpoints | 7 |
+| Functions | 38 of 38 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 22 of 22 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 25 of 25 |
 
 ## Left to do
 
@@ -30,6 +30,7 @@ Nothing.
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/notify.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+| `zod` | schemas are in `cargohold::js`, the few that are not are listed as left to do | `src/endpoints/requests.ts`, `src/env.ts`, `src/lib/schemas.ts`, `src/lib/validate.ts` |
 
 ## Types for the website
 
@@ -41,6 +42,9 @@ The Rust code reads the same variables as the app:
 
 - `DATABASE_URL`
 - `MAX_BOOKINGS`
+- `MAX_GUESTS`
 - `PAYLOAD_SECRET`
 - `PHOTOS_DIR`
+- `SUPPORT_EMAIL`
+- `TOPICS`
 - `WEBSITE_URL`

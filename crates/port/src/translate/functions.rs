@@ -12,6 +12,7 @@ use super::{
     closures::Work,
     is_whole, locks,
     locks::Access,
+    members::PARSED,
     mentions, passed, source_of, stop,
     values::{Property, bare},
     waits,
@@ -47,10 +48,13 @@ pub enum Given {
     Cms,
     Date,
     Document,
+    Failure,
     FormerDocument,
     Function(Work),
     Json,
+    Parsed,
     Request,
+    Schema,
     User,
 }
 
@@ -60,10 +64,13 @@ impl Given {
             Self::Cms => Kind::Cms,
             Self::Date => Kind::Date,
             Self::Document => Kind::Document,
+            Self::Failure => Kind::SchemaError,
             Self::FormerDocument | Self::User => Kind::Optional,
             Self::Function(work) => Kind::Function(work),
             Self::Json => Kind::Json,
+            Self::Parsed => Kind::Fields(PARSED),
             Self::Request => Kind::Request,
+            Self::Schema => Kind::Schema,
         }
     }
 
@@ -72,10 +79,13 @@ impl Given {
             Self::Cms => format!("&{life}Cms"),
             Self::Date => "f64".into(),
             Self::Document => format!("&{life}Document"),
+            Self::Failure => format!("Option<&{life}Error>"),
             Self::FormerDocument => format!("Option<&{life}Document>"),
             Self::Function(work) => work.rust(!life.is_empty()),
             Self::Json => format!("Option<&{life}Value>"),
+            Self::Parsed => format!("&{life}Parsed"),
             Self::Request => format!("&{life}Req"),
+            Self::Schema => format!("&{life}Schema"),
             Self::User => format!("Option<&{life}User>"),
         }
     }
@@ -405,7 +415,12 @@ impl<'a> Translator<'_, 'a> {
         if !self.functions.contains_key(&key) {
             let is_shared = self.is_shared(file, &source);
             let kinds = given.iter().map(|term| match self.given_as(term) {
-                own @ (Given::Cms | Given::Function(_) | Given::Request) => own,
+                own @ (Given::Cms
+                | Given::Failure
+                | Given::Function(_)
+                | Given::Parsed
+                | Given::Request
+                | Given::Schema) => own,
                 own if is_shared => own,
                 _ => Given::Json,
             });
@@ -471,6 +486,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn lent_option(&mut self, term: &Term) -> Result<String> {
         Ok(match term.kind {
+            Kind::Dated => return stop("passes dates of zod to a function"),
             Kind::Json => term.code.clone(),
             Kind::Undefined => "None".into(),
             Kind::Item if term.is_place => format!("Some(&{})", term.code),
@@ -503,6 +519,9 @@ impl<'a> Translator<'_, 'a> {
                 Given::FormerDocument
             }
             Kind::Request if term.is_place => Given::Request,
+            Kind::Error | Kind::SchemaError => Given::Failure,
+            Kind::Fields(PARSED) if !self.holds_date(term) => Given::Parsed,
+            Kind::Schema if !self.holds_date(term) => Given::Schema,
             _ => Given::Json,
         }
     }
@@ -513,6 +532,9 @@ impl<'a> Translator<'_, 'a> {
             Given::Function(_) if term.is_place => format!("&{code}"),
             Given::Function(_) => term.code.clone(),
             _ if self.given.contains_key(code) => code.into(),
+            Given::Failure if term.kind == Kind::Error => format!("Some(&{code})"),
+            Given::Failure => format!("{code}.as_ref()"),
+            Given::Schema => code.into(),
             Given::Date => code.into(),
             Given::FormerDocument => format!("{code}.as_deref()"),
             Given::User => format!("{code}.as_ref()"),

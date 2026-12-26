@@ -182,6 +182,7 @@ impl<'a> Translator<'_, 'a> {
             graph: self.graph,
             file: self.file,
             environment: self.environment,
+            checked: None,
             locals,
             aliases: HashMap::new(),
             stored: HashSet::new(),

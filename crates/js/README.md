@@ -48,6 +48,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `format(date, 'PPP', { locale: de })`, `addDays(date, 7)`, `isBefore(a, b)` of `date-fns` | `date_fns::format_in(date, "PPP", "de")?`, `date_fns::add_days(date, 7.0)`, `a < b` |
 | `_.get(doc, path)`, `_.isEqual(a, b)`, `_.groupBy(items, 'status')` of `lodash` | `lodash::get(&doc, path)`, `lodash::is_equal(a, b)`, `lodash::group_by(items, "status")` |
 | `slugify(title, { lower: true, strict: true })` | `Slug::new().lower().strict().of(title)?` |
+| `z.object({ name: z.string().min(2) })`, `schema.safeParse(body).error?.flatten()` of `zod` | `zod::object([("name", zod::string().min(2))])`, `schema.safe_parse(body).error.flatten_error()` |
 | `nanoid()`, `escapeHtml(text)` | `nanoid(21)`, `escaped_html(text)` |
 | `process.env.SITE_URL \|\| 'http://localhost'` | `env::var("SITE_URL").ok().truthy_or("http://localhost")` |
 | `process.env.NODE_ENV` | `node_env()`, `production` in a release build and `development` in a debug build unless it is set |
@@ -90,6 +91,8 @@ node crates/js/tests/packages.mjs /tmp/packages > crates/js/tests/packages.jsonl
 ```
 
 A number after the folder asks that many times for each function, such as 400 for about 200,000 cases. The names of months and days in `src/date_fns/locales.json` come from `date-fns` too, with `node src/date_fns/locales.mjs /tmp/packages src/date_fns/locales.json`. See [NOTICE](NOTICE) for the licences.
+
+`zod` follows `zod` 4.6.7. The hooks in [`crates/port/samples/src/schemas.ts`](../port/samples/src/schemas.ts) ask the real one, and a test of `cargohold-testapps` compares the answers of their ports.
 
 ## Numbers and dates of a country
 

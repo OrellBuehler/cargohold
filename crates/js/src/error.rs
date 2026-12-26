@@ -1,7 +1,15 @@
-use cargohold_contracts::{Error, FieldError, Result};
+use cargohold_contracts::{Error, FieldError, Result, Validity};
 use http::StatusCode;
 
-use crate::{Js, Prop};
+use crate::{Js, Prop, View};
+
+const PLAIN: &[&str] = &[
+    "Error",
+    "RangeError",
+    "SyntaxError",
+    "TypeError",
+    "ZodError",
+];
 
 pub fn field_error(path: impl Js, message: impl Js) -> FieldError {
     FieldError {
@@ -24,6 +32,23 @@ pub fn field_errors(errors: impl Js) -> Vec<FieldError> {
             }
         })
         .collect()
+}
+
+pub trait Class {
+    fn is_api_error(&self, others: &[&str]) -> bool;
+}
+
+impl Class for Error {
+    fn is_api_error(&self, others: &[&str]) -> bool {
+        !PLAIN.iter().chain(others).any(|own| self.is(own))
+    }
+}
+
+pub fn validity(value: impl Js) -> Validity {
+    match value.view() {
+        View::Text(message) => Validity::from(&*message),
+        _ => Validity::Valid,
+    }
 }
 
 pub fn status_code(status: impl Js) -> Result<StatusCode> {

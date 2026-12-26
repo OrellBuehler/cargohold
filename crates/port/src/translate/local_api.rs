@@ -220,7 +220,20 @@ impl<'a> Translator<'_, 'a> {
             return Ok(String::new());
         }
         let method = snake(key);
+        let may_be_missing = matches!(
+            term.kind,
+            Kind::Item | Kind::Json | Kind::Owned | Kind::Scalar
+        );
         let argument = match key {
+            "locale" | "sort" if may_be_missing && !term.code.ends_with("req.locale") => {
+                let value = self.reference(&term)?;
+                return Ok(format!(
+                    ".when_some({value}.string(), |query, own| query.{method}(own.as_str()))"
+                ));
+            }
+            "flattenLocales" | "overrideLock" | "pagination" if may_be_missing => {
+                format!("{}.defined_or(true).is_truthy()", self.reference(&term)?)
+            }
             "req" => match term.kind {
                 Kind::Request => format!("&{}", term.code),
                 _ => return stop("computes the request"),
@@ -248,6 +261,14 @@ impl<'a> Translator<'_, 'a> {
                     return Ok(String::new());
                 }
                 value.into_code()
+            }
+            "currentDepth" | "depth" | "limit" | "page"
+                if may_be_missing && !term.code.ends_with(".length()") =>
+            {
+                let value = self.by_reference(&term)?;
+                return Ok(format!(
+                    ".when_some(count_of({value}), |query, own| query.{method}(own))"
+                ));
             }
             "currentDepth" | "depth" | "expiration" | "limit" | "page" => {
                 self.integer(key, &term)?
