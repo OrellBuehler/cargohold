@@ -417,11 +417,13 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
     return names.get(value)
   }
   return value
+    .replace(/(?<![\da-z])[pc](?=-[\da-z]{8}-\d+-)/g, 'file')
     .replace(/(?<=\/)\d+(?=\/)/, (id) => names.get(Number(id)) ?? id)
     .replace(/\d{4}-\d\d-\d\dT\d{6}\.\d{3}Z/, 'now')
     .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
     .replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'random')
-    .replace(/(?<=-)([\da-f]{32}|[\da-f]{24})(?=[-\w]*\.\w+)/g, 'random')
+    .replace(/(?<=-)([\da-f]{32}|[\da-f]{24})(?=[-\w]*\.\w+|\?|$)/g, 'random')
+    .replace(/(?<=(\/|%2F)doc-)[\da-z]{8}(?![\da-z])/g, 'random')
     .replace(/(?<=\bID |")[\da-f]{24}(?="|$)/g, 'random')
     .replace(/(?<=boundary=)[-\w]+/, 'random')
     .replace(/(?<=-no-ending)-\d+/, '-version')
@@ -456,7 +458,7 @@ const withCases = <T>(
     stuck: Set<string>
   }) => Promise<T>,
 ) =>
-  withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, post, schema, send }) => {
+  withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, post, schema, send, stayLoggedIn }) => {
     const ids = new Map<string, unknown[]>()
     const real: Map<string, unknown>[] = [new Map(), new Map()]
     const withRichText = (random: Random): Random => ({ ...random, richText: () => richText(random, ids) })
@@ -477,7 +479,7 @@ const withCases = <T>(
       }
       const form = new FormData()
       const file = Bun.file(path.join(payloadDir, 'test/uploads', upload.file))
-      const name = upload.name.replace(/(?<=^|\/)(?=[^./])/, `${started}-${files}-`)
+      const name = upload.name.replace(/(?<=^|\/)(?=[^./])/, `${'pc'[side]}-${started}-${files}-`)
       form.set('_payload', resolve(JSON.stringify(data), side))
       form.set('file', new Blob([await file.bytes()], { type: file.type }), name)
       return { body: form }
@@ -541,6 +543,7 @@ const withCases = <T>(
 
     const run = async ({ collection, steps }: Case, isOnPurpose = (_: string) => false) => {
       files++
+      await stayLoggedIn()
       const { fields, isGlobal, slug, trash, versions } = collection
       const names = real.map((side) => new Map([...side].map(([name, id]) => [id, name] as [unknown, string])))
       const own: unknown[] = [undefined, undefined]

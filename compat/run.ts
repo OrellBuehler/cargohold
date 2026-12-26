@@ -387,7 +387,7 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
     const result = await compare({
       app,
       database,
-      purposes,
+      purposes: purposes.filter(({ apps }) => apps?.includes(app) ?? true),
       seconds: Number(options.seconds),
       seed: Number(options.seed),
     })
@@ -404,6 +404,9 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
     await report(
       `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${answered} answered with success by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
     )
+    if (accepted * 20 < ('cases' in result ? result.cases : requests)) {
+      problems.push(`${app}: Payload accepted so little that this says nothing`)
+    }
     for (const slug of 'stuck' in result ? result.stuck : []) {
       await report(`- not run, ${app}, ${slug}: Payload cannot delete its documents again or reset it`)
     }
@@ -524,6 +527,9 @@ const services = async () => {
   ]
   await $`docker compose -f ${payloadDir}/test/docker-compose.yml -f ${compatDir}/services.yml up -d --wait --quiet-pull ${names}`
   await fetch('http://localhost:4566/payload-bucket', { method: 'PUT' })
+  for (const name of ['gcs-upload-sessions', 'payload-bucket']) {
+    await fetch('http://localhost:4443/storage/v1/b?project=test', { body: JSON.stringify({ name }), method: 'POST' })
+  }
 }
 
 const commands: Record<string, () => Promise<void>> = {
