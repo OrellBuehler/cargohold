@@ -447,9 +447,9 @@ async fn files_built_on_request_are_restored_if_the_config_still_builds_them() {
         assert!(is_empty(doc, "variants.card.filename") && is_empty(doc, "variants.card._stored"));
     }
 
-    let version = site.versions().await.pop().unwrap();
+    let latest = site.versions().await.pop().unwrap();
     site.restart(CARD, None).await;
-    let restored = site.restore(&version).await.unwrap();
+    let restored = site.restore(&latest).await.unwrap();
     let card = &restored["variants"]["card"];
     assert_eq!(card["_stored"], false);
     assert!(card["filename"].is_string());
@@ -457,6 +457,11 @@ async fn files_built_on_request_are_restored_if_the_config_still_builds_them() {
         assert!(card[name].is_null());
     }
     assert_eq!(site.shared.calls(), []);
+    let url = restored["url"].as_str().unwrap();
+    assert_eq!(site.get(url).await, (StatusCode::OK, built(160, "|saved")));
+    let original = &restored["original"]["filename"];
+    assert_eq!(site.read(original), png("", 160).data);
+    assert_ne!(Some(original), version.at("version.original.filename"));
 }
 
 #[tokio::test]

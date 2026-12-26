@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use cargohold_auth::{ensure_username_or_email, register, send_verification_email};
 use cargohold_contracts::{
-    AccessArgs, Create, Document, DocumentExt, Error, HookOperation, OperationArgs, Req, Result,
-    Value, db, execute_access,
+    AccessArgs, Create, Document, DocumentExt, Entity, Error, FieldError, HookOperation,
+    OperationArgs, Req, Result, Value, db, execute_access,
 };
 use cargohold_fields::fill_empty_slugs;
 use cargohold_files::{
@@ -138,6 +138,23 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
             override_access,
         )
         .await?;
+    }
+
+    if collection.custom_id_type.is_some() && with_locales.id().is_none() {
+        let missing = FieldError {
+            label: None,
+            locale: None,
+            message: req.t("validation:required"),
+            path: "id".into(),
+            table_name: None,
+        };
+        let entity = Entity::Collection(&collection.slug);
+        return Err(Error::validation(
+            &req.i18n,
+            Some(entity),
+            None,
+            vec![missing],
+        ));
     }
 
     let files = generated.files;

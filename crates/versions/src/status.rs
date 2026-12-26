@@ -235,9 +235,12 @@ pub fn published_in_locale(
         status.cloned().unwrap_or_default()
     };
     let mut merged_status = statuses(current);
-    let status = statuses(new)
-        .shift_remove(locale)
-        .or_else(|| merged_status.get(locale).cloned())
+    let given = statuses(new).shift_remove(locale);
+    let status = [given.as_ref(), merged_status.get(locale)]
+        .into_iter()
+        .flatten()
+        .find(|status| !status.is_null())
+        .cloned()
         .unwrap_or_else(|| DRAFT.into());
     let is_published = |status: &Value| status == PUBLISHED;
     let published: Vec<_> = merged_status

@@ -35,6 +35,9 @@ fn visit_rows(
             continue;
         };
         let in_localized = is_localized || field.localized;
+        if matches!(field.kind, FieldKind::Group(_) | FieldKind::Tab(_)) {
+            list_to_object(value);
+        }
         match (&field.kind, value) {
             (FieldKind::Group(_) | FieldKind::Tab(_), Value::Object(value)) => {
                 let has_locales = field.localized && !is_localized && is_by_locale(config, value);
@@ -56,7 +59,11 @@ fn visit_rows(
                         .collect(),
                     _ => continue,
                 };
-                for row in rows.into_iter().filter_map(Value::as_object_mut) {
+                for row in rows {
+                    list_to_object(row);
+                    let Some(row) = row.as_object_mut() else {
+                        continue;
+                    };
                     let fields = row_fields(config, field, row);
                     visit_rows(config, fields, row, in_localized, visit);
                     visit(row);
@@ -64,6 +71,16 @@ fn visit_rows(
             }
             _ => {}
         }
+    }
+}
+
+fn list_to_object(value: &mut Value) {
+    if let Value::Array(items) = value {
+        let items = std::mem::take(items).into_iter().enumerate();
+        *value = items
+            .map(|(index, item)| (index.to_string(), item))
+            .collect::<Document>()
+            .into();
     }
 }
 
