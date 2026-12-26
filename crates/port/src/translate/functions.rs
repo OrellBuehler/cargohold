@@ -19,6 +19,7 @@ use super::{
 use crate::{
     json,
     project::{FileId, Project},
+    schemas::holds_date,
 };
 
 const MARK: char = '\u{1}';
@@ -51,6 +52,7 @@ pub enum Given {
     Function(Work),
     Json,
     Request,
+    Schema,
     User,
 }
 
@@ -64,6 +66,7 @@ impl Given {
             Self::Function(work) => Kind::Function(work),
             Self::Json => Kind::Json,
             Self::Request => Kind::Request,
+            Self::Schema => Kind::Schema,
         }
     }
 
@@ -76,6 +79,7 @@ impl Given {
             Self::Function(work) => work.rust(!life.is_empty()),
             Self::Json => format!("Option<&{life}Value>"),
             Self::Request => format!("&{life}Req"),
+            Self::Schema => format!("&{life}Schema"),
             Self::User => format!("Option<&{life}User>"),
         }
     }
@@ -405,7 +409,7 @@ impl<'a> Translator<'_, 'a> {
         if !self.functions.contains_key(&key) {
             let is_shared = self.is_shared(file, &source);
             let kinds = given.iter().map(|term| match self.given_as(term) {
-                own @ (Given::Cms | Given::Function(_) | Given::Request) => own,
+                own @ (Given::Cms | Given::Function(_) | Given::Request | Given::Schema) => own,
                 own if is_shared => own,
                 _ => Given::Json,
             });
@@ -471,6 +475,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn lent_option(&mut self, term: &Term) -> Result<String> {
         Ok(match term.kind {
+            Kind::Dated => return stop("passes dates of zod to a function"),
             Kind::Json => term.code.clone(),
             Kind::Undefined => "None".into(),
             Kind::Item if term.is_place => format!("Some(&{})", term.code),
@@ -503,6 +508,7 @@ impl<'a> Translator<'_, 'a> {
                 Given::FormerDocument
             }
             Kind::Request if term.is_place => Given::Request,
+            Kind::Schema if !holds_date(self.project, self.graph, &term.constant) => Given::Schema,
             _ => Given::Json,
         }
     }

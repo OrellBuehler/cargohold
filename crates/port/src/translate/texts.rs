@@ -38,6 +38,10 @@ pub fn pattern_of(text: &str) -> Result<Term> {
     }
 }
 
+pub fn pattern_code(text: &str) -> Option<String> {
+    pattern_of(text).ok().map(|pattern| pattern.code)
+}
+
 pub fn date_value(term: &Term) -> Term {
     match term.code.as_str() {
         NOW => Term::new("now_iso()", Kind::Text),

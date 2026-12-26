@@ -31,6 +31,8 @@ pub struct Graph {
     pub used: usize,
     #[serde(default)]
     pub files: Vec<(FileId, Vec<(String, Value)>)>,
+    #[serde(default)]
+    pub schemas: Vec<(SiteId, Value)>,
     #[serde(skip)]
     pub captured: HashMap<NodeIndex, Vec<SymbolId>>,
     #[serde(skip)]
@@ -89,6 +91,7 @@ pub struct Node {
     pub changes: Option<Value>,
     pub place: Option<(usize, usize)>,
     pub result: Option<Value>,
+    pub schema: Option<Value>,
 }
 
 #[derive(Debug, Deserialize)]

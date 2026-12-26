@@ -1,0 +1,210 @@
+use oxc::ast::ast::{CallExpression, Expression};
+use oxc::span::Span;
+use serde_json::Value;
+
+use super::{
+    Kind, Result, Term, Translator, callbacks::only_expressions, constant_call, members::PARSED,
+    stop, values::bare,
+};
+use crate::{
+    graph::{Item, NodeIndex},
+    project::Resolved,
+    schemas::{
+        can_be_missing, holds_date, holds_strict_date, index_of, is_date, part_of, problem,
+        schema_of,
+    },
+};
+
+const ERRORS: &[(&str, &str, Kind)] = &[
+    ("flattenError", "flatten_error", Kind::Owned),
+    ("formatError", "format_error", Kind::Owned),
+    ("prettifyError", "prettify_error", Kind::Scalar),
+    ("treeifyError", "treeify_error", Kind::Owned),
+];
+
+pub fn is_zod(package: &str, name: &str) -> bool {
+    package == "zod" || package.starts_with("zod/") || package == "payload" && name == "z"
+}
+
+pub fn error_value(term: &Term) -> Term {
+    Term::new(format!("{}.error_json()", term.code), Kind::Owned)
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn schema_place(&self, index: NodeIndex, place: &Resolved) -> Result<Option<Term>> {
+        let Some(schema) = schema_of(self.graph, index) else {
+            return Ok(None);
+        };
+        if let Some(problem) = problem(self.project, self.graph, schema) {
+            return stop(problem);
+        }
+        Ok(constant_call(index, place).map(|call| Term {
+            constant: schema.clone(),
+            ..Term::place(call, Kind::Schema)
+        }))
+    }
+
+    pub fn inline_schema(&self, span: Span) -> Result<Option<Term>> {
+        let Some(site) = self.project.schema_site(self.file, span) else {
+            return Ok(None);
+        };
+        let mut schemas = self.graph.schemas.iter();
+        let found = schemas.find(|(own, _)| *own == site);
+        match found.and_then(|(_, value)| index_of(self.graph, value)) {
+            Some(index) => self.schema_place(index, &Resolved::Default(self.file)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn known_schema(&self, value: &Value) -> Result<Option<Term>> {
+        match self.graph.item(value) {
+            Item::Node(index, _) => self.schema_place(index, &Resolved::Default(self.file)),
+            _ => Ok(None),
+        }
+    }
+
+    pub fn zod_name(&self, callee: &Expression<'a>) -> Option<String> {
+        if let Some((package, name)) = self.imported(callee) {
+            return is_zod(&package, &name).then_some(name);
+        }
+        let Expression::StaticMemberExpression(member) = callee.get_inner_expression() else {
+            return None;
+        };
+        let (package, name) = self.imported(&member.object)?;
+        let is_all = matches!(&*name, "*" | "default" | "z");
+        (is_all && is_zod(&package, &name)).then(|| member.property.name.to_string())
+    }
+
+    pub fn zod_call(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
+        let Some(name) = self.zod_name(&call.callee) else {
+            return Ok(None);
+        };
+        let arguments = only_expressions(&call.arguments).unwrap_or_default();
+        let error = ERRORS.iter().find(|(own, ..)| *own == name);
+        match (error, arguments.as_slice()) {
+            (Some((_, method, kind)), [error]) => {
+                let error = self.value(error)?;
+                match error.kind {
+                    Kind::Error | Kind::SchemaError => Ok(Some(Term::new(
+                        format!("{}.{method}()", error.code),
+                        *kind,
+                    ))),
+                    _ => stop(format!("calls {}", self.snippet(&call.callee))),
+                }
+            }
+            (None, [schema, value]) => {
+                let schema = self.value(schema)?;
+                match schema.kind {
+                    Kind::Schema => self.checked_with(&schema, &name, value),
+                    _ => Ok(None),
+                }
+            }
+            _ => Ok(None),
+        }
+    }
+
+    pub fn schema_method(
+        &mut self,
+        object: &Term,
+        method: &str,
+        call: &CallExpression<'a>,
+    ) -> Result<Option<Term>> {
+        let arguments = only_expressions(&call.arguments).unwrap_or_default();
+        match (object.kind, method, arguments.as_slice()) {
+            (Kind::Schema, _, [value]) => self.checked_with(object, method, value),
+            (Kind::Error | Kind::SchemaError, "flatten" | "format", []) => Ok(Some(Term::new(
+                format!("{}.{method}_error()", object.code),
+                Kind::Owned,
+            ))),
+            (Kind::Error | Kind::SchemaError, "flatten" | "format", _) => {
+                stop("changes the messages of zod")
+            }
+            _ => Ok(None),
+        }
+    }
+
+    fn checked_with(
+        &mut self,
+        schema: &Term,
+        method: &str,
+        value: &Expression<'a>,
+    ) -> Result<Option<Term>> {
+        let throws = match method {
+            "parse" | "parseAsync" => true,
+            "safeParse" | "safeParseAsync" => false,
+            _ => return Ok(None),
+        };
+        let term = self.value(value)?;
+        let value = match term.kind {
+            Kind::Dated => self.reference(&term)?,
+            _ => self.by_reference(&term)?,
+        };
+        if value.contains("iso") && holds_strict_date(self.graph, &schema.constant) {
+            return stop("checks a date with zod");
+        }
+        if !throws {
+            return Ok(Some(Term {
+                constant: schema.constant.clone(),
+                ..Term::new(
+                    format!("{}.safe_parse({value})", schema.code),
+                    Kind::Fields(PARSED),
+                )
+            }));
+        }
+        self.must_throw()?;
+        let code = format!("{}.parse({value})?", schema.code);
+        let term = Term::new(code, Kind::Owned);
+        Ok(Some(self.with_dates(term, &schema.constant)))
+    }
+
+    pub fn with_dates(&self, term: Term, schema: &Value) -> Term {
+        if is_date(self.project, self.graph, schema) && !can_be_missing(self.graph, schema) {
+            return self.date_of(&term);
+        }
+        match holds_date(self.project, self.graph, schema) {
+            true => Term {
+                kind: Kind::Dated,
+                constant: schema.clone(),
+                ..term
+            },
+            false => term,
+        }
+    }
+
+    pub fn date_of(&self, term: &Term) -> Term {
+        let code = match term.code.ends_with(')') || !term.is_place {
+            true => bare(&term.code).to_string(),
+            false => format!("&{}", term.code),
+        };
+        Term::new(format!("time_of({code})"), Kind::Date)
+    }
+
+    pub fn dated_member(&self, object: &Term, key: &str) -> Result<Term> {
+        if is_date(self.project, self.graph, &object.constant) {
+            return stop(format!("reads `{key}` of a date"));
+        }
+        let term = Term {
+            is_place: object.is_place,
+            ..Term::new(
+                format!("{}.prop({})", object.code, crate::rust::quote(key)),
+                Kind::Json,
+            )
+        };
+        Ok(match part_of(self.graph, &object.constant, key) {
+            Some(part) => self.with_dates(term, part),
+            None if key == "length" => return stop("reads the length of a list with dates"),
+            None => term,
+        })
+    }
+
+    pub fn is_optional_date(&self, term: &Term) -> bool {
+        term.kind == Kind::Dated && is_date(self.project, self.graph, &term.constant)
+    }
+
+    pub fn as_date(&self, term: Term) -> Term {
+        match self.is_optional_date(&term) {
+            true => self.date_of(&term),
+            false => term,
+        }
+    }
+}

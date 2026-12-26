@@ -116,6 +116,7 @@ impl<'a> Literals<'_, 'a> {
             changes: None,
             place: None,
             result: None,
+            schema: None,
         });
         self.sites.push((site, value.clone()));
         Some(value)

@@ -341,6 +341,17 @@ const TRAITS: &[(&str, &[&str])] = &[
     ),
     ("When", &["when", "when_some"]),
     ("WithHeader", &["with_header", "with_headers"]),
+    (
+        "ZodError",
+        &[
+            "error_json",
+            "flatten_error",
+            "format_error",
+            "issues",
+            "prettify_error",
+            "treeify_error",
+        ],
+    ),
 ];
 
 const SHARED: &[&str] = &[
@@ -597,7 +608,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "Duration" => uses_duration = true,
             _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
-            Some(':') if matches!(name, "date_fns" | "lodash" | "log") => {
+            Some(':') if matches!(name, "date_fns" | "lodash" | "log" | "zod") => {
                 traits.insert(name);
             }
             Some(':') if matches!(name, "images" | "languages") => {
@@ -614,6 +625,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                     | "NumberFormat"
                     | "SearchParams"
                     | "Set"
+                    | "Schema"
                     | "Shared"
                     | "Slug"
                     | "Url"

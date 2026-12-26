@@ -163,6 +163,7 @@ mod adapters;
 mod editor;
 mod environment;
 mod plugins;
+mod schemas;
 mod storage;
 
 use environment::{Given, Step};
@@ -203,6 +204,7 @@ pub struct Emitter<'e, 'a> {
     base: &'e str,
     folder: PathBuf,
     edited: Edited,
+    checked: Option<&'e Value>,
     constants: HashMap<Constant, (ModuleId, String)>,
     states: BTreeMap<String, State>,
     locks: HashMap<String, (ModuleId, String)>,
@@ -282,6 +284,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             base,
             folder: project.root.clone(),
             edited,
+            checked: None,
             constants: HashMap::new(),
             states: BTreeMap::new(),
             locks: HashMap::new(),
@@ -2199,7 +2202,15 @@ impl<'e, 'a> Emitter<'e, 'a> {
             let Site { file, span, .. } = self.project.sites[site];
             self.settle(file, span);
         }
-        let mut translated = translate(self.project, self.graph, node, signature, is_positional);
+        let checked = self.checked.take();
+        let mut translated = translate(
+            self.project,
+            self.graph,
+            node,
+            signature,
+            is_positional,
+            checked,
+        );
         let mut used = Vec::new();
         if let Ok(function) = &mut translated {
             self.add_states(&function.states);
@@ -2486,11 +2497,21 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
         };
         let module = self.module_of(constant.file);
-        let name = self.modules[module].name(&[snake(&name)]);
         let value = serde_json::json!({ "$": constant.index });
-        let (kind, code) = match self.graph.collection(&value) {
-            Some((kind, items)) => (kind, format!("{kind}::new({})", value_code(&items))),
-            None => {
+        let schema = self.graph.nodes[constant.index].schema.as_ref();
+        let (name, at) = match schema {
+            Some(_) => self.schema_name(&constant, &value).unwrap_or((name, at)),
+            None => (name, at),
+        };
+        let name = self.modules[module].name(&[snake(&name)]);
+        let own = (module, name.clone());
+        let (kind, code) = match (schema, self.graph.collection(&value)) {
+            (Some(schema), _) => {
+                self.constants.insert(constant, own);
+                ("Schema", self.schema(module, at, &name, schema))
+            }
+            (None, Some((kind, items))) => (kind, format!("{kind}::new({})", value_code(&items))),
+            (None, None) => {
                 let value = self.graph.plain(&value, 0).unwrap_or_default();
                 ("Value", value_code(&value))
             }
@@ -2567,6 +2588,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             let node = Node {
                 changes: None,
                 place: None,
+                schema: None,
                 kind: NodeKind::Function {
                     name: export.into(),
                     source: None,

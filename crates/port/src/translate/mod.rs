@@ -19,6 +19,7 @@ mod operations;
 mod outputs;
 mod packages;
 mod rich_texts;
+mod schemas;
 mod statements;
 mod states;
 mod tables;
@@ -59,13 +60,15 @@ use changes::Target;
 use functions::{Function, Given};
 pub use functions::{HELPER, Helper};
 use members::{
-    ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, Parameters, REQUEST, TOOL_RESPONSE,
-    UPLOAD, parameters,
+    ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, PARSED, Parameters, REQUEST,
+    TOOL_RESPONSE, UPLOAD, parameters,
 };
 use operations::FILE_PART;
 pub use outputs::Output;
 pub use packages::is_known_package;
+pub use schemas::is_zod;
 pub use states::State;
+pub use texts::pattern_code;
 use states::States;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
@@ -240,6 +243,7 @@ struct Translator<'t, 'a> {
     graph: &'t Graph,
     file: FileId,
     environment: &'t [(String, Value)],
+    checked: Option<&'t Value>,
     locals: HashMap<SymbolId, Local<'a>>,
     aliases: HashMap<SymbolId, Target>,
     stored: HashSet<u32>,
@@ -418,6 +422,7 @@ pub fn translate(
     node: &Node,
     signature: &Signature,
     is_positional: bool,
+    checked: Option<&Value>,
 ) -> std::result::Result<Translation, String> {
     let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
         return Err("comes from a package".into());
@@ -443,6 +448,7 @@ pub fn translate(
             };
             let mut translator = Translator {
                 environment,
+                checked,
                 request: request_in(&parameters),
                 is_entry: true,
                 owns_file: signature.args == "BeforeOperationArgs",
@@ -882,7 +888,7 @@ fn is_one_expression(code: &str) -> bool {
     })
 }
 
-fn is_whole(code: &str) -> bool {
+pub fn is_whole(code: &str) -> bool {
     let mut depth = 0;
     code.chars().all(|letter| {
         depth += match letter {
@@ -933,6 +939,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             graph,
             file,
             environment: &[],
+            checked: None,
             locals: HashMap::new(),
             aliases: HashMap::new(),
             stored: HashSet::new(),
@@ -988,6 +995,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 .places
                 .get(at)
                 .map(|(code, kind)| Term::place(format!("{}{code}", parameters.name), *kind));
+            let term = match (term, self.checked) {
+                (Some(term), Some(schema)) => Some(self.with_dates(term, schema)),
+                (term, _) => term,
+            };
             let term = match term {
                 Some(term) => Ok(term),
                 None => stop("takes more parameters"),
@@ -1208,6 +1219,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             graph: self.graph,
             file: self.file,
             environment: self.environment,
+            checked: None,
             locals: self.locals.clone(),
             aliases: self.aliases.clone(),
             stored: self.stored.clone(),
@@ -1375,6 +1387,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             ) if name == "RegExp" => texts::pattern_of(text),
             Item::Node(index, _) => {
                 let is_fixed = !self.project.is_changed(&place);
+                if is_fixed && let Some(term) = self.schema_place(index, &place)? {
+                    return Ok(term);
+                }
                 if let Some((name @ ("Map" | "Set"), items)) = self.graph.collection(value)
                     && is_fixed
                     && !self.graph.holds_environment(&items)
@@ -1511,7 +1526,14 @@ impl<'t, 'a> Translator<'t, 'a> {
             )),
             Kind::Collections => self.computed(term, &Term::constant(key.into())),
             Kind::Fields(COLLECTION_IN) if key == "config" => Ok(term.clone()),
+            Kind::Dated => self.dated_member(term, key),
+            Kind::Fields(PARSED) if key == "data" => {
+                Ok(self.with_dates(find(PARSED)?, &term.constant))
+            }
             Kind::Fields(table) => find(table),
+            Kind::Error | Kind::SchemaError if key == "issues" => {
+                Ok(Term::new(format!("{}.issues()", term.code), Kind::Json))
+            }
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
             Kind::Link => find(LINK),
@@ -1528,7 +1550,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             Kind::Error if key == "message" => {
                 Ok(Term::place(format!("{}.message", term.code), Kind::Text))
             }
-            Kind::Failure if matches!(key, "message" | "name") => {
+            Kind::Failure | Kind::SchemaError if matches!(key, "message" | "name") => {
                 let part = match key {
                     "name" => "&*error.name",
                     _ => "error.message.as_str()",

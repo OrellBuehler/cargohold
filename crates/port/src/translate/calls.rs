@@ -58,6 +58,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             graph: self.graph,
             file,
             environment,
+            checked: None,
             locals: HashMap::new(),
             aliases: HashMap::new(),
             stored: HashSet::new(),
@@ -328,6 +329,12 @@ impl<'a> Translator<'_, 'a> {
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
+        if let Some(term) = self.inline_schema(call.span)? {
+            return Ok(term);
+        }
+        if let Some(term) = self.zod_call(call)? {
+            return Ok(term);
+        }
         if let Some(term) = self.package_call(call)? {
             return Ok(term);
         }
@@ -470,6 +477,10 @@ impl<'a> Translator<'_, 'a> {
         if object.kind == Kind::Constant && object.constant.is_array() && method != "toString" {
             let list = self.reference(&object)?;
             object = Term::new(list, Kind::Item);
+        }
+        object = self.as_date(object);
+        if let Some(term) = self.schema_method(&object, method, call)? {
+            return Ok(term);
         }
         if let Some(arguments) = only_expressions(&call.arguments) {
             if let Some(term) = self.collection_method(&object, method, &arguments)? {

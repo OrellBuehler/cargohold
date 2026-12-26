@@ -58,6 +58,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
             site: Some(*site),
             call: None,
             result: None,
+            schema: None,
         })
         .collect();
     nodes.push(Node {
@@ -71,6 +72,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         site: None,
         call: None,
         result: None,
+        schema: None,
     });
     let mut graph = Graph {
         choices: Default::default(),
@@ -83,13 +85,14 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         captured: Default::default(),
         literals: Default::default(),
         references: Vec::new(),
+        schemas: Vec::new(),
     };
     literals::add(&mut graph, &project);
     let rule = functions
         .iter()
         .position(|(_, name)| name == "rule")
         .unwrap();
-    translate(&project, &graph, &graph.nodes[rule], signature, false).map(|function| {
+    translate(&project, &graph, &graph.nodes[rule], signature, false, None).map(|function| {
         let mut body = String::new();
         for helper in &function.helpers {
             let is_async = if helper.is_async { "async " } else { "" };

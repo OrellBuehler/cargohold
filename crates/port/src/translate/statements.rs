@@ -398,7 +398,7 @@ impl<'a> Translator<'_, 'a> {
         lines.push(format!("let {name} = {};", bare(&code)));
         match kind {
             Kind::Bool => boolean(name),
-            Kind::Choice => Term {
+            Kind::Choice | Kind::Dated | Kind::Fields(_) => Term {
                 constant: term.constant,
                 ..Term::place(name, kind)
             },

@@ -9,7 +9,7 @@ use oxc::{
         },
     },
     semantic::NodeId,
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 
 use crate::{
@@ -72,16 +72,16 @@ impl Edits {
         });
     }
 
-    fn apply(mut self, source: &str) -> String {
+    fn apply(mut self, source: &str, part: Span) -> String {
         self.0.sort_by_key(|edit| (edit.at, edit.order));
-        let mut output = String::with_capacity(source.len() * 2);
-        let mut position = 0;
+        let mut output = String::with_capacity(part.size() as usize * 2);
+        let mut position = part.start as usize;
         for edit in self.0 {
             output.push_str(&source[position..edit.at as usize]);
             output.push_str(&edit.text);
             position = edit.until as usize;
         }
-        output.push_str(&source[position..]);
+        output.push_str(&source[position..part.end as usize]);
         output
     }
 }
@@ -99,11 +99,43 @@ pub fn instrument(project: &Project<'_>, captures: &Captures) -> BTreeMap<String
 
 fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> String {
     let file = &project.files[id];
+    let mut source = instrument_part(project, id, captures, file.program.span);
+    let schemas = (0..project.sites.len()).filter(|site| {
+        project.sites[*site].file == id && project.sites[*site].kind == SiteKind::Schema
+    });
+    for site in schemas {
+        let build = instrument_part(project, id, captures, project.sites[site].span);
+        source.push_str(&format!("\n;__cargohold.schema({site}, () => ({build}));"));
+    }
+    if !project.reads_environment(id, file.program.span) {
+        return source;
+    }
+    let names = project.known_names(id);
+    let getters = names
+        .iter()
+        .map(|name| format!("get {name}() {{ return {name} }}"));
+    let getters: Vec<String> = getters.collect();
+    format!(
+        "{source}\n;__cargohold.file({id}, () => ({{{}}}));\n",
+        getters.join(", ")
+    )
+}
+
+fn instrument_part(
+    project: &Project<'_>,
+    id: FileId,
+    captures: &Captures,
+    part: Span,
+) -> String {
+    let file = &project.files[id];
     let mut edits = Edits(Vec::new());
     let mut sites: Vec<SiteId> = file.sites.values().flatten().copied().collect();
     sites.sort_unstable();
     for site in sites {
         let span = project.sites[site].span;
+        if !part.contains_inclusive(span) {
+            continue;
+        }
         match project.sites[site].kind {
             SiteKind::Array => edits.wrap(
                 span.start,
@@ -128,6 +160,7 @@ fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> St
             SiteKind::Function => instrument_function(project, id, site, &mut edits),
             SiteKind::Call => instrument_call(project, id, site, captures, &mut edits),
             SiteKind::Choice => instrument_choice(project, site, &mut edits),
+            SiteKind::Schema => {}
             SiteKind::Decision => {
                 edits.surround(
                     span.start,
@@ -138,23 +171,13 @@ fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> St
         }
     }
     for node in file.semantic.nodes().iter() {
-        if let AstKind::Class(class) = node.kind() {
+        if let AstKind::Class(class) = node.kind()
+            && part.contains_inclusive(class.span)
+        {
             instrument_class(project, id, class, &mut edits);
         }
     }
-    let source = edits.apply(file.source);
-    if !project.reads_environment(id, file.program.span) {
-        return source;
-    }
-    let names = project.known_names(id);
-    let getters = names
-        .iter()
-        .map(|name| format!("get {name}() {{ return {name} }}"));
-    let getters: Vec<String> = getters.collect();
-    format!(
-        "{source}\n;__cargohold.file({id}, () => ({{{}}}));\n",
-        getters.join(", ")
-    )
+    edits.apply(file.source, part)
 }
 
 fn instrument_choice(project: &Project<'_>, site: SiteId, edits: &mut Edits) {
