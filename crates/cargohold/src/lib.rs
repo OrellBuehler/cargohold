@@ -15,6 +15,7 @@ pub use cargohold_cli::Program;
 pub use cargohold_cloud_storage as storage;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
+pub use cargohold_db_sqlite::{Sqlite, sqlite};
 pub use cargohold_files::{
     AdminHandler, CloudAdapter, CloudCollection, CloudFile, CloudFolder, CloudStorage, CloudUpload,
     file_at, register_upload_variants,

@@ -1,8 +1,8 @@
-mod blocks_as_json;
-mod localize_status;
+pub(crate) mod blocks_as_json;
+pub(crate) mod localize_status;
 mod relations;
-mod row_ids;
-mod variants;
+pub(crate) mod row_ids;
+pub(crate) mod variants;
 
 use cargohold_contracts::{
     Database, Error, Result,
@@ -12,7 +12,7 @@ use cargohold_sql::{Context, Store};
 pub use row_ids::{Plan as RowIdPlan, plan as row_id_plan};
 use variants::Direction;
 
-use crate::snapshot::Snapshot;
+use crate::{create::raw_string, snapshot::Snapshot};
 
 const NAMES: [&str; 5] = [
     "blocks-as-json",
@@ -29,7 +29,7 @@ pub enum Code {
 }
 
 pub struct Created {
-    pub snapshot: Option<Snapshot>,
+    pub snapshot: Option<String>,
     pub up: Code,
     pub down: Code,
 }
@@ -47,6 +47,39 @@ pub fn named(path: &str, is_file: bool) -> Result<Option<&'static str>> {
     known(path).map(Some).ok_or_else(|| missing(path))
 }
 
+pub fn needed<T>(name: &str, previous: Option<T>) -> Result<T> {
+    previous.ok_or_else(|| {
+        Error::internal(format!(
+            "The migration {name} requires the snapshot of a previous migration that matches the \
+             existing database. Copy the migrations of the existing app into the migration folder \
+             first."
+        ))
+    })
+}
+
+pub fn call(migration: &str) -> Code {
+    Code::Predefined(format!("PredefinedMigration::{migration}"))
+}
+
+pub fn call_row_ids(plan: Option<RowIdPlan>) -> Result<Code> {
+    let Some(plan) = plan else {
+        return Ok(Code::Nothing(
+            "No legacy array or block row IDs need conversion.",
+        ));
+    };
+    let plan = raw_string(&serde_json::to_string_pretty(&plan)?);
+    Ok(call(&format!(
+        "RowIds {{\n        plan: {plan}\n        .into(),\n    }}"
+    )))
+}
+
+pub fn call_blocks_as_json(before: &str, after: &str) -> Code {
+    let (before, after) = (raw_string(before), raw_string(after));
+    call(&format!(
+        "BlocksAsJson {{\n        before: {before}\n        .into(),\n        after: {after}\n        .into(),\n    }}"
+    ))
+}
+
 pub fn create(
     name: &str,
     store: &Store,
@@ -54,39 +87,19 @@ pub fn create(
     prompt: Option<&dyn Prompt>,
 ) -> Result<Created> {
     let (config, schema) = (&store.config, &store.schema);
-    let needed = |previous: Option<Snapshot>| {
-        previous.ok_or_else(|| {
-            Error::internal(format!(
-                "The migration {name} requires the snapshot of a previous migration that matches \
-                 the existing database. Copy the migrations of the existing app into the migration \
-                 folder first."
-            ))
-        })
-    };
-    let predefined = |name: &str| Code::Predefined(format!("PredefinedMigration::{name}"));
     let renewed = |snapshot: Snapshot, before: &Snapshot| {
         let mut snapshot = snapshot;
         snapshot.renew(before)?;
-        Ok::<_, Error>(Some(snapshot))
+        Ok::<_, Error>(Some(snapshot.to_json()?))
     };
     match name {
         "row-ids" => {
-            let before = needed(previous)?;
+            let before = needed(name, previous)?;
             let after = Snapshot::of(schema, &before)?;
             let (snapshot, plan) = row_ids::plan(&before, &after, schema.options.id)?;
-            let up = match plan {
-                Some(plan) => {
-                    let plan = serde_json::to_string_pretty(&plan)?;
-                    let plan = crate::create::raw_string(&plan);
-                    predefined(&format!(
-                        "RowIds {{\n        plan: {plan}\n        .into(),\n    }}"
-                    ))
-                }
-                None => Code::Nothing("No legacy array or block row IDs need conversion."),
-            };
             Ok(Created {
                 snapshot: renewed(snapshot, &before)?,
-                up,
+                up: call_row_ids(plan)?,
                 down: Code::Nothing(""),
             })
         }
@@ -100,8 +113,8 @@ pub fn create(
             };
             Ok(Created {
                 snapshot,
-                up: predefined("SizesToVariants"),
-                down: predefined("VariantsToSizes"),
+                up: call("SizesToVariants"),
+                down: call("VariantsToSizes"),
             })
         }
         "localize-status" => {
@@ -115,30 +128,25 @@ pub fn create(
             };
             Ok(Created {
                 snapshot,
-                up: predefined("LocalizeStatus"),
+                up: call("LocalizeStatus"),
                 down: Code::Nothing(""),
             })
         }
         "relationships-v2-v3" => {
-            let before = needed(previous)?;
+            let before = needed(name, previous)?;
             let after = Snapshot::of(schema, &before)?;
             let script = relations::create(&before, &after, schema, &store.layout, prompt)?;
             Ok(Created {
-                snapshot: Some(after),
+                snapshot: Some(after.to_json()?),
                 up: Code::Script(script),
                 down: Code::Nothing(""),
             })
         }
         _ => {
             let steps = blocks_as_json::create(store, &previous.unwrap_or_default())?;
-            let text = |sql: &str| crate::create::raw_string(sql);
             Ok(Created {
-                up: predefined(&format!(
-                    "BlocksAsJson {{\n        before: {}\n        .into(),\n        after: {}\n        .into(),\n    }}",
-                    text(&steps.before),
-                    text(&steps.after),
-                )),
-                snapshot: Some(steps.snapshot),
+                up: call_blocks_as_json(&steps.before, &steps.after),
+                snapshot: Some(steps.snapshot.to_json()?),
                 down: Code::Nothing(""),
             })
         }

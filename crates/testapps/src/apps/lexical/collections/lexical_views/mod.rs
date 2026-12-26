@@ -1,5 +1,3 @@
-pub mod blocks;
-
 use cargohold::{
     Block, Collection, Labels, json, rich_text,
     richtext::{Feature, blocks_feature, lexical},

@@ -1,12 +1,10 @@
 pub mod hooks;
 
-use std::env;
-
 use cargohold::{
-    Access, Autosave, Collection, CollectionAdmin, CollectionVersions, Document, Drafts, Field,
-    FieldAdmin, FieldHookArgs, FilterOptions, FilterOptionsArgs, Function, LivePreview, Position,
-    PreviewUrl, Select, UrlArgs, Value, array, date, document, field,
-    js::{Assign, Js, Prop, encode_uri_component, search_params},
+    Access, Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, Field, FieldAdmin,
+    FieldHookArgs, FilterOptions, FilterOptionsArgs, Function, LivePreview, Position, PreviewUrl,
+    Select, UrlArgs, Value, array, date, document, field,
+    js::{Assign, Js, Prop, encode_uri_component},
     json, now_iso,
     plugins::seo::{
         meta_description_field, meta_image_field, meta_title_field, overview_field, preview_field,
@@ -25,6 +23,7 @@ use crate::apps::templates::website::src::{
         banner::config, code::config as code_config, media_block::config as media_block_config,
     },
     collections::posts::hooks::{populate_authors, revalidate_post},
+    utilities::generate_preview_path,
 };
 
 fn meta() -> Field {
@@ -70,10 +69,22 @@ pub fn posts() -> Collection {
         .admin(
             CollectionAdmin::new()
                 .default_columns(["title", "slug", "updatedAt"])
-                .live_preview(
-                    LivePreview::new().url(PreviewUrl::Function(Function::new(posts_url))),
-                )
-                .preview(posts_preview)
+                .live_preview(LivePreview::new().url(PreviewUrl::Function(Function::new(
+                    |args: UrlArgs| {
+                        generate_preview_path::generate_preview_path(
+                            Some(&Value::from("posts")),
+                            args.data.prop("slug"),
+                        )
+                        .string()
+                    },
+                ))))
+                .preview(|args: UrlArgs| {
+                    generate_preview_path::generate_preview_path(
+                        Some(&Value::from("posts")),
+                        args.data.prop("slug"),
+                    )
+                    .string()
+                })
                 .use_as_title("title"),
         )
         .field(text("title").required())
@@ -164,40 +175,6 @@ pub fn posts() -> Collection {
                 )
                 .max_per_doc(50),
         )
-}
-
-fn posts_url(args: UrlArgs) -> Option<String> {
-    if args.data.prop("slug").is_undefined() || args.data.prop("slug").is_null() {
-        return None;
-    }
-    let encoded_slug = encode_uri_component(args.data.prop("slug"));
-    let encoded_params = search_params(
-        Document::new()
-            .with("path", format!("/posts/{}", encoded_slug))
-            .with(
-                "previewSecret",
-                env::var("PREVIEW_SECRET").ok().truthy_or(""),
-            ),
-    );
-    let url = format!("/next/preview?{}", encoded_params);
-    Some(url.to_string())
-}
-
-fn posts_preview(args: UrlArgs) -> Option<String> {
-    if args.data.prop("slug").is_undefined() || args.data.prop("slug").is_null() {
-        return None;
-    }
-    let encoded_slug = encode_uri_component(args.data.prop("slug"));
-    let encoded_params = search_params(
-        Document::new()
-            .with("path", format!("/posts/{}", encoded_slug))
-            .with(
-                "previewSecret",
-                env::var("PREVIEW_SECRET").ok().truthy_or(""),
-            ),
-    );
-    let url = format!("/next/preview?{}", encoded_params);
-    Some(url.to_string())
 }
 
 fn published_at_before_change(args: FieldHookArgs) -> Option<Value> {

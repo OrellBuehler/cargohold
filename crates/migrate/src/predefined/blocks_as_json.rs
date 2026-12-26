@@ -22,7 +22,7 @@ use crate::{
 const PAGE: i64 = 100;
 
 #[derive(Debug)]
-struct Create;
+pub(crate) struct Create;
 
 impl Prompt for Create {
     fn confirm(&self, _question: &str) -> Result<bool> {
@@ -40,7 +40,7 @@ pub struct Steps {
     pub after: String,
 }
 
-fn options(store: &Store, blocks_as_json: bool) -> Options {
+pub(crate) fn options(store: &Store, blocks_as_json: bool) -> Options {
     Options {
         blocks_as_json,
         ..store.schema.options.clone()
@@ -99,36 +99,65 @@ fn with(before: &Snapshot, added: &[Statement]) -> Snapshot {
     snapshot
 }
 
-fn block_paths(fields: &[Node], prefix: &str, paths: &mut Vec<String>) {
+#[derive(Clone)]
+pub(crate) enum Step {
+    Field(String),
+    Row,
+}
+
+impl Step {
+    fn pattern(&self) -> String {
+        match self {
+            Self::Field(name) => path_pattern(name),
+            Self::Row => "\\d+".into(),
+        }
+    }
+}
+
+fn add_block_paths(fields: &[Node], prefix: &[Step], paths: &mut Vec<Vec<Step>>) {
     for node in fields {
-        let path = format!("{prefix}{}", path_pattern(&node.name));
+        let mut path = prefix.to_vec();
+        path.push(Step::Field(node.name.clone()));
         match &node.kind {
             NodeKind::Blocks(_) => paths.push(path),
-            NodeKind::Group(fields) => block_paths(fields, &format!("{path}\\."), paths),
+            NodeKind::Group(fields) => add_block_paths(fields, &path, paths),
             NodeKind::Array(rows) => {
-                block_paths(&rows.fields, &format!("{path}\\.\\d+\\."), paths);
+                path.push(Step::Row);
+                add_block_paths(&rows.fields, &path, paths);
             }
             _ => {}
         }
     }
 }
 
-fn leftovers(layout: &Layout, after: &Snapshot, schema: &str) -> Vec<String> {
-    let mut statements = Vec::new();
+pub(crate) fn block_paths(layout: &Layout) -> Vec<(&str, Vec<Vec<Step>>)> {
+    let mut found = Vec::new();
     for entity in layout.entities() {
         let mut paths = Vec::new();
-        block_paths(&entity.rows.fields, "", &mut paths);
+        add_block_paths(&entity.rows.fields, &[], &mut paths);
         let relations = entity.relations.as_ref().map(|relations| &relations.table);
         let tables = [relations, entity.texts.as_ref(), entity.numbers.as_ref()];
-        for table in tables.into_iter().flatten() {
-            if !paths.is_empty() && after.tables.contains_key(&key(schema, table)) {
-                let pattern = literal(&format!("^({})\\.", paths.join("|")));
-                let table = Name::new(schema, table);
-                statements.push(format!("delete from {table} where path ~ {pattern};"));
-            }
+        for table in tables.into_iter().flatten().filter(|_| !paths.is_empty()) {
+            found.push((table.as_str(), paths.clone()));
         }
     }
-    statements
+    found
+}
+
+fn leftovers(layout: &Layout, after: &Snapshot, schema: &str) -> Vec<String> {
+    let tables = block_paths(layout).into_iter();
+    let tables = tables.filter(|(table, _)| after.tables.contains_key(&key(schema, table)));
+    let statements = tables.map(|(table, paths)| {
+        let paths = paths.iter().map(|path| {
+            let steps: Vec<_> = path.iter().map(Step::pattern).collect();
+            steps.join("\\.")
+        });
+        let paths: Vec<_> = paths.collect();
+        let pattern = literal(&format!("^({})\\.", paths.join("|")));
+        let table = Name::new(schema, table);
+        format!("delete from {table} where path ~ {pattern};")
+    });
+    statements.collect()
 }
 
 fn has_blocks(fields: &[FlattenedField]) -> bool {

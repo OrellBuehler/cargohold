@@ -1,4 +1,4 @@
-use cargohold::{AfterChangeArgs, Collection, Document, Result};
+use cargohold::{AfterChangeArgs, Collection, Document};
 
 pub fn unversioned_cloud_media() -> Collection {
     Collection::new("unversioned-cloud-media")
@@ -10,6 +10,6 @@ pub fn unversioned_cloud_media() -> Collection {
         .versions(false)
 }
 
-fn unversioned_cloud_media_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Ok(None)
+fn unversioned_cloud_media_after_change(_: AfterChangeArgs) -> Option<Document> {
+    None
 }

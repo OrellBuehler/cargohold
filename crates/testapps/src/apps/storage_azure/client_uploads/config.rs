@@ -1,12 +1,15 @@
 use cargohold::{
-    CloudCollection, Collection, Config, DefaultValue, TypescriptConfig, Upload, UploadConfig, text,
+    CloudCollection, Collection, Config, DefaultValue, TypescriptConfig, Upload, UploadConfig,
+    Value,
+    js::{Js, in_radix, random},
+    text,
 };
 
 use crate::apps::{
     helpers::shared::storage_emulators::azure_storage,
     storage_azure::{
         client_uploads::{
-            collections::{media_header_only, media_header_only_with_sizes, media_with_doc_prefix},
+            collections::{media_header_only, media_header_only_with_sizes},
             transformers::transformers,
         },
         collections::{media, users},
@@ -42,9 +45,12 @@ fn media_with_doc_prefix() -> Collection {
                 .filename_compound_index(["prefix", "filename"])
                 .allow_restricted_file_types(true),
         )
-        .field(text("prefix").default_value(DefaultValue::function(
-            media_with_doc_prefix::prefix_default_value,
-        )))
+        .field(text("prefix").default_value(DefaultValue::function(|_| {
+            Value::from(format!(
+                "doc-{}",
+                in_radix(random(), 36).slice(2, 10).to_text()
+            ))
+        })))
         .versions(false)
 }
 

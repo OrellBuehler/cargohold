@@ -19,6 +19,25 @@ pub struct Condition {
     level: Level,
 }
 
+fn method_of(operator: BinaryOperator, is_swapped: bool) -> &'static str {
+    match (operator, is_swapped) {
+        (BinaryOperator::LessThan, false) | (BinaryOperator::GreaterThan, true) => "is_below",
+        (BinaryOperator::GreaterThan, _) | (BinaryOperator::LessThan, _) => "is_above",
+        (BinaryOperator::LessEqualThan, false) | (BinaryOperator::GreaterEqualThan, true) => {
+            "is_at_most"
+        }
+        _ => "is_at_least",
+    }
+}
+
+fn opposite(left: &str, operator: BinaryOperator, right: &str) -> String {
+    let is_literal = left.starts_with(|letter: char| letter.is_ascii_digit() || letter == '-');
+    match is_literal {
+        true => format!("!({right}).{}({left})", method_of(operator, true)),
+        false => format!("!{left}.{}({right})", method_of(operator, false)),
+    }
+}
+
 impl Condition {
     pub fn constant(value: bool) -> Self {
         Self {
@@ -228,6 +247,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
+            | Kind::Collator
             | Kind::Error
             | Kind::Fetched
             | Kind::Fields(_)
@@ -235,6 +255,8 @@ impl<'a> Translator<'_, 'a> {
             | Kind::I18n
             | Kind::InlineTask
             | Kind::Jobs
+            | Kind::Link
+            | Kind::LinkParams
             | Kind::Logger
             | Kind::Map
             | Kind::Object
@@ -246,7 +268,10 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Set
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
-            Kind::Integer => compared(code, BinaryOperator::GreaterThan, 0),
+            Kind::Integer if code.ends_with(".len()") => {
+                compared(code, BinaryOperator::GreaterThan, 0)
+            }
+            Kind::Integer => compared(code, BinaryOperator::StrictEquality, 0).negate(),
             Kind::Found
             | Kind::Header
             | Kind::Item
@@ -281,35 +306,29 @@ impl<'a> Translator<'_, 'a> {
                         || term.constant.is_number()
                 };
                 if !is_number(&left) && !is_number(&right) {
-                    let method = match binary.operator {
-                        LessThan => "is_below",
-                        LessEqualThan => "is_at_most",
-                        GreaterThan => "is_above",
-                        _ => "is_at_least",
-                    };
+                    let method = method_of(binary.operator, false);
                     let (left, right) = (self.reference(&left)?, self.by_reference(&right)?);
                     return Ok(Some(Condition::new(format!("{left}.{method}({right})"))));
                 }
                 let (left, right) = (self.number(&left)?, self.number(&right)?);
                 Condition {
                     code: format!("{left} {} {right}", binary.operator.as_str()),
-                    opposite: None,
+                    opposite: Some(opposite(&left, binary.operator, &right)),
                     level: Level::Compare,
                 }
             }
             In => {
-                let key = self.value(&binary.left)?;
                 let object = self.value(&binary.right)?;
-                match (key.constant.as_str(), object.kind) {
-                    (
-                        Some(key),
-                        Kind::Json
-                        | Kind::Owned
-                        | Kind::Object
-                        | Kind::Optional
-                        | Kind::Document
-                        | Kind::Item,
-                    ) => Condition::new(format!("{}.has({})", object.code, quote(key))),
+                match object.kind {
+                    Kind::Json
+                    | Kind::Owned
+                    | Kind::Object
+                    | Kind::Optional
+                    | Kind::Document
+                    | Kind::Item => {
+                        let key = self.key(&binary.left)?;
+                        Condition::new(format!("{}.has({key})", object.code))
+                    }
                     _ => return stop(format!("uses {}", self.snippet(binary))),
                 }
             }
@@ -320,6 +339,10 @@ impl<'a> Translator<'_, 'a> {
                     ("`Array`", _) => {
                         Condition::new(format!("{}.is_array()", self.reference(&object)?))
                     }
+                    (_, Kind::Error) => match self.is_error(&object, &binary.right)? {
+                        Some(code) => Condition::new(code),
+                        None => return stop(format!("uses {}", self.snippet(binary))),
+                    },
                     _ => return stop(format!("uses {}", self.snippet(binary))),
                 }
             }

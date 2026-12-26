@@ -19,6 +19,7 @@ cargohold-cli.workspace = true
 cargohold-cloud-storage.workspace = true
 cargohold-contracts.workspace = true
 cargohold-db-postgres.workspace = true
+cargohold-db-sqlite.workspace = true
 cargohold-files.workspace = true
 cargohold-graphql.workspace = true
 cargohold-hooks.workspace = true

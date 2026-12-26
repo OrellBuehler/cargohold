@@ -1,8 +1,4 @@
-use cargohold::{
-    Document, Error, Result, TaskArgs, WorkflowArgs,
-    db::{self, DbContext},
-    document,
-};
+use cargohold::{Document, Error, Result, TaskArgs, WorkflowArgs, db, db::DbContext, document};
 use tokio::task::JoinSet;
 
 pub async fn parallel_task_handler(args: WorkflowArgs) -> Result<()> {

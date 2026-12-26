@@ -4,6 +4,7 @@ import { addTotal } from '../hooks/addTotal'
 import { announceOrder } from '../hooks/announceOrder'
 import { countOrders } from '../hooks/countOrders'
 import { logState } from '../hooks/logState'
+import { mergeItems } from '../hooks/mergeItems'
 import { queueSync } from '../hooks/queueSync'
 
 export const Orders: CollectionConfig = {
@@ -27,6 +28,6 @@ export const Orders: CollectionConfig = {
   ],
   hooks: {
     afterChange: [announceOrder, queueSync],
-    beforeChange: [addTotal, logState],
+    beforeChange: [mergeItems, addTotal, logState],
   },
 }

@@ -7,6 +7,11 @@ use cargohold::{
     select, tab, tabs, text, textarea, upload,
 };
 
+async fn async_function(param: Option<&Value>) -> Result<Option<Value>> {
+    sleep(1000).await;
+    Ok(param.upper_case().to_json())
+}
+
 pub fn filter_options_block() -> Block {
     Block::new("filterOptionsBlock").field(text("text")).field(
         group("group")
@@ -91,8 +96,8 @@ pub fn async_hooks_block() -> Block {
 }
 
 async fn test2_after_read(args: FieldHookArgs) -> Result<Option<Value>> {
-    sleep(1000).await;
-    Ok(args.value.upper_case().to_json())
+    let valuenew = async_function(args.value.as_ref()).await?;
+    Ok(valuenew)
 }
 
 pub fn conditional_layout_block() -> Block {

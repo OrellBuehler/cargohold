@@ -13,6 +13,11 @@ impl SearchParams {
         self.0.push((name.to_text(), value.to_text()));
     }
 
+    pub fn delete(&mut self, name: impl Js) {
+        let name = name.to_text();
+        self.0.retain(|(own, _)| *own != name);
+    }
+
     pub fn set(&mut self, name: impl Js, value: impl Js) {
         let name = name.to_text();
         match self.0.iter().position(|(own, _)| *own == name) {
@@ -58,6 +63,13 @@ impl Query for Uri {
         let mut pairs = form_urlencoded::parse(query.as_bytes());
         let found = pairs.find(|(own, _)| own == name);
         OrNull(found.map(|(_, value)| value.into_owned()))
+    }
+}
+
+impl Query for SearchParams {
+    fn query_param(&self, name: &str) -> OrNull<String> {
+        let found = self.0.iter().find(|(own, _)| own == name);
+        OrNull(found.map(|(_, value)| value.clone()))
     }
 }
 

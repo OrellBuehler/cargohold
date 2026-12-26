@@ -257,8 +257,62 @@ const describe = (value, node) => {
   }
   node.kind = 'other'
   node.name = value.constructor?.name ?? ''
+  if (value instanceof Map || value instanceof Set) {
+    node.items = dump([...value])
+  }
   node.text =
     value instanceof Date ? value.toISOString() : value instanceof RegExp ? String(value) : ''
+}
+
+const isOfficial = (plugin) => plugin.slug?.startsWith('@payloadcms/')
+
+const nameOf = (plugin) => plugin.slug || calls.get(plugin)?.name || plugin.name || 'plugin'
+
+const keepPlaces = (before, after) => {
+  for (const kind of ['blocks', 'collections', 'globals']) {
+    for (const own of after[kind] ?? []) {
+      const original = before[kind]?.find((other) => other.slug === own.slug)
+      if (!original || original === own) {
+        continue
+      }
+      for (const known of [origins, calls]) {
+        if (known.has(original)) {
+          known.set(own, known.get(original))
+        } else {
+          known.delete(own)
+        }
+      }
+    }
+  }
+}
+
+const withPlugins = async (original) => {
+  if (!Array.isArray(original?.plugins)) {
+    return { config: original, plugins: [] }
+  }
+  const sorted = [...original.plugins].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+  const kept = sorted.filter(isOfficial)
+  let config = original
+  const plugins = []
+  for (const plugin of sorted.filter((plugin) => !kept.includes(plugin))) {
+    const after = sorted.slice(0, sorted.indexOf(plugin)).filter(isOfficial).map(nameOf)
+    try {
+      const before = { ...config }
+      config = await plugin(config)
+      keepPlaces(before, config)
+      plugins.push({ after, name: nameOf(plugin) })
+    } catch (error) {
+      kept.push(plugin)
+      plugins.push({ error: String(error?.message ?? error), name: nameOf(plugin) })
+    }
+  }
+  if (!plugins.some((plugin) => !plugin.error)) {
+    return { config: original, plugins }
+  }
+  return {
+    config: { ...config, plugins: original.plugins.filter((plugin) => kept.includes(plugin)) },
+    plugins,
+  }
 }
 
 const configs = []
@@ -269,7 +323,11 @@ for (const entry of entries) {
     if (!build) {
       throw new Error('the file has no default export that comes from buildConfig')
     }
-    configs.push({ config: dump(build.args[0]), entry })
+    const { config, plugins } = await withPlugins(build.args[0])
+    if (config !== build.args[0]) {
+      origins.set(config, origins.get(build.args[0]))
+    }
+    configs.push({ config: dump(config), entry, plugins })
   } catch (error) {
     configs.push({ entry, error: String(error?.stack ?? error) })
   }
