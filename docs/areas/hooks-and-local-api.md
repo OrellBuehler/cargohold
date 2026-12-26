@@ -27,6 +27,7 @@ Different from Payload, on purpose:
 As in Payload, easy to miss:
 
 - The value that an `afterChange` hook returns is lost for fields directly in a row, collapsible, array row, block, or a group or tab without a name. In a named group it stays. In `afterChange`, `set` changes the document that is answered, like a change to `originalDoc` in Payload, and `set_sibling` does nothing.
+- An empty list in a point field that is not required is stored as the point 0, 0 on Postgres.
 - With several `beforeDuplicate` hooks on a field, only the last result counts, and each gets the original value.
 
 ## Work, in this order
