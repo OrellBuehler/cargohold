@@ -57,6 +57,24 @@ tests = [
   "bulk-edit/e2e.spec.ts > Bulk Edit > should show clean labels for fields inside label-false groups and rows",
   "bulk-edit/e2e.spec.ts > Bulk Edit > should fall back to the field name for fields with label: false",
   "versions/e2e.spec.ts > Versions > draft upload collections > should create a draft when duplicating a published upload document",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should not show public tenant items to users with assigned tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect list view to edit view for a user without access to all tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should only show users assigned tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should not show public tenants to users with assigned tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should only show tenants that user has read access to whether they are assigned to tenant or not",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should populate tenant selector after standard form login with tree-restructuring provider",
+]
+
+[[excluded]]
+database = "postgres"
+reason = "The setup deletes tenants that users still have, which Postgres does not allow. Real Payload fails here on Postgres too."
+tests = [
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should leave the tenant filter empty for users with access to all tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should prompt for a tenant when a hasMany tenant field is empty",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should keep the only tenant clearable after selection and navigation",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should let an admin assign the only tenant to a legacy document",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should auto-select the only tenant for an assigned user",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should select a tenant when opening a tenant-global document",
 ]
 
 [[excluded]]
