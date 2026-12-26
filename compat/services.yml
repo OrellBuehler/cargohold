@@ -14,5 +14,8 @@ services:
     image: ghcr.io/payloadcms/vercel-blob-emulator@sha256:d46bfcb8d9023ac02409b5e647c07e95e939a83ac22721ae606cdb135e61342a
   mongodb:
     image: ghcr.io/payloadcms/mongodb-community-server@sha256:f413c9c611743d9fd38207aa3b2d45bdd6d1b2e9391be8c16f5a8d06f1407ed8
+    # On Linux 6.19 and newer MongoDB crashes without this setting
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
   mongot:
     image: ghcr.io/payloadcms/mongodb-community-search@sha256:375864558f998caf846cc2b8f1a095f7ab71fa94d016e8c7764e131e046b0f60
