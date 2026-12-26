@@ -1417,6 +1417,244 @@ joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggre
 joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_equals collection filters
 joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_in collection filters
 kv/int.spec.ts > KV Adapters > databaseKVAdapter
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Escaped \* </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Some line [Start of link line2](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Some line [Text **bold** \*normal\*](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> Text text [ Link ](/some/link) . </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> `https://<some link>.payloadcms.com/page` </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <Banner> children text </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions packageId="444" uniqueId="xxx" update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions packageId='444' uniqueId='xxx' update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> <TagThatImmediatelyClosesShouldBeCorrectlyHandledByContentSubTagStartAmount /> <Tag2 test="hello" /> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: <PackageInstallOptions update packageId="Line" someObject={{test: `Line 1 Line 2`}} ignored> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Banner with inline codes, each line a paragraph"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Banner with inline codes, three paragraphs"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Code block with nested within 2 Banners"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Code block with nested within Banner 2"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Code block with nested within Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Hello <InlineCode>inline code</InlineCode> test."
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: InlineCode after text, split by linebreak"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: One-line Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: Text before banner <Banner> test </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainer with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainer with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainerNoTrim with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: TextContainerNoTrim with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts Hello ```ts nested ```! there4```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts Hello there3```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello there1 ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello there2 !!```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello```" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts hello```" #3
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts import { buildConfig } from 'payload' import { lexicalEditor } from '@payloadcms/richtext-lexical' export default buildConfig({ collections: [ // your collections here ], // Pass the Lexical editor to the root config editor: lexicalEditor({}), }) ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: ```ts x hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: `inline code`"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert from editor JSON: | Option | Default route | Description | | ----------------- | ----------------------- | ----------------------------------------------- | | `account` \* | | The user's account page. | | `createFirstUser` | `/create-first-user` | The page to create the first user. |"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: #### Heading One `two` three - [sort](/docs/queries/overview#sort) - sort by field - [where](/docs/queries/overview) - pass a where query to constrain returned documents ```ts const a = 1 const b = 2 const c = 3 const d = 4 ``` <RestExamples data={[ { operation: "Find", method: "GET", path: "/api/{collection-slug}", description: "Find paginated documents", example: { slug: "getCollection", req: true, res: { paginated: true, data: { id: "644a5c24cc1383022535fc7c", title: "Home", content: "REST API examples", slug: "home", createdAt: "2023-04-27T11:27:32.419Z", updatedAt: "2023-04-27T11:27:32.419Z", }, }, drawerContent: ` #### Heading One \`two\` three - [sort](/docs/queries/overview#sort) - sort by field - [where](/docs/queries/overview) - pass a where query to constrain returned documents \`\`\`ts const a = 1 const b = 2 const c = 3 const d = 4 \`\`\` ` }, } ]} />"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Escaped \* </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Some line [Start of link line2](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Some line [Text **bold** \*normal\*](/some/link) </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> Text text [ Link ](/some/link) . </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> `https://<some link>.payloadcms.com/page` </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <Banner> children text </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions packageId="444" uniqueId="xxx" update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions packageId='444' uniqueId='xxx' update/> "
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" > ignored <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignoredi </PackageInstallOptions> <TagThatImmediatelyClosesShouldBeCorrectlyHandledByContentSubTagStartAmount /> <Tag2 test="hello" /> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444" someNestedObject={{test: "hello"}} test={4} > ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="444"> ignored </PackageInstallOptions>" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <PackageInstallOptions update packageId="Line" someObject={{test: `Line 1 Line 2`}} ignored> </PackageInstallOptions>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: <RestExamples data={[ { operation: "Find", method: "GET", path: "/api/{collection-slug}", description: "Find paginated documents", example: { slug: "getCollection", req: true, res: { paginated: true, data: { id: "644a5c24cc1383022535fc7c", title: "Home", content: "REST API examples", slug: "home", createdAt: "2023-04-27T11:27:32.419Z", updatedAt: "2023-04-27T11:27:32.419Z", }, }, drawerContent: ` #### Heading One \`two\` three - [sort](/docs/queries/overview#sort) - sort by field - [where](/docs/queries/overview) - pass a where query to constrain returned documents \`\`\`ts const a = 1 const b = 2 const c = 3 const d = 4 \`\`\` ` }, } ]} />"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Banner with inline codes, each line a paragraph"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Banner with inline codes, three paragraphs"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Code block with nested within 2 Banners"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Code block with nested within Banner 2"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Code block with nested within Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Hello <InlineCode>inline code</InlineCode> test."
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: InlineCode after text, split by linebreak"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: One-line Banner"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: Text before banner <Banner> test </Banner>"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainer with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainer with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainerNoTrim with nested, leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: TextContainerNoTrim with nested, no-leftpad content"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts Hello ```ts nested ```! there4```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts Hello there3```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello there1 ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello there2 !!```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello```" #2
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts hello```" #3
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts import { buildConfig } from 'payload' import { lexicalEditor } from '@payloadcms/richtext-lexical' export default buildConfig({ collections: [ // your collections here ], // Pass the Lexical editor to the root config editor: lexicalEditor({}), }) ```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: ```ts x hello```"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: `inline code`"
+lexical-mdx/int.spec.ts > Lexical MDX > can convert to editor JSON: | Option | Default route | Description | | ----------------- | ----------------------- | ----------------------------------------------- | | `account` \* | | The user's account page. | | `createFirstUser` | `/create-first-user` | The page to create the first user. |"
+lexical-mdx/int.spec.ts > Lexical MDX > link markdown: should not match image markdown > should not parse image markdown as a link node
+lexical-mdx/int.spec.ts > Lexical MDX > upload markdown: Markdown → Lexical (import) > imports image markdown without creating upload node and preserves content
+lexical-mdx/int.spec.ts > Lexical MDX > upload markdown: Markdown → Lexical (import) > imports upload placeholder as upload node and verifies it is there
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > allows safe URLs and includes fields hash
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > blocks disallowed protocols in autolink
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > blocks disallowed protocols in link
+lexical/lexical.int.spec.ts > Lexical > Diff View Link Converter > properly encodes special characters in href
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h2
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h3
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h4
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h5
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > allows valid tag: h6
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > HeadingHTMLConverter > rejects arbitrary tag names and defaults to h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > allows safe https URLs
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > blocks data: protocol in link
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > blocks javascript: protocol in autolink
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > escapes HTML entities in href attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > LinkHTMLConverter > preserves query params with proper encoding
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > allows valid list tag: ol
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > allows valid list tag: ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > rejects arbitrary tag names and defaults to ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > ListHTMLConverter > validates listType against allowlist
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid 8-char hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid named color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > allows valid rgb() color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > ignores non-numeric colSpan and rowSpan values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > rejects invalid backgroundColor values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TableHTMLConverter > renders th for header cells with correct attributes
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > escapes HTML entities in bold text
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > escapes script tags in text content
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > preserves normal text with formatting
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > TextHTMLConverter > properly encodes ampersands
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > escapes HTML in alt attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > escapes HTML in image URL
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > escapes HTML in non-image filename
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Async) > UploadHTMLConverter > renders normal image with correct attributes
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h2
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h3
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h4
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h5
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > allows valid tag: h6
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > HeadingHTMLConverter > rejects arbitrary tag names and defaults to h1
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > allows safe https URLs
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > blocks data: protocol in link
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > blocks javascript: protocol in autolink
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > escapes HTML entities in href attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > LinkHTMLConverter > preserves query params with proper encoding
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > allows valid list tag: ol
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > allows valid list tag: ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > rejects arbitrary tag names and defaults to ul
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > ListHTMLConverter > validates listType against allowlist
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid 8-char hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid hex color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid named color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > allows valid rgb() color for backgroundColor
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > ignores non-numeric colSpan and rowSpan values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > rejects invalid backgroundColor values
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TableHTMLConverter > renders th for header cells with correct attributes
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > escapes HTML entities in bold text
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > escapes script tags in text content
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > preserves normal text with formatting
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > TextHTMLConverter > properly encodes ampersands
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > escapes HTML in alt attribute
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > escapes HTML in image URL
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > escapes HTML in non-image filename
+lexical/lexical.int.spec.ts > Lexical > HTML Converters (Sync) > UploadHTMLConverter > renders normal image with correct attributes
+lexical/lexical.int.spec.ts > Lexical > Hooks > ensure hook within number field within lexical block runs
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Admin version diff) > should escape stored malformed values in number list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Async) > should escape stored malformed values in check list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Async) > should escape stored malformed values in number list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Sync) > should escape stored malformed values in check list items
+lexical/lexical.int.spec.ts > Lexical > List item escaping (Sync) > should escape stored malformed values in number list items
+lexical/lexical.int.spec.ts > Lexical > Localization > ensure localized lexical field is different across locales
+lexical/lexical.int.spec.ts > Lexical > Localization > ensure localized text field within blocks field within unlocalized lexical field is different across locales
+lexical/lexical.int.spec.ts > Lexical > Node version > should accept existing rich text that still contains version
+lexical/lexical.int.spec.ts > Lexical > Node version > should accept rich text without version
+lexical/lexical.int.spec.ts > Lexical > Node version > should ignore the version of a node when loading it
+lexical/lexical.int.spec.ts > Lexical > Node version > should include the node version in the validation schema
+lexical/lexical.int.spec.ts > Lexical > Node version > should not include version in the CLI and MCP input schema
+lexical/lexical.int.spec.ts > Lexical > Node version > should reject unknown properties on rich text nodes
+lexical/lexical.int.spec.ts > Lexical > Node version > should still reject unknown properties inside block fields
+lexical/lexical.int.spec.ts > Lexical > Node version > should use discovery by default
+lexical/lexical.int.spec.ts > Lexical > UploadHTMLConverter — picture/source path > escapes HTML in source srcset and type attributes
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should correctly populate polymorphic hasMany relationships in blocks with depth=0
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should correctly populate polymorphic hasMany relationships in blocks with depth=1
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should not populate relationship nodes inside of a sub-editor from a blocks node with 0 depth
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should not populate relationships in blocks if depth is 0
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should populate relationship nodes inside of a sub-editor from a blocks node with 1 depth
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should populate relationship nodes inside of a sub-editor from a blocks node with depth 2
+lexical/lexical.int.spec.ts > Lexical > advanced - blocks > should populate relationships in blocks with depth=1
+lexical/lexical.int.spec.ts > Lexical > basic > should add the frontend URL to internal links in GraphQL
+lexical/lexical.int.spec.ts > Lexical > basic > should allow querying on lexical content
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText collection restrictions for relationship nodes referencing text-fields
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText collection restrictions for upload nodes referencing uploads2
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText collection restrictions for upload nodes referencing users
+lexical/lexical.int.spec.ts > Lexical > basic > should enforce richText3 collection restrictions for upload nodes referencing uploads
+lexical/lexical.int.spec.ts > Lexical > basic > should not save the frontend URL of internal links
+lexical/lexical.int.spec.ts > Lexical > basic > should not save the frontend URL of internal links when creating a document
+lexical/lexical.int.spec.ts > Lexical > basic > should populate relationship node
+lexical/lexical.int.spec.ts > Lexical > basic > should populate respect depth parameter and populate link node relationship
+lexical/lexical.int.spec.ts > Lexical > basic > should reject a REST update with a nonnumeric list item value
+lexical/lexical.int.spec.ts > Lexical > basic > should reject heading tags that are not enabled
+lexical/lexical.int.spec.ts > Lexical > basic > should reject list tags that are not supported
+lexical/lexical.int.spec.ts > Lexical > basic > should render populated internal links with their frontend URL
+lexical/lexical.int.spec.ts > Lexical > basic > should respect GraphQL rich text depth parameter and populate upload node
+lexical/lexical.int.spec.ts > Lexical > ensure link nodes convert to markdown
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should apply explicit clears without restoring stale descendant fields
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should preserve omitted group fields while replacing returned child values
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should preserve omitted row fields by ID without retaining removed JSON keys or rows
+lexical/lexical.int.spec.ts > Lexical > node field initialization > should replace returned object and array field values as a whole
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL:
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: #section
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: ../parent/path
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: ./relative/path
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: /path/to/page
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: example.com
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: http://example.com
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: https://example.com/page
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: mailto:user@example.com
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > allows safe URL: tel:+1234567890
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: JAVASCRIPT:void(0)
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: JavaScript:alert(document.cookie)
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: blob:http://example.com/uuid
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: data:text/html,<script>alert(1)</script>
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: javascript:alert(1)
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > blocks disallowed protocol: vbscript:MsgBox("test")
+lexical/lexical.int.spec.ts > Lexical > sanitizeUrl > trims whitespace
+lexical/lexical.int.spec.ts > Lexical > should encode parentheses in markdown link URLs
+lexical/lexical.int.spec.ts > Lexical > upload markdown: Lexical → Markdown (export) > exported markdown contains upload placeholder in seeded doc
+lexical/lexical.int.spec.ts > Lexical > upload markdown: Lexical → Markdown (export) > exports upload node to markdown placeholder when unpopulated
+live-preview/int.spec.ts > Collections - Live Preview > handles `postMessage`
+live-preview/int.spec.ts > Collections - Live Preview > should pass the frontendURL of the document to the preview functions
+live-preview/int.spec.ts > Collections - Live Preview > — arrays - can clear all rows
+live-preview/int.spec.ts > Collections - Live Preview > — blocks - adds, reorders, and removes blocks
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - can clear relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates localized relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates monomorphic has many relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates monomorphic has one relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates polymorphic has many relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates polymorphic has one relationships
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within Lexical rich text editor
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within Localized Lexical rich text editor
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within arrays
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - populates within tabs
+live-preview/int.spec.ts > Collections - Live Preview > — relationships - re-populates externally updated relationships
+live-preview/int.spec.ts > Collections - Live Preview > — strings - merges data
+live-preview/int.spec.ts > Collections - Live Preview > — strings - merges localized data
+live-preview/int.spec.ts > Collections - Live Preview > — uploads - adds and removes media
+live-preview/int.spec.ts > Collections - Live Preview > — uploads - populates within Lexical rich text editor
 localization/array-append.int.spec.ts > Localized array appends > keeps localized array append positions and child values independent
 localization/int.spec.ts > Localization > Localization like fields > should not localize fields that merely resemble localization fields
 localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > add spanish translation
@@ -1618,6 +1856,105 @@ plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integratio
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should give identical transformed uploads different original filenames
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep a direct public URL on the retained original after crop reset
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain exact cloud references across documents and non-latest versions
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can create a simple form
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can use form overrides
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > can create a form submission
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > does not create a form submission for a non-existing form
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > adds form submissions collection
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > adds forms collection
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > dangling doc cleanup > should delete successfully created docs when a later file fails validation
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should create submission with mixed direct upload and other fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should reject direct upload when MIME type is not allowed
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should still accept pre-uploaded file IDs for backwards compatibility
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should upload file directly with form submission
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > file reference validation > should reject non-existent file ID
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with a single upload field
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with mixed field types including upload
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with multiple upload fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > mimeType validation > should accept file with allowed mime type
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > mimeType validation > should reject file with disallowed mime type
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > multiple guard > should reject comma-separated pre-uploaded IDs when multiple is false
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > multiple guard > should reject direct upload of multiple files when multiple is false
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > optional field handling > should accept submission when optional upload field is omitted
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > optional field handling > should accept submission with only some upload fields filled
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > other form data integrity > should handle form with no upload fields same as before
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > other form data integrity > should save all non-upload fields when upload succeeds
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should accept submission when required upload field has valid file ID
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should reject submission when required upload field has empty string
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should reject submission when required upload field is missing
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should not populate submissionUploads when form has no upload fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate one submissionUploads entry per file for multiple direct uploads
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads for hasMany + polymorphic (multi-file media + single document)
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when direct file upload succeeds
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should exclude descendants after a restricted save without exposing hidden IDs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should leave unreadable descendants unchanged during an editor refresh
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should break a stored loop when the parent is cleared
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should publish a parent when a child draft points back at it
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should reject a parent that closes a loop through another locale
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should reject saving a document that is already part of a stored loop
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should save a draft whose new parent is still published under it
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should stop building breadcrumbs when an ancestor loop is reached
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > overrides > should allow custom breadcrumb and parent slugs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > scheduled publish > should allow scheduled publish on a collection with a nested-docs breadcrumbs field
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate three levels of breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate two levels of breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should return breadcrumbs as an array of objects
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should update child doc breadcrumb without affecting any other data
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should update more than 10 (default limit) breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should preserve published version of child when parent is saved and child has unpublished draft
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should update breadcrumbs for both published and draft versions when parent changes
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should update breadcrumbs for draft-only children when parent is saved
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirect with to custom url
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirect with to internal page
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirects collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should filter locales when skipSync excludes them
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should index all locales when skipSync allows all locales
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should index all locales when syncEnglishOnly is false
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should sync a published document to both indexes in en
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should sync a published document to both indexes in es
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should update the existing document in both indexes
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should add a search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should clear the proper search document when having the same doc.value but different doc.relationTo
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should clear the search document when the original document is deleted
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should delete existing search indexes before reindexing
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should exclude drafts from reindexing by default
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should index locale-specific data for all locales when reindexing multiple collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not delete a search doc if a published item has a new draft but remains published
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not inject authorship fields into the internal search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not sync drafts pages to the search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should reindex all configured locales
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should reindex whole collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should report correct aggregate counts when reindexing multiple collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should respond with 400 when invalid collection args passed to reindex
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should respond with 401 when invalid permissions on user before reindex
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync changes made to an existing search document
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync localized data
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync published pages to the search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync trashed documents correctly with search plugin
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add custom meta field
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta description
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta image
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta title
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for an authenticated admin user
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for collections with manually configured SEO fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for readable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for readable globals
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for unsaved collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for unsaved collection documents with assigned IDs
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate stored metadata from readable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should localize meta fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should not generate stored metadata from unreadable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should reject collections without SEO generation fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require admin access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require authentication for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require matching collection document IDs
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read access for trashed documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect global read access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return different previousValue and value in afterChange hooks when relationship changes
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return the frontend URL from the form state when it is requested
 plugins/int.spec.ts > Collections - Plugins > created pages collection
 query-presets/int.spec.ts > Query Presets > Where object formatting > should handle empty where and columns fields
 query-presets/int.spec.ts > Query Presets > Where object formatting > transforms "where" query objects into the "and" / "or" format
@@ -1982,6 +2319,7 @@ select/int.spec.ts > Select > REST API - Base > Include mode > should select onl
 select/int.spec.ts > Select > REST API - Base > Include mode > should select text field inside of group
 select/int.spec.ts > Select > REST API - Logged in > should return all fields by default in user from /me
 select/int.spec.ts > Select > REST API - Logged in > should return only select fields in user from /me
+select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should retrieve fields against defaultPopulate
 select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should return polymorphic relationship fields when using select flag
 select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should return relationship fields when using select flag
 select/int.spec.ts > Select > populate / defaultPopulate > local API - should populate and override defaultSelect select shape from the populate arg
@@ -2434,18 +2772,21 @@ validate/int.spec.ts > validate Local API > publish all locale enforcement > sho
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all when a sibling uses a null localized fallback
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish with default draft settings when another locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish-all when a sibling locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject scheduled publish-all when a sibling locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should use the publication operation when filtering final validation locales
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should write a managed upload replacement once
 validate/int.spec.ts > validate Local API > write safety > should reject a collection version restore before the document is written
 validate/int.spec.ts > validate Local API > write safety > should reject a create that reuses the validation request before a row is written
 validate/int.spec.ts > validate Local API > write safety > should reject a global update that reuses the validation request before data is written
 validate/int.spec.ts > validate Local API > write safety > should reject a global version restore before the global is written
+validate/int.spec.ts > validate Local API > write safety > should reject a job queue call that reuses the validation request before a job is written
 validate/int.spec.ts > validate Local API > write safety > should reject a login that reuses the validation request before login attempts are recorded
 validate/int.spec.ts > validate Local API > write safety > should reject a version save that reuses the validation request before a version is written
 validate/int.spec.ts > validate Local API > write safety > should reject an upload that reuses the validation request before a row or file is written
 validate/int.spec.ts > validate Local API > write safety > should reject auth writes that reuse the validation request
 validate/int.spec.ts > validate Local API > write safety > should reject document writes that reuse the validation request
 validate/int.spec.ts > validate Local API > write safety > should reject forgot password before the request interval reservation is written
+validate/int.spec.ts > validate Local API > write safety > should reject schedule handling before job statistics are written
 versions/int.spec.ts > Versions > Collections - GraphQL > Create > should allow a new doc to be created with draft status
 versions/int.spec.ts > Versions > Collections - GraphQL > Read > should allow read of versions by querying version content
 versions/int.spec.ts > Versions > Collections - GraphQL > Read > should allow read of versions by version id
