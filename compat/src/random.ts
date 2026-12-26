@@ -33,7 +33,7 @@ export type Collection = {
   versions?: unknown
 }
 
-type Leaf = { field: Field; many: boolean; path: string }
+type Leaf = { blocks: { at: string; slug: string }[]; field: Field; many: boolean; path: string }
 
 export type Pair = { key: string; shape: string; value: string }
 
@@ -90,20 +90,22 @@ const groups = ['collapsible', 'group', 'row', 'tab']
 const blocksOf = (field: Field, depth: number) =>
   depth < 4 ? [...(field.blocks ?? []), ...(field.blockReferences ?? [])] : []
 
-const leavesOf = (fields: Field[] = [], prefix = '', depth = 0, many = false): Leaf[] =>
+const leavesOf = (fields: Field[] = [], prefix = '', depth = 0, many = false, blocks: Leaf['blocks'] = []): Leaf[] =>
   fields.flatMap((field) => {
     const at = field.name ? `${prefix}${field.name}` : prefix.slice(0, -1)
     const inside = at ? `${at}.` : ''
     if (field.type === 'blocks') {
-      return blocksOf(field, depth).flatMap((block) => leavesOf(block.fields, inside, depth + 1, true))
+      return blocksOf(field, depth).flatMap((block) =>
+        leavesOf(block.fields, inside, depth + 1, true, [...blocks, { at, slug: block.slug }]),
+      )
     }
     if (field.type === 'tabs') {
-      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth, many)
+      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth, many, blocks)
     }
     if (field.type === 'array' || groups.includes(field.type)) {
-      return leavesOf(field.fields, inside, depth, many || field.type === 'array')
+      return leavesOf(field.fields, inside, depth, many || field.type === 'array', blocks)
     }
-    return field.name ? [{ field, many: many || Boolean(field.hasMany), path: at }] : []
+    return field.name ? [{ blocks, field, many: many || Boolean(field.hasMany), path: at }] : []
   })
 
 export const words = ['alpha', 'Beta', 'gamma delta', 'ünï', '100%', 'a_b', "it's", '"quoted"', 'back\\slash', '0', 'true']
@@ -224,7 +226,7 @@ const conditions = (
       conditions(random, leaves, ids, `${prefix}[${key}][${index}]`, depth + 1),
     ).flat()
   }
-  const { field, path: at } = random.pick(leaves)
+  const { blocks, field, path: at } = random.pick(leaves)
   const sample = () => {
     if (random.chance(0.2)) {
       return random.pick(odd)
@@ -236,7 +238,15 @@ const conditions = (
   const operator = random.chance(0.02) ? 'nope' : random.pick(operators)
   const key = `${prefix}[${name}][${operator}]`
   const isShared = leaves.filter((leaf) => leaf.path === at).length > 1
-  const shape = `${field.type}${name === at ? '' : '.nope'}${isShared ? ' of several blocks' : ''} ${operator}`
+  const isElsewhere = blocks.some(({ at, slug }) =>
+    leaves.some((leaf) => leaf.blocks.some((other) => other.slug === slug && other.at !== at)),
+  )
+  const shape = [
+    `${field.type}${name === at ? '' : '.nope'}`,
+    ...(isShared ? ['of several blocks'] : []),
+    ...(isElsewhere ? ['of a block in several fields'] : []),
+    operator,
+  ].join(' ')
   if (operator === 'exists') {
     return [pair(key, random.pick(['true', 'false', ...odd]), shape)]
   }
