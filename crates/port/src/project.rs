@@ -114,14 +114,17 @@ const CHANGING: &[&str] = &[
     "unshift",
 ];
 
-fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
-    let is_run_later = nodes.ancestors(reference).any(|parent| {
+fn is_run_later(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
+    nodes.ancestors(reference).any(|parent| {
         matches!(
             parent.kind(),
             AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
         )
-    });
-    if !is_run_later {
+    })
+}
+
+fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
+    if !is_run_later(nodes, reference) {
         return false;
     }
     let mut node = reference;
@@ -224,6 +227,13 @@ impl<'a> Project<'a> {
 
     pub fn is_changed(&self, place: &Resolved) -> bool {
         self.changed.contains(place)
+    }
+
+    pub fn is_set_later(&self, file: FileId, symbol: SymbolId) -> bool {
+        let semantic = &self.files[file].semantic;
+        semantic.symbol_references(symbol).any(|reference| {
+            reference.is_write() && is_run_later(semantic.nodes(), reference.node_id())
+        })
     }
 
     fn find_changed(&self) -> HashSet<Resolved> {

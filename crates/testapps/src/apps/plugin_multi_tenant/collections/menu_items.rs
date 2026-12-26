@@ -9,38 +9,51 @@ use cargohold::{
     text,
 };
 
-fn is_admin(args: &AccessArgs) -> bool {
-    args.req.user.prop("roles").includes("admin")
-}
-
-fn assigned_tenants(args: &AccessArgs) -> Option<Where> {
-    let tenants = get_user_tenant_ids(args.req.user.as_ref(), &Tenancy::default());
-    (!tenants.is_empty()).then(|| field("tenant").is_in(json!(tenants)))
-}
-
 fn collection_tenant_read_access(args: AccessArgs) -> Access {
-    if is_admin(&args) {
+    if args.req.user.prop("roles").includes("admin") {
         return Access::Allow;
     }
-    let is_public = field("tenant.isPublic").equals(true);
-    match assigned_tenants(&args) {
-        Some(is_assigned) => Where::any_of([is_assigned, is_public]).into(),
-        None => is_public.into(),
+    if args.req.user.is_some() {
+        let assigned_tenants = json!(get_user_tenant_ids(
+            args.req.user.as_ref(),
+            &Tenancy::new()
+                .tenants_array_field_name("tenants")
+                .tenants_array_tenant_field_name("tenant")
+        ));
+        if assigned_tenants.length().to_number() > 0.0 {
+            return Access::Where(Where::any_of([
+                field("tenant").is_in(assigned_tenants.to_json()),
+                field("tenant.isPublic").equals(true),
+            ]));
+        }
     }
+    Access::Where(field("tenant.isPublic").equals(true))
 }
 
 fn collection_tenant_update_and_delete_access(args: AccessArgs) -> Access {
-    if is_admin(&args) {
+    if args.req.user.prop("roles").includes("admin") {
         return Access::Allow;
     }
-    assigned_tenants(&args).map_or(Access::Deny, Into::into)
+    if args.req.user.is_some() {
+        let assigned_tenants = json!(get_user_tenant_ids(
+            args.req.user.as_ref(),
+            &Tenancy::new()
+                .tenants_array_field_name("tenants")
+                .tenants_array_tenant_field_name("tenant")
+        ));
+        if assigned_tenants.length().to_number() > 0.0 {
+            return Access::Where(field("tenant").is_in(assigned_tenants.to_json()));
+        }
+    }
+    Access::Deny
 }
 
 pub fn menu_items() -> Collection {
     Collection::new("food-items")
         .read_access(collection_tenant_read_access)
         .create_access(|args: AccessArgs| {
-            is_admin(&args) || args.req.user.prop("tenants").length().is_truthy()
+            args.req.user.prop("roles").includes("admin")
+                || args.req.user.prop("tenants").length().is_truthy()
         })
         .update_access(collection_tenant_update_and_delete_access)
         .delete_access(collection_tenant_update_and_delete_access)

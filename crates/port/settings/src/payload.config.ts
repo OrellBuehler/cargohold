@@ -5,8 +5,9 @@ import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { resendAdapter } from '@payloadcms/email-resend'
 import { redisKVAdapter } from '@payloadcms/kv-redis'
+import { s3Storage } from '@payloadcms/storage-s3'
 import { buildConfig } from 'payload'
-import { Notes, Posts, Reports, Users } from './collections'
+import { Media, Notes, Posts, Reports, Users } from './collections'
 import { isOn, isProduction, origins, serverURL } from './environment'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -23,6 +24,7 @@ export default buildConfig({
   collections: [
     Users,
     Posts,
+    Media,
     ...(isOn('WITH_NOTES') ? [Notes] : []),
     process.env.WITH_REPORTS && Reports,
   ].filter((collection) => Boolean(collection)),
@@ -72,6 +74,24 @@ export default buildConfig({
   }),
   secret: process.env.PAYLOAD_SECRET || '',
   serverURL,
+  storage: process.env.S3_BUCKET
+    ? [
+        s3Storage({
+          bucket: process.env.S3_BUCKET,
+          collections: { media: { prefix: process.env.S3_PREFIX } },
+          config: {
+            credentials: {
+              accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+              secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+            },
+            endpoint: process.env.S3_ENDPOINT,
+            forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+            region: process.env.S3_REGION || 'eu-central-1',
+          },
+          signedDownloads: isProduction ? { expiresIn: 600 } : false,
+        }),
+      ]
+    : [],
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   upload: { limits: { fileSize: Number(process.env.UPLOAD_MB ?? 5) * 1_000_000 } },
   ...(process.env.SUPPORT_EMAIL && {

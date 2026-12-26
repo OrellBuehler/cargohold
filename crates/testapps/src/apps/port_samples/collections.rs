@@ -1,7 +1,8 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    changes, codes, country, everyday, later, order, packages, recursion, shared, values,
+    changes, codes, counters, country, everyday, kept, later, order, packages, recursion, shared,
+    values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -9,13 +10,16 @@ pub fn collections() -> Vec<Collection> {
         values_collection(),
         changes(),
         codes(),
+        counters(),
         country(),
         everyday(),
+        kept(),
         later(),
         order(),
         packages(),
         recursion(),
         shared(),
+        waiting(),
     ]
 }
 
@@ -94,6 +98,8 @@ fn changes() -> Collection {
         .before_change(changes::changes_before_change_8)
         .before_change(changes::changes_before_change_9)
         .before_change(changes::changes_before_change_10)
+        .before_change(changes::changes_before_change_11)
+        .before_change(changes::changes_before_change_12)
 }
 
 fn codes() -> Collection {
@@ -104,6 +110,21 @@ fn codes() -> Collection {
         .before_change(codes::codes_before_change_4)
         .before_change(codes::codes_before_change_5)
         .before_change(codes::codes_before_change_6)
+}
+
+fn counters() -> Collection {
+    Collection::new("counters")
+        .before_change(counters::counters_before_change)
+        .before_change(counters::counters_before_change_2)
+        .before_change(counters::counters_before_change_3)
+        .before_change(counters::counters_before_change_4)
+        .before_change(counters::counters_before_change_5)
+        .before_change(counters::counters_before_change_6)
+        .before_change(counters::counters_before_change_7)
+        .before_change(counters::counters_before_change_8)
+        .before_change(counters::counters_before_change_9)
+        .before_change(counters::counters_before_change_10)
+        .before_change(counters::counters_before_change_11)
 }
 
 fn country() -> Collection {
@@ -185,6 +206,22 @@ fn everyday() -> Collection {
         .before_change(everyday::everyday_before_change_63)
 }
 
+fn kept() -> Collection {
+    Collection::new("kept")
+        .before_change(kept::kept_before_change)
+        .before_change(kept::kept_before_change_2)
+        .before_change(kept::kept_before_change_3)
+        .before_change(kept::kept_before_change_4)
+        .before_change(kept::kept_before_change_5)
+        .before_change(kept::kept_before_change_6)
+        .before_change(kept::kept_before_change_7)
+        .before_change(kept::kept_before_change_8)
+        .before_change(kept::kept_before_change_9)
+        .before_change(kept::kept_before_change_10)
+        .before_change(kept::kept_before_change_11)
+        .before_change(kept::kept_before_change_12)
+}
+
 fn later() -> Collection {
     Collection::new("later")
         .before_change(later::later_before_change)
@@ -242,4 +279,19 @@ fn shared() -> Collection {
         .before_change(shared::shared_before_change_4)
         .before_change(shared::shared_before_change_5)
         .before_change(shared::shared_before_change_6)
+}
+
+fn waiting() -> Collection {
+    Collection::new("waiting")
+        .before_change(waiting::waiting_before_change)
+        .before_change(waiting::waiting_before_change_2)
+        .before_change(waiting::waiting_before_change_3)
+        .before_change(waiting::waiting_before_change_4)
+        .before_change(waiting::waiting_before_change_5)
+        .before_change(waiting::waiting_before_change_6)
+        .before_change(waiting::waiting_before_change_7)
+        .before_change(waiting::waiting_before_change_8)
+        .before_change(waiting::waiting_before_change_9)
+        .before_change(waiting::waiting_before_change_10)
+        .before_change(waiting::waiting_before_change_11)
 }

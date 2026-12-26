@@ -10,11 +10,15 @@ use serde_json::Value;
 
 use super::{
     Body, Kind, Local, Output, Part, Result, Stop, Term, Translator,
+    blocks::statements,
     callbacks::only_expressions,
     ends, inside,
     loops::CONTINUE_EACH,
-    mentions, part, source_of, stop,
+    mentions, part, source_of,
+    states::has_state,
+    stop,
     values::{bare, boolean},
+    waits,
 };
 use crate::rust::{quote, snake};
 
@@ -95,7 +99,11 @@ impl<'a> Translator<'_, 'a> {
                         Some(_) => tail,
                         None => None,
                     };
+                    let locals = self.locals.clone();
                     let yes_code = self.statements(yes, output, own_tail)?;
+                    if ends(yes) {
+                        self.locals = locals;
+                    }
                     let mut code = format!("if {} {{\n{yes_code}\n}}", test.into_code());
                     if let Some(no) = no {
                         let no_code = self.statements(no, output, own_tail)?;
@@ -173,6 +181,8 @@ impl<'a> Translator<'_, 'a> {
                         }
                     }
                 }
+                Statement::ExpressionStatement(statement)
+                    if self.stored.contains(&statement.span.start) => {}
                 Statement::ExpressionStatement(statement) => {
                     let line = self.effect(&statement.expression)?;
                     lines.extend(line.filter(|line| !line.is_empty()));
@@ -205,6 +215,11 @@ impl<'a> Translator<'_, 'a> {
                 Statement::WhileStatement(statement) => {
                     let test = self.condition(&statement.test)?;
                     let body = self.looped(branch(&statement.body), output)?;
+                    if test.as_constant().is_none() && waits(&body) && has_state(test.code()) {
+                        let test = self.condition(&statement.test)?.negate().into_code();
+                        lines.push(format!("loop {{\nif {test} {{\nbreak;\n}}\n{body}\n}}"));
+                        continue;
+                    }
                     if test.as_constant() == Some(true) {
                         let is_endless = !body.contains("break");
                         lines.push(format!("loop {{\n{body}\n}}"));
@@ -403,6 +418,9 @@ impl<'a> Translator<'_, 'a> {
                 self.effect(&unary.argument)
             }
             Expression::AwaitExpression(awaited) => self.awaited_effect(&awaited.argument),
+            Expression::NewExpression(_) if self.try_out(|own| own.error(expression)).is_ok() => {
+                Ok(Some(String::new()))
+            }
             Expression::NewExpression(_) => match self.value(expression)? {
                 term if term.code.ends_with('?') => Ok(Some(format!("{};", term.code))),
                 _ => stop(format!("uses {}", self.snippet(expression))),
@@ -529,7 +547,10 @@ impl<'a> Translator<'_, 'a> {
         let code = code.map_err(|stop| inner.inside_of(call, stop))?;
         let code = inner.with_first(code);
         self.absorb(inner);
-        Ok(Some(format!("{{\n{code}\n}}")))
+        Ok(Some(match statements(&code).as_slice() {
+            [only] if !only.starts_with("let ") => only.to_string(),
+            _ => format!("{{\n{code}\n}}"),
+        }))
     }
 
     fn try_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
@@ -546,6 +567,9 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(code));
         }
         if let Some(code) = self.for_each(call)? {
+            return Ok(Some(code));
+        }
+        if let Some(code) = self.timer_change(call)? {
             return Ok(Some(code));
         }
         if let Some(name @ ("revalidatePath" | "revalidateTag")) =
@@ -589,6 +613,37 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(code));
         }
         self.header_change(call)
+    }
+
+    fn timer_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let name = self.snippet(&call.callee);
+        if self.is_global(&call.callee) && matches!(&*name, "`clearInterval`" | "`clearTimeout`") {
+            let Some(timer) = Self::first_argument(call) else {
+                return Ok(Some(String::new()));
+            };
+            let timer = self.value(timer)?;
+            let timer = self.by_reference(&timer)?;
+            return Ok(Some(format!("clear_timer({timer});")));
+        }
+        if let Some(Part::Static(callee)) = part(&call.callee)
+            && matches!(callee.property.name.as_str(), "ref" | "unref")
+            && call.arguments.is_empty()
+        {
+            return match part(&callee.object) {
+                Some(Part::Call(timer)) if self.is_global(&timer.callee) => {
+                    self.effect(&callee.object)
+                }
+                _ => {
+                    let timer = self.value(&callee.object)?;
+                    let is_known = matches!(timer.kind, Kind::Integer | Kind::Owned);
+                    match is_known && timer.is_place {
+                        true => Ok(Some(String::new())),
+                        false => stop(format!("calls {name}")),
+                    }
+                }
+            };
+        }
+        Ok(None)
     }
 
     fn revalidate(&mut self, name: &str, call: &CallExpression<'a>) -> Result<String> {

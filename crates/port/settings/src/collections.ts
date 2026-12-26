@@ -47,3 +47,5 @@ export const Reports: CollectionConfig = {
   slug: 'reports',
   fields: [{ name: 'reason', type: 'text' }],
 }
+
+export const Media: CollectionConfig = { slug: 'media', fields: [], upload: true }

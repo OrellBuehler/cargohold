@@ -186,7 +186,10 @@ fn size_field(name: &str, label: &'static str) -> Field {
 }
 
 fn stored_field() -> Field {
-    checkbox("_stored").admin(internal()).into()
+    checkbox("_stored")
+        .admin(internal())
+        .validate(|_: ValidateArgs| Validity::Valid)
+        .into()
 }
 
 fn internal_text(name: &str) -> Field {

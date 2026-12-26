@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, is_whole, part, stop,
+    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole, part, stop,
     values::{Property, bare, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -13,23 +13,33 @@ pub enum Output {
     AccessCondition,
     AfterError,
     Condition,
+    Count,
     Date,
     Document,
+    Documents,
+    Emails,
     DefaultOperation,
     DefaultResult,
     FieldValue,
     Headers,
+    Locales,
     Next,
     Number,
     Options,
     OptionalString,
     OptionalWhere,
+    OwnDocument,
+    Prompt,
+    Resource,
     Response,
     Slugs,
     Strategy,
     String,
     Task,
+    Texts,
+    Tool,
     Unit,
+    User,
     Validity,
     Value,
 }
@@ -41,20 +51,30 @@ impl Output {
             "AuthStrategyResult" => &[Self::Strategy],
             "bool" | "TransformPlan" => &[Self::Condition],
             "Validity" => &[Self::Validity],
-            "FieldHookOutput" => &[Self::FieldValue],
+            "Document" => &[Self::OwnDocument],
+            "FieldHookOutput" | "Option<Value>" => &[Self::FieldValue],
             "HeaderMap" => &[Self::Headers],
             "Option<AfterErrorResult>" => &[Self::AfterError],
             "Option<Document>" => &[Self::Document],
             "Option<OperationArgs>" => &[Self::DefaultOperation],
             "Option<OperationResult>" => &[Self::DefaultResult],
             "Option<String>" => &[Self::OptionalString],
+            "Option<User>" => &[Self::User],
             "Option<Vec<String>>" => &[Self::Slugs],
             "Option<Where>" => &[Self::OptionalWhere],
+            "PromptResponse" => &[Self::Prompt],
+            "ResourceResponse" => &[Self::Resource],
             "Response" => &[Self::Response],
             "String" => &[Self::String],
             "TaskOutput" => &[Self::Task],
+            "ToolResponse" => &[Self::Tool],
             "Value" => &[Self::Value],
+            "Vec<Document>" => &[Self::Documents],
+            "Vec<LocaleConfig>" => &[Self::Locales],
             "Vec<SelectOption>" => &[Self::Options],
+            "Vec<String>" => &[Self::Texts],
+            "Emails" => &[Self::Emails],
+            "i64" => &[Self::Count],
             "()" => &[Self::Unit],
             _ => &[],
         }
@@ -77,23 +97,33 @@ impl Output {
             Self::Access => "Access",
             Self::AfterError => "Option<AfterErrorResult>",
             Self::AccessCondition | Self::Condition => "bool",
+            Self::Count => "i64",
             Self::Date => "f64",
             Self::Document => "Option<Document>",
+            Self::Documents => "Vec<Document>",
+            Self::Emails => "Vec<EmailMessage>",
             Self::DefaultOperation => "Option<OperationArgs>",
             Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
+            Self::Locales => "Vec<LocaleConfig>",
             Self::Next => "()",
             Self::Number => "f64",
             Self::Options => "Vec<SelectOption>",
             Self::OptionalString => "Option<String>",
             Self::OptionalWhere => "Option<Where>",
+            Self::OwnDocument => "Document",
+            Self::Prompt => "PromptResponse",
+            Self::Resource => "ResourceResponse",
             Self::Response => "Response",
             Self::Slugs => "Option<Vec<String>>",
             Self::Strategy => "AuthStrategyResult",
             Self::String => "String",
             Self::Task => "TaskOutput",
+            Self::Texts => "Vec<String>",
+            Self::Tool => "ToolResponse",
             Self::Unit => "()",
+            Self::User => "Option<User>",
             Self::Validity => "Validity",
             Self::Value => "Value",
         }
@@ -145,16 +175,27 @@ impl<'a> Translator<'_, 'a> {
             | Output::FieldValue
             | Output::OptionalString
             | Output::OptionalWhere
-            | Output::Slugs => "None",
+            | Output::Slugs
+            | Output::User => "None",
             Output::Headers => "headers",
             Output::Number => "f64::NAN",
             Output::Task => "Document::new()",
             Output::Next | Output::Unit => "()",
             Output::Validity => "Validity::Valid",
             Output::Value => "Value::Null",
-            Output::Date | Output::Options | Output::Response | Output::String => {
-                return stop("may return nothing");
-            }
+            Output::Count
+            | Output::Date
+            | Output::Documents
+            | Output::Emails
+            | Output::Locales
+            | Output::Options
+            | Output::OwnDocument
+            | Output::Prompt
+            | Output::Resource
+            | Output::Response
+            | Output::String
+            | Output::Texts
+            | Output::Tool => return stop("may return nothing"),
         }))
     }
 
@@ -242,7 +283,10 @@ impl<'a> Translator<'_, 'a> {
             Expression::ObjectExpression(object)
                 if matches!(output, Output::Access | Output::OptionalWhere) =>
             {
-                let filter = self.filter(object)?;
+                let filter = match self.filter(object) {
+                    Err(Stop::Reason(_)) => format!("Where::from({})", self.object(object)?.code),
+                    filter => filter?,
+                };
                 return Ok(self.leaf(match output {
                     Output::Access => format!("Access::Where({filter})"),
                     _ => format!("Some({filter})"),
@@ -258,6 +302,12 @@ impl<'a> Translator<'_, 'a> {
                 if matches!(output, Output::AfterError | Output::Strategy) =>
             {
                 let code = self.parts(object, output)?;
+                return Ok(self.leaf(code));
+            }
+            Expression::ObjectExpression(object)
+                if matches!(output, Output::Prompt | Output::Resource | Output::Tool) =>
+            {
+                let code = self.answer(object, output)?;
                 return Ok(self.leaf(code));
             }
             Expression::ObjectExpression(object) if output == Output::Task => {
@@ -289,6 +339,13 @@ impl<'a> Translator<'_, 'a> {
             let number = self.number(&term)?;
             return Ok(self.leaf(bare(&number)));
         }
+        if output == Output::Count && term.kind != Kind::Integer {
+            if let Some(number) = term.constant.as_i64() {
+                return Ok(self.leaf(number.to_string()));
+            }
+            let number = self.number(&term)?;
+            return Ok(self.leaf(format!("{number} as i64")));
+        }
         self.returned(&term, output)
     }
 
@@ -309,6 +366,17 @@ impl<'a> Translator<'_, 'a> {
             }
             (Output::Validity, Value::Bool(true)) => "Validity::Valid".into(),
             (Output::Validity, Value::String(text)) => format!("Validity::from({})", quote(text)),
+            (Output::Documents, Value::Array(items)) if items.is_empty() => "Vec::new()".into(),
+            (Output::Documents | Output::Texts, Value::Array(_)) => {
+                format!("list_of({})", constant_json(value))
+            }
+            (Output::OwnDocument, Value::Object(object)) if object.is_empty() => {
+                "Document::new()".into()
+            }
+            (Output::OwnDocument, Value::Object(_)) => {
+                format!("document! {}", crate::rust::json(value))
+            }
+            (Output::User, Value::Null) => "None".into(),
             (Output::FieldValue, value) => {
                 self.field_value(format!("Some({})", constant_value(value)))
             }
@@ -348,10 +416,38 @@ impl<'a> Translator<'_, 'a> {
             Kind::Undefined => return self.nothing(output),
             _ => {}
         }
+        let is_default = matches!(output, Output::DefaultOperation | Output::DefaultResult);
+        if self.keeps_values
+            && !is_default
+            && term.is_place
+            && matches!(term.kind, Kind::Document | Kind::Owned)
+        {
+            let copy = Term::new(format!("{}.clone()", term.code), term.kind);
+            return self.returned(&copy, output);
+        }
         let code = &term.code;
         let code = match (output, term.kind) {
             (Output::DefaultOperation, _) if code == "args.args" => "None".into(),
             (Output::DefaultResult, _) if code == "args.result" => "None".into(),
+            (Output::Access, Kind::Access)
+            | (Output::Count, Kind::Integer)
+            | (Output::OwnDocument, Kind::Document)
+            | (Output::Tool, Kind::Fields(TOOL_RESPONSE)) => code.clone(),
+            (Output::Documents, Kind::Documents) if code == "args.data" => code.clone(),
+            (Output::Documents | Output::Texts, _) => {
+                format!("list_of({})", self.by_reference(term)?)
+            }
+            (Output::Locales, _) if code == "args.locales.listed()" => "args.locales".into(),
+            (Output::Locales, _) => {
+                format!("locales_of(&args.locales, {})", self.by_reference(term)?)
+            }
+            (Output::User, Kind::Optional) if code.ends_with("req.user") => {
+                format!("{code}.clone()")
+            }
+            (Output::User, _) => {
+                let user = self.json_option(term, true)?;
+                format!("{user}.object().map(User::from)")
+            }
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
             (Output::Access, Kind::Document) => format!("Access::Where({code}.into())"),
@@ -386,8 +482,14 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Entry | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
             ) => format!("{code}.string()"),
             (Output::String, Kind::Text) => self.string(term)?,
+            (
+                Output::String,
+                Kind::Entry | Kind::Item | Kind::Json | Kind::Owned | Kind::Scalar,
+            ) if self.is_entry => format!("{code}.to_text()"),
             (Output::Headers, Kind::Headers) => code.clone(),
             (Output::Options, _) => format!("list_of({})", self.by_reference(term)?),
+            (Output::Emails, _) if code == "args.emails.listed()" => "args.emails".into(),
+            (Output::Emails, _) => format!("emails_of({})", self.by_reference(term)?),
             (Output::Slugs, _) => format!("Some(list_of({}))", self.by_reference(term)?),
             (Output::Unit, _) => return stop("returns a value"),
             _ => return stop("returns a value of an unclear type"),
@@ -395,8 +497,11 @@ impl<'a> Translator<'_, 'a> {
         Ok(self.leaf(code))
     }
 
-    fn string(&mut self, term: &Term) -> Result<String> {
-        match term.code.starts_with("format!") || term.code.contains(".t(") {
+    pub fn string(&mut self, term: &Term) -> Result<String> {
+        let is_owned = ["format!", "{\n"]
+            .iter()
+            .any(|start| term.code.starts_with(start));
+        match is_owned || term.code.contains(".t(") {
             true => Ok(term.code.clone()),
             false => self.text(term),
         }
@@ -464,12 +569,20 @@ impl<'a> Translator<'_, 'a> {
                 ("and" | "or", Expression::ArrayExpression(items)) => {
                     let mut own = Vec::new();
                     for item in &items.elements {
-                        match item.as_expression().map(Expression::get_inner_expression) {
-                            Some(Expression::ObjectExpression(object)) => {
-                                own.push(self.filter(object)?);
+                        let Some(item) = item.as_expression() else {
+                            return stop("computes a filter");
+                        };
+                        own.push(match item.get_inner_expression() {
+                            Expression::ObjectExpression(object) => self.filter(object)?,
+                            _ => {
+                                let term = self.value(item)?;
+                                let code = match term.kind {
+                                    Kind::Access => self.reference(&term)?,
+                                    _ => self.document(&term)?,
+                                };
+                                format!("Where::from({code})")
                             }
-                            _ => return stop("computes a filter"),
-                        }
+                        });
                     }
                     let method = match path.as_str() {
                         "and" => "all_of",

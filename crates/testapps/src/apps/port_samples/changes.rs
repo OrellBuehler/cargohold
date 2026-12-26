@@ -305,3 +305,83 @@ pub fn changes_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
             .with("sum", sum_of(1, args.data.prop("vat")) * 2.0),
     )
 }
+
+pub fn changes_before_change_11(args: BeforeChangeArgs) -> Option<Document> {
+    let copy = args.data.clone().with("name", "other");
+    let mut parts: Option<Value> = Some(json!([]));
+    for tag in args.data.prop("tags").list().into_iter().flatten() {
+        let part = copy.clone().with("tag", tag);
+        parts.append(add(part.prop("tag"), part.prop("name")));
+    }
+    let source = args.data.clone();
+    let mut names: Option<Value> = source
+        .prop("items")
+        .prop(0)
+        .prop("names")
+        .truthy_or(json!([]));
+    names.append("new");
+    if args.data.prop("vat").to_number() > 1.0 {
+        return Some(args.data.clone().with("parts", &parts));
+    }
+    Some(
+        args.data
+            .clone()
+            .with("parts", &parts)
+            .with("names", &names)
+            .with("name", copy.prop("name"))
+            .with(
+                "both",
+                json!([
+                    Some(Value::from(copy.clone())),
+                    Some(Value::from(copy.clone().with("vat", 1)))
+                ]),
+            ),
+    )
+}
+
+pub fn changes_before_change_12(args: BeforeChangeArgs) -> Option<Document> {
+    let mut conditions: Option<Value> = Some(json!([{ "isPublic": { "equals": true } }]));
+    if args.data.prop("name").is_truthy() {
+        conditions.append(Document::new().with(
+            "author",
+            Document::new().with("equals", args.data.prop("name").or_null()),
+        ));
+    }
+    conditions.append_all(args.data.prop("tags").list().map(|items| {
+        items
+            .iter()
+            .map(|tag| {
+                Some(Value::from(
+                    Document::new().with("tags", Document::new().with("contains", tag)),
+                ))
+            })
+            .collect::<Value>()
+    }));
+    let own = Document::new().with(
+        "tenant",
+        Document::new().with(
+            "in",
+            args.data
+                .prop("items")
+                .list()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|item| item.prop("id").cloned())
+                        .collect::<Value>()
+                })
+                .or_null(),
+        ),
+    );
+    Some(
+        Document::new()
+            .with("all", own.clone().with("or", &conditions))
+            .with(
+                "some",
+                Document::new().with(
+                    "and",
+                    join_lists([Some(json!([own.to_json()])), conditions.clone()]),
+                ),
+            ),
+    )
+}

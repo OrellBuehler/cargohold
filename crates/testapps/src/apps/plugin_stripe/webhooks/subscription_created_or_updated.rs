@@ -1,71 +1,122 @@
 use cargohold::{
-    Document, DocumentExt, Find, LocalApi, Result, UpdateById, Value, document, field,
-    js::{Js, Prop, log},
+    Document, Find, LocalApi, Result, UpdateById, Value, Where, field,
+    js::{Append, Assign, Js, Prop, log, run_async},
+    json,
     plugins::stripe::StripeWebhookArgs,
 };
 
 pub async fn subscription_created_or_updated(args: StripeWebhookArgs) -> Result<()> {
-    let cms = &args.req.cms;
-    let subscription = args.event.prop("data").prop("object");
-    let customer = subscription.prop("customer").to_text();
-    let product = subscription.prop("plan").prop("product").to_text();
+    let customer_stripe_id = args.event.prop("data").prop("object").prop("customer");
     log::info(format!(
-        "🪝 A new subscription was created or updated in Stripe on customer ID: {customer}, \
-         syncing to Payload..."
+        "🪝 A new subscription was created or updated in Stripe on customer \
+        ID: {}, syncing to Payload...",
+        customer_stripe_id.to_text()
     ));
-
-    let find = Find::new("products")
-        .depth(0)
-        .filter(field("stripeID").equals(product.as_str()))
-        .override_access(true);
-    let product_id = cms.find_one(find).await?.and_then(|product| product.id());
-
-    let find = Find::new("customers")
-        .depth(0)
-        .filter(field("stripeID").equals(customer.as_str()))
-        .override_access(true);
-    let Some(found) = cms.find_one(find).await? else {
-        log::info("- No existing customer found, cannot update subscription.");
-        return Ok(());
-    };
-
-    let id = subscription.prop("id").to_text();
-    let mut subscriptions = subscriptions_of(&found);
-    let mut own = document! {
-        "product": product_id,
-        "status": subscription.prop("status"),
-        "stripeProductID": product,
-    };
-    let known = subscriptions
-        .iter_mut()
-        .find(|one| one.prop("stripeSubscriptionID").is(&*id));
-    match known {
-        Some(known) => *known = own.into(),
-        None => {
-            own.insert("stripeSubscriptionID".into(), id.into());
-            subscriptions.push(own.into());
+    let source = args.event.prop("data").prop("object");
+    let mut payload_product_id: Option<Value> = None;
+    if let Err(error) = run_async(async {
+        log::info(format!(
+            "- Looking up existing Payload product with Stripe ID: {}...",
+            source.prop("plan").prop("product").to_text()
+        ));
+        let product_query = args
+            .req
+            .cms
+            .find(
+                Find::new("products")
+                    .depth(0)
+                    .filter(field("stripeID").equals(source.prop("plan").prop("product").cloned()))
+                    .override_access(true),
+            )
+            .await?;
+        payload_product_id = product_query.docs.first().prop("id").cloned();
+        if payload_product_id.is_truthy() {
+            log::info(format!(
+                "- Found existing product with Stripe ID: {}. Creating relationship...",
+                source.prop("plan").prop("product").to_text()
+            ));
         }
+        Ok(())
+    })
+    .await
+    {
+        log::error(format!("Error finding product {}", error.message));
     }
-    save(&args, &found, subscriptions).await
-}
-
-pub(super) fn subscriptions_of(customer: &Document) -> Vec<Value> {
-    let subscriptions = customer.get("subscriptions");
-    let subscriptions = subscriptions.and_then(Value::as_array);
-    subscriptions.cloned().unwrap_or_default()
-}
-
-pub(super) async fn save(
-    args: &StripeWebhookArgs,
-    customer: &Document,
-    subscriptions: Vec<Value>,
-) -> Result<()> {
-    let Some(id) = customer.id() else {
-        return Ok(());
-    };
-    let data = document! { "skipSync": true, "subscriptions": subscriptions };
-    let update = UpdateById::new("customers", id, data).override_access(true);
-    args.req.cms.update_by_id(update).await?;
-    log::info("✅ Successfully updated subscription.");
+    let _ = run_async(async {
+        log::info(format!(
+            "- Looking up existing Payload customer with Stripe ID: {}.",
+            customer_stripe_id.to_text()
+        ));
+        let customer_req = args
+            .req
+            .cms
+            .find(
+                Find::new("customers")
+                    .depth(0)
+                    .filter(Where::from(
+                        Document::new().with("stripeID", customer_stripe_id),
+                    ))
+                    .override_access(true),
+            )
+            .await?;
+        let found_customer = customer_req.docs.first();
+        if found_customer.is_some() {
+            log::info("- Found existing customer, now updating.");
+            let mut subscriptions: Option<Value> =
+                found_customer.prop("subscriptions").truthy_or(json!([]));
+            let index_of_subscription = subscriptions
+                .list()
+                .and_then(|items| {
+                    items
+                        .iter()
+                        .position(|item| item.prop("stripeSubscriptionID").is(source.prop("id")))
+                })
+                .map_or(-1, |at| at as i64);
+            if index_of_subscription > -1 {
+                log::info("- Subscription already exists, now updating.");
+                subscriptions.assign(
+                    &index_of_subscription.to_string(),
+                    Document::new()
+                        .with("product", &payload_product_id)
+                        .with("status", source.prop("status"))
+                        .with("stripeProductID", source.prop("plan").prop("product")),
+                );
+            } else {
+                log::info("- This is a new subscription, now adding.");
+                subscriptions.append(
+                    Document::new()
+                        .with("product", &payload_product_id)
+                        .with("status", source.prop("status"))
+                        .with("stripeProductID", source.prop("plan").prop("product"))
+                        .with("stripeSubscriptionID", source.prop("id")),
+                );
+            }
+            if let Err(error_2) = run_async(async {
+                args.req
+                    .cms
+                    .update_by_id(
+                        UpdateById::new(
+                            "customers",
+                            found_customer.prop("id").to_id(),
+                            Document::new()
+                                .with("skipSync", true)
+                                .with("subscriptions", &subscriptions),
+                        )
+                        .override_access(true),
+                    )
+                    .await?;
+                log::info("✅ Successfully updated subscription.");
+                Ok(())
+            })
+            .await
+            {
+                log::error(format!("- Error updating subscription: {}", error_2));
+            }
+        } else {
+            log::info("- No existing customer found, cannot update subscription.");
+        }
+        Ok(())
+    })
+    .await;
     Ok(())
 }

@@ -123,7 +123,7 @@ async fn url_when_read(
     })
 }
 
-fn with_prefix(url: &str, prefix: &str) -> String {
+pub(super) fn with_prefix(url: &str, prefix: &str) -> String {
     let (_, query) = url.split_once('?').unwrap_or_default();
     let mut names = query
         .split('&')

@@ -6,7 +6,8 @@ use cargohold::{
     js::{Js, Prop},
     json, number, point, radio, relationship, rich_text,
     richtext::{
-        blocks_feature, fixed_toolbar_feature, lexical, link_feature, table_feature, upload_feature,
+        blocks_feature, code_converter, fixed_toolbar_feature, lexical, link_feature,
+        table_feature, upload_feature,
     },
     row, select, slug, tabs, text, textarea, unnamed_group, unnamed_tab, upload,
 };
@@ -1281,7 +1282,6 @@ fn highlight() -> Block {
         .field(select("color", ["yellow", "green", "blue", "pink"]))
 }
 
-// Not ported yet: jsx, v4/collections/RichText/index.ts:108
 fn code_block() -> Block {
     Block::new("Code")
         .admin(
@@ -1397,6 +1397,7 @@ fn code_block() -> Block {
                 }))
                 .label(""),
         )
+        .jsx(code_converter())
 }
 
 fn rich_text_fields() -> Collection {

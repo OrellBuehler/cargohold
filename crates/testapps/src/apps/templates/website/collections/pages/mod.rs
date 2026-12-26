@@ -1,9 +1,9 @@
 pub mod hooks;
 
 use cargohold::{
-    Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, Field, FieldAdmin, Function,
+    Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, FieldAdmin, Function,
     LivePreview, Position, PreviewUrl, Select, UrlArgs, Value, blocks, date, document,
-    js::{Assign, Js, Prop, encode_uri_component},
+    js::{Js, Prop, encode_uri_component},
     plugins::seo::{
         meta_description_field, meta_image_field, meta_title_field, overview_field, preview_field,
     },
@@ -22,24 +22,6 @@ use crate::apps::templates::website::{
     hooks::populate_published_at,
     utilities::generate_preview_path,
 };
-
-fn meta() -> Field {
-    let title_and_description = document! {
-        "titlePath": "meta.title",
-        "descriptionPath": "meta.description",
-    };
-    let overview = title_and_description
-        .clone()
-        .with("imagePath", "meta.image");
-    tab("meta")
-        .label("SEO")
-        .field(overview_field(overview))
-        .field(meta_title_field(true))
-        .field(meta_image_field("media", false))
-        .field(meta_description_field(false))
-        .field(preview_field(title_and_description))
-        .into()
-}
 
 pub fn pages() -> Collection {
     Collection::new("pages")
@@ -86,7 +68,22 @@ pub fn pages() -> Collection {
                             .admin(FieldAdmin::new().init_collapsed(true)),
                     ),
                 )
-                .tab(meta()),
+                .tab(
+                    tab("meta")
+                        .label("SEO")
+                        .field(overview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                            "imagePath": "meta.image",
+                        }))
+                        .field(meta_title_field(true))
+                        .field(meta_image_field("media", false))
+                        .field(meta_description_field(false))
+                        .field(preview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                        })),
+                ),
         )
         .field(date("publishedAt").admin(FieldAdmin::new().position(Position::Sidebar)))
         .field(slug("slug").use_as_slug("title"))

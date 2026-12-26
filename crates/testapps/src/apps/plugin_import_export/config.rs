@@ -1,269 +1,224 @@
+use std::env;
+
 use cargohold::{
     AdminConfig, AdminTimezones, Collection, Config, Document, I18nOptions, Jobs, LocaleConfig,
-    Localization, SkipSafeFetch, TimezoneOption, Toggle, TypescriptConfig, Value,
-    js::{Js, Prop},
+    Localization, TimezoneOption, TypescriptConfig, Value,
+    js::{Assign, Js, Prop, When, entries, list_of},
     languages,
     plugins::import_export::{
         ExportBatchArgs, ExportOptions, Format, ImportBatchArgs, ImportExportCollection,
         ImportExportOptions, ImportOptions, Limit, LimitArgs, VersionStatus, import_export_plugin,
     },
+    storage::{S3Storage, s3},
     text,
 };
 
-use crate::apps::{
-    helpers::shared::storage_emulators::s3_storage,
-    plugin_import_export::collections::{
+use crate::apps::plugin_import_export::{
+    collections::{
         custom_id_pages, media, pages, posts, posts_exports_only, posts_imports_only,
-        posts_no_jobs_queue,
-        posts_with_column_map::{self, EXPORT_RENAME_MAP},
-        posts_with_field_hooks, posts_with_hooks, posts_with_hooks_jobs, posts_with_limits,
-        posts_with_s3, users,
+        posts_no_jobs_queue, posts_with_column_map, posts_with_field_hooks, posts_with_hooks,
+        posts_with_hooks_jobs, posts_with_limits, posts_with_s3, users,
     },
+    hook_spies,
 };
 
-fn jobs_collection_overrides(mut jobs: Collection) -> Collection {
-    jobs.admin.group = Some("Jobs".into());
-    jobs.admin.hidden = Some(false.into());
-    jobs
+fn payload_jobs_overrides(mut collection: Collection) -> Collection {
+    collection.admin = collection.admin.group("Jobs").hidden(false);
+    collection
 }
 
-fn in_uploads(slug: &'static str) -> impl Fn(Collection) -> Collection {
-    move |mut collection| {
-        collection.slug = slug.into();
-        if let Toggle::Enabled(upload) = &mut collection.upload {
-            upload.static_dir = Some("uploads".into());
+fn exports_overrides(mut collection: Collection) -> Collection {
+    collection.admin = collection.admin.group("System");
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-export".into();
+    collection.admin = collection.admin.group("Posts");
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-import".into();
+    collection.admin = collection.admin.group("Posts");
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_no_jobs_queue_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-no-jobs-queue-export".into();
+    collection.admin = collection.admin.group("Posts No Jobs Queue");
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_with_s3_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-s3-export".into();
+    collection.admin = collection.admin.group("S3 Tests");
+    collection
+}
+
+fn posts_with_s3_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-s3-import".into();
+    collection.admin = collection.admin.group("S3 Tests");
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).skip_safe_fetch(true);
+    }
+    collection
+}
+
+fn limit(args: LimitArgs) -> i64 {
+    if args.req.user.prop("limit").is_truthy() {
+        return args.req.user.prop("limit").to_number() as i64;
+    }
+    5
+}
+
+fn posts_with_limits_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-limits-export".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_with_limits_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-limits-import".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_with_hooks_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-hooks-export".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+        .field(text("batchRef"))
+        .field(text("previewLimit"))
+        .field(text("draft"))
+        .field(text("userCollection"))
+        .field(text("userID"))
+}
+
+fn posts_with_hooks_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-hooks-import".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+        .field(text("batchRef"))
+        .field(text("previewLimit"))
+        .field(text("fileData"))
+        .field(text("format"))
+}
+
+fn posts_with_hooks_jobs_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-hooks-jobs-export".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+        .field(text("batchRef"))
+        .field(text("previewLimit"))
+        .field(text("draft"))
+        .field(text("userCollection"))
+        .field(text("userID"))
+}
+
+fn posts_with_hooks_jobs_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-hooks-jobs-import".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+        .field(text("batchRef"))
+        .field(text("previewLimit"))
+        .field(text("fileData"))
+        .field(text("format"))
+}
+
+fn posts_with_field_hooks_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-field-hooks-export".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn posts_with_field_hooks_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-field-hooks-import".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
+}
+
+fn before(args: ExportBatchArgs) -> Vec<Document> {
+    list_of({
+        let mut items = Vec::new();
+        for row in &args.data {
+            let mut renamed = Document::new();
+            for item in entries(row).list().into_iter().flatten() {
+                renamed.assign(
+                    &posts_with_column_map::export_rename_map()
+                        .prop(&item.prop(0).to_text())
+                        .defined_or(item.prop(0))
+                        .to_text(),
+                    item.prop(1),
+                );
+            }
+            items.push(renamed.to_json().unwrap_or_default());
         }
-        collection
-    }
-}
-
-fn in_group(slug: &'static str, group: &'static str) -> impl Fn(Collection) -> Collection {
-    move |mut collection| {
-        collection.admin.group = Some(group.into());
-        in_uploads(slug)(collection)
-    }
-}
-
-fn with_test_fields(slug: &'static str) -> impl Fn(Collection) -> Collection {
-    move |collection| {
-        let own: &[&str] = match slug.ends_with("-export") {
-            true => &["draft", "userCollection", "userID"],
-            false => &["fileData", "format"],
-        };
-        let names = ["batchRef", "previewLimit"].iter().chain(own);
-        names.fold(in_uploads(slug)(collection), |collection, name| {
-            collection.field(text(*name))
-        })
-    }
-}
-
-fn export_before(args: ExportBatchArgs) -> Vec<Document> {
-    let batch_ref = args.export_doc.prop("batchRef");
-    let batch_ref = batch_ref.filter(|batch_ref| batch_ref.is_truthy());
-    let mut rows = args.data;
-    for row in &mut rows {
-        row.shift_remove("secret");
-        if let Some(batch_ref) = batch_ref {
-            row.insert("batchRef".into(), batch_ref.clone());
-        }
-    }
-    rows
-}
-
-fn import_before(args: ImportBatchArgs) -> Vec<Document> {
-    let batch_ref = args.import_doc.prop("batchRef");
-    let suffix = match batch_ref.filter(|batch_ref| batch_ref.is_truthy()) {
-        Some(batch_ref) => format!("_imported_{}", batch_ref.to_text()),
-        None => "_imported".into(),
-    };
-    let mut docs = args.data;
-    for doc in &mut docs {
-        if let Some(Value::String(title)) = doc.get_mut("title") {
-            title.push_str(&suffix);
-        }
-    }
-    docs
-}
-
-fn with_hooks(names: [&'static str; 2]) -> (ExportOptions, ImportOptions) {
-    let [export, import] = names;
-    let export = ExportOptions::new()
-        .batch_size(2)
-        .before(export_before)
-        .after(|_| ())
-        .override_collection(with_test_fields(export));
-    let import = ImportOptions::new()
-        .batch_size(2)
-        .before(import_before)
-        .after(|_| ())
-        .override_collection(with_test_fields(import));
-    (export, import)
-}
-
-fn rename_for_export(args: ExportBatchArgs) -> Vec<Document> {
-    let renamed = |name: String| {
-        let known = EXPORT_RENAME_MAP.iter().find(|(from, _)| *from == name);
-        known.map_or(name, |(_, to)| (*to).into())
-    };
-    let rows = args.data.into_iter();
-    rows.map(|row| {
-        row.into_iter()
-            .map(|(name, value)| (renamed(name), value))
-            .collect()
+        Value::Array(items)
     })
-    .collect()
 }
 
-fn rename_for_import(args: ImportBatchArgs) -> Vec<Document> {
-    let known = |(name, value): (String, Value)| {
-        let (to, _) = EXPORT_RENAME_MAP.iter().find(|(_, from)| *from == name)?;
-        Some(((*to).into(), value))
-    };
-    let docs = args.data.into_iter();
-    docs.map(|doc| doc.into_iter().filter_map(known).collect())
-        .collect()
+fn posts_with_column_map_export_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-column-map-export".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
 }
 
-fn own_limit(args: LimitArgs) -> i64 {
-    let limit = args.req.user.prop("limit").and_then(Value::as_i64);
-    limit.filter(|limit| *limit != 0).unwrap_or(5)
-}
-
-fn import_export_options() -> ImportExportOptions {
-    let export = ExportOptions::new;
-    let import = ImportOptions::new;
-    let now = || {
-        (
-            export().disable_jobs_queue(true),
-            import().disable_jobs_queue(true),
-        )
-    };
-    let collection = |slug: &str, (export, import): (ExportOptions, ImportOptions)| {
-        ImportExportCollection::new(slug)
-            .export(export)
-            .import(import)
-    };
-    let with_hooks_now = {
-        let names = ["posts-with-hooks-export", "posts-with-hooks-import"];
-        let (export, import) = with_hooks(names);
-        (
-            export.disable_jobs_queue(true),
-            import.disable_jobs_queue(true),
-        )
-    };
-    let own = |(export, import): (ExportOptions, ImportOptions), names: [&'static str; 2]| {
-        (
-            export.override_collection(in_uploads(names[0])),
-            import.override_collection(in_uploads(names[1])),
-        )
-    };
-    let s3 = |slug: &'static str| {
-        move |mut collection: Collection| {
-            collection.slug = slug.into();
-            collection.admin.group = Some("S3 Tests".into());
-            collection
+fn before_2(args: ImportBatchArgs) -> Vec<Document> {
+    list_of({
+        let mut items = Vec::new();
+        for doc in &args.data {
+            let mut renamed = Document::new();
+            for item in entries(doc).list().into_iter().flatten() {
+                let payload_key = posts_with_column_map::import_rename_map()
+                    .prop(&item.prop(0).to_text())
+                    .cloned();
+                if payload_key.is_truthy() {
+                    renamed.assign(&payload_key.to_text(), item.prop(1));
+                }
+            }
+            items.push(renamed.to_json().unwrap_or_default());
         }
-    };
-    let (export_with_limit, import_with_limit) = now();
-    let (renamed_export, renamed_import) = now();
-    ImportExportOptions::new()
-        .collections([
-            collection(
-                "pages",
-                (
-                    export().override_collection(in_group("exports", "System")),
-                    import().override_collection(in_group("imports", "System")),
-                ),
-            ),
-            collection(
-                "posts",
-                (
-                    now()
-                        .0
-                        .override_collection(in_group("posts-export", "Posts")),
-                    now()
-                        .1
-                        .override_collection(in_group("posts-import", "Posts")),
-                ),
-            ),
-            ImportExportCollection::new("posts-exports-only")
-                .export(export().format(Format::Csv))
-                .import(false),
-            ImportExportCollection::new("posts-imports-only")
-                .export(false)
-                .import(now().1.default_version_status(VersionStatus::Draft)),
-            collection(
-                "posts-no-jobs-queue",
-                (
-                    now()
-                        .0
-                        .disable_save(true)
-                        .format(Format::Csv)
-                        .override_collection(in_group(
-                            "posts-no-jobs-queue-export",
-                            "Posts No Jobs Queue",
-                        )),
-                    now().1,
-                ),
-            ),
-            collection(
-                "posts-with-s3",
-                (
-                    export().override_collection(s3("posts-with-s3-export")),
-                    import().override_collection(move |collection| {
-                        let mut collection = s3("posts-with-s3-import")(collection);
-                        if let Toggle::Enabled(upload) = &mut collection.upload {
-                            upload.skip_safe_fetch = Some(SkipSafeFetch::Always(true));
-                        }
-                        collection
-                    }),
-                ),
-            ),
-            collection(
-                "posts-with-limits",
-                own(
-                    (
-                        export_with_limit.limit(Limit::function(own_limit)),
-                        import_with_limit.limit(5),
-                    ),
-                    ["posts-with-limits-export", "posts-with-limits-import"],
-                ),
-            ),
-            "media".into(),
-            "custom-id-pages".into(),
-            collection("posts-with-hooks", with_hooks_now),
-            collection(
-                "posts-with-hooks-jobs",
-                with_hooks([
-                    "posts-with-hooks-jobs-export",
-                    "posts-with-hooks-jobs-import",
-                ]),
-            ),
-            collection(
-                "posts-with-field-hooks",
-                own(
-                    now(),
-                    [
-                        "posts-with-field-hooks-export",
-                        "posts-with-field-hooks-import",
-                    ],
-                ),
-            ),
-            collection(
-                "posts-with-column-map",
-                own(
-                    (
-                        renamed_export.before(rename_for_export),
-                        renamed_import.before(rename_for_import),
-                    ),
-                    [
-                        "posts-with-column-map-export",
-                        "posts-with-column-map-import",
-                    ],
-                ),
-            ),
-        ])
-        .debug(true)
+        Value::Array(items)
+    })
+}
+
+fn posts_with_column_map_import_overrides(mut collection: Collection) -> Collection {
+    collection.slug = "posts-with-column-map-import".into();
+    if let Some(upload) = collection.upload.get_mut() {
+        *upload = std::mem::take(upload).static_dir("uploads");
+    }
+    collection
 }
 
 pub fn config(config: Config) -> Config {
@@ -484,7 +439,7 @@ pub fn config(config: Config) -> Config {
             supported_languages: [languages::en(), languages::es(), languages::he()].into(),
             ..I18nOptions::default()
         })
-        .jobs(Jobs::new().jobs_collection_overrides(jobs_collection_overrides))
+        .jobs(Jobs::new().jobs_collection_overrides(payload_jobs_overrides))
         .localization(
             Localization::new(
                 vec![
@@ -497,9 +452,139 @@ pub fn config(config: Config) -> Config {
             )
             .fallback(true),
         )
-        .plugin(import_export_plugin(import_export_options()))
-        .storage([s3_storage()
+        .plugin(import_export_plugin(
+            ImportExportOptions::new()
+                .collections([
+                    ImportExportCollection::new("pages")
+                        .export(ExportOptions::new().override_collection(exports_overrides))
+                        .import(ImportOptions::new().override_collection(exports_overrides)),
+                    ImportExportCollection::new("posts")
+                        .export(
+                            ExportOptions::new()
+                                .disable_jobs_queue(true)
+                                .override_collection(posts_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .disable_jobs_queue(true)
+                                .override_collection(posts_import_overrides),
+                        ),
+                    ImportExportCollection::new("posts-exports-only")
+                        .export(ExportOptions::new().format(Format::Csv))
+                        .import(false),
+                    ImportExportCollection::new("posts-imports-only")
+                        .export(false)
+                        .import(
+                            ImportOptions::new()
+                                .default_version_status(VersionStatus::Draft)
+                                .disable_jobs_queue(true),
+                        ),
+                    ImportExportCollection::new("posts-no-jobs-queue")
+                        .export(
+                            ExportOptions::new()
+                                .disable_jobs_queue(true)
+                                .disable_save(true)
+                                .format(Format::Csv)
+                                .override_collection(posts_no_jobs_queue_export_overrides),
+                        )
+                        .import(ImportOptions::new().disable_jobs_queue(true)),
+                    ImportExportCollection::new("posts-with-s3")
+                        .export(
+                            ExportOptions::new()
+                                .override_collection(posts_with_s3_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .override_collection(posts_with_s3_import_overrides),
+                        ),
+                    ImportExportCollection::new("posts-with-limits")
+                        .export(
+                            ExportOptions::new()
+                                .disable_jobs_queue(true)
+                                .limit(Limit::function(limit))
+                                .override_collection(posts_with_limits_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .disable_jobs_queue(true)
+                                .limit(5)
+                                .override_collection(posts_with_limits_import_overrides),
+                        ),
+                    ImportExportCollection::new("media"),
+                    ImportExportCollection::new("custom-id-pages"),
+                    ImportExportCollection::new("posts-with-hooks")
+                        .export(
+                            ExportOptions::new()
+                                .batch_size(2)
+                                .disable_jobs_queue(true)
+                                .after(hook_spies::export_after_hook)
+                                .before(hook_spies::export_before_hook)
+                                .override_collection(posts_with_hooks_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .batch_size(2)
+                                .disable_jobs_queue(true)
+                                .after(hook_spies::import_after_hook)
+                                .before(hook_spies::import_before_hook)
+                                .override_collection(posts_with_hooks_import_overrides),
+                        ),
+                    ImportExportCollection::new("posts-with-hooks-jobs")
+                        .export(
+                            ExportOptions::new()
+                                .batch_size(2)
+                                .after(hook_spies::export_after_hook)
+                                .before(hook_spies::export_before_hook)
+                                .override_collection(posts_with_hooks_jobs_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .batch_size(2)
+                                .after(hook_spies::import_after_hook)
+                                .before(hook_spies::import_before_hook)
+                                .override_collection(posts_with_hooks_jobs_import_overrides),
+                        ),
+                    ImportExportCollection::new("posts-with-field-hooks")
+                        .export(
+                            ExportOptions::new()
+                                .disable_jobs_queue(true)
+                                .override_collection(posts_with_field_hooks_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .disable_jobs_queue(true)
+                                .override_collection(posts_with_field_hooks_import_overrides),
+                        ),
+                    ImportExportCollection::new("posts-with-column-map")
+                        .export(
+                            ExportOptions::new()
+                                .disable_jobs_queue(true)
+                                .before(before)
+                                .override_collection(posts_with_column_map_export_overrides),
+                        )
+                        .import(
+                            ImportOptions::new()
+                                .disable_jobs_queue(true)
+                                .before(before_2)
+                                .override_collection(posts_with_column_map_import_overrides),
+                        ),
+                ])
+                .debug(true),
+        ))
+        .storage([S3Storage::new(env::var("S3_BUCKET").unwrap_or_default())
             .collection("posts-with-s3-export", true)
-            .collection("posts-with-s3-import", true)])
+            .collection("posts-with-s3-import", true)
+            .config(
+                s3::S3Config::new()
+                    .credentials(s3::Credentials::new(
+                        env::var("S3_ACCESS_KEY_ID").unwrap_or_default(),
+                        env::var("S3_SECRET_ACCESS_KEY").unwrap_or_default(),
+                    ))
+                    .when_some(env::var("S3_ENDPOINT").ok(), |options, value| {
+                        options.endpoint(value)
+                    })
+                    .force_path_style(env::var("S3_FORCE_PATH_STYLE").ok().is("true"))
+                    .region("us-east-1"),
+            )])
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

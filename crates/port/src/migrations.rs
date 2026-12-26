@@ -285,6 +285,8 @@ fn predefined(statement: &Statement<'_>) -> Option<Step> {
         "migrateLocalizeStatus"
         | "migratePostgresLocalizeStatus"
         | "migrateSqliteLocalizeStatus" => "LocalizeStatus".into(),
+        "migrateRelationshipsV2_V3" => "RelationshipsV2V3".into(),
+        "migrateVersionsV1_V2" => "VersionsV1V2".into(),
         "migratePostgresV2toV3" => {
             return Some(Step::Note(
                 "Moved the relationships of Payload 2, which newer databases do not have.",

@@ -8,33 +8,25 @@ Written by `cargohold-port`, do not edit.
 | Collections | 4 |
 | Globals | 2 |
 | Blocks | 8 |
-| Fields | 99 |
+| Fields | 118 |
 | Endpoints | 0 |
-| Functions | 34 of 34 |
+| Functions | 48 of 48 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 32 of 32 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 40 of 40 |
 
 ## Left to do
 
-- 1 times: has no counterpart yet
-- 3 times: is not ported
-
-### payload_config
-
-- `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:60`
-- `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
-- `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:26`
-- `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:23`
+Nothing.
 
 ## Packages
 
 | Package | What to do | Used in |
 | --- | --- | --- |
-| `@payloadcms/db-mongodb` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
-| `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
+| `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
+| `@payloadcms/plugin-ecommerce` | done, the config uses `cargohold::plugins::ecommerce` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
 | `next` | belongs to the browser or the website, not to the server | `src/app/(app)/next/preview/route.ts`, `src/collections/Pages/hooks/revalidatePage.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
@@ -59,14 +51,14 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 
 The Rust code reads the same variables as the app:
 
+- `DATABASE_URL`
 - `NEXT_PUBLIC_SERVER_URL`
 - `PAYLOAD_SECRET`
 - `PREVIEW_SECRET`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOKS_SIGNING_SECRET`
 - `VERCEL_PROJECT_PRODUCTION_URL`
 
 The app reads these variables too, but the Rust code does not:
 
-- `DATABASE_URL`, `src/payload.config.ts:61`
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `src/plugins/index.ts:114`
-- `STRIPE_SECRET_KEY`, `src/plugins/index.ts:113`
-- `STRIPE_WEBHOOKS_SIGNING_SECRET`, `src/plugins/index.ts:115`

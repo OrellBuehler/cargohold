@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::{
     closure,
     components::relative,
-    graph::{Graph, Item, Node, NodeIndex, NodeKind, Plugin},
+    graph::{Graph, Item, Loaded, Node, NodeIndex, NodeKind, Plugin},
     json::key,
     migrations::Migrations,
     module::{Definition, Module},
@@ -26,10 +26,10 @@ use crate::{
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
-        PLUGIN, Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
+        Prop, SHARP, SHARP_COLLECTION, STARTED, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
         WITH_METADATA,
     },
-    translate::{Constant, Helper, constants, mentions, replaced, translate},
+    translate::{Constant, Helper, State, constants, mentions, replaced, translate},
 };
 
 const LONG_FIELD: usize = 1500;
@@ -162,6 +162,8 @@ pub struct Counts {
 mod adapters;
 mod editor;
 mod environment;
+mod plugins;
+mod storage;
 
 use environment::{Given, Step};
 
@@ -202,6 +204,9 @@ pub struct Emitter<'e, 'a> {
     folder: PathBuf,
     edited: Edited,
     constants: HashMap<Constant, (ModuleId, String)>,
+    states: BTreeMap<String, State>,
+    locks: HashMap<String, (ModuleId, String)>,
+    overrides: HashMap<NodeIndex, String>,
     pending: Vec<((ModuleId, String), Definition)>,
     helpers: Vec<Shared>,
     reason: Option<String>,
@@ -278,6 +283,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             folder: project.root.clone(),
             edited,
             constants: HashMap::new(),
+            states: BTreeMap::new(),
+            locks: HashMap::new(),
+            overrides: HashMap::new(),
             pending: Vec::new(),
             helpers: Vec::new(),
             reason: None,
@@ -315,9 +323,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .iter()
                     .map(|plugin| (name.clone(), plugin.clone())),
             );
-            apps.push(self.app(&loaded.config, file));
+            apps.push(self.app(loaded, file));
         }
         self.leave_decisions();
+        self.leave_effects();
         self.counts.apps = apps.len();
         self.add_helpers();
         Emitted {
@@ -349,7 +358,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
         self.module(path)
     }
 
-    fn app(&mut self, value: &'e Value, file: FileId) -> App {
+    fn app(&mut self, loaded: &'e Loaded, file: FileId) -> App {
+        let value = &loaded.config;
         self.folder = self.project.files[file]
             .path
             .parent()
@@ -385,6 +395,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 ),
                 false => format!("{body}\n.admin(AdminConfig::new().auto_login(false))"),
             };
+        }
+        for timer in &loaded.timers {
+            if let Some(work) = self.function(&scope, "timer", &STARTED, &timer.work) {
+                body.push_str(&format!("\n.after_init(every({}, {work}))", timer.delay));
+            }
         }
         let notes = self.notes.pop().unwrap_or_default();
         self.modules[module].add(Definition {
@@ -527,8 +542,20 @@ impl<'e, 'a> Emitter<'e, 'a> {
             out.push(')');
         };
         match prop.kind {
+            Kind::Changes(change) => self.change(scope, change, item, (parent, prop, path), out),
             Kind::Skip => {}
             Kind::Editor if item.is_null() => {}
+            Kind::Custom => self.custom(scope, item, path, out),
+            Kind::Entries(kind) => self.entries(scope, name, kind, (item, parent, path), out),
+            Kind::Handlers(signature) => self.handlers(scope, name, signature, item, out),
+            Kind::Oauth => self.oauth(scope, item, path, out),
+            Kind::PaymentMethods => self.payment_methods(scope, item, path, out),
+            Kind::Sentry => {
+                let reason = "is built in, set `SENTRY_DSN`";
+                self.leave(scope, parent, path, prop.key, reason);
+                set(closure::variable_or_empty("SENTRY_DSN"));
+            }
+            Kind::Tools => self.tools(scope, name, (item, parent, path), out),
             Kind::WithMetadata if self.graph.is_function(item) => {
                 if let Some(keeps) = self.function(scope, name, &WITH_METADATA, item) {
                     out.push_str(&format!("\n.with_metadata_when({keeps})"));
@@ -541,7 +568,13 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Kind::Database => self.database(scope, item, parent, path, out),
             Kind::Email => self.email(scope, item, parent, path, out),
+            Kind::CloudCollections => self.cloud_collections(scope, item, path, out),
+            Kind::Jsx => match self.graph.item(item) {
+                Item::Node(_, Node { site: None, .. }) => set("code_converter()".into()),
+                _ => self.leave(scope, parent, path, prop.key, "needs to be written by hand"),
+            },
             Kind::KeyValue => self.key_value(scope, item, parent, path, out),
+            Kind::Storage => self.storage(scope, item, parent, path, out),
             Kind::SmtpLogin => self.smtp_login(scope, item, path, out),
             Kind::SmtpOptions => self.smtp(scope, item, path, out),
             Kind::SmtpService => self.smtp_service(scope, item, parent, path, out),
@@ -633,6 +666,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             None if list.is_null() => return,
             None => single.to_vec(),
         };
+        if items.iter().any(|item| self.place_of(item).is_some()) {
+            return self.with_default_fields(scope, setter, &items, out);
+        }
         let entity = entity_of(kind);
         let is_top_block =
             entity == Some(Entity::Block) && scope.entity.is_none() && scope.field.is_none();
@@ -833,9 +869,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let is_bound = node
             .site
             .is_some_and(|site| self.project.binding(site).is_some());
-        let is_named = is_bound
+        let is_named = (is_bound
             || self.uses[index] > 1
-            || matches!(entity, Entity::Collection | Entity::Global | Entity::Block);
+            || matches!(entity, Entity::Collection | Entity::Global | Entity::Block))
+            && !self.holds_default_fields(value);
         if is_named || self.entities.contains_key(&(index, entity)) {
             let call = self.named(scope, entity, index, |this, scope| {
                 this.entity_body(scope, entity, value)
@@ -856,6 +893,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if entity == Entity::Field
             && expr.text.len() > LONG_FIELD
             && has_children(self.graph, value)
+            && !self.holds_default_fields(value)
         {
             let call = self.define(scope, entity, index, Vec::new(), expr.into_exact());
             return Some(Expr::exact(call));
@@ -1041,7 +1079,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 })
                 .collect();
             let arguments = arguments.join(", ");
-            out.push_str(&match shape.name.starts_with(char::is_lowercase) {
+            let own_name = shape.name.rsplit("::").next().unwrap_or_default();
+            out.push_str(&match own_name.starts_with(char::is_lowercase) {
                 true => format!("({arguments})"),
                 false => format!("::new({arguments})"),
             });
@@ -1206,6 +1245,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
 
     fn field(&mut self, scope: &Scope, value: &'e Value) -> Option<Expr> {
         self.counts.fields += 1;
+        if let Some(text) = self.package_field(scope, value) {
+            return Some(Expr {
+                text,
+                is_exact: false,
+            });
+        }
         let kind = self.graph.text(value, "type").unwrap_or("tab");
         let name = self.graph.text(value, "name");
         let label = self
@@ -1380,25 +1425,6 @@ impl<'e, 'a> Emitter<'e, 'a> {
         text
     }
 
-    fn plugin(
-        &mut self,
-        scope: &Scope,
-        item: &'e Value,
-        list: &'e Value,
-        path: &str,
-    ) -> Option<String> {
-        if let Item::Node(_, node) = self.graph.item(item)
-            && let NodeKind::Function { .. } = node.kind
-            && node.site.is_some()
-            && node.call.is_none()
-        {
-            let plugin = self.function(scope, "plugin", &PLUGIN, item)?;
-            return Some(format!("Plugin::new({plugin})"));
-        }
-        self.leave_value(scope, item, list, path, "is not ported");
-        None
-    }
-
     fn fits(&self, kind: &Kind, value: &Value) -> bool {
         let is_object = || self.graph.object(value).is_some();
         let is_function = || self.graph.is_function(value);
@@ -1413,9 +1439,23 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .all(|(_, language)| self.graph.text(language, "dateFNSKey").is_some())
             }),
             Kind::Handler(_) => is_function() || is_array() || value.is_string(),
-            Kind::Int | Kind::Count | Kind::Milliseconds | Kind::Port => value.is_i64(),
+            Kind::Int | Kind::Count | Kind::Milliseconds | Kind::Port | Kind::Usize => {
+                value.is_i64()
+            }
             Kind::Float => value.is_number(),
-            Kind::Function(_) => is_function(),
+            Kind::Function(_) | Kind::Called(..) => is_function(),
+            Kind::Always(_) => value.is_string() || is_array(),
+            Kind::Args(parts) => parts.iter().all(|(name, kind)| {
+                self.graph
+                    .get(value, name)
+                    .is_some_and(|part| self.fits(kind, part))
+            }),
+            Kind::Uri => {
+                value.is_string()
+                    || matches!(self.graph.item(value), Item::Node(_, node)
+                        if matches!(&node.kind, NodeKind::Other { name, .. } if name == "ResourceTemplate"))
+            }
+            Kind::Currency => is_object(),
             Kind::List(kind) => self
                 .graph
                 .array(value)
@@ -1427,9 +1467,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Toggle(kind) => value.is_boolean() || self.fits(kind, value),
             Kind::Maybe(kind) | Kind::Variant(_, kind) => self.fits(kind, value),
             Kind::Or(first, second) => self.fits(first, value) || self.fits(second, value),
-            Kind::Enumeration(_, options) => value
-                .as_str()
-                .is_some_and(|text| options.iter().any(|(option, _)| *option == text)),
+            Kind::Enumeration(_, options) => {
+                let text = option_text(value);
+                options.iter().any(|(option, _)| *option == text)
+            }
             Kind::Label => {
                 value.is_string()
                     || value == &Value::Bool(false)
@@ -1446,7 +1487,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     || value == &Value::Bool(false)
                     || self.graph.text(value, "path").is_some()
             }
-            Kind::Components => is_array(),
+            Kind::Components => is_array() || value.is_string(),
             Kind::Sort => {
                 value.is_string()
                     || self
@@ -1473,21 +1514,32 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::ProcessingOrder => {
                 is_function() || is_object() || value.is_string() || is_array()
             }
-            Kind::JsonSchema => is_object(),
+            Kind::Collation | Kind::JsonSchema | Kind::MongodbClient => is_object(),
             Kind::Json
             | Kind::DefaultValue
             | Kind::Block
+            | Kind::Changes(_)
+            | Kind::CloudCollections
             | Kind::Collection
+            | Kind::Custom
             | Kind::Each(_)
             | Kind::Editor
             | Kind::Endpoint
             | Kind::Endpoints
+            | Kind::Entries(_)
             | Kind::Field
             | Kind::Global
             | Kind::Group(_)
+            | Kind::Handlers(_)
+            | Kind::Oauth
+            | Kind::PaymentMethods
             | Kind::Plugin
             | Kind::SaveToJwt
+            | Kind::Jsx
+            | Kind::Sentry
             | Kind::Skip
+            | Kind::Storage
+            | Kind::Tools
             | Kind::Virtual => true,
         }
     }
@@ -1517,9 +1569,40 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Bool | Kind::WithMetadata => value.as_bool()?.to_string(),
             Kind::Transformers => self.transformers(scope, value, path)?,
             Kind::Int | Kind::Count | Kind::Port => integer(value),
+            Kind::Usize => format!("{value}_usize"),
+            Kind::Always(_) => match value {
+                Value::String(text) => format!("|_| {}", quote(text)),
+                _ => format!("|_| list_of::<String>({})", json(&self.graph.json(value))),
+            },
+            Kind::Called(function, signature) => {
+                format!(
+                    "{function}({})",
+                    self.function(scope, name, signature, value)?
+                )
+            }
+            Kind::Args(parts) => {
+                let mut arguments = Vec::new();
+                for (key, kind) in *parts {
+                    arguments.push(self.positional(scope, kind, value, key, path)?);
+                }
+                arguments.join(", ")
+            }
+            Kind::Currency => self.currency(scope, value, path)?,
+            Kind::Uri => match self.graph.item(value) {
+                Item::Node(
+                    _,
+                    Node {
+                        kind: NodeKind::Other { text, .. },
+                        ..
+                    },
+                ) => quote(text),
+                _ => quote(value.as_str()?),
+            },
             Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
             Kind::Not => (!value.as_bool()?).to_string(),
             Kind::Present => value.is_object().to_string(),
+            Kind::Collation => self.collation(scope, value, path)?,
+            Kind::MongodbClient => self.mongodb_client(scope, value, path)?,
             Kind::Float => value.to_string(),
             Kind::Json => self.plain(scope, value),
             Kind::Label => match value {
@@ -1666,6 +1749,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 })
             }
             Kind::Shape(shape) => Some(self.shape(scope, shape, value, path)?.0),
+            Kind::Args(_) => {
+                let arguments = self.argument(scope, kind, value, name, path)?;
+                Some(format!("({arguments})"))
+            }
             Kind::Text => Some(quote(value.as_str()?)),
             _ => self.exact(scope, kind, value, name, path),
         }
@@ -1714,6 +1801,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 let plural = label(self, "plural");
                 format!("Labels::new({singular}, {plural})")
             }
+            Kind::Components if value.is_string() => {
+                format!("vec![{}.into()]", quote(value.as_str()?))
+            }
             Kind::Components => {
                 let mut texts = Vec::new();
                 for item in self.graph.array(value)? {
@@ -1756,7 +1846,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 format!("{variant}({})", self.exact(scope, kind, value, name, path)?)
             }
             Kind::Enumeration(name, options) => {
-                let text = value.as_str()?;
+                let text = option_text(value);
                 let (_, variant) = options.iter().find(|(option, _)| *option == text)?;
                 format!("{name}::{variant}")
             }
@@ -1791,7 +1881,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::FilterOptions => self.filter_options(scope, value)?,
             Kind::ProcessingOrder => self.processing_order(scope, value)?,
             Kind::JsonSchema => self.literal(scope, &JSON_SCHEMA_OPTIONS, value, path)?,
-            Kind::Bool | Kind::Int | Kind::DefaultValue => {
+            Kind::Bool | Kind::Currency | Kind::Int | Kind::DefaultValue => {
                 self.argument(scope, kind, value, name, path)?
             }
             _ => return None,
@@ -2112,6 +2202,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut translated = translate(self.project, self.graph, node, signature, is_positional);
         let mut used = Vec::new();
         if let Ok(function) = &mut translated {
+            self.add_states(&function.states);
             function.body = self.with_constants(&function.body, &mut used);
             function.body = self.with_helpers(&function.body, &function.helpers);
         }
@@ -2218,7 +2309,51 @@ impl<'e, 'a> Emitter<'e, 'a> {
             body = body.replace(&call, &format!("{}()", reference(module, &name)));
             used.push((module, name));
         }
+        let locks = self.states.keys().filter(|lock| mentions(&body, lock));
+        for lock in locks.cloned().collect::<Vec<_>>() {
+            let (module, name) = self.lock(&lock);
+            body = replaced(&body, &lock, &reference(module, &name));
+            used.push((module, name));
+        }
         body
+    }
+
+    fn add_states(&mut self, states: &[State]) {
+        let states = states.iter().cloned();
+        self.states
+            .extend(states.map(|state| (state.lock.clone(), state)));
+    }
+
+    fn lock(&mut self, lock: &str) -> (ModuleId, String) {
+        if let Some(found) = self.locks.get(lock) {
+            return found.clone();
+        }
+        let state = self.states[lock].clone();
+        let scoping = self.project.files[state.file].semantic.scoping();
+        let own = snake(scoping.symbol_name(state.symbol));
+        let at = scoping.symbol_span(state.symbol).start;
+        let module = self.module_of(state.file);
+        let name = self.modules[module].name(&[format!("lock_{own}")]);
+        self.pending.push((
+            (module, name.clone()),
+            Definition {
+                name: name.clone(),
+                at,
+                notes: Vec::new(),
+                original: None,
+                signature: format!("() -> Held<{}>", state.kind),
+                body: format!(
+                    "static {0}: Shared<{1}> = Shared::new({2});\n{0}.lock()",
+                    own.to_uppercase(),
+                    state.kind,
+                    state.start
+                ),
+                is_async: false,
+                is_public: false,
+            },
+        ));
+        self.locks.insert(lock.into(), (module, name.clone()));
+        (module, name)
     }
 
     fn with_helpers(&mut self, body: &str, helpers: &[Helper]) -> String {
@@ -2430,6 +2565,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             && let Some(site) = self.project.function(file, export)
         {
             let node = Node {
+                changes: None,
+                place: None,
                 kind: NodeKind::Function {
                     name: export.into(),
                     source: None,
@@ -2708,6 +2845,10 @@ fn join(owner: &str, name: &str) -> String {
         "" => name.into(),
         _ => format!("{owner}.{name}"),
     }
+}
+
+fn option_text(value: &Value) -> String {
+    value.as_str().map_or(value.to_string(), String::from)
 }
 
 fn integer(value: &Value) -> String {

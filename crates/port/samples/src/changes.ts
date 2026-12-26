@@ -109,4 +109,25 @@ export const changes: CollectionBeforeChangeHook[] = [
     add = add + data.vat
     return { keys, values, entries, other, add, sum: (1 + data.vat) * 2 }
   },
+  ({ data }) => {
+    const copy = { ...data, name: 'other' }
+    const parts = []
+    for (const tag of data.tags) {
+      const part = { ...copy, tag }
+      parts.push(part.tag + part.name)
+    }
+    const { items } = structuredClone(data)
+    const names = items[0].names || []
+    names.push('new')
+    new Error('never thrown')
+    if (data.vat > 1) return { ...data, parts }
+    return { ...data, parts, names, name: copy.name, both: [{ ...copy }, { ...copy, vat: 1 }] }
+  },
+  ({ data }) => {
+    const conditions = [{ isPublic: { equals: true } }]
+    if (data.name) conditions.push({ author: { equals: data.name } })
+    conditions.push(...data.tags.map((tag) => ({ tags: { contains: tag } })))
+    const own = { tenant: { in: data.items.map(({ id }) => id) } }
+    return { all: { ...own, or: conditions }, some: { and: [own, ...conditions] } }
+  },
 ]

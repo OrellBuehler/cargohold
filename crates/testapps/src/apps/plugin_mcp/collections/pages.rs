@@ -1,4 +1,4 @@
-use cargohold::{Access, AccessArgs, Block, Collection, Id, IdType, blocks, text, textarea};
+use cargohold::{AccessArgs, Block, Collection, IdType, blocks, js::Js, text, textarea};
 
 pub fn pages() -> Collection {
     Collection::new("pages")
@@ -14,16 +14,20 @@ pub fn pages() -> Collection {
         .versions(false)
 }
 
-fn pages_update_access(args: AccessArgs) -> Access {
-    let cms = &args.req.cms;
-    let pages = cms.config.collection("pages");
-    let id_type = pages.and_then(|pages| pages.custom_id_type);
-    let id_type = id_type.unwrap_or(cms.db.default_id_type());
-    let is_valid = matches!(
-        (&args.id, id_type),
-        (None, _) | (Some(Id::Number(_)), IdType::Number) | (Some(Id::Text(_)), IdType::Text)
-    );
-    is_valid.into()
+fn pages_update_access(args: AccessArgs) -> bool {
+    let id_type = args
+        .req
+        .cms
+        .config
+        .collection("pages")
+        .and_then(|own| own.custom_id_type)
+        .unwrap_or_else(|| args.req.cms.db.default_id_type());
+    args.id.is_undefined()
+        || args.id.type_of().is(if id_type == IdType::Number {
+            "number"
+        } else {
+            "string"
+        })
 }
 
 fn hero() -> Block {

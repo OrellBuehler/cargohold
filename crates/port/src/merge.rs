@@ -271,6 +271,9 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
                 Some(own) => {
                     own.text.clone_from(&item.text);
                     kept.push(item.name.clone());
+                    if let Some(known) = lock.get(&item.name) {
+                        hashes.insert(item.name.clone(), known.clone());
+                    }
                 }
                 None => {
                     let at = previous
@@ -536,6 +539,7 @@ fn read() -> bool {
         let new = GENERATED.replace("title", "name");
         let merged = merge(&new, Some(edited), &lock, &[]);
         assert_eq!(merged.kept, ["helper", "read"]);
+        assert_eq!(merged.hashes["read"], lock["read"]);
         assert_eq!(
             merged.text,
             "use std::env;

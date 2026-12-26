@@ -1,8 +1,8 @@
 use std::{borrow::Cow, cmp::Ordering, sync::Arc};
 
 use cargohold_contracts::{
-    Api, Document, DocumentRef, FieldOperation, HookOperation, Id, Locale, Operation, PathSegment,
-    User, Value, js_number, js_number_to_string, json,
+    Api, Document, DocumentRef, FieldOperation, HookOperation, Id, IdType, Locale, Operation,
+    PathSegment, User, Value, js_number, js_number_to_string, json,
 };
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
@@ -221,6 +221,10 @@ pub trait Js {
             true => other.to_json(),
             false => self.to_json(),
         }
+    }
+
+    fn or_null(&self) -> Value {
+        self.to_json().unwrap_or_default()
     }
 
     fn split(&self, separator: impl Search) -> Option<Value> {
@@ -682,4 +686,4 @@ macro_rules! names {
     };
 }
 
-names!(Api FieldOperation HookOperation Operation);
+names!(Api FieldOperation HookOperation IdType Operation);
