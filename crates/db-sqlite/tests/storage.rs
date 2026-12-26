@@ -366,6 +366,9 @@ async fn reads_dates_like_javascript() {
         let created = cms.db.create(&ctx, Create::new("events", data)).await;
         assert_eq!(created.unwrap()["on"], read);
     }
+    let empty = Create::new("events", document! { "on": "" });
+    let created = cms.db.create(&ctx, empty).await.unwrap();
+    assert!(created.get("on").is_none_or(Value::is_null));
 }
 
 #[tokio::test]
