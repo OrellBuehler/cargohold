@@ -253,7 +253,7 @@ difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
 area = "versions-and-globals"
 reason = "The title of this collection is the ID. Payload cannot build a path from a number and leaves out the paths and the ID"
 request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]|^\{ Versions?\([^\n]*\bselect: true\b[^\n]*_h_(slug|title)Path'
-difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload \d+|\.parent: Payload null|^body\.errors: Payload nothing), Cargohold '
+difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload (\d+|"[\da-f]{24}")|\.parent: Payload null|^body\.errors: Payload nothing), Cargohold '
 
 [[on_purpose]]
 area = "graphql"
@@ -326,7 +326,7 @@ difference = '\.secret: Payload "\w+", Cargohold "\w+"$'
 [[on_purpose]]
 area = "files"
 reason = "Images have the size and format that Payload gives them, but not the same bytes"
-request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)'
+request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)|"\w+":("document )?\d'
 difference = '\.filesize: Payload \d+, Cargohold \d+$'
 
 [[on_purpose]]
@@ -339,7 +339,7 @@ difference = '^duplicate: body\.doc\.((\S+\.)?filesize: Payload 0, Cargohold \d+
 area = "files"
 reason = "What a provider answers to an upload is saved together with the document, Payload saves it with a second update, which adds a version"
 request = '^\s*(create|update|duplicate) \S*cloud'
-difference = '^versions: body\.(docs|totalDocs): Payload \d+( items)?, Cargohold \d+( items)?$'
+difference = '^versions: body\.(docs|limit|totalDocs): Payload \d+( items)?(, some twice)?, Cargohold \d+( items)?$'
 
 [[on_purpose]]
 area = "files"
@@ -369,7 +369,7 @@ difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|delete
 [[on_purpose]]
 area = "write-path"
 reason = "A copy is made in one language. Payload goes on in all languages when a virtual field reads a related document"
-request = '^ *create (posts|pages) .*"(author|category)":.*\n *duplicate (posts|pages)$'
+request = '^ *(create|update) (posts|pages)\b.*"(author|category)":[\s\S]*\n *duplicate (posts|pages)(\?\S*)?$'
 difference = '^duplicate: (status: Payload 400, Cargohold 200 |body\.doc\._status: Payload "published", Cargohold "draft"$)'
 
 [[on_purpose]]
@@ -433,8 +433,8 @@ difference = '(\.(?!id:)[a-z]{2}(-[A-Z]{2})?: Payload null, Cargohold nothing|: 
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A limit that is negative or no number gives all documents, as on the other databases"
-request = '[?&]limit=(?![\d.]+(&|$))'
-difference = '^body\.'
+request = '[?&]limit=(?!(\d+\.?\d*|\.\d+)(&|$))|\blimit: -\d'
+difference = '^body\.|^status: Payload 200, Cargohold 400 .*restrictedField'
 
 [[on_purpose]]
 area = "mongodb"
@@ -461,7 +461,7 @@ difference = '^body\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A relationship with an invalid id matches nothing, and everything with `not_equals`. Payload ignores the condition or finds nothing"
-request = '^(join|relationship|upload)( of [a-z ]*(blocks|fields))? \S+=odd$'
+request = '^(join|relationship|upload)( of [a-z ]*(blocks|fields))? \S+=odd$|\]\[\w+\]=(?![\da-f]{24}(&|$))(?=[^&\n]*[\da-f]{8})[^&\n-]{18,26}(&|$)|^\S+_operator JSON \w+: (?!"[\da-f]{24}"$)'
 difference = '^body\.'
 
 [[on_purpose]]
@@ -507,15 +507,37 @@ difference = '\b(details\.(arrayPosts|relatedPosts)|group\.orderableJoinField): 
 area = "test-harness"
 databases = ["mongodb"]
 reason = "The app has this field only on MongoDB, and it is ported for Postgres"
-request = '^/draft-join-'
-difference = '\blocalizedDocuments: Payload \{.*, Cargohold nothing$'
+request = '^/draft-join-|^\s*[\w ]+ draft-join-'
+difference = '\blocalizedDocuments: Payload (\{.*|true), Cargohold nothing$'
+
+[[on_purpose]]
+area = "test-harness"
+databases = ["mongodb"]
+reason = "The app has this field only on MongoDB, and it is ported for Postgres"
+request = '\blocalizedDocuments\b'
+difference = '^([\w ]+: )?body\.(data|errors)\b'
+
+[[on_purpose]]
+area = "test-harness"
+databases = ["mongodb"]
+reason = "The value has the ID of a document in it, which is another one on each side"
+request = '\bapiKey"?: ?"document \d+ of |^\s*update file-access-media\b'
+difference = '\.(apiKeyLast4|requestMetadata): '
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
 reason = "`exists` works on ids and through relationships"
-request = '\[(id|postCategoryID|\S*[vV]irtual\S*)\]\[exists\]'
+request = '\[(id|post(Category)?ID|\S*[vV]irtual\S*)\]\[exists\]|^\S+_(id|post(Category)?ID|\w*[vV]irtual\w*)_operator \w+ exists: '
 difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+apps = ["database", "database/row-id-migration"]
+reason = "`exists` works through relationships, also in the filter of an access rule"
+request = '^ *[\w ]+ virtual-linked-roles\b'
+difference = '^[\w ]+: status: Payload 40[34], Cargohold 200 '
 
 [[on_purpose]]
 area = "mongodb"
@@ -527,8 +549,8 @@ difference = '^body\.'
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "An id that is no number matches nothing in a collection with numbers as ids"
-request = '\[id\]\[(contains|equals|like|not_equals)\]='
+reason = "A part of an id and a value that cannot be one match nothing. Payload ignores the condition"
+request = '\[id\]\[(contains|equals|like|not_equals)\]=|^\S+_id_operator \w+ (contains|equals|like|not_equals|not_like): '
 difference = '^body\.'
 
 [[on_purpose]]
@@ -549,7 +571,79 @@ difference = '^body\.docs\.\d+\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A join field that is read in all languages has its documents"
-difference = '^[\w ]+: body\.[\w.]+: Payload nothing, Cargohold \{.*"docs":\['
+difference = '^[\w ]+: body\.[\w.%]+: Payload nothing, Cargohold \{.*"docs":\['
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A join field that is read in all languages has its documents"
+request = '[?&]locale=(all|\*)(&|$)'
+difference = '^body\.\S+: Payload nothing, Cargohold \{.*"docs":\['
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Join fields inside a group have their documents when `select` leaves out another field"
+request = '^select=(false)?$'
+difference = '^body\.(\w+(\.\w+)+: Payload nothing, Cargohold \{"docs":\[|limit: Payload \d+, Cargohold 0$)'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+apps = ["joins-polymorphic-memberships"]
+reason = "A join field to several collections finds documents by a relationship inside a translated group"
+difference = '\blocalizedSectionMembers\.(docs: Payload 0 items|totalDocs: Payload 0), Cargohold '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A page counts in join fields and with `pagination: false` too, as on the other databases"
+request = '^(?=[^\n]*[?&]page=)[^\n]*[?&]pagination=false(&|$)|^(?=[^\n]*\bpage: )[^\n]*\bpagination: false\b|^\{[^{]*\{[^\n]*\([^()]*\bpage: \d'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`all`, `in` and `not_in` turn text into the type of the field in collections with join fields too. Payload does it only when it counts"
+request = '^(checkbox|number)( of [a-z ]*(blocks|fields))? (all|in|not_in)(\[\])?='
+difference = '^body\.docs\b'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+apps = ["database", "database/row-id-migration"]
+reason = "A field named `id` inside a group or a tab is stored, Payload loses it"
+request = '\bfake-custom-ids\b'
+difference = '\.(group|myTab)\.id: Payload (nothing|null), Cargohold '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+apps = ["field-error-states", "fields-relationship", "live-preview"]
+reason = "A relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the transaction invalid"
+difference = '\berrors(\.0\.data\.errors: Payload \d+ items, Cargohold \d+ items$|\.0\.message: Payload "The following fields? |\.0\.data\.errors\.\d+\.message: Payload "This field has the following invalid selections)|^\w+: status: Payload 400, Cargohold 20[01] '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+apps = ["database", "database/row-id-migration"]
+reason = "Text that is no ID is not looked for as a value that has to be unique. Payload ignores it and calls the value taken when there is any document"
+request = '\btime1Image"?: ?"'
+difference = '^[\w ]+: body\.errors\.0\.extensions\.(data|name|statusCode): |^[\w ]+: body\.errors\.0\.message: '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A document without the ID that it needs is refused, Payload stores it with the ID null"
+request = '\bid"?: ?null\b'
+difference = '^create: (body\.data\.doc: Payload \{.*, Cargohold null|body\.errors: Payload nothing, Cargohold .*"path":"id".*)$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A document whose ID has a comma can be read, Payload takes the ID for a list"
+request = '\bid"?: ?"[^"]*,'
+difference = '^[\w ]+: (status: Payload 404, Cargohold 200 |body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$)'
 
 [[on_purpose]]
 area = "mongodb"

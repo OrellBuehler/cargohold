@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
 import { copySQLite, createDatabase } from './database.ts'
-import { askGraphQL, type Part, print, type Schema, schemaQuery, type SchemaType, smaller as smallerParts, withoutOrder } from './graphql.ts'
+import { askGraphQL, type Part, print, type Schema, schemaQuery, type SchemaType, shapesOf, smaller as smallerParts, withoutOrder } from './graphql.ts'
 import { type Answer, Server } from './server.ts'
 
 type Block = { fields?: Field[]; slug: string }
@@ -400,7 +400,8 @@ const inOrder = (body: any) => {
   return { ...body, errors: [{ ...rest, data: error.data.map(({ path }: { path: string }) => path).sort() }] }
 }
 
-const describe = (asked: Asked) => [decode(write(asked)), ...asked.pairs.map(({ shape }) => shape)].join('\n')
+const describe = (asked: Asked) =>
+  [decode(write(asked)), ...asked.pairs.map(({ shape }) => shape), ...shapesOf(asked.graphql ?? [])].join('\n')
 
 export const purposeOf = (purposes: Purpose[], asked: Asked | string, difference: string) => {
   const request = typeof asked === 'string' ? asked : describe(asked)

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { askGraphQL, print, type Schema, smaller, withoutOrder } from './graphql.ts'
+import { askGraphQL, type Part, print, type Schema, shapesOf, smaller, withoutOrder } from './graphql.ts'
 import { generator } from './random.ts'
 
 const scalar = (name: string) => ({ kind: 'SCALAR', name })
@@ -43,6 +43,15 @@ test('shrinks a query without breaking it', () => {
     question = next.value
   }
   expect(print(question)).toMatch(/^\{ Post\(id: -?\d+\) \{ (parent \{ )*(title|__typename) (\} )+\}$/)
+})
+
+test('names the type of each condition', () => {
+  const where: Part = {
+    brackets: '{}',
+    items: [['title: ', { brackets: '{}', items: [['like: ', '"a"']], shapes: { 'like: ': 'Post_title_operator String' } }]],
+  }
+  const query: Part[] = [{ brackets: '{}', items: [['Posts', { brackets: '()', items: [['where: ', where]] }]] }]
+  expect(shapesOf(query)).toEqual(['Post_title_operator String like: "a"'])
 })
 
 test('keeps only the order of documents', () => {

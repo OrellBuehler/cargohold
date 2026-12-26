@@ -433,6 +433,20 @@ fn values_are_validated() {
 }
 
 #[test]
+fn hooks_inside_a_tab_run_before_later_fields_are_checked() {
+    run(async {
+        let title = text("title").before_change(|_| FieldHookOutput::default().set("log", "[]"));
+        let collection = Collection::new("posts")
+            .field(tabs().tab(tab("content").field(title)))
+            .field(json("log"));
+        let setup = Setup::new(config(), collection).await;
+        let data = document! { "log": "not json" };
+        let data = setup.changed("en", data, Document::new()).await;
+        assert_eq!(data["log"], "[]");
+    });
+}
+
+#[test]
 fn hooks_after_a_change() {
     run(async {
         let log = Arc::new(Mutex::new(Vec::new()));
