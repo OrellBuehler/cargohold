@@ -1,17 +1,18 @@
 use oxc::ast::ast::{
-    Argument, ArrowFunctionBody, BindingPattern, BindingProperty, CallExpression, Expression,
-    FormalParameters, ObjectExpression, ObjectPattern, Statement,
+    Argument, BindingPattern, BindingProperty, CallExpression, Expression, ObjectExpression,
+    ObjectPattern, Statement,
 };
 use serde_json::Value;
 
 use super::{
     Body, HashMap, HashSet, Kind, Mode, NodeKind, Output, Part, Result, Source, Stop, Term,
     Translator,
+    callbacks::only_expressions,
     conditions::{Condition, variant},
-    part, passed, source,
+    part, source,
     statements::branch,
     stop,
-    values::{Property, bare, constant_code},
+    values::{Property, constant_code},
 };
 use crate::{graph::Item, json, project::Resolved, rust::quote};
 
@@ -78,6 +79,12 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Pattern => self.tested(&object, call).map(Some),
                 _ => Ok(None),
             };
+        }
+        if let ("delete" | "has", Some(first)) = (method, first)
+            && let Ok(object) = self.value(&callee.object)
+            && let Some(condition) = self.is_in_collection(&object, method, first)?
+        {
+            return Ok(Some(condition));
         }
         if let ("some" | "every", Some(first)) = (method, first) {
             let object = self.value(&callee.object)?;
@@ -153,189 +160,6 @@ impl<'a> Translator<'_, 'a> {
         )))
     }
 
-    fn any_or_all(
-        &mut self,
-        object: &Term,
-        callback: &Expression<'a>,
-        is_all: bool,
-    ) -> Result<Condition> {
-        if let Value::Array(items) = &object.constant {
-            let mut all = Condition::constant(is_all);
-            for item in items {
-                let own = self.test(callback, Term::constant(item.clone()))?;
-                all = match is_all {
-                    true => all.and(own),
-                    false => all.or(own),
-                };
-            }
-            return Ok(all);
-        }
-        let name = self.name(parameter_name(callback));
-        let kind = match object.kind {
-            Kind::Documents => Kind::Object,
-            _ => Kind::Item,
-        };
-        let test = self.inside_callback(|own| own.test(callback, Term::place(&*name, kind)));
-        self.names.remove(&name);
-        let test = test?;
-        let method = if is_all { "all" } else { "any" };
-        if object.kind == Kind::Documents {
-            return Ok(Condition::new(format!(
-                "{}.iter().{method}(|{name}| {})",
-                object.code,
-                test.into_code()
-            )));
-        }
-        Ok(Condition::new(format!(
-            "{}.list().is_some_and(|items| items.iter().{method}(|{name}| {}))",
-            self.reference(object)?,
-            test.into_code()
-        )))
-    }
-
-    fn test(&mut self, callback: &Expression<'a>, item: Term) -> Result<Condition> {
-        if matches!(callback, Expression::Identifier(name) if name.name == "Boolean") {
-            return self.truthy(&item);
-        }
-        let (parameters, body) = self.callback(callback)?;
-        self.bind_callback(parameters, item);
-        self.condition(body)
-    }
-
-    fn callback<'e>(
-        &self,
-        callback: &'e Expression<'a>,
-    ) -> Result<(&'e FormalParameters<'a>, &'e Expression<'a>)> {
-        let Expression::ArrowFunctionExpression(arrow) = callback.get_inner_expression() else {
-            return stop(format!("calls a list with {}", self.snippet(callback)));
-        };
-        let body = match &arrow.body {
-            ArrowFunctionBody::FunctionBody(body) => match body.statements.as_slice() {
-                [Statement::ReturnStatement(statement)] => statement.argument.as_ref(),
-                _ => None,
-            },
-            body => body.as_expression(),
-        };
-        match (body, arrow.params.items.len()) {
-            (Some(body), 0 | 1) => Ok((&arrow.params, body)),
-            _ => stop(format!("calls a list with {}", self.snippet(callback))),
-        }
-    }
-
-    fn bind_callback(&mut self, parameters: &FormalParameters<'a>, item: Term) {
-        if let Some(parameter) = parameters.items.first() {
-            self.bind(&parameter.pattern, Ok(item));
-        }
-    }
-
-    pub fn inside_callback<T>(&mut self, work: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
-        let is_in_callback = std::mem::replace(&mut self.is_in_callback, true);
-        let result = work(self);
-        self.is_in_callback = is_in_callback;
-        result
-    }
-
-    fn documents(
-        &mut self,
-        object: &Term,
-        method: &str,
-        callback: &Expression<'a>,
-    ) -> Result<Term> {
-        let name = self.name(parameter_name(callback));
-        self.names.remove(&name);
-        let item = Term::place(&*name, Kind::Object);
-        if method == "map" {
-            if let Some(source) = self.function_at(callback)
-                && (source.is_async || self.callback(callback).is_err())
-            {
-                return self.mapped(object, &source);
-            }
-            let (parameters, body) = self.callback(callback)?;
-            self.bind_callback(parameters, item);
-            let term = self.inside_callback(|own| own.value(body))?;
-            let value = self.json_option(&term, false)?;
-            return Ok(Term::new(
-                format!(
-                    "{}.iter().map(|{name}| {}).collect::<Value>()",
-                    object.code,
-                    passed(bare(&value), &name)
-                ),
-                Kind::Item,
-            ));
-        }
-        let test = self
-            .inside_callback(|own| own.test(callback, item))?
-            .into_code();
-        let test = passed(&test, &name);
-        let iter = if object.is_place { "iter" } else { "into_iter" };
-        Ok(match (method, object.is_place) {
-            ("find", _) => Term::new(
-                format!("{}.{iter}().find(|{name}| {test})", object.code),
-                Kind::Optional,
-            ),
-            (_, true) => Term::new(
-                format!(
-                    "{}.iter().filter(|{name}| {test}).cloned().collect::<Vec<_>>()",
-                    object.code
-                ),
-                Kind::Documents,
-            ),
-            (_, false) => Term::new(
-                format!(
-                    "{}.into_iter().filter(|{name}| {test}).collect::<Vec<_>>()",
-                    object.code
-                ),
-                Kind::Documents,
-            ),
-        })
-    }
-
-    fn list(&mut self, object: &Term, method: &str, callback: &Expression<'a>) -> Result<Term> {
-        let name = self.name(parameter_name(callback));
-        self.names.remove(&name);
-        let item = Term::place(&*name, Kind::Item);
-        let (code, kind) = match method {
-            "map" => {
-                if let Some(source) = self.function_at(callback)
-                    && (source.is_async || self.callback(callback).is_err())
-                {
-                    return self.mapped(object, &source);
-                }
-                let (parameters, body) = self.callback(callback)?;
-                self.bind_callback(parameters, item);
-                let term = self.inside_callback(|own| own.value(body))?;
-                let value = self.json_option(&term, true)?;
-                let value = passed(bare(&value), &name);
-                (
-                    format!("map(|items| items.iter().map(|{name}| {value}).collect::<Value>())"),
-                    Kind::Owned,
-                )
-            }
-            _ => {
-                let test = self
-                    .inside_callback(|own| own.test(callback, item))?
-                    .into_code();
-                let test = passed(&test, &name);
-                match method {
-                    "find" => (
-                        format!("and_then(|items| items.iter().find(|{name}| {test}))"),
-                        Kind::Json,
-                    ),
-                    _ => (
-                        format!(
-                            "map(|items| items.iter().filter(|{name}| {test}).cloned().collect::<Value>())"
-                        ),
-                        Kind::Owned,
-                    ),
-                }
-            }
-        };
-        Ok(Term::new(
-            format!("{}.list().{code}", self.reference(object)?),
-            kind,
-        ))
-    }
-
     pub fn package_function(&self, expression: &Expression<'a>) -> Option<String> {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return None;
@@ -348,7 +172,7 @@ impl<'a> Translator<'_, 'a> {
             Resolved::Package(package, name)
                 if matches!(
                     &*package,
-                    "crypto" | "next/cache" | "node:crypto" | "payload"
+                    "crypto" | "next/cache" | "next/server" | "node:crypto" | "payload"
                 ) || package.starts_with("payload/") =>
             {
                 Some(name)
@@ -465,17 +289,18 @@ impl<'a> Translator<'_, 'a> {
                     let code = self.by_reference(&term)?;
                     Ok(Term::new(format!("{method}({code})"), Kind::Item))
                 }
-                ("`Math`", "ceil" | "floor" | "abs", Some(first)) => {
-                    let term = self.value(first)?;
-                    Ok(Term::new(
-                        format!("{}.{method}()", self.number(&term)?),
-                        Kind::Number,
-                    ))
-                }
                 _ => unknown(self),
             };
         }
+        if let ("catch", Some(handler)) = (method, first) {
+            return self.rescued(&callee.object, handler);
+        }
         let object = self.value(&callee.object)?;
+        if let Some(arguments) = only_expressions(&call.arguments)
+            && let Some(term) = self.collection_method(&object, method, &arguments)?
+        {
+            return Ok(term);
+        }
         if let Some(term) = self.text_method(&object, method, call)? {
             return Ok(term);
         }
@@ -495,9 +320,11 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Cms, "sendEmail", Some(message)) => self.send_email(&object, message),
             (Kind::Cms | Kind::Jobs, _, _) => self.local_api(&object, method, call),
             (Kind::Tasks, slug, _) => self.run_task(&object, slug, call),
-            (Kind::Documents, "filter" | "find" | "map", Some(callback)) => {
-                self.documents(&object, method, callback)
-            }
+            (
+                Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
+                "filter" | "find" | "findIndex" | "findLast" | "flatMap" | "map",
+                Some(callback),
+            ) => self.list(&object, method, callback),
             (Kind::Integer, "toString", None) => Ok(Term::new(
                 format!("{}.to_string()", object.code),
                 Kind::Text,
@@ -520,9 +347,6 @@ impl<'a> Translator<'_, 'a> {
                 self.translated(&object, call, first)
             }
             (Kind::Text, "toString", None) => Ok(object),
-            (Kind::Json | Kind::Owned | Kind::Item, "filter" | "find" | "map", Some(callback)) => {
-                self.list(&object, method, callback)
-            }
             (Kind::Documents | Kind::Json | Kind::Owned | Kind::Item, "reduce", Some(callback)) => {
                 match call.arguments.get(1).and_then(Argument::as_expression) {
                     Some(start) => self.reduced(&object, callback, start),
@@ -682,17 +506,9 @@ impl<'a> Translator<'_, 'a> {
         ))
     }
 
-    pub fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
-        let callee = self.snippet(&call.callee);
-        let unknown = || stop(format!("calls {callee}"));
-        let Expression::Identifier(name) = &call.callee else {
-            return unknown();
-        };
-        let Some((_, value)) = self
-            .environment
-            .iter()
-            .find(|(own, _)| *own == name.name.as_str())
-        else {
+    pub fn helper_named(&mut self, name: &str) -> Result<(Self, Source<'a>)> {
+        let unknown = || stop(format!("calls `{name}`"));
+        let Some((_, value)) = self.environment.iter().find(|(own, _)| own == name) else {
             return unknown();
         };
         let Item::Node(_, node) = self.graph.item(value) else {
@@ -707,7 +523,7 @@ impl<'a> Translator<'_, 'a> {
         if self.depth >= MAX_DEPTH {
             return unknown();
         }
-        let mut inner = Translator {
+        let inner = Translator {
             project: self.project,
             graph: self.graph,
             file: self.project.sites[site].file,
@@ -730,6 +546,16 @@ impl<'a> Translator<'_, 'a> {
             is_in_callback: self.is_in_callback,
             depth: self.depth + 1,
         };
+        Ok((inner, source))
+    }
+
+    pub fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
+        let callee = self.snippet(&call.callee);
+        let unknown = || stop(format!("calls {callee}"));
+        let Expression::Identifier(name) = &call.callee else {
+            return unknown();
+        };
+        let (mut inner, source) = self.helper_named(name.name.as_str())?;
         for (at, parameter) in source.parameters.items.iter().enumerate() {
             let argument = match call.arguments.get(at).map(Argument::as_expression) {
                 Some(Some(argument)) => Some(argument),
@@ -817,19 +643,8 @@ impl<'a> Translator<'_, 'a> {
     }
 }
 
-fn parameter_name<'e>(callback: &'e Expression<'_>) -> &'e str {
-    let pattern = match callback.get_inner_expression() {
-        Expression::ArrowFunctionExpression(arrow) => arrow.params.items.first(),
-        _ => None,
-    };
-    match pattern.map(|parameter| &parameter.pattern) {
-        Some(BindingPattern::BindingIdentifier(name)) => name.name.as_str(),
-        _ => "item",
-    }
-}
-
 impl<'a> Translator<'_, 'a> {
-    fn guarded(&mut self, statements: &'a [Statement<'a>]) -> Result<Option<Condition>> {
+    pub fn guarded(&mut self, statements: &'a [Statement<'a>]) -> Result<Option<Condition>> {
         let (Some(first), rest) = (statements.first(), statements.get(1..).unwrap_or_default())
         else {
             return Ok(None);

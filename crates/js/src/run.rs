@@ -10,6 +10,14 @@ pub async fn run_async<T>(
     work.await
 }
 
+pub fn in_background(work: impl Future<Output = cargohold_contracts::Result<()>> + Send + 'static) {
+    tokio::spawn(async {
+        if let Err(error) = work.await {
+            tracing::error!("{error}");
+        }
+    });
+}
+
 pub fn now_ms() -> f64 {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
     now.map_or(0.0, |time| time.as_millis() as f64)

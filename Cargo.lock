@@ -627,6 +627,7 @@ dependencies = [
 name = "cargohold-js"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "bytes",
  "cargohold-contracts",
  "cargohold-fields",
@@ -636,6 +637,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "indexmap",
  "jiff",
  "percent-encoding",
  "regress",

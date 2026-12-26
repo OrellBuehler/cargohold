@@ -3,7 +3,7 @@ use std::fmt;
 use http::Uri;
 use url::form_urlencoded;
 
-use crate::Js;
+use crate::{Js, OrNull};
 
 #[derive(Clone, Debug, Default)]
 pub struct SearchParams(Vec<(String, String)>);
@@ -49,14 +49,15 @@ fn encode(text: &str, is_kept: impl Fn(u8) -> bool, space: &str) -> String {
 }
 
 pub trait Query {
-    fn query_param(&self, name: &str) -> Option<String>;
+    fn query_param(&self, name: &str) -> OrNull<String>;
 }
 
 impl Query for Uri {
-    fn query_param(&self, name: &str) -> Option<String> {
-        let mut pairs = form_urlencoded::parse(self.query()?.as_bytes());
-        let (_, value) = pairs.find(|(own, _)| own == name)?;
-        Some(value.into_owned())
+    fn query_param(&self, name: &str) -> OrNull<String> {
+        let query = self.query().unwrap_or_default();
+        let mut pairs = form_urlencoded::parse(query.as_bytes());
+        let found = pairs.find(|(own, _)| own == name);
+        OrNull(found.map(|(_, value)| value.into_owned()))
     }
 }
 
@@ -111,6 +112,6 @@ mod tests {
         assert_eq!(uri.query_param("slug").as_deref(), Some("a bä"));
         assert_eq!(uri.query_param("page").as_deref(), Some("1"));
         assert_eq!(uri.query_param("empty").as_deref(), Some(""));
-        assert_eq!(uri.query_param("none"), None);
+        assert_eq!(uri.query_param("none").to_text(), "null");
     }
 }
