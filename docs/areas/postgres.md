@@ -38,7 +38,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - Committing a transaction in which a statement failed is an error. Postgres saves nothing then, and Payload does not say so.
 - Updating a document that does not exist returns nothing. Payload inserts it.
 - All operators on one path count. Payload skips the later ones in some cases.
-- A value that cannot be stored in the column, such as an unknown option of a select field, matches nothing. Payload answers with a database error.
+- A value that cannot be stored in the column, such as an unknown option of a select field or a list of two dates for one date, matches nothing. Payload answers with a database error.
 - `not_in` with `null` or an empty date in the list matches the documents that have another value. Payload finds none.
 - `exists` works on point fields. Payload ignores it.
 - `like` finds nothing on point fields. Payload looks at the stored bytes as hexadecimal digits, so `a` or `1` finds some points by chance.

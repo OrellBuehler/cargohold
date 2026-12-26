@@ -109,6 +109,18 @@ fn is_uuid(text: &str) -> bool {
         })
 }
 
+fn date_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => parse_date(text).map(js_date_string),
+        Value::Number(number) => number.as_f64().map(|number| js_date_string(number as i64)),
+        Value::Array(values) => {
+            let mut dates = values.iter().filter_map(date_text);
+            dates.next().filter(|_| dates.next().is_none())
+        }
+        _ => None,
+    }
+}
+
 fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
     let is_null = match value {
         Value::Null => true,
@@ -143,11 +155,7 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
             (!number.is_nan() && !matches!(value, Value::Bool(_)))
                 .then(|| js_number_to_string(number))
         }
-        ColumnKind::Timestamp => match value {
-            Value::String(text) => parse_date(text).map(js_date_string),
-            Value::Number(number) => number.as_f64().map(|number| js_date_string(number as i64)),
-            _ => None,
-        },
+        ColumnKind::Timestamp => date_text(value),
         ColumnKind::Uuid => value.as_str().filter(|text| is_uuid(text)).map(Into::into),
         ColumnKind::Enum { options, .. } => {
             value_text(value).filter(|text| options.iter().any(|option| option == text))
