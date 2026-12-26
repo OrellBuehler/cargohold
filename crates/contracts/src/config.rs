@@ -1,5 +1,6 @@
 use std::{fmt, ops::Deref, sync::Arc};
 
+use http::Extensions;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, Serializer};
 
@@ -77,6 +78,16 @@ impl Config {
         self
     }
 
+    pub fn plugin_options<T: Clone + Send + Sync + 'static>(&self) -> Option<&T> {
+        let mut plugins = self.plugins.iter();
+        plugins.find_map(|plugin| plugin.typed_options.get::<T>())
+    }
+
+    pub fn plugin_options_mut<T: Clone + Send + Sync + 'static>(&mut self) -> Option<&mut T> {
+        let mut plugins = self.plugins.iter_mut();
+        plugins.find_map(|plugin| plugin.typed_options.get_mut::<T>())
+    }
+
     pub fn command(mut self, name: impl Into<String>, command: Command) -> Self {
         self.settings.commands.insert(name.into(), Some(command));
         self
@@ -115,6 +126,8 @@ pub struct Plugin {
     pub order: i64,
     #[serde(skip_serializing_if = "Document::is_empty")]
     pub options: Document,
+    #[serde(skip)]
+    typed_options: Extensions,
 }
 
 impl Plugin {
@@ -124,6 +137,7 @@ impl Plugin {
             slug: None,
             order: 0,
             options: Document::new(),
+            typed_options: Extensions::new(),
         }
     }
 
@@ -139,6 +153,11 @@ impl Plugin {
 
     pub fn options(mut self, options: Document) -> Self {
         self.options = options;
+        self
+    }
+
+    pub fn typed_options<T: Clone + Send + Sync + 'static>(mut self, options: T) -> Self {
+        self.typed_options.insert(options);
         self
     }
 }
