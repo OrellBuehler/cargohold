@@ -1,0 +1,98 @@
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can create a simple form
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can use form overrides
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > can create a form submission
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > does not create a form submission for a non-existing form
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > adds form submissions collection
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > plugin collections > adds forms collection
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > dangling doc cleanup > should delete successfully created docs when a later file fails validation
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should create submission with mixed direct upload and other fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should reject direct upload when MIME type is not allowed
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should still accept pre-uploaded file IDs for backwards compatibility
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > direct file upload via REST > should upload file directly with form submission
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > file reference validation > should reject non-existent file ID
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with a single upload field
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with mixed field types including upload
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > form creation with upload fields > should create a form with multiple upload fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > mimeType validation > should accept file with allowed mime type
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > mimeType validation > should reject file with disallowed mime type
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > multiple guard > should reject comma-separated pre-uploaded IDs when multiple is false
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > multiple guard > should reject direct upload of multiple files when multiple is false
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > optional field handling > should accept submission when optional upload field is omitted
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > optional field handling > should accept submission with only some upload fields filled
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > other form data integrity > should handle form with no upload fields same as before
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > other form data integrity > should save all non-upload fields when upload succeeds
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should accept submission when required upload field has valid file ID
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should reject submission when required upload field has empty string
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > required field validation > should reject submission when required upload field is missing
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should not populate submissionUploads when form has no upload fields
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate one submissionUploads entry per file for multiple direct uploads
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads for hasMany + polymorphic (multi-file media + single document)
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when direct file upload succeeds
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
+plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should exclude descendants after a restricted save without exposing hidden IDs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should leave unreadable descendants unchanged during an editor refresh
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should break a stored loop when the parent is cleared
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should publish a parent when a child draft points back at it
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should reject a parent that closes a loop through another locale
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should reject saving a document that is already part of a stored loop
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should save a draft whose new parent is still published under it
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should stop building breadcrumbs when an ancestor loop is reached
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > overrides > should allow custom breadcrumb and parent slugs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate three levels of breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate two levels of breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should return breadcrumbs as an array of objects
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should update child doc breadcrumb without affecting any other data
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should update more than 10 (default limit) breadcrumbs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should preserve published version of child when parent is saved and child has unpublished draft
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should update breadcrumbs for both published and draft versions when parent changes
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > versions > should update breadcrumbs for draft-only children when parent is saved
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirect with to custom url
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirect with to internal page
+plugin-redirects/int.spec.ts > @payloadcms/plugin-redirects > should add a redirects collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should filter locales when skipSync excludes them
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should index all locales when skipSync allows all locales
+plugin-search/int.spec.ts > @payloadcms/plugin-search > locale filtering > should index all locales when syncEnglishOnly is false
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should sync a published document to both indexes in en
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should sync a published document to both indexes in es
+plugin-search/int.spec.ts > @payloadcms/plugin-search > multiple search indexes > should update the existing document in both indexes
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should add a search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should clear the proper search document when having the same doc.value but different doc.relationTo
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should clear the search document when the original document is deleted
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should delete existing search indexes before reindexing
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should exclude drafts from reindexing by default
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should index locale-specific data for all locales when reindexing multiple collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not delete a search doc if a published item has a new draft but remains published
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not inject authorship fields into the internal search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should not sync drafts pages to the search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should reindex all configured locales
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should reindex whole collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should report correct aggregate counts when reindexing multiple collections
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should respond with 400 when invalid collection args passed to reindex
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should respond with 401 when invalid permissions on user before reindex
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync changes made to an existing search document
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync localized data
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync published pages to the search collection
+plugin-search/int.spec.ts > @payloadcms/plugin-search > should sync trashed documents correctly with search plugin
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add custom meta field
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta description
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta image
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should add meta title
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for an authenticated admin user
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for collections with manually configured SEO fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for readable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for readable globals
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for unsaved collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate metadata for unsaved collection documents with assigned IDs
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should generate stored metadata from readable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should localize meta fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should not generate stored metadata from unreadable collection documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should reject collections without SEO generation fields
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require admin access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require authentication for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should require matching collection document IDs
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read access for trashed documents
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect global read access for generation endpoints
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return different previousValue and value in afterChange hooks when relationship changes
+plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return the frontend URL from the form state when it is requested

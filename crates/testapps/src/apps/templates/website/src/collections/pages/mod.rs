@@ -1,11 +1,13 @@
 pub mod hooks;
 
 use cargohold::{
-    Autosave, Collection, CollectionAdmin, CollectionVersions, Component, Drafts, Field,
-    FieldAdmin, FieldComponents, Function, LivePreview, Position, PreviewUrl, Select, UrlArgs,
-    Value, blocks, date, document,
-    js::{Js, Prop, encode_uri_component},
-    slug, tab, tabs, text, textarea, ui, unnamed_tab, upload,
+    Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, Field, FieldAdmin, Function,
+    LivePreview, Position, PreviewUrl, Select, UrlArgs, Value, blocks, date, document,
+    js::{Assign, Js, Prop, encode_uri_component},
+    plugins::seo::{
+        meta_description_field, meta_image_field, meta_title_field, overview_field, preview_field,
+    },
+    slug, tab, tabs, text, unnamed_tab,
 };
 
 use crate::apps::templates::website::src::{
@@ -22,75 +24,20 @@ use crate::apps::templates::website::src::{
 };
 
 fn meta() -> Field {
+    let title_and_description = document! {
+        "titlePath": "meta.title",
+        "descriptionPath": "meta.description",
+    };
+    let overview = title_and_description
+        .clone()
+        .with("imagePath", "meta.image");
     tab("meta")
         .label("SEO")
-        .field(
-            ui("overview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#OverviewComponent",
-                        document! {
-                            "descriptionPath": "meta.description",
-                            "imagePath": "meta.image",
-                            "titlePath": "meta.title",
-                        },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Overview"),
-        )
-        .field(
-            text("title")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#MetaTitleComponent",
-                        document! { "hasGenerateTitleFn": true },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .localized(),
-        )
-        .field(
-            upload("image", "media")
-                .admin(
-                    FieldAdmin::new()
-                        .components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#MetaImageComponent",
-                                document! { "hasGenerateImageFn": false },
-                            )),
-                            ..FieldComponents::default()
-                        })
-                        .description(
-                            "Maximum upload file size: 12MB. Recommended file size for images \
-        is <500KB.",
-                        ),
-                )
-                .label("Meta Image")
-                .localized(),
-        )
-        .field(
-            textarea("description")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
-                        document! { "hasGenerateDescriptionFn": false },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .localized(),
-        )
-        .field(
-            ui("preview")
-                .admin(FieldAdmin::new().components(FieldComponents {
-                    field: Some(Component::with_props(
-                        "@payloadcms/plugin-seo/client#PreviewComponent",
-                        document! { "descriptionPath": "meta.description", "titlePath": "meta.title" },
-                    )),
-                    ..FieldComponents::default()
-                }))
-                .label("Preview"),
-        )
+        .field(overview_field(overview))
+        .field(meta_title_field(true))
+        .field(meta_image_field("media", false))
+        .field(meta_description_field(false))
+        .field(preview_field(title_and_description))
         .into()
 }
 

@@ -10,6 +10,8 @@ use crate::{
     feature::{Check, Feature, Node, NodeFields, RelatedTo},
     filter::apply_base_filter,
     link::link_feature,
+    markdown::{ListKind, Transformer},
+    panel::SubFields,
 };
 
 pub(crate) const HEADINGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
@@ -31,11 +33,8 @@ macro_rules! plain_features {
 plain_features! {
     align_feature "align" "AlignFeature";
     debug_jsx_converter_feature "jsxConverter" "DebugJsxConverterFeature";
-    inline_code_feature "inlineCode" "InlineCodeFeature";
     inline_toolbar_feature "toolbarInline" "InlineToolbarFeature";
-    italic_feature "italic" "ItalicFeature";
     paragraph_feature "paragraph" "ParagraphFeature";
-    strikethrough_feature "strikethrough" "StrikethroughFeature";
     subscript_feature "subscript" "SubscriptFeature";
     superscript_feature "superscript" "SuperscriptFeature";
     test_recorder_feature "testRecorder" "TestRecorderFeature";
@@ -44,38 +43,73 @@ plain_features! {
 }
 
 pub fn bold_feature() -> Feature {
-    built_in("bold", "BoldFeature").loads_after_if_present("italic")
+    built_in("bold", "BoldFeature")
+        .loads_after_if_present("italic")
+        .markdown(Transformer::bold())
+}
+
+pub fn italic_feature() -> Feature {
+    built_in("italic", "ItalicFeature").markdown(Transformer::italic())
+}
+
+pub fn strikethrough_feature() -> Feature {
+    built_in("strikethrough", "StrikethroughFeature").markdown(Transformer::strikethrough())
+}
+
+pub fn inline_code_feature() -> Feature {
+    built_in("inlineCode", "InlineCodeFeature").markdown(Transformer::inline_code())
 }
 
 pub fn blockquote_feature() -> Feature {
-    built_in("blockquote", "BlockquoteFeature").node(Node::new("quote"))
+    built_in("blockquote", "BlockquoteFeature")
+        .markdown([Transformer::Quote])
+        .node(Node::new("quote"))
 }
 
 pub fn horizontal_rule_feature() -> Feature {
-    built_in("horizontalRule", "HorizontalRuleFeature").node(Node::new("horizontalrule"))
+    built_in("horizontalRule", "HorizontalRuleFeature")
+        .markdown([Transformer::Rule])
+        .node(Node::new("horizontalrule"))
 }
 
-fn list_feature(key: &str, client: &str, unless: &'static [&'static str]) -> Feature {
+fn list_feature(
+    key: &str,
+    client: &str,
+    kind: ListKind,
+    unless: &'static [&'static str],
+) -> Feature {
     built_in(key, client)
+        .markdown([Transformer::List(kind)])
         .node(Node::new("list").check(Check::List).unless(unless))
         .node(Node::new("listitem").check(Check::ListItem).unless(unless))
 }
 
 pub fn unordered_list_feature() -> Feature {
-    list_feature("unorderedList", "UnorderedListFeature", &[])
+    list_feature(
+        "unorderedList",
+        "UnorderedListFeature",
+        ListKind::Bullet,
+        &[],
+    )
 }
 
 pub fn ordered_list_feature() -> Feature {
-    list_feature("orderedList", "OrderedListFeature", &["unorderedList"])
+    list_feature(
+        "orderedList",
+        "OrderedListFeature",
+        ListKind::Number,
+        &["unorderedList"],
+    )
 }
 
 pub fn checklist_feature() -> Feature {
     let others = &["unorderedList", "orderedList"];
-    list_feature("checklist", "ChecklistFeature", others)
+    list_feature("checklist", "ChecklistFeature", ListKind::Check, others)
 }
 
 pub fn table_feature() -> Feature {
     built_in("table", "TableFeature")
+        .markdown([Transformer::Table])
         .node(Node::new("table"))
         .node(Node::new("tablecell").check(Check::TableCell))
         .node(Node::new("tablerow"))
@@ -83,7 +117,7 @@ pub fn table_feature() -> Feature {
             let size = |name: &str| number(name).default_value(5).required();
             let fields = vec![size("rows").into(), size("columns").into()];
             let fields = (args.finish_fields)(fields)?;
-            Ok(feature.sub_fields("fields", fields))
+            Ok(feature.sub_fields(SubFields::Named("fields".into(), fields)))
         })
 }
 
@@ -162,6 +196,7 @@ impl From<HeadingFeature> for Feature {
             .0;
         sizes.sort();
         built_in("heading", "HeadingFeature")
+            .markdown([Transformer::heading(&sizes)])
             .client_props(props.unwrap_or_else(|| json!({})))
             .node(Node::new("heading").check(Check::Heading(sizes)))
     }
@@ -224,6 +259,22 @@ fn enabled_slugs(
     collections.map(|one| one.slug.clone()).collect()
 }
 
+fn slug_filter(enabled: Option<&Slugs>, disabled: Option<&Slugs>) -> Document {
+    let lists = [
+        ("disabledCollections", disabled),
+        ("enabledCollections", enabled),
+    ];
+    let mut filter = Document::new();
+    for (name, slugs) in lists {
+        if let Some(Slugs(slugs)) = slugs.filter(|slugs| !slugs.0.is_empty()) {
+            let mut slugs = slugs.clone();
+            slugs.sort();
+            filter.insert(name.into(), slugs.into());
+        }
+    }
+    filter
+}
+
 impl From<RelationshipFeature> for Feature {
     fn from(options: RelationshipFeature) -> Self {
         built_in("relationship", "RelationshipFeature").finish_with(move |feature, args| {
@@ -236,6 +287,10 @@ impl From<RelationshipFeature> for Feature {
             let mut node = Node::new("relationship").check(Check::Relation);
             node.relation = Some(RelatedTo {
                 slugs: slugs.clone(),
+                filter: slug_filter(
+                    options.enabled_collections.as_ref(),
+                    options.disabled_collections.as_ref(),
+                ),
                 max_depth: options.max_depth,
             });
             Ok(feature
@@ -286,36 +341,44 @@ impl UploadFeature {
 
 impl From<UploadFeature> for Feature {
     fn from(options: UploadFeature) -> Self {
-        built_in("upload", "UploadFeature").finish_with(move |mut feature, args| {
-            let slugs = enabled_slugs(
-                args.config,
-                options.enabled_collections.as_ref(),
-                options.disabled_collections.as_ref(),
-                true,
-            );
-            let mut own = HashMap::new();
-            let mut client = Document::new();
-            for (slug, fields) in &options.collections {
-                let has_fields = !fields.is_empty();
-                client.insert(slug.clone(), json!({ "hasExtraFields": has_fields }));
-                if has_fields {
-                    let fields = (args.finish_fields)(fields.clone())?;
-                    feature = feature.sub_fields(slug, fields.clone());
-                    own.insert(slug.clone(), fields);
+        built_in("upload", "UploadFeature")
+            .markdown([Transformer::Upload])
+            .finish_with(move |mut feature, args| {
+                let slugs = enabled_slugs(
+                    args.config,
+                    options.enabled_collections.as_ref(),
+                    options.disabled_collections.as_ref(),
+                    true,
+                );
+                let mut own = HashMap::new();
+                let mut client = Document::new();
+                for (slug, fields) in &options.collections {
+                    let has_fields = !fields.is_empty();
+                    client.insert(slug.clone(), json!({ "hasExtraFields": has_fields }));
+                    if has_fields {
+                        let fields = (args.finish_fields)(fields.clone())?;
+                        let named = SubFields::Named(slug.clone(), fields.clone());
+                        feature = feature.sub_fields(named);
+                        own.insert(slug.clone(), fields);
+                    }
                 }
-            }
-            let all = NodeFields::ByRelation(Arc::new(own.clone()));
-            own.retain(|slug, _| slugs.contains(slug));
-            let mut node = Node::new("upload").check(Check::Upload(all));
-            node.fields = Some(NodeFields::ByRelation(Arc::new(own)));
-            node.relation = Some(RelatedTo {
-                slugs: slugs.clone(),
-                max_depth: options.max_depth,
-            });
-            Ok(feature
-                .client_props(json!({ "collections": client, "enabledCollectionSlugs": slugs }))
-                .node(node))
-        })
+                let all = NodeFields::ByRelation(Arc::new(own.clone()));
+                own.retain(|slug, _| slugs.contains(slug));
+                let mut node = Node::new("upload").check(Check::Upload(all));
+                node.fields = Some(NodeFields::ByRelation(Arc::new(own)));
+                node.relation = Some(RelatedTo {
+                    slugs: slugs.clone(),
+                    filter: slug_filter(
+                        options.enabled_collections.as_ref(),
+                        options.disabled_collections.as_ref(),
+                    ),
+                    max_depth: options.max_depth,
+                });
+                Ok(feature
+                    .has_sub_fields()
+                    .client_props(json!({ "collections": client, "enabledCollectionSlugs": slugs }))
+                    .node(node))
+            })
     }
 }
 
@@ -369,7 +432,8 @@ fn finished_blocks(
 
 impl From<BlocksFeature> for Feature {
     fn from(options: BlocksFeature) -> Self {
-        built_in("blocks", "BlocksFeature").finish_with(move |mut feature, args| {
+        let own = built_in("blocks", "BlocksFeature").has_sub_fields();
+        own.finish_with(move |mut feature, args| {
             let lists = [
                 ("block", "lexical_blocks", &options.blocks),
                 (
@@ -380,6 +444,21 @@ impl From<BlocksFeature> for Feature {
             ];
             for (kind, name, list) in lists {
                 let list = finished_blocks(name, list, args)?;
+                for block in &list {
+                    let block = match block {
+                        BlockRef::Slug(slug) => args.config.block(slug).map(|own| &own.block),
+                        BlockRef::Block(block) => Some(&**block),
+                    };
+                    let is_inline = kind == "inlineBlock";
+                    let transformer = block.map(|block| Transformer::block(block, is_inline));
+                    feature.markdown.extend(transformer.transpose()?.flatten());
+                }
+                for block in &list {
+                    feature = feature.sub_fields(SubFields::Block {
+                        list: name,
+                        block: block.clone(),
+                    });
+                }
                 let fields = NodeFields::Blocks(list.into());
                 let mut node = Node::new(kind).check(Check::Block(fields.clone()));
                 node.fields = Some(fields);

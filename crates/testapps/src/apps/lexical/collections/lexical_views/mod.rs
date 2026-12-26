@@ -1,6 +1,6 @@
 use cargohold::{
-    Block, Collection, Labels, rich_text,
-    richtext::{blocks_feature, lexical},
+    Block, Collection, Labels, json, rich_text,
+    richtext::{Feature, blocks_feature, lexical},
     text,
 };
 
@@ -10,7 +10,12 @@ fn views_test_block() -> Block {
         .interface_name("ViewsTestBlock")
 }
 
-// Not ported yet: custom_default_view: editor.features, lexical/collections/LexicalViews/index.ts:24
+pub fn debug_views_jsx_converter_feature(kind: &str) -> Feature {
+    Feature::new("jsxViewsConverter")
+        .client("./collections/LexicalViews/viewsJSXConverter/client/index.js#DebugViewsJsxConverterFeatureClient")
+        .client_props(json!({ "type": kind }))
+}
+
 pub fn lexical_views() -> Collection {
     Collection::new("lexical-views")
         .field(
@@ -18,7 +23,10 @@ pub fn lexical_views() -> Collection {
                 lexical()
                     .features_with(|args| {
                         let mut features = args.default_features;
-                        features.push(blocks_feature().block(views_test_block()).into());
+                        features.extend([
+                            blocks_feature().block(views_test_block()).into(),
+                            debug_views_jsx_converter_feature("default"),
+                        ]);
                         features
                     })
                     .views("./collections/LexicalViews/views.js#lexicalViews"),

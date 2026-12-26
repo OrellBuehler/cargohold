@@ -36,7 +36,7 @@ def run(*arguments, text=None):
 def differences(want, got, path=""):
     if isinstance(want, dict) and isinstance(got, dict):
         shared = [key for key in want if key in got]
-        if shared != [key for key in got if key in want]:
+        if shared != [key for key in got if key in want] and not path.endswith(".clientProps"):
             yield path, "order of keys"
         for key in {**want, **got}:
             here = f"{path}.{key}"

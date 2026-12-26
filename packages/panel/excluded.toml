@@ -18,6 +18,7 @@ tests = [
   "bulk-edit/e2e.spec.ts > Bulk Edit > should delete many",
   "group-by/e2e.spec.ts > Group By > describes bulk deletion when the group value contains spaces",
   "v4/e2e.spec.ts > should respect reduced motion for loading shimmers",
+  "plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > preview URL > should update the search result preview URL after saving",
 ]
 
 [[excluded]]

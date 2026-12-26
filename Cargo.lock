@@ -364,6 +364,7 @@ dependencies = [
  "cargohold-ops-read",
  "cargohold-ops-write",
  "cargohold-panel",
+ "cargohold-plugins",
  "cargohold-richtext",
  "cargohold-services",
  "cargohold-translations",
@@ -743,6 +744,20 @@ dependencies = [
 [[package]]
 name = "cargohold-plugins"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "cargohold",
+ "cargohold-auth",
+ "cargohold-contracts",
+ "cargohold-js",
+ "cargohold-local-api",
+ "http",
+ "indexmap",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+]
 
 [[package]]
 name = "cargohold-port"
@@ -791,7 +806,9 @@ dependencies = [
  "getrandom 0.4.4",
  "indexmap",
  "percent-encoding",
+ "regress",
  "serde_json",
+ "sha2",
  "tokio",
  "tracing",
  "url",

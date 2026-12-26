@@ -9,7 +9,7 @@ use crate::{
 
 type Text = Function<AuthEmailArgs, String>;
 
-fn request_origin(req: &Req) -> String {
+pub fn request_origin(req: &Req) -> String {
     let config = &req.cms.config;
     if !config.server_url.is_empty() {
         return config.server_url.clone();

@@ -2,17 +2,22 @@ use std::{any::Any, sync::Arc};
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    Component, ComponentConfig, Document, Editor, EditorComponents, Field, Label, NodeHooks,
-    NodeRelation, NodeStage, PrepareEditor, Req, Result, RichTextArgs, RichTextChange,
-    RichTextEditor, SanitizedConfig, ValidateArgs, Validity, Value, json,
+    Component, ComponentConfig, Document, Editor, EditorAdmin, EditorComponents, EditorFeature,
+    EditorPanel, Field, JsonSchemas, Label, NodeHooks, NodeRelation, NodeStage, PrepareEditor, Req,
+    Result, RichTextArgs, RichTextChange, RichTextEditor, RichTextPopulationArgs, SanitizedConfig,
+    ValidateArgs, Validity, Value, json,
 };
 use cargohold_fields::js::is_truthy;
+use cargohold_hooks::populate_rich_text;
 
 use crate::{
     check::check_value,
     feature::{Check, Feature, Loaded, OwnHook, load},
     features::{default_features, instruction_features, options},
     form::fill_defaults,
+    markdown::Markdown,
+    panel::{SubFields, texts},
+    schema::json_schema,
 };
 
 pub struct FeaturesArgs {
@@ -68,6 +73,7 @@ impl LexicalAdmin {
 pub struct Lexical {
     features: Features,
     admin: Option<LexicalAdmin>,
+    config: Option<Value>,
     interface_name: Option<String>,
     views: Option<Component>,
     chosen: Vec<Feature>,
@@ -78,6 +84,7 @@ pub fn lexical() -> Lexical {
     Lexical {
         features: Features::Default,
         admin: None,
+        config: None,
         interface_name: None,
         views: None,
         chosen: Vec::new(),
@@ -112,6 +119,11 @@ impl Lexical {
         self
     }
 
+    pub fn config(mut self, config: impl Into<Value>) -> Self {
+        self.config = Some(config.into());
+        self
+    }
+
     pub fn interface_name(mut self, name: impl Into<String>) -> Self {
         self.interface_name = Some(name.into());
         self
@@ -138,6 +150,13 @@ impl Lexical {
                 })
             }
         }
+    }
+
+    fn markdown(&self) -> Result<Markdown> {
+        if self.loaded.features.is_empty() {
+            return Ok(load(self.choose(None), None)?.markdown);
+        }
+        Ok(self.loaded.markdown.clone())
     }
 
     async fn fill_nested_defaults(&self, req: &Req, nodes: &mut [Value]) {
@@ -257,18 +276,81 @@ impl RichTextEditor for Lexical {
         self.loaded.node_hooks.get(&stage)
     }
 
-    fn sub_fields(&self, _: &SanitizedConfig) -> Vec<(String, Vec<Field>)> {
+    fn sub_fields(&self, config: &SanitizedConfig) -> Vec<(String, Vec<Field>)> {
         let features = self.loaded.features.iter();
         features
             .flat_map(|feature| {
-                let own = feature.sub_fields.iter();
-                own.map(|(name, fields)| (format!("{}.{name}", feature.key), fields.clone()))
+                let own = feature.sub_fields.iter().flatten();
+                let own = own.flat_map(|own| own.load(config));
+                own.map(|(name, fields)| (format!("{}.{name}", feature.key), fields))
             })
             .collect()
     }
 
+    fn panel(&self) -> Option<EditorPanel> {
+        let features = self.loaded.features.iter().map(|feature| EditorFeature {
+            key: feature.key.clone(),
+            client: feature.client.clone(),
+            client_props: match &feature.client_props {
+                Value::Object(props) => props.clone(),
+                _ => Document::new(),
+            },
+            imports: feature.imports.clone(),
+            schemas: feature.sub_fields.as_ref().map(|own| {
+                let names = own.iter().flat_map(SubFields::names);
+                names
+                    .map(|name| format!("{}.{name}", feature.key))
+                    .collect()
+            }),
+        });
+        let admin = self.admin.clone().unwrap_or_default();
+        Some(EditorPanel {
+            admin: EditorAdmin {
+                hide_add_block_button: admin.hide_add_block_button.unwrap_or_default(),
+                hide_draggable_block_element: admin
+                    .hide_draggable_block_element
+                    .unwrap_or_default(),
+                hide_gutter: admin.hide_gutter.unwrap_or_default(),
+                hide_insert_paragraph_at_end: admin
+                    .hide_insert_paragraph_at_end
+                    .unwrap_or_default(),
+                placeholder: admin.placeholder,
+            },
+            config: self.config.clone(),
+            features: features.collect(),
+            views: self.views.clone(),
+        })
+    }
+
+    fn translations(&self, language: &str) -> Document {
+        let keys = self.loaded.features.iter().map(|one| one.key.as_str());
+        texts(language, keys)
+    }
+
     fn llm_instructions(&self) -> Option<Editor> {
         Some(lexical().features(instruction_features()).into())
+    }
+
+    fn json_schema(
+        &self,
+        schemas: &mut dyn JsonSchemas,
+        field: &Field,
+        is_required: bool,
+    ) -> Result<Value> {
+        let name = self.interface_name.as_deref();
+        json_schema(&self.loaded, name, schemas, field, is_required)
+    }
+
+    fn write_markdown(&self, value: &Value) -> Result<String> {
+        self.markdown()?.write(value)
+    }
+
+    fn read_markdown(&self, markdown: &str) -> Result<Value> {
+        self.markdown()?.read(markdown)
+    }
+
+    async fn populate_graphql(&self, args: RichTextPopulationArgs) -> Result<Value> {
+        populate_rich_text(args).await
     }
 
     async fn validate(&self, args: ValidateArgs) -> Result<Validity> {
