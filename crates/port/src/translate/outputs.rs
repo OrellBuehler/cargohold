@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::{
     Kind, Part, Result, Term, Translator, part, stop,
-    values::{Property, constant_code, constant_value},
+    values::{Property, bare, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
 
@@ -17,6 +17,7 @@ pub enum Output {
     DefaultResult,
     FieldValue,
     Headers,
+    Number,
     OptionalString,
     OptionalWhere,
     Response,
@@ -58,6 +59,7 @@ impl Output {
             Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
+            Self::Number => "f64",
             Self::OptionalString => "Option<String>",
             Self::OptionalWhere => "Option<Where>",
             Self::Response => "Response",
@@ -102,6 +104,7 @@ impl<'a> Translator<'_, 'a> {
             | Output::OptionalString
             | Output::OptionalWhere => "None",
             Output::Headers => "headers",
+            Output::Number => "f64::NAN",
             Output::Task => "Document::new()",
             Output::Unit => "()",
             Output::Validity => "Validity::Valid",
@@ -225,6 +228,10 @@ impl<'a> Translator<'_, 'a> {
             _ => {}
         }
         let term = self.value(expression)?;
+        if output == Output::Number {
+            let number = self.number(&term)?;
+            return Ok(self.leaf(bare(&number)));
+        }
         self.returned(&term, output)
     }
 

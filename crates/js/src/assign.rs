@@ -17,12 +17,30 @@ pub trait Assign: Sized {
     fn with_all(self, other: impl Js) -> Self;
 }
 
+fn index(key: &str) -> Option<u32> {
+    let index: u32 = key.parse().ok()?;
+    (index != u32::MAX && index.to_string() == key).then_some(index)
+}
+
+pub(crate) fn put(object: &mut Document, key: &str, value: Value) {
+    let own = index(key);
+    if own.is_none() || object.contains_key(key) {
+        object.insert(key.into(), value);
+        return;
+    }
+    let is_before = |other: &String| index(other).is_some_and(|other| Some(other) < own);
+    let at = object.keys().take_while(|other| is_before(other)).count();
+    object.shift_insert(at, key.into(), value);
+}
+
 impl Assign for Document {
     fn assign(&mut self, key: &str, value: impl Js) {
         match value.to_json() {
-            Some(value) => self.insert(key.into(), value),
-            None => self.shift_remove(key),
-        };
+            Some(value) => put(self, key, value),
+            None => {
+                self.shift_remove(key);
+            }
+        }
     }
 
     fn assign_at(&mut self, path: &[&str], value: impl Js) {
@@ -39,11 +57,9 @@ impl Assign for Document {
 
     fn with_all(mut self, other: impl Js) -> Self {
         if let View::Object(other) = other.view() {
-            self.extend(
-                other
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.clone())),
-            );
+            for (key, value) in other {
+                put(&mut self, key, value.clone());
+            }
         }
         self
     }
@@ -89,6 +105,18 @@ impl Assign for Option<Value> {
     }
 }
 
+impl Assign for Option<&mut Value> {
+    fn assign_at(&mut self, path: &[&str], value: impl Js) {
+        if let Some(own) = self {
+            own.assign_at(path, value);
+        }
+    }
+
+    fn with_all(self, _other: impl Js) -> Self {
+        self
+    }
+}
+
 pub trait Append {
     fn append(&mut self, item: impl Js) {
         self.append_at(&[], item);
@@ -124,6 +152,14 @@ impl Append for Value {
 }
 
 impl Append for Option<Value> {
+    fn append_at(&mut self, path: &[&str], item: impl Js) {
+        if let Some(own) = self {
+            own.append_at(path, item);
+        }
+    }
+}
+
+impl Append for Option<&mut Value> {
     fn append_at(&mut self, path: &[&str], item: impl Js) {
         if let Some(own) = self {
             own.append_at(path, item);

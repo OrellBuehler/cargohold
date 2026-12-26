@@ -626,7 +626,7 @@ fn virtual_relation_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db.logger, database/config.postgreslogs.ts:14
+// Not ported yet: db, database/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .collection(row_id_storage())

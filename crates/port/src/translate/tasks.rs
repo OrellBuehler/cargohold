@@ -1,12 +1,13 @@
 use oxc::{
     ast::ast::{Argument, CallExpression, Expression},
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 use serde_json::Value;
 
 use super::{
-    Captures, HashMap, HashSet, Kind, Local, Result, Stop, Term, Translation, Translator, attempts,
-    members::parameters, outputs::Output, stop, values::Property, waits,
+    BTreeMap, Capture, Captures, HashMap, HashSet, Kind, LATER_WAIT, Local, Mode, Result, Stop,
+    Term, Translation, Translator, WAIT, attempts, members::parameters, mentions, outputs::Output,
+    stop, values::Property, waits,
 };
 use crate::rust::quote;
 
@@ -144,6 +145,115 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn separate(&self, mode: Mode) -> Self {
+        let mut locals = HashMap::new();
+        for (symbol, local) in &self.locals {
+            locals.insert(
+                *symbol,
+                match local {
+                    Local::Term(term) if self.mode.owns_job => {
+                        Local::Term(self.at_present(term.clone()))
+                    }
+                    Local::Term(term) => Local::Term(term.clone()),
+                    Local::Unavailable(reason) => Local::Unavailable(reason.clone()),
+                },
+            );
+        }
+        Self {
+            project: self.project,
+            graph: self.graph,
+            file: self.file,
+            environment: self.environment,
+            locals,
+            root: self.root,
+            names: HashSet::new(),
+            variables: self.variables.clone(),
+            changed: HashSet::new(),
+            captures: Some(Captures {
+                outer: self.outer_symbols(),
+                ..Captures::default()
+            }),
+            filled: HashSet::new(),
+            first: Vec::new(),
+            mode,
+            changes: false,
+            ran_task: false,
+            is_in_loop: false,
+            is_in_callback: false,
+            depth: self.depth,
+        }
+    }
+
+    fn copies(
+        &mut self,
+        taken: &BTreeMap<String, Capture>,
+        work: &str,
+    ) -> Result<Vec<(String, String)>> {
+        let mut copies = Vec::new();
+        for (name, capture) in taken.iter().filter(|(name, _)| mentions(work, name)) {
+            let is_further_out = self
+                .captures
+                .as_ref()
+                .is_some_and(|captures| captures.outer.contains(&capture.symbol));
+            let code = match is_further_out {
+                true => {
+                    let term = Term::place(&*capture.code, Kind::Json);
+                    self.capture(capture.symbol, term)?.code
+                }
+                false => capture.code.clone(),
+            };
+            if !capture.is_copied || code != *name {
+                copies.push((name.clone(), code));
+            }
+        }
+        Ok(copies)
+    }
+
+    pub fn in_background(
+        &mut self,
+        delay: Option<&Expression<'a>>,
+        span: Span,
+        work: impl FnOnce(&mut Self) -> Result<String>,
+    ) -> Result<String> {
+        if self
+            .locals
+            .keys()
+            .any(|symbol| self.is_changed_for_later(*symbol, span))
+        {
+            return stop("starts work that changes a value which is read later");
+        }
+        let mut inner = self.separate(Mode {
+            throws: true,
+            ..Mode::default()
+        });
+        let mut code = String::new();
+        if let Some(delay) = delay {
+            let delay = inner.value(delay)?;
+            if delay.constant != 0 {
+                code = format!("{};\n", inner.sleep_for(&delay)?.code);
+            }
+        }
+        code.push_str(&work(&mut inner)?);
+        let code = inner.with_first(code);
+        let taken = inner.captures.map(|captures| captures.taken);
+        let copies: String = self
+            .copies(&taken.unwrap_or_default(), &code)?
+            .iter()
+            .map(|(name, code)| {
+                let place = match inner.changed.contains(name) {
+                    true => "let mut",
+                    false => "let",
+                };
+                format!("{place} {name} = {code}.clone();\n")
+            })
+            .collect();
+        self.changed.extend(inner.changed);
+        let code = code.replace(WAIT, LATER_WAIT);
+        Ok(format!(
+            "{{\n{copies}in_background(async move {{\n{code}\nOk(())\n}});\n}}"
+        ))
+    }
+
     fn task(&mut self, task: &Expression<'a>) -> Result<String> {
         let (Some(source), Some(parameters)) = (
             self.function_at(task),
@@ -163,41 +273,9 @@ impl<'a> Translator<'_, 'a> {
         let mut is_fallible = false;
         let translation = attempts(true, false, |mode| {
             is_fallible = mode.throws;
-            let mut locals = HashMap::new();
-            for (symbol, local) in &self.locals {
-                locals.insert(
-                    *symbol,
-                    match local {
-                        Local::Term(term) if self.mode.owns_job => {
-                            Local::Term(self.at_present(term.clone()))
-                        }
-                        Local::Term(term) => Local::Term(term.clone()),
-                        Local::Unavailable(reason) => Local::Unavailable(reason.clone()),
-                    },
-                );
-            }
             let mut inner = Translator {
-                project: self.project,
-                graph: self.graph,
-                file: self.file,
-                environment: self.environment,
-                locals,
-                root: self.root,
-                names: HashSet::from(["args".to_string()]),
-                variables: self.variables.clone(),
-                changed: HashSet::new(),
-                captures: Some(Captures {
-                    outer: self.outer_symbols(),
-                    ..Captures::default()
-                }),
-                filled: HashSet::new(),
-                first: Vec::new(),
-                mode,
-                changes: false,
-                ran_task: false,
-                is_in_loop: false,
-                is_in_callback: false,
-                depth: self.depth,
+                names: mode.names("args"),
+                ..self.separate(mode)
             };
             let (body, is_expression) = inner.function(&source, &parameters, Output::Task)?;
             let parameter = inner.parameter(&parameters, &body);
@@ -216,30 +294,13 @@ impl<'a> Translator<'_, 'a> {
         let taken = taken.map(|captures| captures.taken).unwrap_or_default();
         let mut outer = String::new();
         let mut inner = String::new();
-        for (name, capture) in &taken {
-            let is_further_out = self
-                .captures
-                .as_ref()
-                .is_some_and(|captures| captures.outer.contains(&capture.symbol));
-            let code = match is_further_out {
-                true => {
-                    let term = Term::place(&*capture.code, Kind::Json);
-                    self.capture(capture.symbol, term)?.code
-                }
-                false => capture.code.clone(),
+        for (name, code) in self.copies(&taken, &translation.body)? {
+            outer.push_str(&format!("let {name} = {code}.clone();\n"));
+            let place = match changed.contains(&name) {
+                true => format!("mut {name}"),
+                false => name.clone(),
             };
-            match capture.is_copied {
-                true if code == *name => {}
-                true => outer.push_str(&format!("let {name} = {code};\n")),
-                false => {
-                    outer.push_str(&format!("let {name} = {code}.clone();\n"));
-                    let place = match changed.contains(name) {
-                        true => format!("mut {name}"),
-                        false => name.clone(),
-                    };
-                    inner.push_str(&format!("let {place} = {name}.clone();\n"));
-                }
-            }
+            inner.push_str(&format!("let {place} = {name}.clone();\n"));
         }
         let mut parameter = format!("|{}: TaskArgs|", translation.parameter);
         let body = translation.body;
