@@ -399,6 +399,9 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
   if (names.has(value) && (typeof value === 'string' || isOwn || isJoined)) {
     return names.get(value)
   }
+  if (key === 'apiKeyLast4') {
+    return [...names].find(([id]) => String(id).endsWith(value))?.[1] ?? value
+  }
   if (key === 'exp' && value > 1e9) {
     return `in ${Math.round((value - Date.now() / 1000) / 60)} minutes`
   }
