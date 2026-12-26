@@ -430,6 +430,9 @@ export const normalize = (value: any, names: Map<unknown, string>, slug?: string
     names.set(value, `new id ${names.size + 1}`)
     return names.get(value)
   }
+  if (/^v1:[\da-f]{16}:[\da-f]{24}:[\da-f]{32}:/.test(value)) {
+    return 'an encrypted token'
+  }
   return value
     .replace(/(?<![\da-z])[pc](?=-[\da-z]{8}-\d+-)/g, 'file')
     .replace(/(?<=\/)\d+(?=\/)/, (id) => names.get(Number(id)) ?? id)

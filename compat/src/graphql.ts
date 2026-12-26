@@ -187,6 +187,11 @@ export const shapesOf = (parts: Part[]): string[] =>
         ]),
   )
 
+const byText = (a: string, b: string) => Number(a > b) - Number(a < b)
+
+const comparable = (item: unknown) =>
+  JSON.stringify(item).replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'random')
+
 export const withoutOrder = (value: any): any => {
   if (Array.isArray(value)) {
     return value.map(withoutOrder)
@@ -198,7 +203,7 @@ export const withoutOrder = (value: any): any => {
     Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([key, inner]) => {
       const items = withoutOrder(inner)
       const isSorted = key === 'docs' || !Array.isArray(items)
-      return [key, isSorted ? items : items.toSorted((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))]
+      return [key, isSorted ? items : items.toSorted((a, b) => byText(comparable(a), comparable(b)))]
     }),
   )
 }
