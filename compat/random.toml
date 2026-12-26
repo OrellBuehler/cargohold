@@ -205,6 +205,13 @@ difference = ': Payload (\[.*\]|\{"docs":.*), Cargohold nothing$|\.\w\w: Payload
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
+reason = "With all locales, `select` also picks the relationships and lists inside a translated array, Payload adds or empties them"
+request = '\bselect\S*=(true|1|false)?&(\S*&)?locale=(all|\*)'
+difference = '\.\w\w\.\d+\.\w+: Payload (\d+ items, Cargohold 0 items$|0 items, Cargohold |nothing, Cargohold |.*, Cargohold nothing$)'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "`select` of a group with a value such as `1` returns all of it, Payload leaves out its plain fields"
 request = '^select=(?!(true|false)?$)'
 difference = ': Payload nothing, Cargohold '
@@ -238,7 +245,7 @@ request = '^sort \S+ many$'
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Sorting works for fields in translated tabs, Payload ignores it"
-request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|myTab)\.'
+request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|localizedTab|myTab)\.'
 difference = '^body\.(?!docs:|totalDocs: Payload \d+, Cargohold [1-9])'
 
 [[on_purpose]]
