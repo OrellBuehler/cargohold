@@ -357,6 +357,18 @@ impl<'a> Translator<'_, 'a> {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
+        if is_reassigned
+            && (term.kind == Kind::Undefined || term.constant.is_null())
+            && matches!(term.kind, Kind::Constant | Kind::Undefined)
+            && self.holds_failure(symbol)
+        {
+            let name = self.name(identifier.name.as_str());
+            lines.push(format!("let {name}: Option<Error> = None;"));
+            self.variables.insert(name.clone());
+            let term = Term::place(name, Kind::Failure);
+            self.locals.insert(symbol, Local::Term(term));
+            return Ok(());
+        }
         let changes = self.changes_of(symbol);
         if let Some(init) = init
             && is_reassigned
@@ -413,6 +425,40 @@ impl<'a> Translator<'_, 'a> {
         };
         self.locals.insert(symbol, Local::Term(term));
         Ok(())
+    }
+
+    fn holds_failure(&self, symbol: SymbolId) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let mut changes = semantic
+            .symbol_references(symbol)
+            .filter(|reference| reference.is_write())
+            .peekable();
+        changes.peek().is_some()
+            && changes.all(|reference| {
+                let AstKind::AssignmentExpression(assignment) =
+                    semantic.nodes().parent_kind(reference.node_id())
+                else {
+                    return false;
+                };
+                matches!(assignment.right.get_inner_expression(), Expression::Identifier(name)
+                if self.symbol(name).is_some_and(|error| {
+                    matches!(semantic.symbol_declaration(error).kind(), AstKind::CatchParameter(_))
+                }))
+            })
+    }
+
+    fn keep_failure(&mut self, place: Term, error: &Expression<'a>) -> Result<String> {
+        let term = self.value(error)?;
+        let Expression::Identifier(name) = error.get_inner_expression() else {
+            return stop("keeps an unknown error");
+        };
+        let (Some(symbol), Kind::Error) = (self.symbol(name), term.kind) else {
+            return stop("keeps an unknown error");
+        };
+        self.changed.insert(place.code.clone());
+        let code = format!("{} = Some({});", place.code, term.code);
+        self.locals.insert(symbol, Local::Term(place));
+        Ok(code)
     }
 
     pub fn follow(&mut self, symbol: SymbolId, target: Target) {
@@ -880,7 +926,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(match &key.constant {
             Value::String(key) => quote(key),
             Value::Number(index) => quote(&index.to_string()),
-            _ => format!("&{}", self.text(&key)?),
+            _ => self.name_text(&key)?,
         })
     }
 
@@ -957,15 +1003,14 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn append(
         &mut self,
-        list: &Expression<'a>,
+        target: &Target,
         item: &Expression<'a>,
         is_spread: bool,
     ) -> Result<String> {
         let own = item;
         let item = self.value(item)?;
         let item = if is_spread { self.listed(&item) } else { item };
-        let target = self.target(list, Vec::new())?;
-        if let Target::Variable(place) = &target
+        if let Target::Variable(place) = target
             && place.ends_with(".response.content")
         {
             self.change(place)?;
@@ -977,11 +1022,11 @@ impl<'a> Translator<'_, 'a> {
                 _ => format!("{place}.push({});", self.json(&item, true)?),
             });
         }
-        let (first, item) = match &target {
+        let (first, item) = match target {
             Target::Entry(entry, _) => self.apart(&item, &entry.map)?,
             _ => (String::new(), self.by_reference(&item)?),
         };
-        self.changed_target(&target)?;
+        self.changed_target(target)?;
         let method = if is_spread { "append_all" } else { "append" };
         match target.call(method, &item) {
             Some(code) => Ok(format!("{first}{code};")),
@@ -1297,6 +1342,9 @@ impl<'a> Translator<'_, 'a> {
                 if own.kind == Kind::Date {
                     return self.set_date_variable(&own, assignment);
                 }
+                if own.kind == Kind::Failure {
+                    return self.keep_failure(own, right);
+                }
                 Target::Variable(own.code)
             }
             place => self.assigned_place(place)?,
@@ -1350,7 +1398,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(lines.join("\n"))
     }
 
-    fn assigned_place(&mut self, place: &AssignmentTarget<'a>) -> Result<Target> {
+    pub fn assigned_place(&mut self, place: &AssignmentTarget<'a>) -> Result<Target> {
         match place {
             AssignmentTarget::AssignmentTargetIdentifier(name) => {
                 Ok(Target::Variable(self.identifier(name)?.code))
@@ -1442,7 +1490,7 @@ impl<'a> Translator<'_, 'a> {
             Exponential => {
                 let (own, value) = (self.number(&own)?, self.number(&value)?);
                 Ok(Term::new(
-                    format!("f64::powf({own}, {value})"),
+                    format!("f64::powf({}, {})", bare(&own), bare(&value)),
                     Kind::Number,
                 ))
             }

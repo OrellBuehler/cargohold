@@ -458,7 +458,11 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn mapped_by_own(&mut self, list: &Term, callback: &Expression<'a>) -> Result<Term> {
         let source = self.function_called(callback).map(|(_, source)| source);
-        if source.is_none_or(|source| source.parameters.items.len() > 1) {
+        let count = match self.given_term(callback) {
+            Some((_, work)) => Some(work.arity),
+            None => source.map(|source| source.parameters.items.len()),
+        };
+        if count.is_none_or(|count| count > 1) {
             return stop(WAITS_IN_CALLBACK);
         }
         let name = self.name("items");

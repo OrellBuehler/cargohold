@@ -1,0 +1,233 @@
+use cargohold::{
+    BeforeChangeArgs, BoxFuture, Document, Error, Result, Value,
+    js::{
+        Append, Assign, Js, Prop, hmac_sha1, join_lists, keys, md5, run, run_async, sha1, text_of,
+        time_of, to_fixed, utc_text,
+    },
+    json,
+};
+
+fn group_by(items: Option<&Value>, key: impl Fn(Option<&Value>) -> Option<Value>) -> Option<Value> {
+    let mut groups = Document::new();
+    for item in items.list().into_iter().flatten() {
+        let own = key(Some(item));
+        let value = groups.prop(&own.to_text()).defined_or(json!([]));
+        groups.assign(&own.to_text(), value);
+        groups.append_at(&[&own.to_text()], item);
+    }
+    Some(Value::from(groups))
+}
+
+async fn retry<'f>(
+    work: impl Fn(Option<Value>) -> BoxFuture<'f, Result<Option<Value>>> + Send + Sync,
+    attempts: Option<&Value>,
+) -> Result<Option<Value>> {
+    let attempts = attempts.defined_or(3);
+    let mut last_error: Option<Error> = None;
+    for attempt in 1..=attempts.to_number().floor() as i64 {
+        match run_async(async { work(Some(Value::from(attempt))).await }).await {
+            Ok(value) => return Ok(value),
+            Err(error) => {
+                last_error = Some(error);
+            }
+        }
+    }
+    Err(last_error.unwrap_or_else(|| Error::internal("undefined")))
+}
+
+fn compute(value: Option<&Value>, work: impl Fn(Option<&Value>) -> Option<Value>) -> Option<Value> {
+    if value.is_nullish() {
+        Some(Value::Null)
+    } else {
+        work(value)
+    }
+}
+
+fn check(count: Option<&Value>) -> Result<Option<Value>> {
+    if count.to_number() > 2.0 {
+        return Err(Error::internal(format!("Too many: {}", count.to_text())).with_name("Error"));
+    }
+    Ok(Some(Value::from(format!("ok {}", count.to_text()))))
+}
+
+pub fn given_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = group_by(args.data.prop("items"), |item| item.prop("name").cloned());
+    args.data.assign("byName", value);
+    let value = group_by(args.data.prop("items"), |given| {
+        if given.prop("price").to_number() > 2.0 {
+            Some(Value::from("high"))
+        } else {
+            Some(Value::from("low"))
+        }
+    });
+    args.data.assign("byPrice", value);
+    let value = keys(args.data.prop("byName"));
+    args.data.assign("names", value);
+    Some(args.data)
+}
+
+pub fn given_before_change_2(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = compute(args.data.prop("vat"), |value| {
+        (value.to_number() / 2.0).to_json()
+    });
+    args.data.assign("half", value);
+    let value = compute(
+        args.data.prop("items").length().to_json().as_ref(),
+        |value| {
+            (value.to_number() * args.data.prop("items").prop(0).prop("price").to_number())
+                .to_json()
+        },
+    );
+    args.data.assign("total", value);
+    Some(args.data)
+}
+
+pub async fn given_before_change_3(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let value = retry(
+        |_| {
+            let data = &args.data;
+            Box::pin(async move { check(data.prop("items").length().to_json().as_ref()) })
+        },
+        None,
+    )
+    .await?;
+    args.data.assign("checked", value);
+    Ok(Some(args.data))
+}
+
+pub async fn given_before_change_4(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    args.data.assign("attempts", 0);
+    if let Err(error) = run_async(async {
+        let value = retry(
+            |attempt| {
+                let data = &args.data;
+                Box::pin(async move {
+                    if attempt.is_below(data.prop("items").length()) {
+                        return Err(Error::internal(format!("failed {}", attempt.to_text()))
+                            .with_name("Error"));
+                    }
+                    Ok(attempt)
+                })
+            },
+            Some(&json!(2)),
+        )
+        .await?;
+        args.data.assign("done", value);
+        Ok(())
+    })
+    .await
+    {
+        args.data.assign("failure", &error.message);
+    }
+    Ok(Some(args.data))
+}
+
+pub fn given_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = args
+        .data
+        .prop("missing")
+        .if_present(|value| value.to_text())
+        .trimmed()
+        .defined_or("none");
+    args.data.assign("text", value);
+    let value = args
+        .data
+        .prop("name")
+        .if_present(|value| value.to_text())
+        .trimmed()
+        .defined_or("none");
+    args.data.assign("name", value);
+    let value = args
+        .data
+        .prop("items")
+        .prop(0)
+        .prop("price")
+        .if_present(|value| to_fixed(value.to_number(), 1));
+    args.data.assign("price", value);
+    let value = args
+        .data
+        .prop("items")
+        .prop(1)
+        .prop("quantity")
+        .if_present(|value| to_fixed(value.to_number(), 1));
+    args.data.assign("quantity", value);
+    let value = args
+        .data
+        .prop("missing")
+        .if_present(|value| value.index_of("a"));
+    args.data.assign("at", value);
+    Some(args.data)
+}
+
+pub fn given_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = args.data.prop("items").list().map(|items| {
+        items
+            .iter()
+            .map(|item| {
+                Some(Value::from(
+                    item.prop("price").to_number()
+                        >= (if !item.prop("quantity").is_nullish() {
+                            item.prop("quantity").to_number()
+                        } else {
+                            f64::INFINITY
+                        }),
+                ))
+            })
+            .collect::<Value>()
+    });
+    args.data.assign("isFull", value);
+    let value = utc_text(time_of(args.data.prop("start")));
+    args.data.assign("start", value);
+    Some(args.data)
+}
+
+pub fn given_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = text_of(&md5(args.data.prop("name")), "hex");
+    args.data.assign("md5", value);
+    let value = text_of(&sha1(args.data.prop("name")), "base64");
+    args.data.assign("sha1", value);
+    let value = text_of(&hmac_sha1("secret", args.data.prop("name")), "base64url");
+    args.data.assign("signed", value);
+    Some(args.data)
+}
+
+pub fn given_before_change_8(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let value = match run(|| -> Result<_> {
+        Ok({
+            let text = check(args.data.prop("items").length().to_json().as_ref())?;
+            text.upper_case()
+        }
+        .to_json())
+    }) {
+        Ok(value) => value,
+        Err(_) => Some(Value::from("many")),
+    };
+    args.data.assign("kind", value);
+    Ok(Some(args.data))
+}
+
+pub fn given_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = run(|| {
+        let others = join_lists([Some(json!(["name"])), Some(json!(["price"]))]);
+        join_lists([args.data.prop("items").cloned()]).sorted(|a, b| {
+            for key in others.list().into_iter().flatten() {
+                if a.prop(&key.to_text()).is_below(b.prop(&key.to_text())) {
+                    return -1.0;
+                }
+                if a.prop(&key.to_text()).is_above(b.prop(&key.to_text())) {
+                    return 1.0;
+                }
+            }
+            0.0
+        })
+    })
+    .list()
+    .map(|items| {
+        items
+            .iter()
+            .map(|item| item.prop("name").cloned())
+            .collect::<Value>()
+    });
+    args.data.assign("sorted", value);
+    Some(args.data)
+}

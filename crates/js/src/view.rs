@@ -61,6 +61,13 @@ pub trait Js {
         matches!(self.view(), View::Undefined | View::Null)
     }
 
+    fn if_present<T>(&self, work: impl FnOnce(&Self) -> T) -> Option<T>
+    where
+        Self: Sized,
+    {
+        (!self.is_nullish()).then(|| work(self))
+    }
+
     fn is_number(&self) -> bool {
         matches!(self.view(), View::Number(number) if number.is_finite())
     }
@@ -80,6 +87,13 @@ pub trait Js {
             View::Number(_) => "number",
             View::Text(_) => "string",
             View::Null | View::Array(_) | View::Object(_) => "object",
+        }
+    }
+
+    fn key(&self) -> Cow<'_, str> {
+        match self.view() {
+            View::Text(text) => text,
+            _ => self.to_text().into(),
         }
     }
 

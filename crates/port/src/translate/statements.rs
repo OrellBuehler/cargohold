@@ -368,16 +368,31 @@ impl<'a> Translator<'_, 'a> {
         if is_free {
             return term;
         }
-        let name = self.name(name);
+        let name = self.name(match (term.kind, name) {
+            (Kind::Choice, "source") => "choice",
+            _ => name,
+        });
         let is_borrowed = matches!(term.kind, Kind::Json) && (changes || !term.is_place);
         let (code, kind) = match is_borrowed {
             true => (format!("{}.cloned()", term.code), Kind::Owned),
             false if changes && term.is_place => (format!("{}.clone()", term.code), term.kind),
             false => (term.code.clone(), term.kind),
         };
+        let is_copy = match kind {
+            Kind::Choice | Kind::Text => code.ends_with("\" })") || code.ends_with("\",\n})"),
+            Kind::Optional => code.ends_with(".first()"),
+            _ => false,
+        };
+        if is_copy {
+            self.copies.insert(name.clone());
+        }
         lines.push(format!("let {name} = {};", bare(&code)));
         match kind {
             Kind::Bool => boolean(name),
+            Kind::Choice => Term {
+                constant: term.constant,
+                ..Term::place(name, kind)
+            },
             Kind::Json => Term::new(name, kind),
             _ => Term::place(name, kind),
         }
@@ -516,11 +531,17 @@ impl<'a> Translator<'_, 'a> {
         call: &CallExpression<'a>,
         is_awaited: bool,
     ) -> Result<Option<String>> {
-        if !matches!(&call.callee, Expression::Identifier(_))
+        if !matches!(&call.callee, Expression::Identifier(_)) && !self.is_own_member(&call.callee)
             || self.is_global(&call.callee)
             || self.package_function(&call.callee).is_some()
         {
             return Ok(None);
+        }
+        if let Some((_, work)) = self.given_term(&call.callee) {
+            if work.is_async && !is_awaited {
+                return stop(format!("does not wait for {}", self.snippet(&call.callee)));
+            }
+            return Ok(Some(format!("{};", self.call(call)?.code)));
         }
         let is_waited_for = is_awaited || !self.is_shared_call(call);
         if (is_waited_for || !matches!(self.helper(call), Ok((_, source)) if source.is_async))
@@ -544,7 +565,7 @@ impl<'a> Translator<'_, 'a> {
             let term = self.own_steps(call, source.gives())?;
             return Ok(Some(format!("{};", term.code)));
         }
-        let code = code.map_err(|stop| inner.inside_of(call, stop))?;
+        let code = code.map_err(|stop| self.inside_of(call, stop))?;
         let code = inner.with_first(code);
         self.absorb(inner);
         Ok(Some(match statements(&code).as_slice() {
@@ -581,12 +602,17 @@ impl<'a> Translator<'_, 'a> {
             && callee.property.name == "push"
         {
             let mut lines = Vec::new();
+            let list = match callee.object.get_inner_expression() {
+                Expression::AssignmentExpression(start) if start.operator.is_logical() => {
+                    lines.push(self.assignment(start)?);
+                    self.assigned_place(&start.left)?
+                }
+                _ => self.target(&callee.object, Vec::new())?,
+            };
             for item in &call.arguments {
                 lines.push(match item {
-                    Argument::SpreadElement(items) => {
-                        self.append(&callee.object, &items.argument, true)?
-                    }
-                    item => self.append(&callee.object, item.to_expression(), false)?,
+                    Argument::SpreadElement(items) => self.append(&list, &items.argument, true)?,
+                    item => self.append(&list, item.to_expression(), false)?,
                 });
             }
             return Ok(Some(lines.join("\n")));

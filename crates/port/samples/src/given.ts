@@ -1,0 +1,98 @@
+import type { CollectionBeforeChangeHook } from 'payload'
+import { createHash, createHmac } from 'node:crypto'
+
+export const groupBy = <T>(items: T[], key: (item: T) => string) => {
+  const groups: Record<string, T[]> = {}
+  for (const item of items) {
+    const own = key(item)
+    ;(groups[own] ??= []).push(item)
+  }
+  return groups
+}
+
+const sortBy = (items, ...keys: string[]) =>
+  [...items].sort((a, b) => {
+    for (const key of keys) {
+      if (a[key] < b[key]) return -1
+      if (a[key] > b[key]) return 1
+    }
+    return 0
+  })
+
+export async function retry<T>(work: (attempt: number) => Promise<T>, attempts = 3) {
+  let lastError: unknown
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await work(attempt)
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError
+}
+
+const compute = (value, work: (value: number) => number) => (value == null ? null : work(value))
+
+const check = async (count: number) => {
+  if (count > 2) throw new Error(`Too many: ${count}`)
+  return `ok ${count}`
+}
+
+export const given: CollectionBeforeChangeHook[] = [
+  ({ data }) => {
+    data.byName = groupBy(data.items, (item) => item.name)
+    data.byPrice = groupBy(data.items, ({ price }) => (price > 2 ? 'high' : 'low'))
+    data.names = Object.keys(data.byName)
+    return data
+  },
+  ({ data }) => {
+    data.half = compute(data.vat, (value) => value / 2)
+    data.total = compute(data.items.length, (value) => value * data.items[0].price)
+    return data
+  },
+  async ({ data }) => {
+    data.checked = await retry(() => check(data.items.length))
+    return data
+  },
+  async ({ data }) => {
+    data.attempts = 0
+    try {
+      data.done = await retry(async (attempt) => {
+        if (attempt < data.items.length) throw new Error(`failed ${attempt}`)
+        return attempt
+      }, 2)
+    } catch (error) {
+      data.failure = error.message
+    }
+    return data
+  },
+  ({ data }) => {
+    data.text = data.missing?.toString().trim() ?? 'none'
+    data.name = data.name?.toString().trim() ?? 'none'
+    data.price = data.items[0].price?.toFixed(1)
+    data.quantity = data.items[1]?.quantity?.toFixed(1)
+    data.at = data.missing?.indexOf('a')
+    return data
+  },
+  ({ data }) => {
+    data.isFull = data.items.map((item) => item.price >= (item.quantity ?? Infinity))
+    data.start = new Date(data.start).toUTCString()
+    return data
+  },
+  ({ data }) => {
+    data.md5 = createHash('md5').update(data.name).digest('hex')
+    data.sha1 = createHash('sha1').update(data.name).digest('base64')
+    data.signed = createHmac('sha1', 'secret').update(data.name).digest('base64url')
+    return data
+  },
+  async ({ data }) => {
+    data.kind = await check(data.items.length)
+      .then((text) => text.toUpperCase())
+      .catch(() => 'many')
+    return data
+  },
+  ({ data }) => {
+    data.sorted = sortBy(data.items, 'name', 'price').map((item) => item.name)
+    return data
+  },
+]

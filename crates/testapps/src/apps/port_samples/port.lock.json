@@ -8,10 +8,11 @@
     "changes_before_change_3": "5c186abb",
     "changes_before_change_4": "9a4cc347",
     "changes_before_change_5": "b302303e",
-    "changes_before_change_6": "e73cb4cc",
+    "changes_before_change_6": "8e2f66a8",
     "changes_before_change_7": "3c4d0940",
     "changes_before_change_8": "8187f83b",
-    "changes_before_change_9": "fdecc668"
+    "changes_before_change_9": "fdecc668",
+    "label": "5db1b752"
   },
   "codes.rs": {
     "codes_before_change": "c1603457",
@@ -24,15 +25,17 @@
   "collections.rs": {
     "changes": "c2055506",
     "codes": "6f40913d",
-    "collections": "3b44bffa",
+    "collections": "3a029eac",
     "counters": "9708d1dc",
     "country": "7a26b656",
     "everyday": "e68b3979",
+    "given": "5d29dded",
     "kept": "5ab6d0b7",
     "later": "6433fd4c",
     "order": "faa72217",
     "packages": "87370849",
     "recursion": "ef331f5a",
+    "services": "810c5f09",
     "shared": "7ac0c55b",
     "values_collection": "e0ed41f1",
     "waiting": "289780a4"
@@ -140,6 +143,24 @@
     "everyday_before_change_8": "17cdbbb5",
     "everyday_before_change_9": "cf80f20a"
   },
+  "given.rs": {
+    "check": "84f893cc",
+    "compute": "b76a3f9f",
+    "given_before_change": "ad3de052",
+    "given_before_change_2": "18a56d63",
+    "given_before_change_3": "6c7534c7",
+    "given_before_change_4": "dd709a5f",
+    "given_before_change_5": "b54df744",
+    "given_before_change_6": "9cbbfd93",
+    "given_before_change_7": "4b6e3373",
+    "given_before_change_8": "f4048b98",
+    "given_before_change_9": "bca2b063",
+    "group_by": "71e81edf",
+    "retry": "271c911a"
+  },
+  "greetings.rs": {
+    "later": "40acb9c7"
+  },
   "kept.rs": {
     "is_limited": "2e4c91fc",
     "kept_before_change": "66fce7d2",
@@ -225,6 +246,21 @@
     "recursion_before_change_7": "1daaaf7b",
     "recursion_before_change_8": "b3e58718",
     "recursion_before_change_9": "488b4d47"
+  },
+  "services.rs": {
+    "labels_of": "eff52762",
+    "prices_gross": "5bb0c80a",
+    "prices_net": "5fafff41",
+    "services_before_change": "cc8c5835",
+    "services_before_change_2": "9fb5731e",
+    "services_before_change_3": "c970546a",
+    "services_before_change_4": "760ea925",
+    "services_before_change_5": "05daaec6",
+    "services_before_change_6": "2a072775",
+    "services_before_change_7": "b2122057",
+    "services_before_change_8": "c33d4ffe",
+    "services_before_change_9": "3f3345d3",
+    "shapes_b": "30a15468"
   },
   "shared.rs": {
     "allowed": "4537307b",

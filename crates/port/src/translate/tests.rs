@@ -959,12 +959,225 @@ fn hashes_are_written_as_hex() {
         "Value::from(hmac_sha256_hex(\"key\", args.req.user.prop(\"id\")))"
     );
     assert_eq!(
-        reason(
+        body(
             &DEFAULT_VALUE,
             "import { createHash } from 'crypto'
             const rule = () => createHash('md5').update('a').digest('hex')"
         ),
+        "Value::from(text_of(&md5(\"a\"), \"hex\"))"
+    );
+    assert_eq!(
+        reason(
+            &DEFAULT_VALUE,
+            "import { createHash } from 'crypto'
+            const rule = () => createHash('sha3-256').update('a').digest('hex')"
+        ),
         "calls `createHash` in an unusual way"
+    );
+}
+
+#[test]
+fn functions_take_other_functions() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const groupBy = (items, key) => {
+                const groups = {}
+                for (const item of items) (groups[key(item)] ??= []).push(item)
+                return groups
+            }
+            const rule = ({ data }) => {
+                data.groups = groupBy(data.items, (item) => item.kind ?? 'other')
+                return data
+            }"
+        ),
+        "fn group_by(items: Option<&Value>, key: impl Fn(Option<&Value>) -> Option<Value>) \
+         -> Option<Value> {\n\
+         let mut groups = Document::new();\n\
+         for item in items.list().into_iter().flatten() {\n\
+         let value = groups.prop(&key(Some(item)).to_text()).defined_or(json!([]));\n\
+         groups.assign(&key(Some(item)).to_text(), value);\n\
+         groups.append_at(&[&key(Some(item)).to_text()], item);\n}\n\
+         Some(Value::from(groups))\n}\n\
+         let value = group_by(args.data.prop(\"items\"), \
+         |item| item.prop(\"kind\").defined_or(\"other\"));\n\
+         args.data.assign(\"groups\", value);\nSome(args.data)"
+    );
+}
+
+#[test]
+fn a_caught_error_is_kept_in_a_variable() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "async function retry(work) {
+                let lastError
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        return await work()
+                    } catch (error) {
+                        lastError = error
+                    }
+                }
+                throw lastError
+            }
+            const rule = async ({ data, req }) => {
+                const post = await retry(() => req.payload.findByID({ collection: 'posts', id: data.post }))
+                data.title = post.title
+                return data
+            }"
+        ),
+        "async fn retry<'f>(work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> \
+         + Send + Sync) -> Result<Option<Value>> {\n\
+         let mut last_error: Option<Error> = None;\n\
+         for _ in 0..3 {\n\
+         match run_async(async {\nwork().await\n}).await {\n\
+         Ok(value) => return Ok(value),\n\
+         Err(error) => {\nlast_error = Some(error);\n}\n}\n}\n\
+         Err(last_error.unwrap_or_else(|| Error::internal(\"undefined\")))\n}\n\
+         let post = retry(|| {\nlet data = &args.data;\nlet req = &args.req;\n\
+         Box::pin(async move {\n\
+         Ok(req.cms.find_by_id(FindById::new(\"posts\", data.prop(\"post\").to_id()))\
+         .await?.to_json())\n})\n}).await?;\n\
+         args.data.assign(\"title\", post.prop(\"title\"));\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn logins_are_created_by_the_app() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { createAuthToken, generatePayloadCookie } from 'payload'
+            const rule = async (req) => {
+                const collection = req.payload.collections['users'].config
+                const { token } = await createAuthToken({
+                    collectionConfig: collection, email: req.user.email, req, user: req.user,
+                })
+                const cookie = generatePayloadCookie({
+                    collectionAuthConfig: collection.auth,
+                    cookiePrefix: req.payload.config.cookiePrefix,
+                    token,
+                })
+                return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie } })
+            }"
+        ),
+        "let collection = req.cms.config.collection(\"users\");\n\
+         let source = create_auth_token(&req, collection, Document::new()\
+         .with(\"email\", req.user.prop(\"email\")).with(\"user\", &req.user)).await?;\n\
+         let cookie = payload_cookie(&req.cms, collection, source.prop(\"token\"))?;\n\
+         json_response(StatusCode::OK, &json!({ \"ok\": true }))\
+         .with_header(\"Set-Cookie\", &cookie)"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { extractJWT, getFieldsToSign, jwtSign } from 'payload'
+            const rule = async (req) => {
+                const { config } = req.payload.collections.users
+                const fieldsToSign = getFieldsToSign({ collectionConfig: config, email: 'a', user: req.user })
+                const { token } = await jwtSign({
+                    fieldsToSign, secret: req.payload.secret, tokenExpiration: config.auth.tokenExpiration,
+                })
+                return Response.json({ old: extractJWT(req), token })
+            }"
+        ),
+        "let source = req.cms.config.collection(\"users\");\n\
+         let fields_to_sign = fields_to_sign(source, \
+         Document::new().with(\"email\", \"a\").with(\"user\", &req.user))?;\n\
+         let source_2 = jwt_sign(&fields_to_sign, payload_secret(&req.cms), \
+         source.and_then(|own| own.auth.get()).map(|auth| auth.token_expiration));\n\
+         json_response(StatusCode::OK, &Document::new().with(\"old\", extract_jwt(&req))\
+         .with(\"token\", source_2.prop(\"token\")))"
+    );
+}
+
+#[test]
+fn uploaded_files_are_read_and_passed_on() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                if (!req.file) return new Response('No file', { status: 400 })
+                const doc = await req.payload.create({
+                    collection: 'media', data: { alt: req.file.name }, file: req.file,
+                })
+                return Response.json({ id: doc.id, text: req.file.data.toString('utf8') })
+            }"
+        ),
+        "if req.file.is_none() {\n\
+         return text_response(StatusCode::BAD_REQUEST, \"No file\");\n}\n\
+         let doc = req.cms.create(Create::new(\"media\", Document::new()\
+         .with(\"alt\", req.file.as_ref().map(|file| file.name.as_str())))\
+         .file(req.file.clone())).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"id\", doc.prop(\"id\"))\
+         .with(\"text\", text_of(&req.file.as_ref().map(|file| file.data.clone())\
+         .unwrap_or_default(), \"utf8\")))"
+    );
+}
+
+#[test]
+fn rich_text_becomes_a_text_or_html() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import { convertLexicalToHTMLAsync } from '@payloadcms/richtext-lexical/html-async'
+            import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext'
+            const rule = async ({ data }) => {
+                data.html = await convertLexicalToHTMLAsync({ data: data.content, disableContainer: true })
+                data.summary = convertLexicalToPlaintext({ data: data.content })
+                return data
+            }"
+        ),
+        "let value = to_html(args.data.prop(\"content\").unwrap_or(&Value::Null), \
+         HtmlOptions { disable_container: true, ..HtmlOptions::default() }).await;\n\
+         args.data.assign(\"html\", value);\n\
+         let value = to_plaintext(args.data.prop(\"content\").unwrap_or(&Value::Null), \
+         &PlaintextConverters::default());\n\
+         args.data.assign(\"summary\", value);\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_method_of_a_missing_value_gives_nothing() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                data.name = data.name?.toString().trim() ?? ''
+                data.price = data.price?.toFixed(2)
+                data.isFull = data.count >= (data.places ?? Infinity)
+                return data
+            }"
+        ),
+        "let value = args.data.prop(\"name\").if_present(|value| value.to_text())\
+         .trimmed().defined_or(\"\");\n\
+         args.data.assign(\"name\", value);\n\
+         let value = args.data.prop(\"price\")\
+         .if_present(|value| to_fixed(value.to_number(), 2));\n\
+         args.data.assign(\"price\", value);\n\
+         let value = args.data.prop(\"count\").to_number() >= \
+         (if !args.data.prop(\"places\").is_nullish() \
+         { args.data.prop(\"places\").to_number() } else { f64::INFINITY });\n\
+         args.data.assign(\"isFull\", value);\nSome(args.data)"
+    );
+}
+
+#[test]
+fn an_answer_is_read_in_then() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data }) => {
+                const place = await fetch('https://a.example').then((response) => response.json())
+                data.place = place.name
+                return data
+            }"
+        ),
+        "let place = {\nlet response = fetch(Fetch::new(\"https://a.example\")).await?;\n\
+         response.json()?\n};\n\
+         args.data.assign(\"place\", place.prop(\"name\"));\nOk(Some(args.data))"
     );
 }
 

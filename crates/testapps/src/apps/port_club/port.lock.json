@@ -1,0 +1,86 @@
+{
+  "access.rs": {
+    "active_members": "b02be686",
+    "own_teams": "2ab7baa3",
+    "rank_update_access": "71a2e5ac"
+  },
+  "collections.rs": {
+    "audit_log": "271b4e31",
+    "end_validate": "38f73125",
+    "events": "abf33a34",
+    "news": "2ab4aedd",
+    "teams": "6aa93076",
+    "users": "3b3b36a4"
+  },
+  "endpoints/feeds.rs": {
+    "calendar": "fed22893",
+    "calendar_handler": "44fd670a",
+    "feed": "e303cc28",
+    "program": "450c1a50",
+    "program_handler": "dc35e205"
+  },
+  "endpoints/login.rs": {
+    "finish_o_auth": "77f831e4",
+    "finish_o_auth_handler": "3a0f2872",
+    "leave": "a54c3b57",
+    "leave_handler": "bc8aea89",
+    "request_link": "b3ac0588",
+    "request_link_handler": "9451110a",
+    "start_o_auth": "2cac18c6",
+    "start_o_auth_handler": "60229721",
+    "use_link": "a936f7e1",
+    "use_link_handler": "9831a6ee"
+  },
+  "endpoints/members.rs": {
+    "import_members": "5d403a45",
+    "import_members_handler": "3c4f795b",
+    "parse_line": "8b2bc979",
+    "search": "b310d54b",
+    "search_handler": "0f0328fd",
+    "sign_up": "9138c126",
+    "sign_up_handler": "ee0fa519"
+  },
+  "endpoints/mod.rs": {},
+  "hooks/audit.rs": {
+    "audit": "88359b93",
+    "audit_delete": "e58e8cd8",
+    "changed_fields": "4fd7f0a8",
+    "ignored": "d7c6a35a",
+    "keep_used_teams": "a57b8c63"
+  },
+  "hooks/members.rs": {
+    "age": "6cd419ab",
+    "avatar": "5802f3aa",
+    "full_name": "73e32046",
+    "hide_for_others": "f3027e25",
+    "locate": "3db60672",
+    "member_number": "4ed79dde",
+    "one_email": "3e6246af",
+    "remember_login": "fa584d71",
+    "welcome": "c724a121"
+  },
+  "hooks/mod.rs": {},
+  "jobs.rs": {
+    "clean_up_handler": "6f46866a",
+    "remind_members_handler": "7a192413",
+    "report_handler": "d13a4cfe"
+  },
+  "lib/list.rs": {
+    "chunk": "bfdc51b9",
+    "group_by": "fb2471c9",
+    "retry": "69e7944e"
+  },
+  "lib/mod.rs": {},
+  "lib/tokens.rs": {
+    "gravatar": "09dbaa2a",
+    "sign_2": "0f9236fe",
+    "unsign": "0ab052b9"
+  },
+  "lib/xml.rs": {
+    "entities": "58d22f30",
+    "tag": "30ccbe16"
+  },
+  "payload_config.rs": {
+    "config": "ee03ff24"
+  }
+}

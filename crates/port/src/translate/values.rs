@@ -6,9 +6,9 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, HELPER, Kind, Part, Result, Term, Translator, changes::is_field_data,
-    intl::intl_name, is_empty_object, is_whole, members::is_answer, part, states::is_state, stop,
-    texts, waits,
+    COLLECTION_IN, HELPER, INFINITY, Kind, Part, Result, Term, Translator, changes::is_field_data,
+    conditions::Condition, intl::intl_name, is_empty_object, is_whole, members::is_answer, part,
+    states::is_state, stop, texts, waits,
 };
 use crate::{
     json,
@@ -28,7 +28,7 @@ fn known_number(name: &str) -> Option<&'static str> {
         "`Number.MAX_SAFE_INTEGER`" => "9_007_199_254_740_991.0",
         "`Number.MAX_VALUE`" => "f64::MAX",
         "`Number.MIN_SAFE_INTEGER`" => "-9_007_199_254_740_991.0",
-        "`Number.POSITIVE_INFINITY`" => "f64::INFINITY",
+        "`Number.POSITIVE_INFINITY`" => INFINITY,
         _ => return None,
     })
 }
@@ -82,6 +82,9 @@ impl<'a> Translator<'_, 'a> {
                 if let Some(term) = self.environment_part(member)? {
                     return Ok(term);
                 }
+                if let Some(term) = self.module_part(member)? {
+                    return Ok(term);
+                }
                 let object = self.object_of(&member.object)?;
                 let term = self.member(&object, member.property.name.as_str())?;
                 return Ok(self.at_present(term));
@@ -95,6 +98,10 @@ impl<'a> Translator<'_, 'a> {
         }
         match expression.get_inner_expression() {
             Expression::Identifier(identifier) => self.identifier(identifier),
+            Expression::ThisExpression(_) => match self.owner.clone() {
+                Some(owner) => self.known_part(owner, "this".into()),
+                None => stop("uses `this`"),
+            },
             Expression::TemplateLiteral(template) => self.template(template),
             Expression::LogicalExpression(logical) => self.logical(logical),
             Expression::ConditionalExpression(conditional) => self.conditional(conditional),
@@ -239,7 +246,7 @@ impl<'a> Translator<'_, 'a> {
                 let slug = self.by_reference(key)?;
                 let slug = match key.kind {
                     Kind::Constant | Kind::Text => slug,
-                    _ => format!("&{}", self.text(key)?),
+                    _ => self.name_text(key)?,
                 };
                 Ok(Term::new(
                     format!("{}.collection({slug})", object.code),
@@ -270,6 +277,10 @@ impl<'a> Translator<'_, 'a> {
                 })
             }
             (Kind::Constant, Value::String(key)) => self.member(object, key),
+            _ if object.kind == Kind::Data => match self.choice(object, key)? {
+                Some(choice) => Ok(choice),
+                None => stop(format!("uses `{}`", object.code)),
+            },
             (Kind::Constant, Value::Number(index))
                 if index.is_u64()
                     && (matches!(object.kind, Kind::Header | Kind::Scalar | Kind::Text)
@@ -313,7 +324,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Integer if !key.code.ends_with(".len()") => key.code.clone(),
             Kind::Number => bare(&key.code).into(),
             Kind::Item | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Text => {
-                format!("&{}", self.text(key)?)
+                self.name_text(key)?
             }
             _ => return stop("reads a property by a computed name"),
         };
@@ -424,6 +435,13 @@ impl<'a> Translator<'_, 'a> {
             ));
         }
         let left = self.value(&logical.left)?;
+        if left.kind == Kind::Choice && logical.operator != LogicalOperator::And {
+            let right = self.value(&logical.right)?;
+            return match self.with_other(&left, &right) {
+                Some(choice) => Ok(choice),
+                None => stop("uses a function or an object chosen by a name"),
+            };
+        }
         let known = match logical.operator {
             LogicalOperator::Coalesce => match left.kind {
                 Kind::Undefined => Some(true),
@@ -451,6 +469,19 @@ impl<'a> Translator<'_, 'a> {
                 format!("{}.unwrap_or_else(|| {})", left.code, right.code),
                 right.kind,
             ));
+        }
+        if right.code.ends_with(INFINITY) && logical.operator != LogicalOperator::And {
+            let test = match logical.operator {
+                LogicalOperator::Or => self.truthy(&left)?,
+                _ => Condition::new(format!("{}.is_nullish()", self.reference(&left)?)).negate(),
+            };
+            let code = format!(
+                "(if {} {{ {} }} else {{ {} }})",
+                test.into_code(),
+                self.number(&left)?,
+                right.code
+            );
+            return Ok(Term::new(code, Kind::Number));
         }
         if is_only_for_need(&right.code) {
             return self.when_needed(logical.operator, &left, &right);
@@ -512,9 +543,20 @@ impl<'a> Translator<'_, 'a> {
         let test = test.into_code();
         let yes = self.value(&conditional.consequent)?;
         let no = self.value(&conditional.alternate)?;
+        if let Some(choice) = self.either(&test, &yes, &no) {
+            return Ok(choice);
+        }
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
         let (yes, no, kind) = if yes.kind == Kind::Date && no.kind == Kind::Date {
             (yes.code, no.code, Kind::Date)
+        } else if yes.code.ends_with(INFINITY) || no.code.ends_with(INFINITY) {
+            let is_number = |term: &Term| {
+                matches!(term.kind, Kind::Integer | Kind::Number) || term.constant.is_number()
+            };
+            if !is_number(&yes) || !is_number(&no) {
+                return stop("uses `Infinity` as a value");
+            }
+            (self.number(&yes)?, self.number(&no)?, Kind::Number)
         } else if yes.constant.is_string() && no.constant.is_string() {
             (
                 constant_code(&yes.constant),
@@ -573,7 +615,7 @@ impl<'a> Translator<'_, 'a> {
             BinaryOperator::Exponential => {
                 let (left, right) = (self.number(&left)?, self.number(&right)?);
                 Ok(Term::new(
-                    format!("f64::powf({left}, {right})"),
+                    format!("f64::powf({}, {})", bare(&left), bare(&right)),
                     Kind::Number,
                 ))
             }
@@ -644,7 +686,7 @@ impl<'a> Translator<'_, 'a> {
                             match (term.kind, &term.constant) {
                                 (Kind::Constant, Value::String(key)) => key.clone(),
                                 _ => {
-                                    let key = format!("&{}", self.text(&term)?);
+                                    let key = self.name_text(&term)?;
                                     properties.push(Property::Computed(key, &property.value));
                                     continue;
                                 }
@@ -703,6 +745,7 @@ impl<'a> Translator<'_, 'a> {
                     let is_used = terms[1..]
                         .iter()
                         .any(|(_, other)| other.code.contains(&term.code))
+                        || self.given.contains_key(&term.code)
                         || self.mode.copied.contains(&term.code);
                     code = match is_used {
                         true => format!("{}.clone()", term.code),
@@ -749,6 +792,15 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    pub fn name_text(&mut self, term: &Term) -> Result<String> {
+        Ok(
+            match self.copies.contains(&term.code) && term.kind == Kind::Text {
+                true => term.code.clone(),
+                false => format!("&{}", self.text(term)?),
+            },
+        )
+    }
+
     pub fn reference(&self, term: &Term) -> Result<String> {
         if is_field_data(term) && !self.filled.is_empty() {
             return stop(format!("reads `{}` after it changed", term.code));
@@ -760,11 +812,13 @@ impl<'a> Translator<'_, 'a> {
             }),
             Kind::Undefined => Ok("None::<Value>".into()),
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
+            Kind::Choice => stop("uses a function or an object chosen by a name"),
             Kind::Data => stop(format!("uses `{}`", term.code)),
             Kind::Date => stop("uses a date as a value"),
             Kind::Link => Ok(format!("{}.href()", term.code)),
             Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
+            Kind::Function(_) => stop("uses a function as a value"),
             Kind::Collator => stop("uses an order as a value"),
             Kind::Environment => stop("uses `process.env` as a value"),
             Kind::DateFormat | Kind::NumberFormat => stop("uses a format as a value"),
@@ -780,9 +834,11 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Context
             | Kind::Cookies
             | Kind::Error
+            | Kind::Failure
             | Kind::Fetched
             | Kind::Fields(_)
             | Kind::Flag
+            | Kind::Upload
             | Kind::Form
             | Kind::Headers
             | Kind::I18n
@@ -814,7 +870,10 @@ impl<'a> Translator<'_, 'a> {
             Kind::Bool | Kind::Integer | Kind::Number => Ok(bare(&term.code).into()),
             Kind::Documents => self.reference(term),
             Kind::Fields(_) => Ok(format!("&{}", self.reference(term)?)),
-            Kind::Header | Kind::Json | Kind::Undefined => self.reference(term),
+            Kind::Enumeration(..) | Kind::Header | Kind::Json | Kind::Undefined => {
+                self.reference(term)
+            }
+            _ if self.copies.contains(&term.code) => self.reference(term),
             _ if term.is_place => Ok(format!("&{}", self.reference(term)?)),
             _ => Ok(bare(&self.reference(term)?).into()),
         }

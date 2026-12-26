@@ -7,6 +7,14 @@ use cargohold::{
     json,
 };
 
+fn label(item: Option<&Value>) -> Option<Value> {
+    Some(Value::from(format!(
+        "{} ({})",
+        item.prop("name").to_text(),
+        item.prop("price").to_text()
+    )))
+}
+
 pub fn changes_before_change(args: BeforeChangeArgs) -> Option<Document> {
     let mut rest = without(&args.data, &["internal"]);
     rest.shift_remove("password");
@@ -112,13 +120,7 @@ pub fn changes_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
     let value = args.data.prop("items").list().map(|items| {
         items
             .iter()
-            .map(|item| {
-                Some(Value::from(format!(
-                    "{} ({})",
-                    item.prop("name").to_text(),
-                    item.prop("price").to_text()
-                )))
-            })
+            .map(|item| label(Some(item)))
             .collect::<Value>()
     });
     args.data.assign("labels", value);

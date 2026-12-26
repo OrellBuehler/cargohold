@@ -36,11 +36,12 @@ pub fn iso_date(time: f64) -> Option<String> {
     (time.abs() <= LAST).then(|| js_date_string(time as i64))
 }
 
+const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
 pub fn date_text(time: f64) -> Option<String> {
-    const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
     let clock = Zone::Local.clock_at(time);
     let [year, month, day, ..] = fields(clock);
     let month = MONTHS.get(month as usize)?;
@@ -48,6 +49,17 @@ pub fn date_text(time: f64) -> Option<String> {
     time.is_finite().then(|| {
         let name = DAYS[get_utc_day(clock) as usize];
         format!("{name} {month} {day:02} {sign}{:04}", year.abs())
+    })
+}
+
+pub fn utc_text(time: f64) -> Option<String> {
+    let [year, month, day, hour, minute, second, ..] = fields(time);
+    let month = MONTHS.get(month as usize)?;
+    let sign = if year < 0.0 { "-" } else { "" };
+    time.is_finite().then(|| {
+        let name = DAYS[get_utc_day(time) as usize];
+        let year = format!("{sign}{:04}", year.abs());
+        format!("{name}, {day:02} {month} {year} {hour:02}:{minute:02}:{second:02} GMT")
     })
 }
 

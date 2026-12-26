@@ -1,3 +1,5 @@
+use super::closures::Work;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Constant,
@@ -6,6 +8,7 @@ pub enum Kind {
     Address,
     Bool,
     Bytes,
+    Choice,
     Cms,
     Collator,
     Collections,
@@ -20,11 +23,13 @@ pub enum Kind {
     Enumeration(&'static str, bool),
     Environment,
     Error,
+    Failure,
     Fetched,
     Fields(&'static [Member]),
     Flag,
     Form,
     Found,
+    Function(Work),
     Header,
     Headers,
     I18n,
@@ -56,6 +61,7 @@ pub enum Kind {
     Text,
     Translate,
     Unknown(&'static str),
+    Upload,
 }
 
 pub type Member = (&'static str, &'static str, Kind);
@@ -68,7 +74,7 @@ use Kind::{
 pub const REQUEST: &[Member] = &[
     ("context", ".context", Context),
     ("data", ".data", Optional),
-    ("file", ".file", Flag),
+    ("file", ".file", Kind::Upload),
     ("fileTransform", ".is_file_transform", Bool),
     ("headers", ".headers", Headers),
     ("i18n", ".i18n", I18n),
@@ -128,11 +134,36 @@ pub const CMS: &[Member] = &[
     ("logger", "", Kind::Logger),
 ];
 
-pub const COLLECTION_IN: &[Member] = &[(
-    "customIDType",
-    ".and_then(|own| own.custom_id_type)",
-    Enumeration("IdType", true),
+pub const COLLECTION_IN: &[Member] = &[
+    ("auth", "", Fields(AUTH_IN)),
+    (
+        "customIDType",
+        ".and_then(|own| own.custom_id_type)",
+        Enumeration("IdType", true),
+    ),
+    ("slug", ".map(|own| own.slug.as_str())", Scalar),
+];
+
+pub const AUTH_IN: &[Member] = &[(
+    "tokenExpiration",
+    ".and_then(|own| own.auth.get()).map(|auth| auth.token_expiration)",
+    Scalar,
 )];
+
+pub const UPLOAD: &[Member] = &[
+    (
+        "data",
+        ".as_ref().map(|file| file.data.clone()).unwrap_or_default()",
+        Kind::Raw,
+    ),
+    (
+        "mimetype",
+        ".as_ref().map(|file| file.mimetype.as_str())",
+        Scalar,
+    ),
+    ("name", ".as_ref().map(|file| file.name.as_str())", Scalar),
+    ("size", ".as_ref().map(|file| file.size)", Scalar),
+];
 
 const DATABASE: &[Member] = &[(
     "defaultIDType",
@@ -141,6 +172,7 @@ const DATABASE: &[Member] = &[(
 )];
 
 pub const CONFIG: &[Member] = &[
+    ("cookiePrefix", ".cookie_prefix", Text),
     ("localization", ".localization", Kind::Localization),
     ("serverURL", ".server_url", Text),
 ];
@@ -157,7 +189,10 @@ pub const PAGE: &[Member] = &[
     ("totalPages", ".info.total_pages", Integer),
 ];
 
-pub const BULK: &[Member] = &[("docs", ".docs", Documents)];
+pub const BULK: &[Member] = &[
+    ("docs", ".docs", Documents),
+    ("errors", ".errors.listed()", Kind::Item),
+];
 
 pub const DISTINCT: &[Member] = &[
     ("hasNextPage", ".info.has_next_page", Bool),

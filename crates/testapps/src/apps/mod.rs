@@ -81,6 +81,7 @@ mod plugin_seo;
 mod plugin_stripe;
 mod plugins;
 mod port_booking;
+mod port_club;
 mod port_example;
 mod port_samples;
 mod port_settings;
@@ -276,6 +277,7 @@ pub const APPS: &[(&str, App)] = &[
     ("plugin-stripe", plugin_stripe::config::config),
     ("plugins", plugins::config::config),
     ("port-booking", port_booking::payload_config::config),
+    ("port-club", port_club::payload_config::config),
     ("port-example", port_example::payload_config::config),
     ("port-samples", port_samples::payload_config::config),
     ("port-settings", port_settings::payload_config::config),

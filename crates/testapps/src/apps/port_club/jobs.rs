@@ -1,0 +1,137 @@
+use cargohold::{
+    Delete, Document, EmailMessage, Error, Find, LocalApi, Result, TaskArgs, TaskOutput, Value,
+    WorkflowArgs, field,
+    js::{
+        Assign, DateFormat, Js, Listed, Prop, add, addresses, entries, get_date, iso_date,
+        join_lists, now_ms, set_date, sleep, sum_of, time_of,
+    },
+    json,
+};
+
+use crate::apps::port_club::lib::list;
+
+pub async fn remind_members_handler(args: TaskArgs) -> Result<TaskOutput> {
+    let days = args.input.prop("days").defined_or(14);
+    let mut until = now_ms();
+    until = set_date(until, [sum_of(get_date(until), &days)]);
+    let mut page: Option<Value> = Some(json!(1));
+    let mut sent: Option<Value> = Some(json!(0));
+    let mut has_next_page: Option<Value> = Some(Value::from(true));
+    while has_next_page.is_truthy() {
+        let result = args
+            .req
+            .cms
+            .find(
+                Find::new("users")
+                    .limit(100)
+                    .page(page.to_number() as i64)
+                    .filter(
+                        field("memberUntil")
+                            .less_than_equal(iso_date(until).to_json())
+                            .and(field("reminded").not_equals(true)),
+                    ),
+            )
+            .await?;
+        for group in list::chunk(
+            Some(&result.docs.iter().cloned().collect::<Value>()),
+            Some(&json!(10)),
+        )
+        .list()
+        .into_iter()
+        .flatten()
+        {
+            for user in group.list().into_iter().flatten() {
+                args.req
+                    .cms
+                    .send_email(
+                        EmailMessage::default()
+                            .subject("Your membership ends soon")
+                            .text(format!(
+                                "Dear {}, your membership ends on {}.",
+                                user.prop("name").to_text(),
+                                DateFormat::new("de-CH").format(time_of(user.prop("memberUntil")))
+                            ))
+                            .to(addresses(user.prop("email"))),
+                    )
+                    .await?;
+            }
+            sent = Some(add(&sent, group.length()));
+            sleep(1000).await;
+        }
+        has_next_page = Some(Value::from(result.info.has_next_page));
+        page = result.info.next_page.defined_or(add(&page, 1));
+    }
+    Ok(Document::new().with("sent", &sent))
+}
+
+pub async fn clean_up_handler(args: TaskArgs) -> Result<TaskOutput> {
+    let old = iso_date(time_of(
+        now_ms() - ((((1000.0 * 60.0) * 60.0) * 24.0) * 365.0),
+    ));
+    let source = args
+        .req
+        .cms
+        .delete(Delete::new("audit-log").filter(field("createdAt").less_than(old.to_json())))
+        .await?;
+    if source.errors.listed().length().is_truthy() {
+        return Err(Error::internal(
+            source
+                .errors
+                .listed()
+                .list()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|error| error.prop("message").cloned())
+                        .collect::<Value>()
+                })
+                .join("; ")
+                .to_text(),
+        )
+        .with_name("Error"));
+    }
+    Ok(Document::new().with("deleted", source.docs.len()))
+}
+
+pub async fn report_handler(args: WorkflowArgs) -> Result<()> {
+    let source = args.tasks.run("cleanUp", "clean", Document::new()).await?;
+    let source_2 = args
+        .req
+        .cms
+        .find(Find::new("users").pagination(false))
+        .await?;
+    let by_rank = list::group_by(
+        Some(&source_2.docs.iter().cloned().collect::<Value>()),
+        |user| user.prop("rank").defined_or("guest"),
+    );
+    let lines = entries(&by_rank).list().map(|items| {
+        items
+            .iter()
+            .map(|item| {
+                Some(Value::from(format!(
+                    "{}: {}",
+                    item.prop(0).to_text(),
+                    item.prop(1).length().to_text()
+                )))
+            })
+            .collect::<Value>()
+    });
+    args.req
+        .cms
+        .send_email(EmailMessage {
+            text: join_lists([
+                Some(json!([format!(
+                    "Deleted entries: {}",
+                    source.prop("deleted").to_text()
+                )])),
+                lines.clone(),
+            ])
+            .join("\n")
+            .string(),
+            ..EmailMessage::default()
+                .subject(format!("Report {}", args.tasks.job().prop("id").to_text()))
+                .to(addresses(args.tasks.job().prop("input").prop("to")))
+        })
+        .await?;
+    Ok(())
+}

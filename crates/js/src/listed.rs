@@ -1,5 +1,5 @@
 use cargohold_contracts::{
-    Access, EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json,
+    Access, BulkError, EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json,
 };
 use serde::de::DeserializeOwned;
 
@@ -19,7 +19,7 @@ macro_rules! listed {
     };
 }
 
-listed!(LocaleConfig PathSegment SelectOption);
+listed!(BulkError LocaleConfig PathSegment SelectOption);
 
 pub fn list_of<T: DeserializeOwned>(list: impl Js) -> Vec<T> {
     let items = list.list().into_iter().flatten();

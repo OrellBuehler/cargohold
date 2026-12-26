@@ -23,6 +23,7 @@ pub enum Package {
     Lodash,
     MultiTenant,
     Nanoid,
+    RichText,
     Slugify,
     Uuid,
 }
@@ -69,6 +70,9 @@ const DURATION: [&str; 7] = [
 fn known(package: &str, name: &str) -> Option<(Package, String)> {
     if package == "@payloadcms/plugin-multi-tenant/utilities" {
         return Some((Package::MultiTenant, name.into()));
+    }
+    if package.starts_with("@payloadcms/richtext-lexical") && name.starts_with("convertLexicalTo") {
+        return Some((Package::RichText, name.into()));
     }
     let (own, inner) = match package.split_once('/') {
         Some((own, inner)) => (own, Some(inner)),
@@ -167,6 +171,7 @@ impl<'a> Translator<'_, 'a> {
                 let length = self.passed_value(length)?;
                 Some(Term::new(format!("nanoid({length})"), Kind::Text))
             }
+            (Package::RichText, name, [options]) => self.converted_text(name, options)?,
             (Package::Slugify, _, [text, options @ ..]) if options.len() < 2 => {
                 Some(self.slug_of(text, options.first().copied())?)
             }

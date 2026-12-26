@@ -245,6 +245,20 @@ impl Graph {
             .map(|(_, value)| value)
     }
 
+    pub fn member<'g>(&'g self, value: &'g Value, key: &str) -> Option<&'g Value> {
+        let properties = match self.item(value) {
+            Item::Node(_, node) => match &node.kind {
+                NodeKind::Function { properties, .. } | NodeKind::Object { properties } => {
+                    properties
+                }
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let mut found = properties.iter().filter(|(name, _)| name == key);
+        found.next().map(|(_, value)| value)
+    }
+
     pub fn text<'g>(&'g self, value: &'g Value, key: &str) -> Option<&'g str> {
         self.get(value, key)?.as_str()
     }

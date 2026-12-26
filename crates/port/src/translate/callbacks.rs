@@ -123,13 +123,10 @@ impl<'a> Translator<'_, 'a> {
             self.bind_given(&source, given)?;
             return work(self, &source);
         }
-        let Expression::Identifier(name) = callback.get_inner_expression() else {
-            return unknown(self);
-        };
         if self.is_global(callback) || self.package_function(callback).is_some() {
             return unknown(self);
         }
-        let (mut inner, source) = self.helper_named(name.name.as_str())?;
+        let (mut inner, source) = self.helper_at(callback)?;
         inner.bind_given(&source, given)?;
         let result = work(&mut inner, &source)?;
         self.absorb(inner);

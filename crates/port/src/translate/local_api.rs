@@ -208,6 +208,11 @@ impl<'a> Translator<'_, 'a> {
             return Ok(format!(".filter({})", self.condition_of_query(value)?));
         }
         if key == "file" {
+            if let Ok(file) = self.value(value)
+                && file.kind == Kind::Upload
+            {
+                return Ok(format!(".file({}.clone())", file.code));
+            }
             return Ok(format!(".file({})", self.file(value)?));
         }
         let term = self.value(value)?;

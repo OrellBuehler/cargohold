@@ -5,14 +5,14 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 1 |
-| Collections | 13 |
+| Collections | 15 |
 | Globals | 0 |
 | Blocks | 0 |
 | Fields | 0 |
 | Endpoints | 0 |
-| Functions | 221 of 221 |
+| Functions | 239 of 239 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 204 of 204 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 217 of 217 |
 
 ## Left to do
 
@@ -26,7 +26,7 @@ Nothing.
 | `date-fns` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `escape-html` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `lodash` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
-| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts` |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts`, `src/given.ts` |
 
 ## Types for the website
 

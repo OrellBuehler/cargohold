@@ -118,7 +118,8 @@
     "tell_website": "22f7b559"
   },
   "hooks/tidy_project.rs": {
-    "tidy_project": "27a6b793"
+    "name_of": "0b21d8e3",
+    "tidy_project": "d1862dee"
   },
   "hooks/unique_slug.rs": {
     "unique_slug": "6e5780ef"
