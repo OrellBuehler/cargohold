@@ -523,6 +523,7 @@ const services = async () => {
     'vercel-blob',
   ]
   await $`docker compose -f ${payloadDir}/test/docker-compose.yml -f ${compatDir}/services.yml up -d --wait --quiet-pull ${names}`
+  await fetch('http://localhost:4566/payload-bucket', { method: 'PUT' })
 }
 
 const commands: Record<string, () => Promise<void>> = {
