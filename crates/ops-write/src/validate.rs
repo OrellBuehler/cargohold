@@ -110,7 +110,7 @@ async fn validate_one(
     if !validated.errors.is_empty() {
         return Ok(validated);
     }
-    match check_unique(req, collection, id.as_ref(), &validated.data).await {
+    match check_unique(req, collection, id.as_ref(), &validated).await {
         Ok(()) => Ok(validated),
         Err(error) => validated.fail(req, error),
     }

@@ -65,10 +65,14 @@ impl JobQueue {
         if !data.contains_key("updatedAt") {
             data.insert("updatedAt".into(), self.iso_now().into());
         }
-        let updated = req
-            .with(|parts| parts.transaction = None)
-            .transaction(async |req| req.cms.db.update_jobs(&context(&req), update).await)
-            .await?;
+        let req = req.with(|parts| parts.transaction = None);
+        let db = req.cms.db.clone();
+        let updated = if db.name() == "mongoose" {
+            db.update_jobs(&context(&req), update).await?
+        } else {
+            req.transaction(async |req| db.update_jobs(&context(&req), update).await)
+                .await?
+        };
         let mut jobs = updated.unwrap_or_default();
         jobs.iter_mut().for_each(read_job);
         Ok(jobs)

@@ -163,7 +163,7 @@ pub fn create(directory: &Path, store: &Store, args: &CreateMigration) -> Result
     let prompt = args.prompt.as_deref();
     let source = args.file.as_ref().or(args.migration_name.as_ref());
     let predefined = match source {
-        Some(source) => predefined::named(source, args.file.is_some())?,
+        Some(source) => predefined::named(&predefined::NAMES, source, args.file.is_some())?,
         None => None,
     };
     let before = before.as_deref();
@@ -195,7 +195,17 @@ pub fn create(directory: &Path, store: &Store, args: &CreateMigration) -> Result
             return Ok(CreatedMigration::default());
         }
     }
-    let name = file_name(args.migration_name.as_deref().or(predefined));
+    let name = args.migration_name.as_deref().or(predefined);
+    write_migration(directory, name, &code)
+}
+
+pub fn write_migration(
+    directory: &Path,
+    name: Option<&str>,
+    code: &Created,
+) -> Result<CreatedMigration> {
+    fs::create_dir_all(directory).map_err(failed(directory))?;
+    let name = file_name(name);
     if let Some(snapshot) = &code.snapshot {
         let path = directory.join(format!("{name}.json"));
         fs::write(&path, snapshot).map_err(failed(&path))?;

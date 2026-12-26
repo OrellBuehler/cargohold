@@ -401,6 +401,7 @@ dependencies = [
  "cargohold-cli",
  "cargohold-cloud-storage",
  "cargohold-contracts",
+ "cargohold-db-mongodb",
  "cargohold-db-postgres",
  "cargohold-db-sqlite",
  "cargohold-files",
@@ -538,9 +539,23 @@ dependencies = [
 name = "cargohold-db-mongodb"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "cargohold",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-migrate",
+ "cargohold-query",
+ "futures-core",
+ "http",
+ "indexmap",
+ "jiff",
  "mongodb",
+ "regress",
  "rustls",
  "rustls-graviola",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -961,6 +976,7 @@ name = "cargohold-storage-check"
 version = "0.0.0"
 dependencies = [
  "cargohold-contracts",
+ "cargohold-db-mongodb",
  "cargohold-db-postgres",
  "cargohold-db-sqlite",
  "cargohold-migrate",
