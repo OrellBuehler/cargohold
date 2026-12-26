@@ -74,6 +74,8 @@ pub enum Item<'g> {
     Node(NodeIndex, &'g Node),
 }
 
+const MAX_DEPTH: usize = 20;
+
 impl Graph {
     pub fn read(entries: &[PathBuf], files: BTreeMap<String, String>) -> Result<Self> {
         let folder = std::env::temp_dir().join(format!("cargohold-port-{}", std::process::id()));
@@ -159,6 +161,29 @@ impl Graph {
 
     pub fn text<'g>(&'g self, value: &'g Value, key: &str) -> Option<&'g str> {
         self.get(value, key)?.as_str()
+    }
+
+    pub fn plain(&self, value: &Value, depth: usize) -> Option<Value> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        match self.item(value) {
+            Item::Plain(Value::Object(_) | Value::Array(_)) | Item::Undefined => None,
+            Item::Plain(value) => Some(value.clone()),
+            Item::Node(_, node) => match &node.kind {
+                NodeKind::Array { items } => items
+                    .iter()
+                    .map(|item| self.plain(item, depth + 1))
+                    .collect(),
+                NodeKind::Object { properties } => {
+                    let parts = properties
+                        .iter()
+                        .map(|(key, value)| Some((key.clone(), self.plain(value, depth + 1)?)));
+                    parts.collect::<Option<Map<_, _>>>().map(Value::from)
+                }
+                _ => None,
+            },
+        }
     }
 
     pub fn json(&self, value: &Value) -> Value {

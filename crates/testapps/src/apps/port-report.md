@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1169 of 1376 |
-| Others that are written by hand | 139 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1113 of 1243 |
+| Functions | 1179 of 1376 |
+| Others that are written by hand | 131 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1123 of 1243 |
 
 ## Left to do
 
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 73 times: needs to be written by hand
+- 71 times: needs to be written by hand
 
 ### a11y/config
 
@@ -234,10 +234,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (payloadCloudPlugin)` is not ported, `payload-cloud/config.ts:30`
 - `upload.transformers` has no counterpart yet, `payload-cloud/config.ts:36`
 
-### plugin_cloud_storage/collections/unversioned_cloud_media
-
-- `unversioned_cloud_media_after_change` needs to be written by hand because it reads `afterChange` of `versionedCloudFailure`, `plugin-cloud-storage/collections/UnversionedCloudMedia.ts:12`
-
 ### plugin_cloud_storage/collections/versioned_cloud_media
 
 - `versioned_cloud_media_after_change` needs to be written by hand because it sets a property of `versionedCloudCalls`, `plugin-cloud-storage/collections/VersionedCloudMedia.ts:17`
@@ -257,10 +253,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
 - `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
 - `upload.transformers` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300`
-
-### plugin_cloud_storage/r2
-
-- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of `r2TestStorage`, `plugin-cloud-storage/r2.ts:11`
 
 ### plugin_ecommerce/config
 

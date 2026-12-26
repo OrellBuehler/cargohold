@@ -297,7 +297,11 @@ impl<'a> Translator<'_, 'a> {
         if let ("catch", Some(handler)) = (method, first) {
             return self.rescued(&callee.object, handler);
         }
-        let object = self.value(&callee.object)?;
+        let mut object = self.value(&callee.object)?;
+        if object.kind == Kind::Constant && object.constant.is_array() && method != "toString" {
+            let list = self.reference(&object)?;
+            object = Term::new(list, Kind::Item);
+        }
         if let Some(arguments) = only_expressions(&call.arguments) {
             if let Some(term) = self.collection_method(&object, method, &arguments)? {
                 return Ok(term);

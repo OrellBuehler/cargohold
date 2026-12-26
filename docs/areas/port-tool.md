@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,169 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,113 convert. Of all that the tool leaves, 139 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,180 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,124 convert. Of all that the tool leaves, 130 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
@@ -21,7 +21,7 @@ Four of Payload's templates are ported next to them, in `templates`:
 | Ecommerce | 34 of 34 | MongoDB, three official plugins |
 | With Postgres | 1 of 1 | image sizes |
 
-The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 36 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), and all of them convert. `crates/port/samples` holds 145 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
+The test configs contain few functions like those of real apps. So `crates/port/example` is a small shop with 36 of them (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), and all of them convert. `crates/port/samples` holds 151 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 

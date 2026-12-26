@@ -22,13 +22,13 @@ use crate::{
     module::{Definition, Module},
     packages::{Packages, packages},
     project::{FileId, Project, Resolved, SiteId},
-    rust::{is_keyword, json, quote, snake},
+    rust::{is_keyword, json, quote, snake, value_code},
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
         PLUGIN, POOL, POSTGRES, Prop, Shape, Signature, TIMEZONE,
     },
-    translate::translate,
+    translate::{Constant, constants, translate},
 };
 
 const LONG_FIELD: usize = 1500;
@@ -195,11 +195,13 @@ pub struct Emitter<'e, 'a> {
     base: &'e str,
     folder: PathBuf,
     edited: Edited,
+    constants: HashMap<Constant, (ModuleId, String)>,
+    pending: Vec<((ModuleId, String), Definition)>,
 }
 
 const SHORT_LINES: usize = 15;
 
-pub type Edited = HashMap<String, HashSet<String>>;
+pub type Edited = HashMap<String, HashMap<String, String>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum FunctionKey {
@@ -252,6 +254,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             base,
             folder: project.root.clone(),
             edited,
+            constants: HashMap::new(),
+            pending: Vec::new(),
         }
     }
 
@@ -2072,7 +2076,16 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .filter(|binding| binding.name != "default")
             .map(|binding| snake(&binding.name));
         let is_positional = name == "preview";
-        let translated = translate(self.project, self.graph, node, signature, is_positional);
+        let mut translated = translate(self.project, self.graph, node, signature, is_positional);
+        let mut used = Vec::new();
+        if let Ok(function) = &mut translated {
+            for (call, constant) in constants(&function.body) {
+                let (module, name) = self.constant(constant);
+                let own = format!("{}()", reference(module, &name));
+                function.body = function.body.replace(&call, &own);
+                used.push((module, name));
+            }
+        }
         let body = translated
             .as_ref()
             .map_or(String::new(), |function| function.body.clone());
@@ -2132,11 +2145,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if let Some(closure) = closure
             && !self.is_edited(module, &name)
         {
+            self.keep_constants(&used, None);
             self.functions.insert(id, (module, name));
             return closure;
         }
         match translated {
             Ok(function) => {
+                let text = self.edited_text(module, &name).map(String::from);
+                self.keep_constants(&used, text.as_deref());
                 self.modules[module].add(Definition {
                     name: name.clone(),
                     at,
@@ -2167,10 +2183,68 @@ impl<'e, 'a> Emitter<'e, 'a> {
     }
 
     fn is_edited(&self, module: ModuleId, name: &str) -> bool {
+        self.edited_text(module, name).is_some()
+    }
+
+    fn edited_text(&self, module: ModuleId, name: &str) -> Option<&str> {
         let path = self.modules[module].path.join("/");
-        self.edited
-            .get(&path)
-            .is_some_and(|names| names.contains(name))
+        self.edited.get(&path)?.get(name).map(String::as_str)
+    }
+
+    fn constant(&mut self, constant: Constant) -> (ModuleId, String) {
+        if let Some(found) = self.constants.get(&constant) {
+            return found.clone();
+        }
+        let file = &self.project.files[constant.file];
+        let scoping = file.semantic.scoping();
+        let (name, at) = match constant.symbol {
+            Some(symbol) => (
+                scoping.symbol_name(symbol).to_string(),
+                scoping.symbol_span(symbol).start,
+            ),
+            None => {
+                let path = file.name.rsplit('/').next().unwrap_or_default();
+                (path.split('.').next().unwrap_or_default().into(), 0)
+            }
+        };
+        let module = self.module_of(constant.file);
+        let name = self.modules[module].name(&[snake(&name)]);
+        let value = self
+            .graph
+            .plain(&serde_json::json!({ "$": constant.index }), 0);
+        self.pending.push((
+            (module, name.clone()),
+            Definition {
+                name: name.clone(),
+                at,
+                notes: Vec::new(),
+                original: None,
+                signature: "() -> &'static Value".into(),
+                body: format!(
+                    "static {0}: LazyLock<Value> = LazyLock::new(|| {1});\n&{0}",
+                    name.to_uppercase(),
+                    value_code(&value.unwrap_or_default())
+                ),
+                is_async: false,
+                is_public: false,
+            },
+        ));
+        self.constants.insert(constant, (module, name.clone()));
+        (module, name)
+    }
+
+    fn keep_constants(&mut self, used: &[(ModuleId, String)], text: Option<&str>) {
+        for (module, name) in used {
+            if text.is_none_or(|text| text.contains(&format!("{name}()")))
+                && let Some(at) = self
+                    .pending
+                    .iter()
+                    .position(|(own, _)| own == &(*module, name.clone()))
+            {
+                let (_, definition) = self.pending.remove(at);
+                self.modules[*module].add(definition);
+            }
+        }
     }
 
     fn count(&mut self, node: &Node, is_converted: bool) {

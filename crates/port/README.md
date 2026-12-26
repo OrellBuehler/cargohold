@@ -30,7 +30,7 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A list or an object at the top of a file becomes a function that gives it, such as `labels()`.
 
 Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
 
@@ -83,7 +83,7 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable outside of it that changes. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
 
 ## Rich text
 
@@ -185,7 +185,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the example, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
-[`samples`](samples/src) holds 145 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. After changing a sample, run `bun crates/port/samples/record.ts` and `crates/port/testapps.sh`.
+[`samples`](samples/src) holds 151 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

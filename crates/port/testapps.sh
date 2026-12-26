@@ -8,6 +8,7 @@ templates=(blank ecommerce website with-postgres)
 rm -rf "$data"
 cd "$root"
 cargo build --quiet -p cargohold-port
+bun build --target=node crates/port/samples/record.ts | node --input-type=module -
 
 cd "$root/compat/.payload"
 own=(--app collections-rest=collections_rest::config)

@@ -1,6 +1,6 @@
 use cargohold::Collection;
 
-use crate::apps::port_samples::src::{changes, everyday, order, recursion, values};
+use crate::apps::port_samples::src::{changes, everyday, order, recursion, shared, values};
 
 pub fn collections() -> Vec<Collection> {
     vec![
@@ -9,6 +9,7 @@ pub fn collections() -> Vec<Collection> {
         everyday(),
         order(),
         recursion(),
+        shared(),
     ]
 }
 
@@ -175,4 +176,14 @@ fn recursion() -> Collection {
         .before_change(recursion::recursion_before_change_7)
         .before_change(recursion::recursion_before_change_8)
         .before_change(recursion::recursion_before_change_9)
+}
+
+fn shared() -> Collection {
+    Collection::new("shared")
+        .before_change(shared::shared_before_change)
+        .before_change(shared::shared_before_change_2)
+        .before_change(shared::shared_before_change_3)
+        .before_change(shared::shared_before_change_4)
+        .before_change(shared::shared_before_change_5)
+        .before_change(shared::shared_before_change_6)
 }

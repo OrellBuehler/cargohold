@@ -424,6 +424,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut richtext = BTreeSet::new();
     let mut uses_env = false;
     let mut uses_duration = false;
+    let mut uses_lock = false;
     let mut uses_unaccent = false;
     let code = without_std(code);
     for token in names(&code) {
@@ -460,6 +461,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             Some(':') if name == "env" => uses_env = true,
             Some(':') if name == "Duration" => uses_duration = true,
+            _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
             Some(':') if name == "log" => {
                 traits.insert(name);
@@ -479,7 +481,8 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 http.insert(name);
             }
             _ if name.starts_with(|first: char| first.is_ascii_uppercase())
-                && !PRELUDE.contains(&name) =>
+                && !PRELUDE.contains(&name)
+                && !code.contains(&format!("static {name}: ")) =>
             {
                 library.insert(name);
             }
@@ -490,13 +493,19 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         library.insert("LocalApi");
     }
     let mut text = String::new();
-    let std = match (uses_env, uses_duration) {
-        (true, true) => "use std::{env, time::Duration};\n\n",
-        (true, false) => "use std::env;\n\n",
-        (false, true) => "use std::time::Duration;\n\n",
-        (false, false) => "",
-    };
-    text.push_str(std);
+    let std: Vec<&str> = [
+        (uses_env, "env"),
+        (uses_lock, "sync::LazyLock"),
+        (uses_duration, "time::Duration"),
+    ]
+    .into_iter()
+    .filter_map(|(is_used, name)| is_used.then_some(name))
+    .collect();
+    match std.as_slice() {
+        [] => {}
+        [name] => text.push_str(&format!("use std::{name};\n\n")),
+        names => text.push_str(&format!("use std::{{{}}};\n\n", names.join(", "))),
+    }
     let own = SHARED.iter().fold(code.clone(), |code, method| {
         code.replace(&format!(".context.{method}("), "(")
     });

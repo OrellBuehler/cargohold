@@ -36,7 +36,7 @@ use serde_json::Value;
 
 use crate::{
     closure::{self, Environment},
-    graph::{Graph, Item, Node, NodeKind},
+    graph::{Graph, Item, Node, NodeIndex, NodeKind},
     json,
     module::JS_FUNCTIONS,
     project::{FileId, Project, Resolved, SiteId},
@@ -49,6 +49,8 @@ use members::{ADDRESS, CMS, FETCHED, Kind, Member, Parameters, REQUEST, paramete
 use outputs::Output;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
+const MAX_LIST_LENGTH: usize = 60;
+const CONSTANT: &str = "constant_of_the_app_";
 const OUTER_JOB: &str = "args.job";
 const WAIT: &str = ".await";
 const LATER_WAIT: &str = ".\0await";
@@ -84,6 +86,48 @@ pub struct Translation {
     pub waits: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Constant {
+    pub index: NodeIndex,
+    pub file: FileId,
+    pub symbol: Option<SymbolId>,
+}
+
+fn constant_call(index: NodeIndex, place: &Resolved) -> Option<String> {
+    let (file, symbol) = match place {
+        Resolved::Local(file, symbol) => (*file, symbol.index().to_string()),
+        Resolved::Default(file) => (*file, "default".into()),
+        _ => return None,
+    };
+    Some(format!("{CONSTANT}{index}_{file}_{symbol}()"))
+}
+
+pub fn constants(code: &str) -> Vec<(String, Constant)> {
+    let mut found: Vec<(String, Constant)> = Vec::new();
+    for part in code.split(CONSTANT).skip(1) {
+        let Some((name, _)) = part.split_once("()") else {
+            continue;
+        };
+        let call = format!("{CONSTANT}{name}()");
+        let mut parts = name.split('_');
+        let mut number = || parts.next()?.parse().ok();
+        if let (Some(index), Some(file)) = (number(), number())
+            && !found.iter().any(|(own, _)| *own == call)
+        {
+            let symbol = number().map(SymbolId::from_usize);
+            found.push((
+                call,
+                Constant {
+                    index,
+                    file,
+                    symbol,
+                },
+            ));
+        }
+    }
+    found
+}
+
 impl Translation {
     pub fn closure(&self, args: &str) -> Option<String> {
         if !self.is_expression || self.waits || self.body.len() >= MAX_CLOSURE_LENGTH {
@@ -101,6 +145,7 @@ struct Term {
     code: String,
     kind: Kind,
     constant: Value,
+    known: Value,
     is_place: bool,
 }
 
@@ -110,6 +155,7 @@ impl Term {
             code: code.into(),
             kind,
             constant: Value::Null,
+            known: Value::Null,
             is_place: false,
         }
     }
@@ -380,6 +426,9 @@ pub fn translate(
         match attempt {
             Ok(mut translation) => {
                 translation.body = translation.body.replace(LATER_WAIT, WAIT);
+                for (call, _) in constants(&translation.body) {
+                    translation.body = passed(&translation.body, &call);
+                }
                 return Ok(translation);
             }
             Err(reason) => last = reason,
@@ -917,16 +966,47 @@ impl<'a> Translator<'_, 'a> {
                     ..
                 },
             ) if name == "RegExp" => texts::pattern_of(text),
-            Item::Node(..) => Ok(Term {
-                constant: value.clone(),
-                ..Term::new(name, Kind::Data)
-            }),
+            Item::Node(index, _) => {
+                let place = self.project.resolve(self.file, symbol);
+                let is_fixed = !self.project.is_changed(&place);
+                let known = self
+                    .graph
+                    .plain(value, 0)
+                    .filter(|known| is_fixed && !holds_environment(known));
+                Ok(match (known, constant_call(index, &place)) {
+                    (Some(known), _) if is_short_list(&known) => Term::constant(known),
+                    (Some(known), Some(call)) => Term {
+                        known,
+                        ..Term::place(call, Kind::Item)
+                    },
+                    _ => Term {
+                        constant: value.clone(),
+                        ..Term::new(name, Kind::Data)
+                    },
+                })
+            }
         }
     }
 
     fn member(&mut self, term: &Term, key: &str) -> Result<Term> {
         if self.is_filled(&term.code, key) {
             return stop(format!("reads `{key}` after it changed"));
+        }
+        if !term.known.is_null() {
+            if let (Value::Array(items), "length") = (&term.known, key) {
+                return Ok(Term::constant(items.len().into()));
+            }
+            return Ok(match term.known.get(key) {
+                None if term.known.is_array() => {
+                    Term::place(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
+                }
+                None => return stop(format!("reads `{key}` of a constant that lacks it")),
+                Some(Value::Array(_) | Value::Object(_)) => Term {
+                    known: term.known[key].clone(),
+                    ..Term::place(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
+                },
+                Some(value) => Term::constant(value.clone()),
+            });
         }
         let find = |table: &'static [Member]| match table.iter().find(|(name, ..)| *name == key) {
             Some((_, code, kind)) => Ok(Term {
@@ -1051,6 +1131,22 @@ impl<'a> Translator<'_, 'a> {
 fn is_empty_object(expression: &Expression<'_>) -> bool {
     json::literal(expression)
         .is_some_and(|value| value.as_object().is_some_and(serde_json::Map::is_empty))
+}
+
+fn is_short_list(value: &Value) -> bool {
+    value.as_array().is_some_and(|items| {
+        let is_simple = |item: &Value| !item.is_array() && !item.is_object();
+        items.iter().all(is_simple) && value.to_string().len() <= MAX_LIST_LENGTH
+    })
+}
+
+fn holds_environment(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(holds_environment),
+        Value::Object(object) => object.values().any(holds_environment),
+        Value::String(text) => is_from_environment(text),
+        _ => false,
+    }
 }
 
 fn is_from_environment(text: &str) -> bool {

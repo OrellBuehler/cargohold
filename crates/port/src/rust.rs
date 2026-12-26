@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::Result;
 
+const MAX_PARTS: usize = 40;
 const LINE: usize = 72;
 
 const KEYWORDS: &[&str] = &[
@@ -109,6 +110,31 @@ fn is_invisible(letter: char) -> bool {
         letter,
         '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}'
     )
+}
+
+pub fn value_code(value: &Value) -> String {
+    match value {
+        Value::Array(items) if is_long(value) => {
+            let items: Vec<String> = items.iter().map(value_code).collect();
+            format!("Value::Array(vec![{}])", items.join(", "))
+        }
+        Value::Object(object) if is_long(value) => {
+            let parts: String = object
+                .iter()
+                .map(|(key, value)| format!(".with({}, {})", quote(key), value_code(value)))
+                .collect();
+            format!("Value::from(Document::new(){parts})")
+        }
+        value => format!("json!({})", json(value)),
+    }
+}
+
+fn is_long(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.len() > MAX_PARTS || items.iter().any(is_long),
+        Value::Object(object) => object.len() > MAX_PARTS || object.values().any(is_long),
+        _ => false,
+    }
 }
 
 pub fn json(value: &Value) -> String {

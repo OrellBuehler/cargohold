@@ -1630,17 +1630,17 @@
     "field_collection_and_field_before_change": "9653e651"
   },
   "hooks/collections/hook.rs": {
-    "field_after_change_after_change": "23e1b51e",
-    "field_after_read_after_read": "33607cb8",
-    "field_before_change_before_change": "a1d52b06",
-    "field_before_validate_before_validate": "8fb8a778",
+    "field_after_change_after_change": "a0f893cc",
+    "field_after_read_after_read": "6b8940c5",
+    "field_before_change_before_change": "021d7d43",
+    "field_before_validate_before_validate": "93361615",
     "hooks": "555fb9e1",
-    "hooks_after_change": "56a16dd2",
-    "hooks_after_read": "67169897",
-    "hooks_before_change": "5d8feef8",
+    "hooks_after_change": "60c64305",
+    "hooks_after_read": "c5525a34",
+    "hooks_before_change": "9ac204cd",
     "hooks_before_operation": "d6b1ee27",
-    "hooks_before_read": "6c9bcc8d",
-    "hooks_before_validate": "e3ca1393"
+    "hooks_before_read": "72e4713b",
+    "hooks_before_validate": "b9283a66"
   },
   "hooks/collections/mod.rs": {},
   "hooks/collections/nested_after_change_hook.rs": {
@@ -2452,7 +2452,7 @@
   },
   "plugin_cloud_storage/collections/unversioned_cloud_media.rs": {
     "unversioned_cloud_media": "32a7dabf",
-    "unversioned_cloud_media_after_change": "d551d533"
+    "unversioned_cloud_media_after_change": "7a24943c"
   },
   "plugin_cloud_storage/collections/users.rs": {
     "users": "e1b6970c"

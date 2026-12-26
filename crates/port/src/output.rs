@@ -181,7 +181,7 @@ pub fn edited(target: &Target) -> Result<Edited> {
             .items
             .into_iter()
             .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
-            .map(|item| item.name)
+            .map(|item| (item.name, item.text))
             .collect();
         let module = file.trim_end_matches(".rs").trim_end_matches("/mod");
         edited.insert(module.into(), names);

@@ -5,9 +5,10 @@ import { record } from '../../../packages/recorder/src/index.ts'
 import documents from './documents.json'
 import { collections } from './src/collections.ts'
 
-const file = path.join(import.meta.dir, 'answers.jsonl')
+const folder = path.resolve('crates/port/samples')
+const file = path.join(folder, 'answers.jsonl')
 await rm(file, { force: true })
-const recorded = record({ collections }, { app: 'answers', folder: import.meta.dir })
+const recorded = record({ collections }, { app: 'answers', folder })
 for (const { slug, hooks } of recorded.collections) {
   for (const hook of hooks.beforeChange) {
     for (const data of documents) {
