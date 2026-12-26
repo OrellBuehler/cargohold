@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 const DAY: i64 = 86_400_000;
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
@@ -18,7 +20,14 @@ const ZONES: [(&str, i64); 12] = [
 ];
 
 pub fn parse_date(text: &str) -> Option<i64> {
-    let milliseconds = parse_iso(text).or_else(|| parse_loose(text))?;
+    let mut reader = Reader {
+        tokens: tokens(text),
+        ..Reader::default()
+    };
+    if !reader.read_iso()? {
+        reader.read_loose()?;
+    }
+    let milliseconds = reader.milliseconds()?;
     (milliseconds.abs() <= 100_000_000 * DAY).then_some(milliseconds)
 }
 
@@ -31,262 +40,394 @@ fn days(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
-fn milliseconds(date: [i64; 3], time: [i64; 4], offset: i64) -> Option<i64> {
-    let [year, month, day] = date;
-    let [hour, minute, second, fraction] = time;
-    let is_midnight = hour == 24 && minute == 0 && second == 0 && fraction == 0;
-    let is_valid = year.abs() < 400_000
-        && (1..=12).contains(&month)
-        && (1..=31).contains(&day)
-        && (hour < 24 || is_midnight)
-        && minute < 60
-        && second < 60;
-    is_valid.then(|| {
-        days(year, month, day) * DAY
-            + ((hour * 60 + minute - offset) * 60 + second) * 1000
-            + fraction
-    })
-}
-
-fn digits(text: &mut &str, count: usize) -> Option<i64> {
-    let (number, rest) = text.split_at_checked(count)?;
-    let number = number
-        .bytes()
-        .all(|byte| byte.is_ascii_digit())
-        .then(|| number.parse().ok())??;
-    *text = rest;
-    Some(number)
-}
-
-fn short_number(digits: &str) -> Option<i64> {
-    let digits = digits.trim_start_matches('0');
-    match digits.len() {
-        0 => Some(0),
-        1..=9 => digits.parse().ok(),
-        _ => None,
-    }
-}
-
-fn skip(text: &mut &str, symbol: char) -> bool {
-    match text.strip_prefix(symbol) {
-        Some(rest) => {
-            *text = rest;
-            true
-        }
-        None => false,
-    }
-}
-
-fn fraction(digits: &str) -> i64 {
-    digits
-        .bytes()
-        .chain(*b"00")
-        .take(3)
-        .fold(0, |sum, digit| sum * 10 + i64::from(digit - b'0'))
-}
-
-fn parse_iso(text: &str) -> Option<i64> {
-    let mut text = text.trim();
-    let year = if skip(&mut text, '-') {
-        -digits(&mut text, 6)?
-    } else if skip(&mut text, '+') {
-        digits(&mut text, 6)?
-    } else {
-        digits(&mut text, 4)?
-    };
-    let mut date = [year, 1, 1];
-    for part in &mut date[1..] {
-        if !skip(&mut text, '-') {
-            break;
-        }
-        *part = digits(&mut text, 2)?;
-    }
-    let mut time = [0; 4];
-    let mut offset = 0;
-    if skip(&mut text, 'T') || skip(&mut text, 't') {
-        time[0] = digits(&mut text, 2)?;
-        if !skip(&mut text, ':') {
-            return None;
-        }
-        time[1] = digits(&mut text, 2)?;
-        if skip(&mut text, ':') {
-            time[2] = digits(&mut text, 2)?;
-            if skip(&mut text, '.') {
-                let rest = text.trim_start_matches(|symbol: char| symbol.is_ascii_digit());
-                let number = &text[..text.len() - rest.len()];
-                if number.is_empty() {
-                    return None;
-                }
-                time[3] = fraction(number);
-                text = rest;
-            }
-        }
-        if !(skip(&mut text, 'Z') || skip(&mut text, 'z')) {
-            let sign = match text.chars().next() {
-                Some('+') => 1,
-                Some('-') => -1,
-                _ => 0,
-            };
-            if sign != 0 {
-                text = &text[1..];
-                let hours = digits(&mut text, 2)?;
-                skip(&mut text, ':');
-                offset = sign * (hours * 60 + digits(&mut text, 2)?);
-            }
-        }
-    }
-    if text.is_empty() {
-        milliseconds(date, time, offset)
-    } else {
-        None
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Token<'a> {
-    Number(&'a str),
-    Word(&'a str),
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Token {
+    Number {
+        value: i64,
+        length: usize,
+    },
     Symbol(char),
+    Month(i64),
+    HalfOfDay(i64),
+    Zone {
+        hours: i64,
+        length: usize,
+    },
+    T,
+    Word,
     Space,
+    Other,
+    #[default]
+    End,
 }
 
-fn tokens(text: &str) -> Vec<Token<'_>> {
-    let mut tokens = Vec::new();
-    let mut rest = text;
+impl Token {
+    fn number(self, digits: usize) -> Option<i64> {
+        match self {
+            Self::Number { value, length } if length == digits => Some(value),
+            _ => None,
+        }
+    }
+
+    fn sign(self) -> Option<i64> {
+        match self {
+            Self::Symbol('+') => Some(1),
+            Self::Symbol('-') => Some(-1),
+            _ => None,
+        }
+    }
+
+    fn fraction(self) -> Option<i64> {
+        let Self::Number { value, length } = self else {
+            return None;
+        };
+        Some(match length {
+            1 => value * 100,
+            2 => value * 10,
+            _ => value / 10_i64.pow(length.min(9) as u32 - 3),
+        })
+    }
+}
+
+fn is_space(letter: char) -> bool {
+    let is_other = matches!(letter, '\u{85}' | '\u{2028}' | '\u{2029}');
+    letter.is_whitespace() && !is_other || letter == '\u{feff}'
+}
+
+fn is_letter(letter: char) -> bool {
+    letter >= 'A' && !is_space(letter)
+}
+
+fn number(digits: &str) -> Token {
+    let significant = digits.trim_start_matches('0');
+    let significant = &significant[..significant.len().min(9)];
+    Token::Number {
+        value: significant.parse().unwrap_or(0),
+        length: digits.len(),
+    }
+}
+
+fn word(word: &str) -> Token {
+    let word = word.to_ascii_lowercase();
+    if let Some(index) = MONTHS.iter().position(|month| word.starts_with(month)) {
+        return Token::Month(index as i64 + 1);
+    }
+    if let Some((name, hours)) = ZONES.iter().find(|(name, _)| *name == word) {
+        return Token::Zone {
+            hours: *hours,
+            length: name.len(),
+        };
+    }
+    match word.as_str() {
+        "am" => Token::HalfOfDay(0),
+        "pm" => Token::HalfOfDay(12),
+        "t" => Token::T,
+        _ => Token::Word,
+    }
+}
+
+fn in_parentheses(text: &str) -> usize {
     let mut depth = 0;
+    let end = text.find(|letter| {
+        depth += match letter {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        depth == 0
+    });
+    end.map_or(text.len(), |end| end + 1)
+}
+
+fn tokens(text: &str) -> Vec<Token> {
+    let mut rest = text.split('\0').next().unwrap_or_default();
+    let mut tokens = Vec::new();
     while let Some(first) = rest.chars().next() {
         let length = |is_part: fn(char) -> bool| {
-            rest.find(|symbol: char| !is_part(symbol))
+            rest.find(|letter: char| !is_part(letter))
                 .unwrap_or(rest.len())
         };
-        let (token, length) = if first.is_ascii_digit() {
-            let length = length(|symbol| symbol.is_ascii_digit());
-            (Token::Number(&rest[..length]), length)
-        } else if first.is_ascii_alphabetic() {
-            let length = length(|symbol| symbol.is_ascii_alphabetic());
-            (Token::Word(&rest[..length]), length)
-        } else if first.is_whitespace() {
-            (Token::Space, length(char::is_whitespace))
-        } else {
-            (Token::Symbol(first), first.len_utf8())
+        let (token, length) = match first {
+            '0'..='9' => {
+                let length = length(|letter| letter.is_ascii_digit());
+                (number(&rest[..length]), length)
+            }
+            ':' | '-' | '+' | '.' | ')' => (Token::Symbol(first), 1),
+            '(' => (Token::Other, in_parentheses(rest)),
+            _ if is_letter(first) => {
+                let length = length(is_letter);
+                (word(&rest[..length]), length)
+            }
+            _ if is_space(first) => (Token::Space, first.len_utf8()),
+            _ => (Token::Other, first.len_utf8()),
         };
+        tokens.push(token);
         rest = &rest[length..];
-        match token {
-            Token::Symbol('(') => depth += 1,
-            Token::Symbol(')') if depth > 0 => depth -= 1,
-            token if depth == 0 => tokens.push(token),
-            _ => {}
-        }
     }
     tokens
 }
 
-fn parse_loose(text: &str) -> Option<i64> {
-    let tokens = tokens(text);
-    let mut position = 0;
-    let mut date = Vec::new();
-    let mut month = None;
-    let mut time = Vec::new();
-    let mut is_time_done = false;
-    let mut afternoon = None;
-    let mut zone: Option<i64> = None;
-    let mut has_number = false;
+#[derive(Default)]
+struct Reader {
+    tokens: Vec<Token>,
+    position: usize,
+    is_iso: bool,
+    date: Vec<i64>,
+    month: Option<i64>,
+    time: Vec<i64>,
+    half_of_day: Option<i64>,
+    sign: Option<i64>,
+    zone_hour: Option<i64>,
+    zone_minute: Option<i64>,
+}
 
-    while let Some(token) = tokens.get(position).copied() {
-        position += 1;
-        let next = tokens.get(position).copied();
-        match token {
-            Token::Number(digits) => {
-                has_number = true;
-                let number = short_number(digits)?;
-                if next == Some(Token::Symbol(':')) && !is_time_done && time.len() < 2 {
-                    position += 1;
-                    time.push(number);
-                } else if !time.is_empty() && !is_time_done {
-                    time.push(number);
-                    is_time_done = true;
-                    if next == Some(Token::Symbol('.')) {
-                        let Some(Token::Number(digits)) = tokens.get(position + 1) else {
-                            return None;
-                        };
-                        position += 2;
-                        time.resize(3, 0);
-                        time.push(fraction(digits));
-                    }
-                } else {
-                    date.push(number);
-                    if next == Some(Token::Symbol('-')) {
-                        position += 1;
-                    }
-                }
-            }
-            Token::Word(word) => {
-                let word = word.to_ascii_lowercase();
-                let named = |name: &&str| word.starts_with(*name);
-                if let Some(index) = MONTHS.iter().position(named) {
-                    month = Some(index as i64 + 1);
-                    if next == Some(Token::Symbol('-')) {
-                        position += 1;
-                    }
-                } else if (word == "am" || word == "pm") && !time.is_empty() {
-                    afternoon = Some(word == "pm");
-                } else if let Some((_, hours)) = ZONES.iter().find(|(name, _)| *name == word)
-                    && has_number
-                {
-                    zone = Some(hours * 60);
-                } else if has_number || matches!(next, Some(Token::Number(_))) {
-                    return None;
-                }
-            }
-            Token::Symbol(sign @ ('+' | '-')) if zone == Some(0) || !time.is_empty() => {
-                let Some(Token::Number(digits)) = next else {
-                    return None;
-                };
-                position += 1;
-                let number = short_number(digits)?;
-                let minutes = match (digits.len(), tokens.get(position), tokens.get(position + 1)) {
-                    (1 | 2, Some(Token::Symbol(':')), Some(Token::Number(minutes))) => {
-                        position += 2;
-                        number * 60 + short_number(minutes)?
-                    }
-                    (1 | 2, _, _) => number * 60,
-                    (3 | 4, _, _) => number / 100 * 60 + number % 100,
-                    _ => return None,
-                };
-                zone = Some(if sign == '-' { -minutes } else { minutes });
-            }
-            Token::Symbol('+' | '-' | ')') if has_number => return None,
-            Token::Symbol(_) | Token::Space => {}
+impl Reader {
+    fn peek(&self) -> Token {
+        self.tokens.get(self.position).copied().unwrap_or_default()
+    }
+
+    fn next(&mut self) -> Token {
+        let token = self.peek();
+        self.position += 1;
+        token
+    }
+
+    fn skip(&mut self, symbol: char) -> bool {
+        let is_next = self.peek() == Token::Symbol(symbol);
+        self.position += usize::from(is_next);
+        is_next
+    }
+
+    fn take(&mut self, digits: usize, range: RangeInclusive<i64>) -> Option<i64> {
+        let number = self.peek().number(digits);
+        let number = number.filter(|number| range.contains(number))?;
+        self.position += 1;
+        Some(number)
+    }
+
+    fn read_iso(&mut self) -> Option<bool> {
+        let sign = self.peek().sign();
+        self.position += usize::from(sign.is_some());
+        let digits = if sign.is_some() { 6 } else { 4 };
+        match self.take(digits, 0..=i64::MAX) {
+            Some(0) if sign == Some(-1) => return Some(false),
+            Some(year) => self.date.push(sign.unwrap_or(1) * year),
+            None => return Some(false),
         }
+        for most in [12, 31] {
+            if !self.skip('-') {
+                break;
+            }
+            match self.take(2, 1..=most) {
+                Some(part) => self.date.push(part),
+                None => return Some(false),
+            }
+        }
+        match self.peek() {
+            Token::T => {
+                self.position += 1;
+                self.read_iso_time()?;
+            }
+            Token::End => self.set_zone(0),
+            _ => return Some(false),
+        }
+        self.is_iso = true;
+        Some(true)
     }
 
-    if date.is_empty() || date.len() > 3 {
-        return None;
-    }
-    let is_day = |number: i64| (1..=31).contains(&number);
-    let count = date.len();
-    date.resize(3, 1);
-    let (year, month, day) = match month {
-        None if !is_day(date[0]) => (date[0], date[1], date[2]),
-        None => (date[2], date[0], date[1]),
-        Some(month) if count == 1 => (1, month, date[0]),
-        Some(month) if !is_day(date[0]) => (date[0], month, date[1]),
-        Some(month) => (date[1], month, date[0]),
-    };
-    let year = match year {
-        0..=49 => year + 2000,
-        50..=99 => year + 1900,
-        _ => year,
-    };
-    time.resize(4, 0);
-    if let Some(is_afternoon) = afternoon {
-        if !(1..=12).contains(&time[0]) {
+    fn read_iso_time(&mut self) -> Option<()> {
+        let hour = self.take(2, 0..=24)?;
+        let most = if hour == 24 { 0 } else { 59 };
+        self.time.push(hour);
+        if !self.skip(':') {
             return None;
         }
-        time[0] = time[0] % 12 + if is_afternoon { 12 } else { 0 };
+        let minute = self.take(2, 0..=most)?;
+        self.time.push(minute);
+        if self.skip(':') {
+            let second = self.take(2, 0..=most)?;
+            self.time.push(second);
+            if self.skip('.') {
+                let fraction = self.next();
+                if hour == 24 && !matches!(fraction, Token::Number { value: 0, .. }) {
+                    return None;
+                }
+                self.time.push(fraction.fraction()?);
+            }
+        }
+        if let Token::Zone { length: 1, .. } = self.peek() {
+            self.position += 1;
+            self.set_zone(0);
+        } else if let Some(sign) = self.peek().sign() {
+            self.position += 1;
+            self.sign = Some(sign);
+            let (hour, minute) = match self.take(4, 0..=2359) {
+                Some(both) => (both / 100, both % 100),
+                None => {
+                    let hour = self.take(2, 0..=23)?;
+                    (hour, self.skip(':').then(|| self.take(2, 0..=59))??)
+                }
+            };
+            self.zone_hour = Some(hour);
+            self.zone_minute = Some(minute).filter(|minute| *minute < 60);
+            self.zone_minute?;
+        }
+        (self.peek() == Token::End).then_some(())
     }
-    let time = [time[0], time[1], time[2], time[3]];
-    milliseconds([year, month, day], time, zone.unwrap_or(0))
+
+    fn read_loose(&mut self) -> Option<()> {
+        let mut has_number = !self.date.is_empty();
+        loop {
+            match self.next() {
+                Token::End => return Some(()),
+                Token::Number { value, .. } => {
+                    has_number = true;
+                    self.read_number(value)?;
+                }
+                Token::HalfOfDay(hours) if !self.time.is_empty() => self.half_of_day = Some(hours),
+                Token::Month(month) => {
+                    self.month = Some(month);
+                    self.skip('-');
+                }
+                Token::Zone { hours, .. } if has_number => self.set_zone(hours),
+                Token::HalfOfDay(_) | Token::Zone { .. } | Token::T | Token::Word => {
+                    if has_number || matches!(self.peek(), Token::Number { .. }) {
+                        return None;
+                    }
+                }
+                Token::Symbol(symbol @ ('+' | '-')) if self.expects_offset() => {
+                    self.sign = Token::Symbol(symbol).sign();
+                    has_number = true;
+                    self.read_offset()?;
+                }
+                Token::Symbol('+' | '-' | ')') if has_number => return None,
+                Token::Symbol(_) | Token::Space | Token::Other => {}
+            }
+        }
+    }
+
+    fn read_number(&mut self, number: i64) -> Option<()> {
+        if self.skip(':') {
+            if self.skip(':') {
+                if !self.time.is_empty() {
+                    return None;
+                }
+                self.time.extend([number, 0]);
+            } else {
+                self.add_time(number)?;
+                self.skip('.');
+            }
+        } else if self.skip('.') && self.expects_time(number) {
+            self.add_time(number)?;
+            let fraction = self.next().fraction()?;
+            self.finish_time(fraction);
+        } else if self.zone_hour.is_some() && self.zone_minute.is_none() && number < 60 {
+            self.zone_minute = Some(number);
+        } else if self.expects_time(number) {
+            self.finish_time(number);
+            let is_separated = self.peek().sign().is_some()
+                || matches!(
+                    self.peek(),
+                    Token::End | Token::Space | Token::Zone { length: 1, .. }
+                );
+            return is_separated.then_some(());
+        } else {
+            if self.date.len() == 3 {
+                return None;
+            }
+            self.date.push(number);
+            self.skip('-');
+        }
+        Some(())
+    }
+
+    fn read_offset(&mut self) -> Option<()> {
+        let (number, length) = match self.peek() {
+            Token::Number { value, length } => {
+                self.position += 1;
+                (value, length)
+            }
+            _ => (0, 0),
+        };
+        (self.zone_hour, self.zone_minute) = match length {
+            _ if self.peek() == Token::Symbol(':') => (Some(number), None),
+            1 | 2 => (Some(number), Some(0)),
+            3 | 4 => (Some(number / 100), Some(number % 100)),
+            _ => return None,
+        };
+        Some(())
+    }
+
+    fn set_zone(&mut self, hours: i64) {
+        self.sign = Some(if hours < 0 { -1 } else { 1 });
+        self.zone_hour = Some(hours.abs());
+        self.zone_minute = Some(0);
+    }
+
+    fn expects_offset(&self) -> bool {
+        let is_utc = self.zone_hour == Some(0) && self.zone_minute == Some(0);
+        is_utc || !self.time.is_empty()
+    }
+
+    fn expects_time(&self, number: i64) -> bool {
+        match self.time.len() {
+            1 | 2 => number < 60,
+            3 => number < 1000,
+            _ => false,
+        }
+    }
+
+    fn add_time(&mut self, number: i64) -> Option<()> {
+        (self.time.len() < 4).then(|| self.time.push(number))
+    }
+
+    fn finish_time(&mut self, number: i64) {
+        self.time.push(number);
+        self.time.resize(4, 0);
+    }
+
+    fn day(&self) -> Option<i64> {
+        let is_day = |number: i64| (1..=31).contains(&number);
+        let mut date = self.date.clone();
+        let count = date.len();
+        if count == 0 {
+            return None;
+        }
+        date.resize(3, 1);
+        let (year, month, day) = match self.month {
+            Some(month) if is_day(date[0]) => (date[1], month, date[0]),
+            Some(month) => (date[0], month, date[1]),
+            None if self.is_iso || !is_day(date[0]) => (date[0], date[1], date[2]),
+            None => (date[2], date[0], date[1]),
+        };
+        let year = match year {
+            0..=49 if !self.is_iso => year + 2000,
+            50..=99 if !self.is_iso => year + 1900,
+            _ => year,
+        };
+        let is_valid = year.abs() < 400_000 && (1..=12).contains(&month) && is_day(day);
+        is_valid.then(|| days(year, month, day))
+    }
+
+    fn milliseconds(&self) -> Option<i64> {
+        let mut time = self.time.clone();
+        time.resize(4, 0);
+        if let Some(hours) = self.half_of_day {
+            if time[0] > 12 {
+                return None;
+            }
+            time[0] = time[0] % 12 + hours;
+        }
+        let is_midnight = time == [24, 0, 0, 0];
+        let is_time = time[0] < 24 && time[1] < 60 && time[2] < 60 && time[3] < 1000;
+        if !is_time && !is_midnight {
+            return None;
+        }
+        let zone = self.zone_hour.unwrap_or(0) * 3600 + self.zone_minute.unwrap_or(0) * 60;
+        let zone = i64::from(i32::try_from(zone as u32).ok()?) * self.sign.unwrap_or(0);
+        let seconds = (time[0] * 60 + time[1]) * 60 + time[2] - zone;
+        Some(self.day()? * DAY + seconds * 1000 + time[3])
+    }
 }
 
 #[cfg(test)]
@@ -299,6 +440,12 @@ mod tests {
     fn dates_are_read_like_javascript() {
         for (text, expected) in [
             ("2024", "2024-01-01T00:00:00.000Z"),
+            ("2024-02-29\0T10:20", "2024-02-29T00:00:00.000Z"),
+            ("1.-5", "2001-01-05T00:00:00.000Z"),
+            ("2024-00:20:30", "2024-01-01T00:20:30.000Z"),
+            ("2024 10::20", "2024-01-01T10:00:20.000Z"),
+            ("Aug 99", "1999-08-01T00:00:00.000Z"),
+            ("_ 2024", "2024-01-01T00:00:00.000Z"),
             ("2024-02", "2024-02-01T00:00:00.000Z"),
             ("2024-02-29", "2024-02-29T00:00:00.000Z"),
             ("2023-02-31", "2023-03-03T00:00:00.000Z"),
@@ -350,6 +497,12 @@ mod tests {
             "13/1/2020",
             "1700000000000",
             "2024-02-29 later",
+            "2024-00",
+            "2024é",
+            "é2024",
+            " 2024-02-29T10:20",
+            "2024 10:20:30x",
+            "\u{0}2024",
             "[object Object]",
         ] {
             assert_eq!(parse_date(text), None, "{text}");
