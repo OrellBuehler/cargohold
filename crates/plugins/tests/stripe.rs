@@ -1,3 +1,5 @@
+mod common;
+
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
@@ -13,54 +15,12 @@ use cargohold::{
     },
     start, text,
 };
+use common::Fake;
 use http::{Request, StatusCode};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpListener,
-};
 
 const ALL: usize = usize::MAX;
 
 type Requests = Arc<Mutex<Vec<String>>>;
-
-struct Fake {
-    requests: Requests,
-    url: String,
-}
-
-impl Fake {
-    async fn start(answer: impl Fn(&str) -> Value + Send + 'static) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        let requests = Requests::default();
-        let own = requests.clone();
-        tokio::spawn(async move {
-            loop {
-                let (mut stream, _) = listener.accept().await.unwrap();
-                let mut request = vec![0; 8192];
-                let length = stream.read(&mut request).await.unwrap();
-                let request = String::from_utf8_lossy(&request[..length]).into_owned();
-                let (head, body) = request.split_once("\r\n\r\n").unwrap();
-                assert!(head.contains("authorization: Bearer sk_test_1"));
-                assert!(head.contains("stripe-version: 2022-08-01"));
-                let line = str::replace(head.lines().next().unwrap(), " HTTP/1.1", "");
-                let line = format!("{line} {body}").trim().to_owned();
-                let answer = answer(&line).to_string();
-                own.lock().unwrap().push(line);
-                let head = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
-                    answer.len()
-                );
-                stream.write_all((head + &answer).as_bytes()).await.unwrap();
-            }
-        });
-        Self { requests, url }
-    }
-
-    fn requests(&self) -> Vec<String> {
-        std::mem::take(&mut self.requests.lock().unwrap())
-    }
-}
 
 async fn cms(options: StripeOptions) -> Cms {
     let users = Collection::new("users").auth(true);
@@ -112,7 +72,7 @@ async fn post(cms: &Cms, path: &str, headers: &[(&str, &str)], body: &str) -> (S
 #[test]
 fn documents_are_kept_the_same_in_stripe() {
     run(async {
-        let fake = Fake::start(|request| match request {
+        let fake = Fake::start(&["2022-08-01"], |request| match request {
             "POST /v1/products name=Broken" => json!({
                 "error": { "type": "invalid_request_error", "message": "No such thing" },
             }),
@@ -163,7 +123,7 @@ fn only_admins_reach_the_listed_methods() {
     run(async {
         let list = json!({ "data": [], "object": "list" });
         let own = list.clone();
-        let fake = Fake::start(move |_| own.clone()).await;
+        let fake = Fake::start(&["2022-08-01"], move |_| own.clone()).await;
         let cms = cms(options(&fake)).await;
         let mut tokens = Vec::new();
         for slug in ["users", "customers"] {
@@ -225,7 +185,7 @@ async fn wait_for(cms: &Cms, slug: &str, is_ready: impl Fn(&[Document]) -> bool)
 #[test]
 fn events_from_stripe_change_the_documents() {
     run(async {
-        let fake = Fake::start(|_| json!({ "id": "price_1" })).await;
+        let fake = Fake::start(&["2022-08-01"], |_| json!({ "id": "price_1" })).await;
         let seen = Requests::default();
         let own = seen.clone();
         let handler = move |args: StripeWebhookArgs| {
