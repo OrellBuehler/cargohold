@@ -545,6 +545,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Database => self.database(scope, item, parent, path, out),
             Kind::Email => self.email(scope, item, parent, path, out),
             Kind::CloudCollections => self.cloud_collections(scope, item, path, out),
+            Kind::Jsx => match self.graph.item(item) {
+                Item::Node(_, Node { site: None, .. }) => set("code_converter()".into()),
+                _ => self.leave(scope, parent, path, prop.key, "needs to be written by hand"),
+            },
             Kind::KeyValue => self.key_value(scope, item, parent, path, out),
             Kind::Storage => self.storage(scope, item, parent, path, out),
             Kind::SmtpLogin => self.smtp_login(scope, item, path, out),
@@ -1483,6 +1487,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             | Kind::Group(_)
             | Kind::Plugin
             | Kind::SaveToJwt
+            | Kind::Jsx
             | Kind::Skip
             | Kind::Storage
             | Kind::Virtual => true,

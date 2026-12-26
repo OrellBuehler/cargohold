@@ -92,6 +92,7 @@ pub enum Kind {
     Int,
     Json,
     JsonSchema,
+    Jsx,
     KeyValue,
     Label,
     Labels,
@@ -897,6 +898,7 @@ static BLOCK: &[Prop] = &[
     prop("imageAltText", "image_alt_text", Text),
     prop("imageURL", "image_url", Text),
     prop("interfaceName", "interface_name", Text),
+    prop("jsx", "jsx", Kind::Jsx),
     prop("labels", "labels", Labels),
 ];
 
@@ -2044,6 +2046,8 @@ pub fn lexical_feature(key: &str) -> Option<&'static Shape> {
 }
 
 pub fn is_richtext(name: &str) -> bool {
-    matches!(name, "lexical" | "lexical_admin")
-        || FEATURES.iter().any(|(_, shape)| shape.name == name)
+    matches!(
+        name,
+        "code_converter" | "html_field" | "lexical" | "lexical_admin"
+    ) || FEATURES.iter().any(|(_, shape)| shape.name == name)
 }

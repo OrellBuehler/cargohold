@@ -1940,14 +1940,14 @@
     "lexical_custom_cell": "07b3a787"
   },
   "lexical/collections/lexical_fully_featured.rs": {
-    "code_block": "ce990a22",
+    "code_block": "50641242",
     "inline_block_with_relationship": "4ac6c448",
     "inline_block_with_select": "f54da155",
     "json_block": "192131d8",
     "lexical_fully_featured": "d0c9b764",
     "my_block": "a47a58d7",
     "my_inline_block": "17c86773",
-    "payload_code": "fee32d31",
+    "payload_code": "a26eaa76",
     "return_null_items_for_block_state_regression": "3dc6ea0f"
   },
   "lexical/collections/lexical_heading_feature.rs": {
@@ -2028,9 +2028,7 @@
     "upload_and_rich_text_block": "852c082d"
   },
   "lexical/collections/rich_text/mod.rs": {
-    "lexical_custom_fields_html_after_read": "removed",
-    "lexical_custom_fields_html_before_change": "removed",
-    "rich_text_fields": "4ea78865",
+    "rich_text_fields": "2dfe714c",
     "rich_text_fields_fields": "8d185f59",
     "text_block": "9a743007"
   },
@@ -3134,7 +3132,7 @@
   },
   "storage_azure/mod.rs": {},
   "storage_azure/public_access_config.rs": {
-    "config": "ca081a64",
+    "config": "b3b45d91",
     "private_media": "4d7d5db3",
     "public_media": "14ed0124"
   },
@@ -3181,7 +3179,7 @@
     "videos_small_segments": "8dfee49d"
   },
   "storage_gcs/upload_sessions/config.rs": {
-    "config": "a47451de"
+    "config": "ce2c81f7"
   },
   "storage_gcs/upload_sessions/mod.rs": {},
   "storage_r2/collections/media.rs": {
@@ -3649,7 +3647,7 @@
     "blocks_fields": "aeb4c5a4",
     "callout": "9d9f4066",
     "checkbox_fields": "92af9016",
-    "code_block": "307b5342",
+    "code_block": "50641242",
     "code_fields": "e286912e",
     "collapsible_fields": "178dba20",
     "collections": "c7374eff",

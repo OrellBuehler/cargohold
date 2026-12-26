@@ -27,7 +27,7 @@ Nothing.
 | `@payloadcms/email-nodemailer` | done, the config uses `cargohold::smtp_email` | `src/payload.config.ts` |
 | `@payloadcms/email-resend` | done, the config uses `cargohold::resend_email` | `src/payload.config.ts` |
 | `@payloadcms/kv-redis` | done, the config uses `cargohold::redis_kv` | `src/payload.config.ts` |
-| `@payloadcms/storage-s3` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `@payloadcms/storage-s3` | done, the config uses `cargohold::storage` | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 

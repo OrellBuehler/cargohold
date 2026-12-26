@@ -255,7 +255,9 @@ editor: lexicalEditor({
 }))
 ```
 
-Features that the app made with `createServerFeature` have to be written by hand, the report names them.
+`lexicalHTMLField({ htmlFieldName: 'html', lexicalFieldName: 'content' })` becomes `html_field("html", "content")`, and `CodeBlock()` becomes a block with `code_converter()`.
+
+Features that the app made with `createServerFeature`, its own `converters` and the `jsx` of its blocks have to be written by hand, the report names them.
 
 ## Images and uploads
 

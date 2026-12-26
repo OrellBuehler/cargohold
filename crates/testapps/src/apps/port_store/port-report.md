@@ -7,8 +7,8 @@ Written by `cargohold-port`, do not edit.
 | Apps | 1 |
 | Collections | 8 |
 | Globals | 0 |
-| Blocks | 0 |
-| Fields | 33 |
+| Blocks | 1 |
+| Fields | 37 |
 | Endpoints | 3 |
 | Functions | 26 of 26 |
 | Others that are written by hand | 0 |
@@ -23,9 +23,9 @@ Nothing.
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
-| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/payload.config.ts` |
-| `@payloadcms/storage-azure` | use Cargohold's own adapter | `src/payload.config.ts` |
-| `@payloadcms/storage-gcs` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/collections/index.ts`, `src/payload.config.ts` |
+| `@payloadcms/storage-azure` | done, the config uses `cargohold::storage` | `src/payload.config.ts` |
+| `@payloadcms/storage-gcs` | done, the config uses `cargohold::storage` | `src/payload.config.ts` |
 
 ## Types for the website
 

@@ -566,11 +566,28 @@ impl<'e> Emitter<'e, '_> {
         let Resolved::Package(package, name) = self.project.resolve(file, symbol) else {
             return None;
         };
+        let options = call.args.first();
+        let get = |key: &str| options.and_then(|options| self.graph.get(options, key));
+        if package == "@payloadcms/richtext-lexical" && name == "lexicalHTMLField" {
+            let (field, rich_text) = (get("htmlFieldName"), get("lexicalFieldName"));
+            let mut code = format!(
+                "html_field({}, {})",
+                quote(field?.as_str()?),
+                quote(rich_text?.as_str()?)
+            );
+            for (key, setter) in [("hidden", "hidden"), ("storeInDB", "store_in_db")] {
+                if let Some(Value::Bool(value)) = get(key) {
+                    code.push_str(&format!("\n.{setter}({value})"));
+                }
+            }
+            if get("converters").is_some_and(|own| !own.is_null()) {
+                self.leave(scope, options?, "converters", "converters", BY_HAND);
+            }
+            return Some(code);
+        }
         if !package.starts_with("@payloadcms/plugin-seo") {
             return None;
         }
-        let options = call.args.first();
-        let get = |key: &str| options.and_then(|options| self.graph.get(options, key));
         let has_function = get("hasGenerateFn") == Some(&Value::Bool(true));
         let mut code = match name.as_str() {
             "MetaDescriptionField" => format!("meta_description_field({has_function})"),

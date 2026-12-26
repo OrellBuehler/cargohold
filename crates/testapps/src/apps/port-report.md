@@ -10,8 +10,8 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 402 |
 | Fields | 5627 |
 | Endpoints | 35 |
-| Functions | 1241 of 1492 |
-| Others that are written by hand | 230 |
+| Functions | 1241 of 1490 |
+| Others that are written by hand | 228 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1173 of 1327 |
 
 ## Left to do
@@ -19,13 +19,13 @@ Written by `cargohold-port`, do not edit.
 - 2 times: changes a field that Payload adds
 - 1 times: depends on environment variables and has the value from the port
 - 2 times: has an unknown form
-- 20 times: has no counterpart yet
+- 10 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
 - 46 times: is not ported
 - 3 times: is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
-- 26 times: needs to be written by hand
+- 34 times: needs to be written by hand
 - 10 times: was decided by an environment variable while porting
 
 ### access_control/collections/owned_documents
@@ -112,11 +112,6 @@ Written by `cargohold-port`, do not edit.
 
 - `ui_field: a function in data` is not ported, `lexical/collections/Array/index.ts:37`
 
-### lexical/collections/lexical_fully_featured
-
-- `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:75`
-- `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:76`
-
 ### lexical/collections/lexical_link_feature
 
 - `rich_text: editor.link.fields` changes a field that Payload adds, `lexical/collections/LexicalLinkFeature/index.ts:33`
@@ -129,6 +124,10 @@ Written by `cargohold-port`, do not edit.
 
 - `custom_frontend_views: editor.features` needs to be written by hand, `lexical/collections/LexicalViewsFrontend/index.ts:25`
 
+### lexical/collections/rich_text
+
+- `converters` needs to be written by hand, `lexical/collections/RichText/index.ts:75`
+
 ### lexical/config
 
 - `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
@@ -139,31 +138,31 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical_mdx/mdx/jsx_blocks/banner
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/banner.ts:10`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/banner.ts:10`
 
 ### lexical_mdx/mdx/jsx_blocks/code
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/code/code.ts:11`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/code/code.ts:11`
 
 ### lexical_mdx/mdx/jsx_blocks/inline_code
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/inlineCode.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/inlineCode.ts:5`
 
 ### lexical_mdx/mdx/jsx_blocks/package_install_options
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/packageInstallOptions.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/packageInstallOptions.ts:5`
 
 ### lexical_mdx/mdx/jsx_blocks/rest_examples
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/restExamples/index.ts:52`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/restExamples/index.ts:52`
 
 ### lexical_mdx/mdx/jsx_blocks/text_container
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainer.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/TextContainer.ts:5`
 
 ### lexical_mdx/mdx/jsx_blocks/text_container_no_trim
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
 
 ### payload_cloud/config
 
@@ -324,10 +323,6 @@ Written by `cargohold-port`, do not edit.
 - `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `uploads/config.ts:300`
 - `with_metadata` needs to be written by hand because it takes `WithMetadataArgs`, `uploads/config.ts:149`
 
-### v4/base_config
-
-- `jsx` has no counterpart yet, `v4/collections/RichText/index.ts:108`
-
 ### validate/collections
 
 - `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
@@ -363,11 +358,11 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/plugin-stripe` | use Cargohold's version of the plugin | `plugin-stripe/config.ts` |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
-| `@payloadcms/storage-azure` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
-| `@payloadcms/storage-gcs` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
-| `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
-| `@payloadcms/storage-s3` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
-| `@payloadcms/storage-vercel-blob` | use Cargohold's own adapter | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
+| `@payloadcms/storage-azure` | done, the config uses `cargohold::storage` | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
+| `@payloadcms/storage-gcs` | done, the config uses `cargohold::storage` | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
+| `@payloadcms/storage-r2` | done, the config uses `cargohold::storage` | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
+| `@payloadcms/storage-s3` | done, the config uses `cargohold::storage` | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
+| `@payloadcms/storage-vercel-blob` | done, the config uses `cargohold::storage` | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
 | `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |
