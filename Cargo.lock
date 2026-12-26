@@ -861,6 +861,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-auth",
  "cargohold-contracts",
+ "cargohold-db-mongodb",
  "cargohold-files",
  "cargohold-http",
  "cargohold-js",

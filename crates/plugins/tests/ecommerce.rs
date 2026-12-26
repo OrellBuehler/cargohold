@@ -1,12 +1,17 @@
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    env,
+    sync::{Arc, Mutex},
+};
 
 use cargohold::{
-    AccessArgs, Body, Cms, Collection, Config, Create, Document, Error, FieldAccessArgs, Find,
-    FindById, Id, LocalApi, Memory, Value, document, group, handle,
+    AccessArgs, Body, Cms, Collection, Config, Create, Db, Document, Error, FieldAccessArgs, Find,
+    FindById, Id, LocalApi, Memory, Value,
+    db::{DbContext, DropDatabase},
+    document, group, handle,
     js::{Js, Prop, hmac_sha256_hex, now_ms},
-    json, languages,
+    json, languages, mongodb,
     plugins::ecommerce::{
         ConfirmOrderArgs, Currencies, Currency, EcommerceAccess, EcommerceOptions,
         InitiatePaymentArgs, PaymentAdapter, ProductsOptions, StripeAdapterOptions,
@@ -51,7 +56,11 @@ fn options(method: PaymentAdapter) -> EcommerceOptions {
 }
 
 async fn cms(options: EcommerceOptions) -> Cms {
-    let config = Config::new("secret", Memory)
+    cms_with(Memory, options).await
+}
+
+async fn cms_with(db: impl Into<Db>, options: EcommerceOptions) -> Cms {
+    let config = Config::new("secret", db)
         .collection(Collection::new("users").auth(true))
         .plugin(ecommerce_plugin(options));
     start(config).await.unwrap()
@@ -153,9 +162,13 @@ struct Purchase {
 
 impl Purchase {
     async fn start() -> Self {
+        Self::start_with(Memory).await
+    }
+
+    async fn start_with(db: impl Into<Db>) -> Self {
         let intent = Shared::<Value>::default();
         let fake = stripe(&intent).await;
-        let cms = cms(options(stripe_adapter(adapter(&fake)))).await;
+        let cms = cms_with(db, options(stripe_adapter(adapter(&fake)))).await;
         let product = product(&cms, hat(10)).await;
         let (cart, secret) = guest_cart(&cms, &product, 2).await;
         let body = json!({ "cartID": cart, "customerEmail": EMAIL, "secret": secret });
@@ -198,42 +211,61 @@ impl Purchase {
     }
 }
 
+async fn settle(purchase: Purchase, is_at_once: bool) {
+    let mut first = tokio::spawn(purchase.confirm());
+    let answers = match is_at_once {
+        true => {
+            let second = purchase.confirm().await;
+            (first.await.unwrap(), second)
+        }
+        false => ((&mut first).await.unwrap(), purchase.confirm().await),
+    };
+    assert_eq!(answers.0.0, StatusCode::OK, "{answers:?}");
+    assert_eq!(answers.0, answers.1);
+
+    let cms = &purchase.cms;
+    let (orders, transactions) = (all(cms, "orders").await, all(cms, "transactions").await);
+    assert_eq!((orders.len(), transactions.len()), (1, 1));
+    let (order, transaction) = (&orders[0], &transactions[0]);
+    let body = &answers.0.1;
+    assert_eq!(body["orderID"], order["id"]);
+    assert_eq!(body["transactionID"], transaction["id"]);
+    assert!(order.prop("amount").is(3000));
+    assert_eq!(order["currency"], "USD");
+    assert_eq!(order["customerEmail"], EMAIL);
+    assert_eq!(order["shippingAddress"]["city"], "Bern");
+    assert_eq!(order["status"], "processing");
+    assert_eq!(order["transactions"], json!([transaction["id"]]));
+    assert_eq!(transaction["cart"], purchase.body["cartID"]);
+    assert_eq!(transaction["order"], order["id"]);
+    assert_eq!(transaction["status"], "succeeded");
+    let cart = &all(cms, "carts").await[0];
+    assert!(cart["purchasedAt"].is_string());
+    assert_eq!(cart["status"], "purchased");
+    assert_eq!(purchase.inventory().await, 8);
+}
+
 #[test]
 fn a_payment_is_settled_once() {
     run(async {
-        for is_at_once in [true, false] {
-            let purchase = Purchase::start().await;
-            let mut first = tokio::spawn(purchase.confirm());
-            let answers = match is_at_once {
-                true => {
-                    let second = purchase.confirm().await;
-                    (first.await.unwrap(), second)
-                }
-                false => ((&mut first).await.unwrap(), purchase.confirm().await),
-            };
-            assert_eq!(answers.0.0, StatusCode::OK, "{answers:?}");
-            assert_eq!(answers.0, answers.1);
+        settle(Purchase::start().await, true).await;
+        settle(Purchase::start().await, false).await;
+    });
+}
 
-            let cms = &purchase.cms;
-            let (orders, transactions) = (all(cms, "orders").await, all(cms, "transactions").await);
-            assert_eq!((orders.len(), transactions.len()), (1, 1));
-            let (order, transaction) = (&orders[0], &transactions[0]);
-            let body = &answers.0.1;
-            assert_eq!(body["orderID"], order["id"]);
-            assert_eq!(body["transactionID"], transaction["id"]);
-            assert!(order.prop("amount").is(3000));
-            assert_eq!(order["currency"], "USD");
-            assert_eq!(order["customerEmail"], EMAIL);
-            assert_eq!(order["shippingAddress"]["city"], "Bern");
-            assert_eq!(order["status"], "processing");
-            assert_eq!(order["transactions"], json!([transaction["id"]]));
-            assert_eq!(transaction["cart"], purchase.body["cartID"]);
-            assert_eq!(transaction["order"], order["id"]);
-            assert_eq!(transaction["status"], "succeeded");
-            let cart = &all(cms, "carts").await[0];
-            assert!(cart["purchasedAt"].is_string());
-            assert_eq!(cart["status"], "purchased");
-            assert_eq!(purchase.inventory().await, 8);
+#[test]
+fn a_payment_is_settled_once_in_mongodb() {
+    run(async {
+        let url = env::var("MONGODB_URL").expect("MONGODB_URL points to a MongoDB replica set");
+        let (server, options) = url.split_once("/?").unwrap();
+        for is_at_once in [true, false] {
+            let name = format!("cargohold_ecommerce_{}", now_ms());
+            let purchase =
+                Purchase::start_with(mongodb(format!("{server}/{name}?{options}"))).await;
+            let cms = purchase.cms.clone();
+            settle(purchase, is_at_once).await;
+            let context = DbContext::default();
+            cms.db.drop_database(&context, DropDatabase).await.unwrap();
         }
     });
 }

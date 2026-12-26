@@ -8,6 +8,7 @@ use cargohold_contracts::{
     db::{DbContext, UpdateOne},
     document, field, json, json_response,
 };
+use cargohold_db_mongodb::is_write_conflict;
 use cargohold_http::read_data;
 use cargohold_js::{
     Js, Prop, commit_transaction, init_transaction, iso_date, kill_transaction, now_ms, sleep,
@@ -331,11 +332,6 @@ impl Settlement {
 
 fn failed(message: &str) -> Error {
     Error::internal(message)
-}
-
-fn is_write_conflict(error: &Error) -> bool {
-    let is_named = |name| str::contains(&error.message, name);
-    is_named("WriteConflict") || is_named("TransientTransactionError")
 }
 
 fn is_id(id: &Value) -> bool {
