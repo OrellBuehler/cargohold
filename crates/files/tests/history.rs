@@ -867,6 +867,26 @@ async fn a_renamed_file_in_a_folder_keeps_its_old_address_in_the_history() {
 }
 
 #[tokio::test]
+async fn an_update_without_a_file_leaves_an_older_document_as_it_is() {
+    let site = Site::new("older").await;
+    let url = "/api/media/file/a.png";
+    let doc = document! {
+        "filename": "a.png", "filesize": 24, "mimeType": "image/png", "url": url,
+    };
+    let (db, ctx) = (&site.cms.db, DbContext::default());
+    let created = db.create(&ctx, db::Create::new("media", doc)).await;
+    let id = created.unwrap().id().unwrap();
+    let data = document! { "note": "new" };
+    site.update(&id, data, None).await.unwrap();
+    let stored = site.stored(&id).await.unwrap();
+    assert_eq!(
+        (&stored["note"], &stored["url"]),
+        (&"new".into(), &url.into())
+    );
+    assert!(is_empty(&stored, "original.filename"));
+}
+
+#[tokio::test]
 async fn a_rename_needs_update_access() {
     let site = Site::new("denied").await;
     let doc = site.create(Document::new(), png("a.png", 9)).await;

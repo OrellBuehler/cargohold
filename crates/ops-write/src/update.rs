@@ -7,7 +7,7 @@ use cargohold_contracts::{
 };
 use cargohold_files::{
     Downloads, FileOperation, Generate, Generated, change_files, generate, merge_stored_data,
-    replace_files, stored_doc, take_upload_data,
+    replace_files, stored_remote_doc, take_upload_data,
 };
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::{
@@ -152,7 +152,7 @@ pub(crate) async fn update_by_id(
     let Some(before) = latest_version(&req, &collection, &id, found).await? else {
         return Err(missing);
     };
-    let existing = stored_doc(&req, &collection, before.clone()).await?;
+    let existing = stored_remote_doc(&req, &collection, before.clone()).await?;
 
     if collection.upload.is_enabled() && !override_access {
         merge_stored_data(&req, &collection, &mut data, &existing);
@@ -311,7 +311,7 @@ async fn update_documents(req: Req, collection: Collection, mut args: Update) ->
         };
         let update = async |req: Req| {
             let before = existing;
-            let existing = stored_doc(&req, &collection, before.clone()).await?;
+            let existing = stored_remote_doc(&req, &collection, before.clone()).await?;
             let mut data = args.data.clone();
             if collection.upload.is_enabled() {
                 merge_stored_data(&req, &collection, &mut data, &existing);

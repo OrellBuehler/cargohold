@@ -140,6 +140,18 @@ pub async fn stored_doc(
     Ok(doc)
 }
 
+pub async fn stored_remote_doc(
+    req: &Req,
+    collection: &SanitizedCollection,
+    doc: Document,
+) -> Result<Document> {
+    let upload = collection.upload.get();
+    match upload.is_some_and(|upload| upload.file_store.is_some()) {
+        true => stored_doc(req, collection, doc).await,
+        false => Ok(doc),
+    }
+}
+
 pub fn before_read() -> Hook<ReadHookArgs> {
     Function::new(|args: ReadHookArgs| async move {
         stored_doc(&args.req, &args.collection, args.doc).await
