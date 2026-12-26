@@ -17,6 +17,13 @@ Stores documents in MongoDB in the same shape as Payload.
 3. Queries, joins and sorting as aggregations.
 4. Transactions on replica sets.
 
+## State
+
+- `vendor/mongodb` is the official driver 3.11.0 without C. HTTPS uses Graviola, encrypted fields are removed. `vendor/mongodb.patch` has every changed line, and CI compares the folder with the release plus that patch.
+- The upstream driver still needs AWS-LC or OpenSSL. The change has to be offered there before Cargohold can be published on crates.io, because a crate there cannot depend on a folder.
+- `cargo-deny` does not check a folder for known faults. Look at the [advisories of the driver](https://rustsec.org/packages/mongodb.html) before every release of Cargohold.
+- Without C there is no login with AWS, Kerberos or a client key that has a password, and no compression with snappy or zstd. Compression with zlib works.
+
 ## Done when
 
 - The `database` suite and the suites of the core stage pass on MongoDB.
@@ -25,10 +32,6 @@ Stores documents in MongoDB in the same shape as Payload.
 | Suite | Integration tests | Browser tests |
 | --- | ---: | ---: |
 | `mongodb-schema-build-cache` | 7 | 0 |
-
-## Watch out
-
-- The driver change can start at any time, because it depends on others.
 
 ## Read in Payload
 
