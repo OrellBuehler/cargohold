@@ -35,11 +35,12 @@ pub async fn run(
             version.map_or(Value::Null, Value::Object)
         }
         Operation::FindVersions => {
+            let (is_paginated, limit) = args.paging(&req);
             let mut find = FindGlobalVersions::new(slug)
                 .depth(0)
-                .pagination(args.is_paginated())
+                .pagination(is_paginated)
                 .filter(args.filter());
-            find.limit = args.number("limit");
+            find.limit = limit;
             find.page = args.number("page");
             find.select = select();
             find.sort = args.sort();
