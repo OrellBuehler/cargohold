@@ -587,8 +587,7 @@ impl<'b> Search<'b> {
             return Ok(None);
         };
         let Some(field) = target.field.as_deref() else {
-            let message = format!("The path \"{name}\" cannot be queried.");
-            return Err(Error::internal(message));
+            return Err(Error::query([target.path.clone()]));
         };
         if parents.is_empty() {
             return self.compare(field, &target.path).await;

@@ -430,6 +430,20 @@ async fn places_are_only_searched_in_points() {
 }
 
 #[tokio::test]
+async fn a_path_that_goes_on_behind_an_id_is_refused() {
+    with_database("behind", async |db, _| {
+        let posts = Collection::new("posts").field(relationship("next", "posts"));
+        let cms = start(Config::new("secret", db).collection(posts)).await;
+        for path in ["id.more", "next.id.more"] {
+            let find = Find::new("posts").filter(json!({ path: { "equals": 1 } }));
+            let error = cms.db.find(&DbContext::default(), find).await.unwrap_err();
+            assert!(error.is("QueryError"), "{path}: {error:?}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn text_from_a_query_string_is_converted() {
     with_database("converted", async |db, _| {
         let posts = Collection::new("posts")

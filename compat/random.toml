@@ -222,7 +222,6 @@ difference = ': Payload nothing, Cargohold '
 
 [[on_purpose]]
 area = "postgres"
-databases = ["postgres", "sqlite"]
 reason = "Text in a rich text field that is too large as a number stays text, Payload returns `null`"
 difference = ': Payload null, Cargohold "1e999"$'
 
@@ -404,8 +403,8 @@ difference = 'Cargohold (500|null$|\[.*"statusCode":500|"\d{4}-)'
 [[on_purpose]]
 area = "write-path"
 reason = "An `updatedAt` in an update is not used. Payload checks it in collections that share a list of fields with others"
-request = '^ *update( many)? [^\n]*updatedAt"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)|^versions: body\.(docs: Payload \d+ items, Cargohold \d+ items|totalDocs: Payload \d+, Cargohold \d+)$'
+request = '^ *update( many| global)? [^\n]*updatedAt"?: ?"(?!\d{4}-\d\d-\d\d)'
+difference = '^update( many| global)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)|^versions: body\.(docs: Payload \d+ items, Cargohold \d+ items|totalDocs: Payload \d+, Cargohold \d+)$'
 
 [[on_purpose]]
 area = "hooks-and-local-api"
@@ -448,8 +447,16 @@ difference = '(\.(?!id:)[a-z]{2}(-[A-Z]{2})?: Payload null, Cargohold nothing|: 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "A limit that is negative or no number gives all documents, as on the other databases"
-request = '[?&]limit(=(?!(\d+\.?\d*|\.\d+)(&|$))|&|\[|$)|\blimit: -\d'
+apps = ["localization"]
+reason = "A translated field two levels inside a translated tab is found, Payload looks for it in a wrong place"
+request = '\bt1(\.|__)t2(\.|__)text\b'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A limit that is negative, less than 1 or no number gives all documents, as on the other databases"
+request = '[?&]limit(=(?!\d+\.?\d*(&|$))|=0*\.\d|&|\[|$)|\blimit: -\d'
 difference = '^body\.|^status: Payload 200, Cargohold 400 .*restrictedField'
 
 [[on_purpose]]
@@ -469,8 +476,8 @@ difference = '^body\.(\w+\.)+\d+\.(\w+(\.\w+)*: Payload 0 items, Cargohold \d+ i
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "A path that ends with a dot is an error, as on the other databases"
-request = '\.\]\[\w+\]'
+reason = "A path that ends with a dot or goes on behind an ID is an error, as on the other databases"
+request = '\.\]\[\w+\]|(ID|\bid)\.nope\]|(ID|_id)__nope\b'
 difference = '^status: Payload 200, Cargohold 400 .*"path":"[^"]*"'
 
 [[on_purpose]]
@@ -585,7 +592,7 @@ difference = '\.(apiKeyLast4|requestMetadata): '
 area = "mongodb"
 databases = ["mongodb"]
 reason = "`exists` works on ids and through relationships"
-request = '\[(id|post(Category)?ID|\S*[vV]irtual\S*)\]\[exists\]|^\S+_(id|post(Category)?ID|\w*[vV]irtual\w*)_operator \w+ exists: '
+request = '\[(id|post(Category)?ID|category(SimpleText|Title)|\S*[vV]irtual\S*)\]\[exists\]|^/virtual-relations\b[^\n]*\]\[exists\]|^\S+_(id|post(Category)?ID|category(SimpleText|Title)|\w*[vV]irtual\w*)_operator \w+ exists: |^VirtualRelation_\w+ \w+ exists: '
 difference = '^body\.'
 
 [[on_purpose]]
@@ -642,7 +649,7 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "Join fields inside a group have their documents when `select` leaves out another field"
 request = '^select=(false)?$'
-difference = '^body\.(\w+(\.\w+)+: Payload nothing, Cargohold \{"docs":\[|limit: Payload \d+, Cargohold 0$)'
+difference = '^body\.(\w+(\.\w+)+: Payload nothing, Cargohold \{"docs":\[|limit: Payload \d+, Cargohold 0$|totalPages: Payload 1, Cargohold 0$)'
 
 [[on_purpose]]
 area = "mongodb"
@@ -711,8 +718,15 @@ difference = ': Payload nothing, Cargohold \{("\w+":(\[\]|\{\}),?)*\}$'
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "A translated field without a value stays without one when a version is restored, Payload stores it without languages"
-request = '^ *restore '
+reason = "A relationship in a rich text is checked on its own. When a query for one fails, Payload calls all that it checks after it in the transaction invalid"
+request = '"relationTo"'
+difference = '\berrors(\.0\.data\.errors: Payload \d+ items, Cargohold \d+ items$|\.0\.message: Payload "The following fields? |\.0\.data\.errors\.\d+\.message: Payload "This field has the following invalid selections)'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A translated field without a value stays without one when a version is restored or a mutation changes the document, Payload stores it without languages"
+request = '^ *restore |\bmutation \{'
 difference = '^[\w -]+: body\.\S+: Payload \{\}, Cargohold nothing$'
 
 [[on_purpose]]
