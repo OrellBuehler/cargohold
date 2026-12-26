@@ -19,7 +19,7 @@ cargohold-cloud-storage = { path = "crates/cloud-storage" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-mongodb = { path = "crates/db-mongodb" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
-cargohold-cli = { path = "crates/cli" }
+cargohold-cli = { path = "crates/cli", default-features = false }
 cargohold-db-sqlite = { path = "crates/db-sqlite" }
 cargohold-fields = { path = "crates/fields" }
 cargohold-files = { path = "crates/files" }
@@ -28,6 +28,7 @@ cargohold-hooks = { path = "crates/hooks" }
 cargohold-http = { path = "crates/http" }
 cargohold-images = { path = "crates/images" }
 cargohold-js = { path = "crates/js" }
+cargohold-port = { path = "crates/port" }
 cargohold-replay = { path = "crates/replay" }
 cargohold-local-api = { path = "crates/local-api" }
 cargohold-migrate = { path = "crates/migrate" }

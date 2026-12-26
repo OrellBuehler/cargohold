@@ -1,58 +1,58 @@
 {
-  "src/access/is_member.rs": {
+  "access/is_member.rs": {
     "is_member": "5eaef012"
   },
-  "src/access/mod.rs": {},
-  "src/access/own_tenants.rs": {
+  "access/mod.rs": {},
+  "access/own_tenants.rs": {
     "own_tenants": "5fab6293"
   },
-  "src/access/visible_now.rs": {
+  "access/visible_now.rs": {
     "visible_now": "2691a593"
   },
-  "src/collections/customers.rs": {
+  "collections/customers.rs": {
     "customers": "5d57692f"
   },
-  "src/collections/mod.rs": {},
-  "src/collections/orders.rs": {
+  "collections/mod.rs": {},
+  "collections/orders.rs": {
     "orders": "5a6ae16f"
   },
-  "src/collections/posts.rs": {
+  "collections/posts.rs": {
     "posts": "541e2b6c"
   },
-  "src/collections/projects.rs": {
+  "collections/projects.rs": {
     "projects": "70f48780"
   },
-  "src/collections/users.rs": {
+  "collections/users.rs": {
     "users": "9e6ffcaa"
   },
-  "src/endpoints/download_orders.rs": {
+  "endpoints/download_orders.rs": {
     "download_orders": "a79110c1",
     "download_orders_handler": "2b6bf2fc"
   },
-  "src/endpoints/import_orders.rs": {
+  "endpoints/import_orders.rs": {
     "import_orders": "dc9bb762",
     "import_orders_handler": "abff6340"
   },
-  "src/endpoints/members.rs": {
+  "endpoints/members.rs": {
     "invite_member": "7314eb65",
     "invite_member_handler": "39da6293",
     "show_member": "5d069551",
     "show_member_handler": "ec7aecaa"
   },
-  "src/endpoints/mod.rs": {},
-  "src/endpoints/paid.rs": {
+  "endpoints/mod.rs": {},
+  "endpoints/paid.rs": {
     "paid": "f8c70211",
     "paid_handler": "a7a3fb23"
   },
-  "src/endpoints/revenue.rs": {
+  "endpoints/revenue.rs": {
     "revenue": "4497437c",
     "revenue_handler": "052e75d9"
   },
-  "src/endpoints/search.rs": {
+  "endpoints/search.rs": {
     "search": "b310d54b",
     "search_handler": "37c3707f"
   },
-  "src/endpoints/small.rs": {
+  "endpoints/small.rs": {
     "contact": "e0ac2ae5",
     "contact_handler": "25d80de9",
     "echo": "d3531f2e",
@@ -61,77 +61,76 @@
     "latest": "55c42194",
     "latest_handler": "3c886cd1"
   },
-  "src/endpoints/subscribe.rs": {
+  "endpoints/subscribe.rs": {
     "subscribe": "ac09777e",
     "subscribe_handler": "30ec8dab"
   },
-  "src/hooks/add_token.rs": {
+  "hooks/add_token.rs": {
     "add_token": "83acd22e"
   },
-  "src/hooks/add_total.rs": {
+  "hooks/add_total.rs": {
     "add_total": "59493180"
   },
-  "src/hooks/announce_order.rs": {
+  "hooks/announce_order.rs": {
     "announce_order": "c8dd40d8"
   },
-  "src/hooks/count_orders.rs": {
+  "hooks/count_orders.rs": {
     "count_orders": "b17c736a"
   },
-  "src/hooks/delete_comments.rs": {
+  "hooks/delete_comments.rs": {
     "delete_comments": "19ea620f"
   },
-  "src/hooks/log_state.rs": {
+  "hooks/log_state.rs": {
     "log_state": "1e7975b8"
   },
-  "src/hooks/merge_items.rs": {
+  "hooks/merge_items.rs": {
     "merge_items": "4dcab320"
   },
-  "src/hooks/mod.rs": {},
-  "src/hooks/outline.rs": {
-    "outline": "f159682d",
-    "text_of": "b9bfad22"
+  "hooks/mod.rs": {},
+  "hooks/outline.rs": {
+    "outline": "792051ea",
+    "text_of_2": "f7f1750d"
   },
-  "src/hooks/page_path.rs": {
+  "hooks/page_path.rs": {
     "page_path": "924f338a",
     "path_of": "c35319b6"
   },
-  "src/hooks/plan_project.rs": {
+  "hooks/plan_project.rs": {
     "plan_project": "6f4f1f2d"
   },
-  "src/hooks/queue_sync.rs": {
+  "hooks/queue_sync.rs": {
     "queue_sync": "5c6a02d6"
   },
-  "src/hooks/reading_time.rs": {
+  "hooks/reading_time.rs": {
     "reading_time": "e10cdd61"
   },
-  "src/hooks/remember_tenant.rs": {
+  "hooks/remember_tenant.rs": {
     "remember_tenant": "d355ad2a"
   },
-  "src/hooks/slug_from_title.rs": {
+  "hooks/slug_from_title.rs": {
     "format": "00e231db",
     "slug_from_title": "5b1a9bcd"
   },
-  "src/hooks/sync_members.rs": {
+  "hooks/sync_members.rs": {
     "sync_members": "9fff7149"
   },
-  "src/hooks/tell_website.rs": {
+  "hooks/tell_website.rs": {
     "tell_website": "22f7b559"
   },
-  "src/hooks/tidy_project.rs": {
+  "hooks/tidy_project.rs": {
     "tidy_project": "27a6b793"
   },
-  "src/hooks/unique_slug.rs": {
+  "hooks/unique_slug.rs": {
     "unique_slug": "0fc7ee82"
   },
-  "src/hooks/welcome.rs": {
+  "hooks/welcome.rs": {
     "welcome": "96059b85"
   },
-  "src/hooks/welcome_members.rs": {
+  "hooks/welcome_members.rs": {
     "welcome": "26cfac4c",
     "welcome_members": "53b5ec59"
   },
-  "src/mod.rs": {},
-  "src/payload_config.rs": {
+  "payload_config.rs": {
     "config": "7a3c493b",
     "settings": "84dfca0d",
     "sync_handler": "5fda5440"

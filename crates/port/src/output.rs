@@ -5,18 +5,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{
     Result,
+    closure::NODE_ENV,
     components::Components,
     emit::{Edited, Emitted, Left, group_left},
-    merge::{Hashes, hash, merge, read},
+    merge::{Hashes, REMOVED, hash, merge, read},
     migrations::write_migrations,
     module::publish,
     packages::advice,
     project::Project,
-    rust::{align, format, format_wide_lines, write},
+    rust::{align, format, format_wide_lines, quote, write},
 };
 
 const LOCK: &str = "port.lock.json";
@@ -30,6 +31,18 @@ pub struct Target {
     pub own_apps: Vec<(String, String)>,
 }
 
+impl Target {
+    pub fn new(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            base: "crate::app".into(),
+            is_list: false,
+            panel: None,
+            own_apps: Vec::new(),
+        }
+    }
+}
+
 pub fn write_data(emitted: &Emitted, folder: &Path) -> Result<()> {
     for app in &emitted.apps {
         let path = folder.join(format!("{}.json", app.name));
@@ -41,6 +54,7 @@ pub fn write_data(emitted: &Emitted, folder: &Path) -> Result<()> {
 pub struct Written {
     pub files: usize,
     pub kept: Vec<String>,
+    pub variables: Vec<String>,
 }
 
 pub fn write_modules(
@@ -79,7 +93,7 @@ fn write_all(
         };
         files.insert(name, module.render(id, &emitted.modules, &target.base));
     }
-    let top: Vec<String> = emitted
+    let mut top: Vec<String> = emitted
         .modules
         .iter()
         .filter(|module| module.path.len() == 1)
@@ -140,32 +154,38 @@ fn write_all(
         if merged.text.trim().is_empty() && module.contains('/') {
             unused.insert(module.into());
             files.remove(name);
+            if merged.hashes.values().any(|hash| hash == REMOVED) {
+                new_lock.insert(name.clone(), merged.hashes);
+            }
             continue;
         }
         write(&path, &merged.text)?;
         new_lock.insert(name.clone(), merged.hashes);
         by_hand.insert(name, merged.kept);
     }
-    for (name, hashes) in lock {
-        if files.contains_key(&name) {
+    for (name, hashes) in &lock {
+        if files.contains_key(name) {
             continue;
         }
-        let path = target.folder.join(&name);
+        let path = target.folder.join(name);
         let Ok(old) = fs::read_to_string(&path) else {
             continue;
         };
-        let merged = merge("", Some(&old), &hashes, &[]);
+        let merged = merge("", Some(&old), hashes, &[]);
         match merged.kept.is_empty() {
             true => fs::remove_file(&path)?,
             false => kept.push(format!("{name} is no longer in the app")),
         }
     }
-    write(
-        &target.folder.join("mod.rs"),
-        &root_module(emitted, target, top),
-    )?;
-    format(&target.folder.join("mod.rs"))?;
+    let path = target.folder.join("mod.rs");
+    let old = fs::read_to_string(&path).ok();
+    top.extend(own_modules(old.as_deref(), &path, &target.folder, &lock));
+    write(&path, &root_module(emitted, target, top))?;
+    format(&path)?;
     for (name, hashes) in &mut new_lock {
+        if !files.contains_key(name) {
+            continue;
+        }
         for item in read(&fs::read_to_string(target.folder.join(name))?).items {
             if !by_hand[name.as_str()].contains(&item.name)
                 && let Some(known) = hashes.get_mut(&item.name)
@@ -178,17 +198,21 @@ fn write_all(
         &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
     )?;
+    let read = read_variables(project, &target.folder)?;
     let mut report = report(emitted);
     if !target.is_list {
         let folder = target.folder.canonicalize()?;
         let components = Components::read(project, &emitted.apps, &folder);
         components.write(&folder)?;
         report += &components.report(&project.root, target.panel.as_deref())?;
+        report += &types(emitted, project);
+        report += &environment(project, &read);
     }
     write(&target.folder.join(REPORT), &report)?;
     Ok(Written {
         files: files.len(),
         kept,
+        variables: read,
     })
 }
 
@@ -202,14 +226,21 @@ fn read_lock(target: &Target) -> Result<BTreeMap<String, Hashes>> {
 pub fn edited(target: &Target) -> Result<Edited> {
     let mut edited = Edited::new();
     for (file, hashes) in read_lock(target)? {
-        let Ok(text) = fs::read_to_string(target.folder.join(&file)) else {
-            continue;
+        let text = fs::read_to_string(target.folder.join(&file));
+        let items = read(text.as_deref().unwrap_or_default()).items;
+        let is_removed = |name: &String, hash: &String| {
+            (text.is_ok() || hash == REMOVED) && items.iter().all(|item| &item.name != name)
         };
-        let names = read(&text)
-            .items
-            .into_iter()
-            .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
-            .map(|item| (item.name, item.text))
+        let names = hashes
+            .iter()
+            .filter(|(name, hash)| is_removed(name, hash))
+            .map(|(name, _)| (name.clone(), String::new()))
+            .chain(
+                items
+                    .iter()
+                    .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
+                    .map(|item| (item.name.clone(), item.text.clone())),
+            )
             .collect();
         edited.insert(module_of(&file).into(), names);
     }
@@ -256,6 +287,7 @@ fn root_module(emitted: &Emitted, target: &Target, mut top: Vec<String>) -> Stri
         }
     }
     top.sort();
+    top.dedup();
     let visibility = if target.is_list { "" } else { "pub " };
     let mut text = String::from(
         "#![allow(clippy::collapsible_if, clippy::module_inception, clippy::needless_bool)]\n\n",
@@ -371,6 +403,70 @@ fn report(emitted: &Emitted) -> String {
     text
 }
 
-pub fn summary(emitted: &Emitted) -> Value {
-    json!({ "counts": emitted.counts, "left": group_left(&emitted.left) })
+fn types(emitted: &Emitted, project: &Project<'_>) -> String {
+    let Some(app) = emitted.apps.first() else {
+        return String::new();
+    };
+    let own = &app.data["typescript"]["outputFile"];
+    let file = own.as_str().unwrap_or("payload-types.ts");
+    let path = app.folder.join(file);
+    let path = path.strip_prefix(&project.root).unwrap_or(&path).display();
+    let name = project.root.file_name().unwrap_or_default();
+    format!(
+        "\n## Types for the website\n\n`cargohold generate:types` writes `{file}` into the folder of the Rust app. \
+         The website reads `{path}` in its own folder. To write there, set `TypescriptConfig::output_file` to the path \
+         of that file, such as `../{}/{path}`.\n",
+        name.to_string_lossy()
+    )
+}
+
+fn read_variables(project: &Project<'_>, folder: &Path) -> Result<Vec<String>> {
+    let mut code = String::new();
+    add_code(folder, &mut code)?;
+    let is_read = |name: &str| match name {
+        NODE_ENV => code.contains("node_env()"),
+        name => code.contains(&quote(name)),
+    };
+    let names = project.variables().into_keys();
+    Ok(names.filter(|name| is_read(name)).collect())
+}
+
+fn environment(project: &Project<'_>, read: &[String]) -> String {
+    let mut unread = project.variables();
+    unread.retain(|name, _| !read.contains(name));
+    let mut text = String::new();
+    if read.is_empty() && unread.is_empty() {
+        return text;
+    }
+    text.push_str("\n## Environment variables\n");
+    if !read.is_empty() {
+        text.push_str("\nThe Rust code reads the same variables as the app:\n\n");
+    }
+    for name in read {
+        text.push_str(&format!("- `{name}`\n"));
+    }
+    if read.iter().any(|name| name == NODE_ENV) {
+        text.push_str(
+            "\nWithout `NODE_ENV`, a release build is in `production` and a debug build in `development`, like `next start` and `next dev`.\n",
+        );
+    }
+    if !unread.is_empty() {
+        text.push_str("\nThe app reads these variables too, but the Rust code does not:\n\n");
+    }
+    for (name, location) in unread {
+        text.push_str(&format!("- `{name}`, `{location}`\n"));
+    }
+    text
+}
+
+fn add_code(folder: &Path, code: &mut String) -> Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            add_code(&path, code)?;
+        } else if path.extension().is_some_and(|own| own == "rs") {
+            code.push_str(&fs::read_to_string(&path)?);
+        }
+    }
+    Ok(())
 }

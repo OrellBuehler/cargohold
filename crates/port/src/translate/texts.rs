@@ -8,7 +8,7 @@ use super::{
     calls::single,
     conditions::Condition,
     stop,
-    values::{bare, boolean, constant_text},
+    values::{bare, boolean},
 };
 use crate::rust::{quote, raw};
 
@@ -62,7 +62,13 @@ fn extreme(name: &str) -> &'static str {
 fn is_text(kind: Kind) -> bool {
     matches!(
         kind,
-        Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Text | Kind::Header
+        Kind::Entry
+            | Kind::Json
+            | Kind::Owned
+            | Kind::Item
+            | Kind::Scalar
+            | Kind::Text
+            | Kind::Header
     )
 }
 
@@ -107,19 +113,10 @@ impl<'a> Translator<'_, 'a> {
         let Some(arguments) = only_expressions(arguments) else {
             return stop("spreads a list");
         };
-        let mut code = String::from("Collator::default()");
-        if let Some(locale) = arguments.first() {
-            let locale = self.value(locale)?;
-            code = match (&locale.constant, locale.kind) {
-                (_, Kind::Undefined) => code,
-                (Value::Array(locales), Kind::Constant) => match locales.first() {
-                    Some(locale) => format!("Collator::new({})", quote(&constant_text(locale))),
-                    None => code,
-                },
-                (Value::String(locale), _) => format!("Collator::new({})", quote(locale)),
-                _ => format!("Collator::new(&{})", self.text(&locale)?),
-            };
-        }
+        let mut code = match self.locale_of(arguments.first(), |_| true)? {
+            Some(locale) => format!("Collator::new({locale})"),
+            None => "Collator::default()".into(),
+        };
         let options = match arguments.get(1) {
             Some(options) => self.value(options)?.constant,
             None => Value::Null,
@@ -275,6 +272,41 @@ impl<'a> Translator<'_, 'a> {
                 let method = name.trim_start_matches("Math.");
                 Term::new(calculated(&number, method), Kind::Number)
             }
+            (
+                "Math.acos" | "Math.asin" | "Math.atan" | "Math.cbrt" | "Math.cos" | "Math.cosh"
+                | "Math.exp" | "Math.expm1" | "Math.log" | "Math.log10" | "Math.log1p"
+                | "Math.log2" | "Math.sin" | "Math.sinh" | "Math.tan" | "Math.tanh",
+                [number],
+            ) => {
+                let number = self.value(number)?;
+                let number = self.number(&number)?;
+                let method = match name.trim_start_matches("Math.") {
+                    "expm1" => "exp_m1",
+                    "log" => "ln",
+                    "log1p" => "ln_1p",
+                    method => method,
+                };
+                Term::new(calculated(&number, method), Kind::Number)
+            }
+            ("Math.sign", [number]) => {
+                let number = self.value(number)?;
+                let number = self.number(&number)?;
+                Term::new(format!("sign({})", bare(&number)), Kind::Number)
+            }
+            ("Math.atan2" | "Math.pow", [one, two]) => {
+                let (one, two) = (self.value(one)?, self.value(two)?);
+                let (one, two) = (self.number(&one)?, self.number(&two)?);
+                let function = if name == "Math.pow" { "powf" } else { "atan2" };
+                let code = format!("f64::{function}({}, {})", bare(&one), bare(&two));
+                Term::new(code, Kind::Number)
+            }
+            ("Math.hypot", numbers) => {
+                Term::new(format!("hypot({})", self.numbers(numbers)?), Kind::Number)
+            }
+            ("String.fromCharCode", codes) => {
+                let code = format!("letters_of({})", self.numbers(codes)?);
+                Term::new(code, Kind::Text)
+            }
             ("Math.max" | "Math.min", [_, ..]) => {
                 let mut numbers = Vec::new();
                 for number in terms {
@@ -304,6 +336,9 @@ impl<'a> Translator<'_, 'a> {
                 Some(argument) => arguments.push(argument),
                 None => return Ok(None),
             }
+        }
+        if let Some(term) = self.intl_method(object, method, &arguments)? {
+            return Ok(Some(term));
         }
         match (object.kind, method, arguments.as_slice()) {
             (Kind::Collator, "compare", [one, two]) => {
@@ -346,7 +381,9 @@ impl<'a> Translator<'_, 'a> {
             }
             (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
             (Kind::Date, ..) => return self.date_method(object, method, &arguments),
-            (kind, "toString", [radix]) if kind != Kind::Bytes && kind != Kind::Text => {
+            (kind, "toString", [radix])
+                if !matches!(kind, Kind::Bytes | Kind::Raw | Kind::Text) =>
+            {
                 let radix = self.value(radix)?;
                 let (number, radix) = (self.by_reference(object)?, self.by_reference(&radix)?);
                 return Ok(Some(Term::new(
@@ -354,7 +391,7 @@ impl<'a> Translator<'_, 'a> {
                     Kind::Text,
                 )));
             }
-            (Kind::Bytes, "toString", [] | [_]) => {
+            (Kind::Bytes | Kind::Raw, "toString", [] | [_]) => {
                 return self
                     .bytes_as_text(object, arguments.first().copied())
                     .map(Some);
@@ -419,7 +456,8 @@ impl<'a> Translator<'_, 'a> {
             "at" => (Kind::Owned, 1),
             "substring" | "padStart" | "padEnd" => (Kind::Scalar, 2),
             "charAt" => (Kind::Scalar, 1),
-            "indexOf" | "lastIndexOf" => (Kind::Number, 1),
+            "charCodeAt" | "indexOf" | "lastIndexOf" => (Kind::Number, 1),
+            "codePointAt" => (Kind::Scalar, 1),
             "repeat" => (Kind::Scalar, 1),
             "fill" if arguments.len() == 1 && !object.is_place => (Kind::Owned, 1),
             "normalize" => {

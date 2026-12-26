@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use crate::project::{File, Project, Source};
+use crate::{
+    project::{File, Project, Source},
+    translate,
+};
 
 pub type Packages = BTreeMap<String, BTreeSet<String>>;
 
@@ -65,9 +68,51 @@ fn name(specifier: &str) -> String {
     }
 }
 
+const ADAPTERS: &[(&str, &str)] = &[
+    (
+        "@payloadcms/db-postgres",
+        "done, the config uses `cargohold::postgres`",
+    ),
+    (
+        "@payloadcms/db-sqlite",
+        "done, the config uses `cargohold::sqlite`",
+    ),
+    (
+        "@payloadcms/db-vercel-postgres",
+        "done, the config uses `cargohold::postgres`",
+    ),
+    (
+        "@payloadcms/email-nodemailer",
+        "done, the config uses `cargohold::smtp_email`",
+    ),
+    (
+        "@payloadcms/email-resend",
+        "done, the config uses `cargohold::resend_email`",
+    ),
+    (
+        "@payloadcms/kv-redis",
+        "done, the config uses `cargohold::redis_kv`",
+    ),
+    (
+        "@payloadcms/transformer-sharp",
+        "done, the config uses `cargohold::sharp_transformer`",
+    ),
+    ("nodemailer", "`cargohold::smtp_email` sends the emails"),
+];
+
 pub fn advice(name: &str) -> &'static str {
+    if name == "node:crypto" {
+        return "hashes, signatures and random values are in `cargohold::js`";
+    }
     if name.starts_with("node:") {
         return "part of Node, use Rust's standard library";
+    }
+    if translate::is_known_package(name) {
+        return "the most used functions are in `cargohold::js`, others are listed as left to do";
+    }
+    let adapter = ADAPTERS.iter().find(|(own, _)| *own == name);
+    if let Some((_, advice)) = adapter {
+        return advice;
     }
     let is_website = |own: &str| BROWSER.iter().any(|browser| own.starts_with(browser));
     let own = match name.strip_prefix("@payloadcms/") {
@@ -76,10 +121,9 @@ pub fn advice(name: &str) -> &'static str {
         _ => return "belongs to the browser or the website, not to the server",
     };
     match own.split('-').next().unwrap_or_default() {
-        "db" if own.ends_with("postgres") => "done, the config uses `cargohold::postgres`",
         "db" => "choose a database in the config, such as `cargohold::postgres`",
         "drizzle" => "write the query in SQL",
-        "email" | "storage" | "transformer" => "use Cargohold's own adapter",
+        "email" | "storage" => "use Cargohold's own adapter",
         "plugin" => "use Cargohold's version of the plugin",
         "richtext" => "use Cargohold's rich text",
         _ => "use Cargohold's version",

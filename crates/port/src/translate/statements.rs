@@ -331,6 +331,13 @@ impl<'a> Translator<'_, 'a> {
     pub fn declare_as(&mut self, name: &str, term: Term, lines: &mut Vec<String>) -> Term {
         let changes = self.reassigned.iter().any(|own| mentions(&term.code, own))
             || self.mode.copied.contains(&snake(name));
+        let term = match term.kind {
+            Kind::Bytes => match self.bytes(&term) {
+                Ok(code) => Term::new(code, Kind::Raw),
+                Err(_) => term,
+            },
+            _ => term,
+        };
         let is_free = term.is_place
             && !changes
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
@@ -541,14 +548,10 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.for_each(call)? {
             return Ok(Some(code));
         }
-        if let (Some("revalidatePath" | "revalidateTag"), Some(first)) = (
-            self.package_function(&call.callee).as_deref(),
-            Self::first_argument(call),
-        ) {
-            let name = snake(self.snippet(&call.callee).trim_matches('`'));
-            let term = self.value(first)?;
-            let code = self.by_reference(&term)?;
-            return Ok(Some(format!("{name}({code});")));
+        if let Some(name @ ("revalidatePath" | "revalidateTag")) =
+            self.package_function(&call.callee).as_deref()
+        {
+            return self.revalidate(name, call).map(Some);
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "push"
@@ -588,6 +591,27 @@ impl<'a> Translator<'_, 'a> {
         self.header_change(call)
     }
 
+    fn revalidate(&mut self, name: &str, call: &CallExpression<'a>) -> Result<String> {
+        let Some(arguments) = only_expressions(&call.arguments) else {
+            return stop(format!("calls `{name}`"));
+        };
+        let mut given = vec![match &self.request {
+            Some(own) if self.given.contains_key(own) => own.clone(),
+            Some(own) => format!("&{own}"),
+            None => "None::<&Req>".into(),
+        }];
+        for argument in &arguments {
+            let term = self.value(argument)?;
+            given.push(self.by_reference(&term)?);
+        }
+        let end = match arguments.len() {
+            1 => "",
+            2 => "_as",
+            _ => return stop(format!("calls `{name}`")),
+        };
+        Ok(format!("{}{end}({});", snake(name), given.join(", ")))
+    }
+
     fn params_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         let (Some(Part::Static(callee)), Some(arguments)) =
             (part(&call.callee), only_expressions(&call.arguments))
@@ -601,10 +625,13 @@ impl<'a> Translator<'_, 'a> {
         ) {
             return Ok(None);
         }
-        let (params, end) = match self.value(&callee.object) {
-            Ok(term) if term.kind == Kind::Params => (term, ""),
-            Ok(term) if term.kind == Kind::LinkParams => (term, "_param"),
+        let params = match self.value(&callee.object) {
+            Ok(term) if matches!(term.kind, Kind::LinkParams | Kind::Params) => term,
             _ => return Ok(None),
+        };
+        let end = match params.kind == Kind::LinkParams || method == "append" {
+            true => "_param",
+            false => "",
         };
         self.changed.insert(params.code.clone());
         let mut given = Vec::new();

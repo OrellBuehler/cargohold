@@ -16,10 +16,10 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 2 times: has no counterpart yet
+- 1 times: has no counterpart yet
 - 5 times: is not ported
 
-### src/payload_config
+### payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:76`
 - `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:49`
@@ -27,7 +27,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (redirectsPlugin)` is not ported, `src/plugins/index.ts:20`
 - `plugins (searchPlugin)` is not ported, `src/plugins/index.ts:75`
 - `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:46`
-- `upload.transformers` has no counterpart yet, `src/payload.config.ts:109`
 
 ## Packages
 
@@ -40,7 +39,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
 | `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Posts/index.ts`, `src/plugins/index.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
-| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `next` | belongs to the browser or the website, not to the server | `src/Footer/hooks/revalidateFooter.ts`, `src/Header/hooks/revalidateHeader.ts`, `src/app/(frontend)/next/preview/route.ts`, 3 other files |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
@@ -55,3 +54,21 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 
 - `@/components/BeforeLogin#default`: `src/components/BeforeLogin/index.tsx`
 - `@/components/GettingStarted#default`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`
+
+## Types for the website
+
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../website/src/payload-types.ts`.
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `CRON_SECRET`
+- `NEXT_PUBLIC_SERVER_URL`
+- `PAYLOAD_SECRET`
+- `PREVIEW_SECRET`
+- `VERCEL_PROJECT_PRODUCTION_URL`
+
+The app reads these variables too, but the Rust code does not:
+
+- `DATABASE_URL`, `src/payload.config.ts:77`

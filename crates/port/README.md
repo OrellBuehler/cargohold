@@ -3,10 +3,20 @@
 Converts a Payload 4 app to Rust. Node has to be installed on the machine that runs it, and the app's packages too.
 
 ```sh
-cargohold-port <folder> <config>... --out <folder> [--module crate::apps] [--panel <folder>] [--data <folder>]
+cargohold port ../my-app my-new-app
 ```
 
-`<folder>` is the root of the original source, each `<config>` a file in it that exports a config. The result is one Rust file for each original file, `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control.
+This creates an app like `cargohold new` and writes one Rust file for each original file to `src/app`, with the same folders but without the original's `src`. Next to them are `port-report.md` with everything that is left to do, and `port.lock.json`, which belongs into version control. The config is found through `tsconfig.json` like in Payload, or named with `--config`. Run the command again after a change of the original: what you changed in Rust stays.
+
+`.env` gets a new secret, the address of a new database, and the names of the app's other variables. Their values are not copied, so that nobody changes the tables of the original database by accident. When the port is done, give it the original's `PAYLOAD_SECRET` and database: Cargohold uses the same tables, and passwords and API keys go on working.
+
+To add an app to an existing program, use the tool behind it:
+
+```sh
+cargohold-port <folder> [<config>...] --out <folder> [--module crate::apps] [--panel <folder>] [--data <folder>]
+```
+
+The tool runs the config once in Node, with the app's `.env` files like Next.js in development. It neither opens the database nor sends anything.
 
 ## Functions
 
@@ -30,7 +40,7 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`. A constant that comes from `process.env` is read from the environment where it is used, so its value does not end up in the code.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`.
 
 Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
 
@@ -71,6 +81,10 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `error instanceof QuotaError` | `error.is("QuotaError")` |
 | `errors.push({ path, message })`, `throw new ValidationError({ errors })` | `errors.append(…)`, `Err(Error::validation(…, field_errors(&errors)))` |
 | `await Promise.allSettled(hooks.map(send))` | a list of `settled(run_async(async { … }).await)` |
+| `const form = await req.formData()`, `payload.create({ …, file: { data, name, … } })` | `read_form(&req).await?`, `Create::new(…).file(File { … })` |
+| `await req.payload.auth({ headers: req.headers })` | `req.cms.auth(None, Authenticate { headers, … }).await?` |
+| `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, equal to Node's for 470 languages and countries |
+| `new Date(doc.date).toLocaleDateString('fr', { month: 'long', timeZone: 'Europe/Paris' })` | `DateFormat::new("fr").month("long").time_zone("Europe/Paris").format(…)` |
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
@@ -85,11 +99,58 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
 | `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
 
-[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking/src).
+[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+
+## Settings from the environment
+
+Settings that depend on `process.env` still do after the port, also through constants and functions of the app:
+
+```ts
+cors: [getServerSideURL(), process.env.SHOP_URL || ''].filter(Boolean),
+debug: process.env.NODE_ENV !== 'production',
+collections: [Users, ...(process.env.WITH_NOTES ? [Notes] : [])],
+```
+
+```rust
+.cors(Cors { origins: Origins::List([get_url::get_server_side_url().string(), …]…), … })
+.debug(node_env() != "production")
+.collection(users::users())
+.when(env::var("WITH_NOTES").ok().is_truthy(), |config| config.collection(notes::notes()))
+```
+
+The tool reads both sides of a choice such as `test ? a : b` or `...(test && { … })` in a config, so it writes the same Rust whatever is set on the machine that runs it. No value of a variable ends up in the code. A setting that it cannot convert keeps the value from the port when that holds nothing of the environment, and is left out otherwise. The report lists both, every `if` or `switch` that a variable decided while the config was read, and the variables that the app reads but the Rust code does not.
+
+`next dev` and `next start` set `NODE_ENV` themselves. `node_env()` does the same: `production` in a release build, `development` in a debug build, unless the variable is set.
+
+## npm packages
+
+Calls of these packages are converted to `cargohold::js`, which answers like the originals:
+
+| Package | Converted |
+| --- | --- |
+| `date-fns` | `format` and `startOfWeek` with every language of the package, `formatISO`, `parseISO`, `add…`, `sub…`, `differenceIn…`, `startOf…`, `endOf…`, `is…`, `set…`, `get…`, `max`, `min` and `compareAsc` |
+| `lodash`, `lodash-es`, `lodash.get` and so on | `get`, `isEqual`, `isEmpty`, `pick`, `omit`, `cloneDeep`, `compact`, `chunk`, `uniq`, `uniqBy`, `groupBy`, `keyBy`, `sumBy`, `sortBy`, `orderBy`, `truncate`, `words`, the ones that change the case, and checks of a type |
+| `slugify` | with all options and languages, but not `slugify.extend` |
+| `nanoid`, `uuid`, `escape-html` | `nanoid()`, `v4()`, `escapeHtml()` |
+
+```ts
+const until = addDays(parseISO(data.start), 14)
+data.label = `until ${format(until, 'd. MMMM yyyy', { locale: de })}`
+data.slug = slugify(data.title, { lower: true, strict: true })
+```
+
+```rust
+let until = date_fns::add_days(date_fns::parse_iso(args.data.prop("start")), 14.0);
+args.data.assign("label", format!("until {}", date_fns::format_in(until, "d. MMMM yyyy", "de")?));
+let value = Slug::new().lower().strict().of(args.data.prop("title"))?;
+args.data.assign("slug", value);
+```
+
+A call of another package, or with a function or option that is not in the list, leaves a stub that names it.
 
 ## Plugins
 
@@ -122,6 +183,83 @@ editor: lexicalEditor({
 
 Features that the app made with `createServerFeature` have to be written by hand, the report names them.
 
+## Images and uploads
+
+`sharpTransformer({ … })` with its collections, image sizes and limits becomes `sharp_transformer()`, which Cargohold computes without the sharp library:
+
+```rust
+.upload(UploadConfig::new().transformers([sharp_transformer().collection(
+    "media",
+    SharpCollection::new().focal_point(true).variants([
+        ImageSize::new("thumbnail").width(300),
+        ImageSize::new("og").width(1200).height(630).crop("center"),
+    ]),
+)]))
+```
+
+A transformer that the app made itself becomes an `UploadTransformer`. Simple rules in `canTransform` are converted, the functions that work on files are stubs.
+
+## Email and key-value store
+
+```ts
+email: nodemailerAdapter({
+  defaultFromAddress: 'shop@example.com',
+  defaultFromName: 'Shop',
+  transportOptions: {
+    auth: { pass: process.env.SMTP_PASSWORD, user: process.env.SMTP_USER },
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT),
+  },
+}),
+kv: redisKVAdapter({ keyPrefix: 'shop:' }),
+```
+
+```rust
+.email(
+    smtp_email("shop@example.com", "Shop")
+        .credentials(
+            env::var("SMTP_USER").unwrap_or_default(),
+            env::var("SMTP_PASSWORD").unwrap_or_default(),
+        )
+        .when_some(env::var("SMTP_HOST").ok(), |options, value| options.host(value))
+        .port(env::var("SMTP_PORT").ok().to_number() as u16),
+)
+.kv(redis_kv().key_prefix("shop:"))
+```
+
+`nodemailer.createTransport` with options, with the name of a common mail service or with an address such as `smtp://user:password@host` works too, and so does `resendAdapter`. `nodemailerAdapter()` without a mail server opens a test account on the internet in Payload. Here it becomes `console_email()`, which writes to the log. Other transports need an adapter of your own.
+
+## A website with Next.js
+
+The website keeps its pages in a cache and has to learn which ones changed. Hooks that call `revalidatePath` or `revalidateTag` still do:
+
+```rust
+revalidate_path(&args.req, &path);
+revalidate_tag_as(&args.req, "pages-sitemap", "max");
+```
+
+With `REVALIDATE_URL` set, each call sends `POST` with `{"path": "/about"}` or `{"tag": "pages-sitemap", "profile": "max"}` to that address, and `REVALIDATE_SECRET` as `authorization: Bearer …`. It does so once the change is saved, and not at all when it is undone. The save waits for the answer, at most five seconds, so the page is new when an editor opens it. If the website does not answer, the log says so and the document is saved all the same. Without the variable, the calls only write to the log. The website needs a route that calls the functions of `next/cache`:
+
+```ts
+import { revalidatePath, revalidateTag } from 'next/cache'
+
+export const POST = async (request: Request) => {
+  const secret = process.env.REVALIDATE_SECRET
+  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+    return new Response(null, { status: 401 })
+  }
+  const { path, profile, tag, type } = await request.json()
+  if (path) {
+    revalidatePath(path, type)
+  } else {
+    revalidateTag(tag, profile ?? 'max')
+  }
+  return new Response()
+}
+```
+
+`cargohold generate:types` writes the TypeScript types for the website. The report says where the original had them, and `TypescriptConfig::output_file` can point there.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
@@ -130,7 +268,7 @@ Look for `Not ported yet` in the code, or go through the report. A function that
 // Not ported yet: src/hooks/setPrefix.ts:4
 //
 // ({ data }) => {
-//   data.prefix = nanoid()
+//   data.prefix = shortHash.unique(data.title)
 //   return data
 // }
 fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
@@ -138,11 +276,11 @@ fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
 }
 ```
 
-Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others.
+Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others. A function that you deleted stays away.
 
 ## Database and migrations
 
-`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. `sqliteAdapter` becomes `sqlite(…)` with its options, for a file on the server. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
 
 The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
 
@@ -193,9 +331,9 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt`, the three small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 161 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 185 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
@@ -213,5 +351,6 @@ cargo run -p cargohold-testapps -- --replay target/recordings [<app>]
 | `shapes` | Tables of Payload's options: which setter each one becomes and how its value is written |
 | `emit`, `closure`, `module` | Write the Rust code: one module for each file, names, imports, stubs, and the editors of rich text fields |
 | `migrations`, `packages`, `components` | Convert migrations, list the packages and the admin components of an app |
+| `tool` | Runs all steps, for `cargohold port` and `cargohold-port` |
 | `translate` | Convert functions. `members` lists what each kind of argument offers |
 | `merge`, `output`, `rust` | Format, keep what was changed by hand, write files, report and lock file |

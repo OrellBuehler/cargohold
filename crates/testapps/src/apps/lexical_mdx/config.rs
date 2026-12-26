@@ -1,7 +1,9 @@
 use cargohold::{Collection, Config, TypescriptConfig, UploadConfig, richtext::lexical, text};
 
-use crate::apps::helpers::shared::media_sharp_transformer::media_sharp_transformer;
-use crate::apps::lexical_mdx::collections::{media, posts};
+use crate::apps::{
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
+    lexical_mdx::collections::{media, posts},
+};
 
 fn simple() -> Collection {
     Collection::new("simple")

@@ -6,11 +6,17 @@ use super::{
 };
 use crate::rust::quote;
 
+pub fn has_pairs(term: &Term) -> bool {
+    use Kind::{Form, LinkParams, Map, Params, Query};
+    matches!(term.kind, Form | LinkParams | Map | Params | Query)
+}
+
 impl<'a> Translator<'_, 'a> {
     pub fn listed(&self, term: &Term) -> Term {
         let method = match term.kind {
-            Kind::Map => "entries",
+            Kind::LinkParams | Kind::Query => "params().entries",
             Kind::Set => "values",
+            _ if has_pairs(term) => "entries",
             _ => return term.clone(),
         };
         Term::new(format!("{}.{method}()", term.code), Kind::Item)
@@ -84,7 +90,7 @@ impl<'a> Translator<'_, 'a> {
                 self.changed.insert(collection.code.clone());
                 "delete"
             }
-            (Kind::Map | Kind::Set, "has") => "contains",
+            (Kind::Form | Kind::Map | Kind::Set, "has") => "contains",
             _ => return Ok(None),
         };
         let item = self.value(item)?;
@@ -107,6 +113,25 @@ impl<'a> Translator<'_, 'a> {
                 let key = self.value(key)?;
                 let key = self.by_reference(&key)?;
                 Term::new(format!("{own}.get({key})"), Kind::Json)
+            }
+            (Kind::Form, "get" | "getAll", [name]) => {
+                let name = self.value(name)?;
+                let name = self.by_reference(&name)?;
+                match method {
+                    "get" => Term::new(format!("{own}.entry({name})"), Kind::Entry),
+                    _ => Term::new(format!("{own}.all({name})"), Kind::Item),
+                }
+            }
+            (_, "entries", []) if has_pairs(object) => self.listed(object),
+            (Kind::LinkParams | Kind::Params | Kind::Query, "getAll", [name]) => {
+                let name = self.value(name)?;
+                let name = self.by_reference(&name)?;
+                let params = if object.kind == Kind::Params {
+                    ""
+                } else {
+                    ".params()"
+                };
+                Term::new(format!("{own}{params}.all({name})"), Kind::Item)
             }
             (Kind::Map, "entries" | "keys" | "values", []) | (Kind::Set, "values", []) => {
                 Term::new(format!("{own}.{method}()"), Kind::Item)
@@ -270,6 +295,9 @@ impl<'a> Translator<'_, 'a> {
             return stop("reads bytes with an unusual encoding");
         };
         let text = self.value(text)?;
+        if text.kind == Kind::Raw {
+            return Ok(Some(text));
+        }
         let code = self.by_reference(&text)?;
         Ok(Some(Term {
             constant: encoding.into(),
@@ -286,15 +314,53 @@ impl<'a> Translator<'_, 'a> {
             Some(encoding) => self.value(encoding)?.constant,
             None => "utf8".into(),
         };
-        let (Some(from), Some(to)) = (
-            bytes.constant.as_str(),
-            encoding.as_str().and_then(encoding_name),
-        ) else {
+        let encoding = encoding.as_str().and_then(encoding_name);
+        if let (Kind::Raw, Some(to)) = (bytes.kind, encoding) {
+            let code = format!("text_of(&{}, {})", bytes.code, quote(to));
+            return Ok(Term::new(code, Kind::Text));
+        }
+        let (Some(from), Some(to)) = (bytes.constant.as_str(), encoding) else {
             return stop("writes bytes with an unusual encoding");
         };
         Ok(Term::new(
             format!("recode({}, {}, {})", bytes.code, quote(from), quote(to)),
             Kind::Text,
+        ))
+    }
+
+    pub fn bytes(&mut self, term: &Term) -> Result<String> {
+        match (term.kind, term.constant.as_str()) {
+            (Kind::Raw, _) if term.is_place => Ok(format!("{}.clone()", term.code)),
+            (Kind::Raw, _) => Ok(term.code.clone()),
+            (Kind::Bytes, Some(encoding)) => {
+                Ok(format!("bytes_of({}, {})", term.code, quote(encoding)))
+            }
+            _ => stop("computes the content of a file"),
+        }
+    }
+
+    pub fn file(&mut self, file: &Expression<'a>) -> Result<String> {
+        let Expression::ObjectExpression(object) = file.get_inner_expression() else {
+            return stop("computes a file");
+        };
+        let mut fields = Vec::new();
+        for property in self.properties(object)? {
+            let Property::Value(key, value) = property else {
+                return stop("computes a file");
+            };
+            let term = self.value(value)?;
+            fields.push(match key.as_str() {
+                "data" => format!("data: {}", self.bytes(&term)?),
+                "mimetype" => format!("mimetype: {}", self.text(&term)?),
+                "name" => format!("name: {}", self.text(&term)?),
+                "size" if term.kind == Kind::Integer => format!("size: {} as u64", term.code),
+                "size" => format!("size: {} as u64", self.number(&term)?),
+                _ => return stop(format!("creates a file with `{key}`")),
+            });
+        }
+        Ok(format!(
+            "File {{ {}, ..File::default() }}",
+            fields.join(", ")
         ))
     }
 }
