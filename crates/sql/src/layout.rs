@@ -34,6 +34,7 @@ pub struct Rows {
     pub locales: Option<String>,
     pub has_uuid: bool,
     pub has_locale: bool,
+    pub fits_table: bool,
     pub fields: Vec<Node>,
 }
 
@@ -247,11 +248,13 @@ impl<'a> Builder<'a> {
             parent_is_localized,
             in_locales: false,
         };
+        let has_locale = table.columns.contains_key("_locale");
         Ok(Rows {
             table: table.name.clone(),
             locales: locales.map(|table| table.name.clone()),
             has_uuid: is_row(table) && table.columns.contains_key("_uuid"),
-            has_locale: table.columns.contains_key("_locale"),
+            has_locale,
+            fits_table: has_locale == parent_is_localized,
             fields: self.nodes(fields, place)?,
         })
     }

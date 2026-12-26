@@ -92,6 +92,15 @@ fn fields_inherit_from_their_parent() {
 }
 
 #[test]
+fn only_fields_of_the_app_are_validated_like_an_update() {
+    run(config(), async |cms| {
+        let fields = of_collection(&cms, "users").await["fields"].clone();
+        assert_eq!(fields["email"], true);
+        assert_eq!(fields["salt"], json!({ "read": true, "validate": true }));
+    });
+}
+
+#[test]
 fn nothing_allowed_is_an_empty_answer() {
     let locked = plain("locked").field(text("title"));
     run(config().collection(locked), async |cms| {

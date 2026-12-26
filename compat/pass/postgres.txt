@@ -92,6 +92,7 @@ database/int.spec.ts > database > Data strictness > should not save and leak pas
 database/int.spec.ts > database > Error Handler > should return proper top-level field validation errors
 database/int.spec.ts > database > Error Handler > should return validation errors in response
 database/int.spec.ts > database > Error Handler > should return validation errors with proper field paths for unnamed fields
+database/int.spec.ts > database > allow ID on create > graphQL - accepts ID on create
 database/int.spec.ts > database > allow ID on create > local API - accepts ID on create
 database/int.spec.ts > database > allow ID on create > rEST API - accepts ID on create
 database/int.spec.ts > database > array $push > should allow atomic array updates and $inc
@@ -230,6 +231,7 @@ database/int.spec.ts > database > virtual fields > should allow referenced virtu
 database/int.spec.ts > database > virtual fields > should allow to query by a virtual field with reference
 database/int.spec.ts > database > virtual fields > should allow to query by virtual field 2x deep
 database/int.spec.ts > database > virtual fields > should allow to query by virtual field 2x deep with draft:true
+database/int.spec.ts > database > virtual fields > should allow to sort by a virtual field with a refence, Local / GraphQL
 database/int.spec.ts > database > virtual fields > should allow to sort by a virtual field with a reference to an ID
 database/int.spec.ts > database > virtual fields > should allow to sort by a virtual field without error
 database/int.spec.ts > database > virtual fields > should allow virtual field 2x deep
@@ -298,6 +300,7 @@ joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uplo
 joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should filter versioned members by a draft hasMany select field
 joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join on a single relationship inside an array
 joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join through a localized group array for the requested locale
+joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should join through single and hasMany upload fields
 joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match array relationship field names case-sensitively
 joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match hasMany members by document ID when reading a draft version
 joins-polymorphic-memberships/int.spec.ts > Joins through relationships and uploads > should match nested array relationships without treating underscores as wildcards
@@ -315,5 +318,140 @@ joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should read
 joins/drafts.int.spec.ts > Polymorphic join drafts > Default joins > should use the latest draft relationship when selecting joined documents
 joins/hierarchy.int.spec.ts > Localized hierarchy joins > should count and paginate published children once across all locales
 joins/hierarchy.int.spec.ts > Localized hierarchy joins > should populate hierarchy children for anonymous published-only reads
+joins/int.spec.ts > Joins Field > Array of collection > should join across multiple collections
+joins/int.spec.ts > Joins Field > Array of collection > should join across multiple collections on a hasMany relationship
+joins/int.spec.ts > Joins Field > Array of collection > should return all docs across multiple collections with limit 0
+joins/int.spec.ts > Joins Field > Constrained joins > should apply access constraints to joins nested in a group with an underscore
+joins/int.spec.ts > Joins Field > Constrained joins > should apply all access constraints through GraphQL
+joins/int.spec.ts > Joins Field > Constrained joins > should apply all access constraints through REST
+joins/int.spec.ts > Joins Field > Constrained joins > should apply all access constraints through the Local API
+joins/int.spec.ts > Joins Field > Constrained joins > should apply all operators in Local API join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply all operators to has-many select join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to custom IDs in polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to null-only in join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply configured operator handlers to system IDs in polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply nested has-many select access constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should apply the where query of a join nested in a group with an underscore
+joins/int.spec.ts > Joins Field > Constrained joins > should combine multi-value has-many access constraints with sibling fields
+joins/int.spec.ts > Joins Field > Constrained joins > should exclude null values with not_equals null join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should filter matching scalar select fields across polymorphic join targets
+joins/int.spec.ts > Joins Field > Constrained joins > should filter polymorphic joins by document id
+joins/int.spec.ts > Joins Field > Constrained joins > should ignore join queries keyed on a path that is not a join field
+joins/int.spec.ts > Joins Field > Constrained joins > should include null values with not_equals join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should match empty nested has-many select fields with exists false
+joins/int.spec.ts > Joins Field > Constrained joins > should match null values in in join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should match null values with equals join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should normalize REST values for absent scalar and relationTo constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should normalize REST values for has-many select join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should preserve field-specific operator handling across polymorphic join targets
+joins/int.spec.ts > Joins Field > Constrained joins > should preserve substring matching in REST join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should reject access paths that are absent from every joined collection
+joins/int.spec.ts > Joins Field > Constrained joins > should reject an access value that cannot be normalized
+joins/int.spec.ts > Joins Field > Constrained joins > should reject distinct schema paths that share a flattened field name
+joins/int.spec.ts > Joins Field > Constrained joins > should reject nested JSON paths in polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should reject nested relationship paths in polymorphic join constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join access constraints that cannot be applied
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join constraints for has-many fields in arrays
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join constraints for incompatible field shapes
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join constraints for incompatible nested field shapes
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join constraints for incompatible scalar field shapes
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic join constraints for localized has-many fields
+joins/int.spec.ts > Joins Field > Constrained joins > should reject polymorphic joins through GraphQL
+joins/int.spec.ts > Joins Field > Constrained joins > should reject unsupported has-many select access operators
+joins/int.spec.ts > Joins Field > Constrained joins > should return no polymorphic join results for an empty in constraint
+joins/int.spec.ts > Joins Field > Constrained joins > should scope nested field access to its joined collection
+joins/int.spec.ts > Joins Field > Constrained joins > should scope top-level field access to its joined collection
+joins/int.spec.ts > Joins Field > Constrained joins > should support has-many fields that are absent from a joined collection
+joins/int.spec.ts > Joins Field > Constrained joins > should support has-many group fields that are absent from a joined collection
+joins/int.spec.ts > Joins Field > Constrained joins > should support has-many tab fields that are absent from a joined collection
+joins/int.spec.ts > Joins Field > Constrained joins > should use exact matching for has-many select contains access constraints
+joins/int.spec.ts > Joins Field > Constrained joins > should use exact matching for number like access constraints
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate for joins
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate for joins inside groups
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate with page for joins
+joins/int.spec.ts > Joins Field > GraphQL > should have simple paginate with page for joins polymorphic
+joins/int.spec.ts > Joins Field > GraphQL > should populate joins with hasMany when both GraphQL documents are in draft
+joins/int.spec.ts > Joins Field > GraphQL > should query in on collections with joins through GraphQL
+joins/int.spec.ts > Joins Field > GraphQL > should respect access control for join collections through GraphQL
+joins/int.spec.ts > Joins Field > GraphQL > should return totalDocs with count: true
+joins/int.spec.ts > Joins Field > GraphQL > should sort joins through GraphQL
+joins/int.spec.ts > Joins Field > Joins with localization > should populate joins using findByID with localization on the relationship
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins when versions on both sides draft false
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins when versions on both sides draft true payload.db.queryDrafts
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins with hasMany relationships when versions on both sides draft false
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins with hasMany relationships when versions on both sides draft true payload.db.queryDrafts
+joins/int.spec.ts > Joins Field > Joins with versions > should populate joins with hasMany when on both sides documents are in draft
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should allow valid operators in polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject $raw in non-polymorphic join where clause
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject access-controlled fields in Local API polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject disallowed characters in polymorphic join where paths
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject hidden fields in Local API polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject hidden fields in polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators and not delay response
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators in polymorphic join where
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators regardless of value type
+joins/int.spec.ts > Joins Field > Polymorphic join query validation > should reject unknown operators when value is an array
+joins/int.spec.ts > Joins Field > REST > should have simple paginate for joins through REST
+joins/int.spec.ts > Joins Field > REST > should have simple paginate with page for joins through REST
+joins/int.spec.ts > Joins Field > REST > should query in on collections with joins
+joins/int.spec.ts > Joins Field > REST > should respect access control for join collections
+joins/int.spec.ts > Joins Field > REST > should respect access control for join request `where` queries
+joins/int.spec.ts > Joins Field > REST > should respect access control of join field configured `where` queries
+joins/int.spec.ts > Joins Field > REST > should sort joins
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw nested inside AND combinator
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw nested inside AND combinator in join where
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw nested inside OR combinator
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw operator on top-level collection queries via REST
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject $raw operator via Local API
+joins/int.spec.ts > Joins Field > Top-level query validation > should reject unknown operators on top-level collection queries
+joins/int.spec.ts > Joins Field > `where` filters > should filter joins using where from field config and the requested filter
+joins/int.spec.ts > Joins Field > all operator > should query a join field with all through one joined document
+joins/int.spec.ts > Joins Field > all operator > should query a localized join with an explicit locale with all like with equals
+joins/int.spec.ts > Joins Field > local API should not populate individual join by providing schemaPath=false
+joins/int.spec.ts > Joins Field > rEST API should not populate individual join by providing schemaPath=false
+joins/int.spec.ts > Joins Field > should allow join where query on hasMany select fields
+joins/int.spec.ts > Joins Field > should apply defaultSort when no sort is specified in join query
+joins/int.spec.ts > Joins Field > should apply relationTo conditions in polymorphic join queries per collection
+joins/int.spec.ts > Joins Field > should count hasMany relationship joins
+joins/int.spec.ts > Joins Field > should count joins
+joins/int.spec.ts > Joins Field > should filter joins using where query
+joins/int.spec.ts > Joins Field > should have correct totalDocs
+joins/int.spec.ts > Joins Field > should join on polymorphic relationships
+joins/int.spec.ts > Joins Field > should join with singular collection name
+joins/int.spec.ts > Joins Field > should not error when deleting documents with joins
+joins/int.spec.ts > Joins Field > should not populate joins if not selected
+joins/int.spec.ts > Joins Field > should not throw a path validation error when querying joins with polymorphic relationships
+joins/int.spec.ts > Joins Field > should override defaultSort when sort is specified in join query
+joins/int.spec.ts > Joins Field > should populate joins if selected
+joins/int.spec.ts > Joins Field > should populate joins on depth 2
+joins/int.spec.ts > Joins Field > should populate joins using find
+joins/int.spec.ts > Joins Field > should populate joins using find with hasMany localized relationships
+joins/int.spec.ts > Joins Field > should populate joins using find with hasMany relationships
+joins/int.spec.ts > Joins Field > should populate joins using findByID
+joins/int.spec.ts > Joins Field > should populate joins with array hasMany relationships
+joins/int.spec.ts > Joins Field > should populate joins with array relationships
+joins/int.spec.ts > Joins Field > should populate joins with blocks relationships
+joins/int.spec.ts > Joins Field > should populate joins with localized array relationships
+joins/int.spec.ts > Joins Field > should populate relationships in joins
+joins/int.spec.ts > Joins Field > should populate relationships in joins with camelCase names
+joins/int.spec.ts > Joins Field > should populate uploads in joins
+joins/int.spec.ts > Joins Field > should query where with exists for hasMany select fields
+joins/int.spec.ts > Joins Field > should self join
+joins/int.spec.ts > Joins Field > should support where querying by a join field as ID
+joins/int.spec.ts > Joins Field > should support where querying by a join field multiple times
+joins/int.spec.ts > Joins Field > should support where querying by a join field with hasMany relationship
+joins/int.spec.ts > Joins Field > should support where querying by a join field with hasMany relationship multiple times
+joins/int.spec.ts > Joins Field > should support where querying by a join field with relationship nested to a group
+joins/int.spec.ts > Joins Field > should support where querying by a join field with relationship nested to an array
+joins/int.spec.ts > Joins Field > should support where querying by a top level join field
+joins/int.spec.ts > Joins Field > should work id.in command delimited querying with joins
 joins/localized-group.int.spec.ts > Localized inverse joins > should match the document ID when filtering through a localized group and arrayPosts
 joins/localized-group.int.spec.ts > Localized inverse joins > should match the document ID when filtering through a localized group and relatedPosts
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should exclude trashed join targets before pagination at depth 0
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should exclude trashed join targets before pagination at depth 1
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should keep an outer document constraint when a nested OR matches the collection
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller in collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller nested collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_equals collection filters
+joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_in collection filters

@@ -12,6 +12,7 @@ use crate::{
     content::blocking,
     local::{Source, create, directory, path_in},
     replace::{archived_name, local_upload, rename, replace_files},
+    restore::{AtRequest, check_transforms},
     stored::{StoredFile, entry, stored_files, with_original},
 };
 
@@ -45,6 +46,8 @@ impl FileOperations for Files {
             current,
             selected,
         } = args;
+        check_transforms(&req, &collection, &selected).await?;
+        let at_request = AtRequest::plan(&req, &collection, &id, &selected).await?;
         let api = &req.cms.config.routes.api;
         let current = with_original(api, &collection, current);
         let selected = with_original(api, &collection, selected);
@@ -61,6 +64,11 @@ impl FileOperations for Files {
         files.retain(|file| used.iter().all(|used| used.key != file.key));
         copy_files(&req, &collection, &mut restored, files).await?;
         replace_files(&req, &collection, &id, &current, &restored, vec![], false).await?;
+        if let Some(at_request) = at_request {
+            at_request
+                .apply(&req, &collection, &id, &mut restored)
+                .await?;
+        }
         Ok(restored)
     }
 

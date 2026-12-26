@@ -1,18 +1,68 @@
-use cargohold_contracts::{Document, Error, Result, Value, document};
+use cargohold_contracts::{Document, Req, Result, Value, document, js_number};
+use cargohold_fields::js::{is_number, is_truthy, to_number};
 
-use crate::names::can_resize;
+use crate::{
+    content::Content,
+    probe::{Dimensions, dimensions},
+    state::{Problem, invalid, is_same, number_problem, path_of, problem},
+    stored::is_built_on_request,
+};
 
 const CENTRE: Point = Point { x: 50.0, y: 50.0 };
 
+pub type Size = (f64, f64);
+
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Point {
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Rectangle {
     x: f64,
     y: f64,
+    width: f64,
+    height: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Crop {
+    area: Rectangle,
+    is_in_pixels: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Edits {
+    crop: Option<Crop>,
+    width: Option<f64>,
+    height: Option<f64>,
+    pub focal_point: Option<Point>,
+}
+
+fn round(number: f64) -> f64 {
+    (number + 0.5).floor()
+}
+
+fn whole_pixels(size: f64) -> f64 {
+    round(size).max(1.0)
+}
+
+fn number(object: Option<&Document>, key: &str) -> f64 {
+    let value = object.and_then(|object| object.get(key));
+    value.map_or(f64::NAN, to_number)
 }
 
 impl Point {
+    pub fn from_value(value: Option<&Value>) -> Option<Self> {
+        let point = Some(value?.as_object()?);
+        Some(Self {
+            x: number(point, "x"),
+            y: number(point, "y"),
+        })
+    }
+
     fn rounded(self) -> Self {
-        let round = |side: f64| (side + 0.5).floor();
         Self {
             x: round(self.x),
             y: round(self.y),
@@ -20,199 +70,433 @@ impl Point {
     }
 }
 
-fn number(value: Option<&Value>) -> Option<f64> {
-    match value? {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.trim().parse().ok(),
-        Value::Bool(is_one) => Some(f64::from(u8::from(*is_one))),
-        _ => None,
+impl From<Point> for Value {
+    fn from(Point { x, y }: Point) -> Self {
+        document! { "x": js_number(x), "y": js_number(y) }.into()
     }
 }
 
-fn point(x: Option<&Value>, y: Option<&Value>) -> Option<Point> {
-    Some(Point {
-        x: number(x)?,
-        y: number(y)?,
-    })
-}
-
-fn json_number(number: f64) -> Value {
-    if number.fract() == 0.0 {
-        Value::from(number as i64)
-    } else {
-        Value::from(number)
+impl Rectangle {
+    fn from_value(value: Option<&Value>) -> Option<Self> {
+        let area = Some(value?.as_object()?);
+        Some(Self {
+            x: number(area, "x"),
+            y: number(area, "y"),
+            width: number(area, "width"),
+            height: number(area, "height"),
+        })
     }
 }
 
-fn to_saved(transforms: Document) -> Value {
-    if transforms.is_empty() {
-        Value::Null
-    } else {
-        transforms.into()
+impl Crop {
+    const FULL: Self = Self {
+        area: Rectangle {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 100.0,
+        },
+        is_in_pixels: false,
+    };
+
+    fn of_pixels(area: Rectangle, (width, height): Size) -> Self {
+        Self {
+            area: Rectangle {
+                x: area.x / width * 100.0,
+                y: area.y / height * 100.0,
+                width: area.width / width * 100.0,
+                height: area.height / height * 100.0,
+            },
+            is_in_pixels: false,
+        }
     }
-}
 
-pub struct Edits {
-    transforms: Value,
-    has_focal_point: bool,
-    saved: Option<Point>,
-    applied: Option<Point>,
-}
+    fn in_pixels(self, (width, height): Size) -> Rectangle {
+        let scale = |value: f64, size: f64| match self.is_in_pixels {
+            true => round(value),
+            false => round(value / 100.0 * size),
+        };
+        let x = scale(self.area.x, width).min(width - 1.0);
+        let y = scale(self.area.y, height).min(height - 1.0);
+        Rectangle {
+            x,
+            y,
+            width: scale(self.area.width, width).min(width - x).max(1.0),
+            height: scale(self.area.height, height).min(height - y).max(1.0),
+        }
+    }
 
-pub struct Current<'a> {
-    pub data: &'a Document,
-    pub stored: Option<&'a Document>,
-    pub has_new_file: bool,
-    pub is_create: bool,
+    fn to_save(self, size: Option<Size>, original: Size) -> Option<Rectangle> {
+        let area = (self != Self::FULL).then(|| self.in_pixels(original));
+        let Some((width, height)) = size else {
+            return area;
+        };
+        let (width, height) = (whole_pixels(width), whole_pixels(height));
+        let x = area.map_or(0.0, |area| area.x).min(original.0 - width);
+        let y = area.map_or(0.0, |area| area.y).min(original.1 - height);
+        let is_whole = x == 0.0 && y == 0.0 && (width, height) == original;
+        (!is_whole).then_some(Rectangle {
+            x,
+            y,
+            width,
+            height,
+        })
+    }
 }
 
 impl Edits {
-    pub fn new(query: &Document, has_focal_point: bool, current: &Current<'_>) -> Result<Self> {
-        let query = query.get("uploadEdits").and_then(Value::as_object);
-        let has_edit = |name: &str| query.is_some_and(|edits| edits.contains_key(name));
-        let submitted = current.data.get("_transforms");
-        if has_edit("crop")
-            || has_edit("widthInPixels")
-            || has_edit("heightInPixels")
-            || submitted.is_some_and(|transforms| !transforms.is_null())
-        {
-            return Err(Error::not_implemented("cropping images"));
-        }
-        let get = |name: &str| current.data.get(name);
-        let queried = query
-            .and_then(|edits| edits.get("focalPoint")?.as_object())
-            .and_then(|focal| point(focal.get("x"), focal.get("y")));
-        let given = point(get("focalX"), get("focalY"));
-        let given = given.filter(|given| given.x != 0.0 && given.y != 0.0);
-        let requested = queried
-            .or(given)
-            .or_else(|| current.is_create.then_some(CENTRE));
-
-        let previous = current.stored.and_then(|doc| doc.get("_transforms"));
-        let previous = previous.filter(|_| !current.has_new_file && submitted.is_none());
-        let previous = previous.and_then(Value::as_object);
-        let saved = previous.and_then(|previous| {
-            let focal = previous.get("focalPoint")?;
-            point(focal.get("x"), focal.get("y"))
-        });
-        let stored = |name: &str| current.stored.and_then(|doc| doc.get(name));
-        let now = saved
-            .or_else(|| point(stored("focalX"), stored("focalY")))
-            .unwrap_or(CENTRE);
-        let changed = |name: &str| {
-            number(get(name)).filter(|value| stored(name).and_then(Value::as_f64) != Some(*value))
-        };
-        let written = queried.or(match (changed("focalX"), changed("focalY")) {
-            (None, None) => None,
-            (x, y) => Some(Point {
-                x: x.unwrap_or(now.x),
-                y: y.unwrap_or(now.y),
+    fn of_query(query: &Document) -> Option<Self> {
+        let edits = query.get("uploadEdits")?.as_object()?;
+        let side = |name: &str| edits.get(name).map(to_number);
+        let crop = edits.get("crop").and_then(Value::as_object);
+        Some(Self {
+            crop: Rectangle::from_value(edits.get("crop")).map(|area| Crop {
+                area,
+                is_in_pixels: crop.and_then(|crop| crop.get("unit")?.as_str()) == Some("px"),
             }),
-        });
-        let written = written.filter(|written| *written != now);
-
-        let mut transforms = previous.cloned().unwrap_or_default();
-        if let Some(Point { x, y }) = written {
-            let focal = document! { "x": json_number(x), "y": json_number(y) };
-            transforms.insert("focalPoint".into(), focal.into());
-        }
-        let is_reset = saved.is_some() || current.has_new_file || submitted.is_some();
-        let kept = if is_reset { CENTRE } else { now };
-        let next = written.or(saved).unwrap_or(kept);
-        let has_change = next != now;
-        Ok(Self {
-            has_focal_point,
-            saved: (written.or(saved).is_some() || has_change).then(|| next.rounded()),
-            applied: (requested.is_some() || has_change).then(|| next.rounded()),
-            transforms: to_saved(transforms),
+            width: side("widthInPixels"),
+            height: side("heightInPixels"),
+            focal_point: Point::from_value(edits.get("focalPoint")),
         })
     }
 
-    pub fn of_copy(has_focal_point: bool, data: &Document, source: &Document) -> Self {
-        let side = |name: &str| {
-            let given = number(data.get(name)).filter(|given| *given != 0.0);
-            given.or_else(|| number(source.get(name))).unwrap_or(50.0)
-        };
-        let transforms = source.get("_transforms").and_then(Value::as_object);
-        let mut transforms = transforms.cloned().unwrap_or_default();
-        transforms.shift_remove("crop");
-        let focal = transforms.get("focalPoint").and_then(Value::as_object);
-        let applied = Point {
-            x: side("focalX"),
-            y: side("focalY"),
-        };
+    pub fn query_changes_size(query: &Document) -> bool {
+        Self::of_query(query).is_some_and(|edits| edits.changes_size())
+    }
+
+    fn changes_size(&self) -> bool {
+        let has = |side: Option<f64>| side.is_some_and(|side| side != 0.0);
+        self.crop.is_some() || has(self.width) || has(self.height)
+    }
+
+    fn size(&self) -> Option<Size> {
+        self.crop?;
+        Some((self.width?, self.height?))
+    }
+
+    fn with_crop(self, area: Rectangle, original: Size) -> Self {
         Self {
-            has_focal_point,
-            saved: focal
-                .and_then(|focal| point(focal.get("x"), focal.get("y")))
-                .map(Point::rounded),
-            applied: Some(applied.rounded()),
-            transforms: to_saved(transforms),
+            crop: Some(Crop::of_pixels(area, original)),
+            width: Some(area.width),
+            height: Some(area.height),
+            ..self
         }
     }
 
-    pub fn changes_focal_point(&self, data: &Document) -> bool {
-        self.applied
-            .is_some_and(|applied| point(data.get("focalX"), data.get("focalY")) != Some(applied))
+    pub fn has_edit(&self, data: &Document) -> bool {
+        let is_at = |key: &str, side: f64| data.get(key).and_then(Value::as_f64) == Some(side);
+        self.changes_size()
+            || self
+                .focal_point
+                .is_some_and(|point| !is_at("focalX", point.x) || !is_at("focalY", point.y))
     }
 
-    pub fn apply(&self, data: &mut Document, mime_type: Option<&str>) {
-        let applied = self.applied.filter(|_| mime_type.is_some_and(can_resize));
-        let point = self.saved.or(applied).filter(|_| self.has_focal_point);
-        if let Some(Point { x, y }) = point {
-            data.insert("focalX".into(), json_number(x));
-            data.insert("focalY".into(), json_number(y));
+    pub fn changes_focal_point(&self, current: &Document) -> bool {
+        let side = |key: &str| match current.get(key) {
+            None | Some(Value::Null) => 50.0,
+            Some(value) => value.as_f64().unwrap_or(f64::NAN),
+        };
+        self.focal_point
+            .is_some_and(|point| point.x != side("focalX") || point.y != side("focalY"))
+    }
+
+    pub fn resets_crop(&self, original: &Document) -> bool {
+        let is_kept = |side: Option<f64>, name: &str| {
+            side.is_none_or(|side| original.get(name).and_then(Value::as_f64) == Some(side))
+        };
+        self.crop == Some(Crop::FULL)
+            && is_kept(self.width, "width")
+            && is_kept(self.height, "height")
+    }
+
+    pub fn with_saved(self, transforms: &Value, original: &Document) -> Self {
+        let mut edits = self;
+        let crop = Rectangle::from_value(transforms.get("crop"));
+        if let (None, Some(area), Some(size)) = (edits.crop, crop, size_of(original)) {
+            edits = edits.with_crop(area, size);
         }
-        data.insert("_transforms".into(), self.transforms.clone());
+        let saved = Point::from_value(transforms.get("focalPoint"));
+        edits.focal_point = edits.focal_point.or(saved);
+        edits
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use cargohold_contracts::json;
+pub fn size_of(doc: &Document) -> Option<Size> {
+    let side = |name: &str| doc.get(name)?.as_f64().filter(|side| *side != 0.0);
+    Some((side("width")?, side("height")?))
+}
 
-    use super::*;
+fn original_size(current: Option<&Document>, content: Option<&Content>) -> Option<Size> {
+    if let Some(content) = content {
+        let Dimensions { width, height } = dimensions(content).ok()??;
+        return Some((width as f64, height as f64));
+    }
+    let current = current?;
+    let original = current.get("original").and_then(Value::as_object);
+    let original = original.filter(|original| is_truthy(original.get("width")));
+    size_of(original.unwrap_or(current))
+}
 
-    fn saved(query: Value, data: Document, stored: Option<Document>, has_new_file: bool) -> Value {
-        let query = query.as_object().unwrap();
-        let current = Current {
-            data: &data,
-            stored: stored.as_ref(),
-            has_new_file,
-            is_create: stored.is_none(),
+#[derive(Clone, Debug, PartialEq)]
+enum Change {
+    None,
+    RemoveCrop,
+    Set {
+        focal_point: Option<Point>,
+        transforms: Value,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Resolved {
+    change: Change,
+    pub edits: Edits,
+    pub waits_for_file: bool,
+}
+
+impl Resolved {
+    pub fn apply(&self, doc: &mut Document) {
+        match &self.change {
+            Change::None => {}
+            Change::RemoveCrop => {
+                let transforms = doc.get("_transforms").and_then(Value::as_object);
+                let mut transforms = transforms.cloned().unwrap_or_default();
+                transforms.shift_remove("crop");
+                doc.insert("_transforms".into(), saved(transforms.into()));
+            }
+            Change::Set {
+                focal_point,
+                transforms,
+            } => {
+                if let Some(point) = focal_point {
+                    set_focal_point(doc, *point);
+                }
+                doc.insert("_transforms".into(), transforms.clone());
+            }
+        }
+    }
+}
+
+pub fn set_focal_point(doc: &mut Document, point: Point) {
+    let Point { x, y } = point.rounded();
+    doc.insert("focalX".into(), js_number(x));
+    doc.insert("focalY".into(), js_number(y));
+}
+
+fn saved(transforms: Value) -> Value {
+    match transforms {
+        Value::Object(transforms) if transforms.is_empty() => Value::Null,
+        transforms => transforms,
+    }
+}
+
+pub fn of_copy(query: &Document, data: &Document, source: &Document) -> Resolved {
+    let mut edits = Edits::of_query(query).unwrap_or_default();
+    let has_point = source.contains_key("focalX") && source.contains_key("focalY");
+    let side = |name: &str| {
+        let own = data.get(name).filter(|own| is_truthy(Some(own)));
+        own.or_else(|| source.get(name)).map_or(f64::NAN, to_number)
+    };
+    let is_kept = |name: &str| is_same(data.get(name), source.get(name));
+    if edits.focal_point.is_none() {
+        if has_point && is_kept("focalX") && is_kept("focalY") {
+            edits = Edits::default();
+        } else if has_point {
+            edits.focal_point = Some(Point {
+                x: side("focalX"),
+                y: side("focalY"),
+            });
+        } else {
+            edits.focal_point = given_point(data).or(Some(CENTRE));
+        }
+    }
+    Resolved {
+        change: match is_built_on_request(source) {
+            true => Change::None,
+            false => Change::RemoveCrop,
+        },
+        edits,
+        waits_for_file: false,
+    }
+}
+
+fn given_point(data: &Document) -> Option<Point> {
+    let has = |name: &str| is_truthy(data.get(name));
+    (has("focalX") && has("focalY")).then(|| Point {
+        x: number(Some(data), "focalX"),
+        y: number(Some(data), "focalY"),
+    })
+}
+
+pub struct Input<'a> {
+    pub collection: &'a str,
+    pub content: Option<&'a Content>,
+    pub data: &'a Document,
+    pub can_wait_for_file: bool,
+    pub has_focal_point: bool,
+    pub req: &'a Req,
+    pub stored: Option<&'a Document>,
+}
+
+impl Input<'_> {
+    fn fail(&self, problem: Problem) -> Result<()> {
+        Err(invalid(self.req, self.collection, [problem]))
+    }
+
+    fn written_point(&self, queried: Option<Point>, current: Point) -> Option<Point> {
+        if queried.is_some() {
+            return queried;
+        }
+        let written = |name: &str| {
+            let value = self.data.get(name).filter(|value| is_number(value))?;
+            let stored = self.stored.and_then(|stored| stored.get(name)?.as_f64());
+            Some(to_number(value)).filter(|value| Some(*value) != stored)
         };
-        let mut saved = Document::new();
-        let edits = Edits::new(query, true, &current).unwrap();
-        edits.apply(&mut saved, has_new_file.then_some("image/png"));
-        saved.into()
+        match (written("focalX"), written("focalY")) {
+            (None, None) => None,
+            (x, y) => Some(Point {
+                x: x.unwrap_or(current.x),
+                y: y.unwrap_or(current.y),
+            }),
+        }
     }
 
-    #[test]
-    fn a_new_image_starts_from_the_centre() {
-        let centre = json!({ "focalX": 50, "focalY": 50, "_transforms": null });
-        assert_eq!(saved(json!({}), document! {}, None, true), centre);
-        let old = document! { "focalX": 10, "focalY": 20, "_transforms": null };
-        assert_eq!(saved(json!({}), document! {}, Some(old), true), centre);
-    }
+    pub fn resolve(&self) -> Result<Resolved> {
+        let mut query = Edits::of_query(&self.req.query);
+        let has_new_file = self.content.is_some();
+        let is_create = self.stored.is_none();
+        let mut edits = query.unwrap_or_default();
+        if edits.focal_point.is_none() {
+            edits.focal_point = given_point(self.data).or(is_create.then_some(CENTRE));
+            if let Some(query) = &mut query {
+                query.focal_point = edits.focal_point;
+            }
+        }
+        let query = query.unwrap_or_default();
 
-    #[test]
-    fn a_written_focal_point_is_saved() {
-        let query = json!({ "uploadEdits": { "focalPoint": { "x": "10.4", "y": "20.5" } } });
-        let written = json!({
-            "focalX": 10, "focalY": 21, "_transforms": { "focalPoint": { "x": 10.4, "y": 20.5 } },
+        let stored = self.stored.and_then(|stored| stored.get("_transforms"));
+        let previous = stored.filter(|_| !has_new_file).unwrap_or(&Value::Null);
+        let submitted = self.data.get("_transforms");
+        if let Some(problem) = submitted.and_then(number_problem) {
+            self.fail(problem)?;
+        }
+        let crop_of = |state: &Value| Rectangle::from_value(state.get("crop"));
+        let submitted_crop = submitted.is_some_and(|state| is_truthy(state.get("crop")));
+        let is_cropped = submitted_crop || query.crop.is_some();
+        let original = (is_cropped || is_truthy(previous.get("crop")))
+            .then(|| original_size(self.stored, self.content))
+            .flatten();
+        if is_cropped && original.is_none() && self.can_wait_for_file {
+            return Ok(Resolved {
+                change: Change::None,
+                edits,
+                waits_for_file: true,
+            });
+        }
+        if let Some(submitted) = submitted {
+            let crop = || path_of(Some("crop"));
+            let found = if submitted_crop && original.is_none() {
+                let message = "crop: needs an image with known dimensions";
+                Some((crop(), message.into()))
+            } else {
+                problem(
+                    &self.req.cms.config.upload.transformers,
+                    submitted,
+                    original,
+                )?
+            };
+            if let Some(found) = found {
+                self.fail(found)?;
+            }
+        }
+        if let (Some((width, height)), Some((image_width, image_height))) = (query.size(), original)
+        {
+            let (width, height) = (whole_pixels(width), whole_pixels(height));
+            if !(width <= image_width && height <= image_height) {
+                let vars = document! {
+                    "cropHeight": js_number(height),
+                    "cropWidth": js_number(width),
+                    "imageHeight": js_number(image_height),
+                    "imageWidth": js_number(image_width),
+                };
+                let message = self.req.t_with("upload:cropLargerThanImage", &vars);
+                self.fail((path_of(Some("crop")), message))?;
+            }
+        }
+
+        let previous_point = Point::from_value(previous.get("focalPoint"));
+        let stored_point = self.stored.and_then(|stored| {
+            let sides = [stored.get("focalX")?, stored.get("focalY")?];
+            let [x, y] = sides.map(|side| is_number(side).then(|| to_number(side)));
+            Some(Point { x: x?, y: y? })
         });
-        assert_eq!(saved(query, document! {}, None, true), written);
+        let current = previous_point.or(stored_point).unwrap_or(CENTRE);
+        let state = submitted.unwrap_or(previous);
+        let mut next = state.as_object().cloned();
+        if let (Some(crop), Some(original)) = (query.crop, original) {
+            let next = next.get_or_insert_default();
+            next.shift_remove("crop");
+            if let Some(area) = crop.to_save(query.size(), original) {
+                let area = document! {
+                    "height": js_number(area.height),
+                    "width": js_number(area.width),
+                    "x": js_number(area.x),
+                    "y": js_number(area.y),
+                };
+                next.insert("crop".into(), area.into());
+            }
+        }
+        let submitted_point =
+            submitted.and_then(|state| Point::from_value(state.get("focalPoint")));
+        let written = submitted_point.or_else(|| self.written_point(query.focal_point, current));
+        if let Some(written) = written.filter(|written| *written != current) {
+            let next = next.get_or_insert_default();
+            next.insert("focalPoint".into(), written.into());
+        }
+        let is_older = previous.is_null() && !has_new_file && !is_create;
+        if let Some(next) = &mut next
+            && !next.contains_key("focalPoint")
+            && is_older
+            && current != CENTRE
+        {
+            next.insert("focalPoint".into(), current.into());
+        }
 
-        let old = document! { "focalX": 10, "focalY": 20 };
-        assert_eq!(
-            saved(json!({}), old.clone(), Some(old.clone()), false),
-            json!({ "_transforms": null })
-        );
-        assert_eq!(
-            saved(json!({}), document! { "focalY": 30 }, Some(old), false),
-            json!({
-                "focalX": 10, "focalY": 30, "_transforms": { "focalPoint": { "x": 10, "y": 30 } },
-            })
-        );
+        let next = saved(next.map_or(Value::Null, Value::Object));
+        let own_point = Point::from_value(next.get("focalPoint"));
+        let is_reset = previous_point.is_some() || has_new_file || submitted == Some(&Value::Null);
+        let point = own_point.unwrap_or(if is_reset { CENTRE } else { current });
+        let has_change = point != current;
+        let point = point.rounded();
+
+        let has_point = edits.focal_point.is_some() || has_change;
+        edits.focal_point = has_point.then_some(point);
+        if let Some(original) = original {
+            let kept_point = (point != CENTRE).then_some(point);
+            let has_crop_change = !is_same(previous.get("crop"), next.get("crop"));
+            let is_applied = has_new_file || has_crop_change || has_change;
+            if edits.crop.is_some() {
+                edits.focal_point = edits.focal_point.or(kept_point);
+            } else if let Some(area) = crop_of(&next).filter(|_| is_applied) {
+                edits.focal_point = edits.focal_point.or(kept_point);
+                edits = edits.with_crop(area, original);
+            } else if crop_of(previous).is_some() && crop_of(&next).is_none() {
+                edits = Edits {
+                    crop: Some(Crop::FULL),
+                    width: Some(original.0),
+                    height: Some(original.1),
+                    focal_point: edits.focal_point.or(kept_point),
+                };
+            }
+        }
+        let has_point = self.has_focal_point && (own_point.is_some() || has_change);
+        Ok(Resolved {
+            change: Change::Set {
+                focal_point: has_point.then_some(point),
+                transforms: next,
+            },
+            edits,
+            waits_for_file: false,
+        })
     }
 }
