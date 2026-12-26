@@ -12,6 +12,7 @@ pub use cargohold_app::{
     generate_types, input_schema, sanitize, tag_field,
 };
 pub use cargohold_cli::Program;
+pub use cargohold_cloud_storage as storage;
 pub use cargohold_contracts::*;
 pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
 pub use cargohold_files::{

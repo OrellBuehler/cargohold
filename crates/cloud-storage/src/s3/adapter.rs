@@ -65,7 +65,8 @@ impl S3Adapter {
         } = folder.reserve(&req, &upload, None).await?;
         let mut call = Call::new(Method::PUT, &key)
             .header("content-type", upload.mime_type.as_str())
-            .header("if-none-match", "*");
+            .header("if-none-match", "*")
+            .query("x-id", "PutObject");
         if limit.is_some_and(f64::is_finite) {
             call = call.header("content-length", upload.filesize.to_string());
         }
@@ -123,7 +124,7 @@ impl CloudAdapter for S3Adapter {
         if !self.uses_signed_url(&args).await? {
             return Ok(serve_object(&*self.bucket, &key, &args).await);
         }
-        let call = Call::new(Method::GET, &key);
+        let call = Call::new(Method::GET, &key).query("x-id", "GetObject");
         let url = self.bucket.presign(call, self.downloads.expires_in).await?;
         let mut response = Response::new(Body::Empty);
         *response.status_mut() = StatusCode::FOUND;

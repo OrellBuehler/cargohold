@@ -351,6 +351,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-auth",
  "cargohold-cli",
+ "cargohold-cloud-storage",
  "cargohold-contracts",
  "cargohold-db-postgres",
  "cargohold-files",
@@ -894,6 +895,7 @@ dependencies = [
  "http",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

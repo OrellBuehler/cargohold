@@ -1,2 +1,4 @@
 pub mod auto_dedupe_blocks_plugin;
+pub mod prove_source_hash_transformer;
+pub mod storage_emulators;
 pub mod storage_media_sharp_options;

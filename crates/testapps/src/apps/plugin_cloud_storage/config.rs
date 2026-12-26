@@ -9,10 +9,9 @@ use crate::apps::plugin_cloud_storage::{
         unversioned_cloud_media, users, versioned_cloud_media, versioned_converted_cloud_media,
         versioned_public_cloud_media, versioned_public_variant_cloud_media, versioned_s3_media,
     },
-    r2, sharp,
+    r2, s3, sharp,
 };
 
-// Not ported yet: storage, plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294
 pub fn config(config: Config) -> Config {
     config
         .plugin(cloud::test_metadata().plugin())
@@ -44,6 +43,7 @@ pub fn config(config: Config) -> Config {
             "/storage-r2-multi-part-upload-custom",
             r2::post_storage_r2_multi_part_upload_handler,
         ))
+        .storage([s3::storage(false)])
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .upload(
             UploadConfig::new()
