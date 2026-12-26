@@ -3,6 +3,7 @@ use cargohold_contracts::{
     db::{Create, FindOne},
     field,
 };
+use cargohold_fields::js::is_truthy;
 
 use crate::{
     encoding::random_hex,
@@ -61,7 +62,7 @@ pub async fn register(req: &Req, collection: &Collection, mut data: Document) ->
             }
         }
         if auth.verify.is_enabled() {
-            let is_verified = data.get("_verified") == Some(&Value::Bool(true));
+            let is_verified = is_truthy(data.get("_verified"));
             data.insert("_verified".into(), is_verified.into());
             data.insert("_verificationToken".into(), random_hex::<20>()?.into());
         }
