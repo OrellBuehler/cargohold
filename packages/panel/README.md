@@ -97,7 +97,7 @@ cargo build -p cargohold-testapps
 bun packages/panel/e2e.ts --server cargohold --retries 0 embed i18n
 ```
 
-This starts `target/debug/cargohold-testapp`, or the program that `CARGOHOLD_TESTAPP` names, with a panel built for the components of the test app. The program reads the panel from the folder in `CARGOHOLD_PANEL_DIR`. A small server in front of it answers the two addresses that exist only for tests: `/api/re-initialize` runs the original seed of the test app, and `/api/local-api` calls the Local API. Everything else goes to Cargohold unchanged. `CARGOHOLD_TESTAPP=… POSTGRES_URL=… PAYLOAD_DATABASE=postgres packages/panel/reference.sh embed` starts only the servers.
+This starts `target/debug/cargohold-testapp`, or the program that `CARGOHOLD_TESTAPP` names, with a panel built for the components of the test app. The program reads the panel from the folder in `CARGOHOLD_PANEL_DIR`. A small server in front of it answers the two addresses that exist only for tests: `/api/re-initialize` runs the original seed of the test app, later it puts the seeded rows and files back, and `/api/local-api` calls the Local API. Everything else goes to Cargohold unchanged. `CARGOHOLD_TESTAPP=… POSTGRES_URL=… PAYLOAD_DATABASE=postgres packages/panel/reference.sh embed` starts only the servers.
 
 `compat/pass/browser/` lists the tests that pass on Cargohold, one file for each area:
 

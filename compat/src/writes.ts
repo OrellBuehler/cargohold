@@ -490,6 +490,7 @@ const withCases = <T>(
       return schema && askMutation(random, schema, `${verb}${name}`, [...ids.values()].flat(), id)
     }
     const stuck = new Set<string>()
+    const failed = new Set<string>()
     const remove = async (slug: string, ids: unknown[]) => {
       const [{ error, ok, result }] = await call('delete', (side) => ({
         ...(ids[side] ? { id: ids[side] } : { where: { id: { equals: ids[side] ?? 0 } } }),
@@ -647,7 +648,9 @@ const withCases = <T>(
           reset = await isReset(dataFor(random, collection, ids, true))
         }
         if (!isSame('read before', await ask('GET', () => again))) {
-          reset || stuck.add(slug)
+          if (!reset || failed.has(slug)) {
+            stuck.add(slug)
+          }
           return asked
         }
       }
@@ -676,6 +679,9 @@ const withCases = <T>(
             ;[own[0], own[1]] = remember(answers, 'this document')
           } else if (kind === 'duplicate') {
             remember(answers, 'its copy')
+          }
+          if (isGlobal && hasFailed(answers[0])) {
+            failed.add(slug)
           }
           const isMissing = !isGlobal && own.includes(undefined)
           if (!isSame(kind, answers) || isMissing || answers[0].status === 0 || hasFailed(answers[0])) {
