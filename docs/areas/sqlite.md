@@ -49,6 +49,8 @@ What differs from Payload on purpose:
 - A checkbox is compared with `true`, `false`, 1 and 0, also in lists. Payload takes every other text for true, also `0` in a URL and the `false` in `in=true,false`.
 - `not_like` on numbers and relationships means `not_equals`, like on Postgres. Payload compares `2` with `2.0`, so it finds every document that has a value.
 - `select` returns points. Payload leaves them out.
+- A number is not less or greater than a list. Payload compares it with the text of the list, which is greater than every number.
+- With `locale=all`, a list in place of an object with languages is left out. Payload stores the places in the list as languages.
 - A list or an object in a text field is stored as JSON. Payload answers with an error, because its driver refuses them.
 - Turso keeps a small table `__turso_internal_seq_…` next to each table that it creates with `AUTOINCREMENT`, which is off by default.
 

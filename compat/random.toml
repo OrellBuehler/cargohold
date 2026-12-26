@@ -583,3 +583,24 @@ databases = ["sqlite"]
 reason = "An unknown `_status` and a `createdAt` that is no date are refused, Payload stores them"
 request = '"_status":(?!"(draft|published)"|null)|\b(created|deleted|updated)At"?: ?"(?!\d)'
 difference = '^((create|update)( many| global)?: (status: Payload 20\d, Cargohold 400 |body\.)|(read after [\w ]+|versions): )'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A number is not less or greater than a list. Payload compares it with the text of the list, which is greater than every number"
+request = '(\[[^\]]+\]\[(greater|less)_than(_equal)?\])(\[\d*\])?=[^&\n]*&([^\n]*&)?\S*\1'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "The rule of this checkbox is ported for `true` and `false`, Payload also takes text"
+request = '"checkboxRequiresTrue":"'
+difference = '^[\w -]+: (status: Payload 20\d, Cargohold 400 |body\.)'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A list in place of an object with languages is left out. Payload stores the places in the list as languages"
+request = '\?(\S*&)?locale=all .*":\['
+difference = '\.\d+: Payload .*, Cargohold nothing$|\.\w\w: Payload nothing, Cargohold \[\]$'
