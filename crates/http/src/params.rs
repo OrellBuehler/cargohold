@@ -1,5 +1,5 @@
 use cargohold_contracts::{Document, Error, Result, Value, js_number};
-use cargohold_fields::js::{is_number, to_number};
+use cargohold_fields::js::{is_number, is_truthy, to_number};
 use http::StatusCode;
 use serde::de::DeserializeOwned;
 
@@ -50,12 +50,11 @@ fn parse(name: &str, value: Value) -> Result<Option<Value>> {
     Ok(match (name, value) {
         (name, value) if FLAGS.contains(&name) => flag(&value).map(Value::Bool),
         (name, value) if NUMBERS.contains(&name) => number(&value),
-        ("select", value @ Value::Object(_)) => Some(with_flags(value)),
+        ("select", value) => selection(value),
         ("populate", Value::Object(populate)) => Some(
             populate
                 .into_iter()
-                .filter(|(_, select)| select.is_object())
-                .map(|(collection, select)| (collection, with_flags(select)))
+                .filter_map(|(collection, select)| Some((collection, selection(select)?)))
                 .collect(),
         ),
         ("joins", Value::Object(joins)) => Some(
@@ -65,7 +64,7 @@ fn parse(name: &str, value: Value) -> Result<Option<Value>> {
                 .collect(),
         ),
         ("joins", Value::Bool(false)) => Some(false.into()),
-        ("select" | "populate" | "joins", _) => None,
+        ("populate" | "joins", _) => None,
         ("sort", Value::String(sort)) => Some(sort.split(',').collect()),
         ("sort", Value::Array(sort)) if sort.iter().all(Value::is_string) => Some(sort.into()),
         ("sort", _) => None,
@@ -91,11 +90,23 @@ fn number(value: &Value) -> Option<Value> {
     is_number(value).then(|| js_number(to_number(value).clamp(-MAX, MAX).trunc()))
 }
 
+fn selection(select: Value) -> Option<Value> {
+    match select {
+        Value::Object(_) | Value::Array(_) => Some(with_flags(select)),
+        select => is_truthy(Some(&select)).then(|| Value::Object(Document::new())),
+    }
+}
+
 fn with_flags(value: Value) -> Value {
     match value {
         Value::Object(object) => object
             .into_iter()
             .map(|(key, value)| (key, with_flags(value)))
+            .collect(),
+        Value::Array(items) => items
+            .into_iter()
+            .enumerate()
+            .map(|(index, value)| (index.to_string(), with_flags(value)))
             .collect(),
         value => flag(&value).map_or(value, Value::Bool),
     }
@@ -169,12 +180,38 @@ mod tests {
                 "sort": ["a", "-b"],
                 "where": { "id": { "in": [1] } },
                 "select": { "title": true, "group": { "text": false } },
-                "populate": { "posts": { "title": true } },
+                "populate": { "posts": { "title": true }, "pages": {} },
                 "joins": { "posts": { "count": true, "limit": 2 }, "tags": false },
             })
         );
         let find: Find = pick(&query, &names, Document::new()).unwrap();
         assert!(!find.pagination && !find.override_access);
+    }
+
+    #[test]
+    fn odd_selections_are_read_like_in_javascript() {
+        let read = |query: &str| -> Value {
+            pick(
+                &parse_query(query),
+                &["select", "populate"],
+                Document::new(),
+            )
+            .unwrap()
+        };
+        assert_eq!(read("select="), json!({}));
+        assert_eq!(read("select=title"), json!({ "select": {} }));
+        assert_eq!(
+            read("select[]=title"),
+            json!({ "select": { "0": "title" } })
+        );
+        assert_eq!(
+            read("select[title]=false&select[title]=true"),
+            json!({ "select": { "title": { "0": false, "1": true } } })
+        );
+        assert_eq!(
+            read("populate[posts]=title&populate[pages]="),
+            json!({ "populate": { "posts": {} } })
+        );
     }
 
     #[test]
