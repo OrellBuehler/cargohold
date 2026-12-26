@@ -28,6 +28,6 @@ This shows that the file was built from this repository, by this workflow, from 
 
 ## crates.io
 
-The libraries are not there yet. crates.io takes no library that needs a changed copy of another one, and Cargohold needs its [changed MongoDB driver](../vendor/mongodb/CHANGES.md), which builds without C. Its makers have to accept the change first.
+The libraries are not there yet. crates.io takes no library that needs a changed copy of another one, and Cargohold needs its [changed MongoDB driver](../vendor/mongodb/CHANGES.md), which builds without C. Its makers have to accept the change first. After that, each library in `[workspace.dependencies]` needs a `version` next to its `path`, and `crates/cli` needs its own copies of the files that it takes from the root of the repository and from `packages/panel`.
 
 Until then an app gets Cargohold from this repository. `cargohold new` and `cargohold port` of a released tool write the tag of the release into the app's `Cargo.toml`.
