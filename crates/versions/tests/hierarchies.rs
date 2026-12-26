@@ -93,6 +93,40 @@ fn a_parent_below_the_document_is_refused() {
 }
 
 #[test]
+fn a_parent_without_an_id_is_refused() {
+    run(async {
+        let hierarchy = Hierarchy::new().collection_specific(CollectionSpecific {
+            field_name: Some("types".into()),
+        });
+        let posts = Collection::new("posts").field(relationship("_h_pages", "pages"));
+        let config = Config::new("secret", Memory)
+            .collection(pages(hierarchy))
+            .collection(posts);
+        let cms = start(config).await.unwrap();
+        for (slug, data, message) in [
+            (
+                "pages",
+                document! { "parent": [1] },
+                "Choose a different parent. This selection would create a loop.",
+            ),
+            (
+                "posts",
+                document! { "parent": 1.5 },
+                "Hierarchy item with ID 1.5 not found",
+            ),
+        ] {
+            let args = Create::new(slug, data).override_access(true);
+            let error = cms.create(args).await.unwrap_err();
+            assert_eq!(error.status, 400);
+            assert_eq!(
+                error.data.as_ref().unwrap()["errors"][0]["message"],
+                message
+            );
+        }
+    });
+}
+
+#[test]
 fn a_path_ends_where_a_parent_cannot_be_read() {
     run(async {
         let (cms, watched) = watch(&cms(pages(Hierarchy::new())).await);
