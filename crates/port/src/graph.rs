@@ -152,6 +152,7 @@ impl Graph {
         let status = Command::new("node")
             .args(["--no-deprecation", "--max-old-space-size=4096"])
             .args([&reader, &input, &output])
+            .current_dir(root)
             .status()
             .map_err(|error| format!("Node could not be started: {error}"))?;
         let graph = fs::read(&output);

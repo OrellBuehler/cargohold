@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{
     Result,
@@ -31,6 +31,18 @@ pub struct Target {
     pub own_apps: Vec<(String, String)>,
 }
 
+impl Target {
+    pub fn new(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            base: "crate::app".into(),
+            is_list: false,
+            panel: None,
+            own_apps: Vec::new(),
+        }
+    }
+}
+
 pub fn write_data(emitted: &Emitted, folder: &Path) -> Result<()> {
     for app in &emitted.apps {
         let path = folder.join(format!("{}.json", app.name));
@@ -42,6 +54,7 @@ pub fn write_data(emitted: &Emitted, folder: &Path) -> Result<()> {
 pub struct Written {
     pub files: usize,
     pub kept: Vec<String>,
+    pub variables: Vec<String>,
 }
 
 pub fn write_modules(
@@ -185,18 +198,21 @@ fn write_all(
         &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
     )?;
+    let read = read_variables(project, &target.folder)?;
     let mut report = report(emitted);
     if !target.is_list {
         let folder = target.folder.canonicalize()?;
         let components = Components::read(project, &emitted.apps, &folder);
         components.write(&folder)?;
         report += &components.report(&project.root, target.panel.as_deref())?;
-        report += &environment(project, &folder)?;
+        report += &types(emitted, project);
+        report += &environment(project, &read);
     }
     write(&target.folder.join(REPORT), &report)?;
     Ok(Written {
         files: files.len(),
         kept,
+        variables: read,
     })
 }
 
@@ -387,29 +403,49 @@ fn report(emitted: &Emitted) -> String {
     text
 }
 
-fn environment(project: &Project<'_>, folder: &Path) -> Result<String> {
+fn types(emitted: &Emitted, project: &Project<'_>) -> String {
+    let Some(app) = emitted.apps.first() else {
+        return String::new();
+    };
+    let own = &app.data["typescript"]["outputFile"];
+    let file = own.as_str().unwrap_or("payload-types.ts");
+    let path = app.folder.join(file);
+    let path = path.strip_prefix(&project.root).unwrap_or(&path).display();
+    let name = project.root.file_name().unwrap_or_default();
+    format!(
+        "\n## Types for the website\n\n`cargohold generate:types` writes `{file}` into the folder of the Rust app. \
+         The website reads `{path}` in its own folder. To write there, set `TypescriptConfig::output_file` to the path \
+         of that file, such as `../{}/{path}`.\n",
+        name.to_string_lossy()
+    )
+}
+
+fn read_variables(project: &Project<'_>, folder: &Path) -> Result<Vec<String>> {
     let mut code = String::new();
     add_code(folder, &mut code)?;
     let is_read = |name: &str| match name {
         NODE_ENV => code.contains("node_env()"),
         name => code.contains(&quote(name)),
     };
-    let (read, unread): (Vec<_>, Vec<_>) = project
-        .variables()
-        .into_iter()
-        .partition(|(name, _)| is_read(name));
+    let names = project.variables().into_keys();
+    Ok(names.filter(|name| is_read(name)).collect())
+}
+
+fn environment(project: &Project<'_>, read: &[String]) -> String {
+    let mut unread = project.variables();
+    unread.retain(|name, _| !read.contains(name));
     let mut text = String::new();
     if read.is_empty() && unread.is_empty() {
-        return Ok(text);
+        return text;
     }
     text.push_str("\n## Environment variables\n");
     if !read.is_empty() {
         text.push_str("\nThe Rust code reads the same variables as the app:\n\n");
     }
-    for (name, _) in &read {
+    for name in read {
         text.push_str(&format!("- `{name}`\n"));
     }
-    if read.iter().any(|(name, _)| name == NODE_ENV) {
+    if read.iter().any(|name| name == NODE_ENV) {
         text.push_str(
             "\nWithout `NODE_ENV`, a release build is in `production` and a debug build in `development`, like `next start` and `next dev`.\n",
         );
@@ -420,7 +456,7 @@ fn environment(project: &Project<'_>, folder: &Path) -> Result<String> {
     for (name, location) in unread {
         text.push_str(&format!("- `{name}`, `{location}`\n"));
     }
-    Ok(text)
+    text
 }
 
 fn add_code(folder: &Path, code: &mut String) -> Result<()> {
@@ -433,8 +469,4 @@ fn add_code(folder: &Path, code: &mut String) -> Result<()> {
         }
     }
     Ok(())
-}
-
-pub fn summary(emitted: &Emitted) -> Value {
-    json!({ "counts": emitted.counts, "left": group_left(&emitted.left) })
 }

@@ -938,6 +938,17 @@ impl Aliases {
     }
 }
 
+pub fn find_config(root: &Path) -> Result<PathBuf> {
+    let known = Aliases::read(root)?.resolve(root, "@payload-config");
+    let usual = ["src/payload.config", "payload.config"];
+    known
+        .or_else(|| usual.iter().find_map(|name| find_file(&root.join(name))))
+        .ok_or_else(|| {
+            let folder = root.display();
+            format!("There is no payload.config.ts in {folder} or its folder src").into()
+        })
+}
+
 pub fn find_file(path: &Path) -> Option<PathBuf> {
     const EXTENSIONS: [&str; 5] = ["ts", "tsx", "js", "jsx", "mjs"];
     let extension = path

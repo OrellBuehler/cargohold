@@ -63,3 +63,8 @@ cd "$root"
 cargo build --quiet -p cargohold-testapps
 crates/port/compare.py "$data" target/debug/cargohold-testapp
 env "${others[@]}" crates/port/compare.py "$data-others/data" target/debug/cargohold-testapp
+
+app=$data/new-app
+cargo build --quiet -p cargohold-cli
+target/debug/cargohold port compat/.payload/templates/blank "$app" --checkout .
+CARGO_TARGET_DIR=$root/target cargo check --quiet --manifest-path "$app/Cargo.toml"

@@ -5,6 +5,8 @@ mod env;
 mod failure;
 mod help;
 mod options;
+#[cfg(feature = "port")]
+mod port;
 mod prompt;
 mod suggest;
 mod tool;

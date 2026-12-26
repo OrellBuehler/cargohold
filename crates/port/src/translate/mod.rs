@@ -227,6 +227,7 @@ struct Translator<'t, 'a> {
     aliases: HashMap<SymbolId, Target>,
     functions: BTreeMap<functions::Key, Function>,
     root: &'static str,
+    request: Option<String>,
     names: HashSet<String>,
     lent: HashSet<String>,
     given: HashMap<String, Given>,
@@ -414,6 +415,7 @@ pub fn translate(
             };
             let mut translator = Translator {
                 environment,
+                request: request_in(&parameters),
                 ..Translator::new(
                     project,
                     graph,
@@ -485,6 +487,17 @@ pub fn configured<'a>(
         helper.body = finished(&helper.body);
     }
     Ok(translation)
+}
+
+fn request_in(parameters: &Parameters) -> Option<String> {
+    parameters.places.iter().find_map(|(place, kind)| {
+        let own = match kind {
+            Kind::Request => "",
+            Kind::Fields(fields) => fields.iter().find(|(name, ..)| *name == "req")?.1,
+            _ => return None,
+        };
+        Some(format!("{}{place}{own}", parameters.name))
+    })
 }
 
 fn finished(body: &str) -> String {
@@ -719,6 +732,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             aliases: HashMap::new(),
             functions: BTreeMap::new(),
             root,
+            request: None,
             names: mode.names(root),
             lent: HashSet::new(),
             given: HashMap::new(),
@@ -978,6 +992,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             aliases: self.aliases.clone(),
             functions: self.functions.clone(),
             root: self.root,
+            request: self.request.clone(),
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),

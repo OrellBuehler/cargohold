@@ -607,16 +607,49 @@ fn the_cache_of_next_is_left_to_the_site() {
     assert_eq!(
         body(
             &AFTER_CHANGE,
-            "import { revalidatePath } from 'next/cache'
+            "import { revalidatePath, revalidateTag } from 'next/cache'
             const rule = ({ doc, req: { payload } }) => {
                 payload.logger.info(`Changed ${doc.slug}`)
                 revalidatePath(`/${doc.slug}`)
+                revalidateTag('pages-sitemap', 'max')
                 return doc
             }"
         ),
         "log::info(format!(\"Changed {}\", args.doc.prop(\"slug\").to_text()));\n\
-         revalidate_path(format!(\"/{}\", args.doc.prop(\"slug\").to_text()));\n\
+         revalidate_path(&args.req, format!(\"/{}\", args.doc.prop(\"slug\").to_text()));\n\
+         revalidate_tag_as(&args.req, \"pages-sitemap\", \"max\");\n\
          Some(args.doc)"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { revalidatePath, revalidateTag } from 'next/cache'
+            const clear = async (path, req) => {
+                await req.payload.find({ collection: 'pages', req })
+                revalidatePath(path, 'layout')
+            }
+            const forget = (tag) => {
+                const name = `${tag}-sitemap`
+                revalidateTag(name)
+            }
+            const rule = async (req) => {
+                await clear(req.query.path, req)
+                forget(req.query.tag)
+                return new Response('done')
+            }"
+        ),
+        "async fn clear(path: Option<&Value>, req_2: &Req) -> Result<()> {\n\
+         req_2.cms.find(Find::new(\"pages\").req(req_2)).await?;\n\
+         revalidate_path_as(req_2, path, \"layout\");\n\
+         Ok(())\n\
+         }\n\
+         fn forget(tag: Option<&Value>) {\n\
+         let name = format!(\"{}-sitemap\", tag.to_text());\n\
+         revalidate_tag(None::<&Req>, &name);\n\
+         }\n\
+         clear(req.query.prop(\"path\"), &req).await?;\n\
+         forget(req.query.prop(\"tag\"));\n\
+         text_response(StatusCode::OK, \"done\")"
     );
 }
 

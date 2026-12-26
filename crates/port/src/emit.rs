@@ -2799,7 +2799,7 @@ fn module_path(file: &str) -> Vec<String> {
     path
 }
 
-pub fn group_left(left: &[Left]) -> BTreeMap<&str, usize> {
+pub fn group_left(left: &[Left]) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
     for entry in left {
         *counts.entry(entry.reason).or_default() += 1;

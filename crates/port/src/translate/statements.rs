@@ -548,14 +548,10 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.for_each(call)? {
             return Ok(Some(code));
         }
-        if let (Some("revalidatePath" | "revalidateTag"), Some(first)) = (
-            self.package_function(&call.callee).as_deref(),
-            Self::first_argument(call),
-        ) {
-            let name = snake(self.snippet(&call.callee).trim_matches('`'));
-            let term = self.value(first)?;
-            let code = self.by_reference(&term)?;
-            return Ok(Some(format!("{name}({code});")));
+        if let Some(name @ ("revalidatePath" | "revalidateTag")) =
+            self.package_function(&call.callee).as_deref()
+        {
+            return self.revalidate(name, call).map(Some);
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "push"
@@ -593,6 +589,27 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(code));
         }
         self.header_change(call)
+    }
+
+    fn revalidate(&mut self, name: &str, call: &CallExpression<'a>) -> Result<String> {
+        let Some(arguments) = only_expressions(&call.arguments) else {
+            return stop(format!("calls `{name}`"));
+        };
+        let mut given = vec![match &self.request {
+            Some(own) if self.given.contains_key(own) => own.clone(),
+            Some(own) => format!("&{own}"),
+            None => "None::<&Req>".into(),
+        }];
+        for argument in &arguments {
+            let term = self.value(argument)?;
+            given.push(self.by_reference(&term)?);
+        }
+        let end = match arguments.len() {
+            1 => "",
+            2 => "_as",
+            _ => return stop(format!("calls `{name}`")),
+        };
+        Ok(format!("{}{end}({});", snake(name), given.join(", ")))
     }
 
     fn params_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {

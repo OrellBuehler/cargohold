@@ -50,6 +50,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             aliases: HashMap::new(),
             functions: self.functions.clone(),
             root: self.root,
+            request: self.request.clone(),
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),

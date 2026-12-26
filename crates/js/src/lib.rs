@@ -54,7 +54,7 @@ pub use intl::{
     is_known_time_zone,
 };
 pub use listed::{Entities, Listed, list_of};
-pub use next::{revalidate_path, revalidate_tag};
+pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
     hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,
     random_int, random_uuid, sign, smallest, to_fixed, to_int32,
