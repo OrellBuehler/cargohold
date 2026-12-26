@@ -399,7 +399,7 @@ export const checkRecorded = async () => {
   return (await Promise.all([...problems, ...copies])).flat()
 }
 
-const waitsForPlugin = /^(plugin-multi-tenant|templates\/ecommerce)(\/|$)/
+const waitsForPlugin = /^templates\/ecommerce(\/|$)/
 
 export const startPortedApps = async () => {
   const waiting = [...(await portedApps())].filter((app) => !waitsForPlugin.test(app))

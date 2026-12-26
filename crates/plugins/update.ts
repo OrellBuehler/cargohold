@@ -10,6 +10,7 @@ const plugins = {
 
 const pluginsWithLanguages = {
   'form-builder': 'plugin-form-builder/src/translations/index.ts',
+  'multi-tenant': 'plugin-multi-tenant/src/translations/index.ts',
 }
 
 const files: Record<string, string> = {

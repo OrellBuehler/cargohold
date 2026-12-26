@@ -118,6 +118,33 @@ const replacements: Bun.BunPlugin = {
   },
 }
 
+const pluginComponents: Bun.BunPlugin = {
+  name: 'components of plugins that load data on the server, which is Rust here',
+  setup(build) {
+    build.onLoad({ filter: /\/plugin-multi-tenant\/(dist|src)\/providers\/TenantSelectionProvider\/index\.(js|tsx)$/ }, () => ({
+      contents: `
+import { TenantSelectionProviderClient } from './index.client.js'
+
+export const TenantSelectionProvider = (props) => (
+  <TenantSelectionProviderClient
+    initialHasAccessToAllTenants={props.initialHasAccessToAllTenants}
+    initialTenantOptions={props.initialTenantOptions}
+    initialValue={props.initialValue}
+    tenantsCollectionSlug={props.tenantsCollectionSlug}
+  >
+    {props.children}
+  </TenantSelectionProviderClient>
+)
+`,
+      loader: 'tsx',
+    }))
+    build.onLoad({ filter: /\/plugin-multi-tenant\/(dist|src)\/components\/GlobalViewRedirect\/index\.(js|ts)$/ }, () => ({
+      contents: 'export const GlobalViewRedirect = () => null',
+      loader: 'js',
+    }))
+  },
+}
+
 const serverFunctions: Bun.BunPlugin = {
   name: 'server functions of the app, which only exist in Rust',
   setup(build) {
@@ -190,7 +217,7 @@ const results = await Promise.all([
     entrypoints: [entry],
     files: { [entry]: entrySource },
     outdir: out,
-    plugins: [replacements, serverFunctions, absoluteURLs, fontFiles, samePackages, lexicalStyles],
+    plugins: [replacements, pluginComponents, serverFunctions, absoluteURLs, fontFiles, samePackages, lexicalStyles],
     root: import.meta.dir,
     splitting: true,
   }),
