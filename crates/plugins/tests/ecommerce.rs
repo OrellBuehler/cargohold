@@ -515,3 +515,18 @@ fn the_access_functions_are_required() {
         assert!(message.contains("`admin_only_field_access`"), "{message}");
     });
 }
+
+#[test]
+fn options_of_a_variant_that_are_text_are_not_found() {
+    run(async {
+        let never = |_, _| -> Confirmed { unreachable!() };
+        let cms = cms(options(cash(never))).await;
+        let product = product(&cms, hat(1)).await;
+        let data = document! { "options": "x", "product": product };
+        let create = Create::new("variants", data)
+            .draft(true)
+            .override_access(true);
+        let error = cms.create(create).await.unwrap_err();
+        assert_eq!(error.status, StatusCode::NOT_FOUND);
+    });
+}
