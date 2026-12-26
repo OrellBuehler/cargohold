@@ -526,6 +526,11 @@ const services = async () => {
     'vercel-blob',
   ]
   await $`docker compose -f ${payloadDir}/test/docker-compose.yml -f ${compatDir}/services.yml up -d --wait --quiet-pull ${names}`
+  if (database === 'mongodb') {
+    const wiredTigerEngineRuntimeConfig = 'file_manager=(close_idle_time=5,close_scan_interval=2,close_handle_minimum=500)'
+    const command = `db.adminCommand(${JSON.stringify({ setParameter: 1, wiredTigerEngineRuntimeConfig })})`
+    await $`docker exec mongodb-payload-test mongosh mongodb://payload:payload@127.0.0.1/admin --quiet --eval ${command}`
+  }
   await fetch('http://localhost:4566/payload-bucket', { method: 'PUT' })
   for (const name of ['gcs-upload-sessions', 'payload-bucket']) {
     await fetch('http://localhost:4443/storage/v1/b?project=test', { body: JSON.stringify({ name }), method: 'POST' })

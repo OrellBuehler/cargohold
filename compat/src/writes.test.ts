@@ -105,3 +105,11 @@ test('compares documents without their own ids and times', () => {
     doc: { ...(one as any).doc, count: 8 },
   })
 })
+
+test('names ids inside texts', () => {
+  const names = new Map([['6b2fcf35345211318d57fae7', 'this document']])
+  expect(normalize({ message: 'no "/users/6b2fcf35345211318d57fae7/copy"', slug: '6B2FCF35345211318D57FAE7' }, names)).toEqual({
+    message: 'no "/users/this document/copy"',
+    slug: 'this document in capitals',
+  })
+})
