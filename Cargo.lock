@@ -399,6 +399,7 @@ dependencies = [
  "cargohold-app",
  "cargohold-auth",
  "cargohold-cli",
+ "cargohold-cloud-storage",
  "cargohold-contracts",
  "cargohold-db-mongodb",
  "cargohold-db-postgres",
@@ -490,6 +491,34 @@ dependencies = [
  "indexmap",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "cargohold-cloud-storage"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "cargohold",
+ "cargohold-contracts",
+ "cargohold-files",
+ "getrandom 0.4.4",
+ "graviola",
+ "hmac",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "indexmap",
+ "jiff",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]
@@ -586,6 +615,7 @@ name = "cargohold-files"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "bytes",
  "cargohold",
  "cargohold-auth",
@@ -596,16 +626,21 @@ dependencies = [
  "cargohold-versions",
  "futures-core",
  "getrandom 0.4.4",
+ "hmac",
  "http",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "image",
  "indexmap",
+ "jiff",
  "miniz_oxide 0.8.9",
  "percent-encoding",
  "rustls",
  "rustls-graviola",
+ "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-postgres",
  "tokio-rustls",
@@ -964,9 +999,11 @@ dependencies = [
  "cargohold-graphql",
  "cargohold-replay",
  "cargohold-versions",
+ "graviola",
  "http",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

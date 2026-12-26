@@ -97,7 +97,7 @@ impl Attempt<'_> {
     ) -> Result<Option<Document>> {
         let depth = match self.req.api {
             Api::GraphQL => 0,
-            Api::Rest | Api::Local => collection.auth.get().map_or(0, |auth| auth.depth),
+            Api::Rest | Api::Local | Api::Mcp => collection.auth.get().map_or(0, |auth| auth.depth),
         };
         let find = Find::new(collection.slug.as_str())
             .filter(filter)

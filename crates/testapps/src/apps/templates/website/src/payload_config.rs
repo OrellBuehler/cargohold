@@ -2,10 +2,10 @@ use std::env;
 
 use cargohold::{
     AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout,
-    JobAccess, Jobs, LivePreview, Req, TypescriptConfig, Widget, WidgetInstance, WidgetWidth,
-    document,
+    JobAccess, Jobs, LivePreview, Req, TypescriptConfig, UploadConfig, Widget, WidgetInstance,
+    WidgetWidth, document,
     js::{Header, Js},
-    json, text,
+    json, sharp_transformer, text,
 };
 
 use crate::apps::templates::website::src::{
@@ -36,7 +36,6 @@ fn run_2(req: Req) -> bool {
 }
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:76
-// Not ported yet: upload.transformers, src/payload.config.ts:109
 pub fn config(config: Config) -> Config {
     let config = plugins().into_iter().fold(config, Config::plugin);
     config
@@ -107,5 +106,10 @@ pub fn config(config: Config) -> Config {
         .global(footer_config::footer())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(
+            UploadConfig::new().transformers([
+                sharp_transformer().collection("media", media::media_sharp_options())
+            ]),
+        )
         .jobs(Jobs::new().access(JobAccess::new().run(run_2)))
 }

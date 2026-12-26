@@ -40,7 +40,7 @@ async fn current_user(
     let auth = auth_of(collection)?;
     let depth = match req.api {
         Api::GraphQL => 0,
-        Api::Rest | Api::Local => args.depth.unwrap_or(auth.depth),
+        Api::Rest | Api::Local | Api::Mcp => args.depth.unwrap_or(auth.depth),
     };
     let find = FindById {
         depth: Some(depth),

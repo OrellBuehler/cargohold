@@ -156,6 +156,21 @@ for (let i = 0; i < Number(process.env.COUNT ?? 220); i++) {
   const state = clean({ root: element('root', many(4, node)) })
   states.push(JSON.stringify({ state, markdown: write(state, editors[0]) }))
 }
+const plain = (more: any) => ({ type: 'text', text: 'a', ...more })
+const loose: any[] = [
+  ...['h9', 'h0', 'h', 'x', 1, null, undefined].map((tag) => element('heading', [plain({})], { tag })),
+  ...['bullet', 'ul', 'ol', 'x', null, undefined].map((listType) => element('list', [element('listitem', [plain({})])], { listType })),
+  ...[true, 'true', 1, null, undefined].map((checked) => element('list', [element('listitem', [plain({})], { checked })], { listType: 'check' })),
+  ...['3', '3.5', ' 3', 'x', null, 0].map((start) => element('list', [element('listitem', [plain({})])], { listType: 'number', start })),
+  ...['bold', 'italic', 'code', 'strikethrough', 'underline', '1', '3', 'x', null, true].map((format) => element('paragraph', [plain({ format }), plain({})])),
+  ...[{ mode: 'x' }, { mode: 'token' }, { detail: 'unmergeable' }, { detail: 2 }, { detail: '2' }, { style: null }, { format: 0 }, { text: 1 }, { text: null }].map((more) => element('paragraph', [plain({ format: 1, ...more }), plain({ format: 1 })])),
+  ...['1', 'x', true, 1].map((headerState) => element('table', [element('tablerow', [element('tablecell', [element('paragraph', [plain({})])], { headerState })])])),
+  ...[null, undefined, [], [1], true].flatMap((value) => [{ type: 'relationship', relationTo: 'posts', value }, { type: 'upload', relationTo: 'media', value }]),
+]
+for (const own of loose) {
+  const state = clean({ root: element('root', [own]) })
+  states.push(JSON.stringify({ state, markdown: write(state, editors[0]) }))
+}
 await Bun.write(process.env.OUT ?? 'markdown.jsonl', lines.join('\n') + '\n')
 await Bun.write((process.env.OUT ?? 'markdown.jsonl').replace('markdown', 'to_markdown'), states.join('\n') + '\n')
 process.exit()

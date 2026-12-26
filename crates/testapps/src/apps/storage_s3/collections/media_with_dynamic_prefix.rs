@@ -1,4 +1,6 @@
-use cargohold::{BeforeOperationArgs, Collection, Error, OperationArgs, Result, Upload, text};
+use cargohold::{
+    BeforeOperationArgs, Collection, DocumentExt, OperationArgs, Result, Upload, text,
+};
 
 pub fn media_with_dynamic_prefix() -> Collection {
     Collection::new("media-with-dynamic-prefix")
@@ -13,24 +15,14 @@ pub fn media_with_dynamic_prefix() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: storage-s3/collections/MediaWithDynamicPrefix.ts:18
-//
-// ({ args, operation }) => {
-//   if (operation === 'create') {
-//     return {
-//       ...args,
-//       data: {
-//         ...args.data,
-//         prefix: `tenant-${args.data.tenant}`,
-//       },
-//     }
-//   }
-//   return args
-// }
 fn media_with_dynamic_prefix_before_operation(
-    _: BeforeOperationArgs,
+    args: BeforeOperationArgs,
 ) -> Result<Option<OperationArgs>> {
-    Err(Error::not_implemented(
-        "storage-s3/collections/MediaWithDynamicPrefix.ts:18",
-    ))
+    let OperationArgs::Create(mut create) = args.args else {
+        return Ok(None);
+    };
+    let tenant = create.data.text("tenant").unwrap_or("undefined");
+    let prefix = format!("tenant-{tenant}");
+    create.data.insert("prefix".into(), prefix.into());
+    Ok(Some(OperationArgs::Create(create)))
 }
