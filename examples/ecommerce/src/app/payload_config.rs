@@ -3,7 +3,7 @@ use std::env;
 use cargohold::{
     AdminConfig, ConditionArgs, Config, Cors, Dashboard, DashboardLayout, FieldAdmin, I18n, Label,
     Origins, TypescriptConfig, Widget, WidgetInstance, WidgetWidth, document,
-    js::{Js, Prop},
+    js::{Js, Prop, When},
     plugins::{
         ecommerce::{
             EcommerceAccess, EcommerceOptions, OrdersOptions, ProductsOptions,
@@ -143,9 +143,12 @@ pub fn config(config: Config) -> Config {
                 .orders(OrdersOptions::new().orders_collection_override(plugins::orders_overrides))
                 .payment_methods([stripe_adapter(
                     StripeAdapterOptions::new()
-                        .secret_key(env::var("STRIPE_SECRET_KEY").unwrap_or_default())
-                        .webhook_secret(
-                            env::var("STRIPE_WEBHOOKS_SIGNING_SECRET").unwrap_or_default(),
+                        .when_some(env::var("STRIPE_SECRET_KEY").ok(), |options, value| {
+                            options.secret_key(value)
+                        })
+                        .when_some(
+                            env::var("STRIPE_WEBHOOKS_SIGNING_SECRET").ok(),
+                            |options, value| options.webhook_secret(value),
                         ),
                 )])
                 .products(
