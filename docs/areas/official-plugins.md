@@ -51,6 +51,7 @@ config.plugin(redirects_plugin(
 
 - A block given to the form builder under the name of one of its own blocks replaces it. Payload merges the two.
 - `beforeSync` of search may return `None` for "unchanged", and `handlePayment` of the form builder `None` for the same.
+- Search: a document is saved even when its search entry cannot be. In Payload the failed entry also undoes the document itself, and an update still answers with status 200. This happens in MongoDB with `locale=all`, because it refuses a title without languages.
 - Multi-tenant takes its own names for collections and fields from one value, `Tenancy`. The helpers take it instead of a list of names.
 - The sync of Stripe names a resource once, `StripeResource::Customers`, not twice.
 - Stripe takes both a handler for all events, `webhooks`, and handlers for single ones, `webhook`. `stripe_url` is new, for tests against another server.

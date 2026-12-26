@@ -354,6 +354,22 @@ difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing
 
 [[on_purpose]]
 area = "official-plugins"
+apps = ["plugin-search"]
+databases = ["mongodb"]
+reason = "A document is saved although MongoDB refuses its entry in the search. Payload loses the document or the change then"
+request = '^\s*(create|update|update many|restore|duplicate) \S*\?(\S*&)?locale=all'
+difference = '.'
+
+[[on_purpose]]
+area = "official-plugins"
+apps = ["plugin-search"]
+databases = ["mongodb"]
+reason = "A document without the ID that it needs is refused, Payload stores it and then does not find it for the search"
+request = '\bid"?: ?null\b'
+difference = '^(create|duplicate): (status: Payload 404, Cargohold 400 .*"path":"id"|body\.errors\.0\.)'
+
+[[on_purpose]]
+area = "official-plugins"
 reason = "The secret of a cart is random"
 request = '\bcarts\b'
 difference = '\.secret: Payload "\w+", Cargohold "\w+"$'
