@@ -427,6 +427,21 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
     .replace(/(?<=\w)-\d{2,}(?=(-random(-\d+)?)?\.\w+(\?|$))/g, '-version')
 }
 
+type Names = Map<unknown, string>
+
+export const sameNumbers = (a: any, b: any, names: [Names, Names]): unknown => {
+  if (typeof a === 'number' && typeof b === 'number') {
+    return names[0].has(a) && names[0].get(a) === names[1].get(b) ? a : b
+  }
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') {
+    return b
+  }
+  if (Array.isArray(b)) {
+    return b.map((item, index) => sameNumbers(a[index], item, names))
+  }
+  return Object.fromEntries(Object.entries(b).map(([key, value]) => [key, sameNumbers(a[key], value, names)]))
+}
+
 type Asked = { answers: [Answer, Answer]; differences: string[]; step: string }
 
 const withCases = <T>(
@@ -608,6 +623,7 @@ const withCases = <T>(
           id && names[side]!.set(id, 'this global')
         }
         const [a, b] = answers.map(({ body, status }, side) => ({ body: normalize(body, names[side]!), status }))
+        b!.body = sameNumbers(a!.body, b!.body, names as [Names, Names])
         const differences = compareAnswers(a!, b!).map((difference) => `${step}: ${difference}`)
         asked.push({ answers, differences, step })
         return differences.every(isOnPurpose)
@@ -624,9 +640,14 @@ const withCases = <T>(
       const again = `?depth=0&draft=true${trash ? '&trash=true' : ''}${everyLocale}`
 
       if (isGlobal) {
-        await ask('POST', () => '', emptied(fields))
-        const answers = await ask('GET', () => again)
-        if (!isSame('read before', answers)) {
+        const random = generator(1)
+        const isReset = async (data: Data) => (await ask('POST', () => '', data)).every(({ status }) => status === 200)
+        let reset = await isReset(emptied(fields))
+        for (let left = 10; left > 0 && !reset; left--) {
+          reset = await isReset(dataFor(random, collection, ids, true))
+        }
+        if (!isSame('read before', await ask('GET', () => again))) {
+          reset || stuck.add(slug)
           return asked
         }
       }
@@ -681,8 +702,8 @@ const withCases = <T>(
         documents: [...ids.values()].flat().length,
         loggedIn,
         next: (random) => {
-          const usable = collections.filter(({ slug }) => !stuck.has(slug))
-          return caseFor(withRichText(random), [...usable, ...globals], ids, locales, mutate)
+          const usable = [...collections, ...globals].filter(({ slug }) => !stuck.has(slug))
+          return caseFor(withRichText(random), usable, ids, locales, mutate)
         },
         run,
         stuck,

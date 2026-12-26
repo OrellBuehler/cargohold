@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { type Collection, generator } from './random.ts'
-import { caseFor, normalize, readCase, richText } from './writes.ts'
+import { caseFor, normalize, readCase, richText, sameNumbers } from './writes.ts'
 
 const collections = [
   {
@@ -60,6 +60,11 @@ test('names the claims of a token', () => {
   expect(normalize({ token }, new Map([[7, 'this document']]))).toEqual({
     token: { exp: 7200, iat: 'now', id: 'this document' },
   })
+})
+
+test('follows ids that differ into relations', () => {
+  const names: [Map<unknown, string>, Map<unknown, string>] = [new Map([[30, 'its copy']]), new Map([[29, 'its copy']])]
+  expect(sameNumbers({ doc: 30, size: 30 }, { doc: 29, size: 7 }, names)).toEqual({ doc: 30, size: 7 })
 })
 
 test('changes globals', () => {

@@ -372,10 +372,14 @@ const sorted = (message: string) => {
   return `${start}: ${names.split(', ').sort().join(', ')}`
 }
 
+const byPath = (a: { path?: string }, b: { path?: string }) => (`${a.path}` < `${b.path}` ? -1 : 1)
+
 const inOrder = (body: any) => {
   const error = body?.errors?.[0]
+  if (typeof error?.path === 'string') {
+    return { ...body, errors: body.errors.toSorted(byPath) }
+  }
   if (typeof error?.message === 'string' && error.message.startsWith('The following field')) {
-    const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : 1)
     const invalid = { ...error.data, errors: error.data?.errors?.toSorted(byPath) }
     return { ...body, errors: [{ ...error, data: error.data && invalid, message: sorted(error.message) }] }
   }
@@ -430,6 +434,7 @@ export const withServers = async <T>(
     ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
     PAYLOAD_DATABASE: database,
   })
+  const basePath = app === 'base-path' ? '/cms' : ''
   const env = await create(ownDatabases ? 'writes' : 'random')
   const own = ownDatabases ? await create('writes_too') : env
   const payload = new Server(
@@ -441,7 +446,7 @@ export const withServers = async <T>(
     ['bash', '-c', 'ulimit -v 4194304; exec "$0" "$@"', process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
     {
       ...own,
-      ...(app === 'base-path' ? { NEXT_BASE_PATH: '/cms' } : {}),
+      ...(basePath ? { NEXT_BASE_PATH: basePath } : {}),
       DATABASE_URL: Object.values(own)[0]!,
       PAYLOAD_DROP_DATABASE: String(ownDatabases),
     },
@@ -477,8 +482,8 @@ export const withServers = async <T>(
     await call('create', () => ({ collection: config.admin.user, data: { email, ...login }, overrideAccess: true }))
     const { api } = config.routes
     const tokens = await Promise.all(
-      writers.map(async ({ url }) => {
-        const session = await fetch(`${url}${api}/${config.admin.user}/login`, {
+      writers.map(async ({ url }, side) => {
+        const session = await fetch(`${url}${side ? basePath : ''}${api}/${config.admin.user}/login`, {
           body: JSON.stringify(login),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
@@ -500,7 +505,7 @@ export const withServers = async <T>(
       Promise.all(
         [payload, cargohold].map(async (server, side) => {
           const { headers, path: at, ...rest } = await request(side)
-          return server.send(at, { ...rest, headers: { ...headersOf(side), ...headers } })
+          return server.send(side ? `${basePath}${at}` : at, { ...rest, headers: { ...headersOf(side), ...headers } })
         }),
       ) as Promise<[Answer, Answer]>
     const types = ((await send(() => post(schemaQuery)))[0].body as any)?.data?.__schema.types as SchemaType[] | undefined
