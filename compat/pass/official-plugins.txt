@@ -30,6 +30,33 @@ plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload field
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when direct file upload succeeds
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow admin with empty tenants array to access all documents
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow user with no tenants to access their own user document
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should return Forbidden error (not 500) for user with no tenants
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control with user object passed directly > should enforce tenant access when user object is fetched from database
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should allow a user with all-tenant access to select another tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should create an autosave draft only for an available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should redirect a document route to the selected available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should redirect to a document in an available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should return to Admin when the user has no available tenants
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should select an available tenant for the collection list
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should use the configured tenant field for an autosave draft
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > hasMany tenant field filtering > should not double-wrap tenant arrays in filterOptions
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant cleanup on delete > should delete a tenant that has a global collection document without hanging
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should allow a draft write in an assigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should preserve the tenant when a partial update omits it
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST create with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST draft create with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST update that moves a document to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject clearing the tenant during a draft update
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject creating a document with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject creating a draft with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject moving a document to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject moving a draft to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship to different tenant cannot be created even if no tenant header passed
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship to different tenant cannot be created if tenant header passed
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship within same tenant can be created
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > should create a tenant
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should exclude descendants after a restricted save without exposing hidden IDs
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should leave unreadable descendants unchanged during an editor refresh
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should break a stored loop when the parent is cleared
@@ -96,3 +123,8 @@ plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read
 plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect global read access for generation endpoints
 plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return different previousValue and value in afterChange hooks when relationship changes
 plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return the frontend URL from the form state when it is requested
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should deny anonymous requests before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should deny regular authenticated users before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should reject an unlisted Stripe method before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > should create products
+plugin-stripe/int.spec.ts > Stripe Plugin > should preserve Stripe-managed fields during API updates

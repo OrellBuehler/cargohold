@@ -1,3 +1,38 @@
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the account at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the dashboard at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should keep collection list controls within a 320px viewport
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should apply and dismiss collection filters using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should sort and paginate collection results using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Media management > should expose the uploading file to assistive technology without each percent sent
+a11y/e2e.spec.ts > Admin accessibility > Media management > should open bulk upload and restore focus after cancelling
+a11y/e2e.spec.ts > Admin accessibility > Media management > should recover from required alternative text and save an image using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Media management > should replace a renamed local image without retaining its previous name
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should bypass repeated navigation and open a collection using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should expose full truncated breadcrumb labels without changing their accessible names
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should recover from rejected credentials and sign in using the keyboard
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Full Page Scan > should detect all focusable elements on the page
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Performance & Limits > should handle scanning large sections efficiently
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 1: Good Payload Components > should pass for all Payload buttons
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 2: Good HTML Elements > should detect specific good buttons by ID
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 2: Good HTML Elements > should pass for standard HTML with good focus styles
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 3: Pseudo-element Focus Indicators > should detect focus indicators on ::after and ::before pseudo-elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should fail for elements without focus indicators
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should identify specific bad elements by ID
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should provide useful selectors for violations
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 5: Mixed Focus Indicators > should correctly categorize good vs bad in mixed section
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 5: Mixed Focus Indicators > should correctly identify mix of good and bad elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect transparent outlines as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect zero-opacity shadows as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect zero-width borders as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should fail for edge cases with non-visible focus indicators
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should pass for focusable div with good focus indicator
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 7: Disabled Elements > should not include disabled elements in tab order
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should attach results to test info
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should detect axe violations on specific elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should limit focusable elements count with maxFocusableElements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should provide detailed violation information
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should reject invisible shadow changes and accept painted shadows
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should run axe scans on each focused element when runAxeOnElements is true
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: accepts valid PNG and shows upload result
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: shows MIME type error when uploading PDF
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Multi-File Upload Form: submits two images + one document and shows both collections in result
@@ -16,6 +51,56 @@ plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > supports pre-uploaded file IDs for backwards compatibility via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates MIME type restrictions via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates required upload field via REST API
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk Upload > should render the tenant field inline in the Edit all drawer for bulk uploads
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope edit to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope edit to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope edit to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope publish to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope publish to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope publish to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to mobile selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope trash to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope trash to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope trash to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should allow tenant switching cancellation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should allow tenant switching confirmation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should set tenant upon entering document
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show all tenant items when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show filtered tenant items when tenant selector is set
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show public tenant items to super admins
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenants > should show all tenants when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenants > should show filtered tenants when tenant selector is set
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Users > should show all users when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Users > should show only tenant users when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > should show correct filtered localized data
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should navigate to globals with autosave enabled
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should prompt leave without saving changes modal when switching tenants
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect from create to edit view when tenant already has content
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter hierarchy list table by selected tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter hierarchy sidebar tree by selected tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter move drawer miller columns by selected tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter sidebar tree when switching tenants without page navigation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should show all tenant folders when tenant selector is cleared
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should update hierarchy views after tenant selector change
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should add tenant to the selector when creating a new tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should allow clearing tenant filter from dashboard view
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should allow clearing tenant filter from list view
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should let nav sections own their inline spacing
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should not throw forbidden error when user has no tenants assigned
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should populate tenant selector on login
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should populate the tenant selector after logout with 1 tenant user
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should show all tenants for userHasAccessToAllTenants users
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should update the tenant name in the selector when editing a tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > should preserve other tenants when deleting all selected-tenant documents
 plugin-nested-docs/e2e.spec.ts > Category breadcrumbs > should refresh the readable child trail when renaming its parent
 plugin-nested-docs/e2e.spec.ts > Category breadcrumbs > should save the readable breadcrumb trail when editing a child
 plugin-nested-docs/e2e.spec.ts > Nested Docs Plugin > Core functionality > Draft parent slug does not update child

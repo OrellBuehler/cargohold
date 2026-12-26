@@ -4,5 +4,7 @@ pub mod nested_docs;
 mod options;
 pub mod redirects;
 pub mod search;
+pub mod sentry;
 pub mod seo;
+pub mod stripe;
 mod translations;

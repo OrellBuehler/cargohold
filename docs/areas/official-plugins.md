@@ -15,12 +15,15 @@ Provides Rust versions of Payload's official plugins.
 | Plugin | Module of `cargohold::plugins` |
 | --- | --- |
 | Form builder | `form_builder` |
+| Multi-tenant | `multi_tenant` |
 | Nested docs | `nested_docs` |
 | Redirects | `redirects` |
 | Search | `search` |
+| Sentry | `sentry` |
 | SEO | `seo` |
+| Stripe | `stripe` |
 
-Missing: ecommerce, import and export, multi-tenant, MCP, Stripe and Sentry.
+Missing: ecommerce, import and export, and MCP.
 
 ```rust
 use cargohold::plugins::redirects::{RedirectsOptions, redirects_plugin};
@@ -36,12 +39,18 @@ config.plugin(redirects_plugin(
 - **Overrides** of a collection, such as `overrides`, `searchOverrides` and `formOverrides`, are one function. It gets the plugin's collection and returns the changed one.
 - **Fields** that a plugin exports, such as `MetaTitleField` and `parentField`, are functions that return a `FieldBuilder`. The blocks of the form builder are functions that return a `Block`.
 - **Texts:** `bun crates/plugins/update.ts` copies them from Payload's packages to `crates/plugins/translations`. `--check` only compares.
-- **Components** are those of Payload's packages, by their name. The panel's build takes them from the app's `node_modules`.
+- **Components** are those of Payload's packages, by their name. The panel's build takes them from the app's `node_modules`. A component that Payload renders on its server, such as the tenant selector's provider, gets its data through [`load_component_data`](../contracts.md#data-for-components) and has a replacement in `packages/panel/build.ts`.
+- **Stripe's client** is our own. `Stripe::call("prices.retrieve", ["price_1".into()])` takes the names and arguments of Stripe's Node.js library. `update.ts` reads the methods and their addresses from that library and writes `crates/plugins/src/stripe/methods.json`.
+- **Sentry's client** is our own too. `SentryOptions::dsn` sends errors to Sentry. An app that has its own client gives it to `capture_exception`.
 
 ## Differences from Payload
 
 - A block given to the form builder under the name of one of its own blocks replaces it. Payload merges the two.
 - `beforeSync` of search may return `None` for "unchanged", and `handlePayment` of the form builder `None` for the same.
+- Multi-tenant takes its own names for collections and fields from one value, `Tenancy`. The helpers take it instead of a list of names.
+- The sync of Stripe names a resource once, `StripeResource::Customers`, not twice.
+- Stripe takes both a handler for all events, `webhooks`, and handlers for single ones, `webhook`. `stripe_url` is new, for tests against another server.
+- Stripe's `files.create` and `quotes.pdf` are missing, since both need more than JSON. The option `host` of a call is ignored, so that no one can send the secret key to another server.
 - `beforeEmail` gets the emails as `EmailMessage`, the type that `send_email` takes.
 
 ## Tests that cannot pass as they are
@@ -50,6 +59,9 @@ config.plugin(redirects_plugin(
 | --- | --- |
 | `plugin-form-builder`, 24 tests that call functions of the package directly | The tests in `crates/plugins/src/form_builder/html.rs` |
 | `plugin-form-builder`, should link internal links in sent emails when defaultDepth is 0 | It replaces `sendEmail` in the running JavaScript. `crates/plugins/tests/form_builder.rs` |
+| `plugin-multi-tenant`, should use update access for validation when an access result callback is configured | It replaces a function in the running JavaScript. `crates/plugins/tests/multi_tenant.rs` |
+| `plugin-multi-tenant`, 12 browser tests | They need text ids, or delete tenants that users still have. Real Payload fails them on Postgres too. See `packages/panel/excluded.toml` |
+| `plugin-stripe`, 2 tests with a replaced Stripe library | `crates/plugins/tests/stripe.rs`, with a server that answers like Stripe |
 
 ## Work, in this order
 

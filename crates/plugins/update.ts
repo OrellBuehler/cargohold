@@ -1,5 +1,7 @@
 import path from 'node:path'
 
+import { stripeMethods } from './stripe.ts'
+
 const payloadDir = path.resolve(process.env.PAYLOAD_CHECKOUT ?? `${import.meta.dir}/../../compat/.payload`)
 const check = process.argv.includes('--check')
 
@@ -25,6 +27,8 @@ for (const [name, source] of Object.entries(pluginsWithLanguages)) {
   const texts = Object.entries<{ translations: object }>(translations).map(([key, one]) => [key, one.translations])
   files[`${name}.json`] = `${JSON.stringify(Object.fromEntries(texts), null, 2)}\n`
 }
+
+files['../src/stripe/methods.json'] = `${JSON.stringify(await stripeMethods(payloadDir), null, 2)}\n`
 
 const outdated: string[] = []
 for (const [name, content] of Object.entries(files)) {
