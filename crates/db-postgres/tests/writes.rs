@@ -380,3 +380,25 @@ fn keeps_a_list_with_an_odd_selection_when_another_is_read() {
         }
     });
 }
+
+#[test]
+fn fills_blank_languages_of_versions_with_the_default() {
+    with_database("blank_defaults", async |db| {
+        let pages = Collection::new("pages")
+            .versions(true)
+            .field(text("title").localized())
+            .field(text("status").localized().default_value("new"));
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .collection(pages);
+        let cms = start_app(config).await.unwrap();
+        let id = create(&cms, "pages", document! { "createdAt": "" }).await;
+        assert_ne!(all(&cms, "pages").await[0]["createdAt"], "");
+        let blank = document! { "title": {}, "status": {} };
+        let version = CreateVersion::new("pages", id.as_i64().unwrap(), blank);
+        let created = cms.db.create_version(&DbContext::default(), version).await;
+        let version = &created.unwrap()["version"];
+        assert_eq!(version["title"], json!({ "en": null, "es": null }));
+        assert_eq!(version["status"], json!({ "en": "new", "es": "new" }));
+    });
+}
