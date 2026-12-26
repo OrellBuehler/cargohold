@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use cargohold::{
     AfterErrorArgs, AfterErrorResult, Body, Cms, Collection, Config, Create, Document, Error,
     Global, GraphqlConfig, GraphqlOperation, LocalApi, Localization, Memory, UpdateById,
-    ValidateArgs, Validity, Value, document, group, handle, json, relationship, start, text,
+    ValidateArgs, Validity, Value, document, group, handle, join, json, relationship, start, text,
 };
 use http::{HeaderMap, Method, Request, StatusCode, header};
 
@@ -348,6 +348,63 @@ fn groups_and_related_documents_are_selected() {
             let answer = ask(&cms, None, &query).await;
             let expected = json!([{ "meta": { "author": { "name": "Ann" } } }]);
             assert_eq!(answer.body["data"]["Posts"]["docs"], expected);
+        }
+    });
+}
+
+#[test]
+fn lists_and_joins_take_odd_arguments() {
+    run(async {
+        let people = open("people").field(join("posts", "posts", "author"));
+        let posts = open("posts")
+            .versions(true)
+            .read_versions_access(|_| true)
+            .field(text("title"))
+            .field(relationship("author", "people"));
+        let cms = cms(|config| config.collection(people).collection(posts)).await;
+        let person = Create::new("people", Document::new());
+        let author = cms.create(person).await.unwrap()["id"].clone();
+        for month in 1..=12 {
+            let created_at = format!("2020-{month:02}-01T00:00:00.000Z");
+            let title = format!("{month:02}");
+            let data =
+                document! { "author": author.clone(), "title": title, "createdAt": created_at };
+            cms.create(Create::new("posts", data)).await.unwrap();
+        }
+        for name in ["Posts", "versionsPosts"] {
+            for (args, limit, total, pages) in [
+                ("limit: null", 10, 12, 2),
+                ("pagination: null", 0, 12, 1),
+                ("pagination: null, limit: 5", 5, 12, 3),
+                ("pagination: false, limit: 5", 5, 5, 1),
+            ] {
+                let query = format!("{{ {name}({args}) {{ limit totalDocs totalPages }} }}");
+                let answer = ask(&cms, None, &query).await;
+                let expected = json!({ "limit": limit, "totalDocs": total, "totalPages": pages });
+                assert_eq!(answer.body["data"][name], expected, "{query}");
+            }
+        }
+        for (args, docs, has_next_page) in [
+            ("", 12, false),
+            ("(limit: null)", 12, true),
+            ("(limit: null, count: true)", 12, true),
+            ("(limit: 5)", 5, true),
+        ] {
+            let query = format!(
+                "{{ People {{ docs {{ posts{args} {{ docs {{ id }} hasNextPage }} }} }} }}"
+            );
+            let answer = ask(&cms, None, &query).await;
+            let posts = &answer.body["data"]["People"]["docs"][0]["posts"];
+            assert_eq!(posts["docs"].as_array().unwrap().len(), docs, "{query}");
+            assert_eq!(posts["hasNextPage"], has_next_page, "{query}");
+        }
+        for (sort, title) in [("title", "01"), ("-title", "12"), ("-title,id", "01")] {
+            let query = format!(
+                "{{ People {{ docs {{ posts(sort: \"{sort}\") {{ docs {{ title }} }} }} }} }}"
+            );
+            let answer = ask(&cms, None, &query).await;
+            let posts = &answer.body["data"]["People"]["docs"][0]["posts"];
+            assert_eq!(posts["docs"][0]["title"], title, "{query}");
         }
     });
 }

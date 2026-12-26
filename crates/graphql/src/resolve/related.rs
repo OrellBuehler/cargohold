@@ -1,5 +1,5 @@
 use cargohold_contracts::{
-    Count, Error, Find, Id, Load, Relation, Req, Result, Select, Value, field, json,
+    Count, Error, Find, Id, Load, Relation, Req, Result, Select, Sort, Value, field, json,
 };
 use cargohold_hooks::join_all;
 
@@ -114,10 +114,15 @@ pub async fn join(
         .filter(filter);
     find.page = args.number("page");
     find.select = select;
-    find.sort = args.text("sort").map(Into::into);
+    let sort = args.text("sort").filter(|sort| !sort.is_empty());
+    find.sort = sort.map(|sort| Sort(vec![sort.into()]));
     let mut page = read.find(req.clone(), find).await?;
-    let has_next_page = limit.is_some_and(|limit| limit != 0 && limit < page.docs.len() as i64);
-    if has_next_page {
+    let found = page.docs.len() as i64;
+    let has_next_page = match limit {
+        Some(limit) => limit != 0 && limit < found,
+        None => args.0.contains_key("limit") && found > 0,
+    };
+    if has_next_page && limit.is_some() {
         page.docs.pop();
     }
     let docs: Value = page.docs.into_iter().map(Value::Object).collect();

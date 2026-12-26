@@ -26,6 +26,7 @@ impl Execution<'_> {
         let versions = &operations.versions;
         let draft = args.is_on("draft");
         let trash = args.is_on("trash");
+        let (is_paginated, limit) = args.paging(req);
         let req = req.clone();
         Ok(match operation {
             Operation::Count => {
@@ -59,10 +60,10 @@ impl Execution<'_> {
                 let mut find = Find::new(slug)
                     .depth(0)
                     .draft(draft)
-                    .pagination(args.is_paginated())
+                    .pagination(is_paginated)
                     .trash(trash)
                     .filter(args.filter());
-                find.limit = args.number("limit");
+                find.limit = limit;
                 find.page = args.number("page");
                 find.select = select();
                 find.sort = args.sort();
@@ -84,10 +85,10 @@ impl Execution<'_> {
             Operation::FindVersions => {
                 let mut find = FindVersions::new(slug)
                     .depth(0)
-                    .pagination(args.is_paginated())
+                    .pagination(is_paginated)
                     .trash(trash)
                     .filter(args.filter());
-                find.limit = args.number("limit");
+                find.limit = limit;
                 find.page = args.number("page");
                 find.select = select();
                 find.sort = args.sort();

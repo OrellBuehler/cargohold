@@ -256,6 +256,12 @@ request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]|^\{ Versions?\([^
 difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload \d+|\.parent: Payload null|^body\.errors: Payload nothing), Cargohold '
 
 [[on_purpose]]
+area = "graphql"
+reason = "With `select: true`, a related folder or tag is there when its path is selected, Payload answers null"
+request = '\bselect: true\b[\s\S]*\b_h_(slug|title)Path\b'
+difference = ': Payload null, Cargohold \{.*"_h_(slug|title)Path":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
+
+[[on_purpose]]
 area = "write-path"
 reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
 request = '"_status":(?!"(draft|published)"|null)'
@@ -278,6 +284,18 @@ area = "versions-and-globals"
 reason = "The ID 0 in a field for several folders or tags is not found, Payload ignores it"
 request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "The allowed types of a folder are checked like any other select field, Payload saves the same type twice"
+request = '\ballowedTypes"?: ?\[[^\]]*\b([\w-]+)\b[^\]]*\b\1\b'
+difference = '"label":"Allowed types","message":"This field has the following invalid selections|^create: body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "Text that is no ID is an error of the parent field, Payload calls it valid and fails with status 500 when it is saved"
+request = 'validate [\w-]+\b[^\n]*"(parent\w*|_h_\w+)":\[?"(?!\s*-?\d+\s*")'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
 
 [[on_purpose]]
 area = "graphql"
