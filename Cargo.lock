@@ -755,6 +755,7 @@ dependencies = [
  "cargohold-http",
  "cargohold-js",
  "cargohold-local-api",
+ "futures-core",
  "http",
  "indexmap",
  "serde",

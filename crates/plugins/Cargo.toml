@@ -21,6 +21,7 @@ cargohold-files.workspace = true
 cargohold-http.workspace = true
 cargohold-js.workspace = true
 cargohold-local-api.workspace = true
+futures-core.workspace = true
 http.workspace = true
 indexmap.workspace = true
 serde.workspace = true

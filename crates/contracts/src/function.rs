@@ -246,12 +246,14 @@ outputs! {
     Access => Access: |value| value;
     () => Option<Document>: |()| None;
     Document => Option<Document>: |value| Some(value);
+    Vec<Document> => Vec<Document>: |value| value;
     Validity => Validity: |value| value;
     Option<String> => Validity: |message| message.map_or(Validity::Valid, Validity::Invalid);
     Value => Value: |value| value;
     String => Value: |value| value.into();
     &'static str => Value: |value| value.into();
     bool => Value: |value| value.into();
+    i64 => i64: |value| value;
     i64 => Value: |value| value.into();
     f64 => Value: |value| crate::js_number(value);
     () => Option<Value>: |()| None;

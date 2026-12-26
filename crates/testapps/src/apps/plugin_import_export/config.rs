@@ -1,29 +1,268 @@
 use cargohold::{
-    AdminConfig, AdminTimezones, Collection, Config, I18nOptions, Jobs, LocaleConfig, Localization,
-    TimezoneOption, TypescriptConfig, languages,
+    AdminConfig, AdminTimezones, Collection, Config, Document, I18nOptions, Jobs, LocaleConfig,
+    Localization, SkipSafeFetch, TimezoneOption, Toggle, TypescriptConfig, Value,
+    js::{Js, Prop},
+    languages,
+    plugins::import_export::{
+        ExportBatchArgs, ExportOptions, Format, ImportBatchArgs, ImportExportCollection,
+        ImportExportOptions, ImportOptions, Limit, LimitArgs, VersionStatus, import_export_plugin,
+    },
+    text,
 };
 
 use crate::apps::plugin_import_export::collections::{
     custom_id_pages, media, pages, posts, posts_exports_only, posts_imports_only,
-    posts_no_jobs_queue, posts_with_column_map, posts_with_field_hooks, posts_with_hooks,
-    posts_with_hooks_jobs, posts_with_limits, posts_with_s3, users,
+    posts_no_jobs_queue,
+    posts_with_column_map::{self, EXPORT_RENAME_MAP},
+    posts_with_field_hooks, posts_with_hooks, posts_with_hooks_jobs, posts_with_limits,
+    posts_with_s3, users,
 };
 
-// Not ported yet: plugin-import-export/config.ts:125
-//
-// ({ defaultJobsCollection }) => {
-//   if (defaultJobsCollection.admin) {
-//     defaultJobsCollection.admin.group = 'Jobs'
-//     defaultJobsCollection.admin.hidden = false
-//   }
-//
-//   return defaultJobsCollection
-// }
-fn jobs_collection_overrides(args: Collection) -> Collection {
-    args
+fn jobs_collection_overrides(mut jobs: Collection) -> Collection {
+    jobs.admin.group = Some("Jobs".into());
+    jobs.admin.hidden = Some(false.into());
+    jobs
 }
 
-// Not ported yet: plugins (importExportPlugin), plugin-import-export/config.ts:145
+fn in_uploads(slug: &'static str) -> impl Fn(Collection) -> Collection {
+    move |mut collection| {
+        collection.slug = slug.into();
+        if let Toggle::Enabled(upload) = &mut collection.upload {
+            upload.static_dir = Some("uploads".into());
+        }
+        collection
+    }
+}
+
+fn in_group(slug: &'static str, group: &'static str) -> impl Fn(Collection) -> Collection {
+    move |mut collection| {
+        collection.admin.group = Some(group.into());
+        in_uploads(slug)(collection)
+    }
+}
+
+fn with_test_fields(slug: &'static str) -> impl Fn(Collection) -> Collection {
+    move |collection| {
+        let own: &[&str] = match slug.ends_with("-export") {
+            true => &["draft", "userCollection", "userID"],
+            false => &["fileData", "format"],
+        };
+        let names = ["batchRef", "previewLimit"].iter().chain(own);
+        names.fold(in_uploads(slug)(collection), |collection, name| {
+            collection.field(text(*name))
+        })
+    }
+}
+
+fn export_before(args: ExportBatchArgs) -> Vec<Document> {
+    let batch_ref = args.export_doc.prop("batchRef");
+    let batch_ref = batch_ref.filter(|batch_ref| batch_ref.is_truthy());
+    let mut rows = args.data;
+    for row in &mut rows {
+        row.shift_remove("secret");
+        if let Some(batch_ref) = batch_ref {
+            row.insert("batchRef".into(), batch_ref.clone());
+        }
+    }
+    rows
+}
+
+fn import_before(args: ImportBatchArgs) -> Vec<Document> {
+    let batch_ref = args.import_doc.prop("batchRef");
+    let suffix = match batch_ref.filter(|batch_ref| batch_ref.is_truthy()) {
+        Some(batch_ref) => format!("_imported_{}", batch_ref.to_text()),
+        None => "_imported".into(),
+    };
+    let mut docs = args.data;
+    for doc in &mut docs {
+        if let Some(Value::String(title)) = doc.get_mut("title") {
+            title.push_str(&suffix);
+        }
+    }
+    docs
+}
+
+fn with_hooks(names: [&'static str; 2]) -> (ExportOptions, ImportOptions) {
+    let [export, import] = names;
+    let export = ExportOptions::new()
+        .batch_size(2)
+        .before(export_before)
+        .after(|_| ())
+        .override_collection(with_test_fields(export));
+    let import = ImportOptions::new()
+        .batch_size(2)
+        .before(import_before)
+        .after(|_| ())
+        .override_collection(with_test_fields(import));
+    (export, import)
+}
+
+fn rename_for_export(args: ExportBatchArgs) -> Vec<Document> {
+    let renamed = |name: String| {
+        let known = EXPORT_RENAME_MAP.iter().find(|(from, _)| *from == name);
+        known.map_or(name, |(_, to)| (*to).into())
+    };
+    let rows = args.data.into_iter();
+    rows.map(|row| {
+        row.into_iter()
+            .map(|(name, value)| (renamed(name), value))
+            .collect()
+    })
+    .collect()
+}
+
+fn rename_for_import(args: ImportBatchArgs) -> Vec<Document> {
+    let known = |(name, value): (String, Value)| {
+        let (to, _) = EXPORT_RENAME_MAP.iter().find(|(_, from)| *from == name)?;
+        Some(((*to).into(), value))
+    };
+    let docs = args.data.into_iter();
+    docs.map(|doc| doc.into_iter().filter_map(known).collect())
+        .collect()
+}
+
+fn own_limit(args: LimitArgs) -> i64 {
+    let limit = args.req.user.prop("limit").and_then(Value::as_i64);
+    limit.filter(|limit| *limit != 0).unwrap_or(5)
+}
+
+fn import_export_options() -> ImportExportOptions {
+    let export = ExportOptions::new;
+    let import = ImportOptions::new;
+    let now = || {
+        (
+            export().disable_jobs_queue(true),
+            import().disable_jobs_queue(true),
+        )
+    };
+    let collection = |slug: &str, (export, import): (ExportOptions, ImportOptions)| {
+        ImportExportCollection::new(slug)
+            .export(export)
+            .import(import)
+    };
+    let with_hooks_now = {
+        let names = ["posts-with-hooks-export", "posts-with-hooks-import"];
+        let (export, import) = with_hooks(names);
+        (
+            export.disable_jobs_queue(true),
+            import.disable_jobs_queue(true),
+        )
+    };
+    let own = |(export, import): (ExportOptions, ImportOptions), names: [&'static str; 2]| {
+        (
+            export.override_collection(in_uploads(names[0])),
+            import.override_collection(in_uploads(names[1])),
+        )
+    };
+    let s3 = |slug: &'static str| {
+        move |mut collection: Collection| {
+            collection.slug = slug.into();
+            collection.admin.group = Some("S3 Tests".into());
+            collection
+        }
+    };
+    let (export_with_limit, import_with_limit) = now();
+    let (renamed_export, renamed_import) = now();
+    ImportExportOptions::new()
+        .collections([
+            collection(
+                "pages",
+                (
+                    export().override_collection(in_group("exports", "System")),
+                    import().override_collection(in_group("imports", "System")),
+                ),
+            ),
+            collection(
+                "posts",
+                (
+                    now()
+                        .0
+                        .override_collection(in_group("posts-export", "Posts")),
+                    now()
+                        .1
+                        .override_collection(in_group("posts-import", "Posts")),
+                ),
+            ),
+            ImportExportCollection::new("posts-exports-only")
+                .export(export().format(Format::Csv))
+                .import(false),
+            ImportExportCollection::new("posts-imports-only")
+                .export(false)
+                .import(now().1.default_version_status(VersionStatus::Draft)),
+            collection(
+                "posts-no-jobs-queue",
+                (
+                    now()
+                        .0
+                        .disable_save(true)
+                        .format(Format::Csv)
+                        .override_collection(in_group(
+                            "posts-no-jobs-queue-export",
+                            "Posts No Jobs Queue",
+                        )),
+                    now().1,
+                ),
+            ),
+            collection(
+                "posts-with-s3",
+                (
+                    export().override_collection(s3("posts-with-s3-export")),
+                    import().override_collection(move |collection| {
+                        let mut collection = s3("posts-with-s3-import")(collection);
+                        if let Toggle::Enabled(upload) = &mut collection.upload {
+                            upload.skip_safe_fetch = Some(SkipSafeFetch::Always(true));
+                        }
+                        collection
+                    }),
+                ),
+            ),
+            collection(
+                "posts-with-limits",
+                own(
+                    (
+                        export_with_limit.limit(Limit::function(own_limit)),
+                        import_with_limit.limit(5),
+                    ),
+                    ["posts-with-limits-export", "posts-with-limits-import"],
+                ),
+            ),
+            "media".into(),
+            "custom-id-pages".into(),
+            collection("posts-with-hooks", with_hooks_now),
+            collection(
+                "posts-with-hooks-jobs",
+                with_hooks([
+                    "posts-with-hooks-jobs-export",
+                    "posts-with-hooks-jobs-import",
+                ]),
+            ),
+            collection(
+                "posts-with-field-hooks",
+                own(
+                    now(),
+                    [
+                        "posts-with-field-hooks-export",
+                        "posts-with-field-hooks-import",
+                    ],
+                ),
+            ),
+            collection(
+                "posts-with-column-map",
+                own(
+                    (
+                        renamed_export.before(rename_for_export),
+                        renamed_import.before(rename_for_import),
+                    ),
+                    [
+                        "posts-with-column-map-export",
+                        "posts-with-column-map-import",
+                    ],
+                ),
+            ),
+        ])
+        .debug(true)
+}
+
 // Not ported yet: storage, plugin-import-export/config.ts:410
 pub fn config(config: Config) -> Config {
     config
@@ -256,5 +495,6 @@ pub fn config(config: Config) -> Config {
             )
             .fallback(true),
         )
+        .plugin(import_export_plugin(import_export_options()))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }
