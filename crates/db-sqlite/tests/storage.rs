@@ -4,7 +4,7 @@ use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, Error, IdColumn, LocalApi, Localization,
     Req, RequestOptions, Sqlite, Start, UpdateById, Value, Where, array, blocks, date,
     db::{Create, DbContext, DeleteMany, Execute, Find, PushSchema, Reset, UpdateJobs, UpdateMany},
-    document, field, json, number, relationship, sqlite, start_with, text,
+    document, field, json, number, relationship, select, sqlite, start_with, text,
 };
 
 struct File(PathBuf);
@@ -314,6 +314,65 @@ async fn keeps_text_in_json_and_lists_in_text() {
         let stored = all(&cms, "notes").await;
         let stored = stored.iter().find(|stored| stored["data"] == data).unwrap();
         assert_eq!(stored["title"], r#"["a\"b",1]"#);
+    }
+}
+
+#[tokio::test]
+async fn reads_dates_like_javascript() {
+    let file = File::new("dates");
+    let events = Collection::new("events").versions(false).field(date("on"));
+    let cms = start(Config::new("secret", file.sqlite()).collection(events)).await;
+    let ctx = DbContext::default();
+    for (sent, read) in [
+        (json!("1"), "2001-01-01T00:00:00.000Z"),
+        (json!("2020-01-01"), "2020-01-01T00:00:00.000Z"),
+        (json!("2020-01-01T10:20"), "2020-01-01T10:20:00.000Z"),
+        (
+            json!("2020-01-01T10:20:30.5+02:00"),
+            "2020-01-01T08:20:30.500Z",
+        ),
+        (json!(0), "1970-01-01T00:00:00.000Z"),
+    ] {
+        let data = document! { "on": sent };
+        let created = cms.db.create(&ctx, Create::new("events", data)).await;
+        assert_eq!(created.unwrap()["on"], read);
+    }
+}
+
+#[tokio::test]
+async fn compares_like_payload() {
+    let file = File::new("comparisons");
+    let posts = Collection::new("posts")
+        .versions(false)
+        .field(number("count"))
+        .field(date("on"))
+        .field(select("status", ["draft", "ready"]))
+        .field(relationship("parent", "posts"));
+    let cms = start(Config::new("secret", file.sqlite()).collection(posts)).await;
+    let ctx = DbContext::default();
+    let day = "2020-01-01T00:00:00.000Z";
+    let data = document! { "count": 12, "on": day, "status": "ready" };
+    let first = create(&cms, &ctx, "posts", data).await;
+    let data = document! { "count": 2, "status": "draft", "parent": first };
+    create(&cms, &ctx, "posts", data).await;
+    create(&cms, &ctx, "posts", document! {}).await;
+    for (name, operator, value, count) in [
+        ("count", "contains", "2.0", 2),
+        ("count", "contains", "%", 0),
+        ("count", "not_like", "2", 1),
+        ("count", "not_like", "x", 0),
+        ("on", "contains", "2020", 1),
+        ("on", "contains", "-1", 0),
+        ("on", "not_like", "2021", 1),
+        ("status", "greater_than", "e", 1),
+        ("status", "less_than_equal", "z", 2),
+        ("parent", "not_like", "1", 0),
+        ("parent", "not_like", "2", 1),
+    ] {
+        let filter = Where::from(json!({ name: { operator: value } }));
+        let found = cms.db.find(&ctx, Find::new("posts").filter(filter)).await;
+        let found = found.unwrap().docs.len();
+        assert_eq!(found, count, "{name} {operator} {value}");
     }
 }
 
