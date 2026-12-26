@@ -36,6 +36,6 @@ Written by `cargohold-port`, do not edit.
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `src/payload.config.ts` |
-| `node:crypto` | part of Node, use Rust's standard library | `src/lib/notify.ts` |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/lib/notify.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |

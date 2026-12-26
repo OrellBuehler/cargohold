@@ -531,7 +531,7 @@ Written by `cargohold-port`, do not edit.
 | `dotenv` | look for a crate, or write the part you need | `payload-cloud/config.ts`, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, 16 other files |
 | `drizzle-orm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/snapshot.ts`, `database/row-id-migration/config.ts` |
 | `http-status` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/sdk/endpoint.ts` |
-| `node:crypto` | part of Node, use Rust's standard library | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
 | `node:fs` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/removeFiles.ts`, `dbAdapters.ts`, 8 other files |
 | `node:os` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts` |
 | `node:path` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |

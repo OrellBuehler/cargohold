@@ -12,7 +12,7 @@ use http::{
     },
 };
 use http_body_util::{BodyExt, Full, Limited};
-use hyper::client::conn::http1::handshake;
+use hyper::{client::conn::http1::handshake, ext::ReasonPhrase};
 use hyper_util::rt::TokioIo;
 use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
 use tokio::{
@@ -102,6 +102,7 @@ impl Fetch {
 pub struct Fetched {
     pub headers: HeaderMap,
     pub status: u16,
+    pub status_text: String,
     pub url: String,
     body: Bytes,
 }
@@ -109,6 +110,10 @@ pub struct Fetched {
 impl Fetched {
     pub fn is_ok(&self) -> bool {
         (200..300).contains(&self.status)
+    }
+
+    pub fn bytes(&self) -> Bytes {
+        self.body.clone()
     }
 
     pub fn json(&self) -> Result<Value> {
@@ -206,10 +211,17 @@ async fn send(url: &Url, method: &Method, headers: &HeaderMap, body: Bytes) -> R
         let (parts, body) = sender.send_request(request).await?.into_parts();
         let body = Limited::new(body, ANSWER_LIMIT).collect().await;
         let body = body.map_err(|error| Error::internal(error.to_string()))?;
+        let own_reason = parts.extensions.get::<ReasonPhrase>();
+        let reason = own_reason.map(|reason| String::from_utf8_lossy(reason.as_bytes()));
+        let status_text = match reason {
+            Some(reason) => reason.into_owned(),
+            None => parts.status.canonical_reason().unwrap_or_default().into(),
+        };
         Ok(Fetched {
             body: body.to_bytes(),
             headers: parts.headers,
             status: parts.status.as_u16(),
+            status_text,
             url: url.to_string(),
         })
     };
@@ -271,6 +283,7 @@ mod tests {
         let fetched = fetch(request).await.unwrap();
         assert!(fetched.is_ok());
         assert_eq!(fetched.status, 201);
+        assert_eq!(fetched.status_text, "Created");
         assert_eq!(fetched.url, format!("{address}/next?a=1"));
         assert_eq!(fetched.json().unwrap()["a"], 1);
         let requests = requests.await.unwrap();

@@ -800,7 +800,7 @@ fn search_params_grow_one_by_one() {
         ),
         "let mut params = SearchParams::default();\n\
          for item in entries(Document::new().with(\"slug\", args.data.prop(\"slug\"))).list().into_iter().flatten() {\n\
-         params.append(item.prop(0), item.prop(1));\n}\n\
+         params.append_param(item.prop(0), item.prop(1));\n}\n\
          Some(format!(\"/preview?{}\", params))"
     );
 }
@@ -1426,5 +1426,155 @@ fn a_call_that_can_fail_leaves_the_list_callback() {
             "const rule = ({ value }) => value.filter((text) => JSON.parse(text).ok)"
         ),
         "calls something that can fail inside of a list callback"
+    );
+}
+
+#[test]
+fn forms_and_files_are_read_and_stored() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const form = await req.formData()
+                const file = form.get('file')
+                if (!(file instanceof File)) return new Response('no file', { status: 400 })
+                const data = Buffer.from(await file.arrayBuffer())
+                const doc = await req.payload.create({
+                    collection: 'media',
+                    data: { alt: form.get('alt') },
+                    file: { data, mimetype: file.type, name: file.name, size: file.size },
+                })
+                return Response.json({ id: doc.id, tags: form.getAll('tags') })
+            }"
+        ),
+        r#"let form = read_form(&req).await?;
+let file = form.entry("file");
+if !file.is_file() {
+return text_response(StatusCode::BAD_REQUEST, "no file");
+}
+let data = file.bytes()?;
+let doc = req.cms.create(Create::new("media", Document::new().with("alt", form.entry("alt"))).file(File { data: data.clone(), mimetype: file.prop("type").to_text(), name: file.prop("name").to_text(), size: file.prop("size").to_number() as u64, ..File::default() })).await?;
+json_response(StatusCode::OK, &Document::new().with("id", doc.prop("id")).with("tags", form.all("tags")))"#
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const answer = await fetch('https://a.ch/a.pdf')
+                return new Response(await answer.arrayBuffer(), {
+                    headers: { 'Content-Type': 'application/pdf' },
+                })
+            }"
+        ),
+        r#"let answer = fetch(Fetch::new("https://a.ch/a.pdf")).await?;
+bytes_response(StatusCode::OK, answer.bytes()).with_header("Content-Type", "application/pdf")"#
+    );
+}
+
+#[test]
+fn signatures_and_logins_are_checked() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { createHmac, timingSafeEqual } from 'crypto'
+            const rule = async (req) => {
+                const { user } = await req.payload.auth({ headers: req.headers })
+                const own = createHmac('sha256', 'key').update(await req.text()).digest('base64')
+                const given = req.headers.get('x-signature') ?? ''
+                const isSame = timingSafeEqual(Buffer.from(own), Buffer.from(given))
+                return Response.json({ isSame, user })
+            }"
+        ),
+        r#"let source = req.cms.auth(None, Authenticate { headers: req.headers.clone(), ..Authenticate::default() }).await?;
+let own = text_of(&hmac_sha256("key", read_text(&req).await?), "base64");
+let given = req.headers.header("x-signature").defined_or("");
+let is_same = is_same_secret(&own, &given);
+json_response(StatusCode::OK, &Document::new().with("isSame", is_same).with("user", &source.user))"#
+    );
+}
+
+#[test]
+fn numbers_and_dates_are_written_for_a_country() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data, req }) => {
+                const price = new Intl.NumberFormat('de-CH', {
+                    style: 'currency',
+                    currency: data.currency ?? 'CHF',
+                    minimumFractionDigits: 0,
+                })
+                data.label = `${price.format(data.price)} (${data.count.toLocaleString()})`
+                data.day = new Date(data.date).toLocaleDateString(req.locale, { month: 'long' })
+                data.time = new Date(data.date).toLocaleTimeString('en-US')
+                data.both = new Date(data.date).toLocaleString('fr', { timeZone: 'Europe/Paris' })
+                return data
+            }"
+        ),
+        r#"let price = NumberFormat::new("de-CH").currency(args.data.prop("currency").defined_or("CHF")).min_digits(0);
+let value = format!("{} ({})", price.format(args.data.prop("price")), NumberFormat::default().shown(args.data.prop("count")));
+args.data.assign("label", value);
+let value = DateFormat::new(&args.req.locale).month("long").format(time_of(args.data.prop("date")));
+args.data.assign("day", value);
+let value = DateFormat::new("en-US").with_time().format(time_of(args.data.prop("date")));
+args.data.assign("time", value);
+let value = DateFormat::new("fr").with_date().with_time().time_zone("Europe/Paris").format(time_of(args.data.prop("date")));
+args.data.assign("both", value);
+Some(args.data)"#
+    );
+    for (source, expected) in [
+        (
+            "value.toLocaleString('en', { notation: 'compact' })",
+            "writes numbers with `notation`",
+        ),
+        (
+            "value.toLocaleString('de', { style: 'currency', currency: 'Taler' })",
+            "writes prices in the currency `Taler`",
+        ),
+        (
+            "new Date(value).toLocaleString('de', { timeZone: 'Bern' })",
+            "writes a date in the time zone `Bern`",
+        ),
+        (
+            "new Date(value).toLocaleDateString('fa')",
+            "writes for the language `fa`",
+        ),
+        (
+            "new Date(value).toLocaleDateString('de', { weekday: 'long', dateStyle: 'short' })",
+            "writes a date with options that do not go together",
+        ),
+    ] {
+        let source = format!("const rule = ({{ value }}) => {source}");
+        assert_eq!(reason(&FIELD_HOOK, &source), expected);
+    }
+}
+
+#[test]
+fn bits_and_codes_of_letters_are_ported() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => {
+                let hash = 7
+                for (let at = 0; at < value.length; at++) {
+                    hash = (hash << 5) ^ value.charCodeAt(at)
+                    hash |= 0
+                }
+                return String.fromCharCode(65 + (hash >>> 28)) + Math.sign(hash)
+            }"
+        ),
+        r#"let mut hash: Option<Value> = Some(json!(7));
+for at in 0..args.value.length().to_number().ceil() as i64 {
+hash = f64::from(to_int32(f64::from(to_int32(&hash).wrapping_shl(5))) ^ to_int32(args.value.char_code_at(at))).to_json();
+hash = f64::from(to_int32(&hash)).to_json();
+}
+Some(Value::from(format!("{}{}", letters_of([65.0 + f64::from((to_int32(&hash) as u32).wrapping_shr(28))]), sign(hash.to_number()).to_text())))"#
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => JSON.stringify(value, null, 2).trimEnd()"
+        ),
+        "stringify_with(&args.value, 2).trimmed_end().to_json()"
     );
 }

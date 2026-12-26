@@ -809,10 +809,8 @@ pub fn values_before_change_47(mut args: BeforeChangeArgs) -> Option<Document> {
         (((f64::powf(2.0, 3.0) + (7.0 % 3.0)) - f64::abs(-2.0)) + f64::trunc(2.7))
             + f64::sqrt(16.0),
     );
-    args.data.assign(
-        "bits",
-        f64::from(to_int32(f64::from(to_int32(5) & to_int32(3))) | to_int32(8)),
-    );
+    args.data
+        .assign("bits", f64::from(to_int32(f64::from(to_int32(5) & 3)) | 8));
     let value = -args.data.prop("items").prop(0).prop("price").to_number();
     args.data.assign("neg", value);
     args.data.assign("plus", "12".to_number());

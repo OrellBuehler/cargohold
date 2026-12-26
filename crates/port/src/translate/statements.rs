@@ -331,6 +331,13 @@ impl<'a> Translator<'_, 'a> {
     pub fn declare_as(&mut self, name: &str, term: Term, lines: &mut Vec<String>) -> Term {
         let changes = self.reassigned.iter().any(|own| mentions(&term.code, own))
             || self.mode.copied.contains(&snake(name));
+        let term = match term.kind {
+            Kind::Bytes => match self.bytes(&term) {
+                Ok(code) => Term::new(code, Kind::Raw),
+                Err(_) => term,
+            },
+            _ => term,
+        };
         let is_free = term.is_place
             && !changes
             && !(matches!(term.kind, Kind::Json) && term.code.matches(".prop(").count() > 1)
@@ -601,10 +608,13 @@ impl<'a> Translator<'_, 'a> {
         ) {
             return Ok(None);
         }
-        let (params, end) = match self.value(&callee.object) {
-            Ok(term) if term.kind == Kind::Params => (term, ""),
-            Ok(term) if term.kind == Kind::LinkParams => (term, "_param"),
+        let params = match self.value(&callee.object) {
+            Ok(term) if matches!(term.kind, Kind::LinkParams | Kind::Params) => term,
             _ => return Ok(None),
+        };
+        let end = match params.kind == Kind::LinkParams || method == "append" {
+            true => "_param",
+            false => "",
         };
         self.changed.insert(params.code.clone());
         let mut given = Vec::new();

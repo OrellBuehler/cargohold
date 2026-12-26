@@ -383,7 +383,7 @@ impl<'a> Translator<'_, 'a> {
             (Output::OptionalString, Kind::Text) => format!("Some({})", self.string(term)?),
             (
                 Output::OptionalString,
-                Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
+                Kind::Entry | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
             ) => format!("{code}.string()"),
             (Output::String, Kind::Text) => self.string(term)?,
             (Output::Headers, Kind::Headers) => code.clone(),

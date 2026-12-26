@@ -65,7 +65,7 @@ pub fn order_before_change_2(mut args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn order_before_change_3(mut args: BeforeChangeArgs) -> Option<Document> {
     let value = args.data.prop("tags").sorted(|a, b| {
-        Collator::new(&args.data.prop("locale").defined_or("de").to_text())
+        Collator::new(args.data.prop("locale").defined_or("de"))
             .numeric()
             .compare(b, a)
     });

@@ -6,6 +6,7 @@ mod conditions;
 mod dates;
 mod errors;
 mod functions;
+mod intl;
 mod local_api;
 mod loops;
 mod members;
@@ -1000,10 +1001,13 @@ impl<'a> Translator<'_, 'a> {
                 return stop(format!("uses the variable `{name}`, which changes"));
             }
             if let Some(initializer) = own.initializer(symbol) {
-                if let Expression::NewExpression(new) = initializer.get_inner_expression()
-                    && self.snippet(&new.callee) == "`Intl.Collator`"
-                {
-                    return self.collator(&new.arguments);
+                let callee = match initializer.get_inner_expression() {
+                    Expression::CallExpression(call) => Some(&call.callee),
+                    Expression::NewExpression(new) => Some(&new.callee),
+                    _ => None,
+                };
+                if callee.is_some_and(|callee| intl::intl_name(callee).is_some()) {
+                    return self.outside_value(file, initializer);
                 }
                 match self.environment_value(file, initializer) {
                     Ok(None) => {}
@@ -1063,9 +1067,13 @@ impl<'a> Translator<'_, 'a> {
         value: &'a Expression<'a>,
     ) -> Result<Option<Term>> {
         let environment = closure::environment(self.project, file, value);
-        if matches!(environment, Environment::Unused) {
-            return Ok(None);
+        match environment {
+            Environment::Unused => Ok(None),
+            _ => self.outside_value(file, value).map(Some),
         }
+    }
+
+    fn outside_value(&mut self, file: FileId, value: &'a Expression<'a>) -> Result<Term> {
         if self.depth >= calls::MAX_DEPTH {
             return stop("reads the environment");
         }
@@ -1082,10 +1090,10 @@ impl<'a> Translator<'_, 'a> {
             return stop("reads the environment");
         }
         self.absorb(inner);
-        Ok(Some(Term {
+        Ok(Term {
             is_place: false,
             ..term
-        }))
+        })
     }
 
     fn environment_part(&mut self, member: &StaticMemberExpression<'a>) -> Result<Option<Term>> {
@@ -1152,7 +1160,9 @@ impl<'a> Translator<'_, 'a> {
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
             Kind::Link => find(LINK),
-            Kind::Request if matches!(key, "json" | "text") => Ok(Term::constant(true.into())),
+            Kind::Request if matches!(key, "formData" | "json" | "text") => {
+                Ok(Term::constant(true.into()))
+            }
             Kind::Request => find(REQUEST),
             Kind::Cms => find(CMS),
             Kind::Error if key == "message" => {
@@ -1177,6 +1187,13 @@ impl<'a> Translator<'_, 'a> {
                 "args.tasks.job().prop(\"taskStatus\")",
                 Kind::Json,
             )),
+            Kind::Entry if matches!(key, "name" | "size" | "type") => Ok(Term::new(
+                format!("{}.prop({})", term.code, quote(key)),
+                Kind::Json,
+            )),
+            Kind::Raw if matches!(key, "byteLength" | "length") => {
+                Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
+            }
             Kind::Map | Kind::Set if key == "size" => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
             }

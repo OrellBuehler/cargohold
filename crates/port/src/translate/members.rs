@@ -11,13 +11,16 @@ pub enum Kind {
     Cookies,
     Data,
     Date,
+    DateFormat,
     Document,
     Documents,
+    Entry,
     Enumeration(&'static str, bool),
     Error,
     Fetched,
     Fields(&'static [Member]),
     Flag,
+    Form,
     Found,
     Header,
     Headers,
@@ -33,12 +36,14 @@ pub enum Kind {
     Logger,
     Map,
     Number,
+    NumberFormat,
     Object,
     Optional,
     Owned,
     Params,
     Pattern,
     Query,
+    Raw,
     Request,
     ResponseHeaders,
     Scalar,
@@ -107,6 +112,7 @@ pub const FETCHED: &[Member] = &[
     ("headers", ".headers", Headers),
     ("ok", ".is_ok()", Bool),
     ("status", ".status", Integer),
+    ("statusText", ".status_text", Text),
     ("url", ".url", Text),
 ];
 
@@ -149,6 +155,12 @@ pub const DISTINCT: &[Member] = &[
 ];
 
 pub const COUNT: &[Member] = &[("totalDocs", ".total_docs", Integer)];
+
+pub const AUTHENTICATED: &[Member] = &[
+    ("permissions", ".permissions", Kind::Unknown("permissions")),
+    ("responseHeaders", ".response_headers", Headers),
+    ("user", ".user", Optional),
+];
 
 pub const LOGIN: &[Member] = &[
     ("exp", ".exp", Scalar),
@@ -595,5 +607,5 @@ const FIELD_OPERATION_ALWAYS: Member = (
 );
 
 pub fn is_answer(members: &[Member]) -> bool {
-    [BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
+    [AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
 }

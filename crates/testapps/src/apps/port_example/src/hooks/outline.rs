@@ -4,7 +4,7 @@ use cargohold::{
     json,
 };
 
-fn text_of(node: Option<&Value>) -> Option<Value> {
+fn text_of_2(node: Option<&Value>) -> Option<Value> {
     if node.prop("text").is_truthy() {
         return node.prop("text").cloned();
     }
@@ -14,7 +14,7 @@ fn text_of(node: Option<&Value>) -> Option<Value> {
         .map(|items| {
             items
                 .iter()
-                .map(|item| text_of(Some(item)))
+                .map(|item| text_of_2(Some(item)))
                 .collect::<Value>()
         })
         .join("")
@@ -29,7 +29,7 @@ pub fn outline(mut args: BeforeChangeArgs) -> Option<Document> {
                 headings.append(
                     Document::new()
                         .with("level", &level)
-                        .with("text", text_of(Some(node))),
+                        .with("text", text_of_2(Some(node))),
                 );
                 continue;
             }

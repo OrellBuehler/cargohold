@@ -247,7 +247,7 @@ pub fn later_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
             .with("days", (((next - day) / 86400000.0) + 0.5).floor())
             .with(
                 "isEven",
-                !f64::from(to_int32(get_utc_date(day)) & to_int32(1)).is_truthy(),
+                !f64::from(to_int32(get_utc_date(day)) & 1).is_truthy(),
             ),
     )
 }

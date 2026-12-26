@@ -21,7 +21,7 @@ Four of Payload's templates are ported next to them, in `templates`:
 | Ecommerce | 34 of 34 | MongoDB, three official plugins |
 | With Postgres | 1 of 1 | nothing |
 
-The test configs contain few functions like those of real apps. So three small apps in `crates/port` hold 84 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders) and `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment). All but one convert: `exportBookings` gives a helper a list with functions in it. `crates/port/samples` holds 171 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
+The test configs contain few functions like those of real apps. So three small apps in `crates/port` hold 84 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders) and `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment). All but one convert: `exportBookings` gives a helper a list with functions in it. `crates/port/samples` holds 185 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
@@ -64,7 +64,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - The app's own plugins run while its config is read, so what they add is ported like the rest. Payload's official ones do not run, because Cargohold has its own.
 - `Promise.allSettled` runs its calls one after the other too, and keeps the errors.
 - `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
-- Dates are read and changed in the time zone of the server, like in Node. A function that writes a date or a number as text for a language (`toLocaleDateString`, `Intl.NumberFormat`) is not converted.
+- Dates are read and changed in the time zone of the server, like in Node.
+- `toLocaleString`, `Intl.NumberFormat` and `Intl.DateTimeFormat` are written again in `cargohold::js`, with a list of 460 KB that a script collects from Node. ICU4X, the library behind `icu_collator`, writes currencies only in an experimental crate and has no options for dates like those of JavaScript. A test compares with Node's answers.
 - `localeCompare` and `Intl.Collator` sort with the same tables from Unicode as Node, from the crate `icu_collator`. Without a language they sort like English, whatever the language of the server is.
 - The most used functions of `date-fns`, `lodash`, `slugify`, `nanoid`, `uuid` and `escape-html` are written again in `cargohold::js`, so an app that uses them needs no work there and gets no new dependency. `crates/js/tests/packages.mjs` asks the real packages, and a test compares the answers. Other packages stay by hand, because each one needs a decision.
 - A list is sorted in the same steps as in Node. Sorting in Rust's standard library can stop the program when a function of the app gives no real order, such as `() => Math.random() - 0.5`.

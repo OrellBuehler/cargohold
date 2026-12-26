@@ -63,6 +63,17 @@ pub fn random() -> f64 {
     (bits >> 11) as f64 / (1_u64 << 53) as f64
 }
 
+pub fn random_int(start: f64, end: f64) -> f64 {
+    let count = (end - start).max(1.0) as u64;
+    let limit = u64::MAX - u64::MAX % count;
+    loop {
+        let number = u64::from_le_bytes(random_bytes());
+        if number < limit {
+            return start + (number % count) as f64;
+        }
+    }
+}
+
 pub fn random_uuid() -> String {
     let mut bits = u128::from_be_bytes(random_bytes());
     bits = bits & !(0xf << 76) | (0x4 << 76);
@@ -91,6 +102,37 @@ fn random_bytes<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes).expect("the system has random numbers");
     bytes
+}
+
+pub fn hypot<const N: usize>(numbers: [f64; N]) -> f64 {
+    if numbers.iter().any(|number| number.is_infinite()) {
+        return f64::INFINITY;
+    }
+    let largest = largest(numbers.map(f64::abs)).max(0.0);
+    if largest == 0.0 || numbers.iter().any(|number| number.is_nan()) {
+        return numbers.iter().map(|number| number.abs()).sum();
+    }
+    let (mut sum, mut lost) = (0.0, 0.0);
+    for number in numbers {
+        let part = number.abs() / largest;
+        let part = part * part - lost;
+        let next = sum + part;
+        lost = (next - sum) - part;
+        sum = next;
+    }
+    sum.sqrt() * largest
+}
+
+pub fn sign(number: f64) -> f64 {
+    match number == 0.0 || number.is_nan() {
+        true => number,
+        false => number.signum(),
+    }
+}
+
+pub fn letters_of<const N: usize>(codes: [f64; N]) -> String {
+    let units: Vec<u16> = codes.map(|code| to_int32(code) as u16).into();
+    String::from_utf16_lossy(&units)
 }
 
 fn chosen(numbers: impl IntoIterator<Item = f64>, start: f64, of: fn(f64, f64) -> f64) -> f64 {

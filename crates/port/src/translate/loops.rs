@@ -9,8 +9,8 @@ use oxc::{
 
 use super::{
     Body, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator, changes::Target,
-    conditions::Condition, ends, is_whole, mentions, outputs::Output, part, passed, source_of,
-    statements::branch, stop, waits, waits::WAITS_IN_CALLBACK,
+    collections::has_pairs, conditions::Condition, ends, is_whole, mentions, outputs::Output, part,
+    passed, source_of, statements::branch, stop, waits, waits::WAITS_IN_CALLBACK,
 };
 use crate::{
     json,
@@ -352,7 +352,7 @@ impl<'a> Translator<'_, 'a> {
                 (index.as_binding_pattern(), item.as_binding_pattern())
         {
             let list = self.value(&callee.object)?;
-            if list.kind != Kind::Map {
+            if !has_pairs(&list) {
                 if self.is_item_changed(&list, Some(item)) {
                     return self.each_changed(&callee.object, &[item, index], can_leave, |own| {
                         own.statements(branch(&statement.body), output, None)
@@ -426,7 +426,7 @@ impl<'a> Translator<'_, 'a> {
         let steps = |own: &mut Self| own.visit(source.body, None);
         let parameters = source.patterns();
         let list = self.value(&callee.object)?;
-        if list.kind == Kind::Map {
+        if has_pairs(&list) {
             return self
                 .each(&list, &[], |own, name| {
                     let pair = Term::place(name, Kind::Item);

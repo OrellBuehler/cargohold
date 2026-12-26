@@ -24,4 +24,4 @@ Nothing.
 | --- | --- | --- |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
-| `node:crypto` | part of Node, use Rust's standard library | `src/endpoints/paid.ts`, `src/hooks/addToken.ts` |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/endpoints/paid.ts`, `src/hooks/addToken.ts` |

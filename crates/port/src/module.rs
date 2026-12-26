@@ -50,6 +50,8 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "add_response_header",
     "add_response_headers",
     "addresses",
+    "bytes_of",
+    "bytes_response",
     "commit_transaction",
     "date_text",
     "empty_list",
@@ -80,15 +82,20 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "get_utc_month",
     "get_utc_seconds",
     "headers",
+    "hmac_sha256",
     "hmac_sha256_hex",
+    "hmac_sha512",
+    "hypot",
     "in_background",
     "in_radix",
     "init_transaction",
+    "is_same_secret",
     "iso_date",
     "join_lists",
     "keys",
     "kill_transaction",
     "largest",
+    "letters_of",
     "list_of",
     "local_time",
     "nanoid",
@@ -99,8 +106,11 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "parse_int",
     "parse_json",
     "random",
+    "random_bytes",
     "random_hex",
+    "random_int",
     "random_uuid",
+    "read_form",
     "read_json",
     "read_text",
     "recode",
@@ -125,13 +135,18 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_utc_month",
     "set_utc_seconds",
     "settled",
+    "sha256",
     "sha256_hex",
+    "sha512",
+    "sign",
     "sleep",
     "smallest",
     "sort_documents",
     "status_code",
     "stringify",
+    "stringify_with",
     "sum_of",
+    "text_of",
     "text_response",
     "time_of",
     "to_fixed",
@@ -142,6 +157,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
 ];
 
 const LOCAL_API: &[&str] = &[
+    "auth",
     "count",
     "count_global_versions",
     "count_versions",
@@ -183,6 +199,8 @@ const TRAITS: &[(&str, &[&str])] = &[
         &[
             "at",
             "char_at",
+            "char_code_at",
+            "code_point_at",
             "concat",
             "defined_or",
             "ends_with",
@@ -233,6 +251,8 @@ const TRAITS: &[(&str, &[&str])] = &[
             "to_object",
             "to_text",
             "trimmed",
+            "trimmed_end",
+            "trimmed_start",
             "truthy_and",
             "truthy_or",
             "type_of",
@@ -241,7 +261,7 @@ const TRAITS: &[(&str, &[&str])] = &[
     ),
     ("Listed", &["listed"]),
     ("Prop", &["has", "prop"]),
-    ("Query", &["query_param"]),
+    ("Query", &["params", "query_param"]),
     (
         "Take",
         &[
@@ -486,7 +506,16 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             _ if matches!(
                 name,
-                "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set" | "Slug" | "Url"
+                "Collator"
+                    | "DateFormat"
+                    | "Fetch"
+                    | "Js"
+                    | "Map"
+                    | "NumberFormat"
+                    | "SearchParams"
+                    | "Set"
+                    | "Slug"
+                    | "Url"
             ) =>
             {
                 traits.insert(name);

@@ -252,6 +252,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Cookies
             | Kind::Data
             | Kind::Date
+            | Kind::DateFormat
             | Kind::Document
             | Kind::Documents
             | Kind::Enumeration(_, false)
@@ -259,9 +260,11 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Error
             | Kind::Fetched
             | Kind::Fields(_)
+            | Kind::Form
             | Kind::Headers
             | Kind::I18n
             | Kind::InlineTask
+            | Kind::NumberFormat
             | Kind::Jobs
             | Kind::Link
             | Kind::LinkParams
@@ -271,6 +274,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Params
             | Kind::Pattern
             | Kind::Query
+            | Kind::Raw
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Set
@@ -280,7 +284,8 @@ impl<'a> Translator<'_, 'a> {
                 compared(code, BinaryOperator::GreaterThan, 0)
             }
             Kind::Integer => compared(code, BinaryOperator::StrictEquality, 0).negate(),
-            Kind::Found
+            Kind::Entry
+            | Kind::Found
             | Kind::Header
             | Kind::Item
             | Kind::Json
@@ -340,6 +345,9 @@ impl<'a> Translator<'_, 'a> {
                 let object = self.value(&binary.left)?;
                 match (self.snippet(&binary.right).as_str(), object.kind) {
                     ("`Error`", Kind::Error) | ("`Date`", Kind::Date) => Condition::constant(true),
+                    ("`Blob`" | "`File`", Kind::Entry) => {
+                        Condition::new(format!("{}.is_file()", object.code))
+                    }
                     ("`Array`", _) => {
                         Condition::new(format!("{}.is_array()", self.reference(&object)?))
                     }
@@ -413,7 +421,10 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar, "undefined") => {
                 Condition::new(format!("{code}.is_undefined()"))
             }
-            (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Header, _) => {
+            (
+                Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar | Kind::Entry | Kind::Header,
+                _,
+            ) => {
                 let name = quote(name);
                 Condition::pair(
                     format!("{code}.type_of() == {name}"),
@@ -448,7 +459,7 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Optional | Kind::Flag | Kind::Localization | Kind::Enumeration(_, true) => {
                     missing()
                 }
-                Kind::Header => match is_null || is_loose {
+                Kind::Entry | Kind::Header => match is_null || is_loose {
                     true => missing(),
                     false => Condition::constant(false),
                 },

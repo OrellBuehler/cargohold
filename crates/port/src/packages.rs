@@ -69,6 +69,9 @@ fn name(specifier: &str) -> String {
 }
 
 pub fn advice(name: &str) -> &'static str {
+    if name == "node:crypto" {
+        return "hashes, signatures and random values are in `cargohold::js`";
+    }
     if name.starts_with("node:") {
         return "part of Node, use Rust's standard library";
     }

@@ -71,6 +71,10 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `error instanceof QuotaError` | `error.is("QuotaError")` |
 | `errors.push({ path, message })`, `throw new ValidationError({ errors })` | `errors.append(…)`, `Err(Error::validation(…, field_errors(&errors)))` |
 | `await Promise.allSettled(hooks.map(send))` | a list of `settled(run_async(async { … }).await)` |
+| `const form = await req.formData()`, `payload.create({ …, file: { data, name, … } })` | `read_form(&req).await?`, `Create::new(…).file(File { … })` |
+| `await req.payload.auth({ headers: req.headers })` | `req.cms.auth(None, Authenticate { headers, … }).await?` |
+| `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, equal to Node's for 470 languages and countries |
+| `new Date(doc.date).toLocaleDateString('fr', { month: 'long', timeZone: 'Europe/Paris' })` | `DateFormat::new("fr").month("long").time_zone("Europe/Paris").format(…)` |
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
@@ -172,7 +176,7 @@ Look for `Not ported yet` in the code, or go through the report. A function that
 // Not ported yet: src/hooks/setPrefix.ts:4
 //
 // ({ data }) => {
-//   data.prefix = nanoid()
+//   data.prefix = shortHash.unique(data.title)
 //   return data
 // }
 fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
@@ -237,7 +241,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the three small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
-[`samples`](samples/src) holds 171 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 185 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
