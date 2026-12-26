@@ -76,6 +76,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 - **Too little:** the run fails when Payload accepts fewer than one in twenty requests or rounds, because the app is then hardly tested. The harness logs in again when a write ended its own login.
 - **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.
 - **GraphQL:** a third of the requests are queries made from the schema, with random arguments and fields. The order of lists inside a document is not compared, because Payload answers related documents in the order in which it has loaded them. `Access` and `docAccess…` are not asked, Cargohold answers them differently [on purpose](../docs/areas/graphql.md).
+- **SQLite:** only one server can hold the file, so Cargohold gets a copy of it once the documents are there.
 - **Left out so far:** collections with uploads, GraphQL mutations, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
 
 ## Random writes

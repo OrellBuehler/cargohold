@@ -3,7 +3,7 @@ import { cp, mkdir, rm, symlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
-import { createDatabase } from './database.ts'
+import { copySQLite, createDatabase } from './database.ts'
 import { askGraphQL, type Part, print, type Schema, schemaQuery, type SchemaType, smaller as smallerParts, withoutOrder } from './graphql.ts'
 import { type Answer, Server } from './server.ts'
 
@@ -418,6 +418,7 @@ export const withServers = async <T>(
     post: (query: string) => Request
     schema?: Schema
     send: (request: (side: number) => Promise<Request> | Request) => Promise<[Answer, Answer]>
+    share: () => Promise<void>
     stayLoggedIn: () => Promise<void>
   }) => Promise<T>,
 ) => {
@@ -438,8 +439,9 @@ export const withServers = async <T>(
     PAYLOAD_DATABASE: database,
   })
   const basePath = app === 'base-path' ? '/cms' : ''
-  const env = await create(ownDatabases ? 'writes' : 'random')
-  const own = ownDatabases ? await create('writes_too') : env
+  const prefix = ownDatabases ? 'writes' : 'random'
+  const env = await create(prefix)
+  const own = ownDatabases || database === 'sqlite' ? await create(`${prefix}_too`) : env
   const payload = new Server(
     [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
     { ...env, PAYLOAD_DROP_DATABASE: 'true' },
@@ -515,6 +517,12 @@ export const withServers = async <T>(
       ) as Promise<[Answer, Answer]>
     const isKnown = async () =>
       (await send(() => ({ path: `${api}/${config.admin.user}/me` }))).every(({ body }) => (body as any)?.user)
+    const share = async () => {
+      if (database === 'sqlite' && !ownDatabases) {
+        await payload.send(`${api}/payload-llm-instructions`, { headers: headersOf(0) })
+        await cargohold.restart(() => copySQLite(Object.values(env)[0]!, Object.values(own)[0]!))
+      }
+    }
     const wasKnown = await isKnown()
     const stayLoggedIn = async () => {
       if (!wasKnown || (await isKnown())) {
@@ -535,6 +543,7 @@ export const withServers = async <T>(
       post,
       schema: types && new Map(types.map((type) => [type.name, type])),
       send,
+      share,
       stayLoggedIn,
     })
   } finally {
@@ -554,7 +563,7 @@ const withDocuments = async <T>(
     schema?: Schema
   }) => Promise<T>,
 ) =>
-  withServers({ app, database }, async ({ api, call, collections, loggedIn, post, schema, send }) => {
+  withServers({ app, database }, async ({ api, call, collections, loggedIn, post, schema, send, share }) => {
     const random = generator(seed)
     const ids = new Map<string, unknown[]>()
     const refused: string[] = []
@@ -574,6 +583,7 @@ const withDocuments = async <T>(
     if (!filled.length) {
       throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
+    await share()
 
     const get = async (asked: string) => {
       if (!asked.startsWith('{')) {
