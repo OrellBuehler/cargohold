@@ -12,7 +12,8 @@ use crate::{
     plan::{Planner, can_build},
     state::{Checked, invalid, problem},
     stored::{
-        Status, entries, entry, file_url, has_separate_original, is_built_on_request, status,
+        Status, api_path, entries, entry, file_url, has_separate_original, is_built_on_request,
+        status,
     },
     variants::owner_of,
 };
@@ -55,7 +56,7 @@ impl AtRequest {
         selected: &Document,
     ) -> Result<Option<Self>> {
         let fail = |message: &str| Err(Error::api(message, StatusCode::BAD_REQUEST));
-        let api = &req.cms.config.routes.api;
+        let api = &api_path(&req.cms.config);
         let mut is_main = false;
         let mut has_original = false;
         let (mut stored, mut unstored) = (Vec::new(), Vec::new());
@@ -162,7 +163,7 @@ impl AtRequest {
             variants.extend(built.await?);
             restored.insert("variants".into(), variants.into());
         }
-        set_addresses(&req.cms.config.routes.api, collection, restored);
+        set_addresses(&api_path(&req.cms.config), collection, restored);
         Ok(())
     }
 }

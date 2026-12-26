@@ -11,7 +11,7 @@ use crate::{
     output::{Names, filename_of},
     replace::{local_upload, rename, versions_of},
     store::{NewFiles, Store, is_taken},
-    stored::{StoredFile, entries, entry, is_built_on_request, stored_doc, stored_files},
+    stored::{StoredFile, api_path, entries, entry, is_built_on_request, stored_doc, stored_files},
 };
 
 pub struct RenamedFiles {
@@ -26,7 +26,7 @@ pub async fn rename_files(
     current: Document,
     filename: &str,
 ) -> Result<RenamedFiles> {
-    let api = &req.cms.config.routes.api;
+    let api = &api_path(&req.cms.config);
     let stored = stored_doc(req, collection, current).await?;
     let files = stored_files(api, collection, &stored, false)?;
     let main = stored.text("filename").unwrap_or_default();

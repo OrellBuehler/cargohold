@@ -1,5 +1,6 @@
-use cargohold::{Collection, Config, TypescriptConfig, richtext::lexical, text};
+use cargohold::{Collection, Config, TypescriptConfig, UploadConfig, richtext::lexical, text};
 
+use crate::apps::helpers::shared::media_sharp_transformer::media_sharp_transformer;
 use crate::apps::lexical_mdx::collections::{media, posts};
 
 fn simple() -> Collection {
@@ -8,7 +9,6 @@ fn simple() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: upload.transformers, lexical-mdx/config.ts:19
 pub fn config(config: Config) -> Config {
     config
         .collection(posts::posts_collection())
@@ -17,4 +17,5 @@ pub fn config(config: Config) -> Config {
         .cors(["http://localhost:3000", "http://localhost:3001"])
         .editor(lexical())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers([media_sharp_transformer("media")]))
 }

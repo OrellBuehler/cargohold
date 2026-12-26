@@ -19,6 +19,7 @@ use crate::{
     names::{is_svg, is_xml},
     signed::{now, read_signed, sign, uuid},
     source::Chunks,
+    stored::api_path,
 };
 
 const BODY_LIMIT: usize = 1024 * 1024;
@@ -153,10 +154,7 @@ async fn stage(req: &Req, upload: UploadRequest) -> Result<Value> {
         "" => String::new(),
         url => origin(&parse(url, None)?),
     };
-    let api = match config.routes.api.as_str() {
-        "/" => "",
-        api => api,
-    };
+    let api = api_path(config);
     Ok(json!({
         "type": "http",
         "file": {

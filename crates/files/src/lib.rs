@@ -59,7 +59,7 @@ pub use replace::{change_files, replace_files, store_files};
 pub use serve::{endpoints, with_filename};
 pub use sessions::session_endpoints;
 pub use state::{transform_schema, validate_transforms};
-pub use stored::{before_read, stored_doc};
+pub use stored::{api_path, before_read, file_url, stored_doc};
 pub use transformers::init_transformers;
 pub use variants::register_upload_variants;
 pub use versions::Files;

@@ -13,7 +13,7 @@ use crate::{
     replace::{archived_name, local_upload, rename, replace_files},
     restore::{AtRequest, check_transforms},
     store::{NewFiles, Store},
-    stored::{StoredFile, entry, stored_doc, stored_files},
+    stored::{StoredFile, api_path, entry, stored_doc, stored_files},
 };
 
 const UPLOAD_FIELDS: &[&str] = &[
@@ -48,7 +48,7 @@ impl FileOperations for Files {
         } = args;
         check_transforms(&req, &collection, &selected).await?;
         let at_request = AtRequest::plan(&req, &collection, &id, &selected).await?;
-        let api = &req.cms.config.routes.api;
+        let api = &api_path(&req.cms.config);
         let current = stored_doc(&req, &collection, current).await?;
         let selected = stored_doc(&req, &collection, selected).await?;
         let mut restored = restored_data(&collection, &current, selected);

@@ -20,7 +20,7 @@ use crate::{
     serve::with_filename,
     sessions::is_reserved,
     signed::uuid,
-    stored::{file_url, is_built_on_request, is_managed},
+    stored::{api_path, file_url, is_built_on_request, is_managed},
     svg::inspect,
     variants::{hook_owners, owners},
 };
@@ -539,7 +539,7 @@ impl Output<'_> {
             collection, req, ..
         } = &self.planner;
         let file = &self.file;
-        let url = file_url(&req.cms.config.routes.api, &collection.slug, name, false);
+        let url = file_url(&api_path(&req.cms.config), &collection.slug, name, false);
         let mut original = document! {
             "filename": name, "filesize": file.size, "mimeType": file.mimetype, "url": url,
         };

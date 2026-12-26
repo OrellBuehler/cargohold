@@ -1,6 +1,6 @@
 use cargohold_contracts::{
     Document, DocumentExt, Error, FileLocation, FileRole, Function, Hook, ReadHookArgs, Req,
-    Result, SanitizedCollection, Value, document,
+    Result, SanitizedCollection, SanitizedConfig, Value, document,
 };
 
 use crate::names::encode;
@@ -26,10 +26,15 @@ pub fn is_safe_key(key: &str) -> bool {
             .all(|segment| !["", ".", ".."].contains(&segment))
 }
 
+pub fn api_path(config: &SanitizedConfig) -> String {
+    let [base, api] =
+        [&config.base_path, &config.routes.api].map(|path| path.trim_end_matches('/'));
+    format!("{base}{api}")
+}
+
 pub fn file_url(api: &str, collection: &str, filename: &str, is_original: bool) -> String {
     format!(
-        "{}/{collection}/file/{}{}",
-        if api == "/" { "" } else { api },
+        "{api}/{collection}/file/{}{}",
         encode(filename),
         if is_original { "?original=true" } else { "" }
     )
@@ -95,7 +100,7 @@ pub async fn stored_doc(
     collection: &SanitizedCollection,
     doc: Document,
 ) -> Result<Document> {
-    let mut doc = with_original(&req.cms.config.routes.api, collection, doc);
+    let mut doc = with_original(&api_path(&req.cms.config), collection, doc);
     let upload = collection.upload.get();
     let Some(store) = upload.and_then(|upload| upload.file_store.as_ref()) else {
         return Ok(doc);

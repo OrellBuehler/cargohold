@@ -9,7 +9,7 @@ use cargohold_contracts::{
 use super::{CloudUpload, Location, folder::object_folder};
 use crate::{
     address::{origin, parse},
-    stored::{entries, entry, entry_at, file_url},
+    stored::{api_path, entries, entry, entry_at, file_url},
 };
 
 fn destinations(doc: &Document, file: &FileToSave, filename: &str) -> Vec<FileRole> {
@@ -154,7 +154,7 @@ impl FileStore for Location {
             let expected = match expected {
                 Some(url) => url.as_str().map(str::to_owned),
                 None => {
-                    let api = &req.cms.config.routes.api;
+                    let api = &api_path(&req.cms.config);
                     Some(file_url(api, &self.collection, filename, false))
                 }
             };

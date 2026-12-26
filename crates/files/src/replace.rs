@@ -23,7 +23,7 @@ use crate::{
     names::encode,
     received::provider_reference,
     store::{NewFiles, Store, is_taken},
-    stored::{StoredFile, entry, is_managed, stored_doc, stored_files, with_original},
+    stored::{StoredFile, api_path, entry, is_managed, stored_doc, stored_files, with_original},
 };
 
 pub struct StoredFiles {
@@ -86,7 +86,7 @@ async fn stage(
         }
         Store::Remote { files: store, .. } => {
             if let Some(original) = original {
-                let api = &req.cms.config.routes.api;
+                let api = &api_path(&req.cms.config);
                 let stored = stored_files(api, collection, doc, true)?;
                 let is_original = |file: &&StoredFile| {
                     file.key == original.key && file.roles.contains(&FileRole::Original)
@@ -146,7 +146,7 @@ pub async fn change_files(
     if upload.is_none_or(|upload| upload.file_store.is_none()) {
         return Ok(None);
     }
-    let api = &req.cms.config.routes.api;
+    let api = &api_path(&req.cms.config);
     let keys = |files: &[StoredFile]| -> BTreeSet<String> {
         files.iter().map(|file| file.key.clone()).collect()
     };
@@ -247,7 +247,7 @@ pub async fn replace_files(
     if local_upload(collection).is_none() {
         return Ok(());
     }
-    let api = &req.cms.config.routes.api;
+    let api = &api_path(&req.cms.config);
     let current = with_original(api, collection, current.clone());
     let mut merged = current.clone();
     merged.extend(next.clone());
@@ -285,7 +285,7 @@ async fn keep_in_versions(
     current: Document,
     outgoing: &[StoredFile],
 ) -> Result<()> {
-    let api = &req.cms.config.routes.api;
+    let api = &api_path(&req.cms.config);
     let mut versions = versions_of(req, collection, id).await?;
     if versions.is_empty() {
         save_version(req, collection, SaveVersion::new(id.clone(), current)).await?;

@@ -23,7 +23,7 @@ use crate::{
     names::{extension, is_xml_type, type_of_extension},
     paste::paste_url,
     source::read_file,
-    stored::{Status, entry_at, is_built_on_request, requested, status, stored_doc},
+    stored::{Status, api_path, entry_at, is_built_on_request, requested, status, stored_doc},
 };
 
 pub const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
@@ -184,7 +184,7 @@ impl Request {
         let Self {
             req, collection, ..
         } = self;
-        let api = &req.cms.config.routes.api;
+        let api = &api_path(&req.cms.config);
         let doc = stored_doc(req, collection, version).await?;
         let Some((role, entry)) = requested(&doc, &self.filename, self.is_original) else {
             return Ok(None);

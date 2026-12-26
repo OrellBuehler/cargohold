@@ -1,4 +1,6 @@
-use cargohold::{AdminThumbnail, Collection, SyncFunction, Upload, text};
+use cargohold::{
+    AdminThumbnail, Collection, ImageSize, SharpCollection, SyncFunction, Upload, text,
+};
 
 pub fn upload_collection() -> Collection {
     Collection::new("uploads")
@@ -9,4 +11,8 @@ pub fn upload_collection() -> Collection {
             }))),
         )
         .versions(false)
+}
+
+pub fn upload_collection_sharp_options() -> SharpCollection {
+    SharpCollection::new().variants([ImageSize::new("thumbnail").height(100).width(100)])
 }

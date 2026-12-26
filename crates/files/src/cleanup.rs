@@ -12,7 +12,7 @@ use crate::{
     content::blocking,
     local::{directory, remove},
     store::{NewFiles, Store},
-    stored::{StoredFile, is_managed, stored_doc, stored_files, with_original},
+    stored::{StoredFile, api_path, is_managed, stored_doc, stored_files, with_original},
 };
 
 const PAGE: usize = 100;
@@ -209,7 +209,7 @@ pub(crate) async fn files_of(
     doc: Document,
 ) -> Result<Vec<StoredFile>> {
     let doc = stored_doc(req, collection, doc).await?;
-    stored_files(&req.cms.config.routes.api, collection, &doc, false)
+    stored_files(&api_path(&req.cms.config), collection, &doc, false)
 }
 
 async fn files_of_versions(
@@ -294,7 +294,7 @@ pub(crate) async fn delete_unmanaged(
     collection: &SanitizedCollection,
     doc: &Document,
 ) -> Result<()> {
-    let stored = with_original(&req.cms.config.routes.api, collection, doc.clone());
+    let stored = with_original(&api_path(&req.cms.config), collection, doc.clone());
     let has_original = stored.get("original").is_some_and(|value| !value.is_null());
     let Some(upload) = collection.upload.get() else {
         return Ok(());
