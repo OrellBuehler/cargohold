@@ -62,6 +62,248 @@ plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload field
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when direct file upload succeeds
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit MCP schema instructions when none are configured or saved
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not accept Bearer API keys for default API-key auth
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not allow GET /api/mcp
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not allow POST /api/mcp with unauthorized API key
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should create a page with a block
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should create a page with multiple block types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should return a concise validation error for invalid block data
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should update a page layout that contains blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > getCollectionSchema returns collection fields for createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call collection version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call countDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call createDocuments with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call deleteDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call deleteDocuments with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call duplicateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call findDistinct
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call findDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call findDocuments with select and return only requested fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with nullable union type field set to null
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with relationship union type field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create a draft without required fields using createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create a published document from data._status
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create an upload document from a URL
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create multiple documents and keep stable indexes for partial failures
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create multiple upload documents with different files
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create one document with createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should forward publishAllLocales when updating a document
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should handle point fields with object format in createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should handle point fields with object format in updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should normalize string document IDs to the configured ID type
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not delete a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not enable duplicateDocument for auth collections by default
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not update a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should reject a where clause with an invalid operator
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should replace an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should return upload requirements from getCollectionSchema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should call diceRoll
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should fail output validation when overrides drop structuredContent
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should return structuredContent changed by overrides and hooks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create and find document with atomic data fields (text, textarea, number, email, checkbox)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with collapsible children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with date, code, and json fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with group field (nested object)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with radio field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with row children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with select field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with tabs fields (named tab as object, unnamed tab children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should find documents in field-types collection
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should return the collection schema when createDocuments fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Display field safety > should create and find document with all structural layout fields populated
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Display field safety > should create document with ui field present without errors and ui field absent from response
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include array field with item schema in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include collapsible children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include group field as nested object in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include named tab as nested object and unnamed tab children at top level in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include radio field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include row children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include select field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should not include ui field in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should keep table rows as arrays when an agent adds a row to a json field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should return the collection schema when updateDocument fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update document with collapsible field (children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update document with group field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update one required field in a group without requiring its siblings
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should expose only tool input schemas that are valid JSON Schema draft 2020-12
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list globals
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list prompts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list resources
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list tools injected by other plugins via slug and options
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list updateDocument when API key permits update and include select schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should return config info
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should create post with specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should find post in specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should find post with all locales
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should include locale parameters in tool schemas
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should update post to add translation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should use fallback locale when translation does not exist
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Minified JSON responses > should return minified JSON in findByID resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Minified JSON responses > should return minified JSON in global responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Minified JSON responses > should return minified JSON without newlines or indentation in resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should not call oauth.authenticate for API key requests
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should not call oauth.authenticate for tokens Payload auth accepts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should run requests as the authenticated user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should hide inaccessible fields inside blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should hide inaccessible fields inside nested field layouts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should intersect collection and field write access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should list writable fields when update access returns a query
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getConfigInfo: should omit entities when Payload access denies read
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getGlobalSchema: should not advertise global write tools when Payload access denies update
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > updateDocument: should reject when Payload access denies that operation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Plugin access > should let overrideGetAuthorizedMCP replace the plugin access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Prompts > should get echo prompt
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Resources > should read the data resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Resources > should read the dataByID resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Virtual Fields > should ignore virtual fields when creating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Virtual Fields > should ignore virtual fields when updating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Virtual Fields > should not include virtual fields in collection schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should call global version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should call operations with the payloadAPI context as MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should find site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should find site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should not update a global locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should update site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should update site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should accept JSON content types case-insensitively and with parameters
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should accept request bodies up to the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should answer invalid JSON with a JSON-RPC parse error
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should handle an era-supported basic request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should keep simultaneous requests separate
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should negotiate the requested protocol era
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject invalid API keys before MCP handling
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject misleading non-JSON content types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject request bodies over the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should return JSON responses without SSE in either protocol era
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should not accept Bearer API keys for default API-key auth
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should not allow GET /api/mcp
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should not allow POST /api/mcp with unauthorized API key
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should create a page with a block
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should create a page with multiple block types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should return a concise validation error for invalid block data
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should update a page layout that contains blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > getCollectionSchema returns collection fields for createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call collection version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call countDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call createDocuments with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call deleteDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call deleteDocuments with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call duplicateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call findDistinct
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call findDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call findDocuments with select and return only requested fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with nullable union type field set to null
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with relationship union type field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create a draft without required fields using createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create a published document from data._status
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create an upload document from a URL
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create multiple documents and keep stable indexes for partial failures
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create multiple upload documents with different files
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create one document with createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should forward publishAllLocales when updating a document
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should handle point fields with object format in createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should handle point fields with object format in updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should normalize string document IDs to the configured ID type
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not delete a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not enable duplicateDocument for auth collections by default
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not update a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should reject a where clause with an invalid operator
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should replace an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should return upload requirements from getCollectionSchema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should call diceRoll
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should fail output validation when overrides drop structuredContent
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should return structuredContent changed by overrides and hooks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create and find document with atomic data fields (text, textarea, number, email, checkbox)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with collapsible children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with date, code, and json fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with group field (nested object)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with radio field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with row children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with select field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with tabs fields (named tab as object, unnamed tab children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should find documents in field-types collection
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should return the collection schema when createDocuments fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Display field safety > should create and find document with all structural layout fields populated
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Display field safety > should create document with ui field present without errors and ui field absent from response
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include array field with item schema in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include collapsible children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include group field as nested object in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include named tab as nested object and unnamed tab children at top level in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include radio field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include row children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include select field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should not include ui field in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should keep table rows as arrays when an agent adds a row to a json field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should return the collection schema when updateDocument fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update document with collapsible field (children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update document with group field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update one required field in a group without requiring its siblings
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should expose only tool input schemas that are valid JSON Schema draft 2020-12
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list globals
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list prompts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list resources
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list tools injected by other plugins via slug and options
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list updateDocument when API key permits update and include select schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should return config info
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should create post with specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should find post in specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should find post with all locales
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should include locale parameters in tool schemas
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should update post to add translation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should use fallback locale when translation does not exist
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Minified JSON responses > should return minified JSON in findByID resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Minified JSON responses > should return minified JSON in global responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Minified JSON responses > should return minified JSON without newlines or indentation in resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should not call oauth.authenticate for API key requests
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should not call oauth.authenticate for tokens Payload auth accepts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should run requests as the authenticated user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should hide inaccessible fields inside blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should hide inaccessible fields inside nested field layouts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should intersect collection and field write access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should list writable fields when update access returns a query
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getConfigInfo: should omit entities when Payload access denies read
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getGlobalSchema: should not advertise global write tools when Payload access denies update
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > updateDocument: should reject when Payload access denies that operation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Plugin access > should let overrideGetAuthorizedMCP replace the plugin access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Prompts > should get echo prompt
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Resources > should read the data resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Resources > should read the dataByID resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Virtual Fields > should ignore virtual fields when creating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Virtual Fields > should ignore virtual fields when updating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Virtual Fields > should not include virtual fields in collection schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should call global version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should call operations with the payloadAPI context as MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should find site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should find site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should not update a global locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should update site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should update site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should accept JSON content types case-insensitively and with parameters
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should accept request bodies up to the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should answer invalid JSON with a JSON-RPC parse error
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should handle an era-supported basic request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should keep simultaneous requests separate
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should negotiate the requested protocol era
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject invalid API keys before MCP handling
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject misleading non-JSON content types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject request bodies over the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject subscription streams without opening SSE
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should return JSON responses without SSE in either protocol era
 plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow admin with empty tenants array to access all documents
 plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow user with no tenants to access their own user document
 plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should return Forbidden error (not 500) for user with no tenants

@@ -150,7 +150,7 @@ impl DataCall {
         };
         let mut answer = json!({
             "enabled": true,
-            "filesRequiredOnCreate": upload.files_required_on_create,
+            "filesRequiredOnCreate": upload.files_required_on_create != Some(false),
             "mimeTypes": match upload.mime_types.is_empty() {
                 true => json!(["*/*"]),
                 false => json!(upload.mime_types),

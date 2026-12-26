@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, AccessArgs, AdminAccessArgs, BlockRef, Config, Error, Field, FieldAccessArgs,
-    FieldKind, Function, Plugin, Req, Value, json,
+    Access, AccessArgs, AdminAccessArgs, BlockRef, Config, Error, Field, FieldAccess,
+    FieldAccessArgs, FieldKind, Function, Plugin, Req, Value, json,
 };
 
 pub fn test_rbac_plugin() -> Plugin {
@@ -23,7 +23,7 @@ pub fn test_rbac_plugin() -> Plugin {
             ] {
                 *own = Some(entity_access(own.take(), rule(operation)));
             }
-            field_access(&mut collection.fields, &slug);
+            field_access(&mut collection.fields, &slug, "");
         }
         for global in &mut config.globals {
             let slug = global.slug.clone();
@@ -38,7 +38,7 @@ pub fn test_rbac_plugin() -> Plugin {
                     Rule::new("globals", &slug, operation),
                 ));
             }
-            field_access(&mut global.fields, &slug);
+            field_access(&mut global.fields, &slug, "");
         }
         config
     })
@@ -104,43 +104,59 @@ fn entity_access(
     })
 }
 
-fn field_access(fields: &mut [Field], path: &str) {
-    for field in fields {
-        let path = match &field.name {
-            Some(name) => format!("{path}.{name}"),
-            None => path.to_owned(),
+fn field_access(fields: &mut [Field], schema_path: &str, index_path: &str) {
+    for (index, field) in fields.iter_mut().enumerate() {
+        let (path, index_path) = match &field.name {
+            Some(name) => (format!("{schema_path}.{name}"), String::new()),
+            None => {
+                let index_path = match index_path {
+                    "" => index.to_string(),
+                    index_path => format!("{index_path}-{index}"),
+                };
+                let (last_name, parent) = match schema_path.rsplit_once('.') {
+                    Some((parent, last_name)) => (last_name, parent),
+                    None => ("", schema_path),
+                };
+                let parent = match last_name.starts_with("_index-") {
+                    true => parent,
+                    false => schema_path,
+                };
+                (format!("{parent}._index-{index_path}"), index_path)
+            }
         };
         if field.name.is_some() {
-            let access = &mut field.access;
-            for (own, operation) in [
-                (&mut access.create, "create"),
-                (&mut access.read, "read"),
-                (&mut access.update, "update"),
-            ] {
-                let rule = Rule::new("fields", &path, operation);
-                let existing = own.take();
-                *own = Some(Function::new(move |args: FieldAccessArgs| {
-                    let (existing, rule) = (existing.clone(), rule.clone());
-                    async move {
-                        let req = args.req.clone();
-                        let is_allowed = match existing {
-                            Some(existing) => existing.call(args).await?,
-                            None => true,
-                        };
-                        Ok::<_, Error>(is_allowed && rule.allows(&req))
-                    }
-                }));
-            }
+            restrict(&mut field.access, &path);
         }
         if let FieldKind::Blocks(kind) = &mut field.kind {
             for block in &mut kind.blocks {
                 if let BlockRef::Block(block) = block {
                     let path = format!("{path}.{}", block.slug);
-                    field_access(&mut block.fields, &path);
+                    field_access(&mut block.fields, &path, "");
                 }
             }
         } else if let Some(fields) = field.fields_mut() {
-            field_access(fields, &path);
+            field_access(fields, &path, &index_path);
         }
+    }
+}
+
+fn restrict(access: &mut FieldAccess, path: &str) {
+    for (own, operation) in [
+        (&mut access.create, "create"),
+        (&mut access.update, "update"),
+    ] {
+        let rule = Rule::new("fields", path, operation);
+        let existing = own.take();
+        *own = Some(Function::new(move |args: FieldAccessArgs| {
+            let (existing, rule) = (existing.clone(), rule.clone());
+            async move {
+                let req = args.req.clone();
+                let is_allowed = match existing {
+                    Some(existing) => existing.call(args).await?,
+                    None => true,
+                };
+                Ok::<_, Error>(is_allowed && rule.allows(&req))
+            }
+        }));
     }
 }
