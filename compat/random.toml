@@ -45,8 +45,8 @@ reason = "A template of Payload and not a test app, so `loopback.sh` cannot star
 apps = ["templates/blank", "templates/ecommerce", "templates/website", "templates/with-postgres"]
 
 [[excluded]]
-reason = "Our own example for the port tool, Payload has no test app of this name"
-apps = ["port-example"]
+reason = "Our own examples for the port tool, Payload has no test apps of these names"
+apps = ["port-booking", "port-example", "port-samples", "port-settings", "port-store"]
 
 # Differences that an area has decided on and written down on its page. The area adds them here.
 # `request` is matched against the decoded request, followed by one line for each part of it, such as
@@ -81,8 +81,8 @@ difference = ': Payload nothing, Cargohold '
 [[on_purpose]]
 area = "read-path"
 reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
-request = 'where\S*\[(and|or)\]'
-difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|message: Payload "The following paths? cannot be queried: )'
+request = 'where\S*\[(and|or)\]|\b(AND|OR): |\bwhere: \{\w+: \{[^{}]*\}, '
+difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|message: Payload "(The following paths? cannot be queried: |.* is not allowed as a JSON query value))'
 
 [[on_purpose]]
 area = "read-path"
@@ -112,7 +112,7 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)'
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b'
 
 [[on_purpose]]
 area = "postgres"
@@ -210,19 +210,32 @@ request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S
 difference = '\.filesize: Payload \d+, Cargohold \d+$'
 
 [[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "Payload keeps the old times when the row of the document itself has nothing else to save"
+request = '^ *(update( many| global)?) '
+difference = '^(read after )?update( many| global)?: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "now", Cargohold "\d{4}-[^"]+")$'
+
+[[on_purpose]]
+area = "write-path"
+reason = "A `createdAt` or `updatedAt` that is no date is an error of that field, Payload does not check them"
+request = '\b(created|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
+difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload "The following field.* invalid: .*, Cargohold ".*(Created|Updated) At|^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.data\.doc\.valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+
+[[on_purpose]]
 area = "hooks-and-local-api"
 reason = "Hooks get `override_access` as false over REST and GraphQL, Payload leaves it undefined there"
-difference = 'OverrideAccess: Payload nothing, Cargohold false$'
+difference = 'OverrideAccess: Payload (nothing|null), Cargohold false$'
 
 [[on_purpose]]
 area = "test-harness"
 reason = "Cargohold has no JavaScript stack to show"
-difference = '^([\w -]+: )?body\.stack: Payload .*, Cargohold nothing$'
+difference = '^([\w -]+: )?body\.(stack: Payload .*, Cargohold nothing$|errors\.\d+\.extensions\.stack: )'
 
 [[on_purpose]]
 area = "test-harness"
 reason = "The hooks of this collection answer with the whole config as text, which `config` compares"
-request = '^(/|[\w ]+ )data-hooks\b'
+request = '^(/|[\w ]+ )data-hooks\b|^\{ (count|version)?s?DataHooks?(Global)?\b'
 difference = 'ollection|_global'
 
 [[on_purpose]]

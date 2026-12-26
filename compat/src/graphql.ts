@@ -81,7 +81,12 @@ const valueOf = (random: Random, schema: Schema, wanted: TypeRef, ids: unknown[]
   const picked = [...required, ...(others.length ? some(random, others, most) : [])]
   return {
     brackets: '{}',
-    items: picked.map((field) => [`${field.name}: `, valueOf(random, schema, field.type, ids, depth + 1)]),
+    items: picked.map((field) => [
+      `${field.name}: `,
+      field.type.name === 'String' && /^(created|deleted|updated)At$/.test(field.name)
+        ? scalar(random, 'DateTime', ids)
+        : valueOf(random, schema, field.type, ids, depth + 1),
+    ]),
     required: required.length,
   }
 }
