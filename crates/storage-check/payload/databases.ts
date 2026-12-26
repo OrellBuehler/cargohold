@@ -7,7 +7,7 @@ type Database = {
   copySequences: (from: any, to: any) => Promise<void>
   empty: (adapter: any) => Promise<void>
   isMissingValue: (error: any) => boolean
-  isSyntaxError: (error: any) => boolean
+  isTheirFault: (error: any) => boolean
   indexes?: (adapter: any) => Promise<Record<string, unknown>>
   rows: (adapter: any, tables: string[]) => Promise<Rows>
   tables: (adapter: any) => Promise<string[]>
@@ -49,7 +49,7 @@ const postgres: Database = {
     await query(adapter, adapter.poolOptions.connectionString, ['CREATE EXTENSION postgis'])
   },
   isMissingValue: ({ code }) => code === '23502',
-  isSyntaxError: ({ code }) => code === '42601',
+  isTheirFault: ({ code }) => code === '42601',
   rows: async (adapter, tables) => {
     const selects = tables.map(
       (name) =>
@@ -86,7 +86,7 @@ const sqlite: Database = {
     }
   },
   isMissingValue: ({ message }) => /NOT NULL constraint failed/.test(message),
-  isSyntaxError: ({ message }) => /syntax error|no such column/.test(message),
+  isTheirFault: ({ message }) => /syntax error|no such column/.test(message),
   rows: async (adapter, tables) => {
     const results = await adapter.client.batch(
       tables.map((name) => `SELECT * FROM "${name}"`),
@@ -173,7 +173,7 @@ const mongodb: Database = {
     return found
   },
   isMissingValue: () => false,
-  isSyntaxError: () => false,
+  isTheirFault: ({ message }) => /Can't extract geo keys/.test(message),
   rows: async (adapter, tables) => {
     const { localization } = adapter.payload.config
     const locales = localization ? localization.localeCodes : []

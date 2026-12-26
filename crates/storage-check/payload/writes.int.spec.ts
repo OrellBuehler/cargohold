@@ -81,6 +81,8 @@ const valueFor = (random: Random, field: any, ids: Ids): any => {
   }
 }
 
+const isMongo = process.env.PAYLOAD_DATABASE === 'mongodb'
+
 const isRelation = ({ type }: any) => type === 'relationship' || type === 'upload'
 
 const rowsFor = (random: Random, make: () => object) =>
@@ -88,11 +90,12 @@ const rowsFor = (random: Random, make: () => object) =>
 
 const dataFor = (
   random: Random,
-  { blocks, fields, ids, isCreate, isLocalized = false, locales }: {
+  { blocks, fields, ids, isCreate, isInRow = false, isLocalized = false, locales }: {
     blocks: Record<string, any>
     fields: any[]
     ids: Ids
     isCreate: boolean
+    isInRow?: boolean
     isLocalized?: boolean
     locales?: string[]
   },
@@ -103,16 +106,17 @@ const dataFor = (
       continue
     }
     const inLocales = Boolean(field.localized && !isLocalized && locales)
-    const nested = { blocks, ids, isCreate, isLocalized: isLocalized || inLocales, locales }
+    const nested = { blocks, ids, isCreate, isInRow, isLocalized: isLocalized || inLocales, locales }
+    const isLeftOut = isMongo && isInRow && field.type === 'point'
     const make = () => {
       if (field.type === 'group' || field.type === 'tab') {
         return dataFor(random, { ...nested, fields: field.flattenedFields })
       }
       if (!field.required && random.chance(0.12)) {
-        return field.type === 'blocks' ? [] : null
+        return field.type === 'blocks' ? [] : isLeftOut ? undefined : null
       }
       if (field.type === 'array') {
-        return rowsFor(random, () => dataFor(random, { ...nested, fields: field.flattenedFields, isCreate: true }))
+        return rowsFor(random, () => dataFor(random, { ...nested, fields: field.flattenedFields, isCreate: true, isInRow: true }))
       }
       if (field.type === 'blocks') {
         const choices = field.blocks
@@ -123,7 +127,7 @@ const dataFor = (
               const block = random.pick<any>(choices)
               return {
                 ...(random.chance(0.3) && { blockName: random.pick(words) }),
-                ...dataFor(random, { ...nested, fields: block.flattenedFields, isCreate: true }),
+                ...dataFor(random, { ...nested, fields: block.flattenedFields, isCreate: true, isInRow: true }),
                 blockType: block.slug,
               }
             })
@@ -158,7 +162,7 @@ const difference = (a: any, b: any, at: string, locales: string[] = []): string 
   const isLostGroup = a === undefined && b && !Array.isArray(b) && locales.includes(at.split('.').pop()!)
   // Mongoose drops the empty objects of blocks and translated values, Cargohold those of points in arrays
   const isDropped =
-    process.env.PAYLOAD_DATABASE === 'mongodb' && ((a === undefined && isEmpty(b)) || (b === undefined && isEmpty(a)))
+    isMongo && ((a === undefined && isEmpty(b)) || (b === undefined && isEmpty(a)))
   // Payload cuts numbers of rows to 15 digits on SQLite
   const isCut = typeof a === 'number' && typeof b === 'number' && Number(b.toPrecision(15)) === a
   if (Object.is(a, b) || isLostGroup || isDropped || isCut) {
@@ -481,10 +485,10 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         const b = await attempt(mine, method, translate(JSON.parse(text), known))
         await Promise.all([a.end(!a.error && !b.error), b.end(!a.error && !b.error)])
         const told = `step ${step} ${method} ${text}\n`
-        const cause = a.error?.cause ?? {}
+        const cause = a.error?.cause ?? a.error ?? {}
         const isTheirFault =
           a.error instanceof TypeError ||
-          database.isSyntaxError(cause) ||
+          database.isTheirFault(cause) ||
           (database.isMissingValue(cause) && /^up(date|sert)/.test(method))
         const wrong = isTheirFault ? undefined :
           difference(describeError(a.error), describeError(b.error), 'error') ??
