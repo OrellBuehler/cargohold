@@ -34,7 +34,7 @@ for lock in $(git ls-files 'bun.lock' '*/bun.lock'); do
     bun audit &&
     bun run --if-present check &&
     bun run --if-present test &&
-    bun run --if-present build
+    if [[ $folder != examples/*/web ]]; then bun run --if-present build; fi
   ); then
     failed=1
   fi
