@@ -490,7 +490,9 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(code));
         }
         let term = self.awaited(expression)?;
-        Ok(is_effect(&term).then(|| format!("{};", term.code)))
+        let code = term.code.strip_prefix("json!(");
+        let code = code.and_then(|code| code.strip_suffix(')'));
+        Ok(is_effect(&term).then(|| format!("{};", code.unwrap_or(&term.code))))
     }
 
     fn all_effects(&mut self, list: &Expression<'a>) -> Result<String> {

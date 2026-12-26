@@ -94,6 +94,7 @@ export const Products: CollectionConfig = {
       defaultValue: 0,
       admin: { condition: (_, { isFree }) => !isFree },
     },
+    { name: 'views', type: 'number', admin: { readOnly: true } },
     {
       name: 'publishedAt',
       type: 'date',

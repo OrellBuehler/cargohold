@@ -8,13 +8,14 @@ type Request = {
   body?: Json
   form?: () => FormData
   headers?: Record<string, string>
+  id?: string
   method?: string
   path: string
 }
 
 export const servers = process.argv.slice(2).map((argument) => {
   const [url, database, log] = argument.split(',')
-  return { database, log, sessions: {} as Record<string, string | undefined>, url }
+  return { database, ids: {} as Record<string, string>, log, sessions: {} as Record<string, string | undefined>, url }
 })
 type Server = (typeof servers)[number]
 
@@ -35,7 +36,7 @@ const clean = (value: Json): Json => {
   if (value && typeof value === 'object') {
     const isSplit = value.and?.length === 2 && value.and[0].entitySlug
     const parts = Object.entries<Json>(isSplit ? { ...value.and[0], ...value.and[1] } : value)
-      .map(([name, part]) => [name, clean(hidden.get(name)?.(part) ?? part)] as const)
+      .map(([name, part]) => [clean(name), clean(hidden.get(name)?.(part) ?? part)] as const)
       .sort(([a], [b]) => (a < b ? -1 : 1))
     return Object.fromEntries(parts)
   }
@@ -62,13 +63,14 @@ export const compare = (name: string, answers: Json[]) => {
   }
 }
 
-const send = async ({ sessions, url }: Server, request: Request): Promise<Answer> => {
+const send = async ({ ids, sessions, url }: Server, request: Request): Promise<Answer> => {
   const headers: Record<string, string> = { ...request.headers }
   const body = typeof request.body === 'function' ? request.body(url) : request.body
   if (request.as) headers.authorization = `JWT ${sessions[request.as]}`
   if (body) headers['content-type'] = 'application/json'
-  const response = await fetch(`${url}/api${request.path}`, {
-    body: request.form?.() ?? (body && JSON.stringify(body)),
+  const fill = (text: string) => text.replace(/<(\w+)>/g, (part, name) => ids[name] ?? part)
+  const response = await fetch(`${url}/api${fill(request.path)}`, {
+    body: request.form?.() ?? (body && fill(JSON.stringify(body))),
     headers,
     method: request.method,
     redirect: 'manual',
@@ -87,6 +89,7 @@ export const step = async (name: string, request: Request, keep?: (body: Json, s
   const answers: Answer[] = []
   for (const server of servers) {
     const answer = await send(server, request)
+    if (request.id) server.ids[request.id] = answer.body.doc?.id
     keep?.(answer.body, server, answer)
     answers.push(answer)
   }

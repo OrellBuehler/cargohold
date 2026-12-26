@@ -2435,3 +2435,26 @@ fn lists_of_functions_are_gone_through_while_porting() {
          Some(args.data)"
     );
 }
+
+#[test]
+fn jobs_are_run_by_the_app() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data, req }) => {
+                const job = await req.payload.jobs.queue({ input: {}, req, task: 'remind' })
+                const { jobStatus } = await req.payload.jobs.runByID({ id: job.id })
+                data.jobs = jobStatus
+                await req.payload.jobs.run({ allQueues: true, sequential: true, silent: true })
+                await req.payload.jobs.cancel({ queue: 'daily', where: { taskSlug: { equals: 'remind' } } })
+                return data
+            }"
+        ),
+        "let job = args.req.cms.queue(QueueJob::new().input(Document::new()).req(&args.req).task(\"remind\")).await?;\n\
+         let source = json!(args.req.cms.run(RunJobs::new().id(job.prop(\"id\").to_id())).await?);\n\
+         args.data.assign(\"jobs\", source.prop(\"jobStatus\"));\n\
+         args.req.cms.run(RunJobs::new().all_queues(true).sequential(true).silent(json!(true))).await?;\n\
+         args.req.cms.cancel(CancelJobs::new().queue(\"daily\").filter(field(\"taskSlug\").equals(\"remind\"))).await?;\n\
+         Ok(Some(args.data))"
+    );
+}

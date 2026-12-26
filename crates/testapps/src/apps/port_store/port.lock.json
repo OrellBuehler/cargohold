@@ -14,7 +14,7 @@
     "images": "ab9260d6",
     "memberships": "74e23e42",
     "orders": "05be2a0d",
-    "products": "17b160f8",
+    "products": "86c7527e",
     "status_validate": "06d1aadc",
     "statuses": "685cde09",
     "users": "f5e0fe13"
@@ -38,10 +38,12 @@
     "lock_views": "e22bc5c1",
     "rate": "d2ca6f08",
     "rate_handler": "9428bd96",
+    "remind_now": "60740c97",
+    "remind_now_handler": "a13e7adb",
     "save_views": "21221b54",
     "sync": "88d3d6b0",
     "sync_handler": "1921d8da",
-    "view": "77e3eba5",
+    "view": "0868e5e4",
     "view_handler": "85bebf1e"
   },
   "hooks/mod.rs": {},
@@ -55,7 +57,7 @@
     "remind_handler": "d991b23d"
   },
   "payload_config.rs": {
-    "config": "69c10219",
+    "config": "cf22a078",
     "file_url": "976ed236",
     "messages": "a87d7767",
     "on_init": "6278b012",

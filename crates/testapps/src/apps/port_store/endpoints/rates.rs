@@ -1,12 +1,12 @@
 use std::env;
 
 use cargohold::{
-    Cms, Count, Document, Endpoint, Error, FindById, LocalApi, Req, Response, Result, UpdateById,
-    Value,
+    Cms, Count, Document, Endpoint, Error, FindById, LocalApi, QueueJob, Req, Response, Result,
+    RunJobs, UpdateById, Value,
     http::StatusCode,
     js::{
-        Assign, Fetch, Header, Held, Js, Map, Prop, Shared, WithHeader, add, entries, fetch, keys,
-        log, now_ms, run_async, stringify,
+        Assign, Fetch, Header, Held, Js, Map, Prop, Query, Shared, WithHeader, add, entries, fetch,
+        keys, log, now_ms, run_async, stringify,
     },
     json, json_response,
 };
@@ -160,7 +160,7 @@ async fn rate_handler(req: Req) -> Result<Response> {
 }
 
 pub fn view() -> Endpoint {
-    Endpoint::post("/products/:id/view", view_handler)
+    Endpoint::post("/views/:id", view_handler)
 }
 
 async fn view_handler(req: Req) -> Result<Response> {
@@ -194,6 +194,38 @@ async fn view_handler(req: Req) -> Result<Response> {
         &Document::new()
             .with("products", &*product_count)
             .with("views", views.prop(&id.to_string()).defined_or(0)),
+    )
+}
+
+pub fn remind_now() -> Endpoint {
+    Endpoint::post("/remind", remind_now_handler)
+}
+
+async fn remind_now_handler(req: Req) -> Result<Response> {
+    if !req.user.prop("role").is("admin") {
+        return json_response(StatusCode::FORBIDDEN, &json!({ "error": "Forbidden" }));
+    }
+    let days = req.uri.query_param("days").defined_or(7).to_number();
+    let source = req
+        .cms
+        .queue(
+            QueueJob::new()
+                .input(Document::new().with("days", days))
+                .override_access(true)
+                .queue("daily")
+                .task("remind"),
+        )
+        .await?;
+    let result = json!(
+        req.cms
+            .run(RunJobs::new().override_access(true).queue("daily"))
+            .await?
+    );
+    json_response(
+        StatusCode::OK,
+        &Document::new()
+            .with("result", &result)
+            .with("taskSlug", source.prop("taskSlug")),
     )
 }
 

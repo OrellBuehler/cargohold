@@ -75,7 +75,26 @@ export const view: Endpoint = {
     return Response.json({ products: productCount, views: views[id] ?? 0 })
   },
   method: 'post',
-  path: '/products/:id/view',
+  path: '/views/:id',
+}
+
+export const remindNow: Endpoint = {
+  handler: async (req) => {
+    if (req.user?.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const days = Number(req.searchParams.get('days') ?? 7)
+    const { taskSlug } = await req.payload.jobs.queue({
+      input: { days },
+      overrideAccess: true,
+      queue: 'daily',
+      task: 'remind',
+    })
+    const result = await req.payload.jobs.run({ overrideAccess: true, queue: 'daily' })
+    return Response.json({ result, taskSlug })
+  },
+  method: 'post',
+  path: '/remind',
 }
 
 export const sync: Endpoint = {

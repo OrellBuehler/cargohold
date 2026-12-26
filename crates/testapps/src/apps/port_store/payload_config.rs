@@ -95,7 +95,8 @@ pub fn config(config: Config) -> Config {
                     .build(),
             )
             .client_options(|options| {
-                options.default_database = Some("store".into());
+                options.default_database =
+                    Some(env::var("DATABASE_NAME").ok().truthy_or("store").to_text());
                 options.max_pool_size = Some(20);
                 options.server_selection_timeout = Some(Duration::from_millis(5000));
             })
@@ -107,6 +108,7 @@ pub fn config(config: Config) -> Config {
         .endpoint(rates::rate())
         .endpoint(rates::view())
         .endpoint(rates::sync())
+        .endpoint(rates::remind_now())
         .jobs(
             Jobs::new()
                 .tasks([Task::new("remind")

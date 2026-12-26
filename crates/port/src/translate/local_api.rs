@@ -225,7 +225,8 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Request => format!("&{}", term.code),
                 _ => return stop("computes the request"),
             },
-            "autosave"
+            "allQueues"
+            | "autosave"
             | "disableErrors"
             | "disableEmail"
             | "disableTransaction"
@@ -237,6 +238,7 @@ impl<'a> Translator<'_, 'a> {
             | "overwriteExistingFiles"
             | "pagination"
             | "publishAllLocales"
+            | "sequential"
             | "showHiddenFields"
             | "trash"
             | "unpublishAllLocales" => {
@@ -250,7 +252,7 @@ impl<'a> Translator<'_, 'a> {
             "currentDepth" | "depth" | "expiration" | "limit" | "page" => {
                 self.integer(key, &term)?
             }
-            "sort" => match (term.kind, &term.constant) {
+            "processingOrder" | "sort" => match (term.kind, &term.constant) {
                 (Kind::Constant, Value::Array(items)) if items.iter().all(Value::is_string) => {
                     json_code(&term.constant)
                 }
@@ -286,10 +288,14 @@ impl<'a> Translator<'_, 'a> {
         name: &str,
         values: &[(String, &Expression<'a>)],
     ) -> Result<Term> {
-        if name != "queue" {
-            return stop(format!("calls `payload.jobs.{name}`"));
-        }
-        let mut code = String::from("QueueJob::new()");
+        let (method, arguments) = match name {
+            "cancel" => ("cancel", "CancelJobs"),
+            "handleSchedules" => ("handle_schedules", "HandleSchedules"),
+            "queue" => ("queue", "QueueJob"),
+            "run" | "runByID" => ("run", "RunJobs"),
+            _ => return stop(format!("calls `payload.jobs.{name}`")),
+        };
+        let mut code = format!("{arguments}::new()");
         for (key, value) in values {
             let argument = match key.as_str() {
                 "input" => {
@@ -299,6 +305,14 @@ impl<'a> Translator<'_, 'a> {
                 "queue" | "task" | "workflow" => {
                     let term = self.value(value)?;
                     self.slug(&term)?
+                }
+                "id" => {
+                    let term = self.value(value)?;
+                    self.id(&term)?
+                }
+                "silent" => {
+                    let term = self.value(value)?;
+                    format!("json!({})", self.json(&term, false)?)
                 }
                 "waitUntil" => match self.value(value)? {
                     term if term.kind == Kind::Text => term.code,
@@ -311,7 +325,15 @@ impl<'a> Translator<'_, 'a> {
             };
             code.push_str(&format!(".{}({argument})", snake(key)));
         }
-        self.wait(&format!("{}.queue({code})", object.code), Kind::Document)
+        let term = self.wait(&format!("{}.{method}({code})", object.code), Kind::Document)?;
+        Ok(match method {
+            "cancel" => Term {
+                kind: Kind::Undefined,
+                ..term
+            },
+            "queue" => term,
+            _ => Term::new(format!("json!({})", term.code), Kind::Owned),
+        })
     }
 
     fn condition_of_query(&mut self, value: &Expression<'a>) -> Result<String> {
