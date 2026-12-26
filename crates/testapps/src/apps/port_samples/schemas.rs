@@ -2090,6 +2090,36 @@ pub fn schemas_before_change_30(mut args: BeforeChangeArgs) -> Option<Document> 
 
 pub fn schemas_before_change_31(mut args: BeforeChangeArgs) -> Option<Document> {
     args.data.assign(
+        "queries",
+        json!([
+            {},
+            { "page": "x", "sort": "y" },
+            { "page": "3", "sort": "-name" },
+            { "page": null },
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|value| outcome(&schema_18().safe_parse(value)))
+                .collect::<Value>()
+        }),
+    );
+    Some(args.data)
+}
+
+fn schema_18() -> &'static Schema {
+    static SCHEMA_18: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            ("page", zod::number().coerced().optional().catch_missing()),
+            ("sort", zod::one_of(["name", "-name"]).catch("name")),
+        ])
+    });
+    &SCHEMA_18
+}
+
+pub fn schemas_before_change_32(mut args: BeforeChangeArgs) -> Option<Document> {
+    args.data.assign(
         "carts",
         json!([
             [{ "id": "a", "price": 3 }, { "id": "b", "price": 4 }],

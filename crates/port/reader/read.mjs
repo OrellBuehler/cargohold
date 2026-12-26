@@ -275,6 +275,9 @@ const inAnHour = (work) => {
 
 const fixed = (read) => {
   const value = read()
+  if (value === undefined) {
+    return { missing: true }
+  }
   return JSON.stringify(value) === JSON.stringify(inAnHour(read)) ? { value } : { changes: true }
 }
 

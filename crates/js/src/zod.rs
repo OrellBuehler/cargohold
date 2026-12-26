@@ -315,6 +315,10 @@ impl Schema {
         self.wrapped(|inner| Form::Catch(inner, Some(value.into())))
     }
 
+    pub fn catch_missing(self) -> Self {
+        self.wrapped(|inner| Form::Catch(inner, None))
+    }
+
     pub fn pipe(self, next: Self) -> Self {
         self.wrapped(|inner| Form::Pipe(inner, Box::new(next)))
     }

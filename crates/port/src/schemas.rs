@@ -80,9 +80,11 @@ fn problem_of(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<St
         "array" => inner(&["item"]),
         "catch" | "default" | "prefault" => {
             let other = graph.get(schema, "other");
-            let is_known = other
-                .and_then(|other| graph.get(other, "value"))
-                .is_some_and(|value| graph.plain(value, 0).is_some());
+            let is_known = other.is_some_and(|other| {
+                let value = graph.get(other, "value");
+                value.is_some_and(|value| graph.plain(value, 0).is_some())
+                    || form == "catch" && graph.get(other, "missing").is_some()
+            });
             match is_known {
                 true => inner(&["inner"]),
                 false => Some("computes a default of zod".into()),

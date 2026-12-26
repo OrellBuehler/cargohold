@@ -104,8 +104,10 @@ impl<'e> Emitter<'e, '_> {
                 let inner = self.schema_part(scope, name, schema, "inner");
                 let other = graph.get(schema, "other");
                 let other = other.and_then(|other| graph.get(other, "value"));
-                let other = other.map(|other| graph.json(other)).unwrap_or_default();
-                format!("{inner}.{form}({})", plain(&other))
+                match other {
+                    Some(other) => format!("{inner}.{form}({})", plain(&graph.json(other))),
+                    None => format!("{inner}.catch_missing()"),
+                }
             }
             "enum" | "literal" => {
                 let values = values();

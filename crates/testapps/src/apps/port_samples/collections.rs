@@ -338,6 +338,7 @@ fn schemas() -> Collection {
         .before_change(schemas::schemas_before_change_29)
         .before_change(schemas::schemas_before_change_30)
         .before_change(schemas::schemas_before_change_31)
+        .before_change(schemas::schemas_before_change_32)
 }
 
 fn services() -> Collection {

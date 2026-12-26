@@ -31,6 +31,7 @@ mod set;
 mod shared;
 mod slug;
 mod sort;
+mod syntax;
 mod timers;
 mod transaction;
 mod uri;

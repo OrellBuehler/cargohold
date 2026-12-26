@@ -610,6 +610,15 @@ export const schemas: CollectionBeforeChangeHook[] = [
     return data
   },
   ({ data }) => {
+    const query = z.object({
+      page: z.coerce.number().optional().catch(undefined),
+      sort: z.enum(['name', '-name']).catch('name'),
+    })
+    const values = [{}, { page: 'x', sort: 'y' }, { page: '3', sort: '-name' }, { page: null }]
+    data.queries = values.map((value) => outcome(query.safeParse(value)))
+    return data
+  },
+  ({ data }) => {
     const items = [
       [{ id: 'a', price: 3 }, { id: 'b', price: 4 }],
       [{ id: 'a', price: 3 }, { id: 'a', price: 4 }, { id: 'a', price: 5 }],
