@@ -204,6 +204,18 @@ request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
+area = "versions-and-globals"
+reason = "The allowed types of a folder are checked like any other select field, Payload saves the same type twice"
+request = '\ballowedTypes"?: ?\[[^\]]*\b([\w-]+)\b[^\]]*\b\1\b'
+difference = '"label":"Allowed types","message":"This field has the following invalid selections|^create: body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "Text that is no ID is an error of the parent field, Payload calls it valid and fails with status 500 when it is saved"
+request = 'validate [\w-]+\b[^\n]*"(parent\w*|_h_\w+)":\[?"(?!\s*-?\d+\s*")'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
 area = "official-plugins"
 reason = "The secret of a cart is random"
 request = '\bcarts\b'

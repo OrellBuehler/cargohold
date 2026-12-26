@@ -127,6 +127,21 @@ fn a_parent_without_an_id_is_refused() {
 }
 
 #[test]
+fn the_id_of_a_parent_may_be_text() {
+    run(async {
+        let cms = cms(pages(Hierarchy::new())).await;
+        let root = create(&cms, "root", None).await;
+        let leaf = create(&cms, "leaf", Some(&root.to_string().into())).await;
+        let doc = cms.find_by_id(with_paths(&leaf)).await.unwrap().unwrap();
+        assert_eq!(doc.get("parent"), Some(&root.into()));
+        assert_eq!(doc.text("_h_slugPath"), Some("root/leaf"));
+        let data = document! { "parent": leaf.to_string() };
+        let update = UpdateById::new("pages", leaf, data).override_access(true);
+        assert_eq!(cms.update_by_id(update).await.unwrap_err().status, 400);
+    });
+}
+
+#[test]
 fn a_path_ends_where_a_parent_cannot_be_read() {
     run(async {
         let (cms, watched) = watch(&cms(pages(Hierarchy::new())).await);

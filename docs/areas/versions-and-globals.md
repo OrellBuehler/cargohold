@@ -32,6 +32,7 @@ What hierarchies do differently from Payload:
 - Paths also work when the title is a number or the ID. Payload fails there and leaves the paths out. If the title is the ID and only paths are selected, Payload leaves out the ID as well.
 - After writing a document below several others, its path and those of populated parents have all titles. Payload writes the ID of some of them in place of the title there.
 - The ID 0 is a parent that does not exist, also in a field for several folders or tags. Payload ignores it there.
+- The parent and the allowed types of a folder are checked like any other relationship and select field: text that is no ID, a type that does not exist and a type that is listed twice are invalid. Payload adds these fields without their checks, so it saves a type twice, answers the other two with status 500, and `validate` finds nothing wrong. The ID of the parent may be text, such as `"1"`, as in Payload. There this only works as long as the app does not define the field itself.
 - If the parents of documents form a circle in the database, the path ends there. Payload never answers.
 - `hierarchyCacheStats` in the context is not filled in. Each level above the documents found is read once for all of them.
 

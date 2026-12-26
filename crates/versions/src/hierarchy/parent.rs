@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use cargohold_contracts::{
-    BeforeChangeArgs, Document, Entity, Error, FieldError, FindById, Function, Hook, Id, Operation,
-    Req, Result, Select, db, field,
+    BeforeChangeArgs, Entity, Error, FieldError, FindById, Function, Hook, Id, IdType, Operation,
+    Req, Result, Select, Value, db, field,
 };
 use http::StatusCode;
 
@@ -10,10 +10,28 @@ use super::{Names, id_of};
 use crate::{db_context, latest::has_drafts};
 
 pub fn check_parent() -> Hook<BeforeChangeArgs> {
-    Function::new(|args: BeforeChangeArgs| async move {
+    Function::new(|mut args: BeforeChangeArgs| async move {
+        let changed = read_number(&args).map(|(parent, id)| {
+            args.data.insert(parent, id.into());
+            args.data.clone()
+        });
         check(&args).await?;
-        Ok::<_, Error>(None::<Document>)
+        Ok::<_, Error>(changed)
     })
+}
+
+fn read_number(args: &BeforeChangeArgs) -> Option<(String, i64)> {
+    let parent = Names::of(&args.collection)?.parent;
+    let id_type = args
+        .collection
+        .custom_id_type
+        .unwrap_or_else(|| args.req.cms.db.default_id_type());
+    let id = args
+        .data
+        .get(parent)
+        .filter(|_| id_type == IdType::Number)
+        .and_then(Value::as_str)?;
+    Some((parent.into(), id.trim().parse().ok()?))
 }
 
 async fn check(args: &BeforeChangeArgs) -> Result<()> {
