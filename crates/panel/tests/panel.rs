@@ -2,12 +2,12 @@ use std::{env, fs};
 
 use async_trait::async_trait;
 use cargohold::{
-    AccessArgs, AdminConfig, Auth, Body, Cms, Collection, CollectionAdmin, ComponentData,
-    ComponentDataArgs, ConditionArgs, Config, Create, DocumentExt, EditorAdmin, EditorComponents,
-    EditorFeature, EditorPanel, Element, FallbackLocale, Field, FieldAccessArgs, FieldAdmin,
-    FindById, Hierarchy, Id, LocalApi, Localization, Memory, Panel, PanelFiles, Result,
-    RichTextEditor, SanitizedConfig, UpdateById, ValidateArgs, Validity, Value, array, document,
-    handle, json, rich_text, select, slug, start, text,
+    AccessArgs, AdminConfig, Auth, Block, BlockAdmin, Body, Cms, Collection, CollectionAdmin,
+    ComponentData, ComponentDataArgs, ConditionArgs, Config, Create, DocumentExt, EditorAdmin,
+    EditorComponents, EditorFeature, EditorPanel, Element, FallbackLocale, Field, FieldAccessArgs,
+    FieldAdmin, FindById, Hierarchy, Id, LocalApi, Localization, Memory, Panel, PanelFiles, Result,
+    RichTextEditor, SanitizedConfig, UpdateById, ValidateArgs, Validity, Value, array, blocks,
+    document, handle, json, rich_text, select, slug, start, text,
 };
 use cargohold_panel::AdminPanel;
 use http::{HeaderMap, Request, StatusCode, header::SET_COOKIE};
@@ -366,9 +366,12 @@ fn drawers_and_tables_answer_partial_requests() {
 }
 
 #[test]
-fn an_option_can_have_a_drawing_as_label() {
+fn labels_and_converters_of_the_config_reach_the_browser() {
     let drawing = Element::new("svg").prop("id", "ship");
-    let posts = posts().field(select("kind", [("ship", drawing)]));
+    let code = Block::new("code").admin(BlockAdmin::new().jsx("/convert#Convert"));
+    let posts = posts()
+        .field(select("kind", [("ship", drawing)]))
+        .field(blocks("layout").block(code));
     run(vec![posts], async |client| {
         let page = client.login().await.page(&["collections", "posts"]).await;
         let collections = page["clientConfig"]["collections"].as_array().unwrap();
@@ -378,6 +381,11 @@ fn an_option_can_have_a_drawing_as_label() {
         let label = &kind["options"][0]["label"];
         assert_eq!(label["$component"], "svg");
         assert_eq!(label["props"]["id"], "ship");
+        let layout = fields.iter().find(|field| field["name"] == "layout");
+        assert_eq!(
+            layout.unwrap()["blocks"][0]["jsx"],
+            json!({ "$reference": "/convert#Convert" })
+        );
     });
 }
 
@@ -431,7 +439,10 @@ impl RichTextEditor for Notes {
         let name = "blocks.lexical_blocks.banner.fields";
         vec![(
             name.into(),
-            vec![text("style").default_value("info").into()],
+            vec![
+                text("style").default_value("info").into(),
+                select("tone", [("calm", Element::new("svg"))]).into(),
+            ],
         )]
     }
 
@@ -508,10 +519,9 @@ fn an_editor_gets_its_features_and_the_state_of_its_blocks() {
             props["featureClientImportMap"],
             json!({ "blocks.Icon": { "$reference": "/Icon#Icon" } })
         );
-        assert_eq!(
-            props["featureClientSchemaMap"]["blocks"][schema][0]["name"],
-            "style"
-        );
+        let fields = &props["featureClientSchemaMap"]["blocks"][schema];
+        assert_eq!(fields[0]["name"], "style");
+        assert_eq!(fields[1]["options"][0]["label"]["$component"], "svg");
         let banner = &props["initialLexicalFormState"]["a1"];
         assert_eq!(banner["collapsed"], true);
         assert_eq!(banner["schemaPath"], schema);

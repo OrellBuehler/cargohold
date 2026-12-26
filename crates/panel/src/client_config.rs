@@ -4,11 +4,13 @@ use std::{
 };
 
 use cargohold_contracts::{
-    BlockRef, Cms, Document, Field, FieldKind, I18n, IdType, Label, Labels, LivePreview, Req,
+    BlockRef, Cms, Document, Field, FieldKind, I18n, IdType, Label, Labels, LivePreview, Node, Req,
     SanitizedCollection, SanitizedConfig, SanitizedGlobal, SelectOption, Timezone, Toggle, Value,
     Widget, document, json,
 };
 use serde::Serialize;
+
+use crate::component;
 
 const SERVER_FIELD: [&str; 14] = [
     "access",
@@ -476,6 +478,9 @@ impl<'a> Client<'a> {
                 client_admin.insert("group".into(), self.label(group));
             }
             client.insert("admin".into(), client_admin.into());
+            if let Some(jsx) = admin.jsx.as_ref().and_then(component::name) {
+                client.insert("jsx".into(), json!(Node::reference(&jsx)));
+            }
         }
         if let Some(labels) = &block.labels {
             client.insert("labels".into(), self.labels(labels));

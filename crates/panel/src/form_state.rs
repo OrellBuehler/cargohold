@@ -1012,7 +1012,7 @@ impl<'a> Walk<'a> {
             Allowed::Some(permissions) => json!(permissions),
         };
         let mut props = component::props([
-            ("field", self.client.field(field, &self.joins).into()),
+            ("field", Node::config(self.client.field(field, &self.joins))),
             ("path", paths.path.as_str().into()),
             ("permissions", permissions.into()),
             ("readOnly", read_only.into()),
