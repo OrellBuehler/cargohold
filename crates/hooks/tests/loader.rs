@@ -7,9 +7,9 @@ use std::{
 };
 
 use cargohold::{
-    AccessArgs, BeforeOperationArgs, BoxFuture, Cms, Collection, Config, Create, Document, Error,
-    Find, Global, Load, LocalApi, Localization, Memory, Req, RequestOptions, Result, UpdateGlobal,
-    User, Value, document, group, json, number, relationship, start, text,
+    AccessArgs, BeforeOperationArgs, BoxFuture, Cms, Collection, Config, Context, Create, Document,
+    Error, Find, Global, Load, LocalApi, Localization, Memory, ReadHookArgs, Req, RequestOptions,
+    Result, UpdateGlobal, User, Value, document, group, json, number, relationship, start, text,
 };
 use cargohold_hooks::join_all;
 
@@ -243,5 +243,38 @@ fn documents_of_an_updated_global_fall_back_to_the_default_language() {
         cms.update_global(update(menu)).await.unwrap();
         let menu = cms.update_global(update(document! {}).locale("de")).await;
         assert_eq!(menu.unwrap()["page"]["title"], "Home");
+    });
+}
+
+#[test]
+fn documents_are_read_in_the_context_of_their_own_request() {
+    run(async {
+        let cms = cms([collection("posts")
+            .field(text("reader").virtual_field())
+            .after_read(|args: ReadHookArgs| {
+                let mut doc = args.doc;
+                let reader = args.req.context.get("reader").unwrap_or_default();
+                doc.insert("reader".into(), reader);
+                Some(doc)
+            })])
+        .await;
+        for _ in 0..4 {
+            create(&cms, "posts", document! {}).await;
+        }
+        let req = cms.request(RequestOptions::default());
+        let readers = ["a", "b"].map(|name| {
+            let context = Context::default();
+            context.set("reader", name);
+            req.with(|req| req.context = context)
+        });
+        let load = |id: i64, reader: usize| -> BoxFuture<'_, _> {
+            let load = Load::new("posts", id).depth(reader as i64);
+            let req = &readers[reader];
+            Box::pin(async move { req.data_loader.load(req, load).await })
+        };
+        join_all([load(1, 0), load(2, 1)]).await.unwrap();
+        let docs = join_all([load(4, 1), load(3, 0)]).await.unwrap();
+        let docs = docs.iter().map(|doc| &doc.as_ref().unwrap()["reader"]);
+        assert!(docs.eq(["b", "a"]));
     });
 }

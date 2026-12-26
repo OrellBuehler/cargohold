@@ -18,6 +18,7 @@ const ZONES: [(&str, i64); 12] = [
 ];
 
 pub fn parse_date(text: &str) -> Option<i64> {
+    let text = text.split('\0').next()?;
     let milliseconds = parse_iso(text).or_else(|| parse_loose(text))?;
     (milliseconds.abs() <= 100_000_000 * DAY).then_some(milliseconds)
 }
@@ -330,6 +331,7 @@ mod tests {
             ("Aug 9, 1995 10:00 PST", "1995-08-09T18:00:00.000Z"),
             ("Dec 25", "2001-12-25T00:00:00.000Z"),
             ("5", "2001-05-01T00:00:00.000Z"),
+            ("2024-02-29\0T10:20:30.000Z", "2024-02-29T00:00:00.000Z"),
         ] {
             let date = parse_date(text).map(js_date_string);
             assert_eq!(date.as_deref(), Some(expected), "{text}");

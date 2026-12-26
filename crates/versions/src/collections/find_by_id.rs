@@ -1,5 +1,5 @@
 use cargohold_contracts::{
-    Access, Document, Error, FindVersionById, HookOperation, Id, OperationArgs, Req, Result,
+    Access, Document, Error, FindVersionById, HookOperation, Id, IdType, OperationArgs, Req, Result,
     Select, Where, db, field,
 };
 use cargohold_hooks::{after_operation, before_operation};
@@ -11,8 +11,10 @@ use super::{
 };
 use crate::{db_context, locale_of};
 
-pub(super) fn is_missing(id: &Id) -> bool {
-    matches!(id, Id::Text(id) if id.is_empty() || id == "NaN") || *id == Id::Number(0)
+pub(super) fn is_missing(req: &Req, collection: &Collection, id: &Id) -> bool {
+    let default_type = req.cms.db.default_id_type();
+    let is_number = collection.custom_id_type.unwrap_or(default_type) == IdType::Number;
+    matches!(id, Id::Text(id) if id.is_empty() || is_number && id == "NaN") || *id == Id::Number(0)
 }
 
 pub(super) async fn find_version_by_id(
@@ -21,7 +23,7 @@ pub(super) async fn find_version_by_id(
     args: FindVersionById,
 ) -> Result<Option<Document>> {
     const OPERATION: HookOperation = HookOperation::FindVersionById;
-    if is_missing(&args.id) {
+    if is_missing(&req, &collection, &args.id) {
         return Err(Error::api(
             "Missing ID of version.",
             StatusCode::BAD_REQUEST,

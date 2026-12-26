@@ -19,8 +19,22 @@ struct Target<'b> {
 }
 
 #[derive(Debug)]
-pub(crate) struct JoinPlan<'b> {
+struct Place<'b> {
     path: String,
+    locale: Option<&'b str>,
+    group: Option<Translated>,
+}
+
+#[derive(Debug)]
+struct Translated {
+    group: String,
+    locale: String,
+    name: String,
+}
+
+#[derive(Debug)]
+pub(crate) struct JoinPlan<'b> {
+    place: Place<'b>,
     targets: Vec<Target<'b>>,
     ordered: Vec<Document>,
     keys: Document,
@@ -155,7 +169,37 @@ impl JoinPlan<'_> {
         if self.is_counted {
             joined["totalDocs"] = count.into();
         }
-        insert(data, &self.path, joined);
+        for path in self.place.paths(data) {
+            insert(data, &path, joined.clone());
+        }
+    }
+}
+
+impl Place<'_> {
+    fn paths(&self, data: &Data) -> Vec<String> {
+        let own = vec![self.path.clone()];
+        let Some(Translated {
+            group,
+            locale,
+            name,
+        }) = &self.group
+        else {
+            return own;
+        };
+        let mut names = group.split('.');
+        let first = names.next().and_then(|name| data.get(name));
+        let Some(Value::Object(translations)) = names.fold(first, |found, name| found?.get(name))
+        else {
+            return own;
+        };
+        if translations.get(locale).is_some_and(Value::is_object) {
+            return own;
+        }
+        let filled = translations.iter().filter(|(_, value)| value.is_object());
+        let paths: Vec<String> = filled
+            .map(|(locale, _)| format!("{group}.{locale}.{name}"))
+            .collect();
+        if paths.is_empty() { own } else { paths }
     }
 }
 
@@ -271,18 +315,14 @@ impl<'a> Access<'a> {
             {
                 continue;
             }
-            for (path, locale) in self.join_places(&args, join) {
-                plans.push(self.join(&args, join, path, locale, &query).await?);
+            for place in self.join_places(&args, join) {
+                plans.push(self.join(&args, join, place, &query).await?);
             }
         }
         Ok(plans)
     }
 
-    fn join_places<'b>(
-        &'b self,
-        args: &JoinArgs<'b>,
-        join: &SanitizedJoin,
-    ) -> Vec<(String, Option<&'b str>)> {
+    fn join_places<'b>(&'b self, args: &JoinArgs<'b>, join: &SanitizedJoin) -> Vec<Place<'b>> {
         let config = self.config();
         let default = config.localization.as_ref();
         let default = default.map(|localization| localization.default_locale.as_str());
@@ -295,13 +335,24 @@ impl<'a> Access<'a> {
                     Some("all" | "*") => self.locales().iter().map(String::as_str).collect(),
                     _ => vec![locale.unwrap_or(default)],
                 };
-                let place = |locale| {
-                    let path = found.localized_path.replace("<locale>", locale);
-                    (path, Some(locale))
+                let group = found.localized_path.split_once(".<locale>.");
+                let group = group.filter(|_| locales.len() == 1);
+                let place = |locale: &'b str| Place {
+                    path: found.localized_path.replace("<locale>", locale),
+                    locale: Some(locale),
+                    group: group.map(|(group, name)| Translated {
+                        group: group.into(),
+                        locale: locale.into(),
+                        name: name.into(),
+                    }),
                 };
                 locales.into_iter().map(place).collect()
             }
-            _ => vec![(join.join_path.clone(), locale.or(default))],
+            _ => vec![Place {
+                path: join.join_path.clone(),
+                locale: locale.or(default),
+                group: None,
+            }],
         }
     }
 
@@ -309,13 +360,13 @@ impl<'a> Access<'a> {
         &'b self,
         args: &JoinArgs<'b>,
         join: &SanitizedJoin,
-        path: String,
-        locale: Option<&'b str>,
+        place: Place<'b>,
         query: &cargohold_contracts::Join,
     ) -> Result<JoinPlan<'b>> {
         let FieldKind::Join(field) = &join.field.kind else {
             return Err(Error::internal("Relationship field was not found"));
         };
+        let locale = place.locale;
         let is_polymorphic = matches!(field.collection, Relation::Many(_));
         let mut collections = Vec::new();
         for slug in field.collection.collections() {
@@ -410,7 +461,7 @@ impl<'a> Access<'a> {
             });
         }
         Ok(JoinPlan {
-            path,
+            place,
             targets,
             ordered,
             keys,

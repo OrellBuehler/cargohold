@@ -536,3 +536,99 @@ async fn documents_without_a_matching_joined_one_are_found() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn documents_without_a_value_are_found() {
+    with_database("nothing", async |db, _| {
+        let tags = Collection::new("tags").versions(false).field(text("title"));
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("title"))
+            .field(text("note"))
+            .field(relationship("tag", "tags"))
+            .field(relationship("tags", "tags").has_many(true))
+            .field(relationship("any", ["posts", "tags"]));
+        let config = Config::new("secret", db).collection(tags).collection(posts);
+        let cms = start(config).await;
+        let ctx = DbContext::default();
+        let tag = create(&cms, &ctx, "tags", document! { "title": "x" }).await;
+        let full = document! {
+            "title": "full",
+            "note": "x",
+            "tag": tag["id"].clone(),
+            "tags": [tag["id"].clone()],
+            "any": { "relationTo": "tags", "value": tag["id"].clone() },
+        };
+        create(&cms, &ctx, "posts", full).await;
+        create(&cms, &ctx, "posts", document! { "title": "empty" }).await;
+        for (operator, value, expected) in [
+            ("in", Value::Null, "empty"),
+            ("all", Value::Null, "empty"),
+            ("not_in", Value::Null, "full"),
+        ] {
+            for path in ["note", "tag", "any"] {
+                let filter = json!({ path: { operator: value.clone() } });
+                let find = Find::new("posts").filter(filter);
+                assert_eq!(
+                    titles(&cms, &ctx, find).await,
+                    [expected],
+                    "{path} {operator}"
+                );
+            }
+        }
+        for path in ["tag.id", "tags.id"] {
+            for (value, expected) in [(true, "full"), (false, "empty")] {
+                let find = Find::new("posts").filter(json!({ path: { "exists": value } }));
+                assert_eq!(titles(&cms, &ctx, find).await, [expected], "{path} {value}");
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn join_fields_are_put_where_a_translated_group_has_its_values() {
+    with_database("translated", async |db, _| {
+        let categories = Collection::new("categories").versions(false).field(
+            group("details")
+                .localized()
+                .field(text("label"))
+                .field(join("posts", "posts", "category")),
+        );
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(relationship("category", "categories"));
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .collection(categories)
+            .collection(posts);
+        let cms = start(config).await;
+        let ctx = DbContext::default();
+        let label = |label: &str| json!({ "label": label });
+        for (details, locales) in [
+            (json!({ "en": label("a") }), vec!["en"]),
+            (json!({ "en": label("a"), "es": label("b") }), vec!["es"]),
+            (json!({}), vec!["es"]),
+        ] {
+            let category = document! { "details": details };
+            let id = create(&cms, &ctx, "categories", category).await["id"].clone();
+            create(&cms, &ctx, "posts", document! { "category": id.clone() }).await;
+            let find = Find {
+                locale: Some("es".into()),
+                filter: field("id").equals(id),
+                ..Find::new("categories")
+            };
+            let found = cms.db.find(&ctx, find).await.unwrap().docs.remove(0);
+            let details = found["details"].as_object().unwrap();
+            let joined = details.iter().filter(|(_, details)| {
+                let docs = details["posts"]["docs"].as_array();
+                docs.is_some_and(|docs| docs.len() == 1)
+            });
+            assert_eq!(
+                joined.map(|(locale, _)| locale).collect::<Vec<_>>(),
+                locales
+            );
+        }
+    })
+    .await;
+}
