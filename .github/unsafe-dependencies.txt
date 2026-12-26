@@ -55,7 +55,6 @@ futures-macro pins a value that stays on the stack, runs at build time
 futures-sink pin projection for two standard collections
 futures-task wakers built from reference counted pointers
 futures-util list of running futures with raw nodes, maintained by the Rust async team
-gamut-codec-abi interface for image codecs from other libraries, of which none are used
 generic-array arrays whose length is a type, used by the RustCrypto ciphers of turso
 getrandom asks the operating system for random bytes
 graviola the cryptography of HTTPS, formally verified assembly from s2n-bignum and vector instructions for AES, GCM, ChaCha20 and SHA

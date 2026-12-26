@@ -1,3 +1,4 @@
+mod avif;
 mod colour;
 mod decode;
 mod dynamic;

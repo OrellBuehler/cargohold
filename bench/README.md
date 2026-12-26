@@ -7,17 +7,20 @@ The same app on Payload and on Cargohold, on the same machine: Payload's website
 | Start until the first answer | 827 ms | 28 ms | 30 times faster |
 | Memory after the start | 189 MB | 28 MB | 7 times less |
 | Memory after the load below | 682 MB | 62 MB | 11 times less |
-| Memory after nine uploads with seven sizes each | 971 MB | 109 MB | 9 times less |
+| Memory after nine uploads with seven sizes each | 1,030 MB | 179 MB | 6 times less |
 | List of 10 posts | 143/s | 361/s | 2.5 times as many |
 | Home page with all relations | 193/s | 887/s | 4.6 times as many |
 | Titles over GraphQL | 236/s | 830/s | 3.5 times as many |
 | An image of 47 KB | 428/s | 3,580/s | 8.4 times as many |
 | Change of a category | 74/s | 170/s | 2.3 times as many |
 | Login | 91 ms | 65 ms | |
+| Upload of an image that gets seven sizes | 1.26 s | 0.63 s | 2 times faster |
 | Release build after a change | 7.3 s | 4.4 s | |
 | Files to copy to a server | 1,076 MB | 51 MB | `node_modules` and `.next` against one program |
 
 Next.js can leave unused packages out of the files with its `standalone` output. That was not measured.
+
+Payload resizes images with a C library, Cargohold with Rust libraries only. The uploads were measured again on their own after those got faster.
 
 The requests came over 32 connections at once. With one connection an answer takes half as long or less: 3.8 ms instead of 9.2 ms for the list of posts.
 
@@ -25,12 +28,10 @@ The requests came over 32 connections at once. With one connection an answer tak
 
 | | Payload | Cargohold |
 | --- | --- | --- |
-| Upload of an image that gets seven sizes | 1.1 s | 1.5 s |
 | Time until a change of the source is visible while developing | 0.3 s | 1.8 s |
 | Build from nothing | 19 s | 6 min 17 s |
 | Memory together with a website in Next.js | 333 MB | 337 MB |
 
-- Payload resizes images with a C library that has been tuned for years. Cargohold uses Rust libraries only.
 - Rust compiles every library once on each machine. After that only the app itself compiles again. The build of Payload does not count `bun install`.
 - The template's website stays in Next.js and runs next to Cargohold, so it still needs its memory. The saving is there for an app whose website runs elsewhere, or does not need a server.
 

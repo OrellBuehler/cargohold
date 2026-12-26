@@ -352,16 +352,6 @@ impl Format {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub enum WebpPreset {
-    Default,
-    Photo,
-    Picture,
-    Drawing,
-    Icon,
-    Text,
-}
-
 #[derive(Clone, Debug)]
 pub struct Output {
     pub format: Option<Format>,
@@ -371,7 +361,6 @@ pub struct Output {
     pub near_lossless: bool,
     pub smart_subsample: bool,
     pub exact: bool,
-    pub preset: WebpPreset,
     pub effort: Option<u8>,
     pub progressive: bool,
     pub full_chroma: Option<bool>,
@@ -397,7 +386,6 @@ impl Default for Output {
             near_lossless: false,
             smart_subsample: false,
             exact: false,
-            preset: WebpPreset::Default,
             effort: None,
             progressive: false,
             full_chroma: None,
@@ -499,19 +487,12 @@ impl Output {
         flag(options, "nearLossless", &mut self.near_lossless)?;
         flag(options, "smartSubsample", &mut self.smart_subsample)?;
         flag(options, "smartDeblock", &mut false)?;
-        if let Some(preset) = defined(options, "preset") {
-            self.preset = match preset.as_str() {
-                Some("default") => WebpPreset::Default,
-                Some("photo") => WebpPreset::Photo,
-                Some("picture") => WebpPreset::Picture,
-                Some("drawing") => WebpPreset::Drawing,
-                Some("icon") => WebpPreset::Icon,
-                Some("text") => WebpPreset::Text,
-                _ => {
-                    let expected = "one of: default, photo, picture, drawing, icon, text";
-                    return Err(invalid("preset", expected, preset));
-                }
-            };
+        let presets = ["default", "photo", "picture", "drawing", "icon", "text"];
+        if let Some(preset) = defined(options, "preset")
+            && !preset.as_str().is_some_and(|name| presets.contains(&name))
+        {
+            let expected = format!("one of: {}", presets.join(", "));
+            return Err(invalid("preset", &expected, preset));
         }
         self.effort = integer(options, "effort", 0, 6)?.map(|effort| effort as u8);
         for name in ["minSize", "mixed"] {
