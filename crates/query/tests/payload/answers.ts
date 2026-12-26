@@ -50,7 +50,7 @@ const values = { contains: 'a', equals: 'a', exists: true, in: ['a'], like: 'a',
 
 const roots = ['title', 'headline', 'headline.en', 'headline.de', 'headline.fr', 'token', 'note', 'id', '_id', 'createdAt', 'missing', 'title.more', 'relationTo', 'globalType', 'computed', 'authorName', 'data', 'data.some.key', "data.some.ke'y", 'data.a-b', 'rows', 'rows.label', 'rows.id', 'rows.private', 'rows.missing', 'meta', 'meta.token', 'meta__token', 'content', 'content.quote', 'content.internal', 'content.reviewed', 'content.words', 'content.id', 'content.blockType', 'content.blockType.more', 'content.missing', 'source', 'source.value', 'source.relationTo', 'source.name', 'hash', 'salt', '_status', '_status.en', 'deletedAt', 'createdBy', 'createdBy.value', 'createdBy.relationTo', 'createdBy.email', 'createdBy.hash', 'createdBy.missing', '', '.', 'title.', '.title']
 const relations = ['author', 'editors', 'reviewer', 'reviewer.de', 'owner', 'meta.who', 'comments']
-const targets = ['', '.id', '.name', '.role', '.secret', '.salary', '.missing', '.code', '.body', '.visible', '.createdAt', '.friends', '.friends.name', '.friends.salary', '.boss.name', '.boss.id', '.boss.boss.role', '.post.title', '.post.note', '.post.token']
+const targets = ['', '.id', '.name', '.role', '.secret', '.salary', '.missing', '.code', '.body', '.visible', '.createdAt', '.friends', '.friends.name', '.friends.salary', '.boss.name', '.boss.id', '.boss.boss.role', '.boss.missing', '.boss.boss.missing', '.boss.name.more', '.post.title', '.post.note', '.post.token']
 const paths = [...roots, ...relations.flatMap((relation) => targets.map((target) => relation + target))]
 
 const cases: any[] = paths.flatMap((path) => [

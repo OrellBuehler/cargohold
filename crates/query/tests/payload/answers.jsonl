@@ -469,6 +469,15 @@
 {"where":{"author.boss.boss.role":{"equals":"a"}},"answer":{"author.boss.boss.role":{"equals":"a"},"and":[{"author.role":{"equals":"public"}},{"author.boss.role":{"equals":"public"}},{"author.boss.boss.role":{"equals":"public"}}]},"locale":"en","overridden":{"author.boss.boss.role":{"equals":"a"}}}
 {"where":{"author.boss.boss.role":{"contains":"a"}},"answer":{"author.boss.boss.role":{"contains":"a"},"and":[{"author.role":{"equals":"public"}},{"author.boss.role":{"equals":"public"}},{"author.boss.boss.role":{"equals":"public"}}]},"locale":"en","overridden":{"author.boss.boss.role":{"contains":"a"}}}
 {"sort":["title","-author.boss.boss.role"],"answer":["title","-author.boss.boss.role"],"locale":"en","overridden":["title","-author.boss.boss.role"]}
+{"where":{"author.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"author.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"sort":["title","-author.boss.missing"],"answer":["title","-author.boss.missing"],"locale":"en","overridden":["title","-author.boss.missing"]}
+{"where":{"author.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"author.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"sort":["title","-author.boss.boss.missing"],"answer":["title","-author.boss.boss.missing"],"locale":"en","overridden":["title","-author.boss.boss.missing"]}
+{"where":{"author.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"author.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"sort":["title","-author.boss.name.more"],"answer":["title","-author.boss.name.more"],"locale":"en","overridden":["title","-author.boss.name.more"]}
 {"where":{"author.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"where":{"author.post.title":{"contains":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"sort":["title","-author.post.title"],"answer":["title","-author.post.title"],"locale":"en","overridden":["title","-author.post.title"]}
@@ -529,6 +538,15 @@
 {"where":{"editors.boss.boss.role":{"equals":"a"}},"answer":{"and":[{"editors":{"contains":{"and":[{"role":{"equals":"a"}},{"role":{"equals":"public"}}]}}},{"editors.boss.role":{"equals":"public"}},{"editors.boss.boss.role":{"equals":"public"}}]},"locale":"en","overridden":{"editors.boss.boss.role":{"equals":"a"}}}
 {"where":{"editors.boss.boss.role":{"contains":"a"}},"answer":{"and":[{"editors":{"contains":{"and":[{"role":{"contains":"a"}},{"role":{"equals":"public"}}]}}},{"editors.boss.role":{"equals":"public"}},{"editors.boss.boss.role":{"equals":"public"}}]},"locale":"en","overridden":{"editors.boss.boss.role":{"contains":"a"}}}
 {"sort":["title","-editors.boss.boss.role"],"answer":["title","-editors.boss.boss.role"],"locale":"en","overridden":["title","-editors.boss.boss.role"]}
+{"where":{"editors.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"editors.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"sort":["title","-editors.boss.missing"],"answer":["title","-editors.boss.missing"],"locale":"en","overridden":["title","-editors.boss.missing"]}
+{"where":{"editors.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"editors.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"sort":["title","-editors.boss.boss.missing"],"answer":["title","-editors.boss.boss.missing"],"locale":"en","overridden":["title","-editors.boss.boss.missing"]}
+{"where":{"editors.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"editors.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"sort":["title","-editors.boss.name.more"],"answer":["title","-editors.boss.name.more"],"locale":"en","overridden":["title","-editors.boss.name.more"]}
 {"where":{"editors.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"where":{"editors.post.title":{"contains":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"sort":["title","-editors.post.title"],"answer":["title","-editors.post.title"],"locale":"en","overridden":["title","-editors.post.title"]}
@@ -640,6 +658,24 @@
 {"where":{"reviewer.boss.boss.role":{"contains":"a"}},"answer":{"reviewer.boss.boss.role":{"contains":"a"},"and":[{"reviewer.all.role":{"equals":"public"}},{"reviewer.all.boss.role":{"equals":"public"}},{"reviewer.all.boss.boss.role":{"equals":"public"}}]},"locale":"all","overridden":{"reviewer.boss.boss.role":{"contains":"a"}}}
 {"sort":["title","-reviewer.boss.boss.role"],"answer":["title","-reviewer.boss.boss.role"],"locale":"en","overridden":["title","-reviewer.boss.boss.role"]}
 {"sort":["title","-reviewer.boss.boss.role"],"answer":["title","-reviewer.boss.boss.role"],"locale":"all","overridden":["title","-reviewer.boss.boss.role"]}
+{"where":{"reviewer.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"reviewer.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"all","overridden":"The following path cannot be queried: missing"}
+{"where":{"reviewer.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"reviewer.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"all","overridden":"The following path cannot be queried: missing"}
+{"sort":["title","-reviewer.boss.missing"],"answer":["title","-reviewer.boss.missing"],"locale":"en","overridden":["title","-reviewer.boss.missing"]}
+{"sort":["title","-reviewer.boss.missing"],"answer":["title","-reviewer.boss.missing"],"locale":"all","overridden":["title","-reviewer.boss.missing"]}
+{"where":{"reviewer.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"reviewer.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"all","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"reviewer.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"reviewer.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"all","overridden":"The following paths cannot be queried: missing, missing"}
+{"sort":["title","-reviewer.boss.boss.missing"],"answer":["title","-reviewer.boss.boss.missing"],"locale":"en","overridden":["title","-reviewer.boss.boss.missing"]}
+{"sort":["title","-reviewer.boss.boss.missing"],"answer":["title","-reviewer.boss.boss.missing"],"locale":"all","overridden":["title","-reviewer.boss.boss.missing"]}
+{"where":{"reviewer.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"reviewer.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"all","overridden":"The following path cannot be queried: name.more"}
+{"where":{"reviewer.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"reviewer.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"all","overridden":"The following path cannot be queried: name.more"}
+{"sort":["title","-reviewer.boss.name.more"],"answer":["title","-reviewer.boss.name.more"],"locale":"en","overridden":["title","-reviewer.boss.name.more"]}
+{"sort":["title","-reviewer.boss.name.more"],"answer":["title","-reviewer.boss.name.more"],"locale":"all","overridden":["title","-reviewer.boss.name.more"]}
 {"where":{"reviewer.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"where":{"reviewer.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"all","overridden":"The following path cannot be queried: post"}
 {"where":{"reviewer.post.title":{"contains":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
@@ -760,6 +796,24 @@
 {"where":{"reviewer.de.boss.boss.role":{"contains":"a"}},"answer":{"reviewer.de.boss.boss.role":{"contains":"a"},"and":[{"reviewer.de.role":{"equals":"public"}},{"reviewer.de.boss.role":{"equals":"public"}},{"reviewer.de.boss.boss.role":{"equals":"public"}}]},"locale":"all","overridden":{"reviewer.de.boss.boss.role":{"contains":"a"}}}
 {"sort":["title","-reviewer.de.boss.boss.role"],"answer":["title","-reviewer.de.boss.boss.role"],"locale":"en","overridden":["title","-reviewer.de.boss.boss.role"]}
 {"sort":["title","-reviewer.de.boss.boss.role"],"answer":["title","-reviewer.de.boss.boss.role"],"locale":"all","overridden":["title","-reviewer.de.boss.boss.role"]}
+{"where":{"reviewer.de.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"reviewer.de.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"all","overridden":"The following path cannot be queried: missing"}
+{"where":{"reviewer.de.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"reviewer.de.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"all","overridden":"The following path cannot be queried: missing"}
+{"sort":["title","-reviewer.de.boss.missing"],"answer":["title","-reviewer.de.boss.missing"],"locale":"en","overridden":["title","-reviewer.de.boss.missing"]}
+{"sort":["title","-reviewer.de.boss.missing"],"answer":["title","-reviewer.de.boss.missing"],"locale":"all","overridden":["title","-reviewer.de.boss.missing"]}
+{"where":{"reviewer.de.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"reviewer.de.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"all","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"reviewer.de.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"reviewer.de.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"all","overridden":"The following paths cannot be queried: missing, missing"}
+{"sort":["title","-reviewer.de.boss.boss.missing"],"answer":["title","-reviewer.de.boss.boss.missing"],"locale":"en","overridden":["title","-reviewer.de.boss.boss.missing"]}
+{"sort":["title","-reviewer.de.boss.boss.missing"],"answer":["title","-reviewer.de.boss.boss.missing"],"locale":"all","overridden":["title","-reviewer.de.boss.boss.missing"]}
+{"where":{"reviewer.de.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"reviewer.de.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"all","overridden":"The following path cannot be queried: name.more"}
+{"where":{"reviewer.de.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"reviewer.de.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"all","overridden":"The following path cannot be queried: name.more"}
+{"sort":["title","-reviewer.de.boss.name.more"],"answer":["title","-reviewer.de.boss.name.more"],"locale":"en","overridden":["title","-reviewer.de.boss.name.more"]}
+{"sort":["title","-reviewer.de.boss.name.more"],"answer":["title","-reviewer.de.boss.name.more"],"locale":"all","overridden":["title","-reviewer.de.boss.name.more"]}
 {"where":{"reviewer.de.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"where":{"reviewer.de.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"all","overridden":"The following path cannot be queried: post"}
 {"where":{"reviewer.de.post.title":{"contains":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
@@ -829,6 +883,15 @@
 {"where":{"owner.boss.boss.role":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
 {"where":{"owner.boss.boss.role":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
 {"sort":["title","-owner.boss.boss.role"],"answer":["title","-owner.boss.boss.role"],"locale":"en","overridden":["title","-owner.boss.boss.role"]}
+{"where":{"owner.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"where":{"owner.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"sort":["title","-owner.boss.missing"],"answer":["title","-owner.boss.missing"],"locale":"en","overridden":["title","-owner.boss.missing"]}
+{"where":{"owner.boss.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"where":{"owner.boss.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"sort":["title","-owner.boss.boss.missing"],"answer":["title","-owner.boss.boss.missing"],"locale":"en","overridden":["title","-owner.boss.boss.missing"]}
+{"where":{"owner.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"where":{"owner.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"sort":["title","-owner.boss.name.more"],"answer":["title","-owner.boss.name.more"],"locale":"en","overridden":["title","-owner.boss.name.more"]}
 {"where":{"owner.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"where":{"owner.post.title":{"contains":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"sort":["title","-owner.post.title"],"answer":["title","-owner.post.title"],"locale":"en","overridden":["title","-owner.post.title"]}
@@ -889,6 +952,15 @@
 {"where":{"meta.who.boss.boss.role":{"equals":"a"}},"answer":{"meta.who.boss.boss.role":{"equals":"a"},"and":[{"meta.who.role":{"equals":"public"}},{"meta.who.boss.role":{"equals":"public"}},{"meta.who.boss.boss.role":{"equals":"public"}}]},"locale":"en","overridden":{"meta.who.boss.boss.role":{"equals":"a"}}}
 {"where":{"meta.who.boss.boss.role":{"contains":"a"}},"answer":{"meta.who.boss.boss.role":{"contains":"a"},"and":[{"meta.who.role":{"equals":"public"}},{"meta.who.boss.role":{"equals":"public"}},{"meta.who.boss.boss.role":{"equals":"public"}}]},"locale":"en","overridden":{"meta.who.boss.boss.role":{"contains":"a"}}}
 {"sort":["title","-meta.who.boss.boss.role"],"answer":["title","-meta.who.boss.boss.role"],"locale":"en","overridden":["title","-meta.who.boss.boss.role"]}
+{"where":{"meta.who.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"where":{"meta.who.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: missing","locale":"en","overridden":"The following path cannot be queried: missing"}
+{"sort":["title","-meta.who.boss.missing"],"answer":["title","-meta.who.boss.missing"],"locale":"en","overridden":["title","-meta.who.boss.missing"]}
+{"where":{"meta.who.boss.boss.missing":{"equals":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"where":{"meta.who.boss.boss.missing":{"contains":"a"}},"answer":"The following paths cannot be queried: missing, missing","locale":"en","overridden":"The following paths cannot be queried: missing, missing"}
+{"sort":["title","-meta.who.boss.boss.missing"],"answer":["title","-meta.who.boss.boss.missing"],"locale":"en","overridden":["title","-meta.who.boss.boss.missing"]}
+{"where":{"meta.who.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"where":{"meta.who.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: name.more","locale":"en","overridden":"The following path cannot be queried: name.more"}
+{"sort":["title","-meta.who.boss.name.more"],"answer":["title","-meta.who.boss.name.more"],"locale":"en","overridden":["title","-meta.who.boss.name.more"]}
 {"where":{"meta.who.post.title":{"equals":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"where":{"meta.who.post.title":{"contains":"a"}},"answer":"The following path cannot be queried: post","locale":"en","overridden":"The following path cannot be queried: post"}
 {"sort":["title","-meta.who.post.title"],"answer":["title","-meta.who.post.title"],"locale":"en","overridden":["title","-meta.who.post.title"]}
@@ -949,6 +1021,15 @@
 {"where":{"comments.boss.boss.role":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
 {"where":{"comments.boss.boss.role":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
 {"sort":["title","-comments.boss.boss.role"],"answer":["title","-comments.boss.boss.role"],"locale":"en","overridden":["title","-comments.boss.boss.role"]}
+{"where":{"comments.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"where":{"comments.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"sort":["title","-comments.boss.missing"],"answer":["title","-comments.boss.missing"],"locale":"en","overridden":["title","-comments.boss.missing"]}
+{"where":{"comments.boss.boss.missing":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"where":{"comments.boss.boss.missing":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"sort":["title","-comments.boss.boss.missing"],"answer":["title","-comments.boss.boss.missing"],"locale":"en","overridden":["title","-comments.boss.boss.missing"]}
+{"where":{"comments.boss.name.more":{"equals":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"where":{"comments.boss.name.more":{"contains":"a"}},"answer":"The following path cannot be queried: boss","locale":"en","overridden":"The following path cannot be queried: boss"}
+{"sort":["title","-comments.boss.name.more"],"answer":["title","-comments.boss.name.more"],"locale":"en","overridden":["title","-comments.boss.name.more"]}
 {"where":{"comments.post.title":{"equals":"a"}},"answer":{"and":[{"comments":{"contains":{"and":[{"title":{"equals":"a"}},{"visible":{"equals":true}}]}}}]},"locale":"en","overridden":{"comments.post.title":{"equals":"a"}}}
 {"where":{"comments.post.title":{"contains":"a"}},"answer":{"and":[{"comments":{"contains":{"and":[{"title":{"contains":"a"}},{"visible":{"equals":true}}]}}}]},"locale":"en","overridden":{"comments.post.title":{"contains":"a"}}}
 {"sort":["title","-comments.post.title"],"answer":["title","-comments.post.title"],"locale":"en","overridden":["title","-comments.post.title"]}
