@@ -1,4 +1,6 @@
-use cargohold_contracts::{Access, EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json};
+use cargohold_contracts::{
+    Access, EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json,
+};
 use serde::de::DeserializeOwned;
 
 use crate::Js;

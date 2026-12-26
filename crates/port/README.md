@@ -191,7 +191,7 @@ A call of another package, or with a function or option that is not in the list,
 
 A plugin changes the config. The tool runs the app's own plugins while it reads the config, so their fields, hooks and endpoints are part of the Rust config like everything else, and the plugin itself is gone. The report names each plugin that ran. A plugin of the app that builds on what an official one added has to be checked by hand.
 
-Payload's official plugins do not run in the config, because Cargohold has its own version of them. The options of these are converted: `form-builder`, `nested-docs`, `redirects`, `search` and `seo`. The other ones are listed as left to do.
+Payload's official plugins do not run in the config, because Cargohold has its own version of them. The tool converts the options of all eleven, with the functions in them, such as webhooks of Stripe, tools for MCP and hooks for exports. The client that `plugin-sentry` gets is left out, set `SENTRY_DSN` instead.
 
 ```ts
 redirectsPlugin({
@@ -444,7 +444,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 219 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 221 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
