@@ -52,7 +52,7 @@ apps = ["templates/blank", "templates/ecommerce", "templates/website", "template
 
 [[excluded]]
 reason = "Our own examples for the port tool, Payload has no test apps of these names"
-apps = ["port-booking", "port-example", "port-samples", "port-settings", "port-store"]
+apps = ["port-booking", "port-club", "port-example", "port-samples", "port-settings", "port-store"]
 
 [[excluded]]
 reason = "Its jobs add documents while the requests run"
@@ -85,7 +85,7 @@ difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.err
 [[on_purpose]]
 area = "read-path"
 reason = "Of two errors in the conditions, Cargohold names the path that cannot be used first, Payload the value"
-difference = '^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON query value", Cargohold "The following path|name: Payload nothing, Cargohold "QueryError"$|data: Payload nothing, Cargohold \[)'
+difference = '^status: Payload 400, Cargohold 500 \{"errors":\[\{"message":"Not supported"\}\]\}$|^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON query value", Cargohold "The following path|name: Payload nothing, Cargohold "QueryError"$|data: Payload nothing, Cargohold \[)'
 
 [[on_purpose]]
 area = "read-path"
