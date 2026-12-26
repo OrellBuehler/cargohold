@@ -28,8 +28,10 @@ On Postgres 3,725 of the 4,760 tests can pass on Cargohold unchanged. The other 
 8. Done: the full suites on Postgres, SQLite and MongoDB every night, in `nightly.yml`.
 9. Done: random reads to both on one database, and random writes with rich text and files to both on a database each, every night, in `random.yml`. The run fails as long as an answer differs, except for the differences that an area has decided on and listed in `compat/random.toml`.
 10. Done: Payload's browser tests of the panel every night, in `nightly.yml`.
-11. Next: the same for the tests in `compat/pass/browser` against Cargohold, once rich text in the panel is on main.
-12. Next: random writes to collections with login.
+11. Done: the browser tests listed in `compat/pass/browser` against Cargohold every night, in `nightly.yml`.
+12. Done: random reads, writes and logins on collections with login, every night, in `random.yml`.
+13. Done: random queries and mutations over GraphQL, checks of documents and of access, every night, in `random.yml`.
+14. Next: buckets for random writes to the storages in the cloud.
 
 ## Done when
 
