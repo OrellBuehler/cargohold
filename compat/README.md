@@ -79,7 +79,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 
 ## Random writes
 
-`writes` gives each server a database of its own and sends the same random writes to both. Each round creates a document or changes a global, some of them with a file, rich text or a value of the wrong type, then updates, duplicates, restores, reads or deletes it a few times. After each write the document is read back, at the end also its versions. Then it is deleted, so rounds do not depend on each other.
+`writes` gives each server a database of its own and sends the same random writes to both. Each round creates a document or changes a global, some of them with a file, rich text or a value of the wrong type, then updates, validates, duplicates, restores, reads or deletes it or asks for its access a few times. A fifth of the steps are GraphQL mutations made from the schema. After each write the document is read back, at the end also its versions. Then it is deleted, so rounds do not depend on each other.
 
 - **Report:** each kind of difference once, with the shortest list of writes that still shows it: steps, options, files and fields are taken away as long as the answers differ.
 - **Repeat:** `--seed`, as for `random`. `--ask` sends the writes it is given, one for each line of the report, and shows every answer:

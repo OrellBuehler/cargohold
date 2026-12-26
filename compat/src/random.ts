@@ -1,5 +1,5 @@
 import { $ } from 'bun'
-import { mkdir, rm } from 'node:fs/promises'
+import { cp, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
@@ -25,6 +25,7 @@ export type Field = {
 export type Collection = {
   auth?: unknown
   fields?: Field[]
+  graphQL?: { name?: string; singularName?: string }
   isGlobal?: boolean
   slug: string
   trash?: boolean
@@ -410,6 +411,8 @@ export const withServers = async <T>(
     collections: Collection[]
     config: any
     loggedIn: boolean
+    post: (query: string) => Request
+    schema?: Schema
     send: (request: (side: number) => Promise<Request> | Request) => Promise<[Answer, Answer]>
   }) => Promise<T>,
 ) => {
@@ -419,6 +422,9 @@ export const withServers = async <T>(
   await mkdir(folder, { recursive: true })
   if (app === 'lexical-mdx') {
     await $`git clean -fdq test/lexical-mdx`.cwd(payloadDir)
+  }
+  if (app === 'upload-transformers') {
+    await cp(path.join(payloadDir, 'test', app, 'image.png'), path.join(folder, 'image.png'))
   }
   const create = async (prefix: string) => ({
     ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
@@ -433,7 +439,12 @@ export const withServers = async <T>(
   )
   const cargohold = new Server(
     ['bash', '-c', 'ulimit -v 4194304; exec "$0" "$@"', process.env.CARGOHOLD_TESTAPP!, app, '--dir', folder],
-    { ...own, DATABASE_URL: Object.values(own)[0]!, PAYLOAD_DROP_DATABASE: String(ownDatabases) },
+    {
+      ...own,
+      ...(app === 'base-path' ? { NEXT_BASE_PATH: '/cms' } : {}),
+      DATABASE_URL: Object.values(own)[0]!,
+      PAYLOAD_DROP_DATABASE: String(ownDatabases),
+    },
     path.join(folder, 'cargohold'),
   )
   try {
@@ -479,19 +490,29 @@ export const withServers = async <T>(
       const token = tokens[side] ?? tokens[0]
       return token ? { Authorization: `JWT ${token}` } : undefined
     }
+    const post = (query: string) => ({
+      body: JSON.stringify({ query }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      path: `${api}${config.routes.graphQL}`,
+    })
+    const send = (request: (side: number) => Promise<Request> | Request) =>
+      Promise.all(
+        [payload, cargohold].map(async (server, side) => {
+          const { headers, path: at, ...rest } = await request(side)
+          return server.send(at, { ...rest, headers: { ...headersOf(side), ...headers } })
+        }),
+      ) as Promise<[Answer, Answer]>
+    const types = ((await send(() => post(schemaQuery)))[0].body as any)?.data?.__schema.types as SchemaType[] | undefined
     return await use({
       api,
       call,
       collections,
       config,
       loggedIn: Boolean(tokens[0]),
-      send: (request) =>
-        Promise.all(
-          [payload, cargohold].map(async (server, side) => {
-            const { headers, path: at, ...rest } = await request(side)
-            return server.send(at, { ...rest, headers: { ...headersOf(side), ...headers } })
-          }),
-        ) as Promise<[Answer, Answer]>,
+      post,
+      schema: types && new Map(types.map((type) => [type.name, type])),
+      send,
     })
   } finally {
     payload.stop()
@@ -510,7 +531,7 @@ const withDocuments = async <T>(
     schema?: Schema
   }) => Promise<T>,
 ) =>
-  withServers({ app, database }, async ({ api, call, collections, config, loggedIn, send }) => {
+  withServers({ app, database }, async ({ api, call, collections, loggedIn, post, schema, send }) => {
     const random = generator(seed)
     const ids = new Map<string, unknown[]>()
     const refused: string[] = []
@@ -531,12 +552,6 @@ const withDocuments = async <T>(
       throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
 
-    const post = (query: string) => ({
-      body: JSON.stringify({ query }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-      path: `${api}${config.routes.graphQL}`,
-    })
     const get = async (asked: string) => {
       if (!asked.startsWith('{')) {
         return send(() => ({ path: `${api}${asked}` }))
@@ -544,8 +559,6 @@ const withDocuments = async <T>(
       const answers = await send(() => post(asked))
       return answers.map(({ body, status }) => ({ body: withoutOrder(body), status })) as [Answer, Answer]
     }
-    const types = ((await get(schemaQuery))[0].body as any)?.data?.__schema.types as SchemaType[] | undefined
-    const schema = types && new Map(types.map((type) => [type.name, type]))
     return use({ documents: [...ids.values()].flat().length, filled, get, ids, loggedIn, schema })
   })
 

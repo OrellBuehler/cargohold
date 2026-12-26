@@ -32,7 +32,9 @@ test('starts with a create and uses every kind of write', () => {
   const all = cases(1)
   expect(all.every(({ steps }) => steps[0]!.kind === 'create')).toBe(true)
   const kinds = new Set(all.flatMap(({ steps }) => steps.map(({ kind }) => kind)))
-  expect([...kinds].sort()).toEqual(['create', 'delete', 'duplicate', 'read', 'restore', 'update', 'update many'])
+  expect([...kinds].sort()).toEqual(
+    ['access', 'create', 'delete', 'duplicate', 'read', 'restore', 'update', 'update many', 'validate'],
+  )
   expect(JSON.stringify(all)).toContain('"type":"heading"')
 })
 
@@ -64,7 +66,7 @@ test('changes globals', () => {
   const site = { ...collections[0]!, isGlobal: true, slug: 'site' }
   const random = generator(3)
   const kinds = Array.from({ length: 50 }, () => caseFor(random, [site], ids, []).steps.map(({ kind }) => kind)).flat()
-  expect([...new Set(kinds)].sort()).toEqual(['read', 'restore', 'update global'])
+  expect([...new Set(kinds)].sort()).toEqual(['access', 'read', 'restore', 'update global', 'validate'])
   expect(readCase(['update global site {}'], [collections[0]!, site]).collection).toBe(site)
 })
 

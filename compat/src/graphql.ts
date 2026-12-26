@@ -73,11 +73,16 @@ const valueOf = (random: Random, schema: Schema, wanted: TypeRef, ids: unknown[]
     return scalar(random, name, ids)
   }
   const isNested = (field: Input) => ['AND', 'OR'].includes(field.name)
-  const fields = inputFields.filter((field) => !isNested(field) || (depth < 3 && random.chance(0.5)))
-  const picked = some(random, fields, name.endsWith('_operator') ? 1 : 2)
+  const required = inputFields.filter(({ type }) => type.kind === 'NON_NULL')
+  const others = inputFields.filter(
+    (field) => !required.includes(field) && (!isNested(field) || (depth < 3 && random.chance(0.5))),
+  )
+  const most = name.startsWith('mutation') ? 12 : name.endsWith('_operator') ? 1 : 2
+  const picked = [...required, ...(others.length ? some(random, others, most) : [])]
   return {
     brackets: '{}',
     items: picked.map((field) => [`${field.name}: `, valueOf(random, schema, field.type, ids, depth + 1)]),
+    required: required.length,
   }
 }
 
@@ -88,12 +93,19 @@ const sorts = (random: Random, schema: Schema, type: TypeRef) => {
   return JSON.stringify(`${random.pick(['', '-'])}${random.pick(names)},id`)
 }
 
-const fieldOf = (random: Random, schema: Schema, field: NonNullable<SchemaType['fields']>[number], ids: unknown[], depth: number) => {
+const fieldOf = (
+  random: Random,
+  schema: Schema,
+  field: NonNullable<SchemaType['fields']>[number],
+  ids: unknown[],
+  depth: number,
+  id?: string,
+) => {
   const required = field.args.filter(({ type }) => type.kind === 'NON_NULL')
   const others = field.args.filter(({ type }) => type.kind !== 'NON_NULL' && random.chance(0.25))
   const items = [...required, ...others].map(({ name, type }) => [
     `${name}: `,
-    name === 'sort' ? sorts(random, schema, field.type) : valueOf(random, schema, type, ids),
+    id && name === 'id' ? id : name === 'sort' ? sorts(random, schema, field.type) : valueOf(random, schema, type, ids),
   ])
   return [field.name, { brackets: '()', items, required: required.length }, ...selectionOf(random, schema, bare(field.type), ids, depth + 1)] as Part[]
 }
@@ -120,6 +132,20 @@ const selectionOf = (random: Random, schema: Schema, name: string, ids: unknown[
 export const askGraphQL = (random: Random, schema: Schema, ids: unknown[]): Part[] => {
   const queries = schema.get('Query')!.fields!.filter(({ name }) => !/^(docAccess|Access$)/.test(name))
   return [{ brackets: '{}', items: [fieldOf(random, schema, random.pick(queries), ids, 0)], needsOne: true }]
+}
+
+export const askMutation = (random: Random, schema: Schema, name: string, ids: unknown[], id: string): Part[] | undefined => {
+  const field = schema.get('Mutation')?.fields?.find((one) => one.name === name)
+  if (!field) {
+    return
+  }
+  const [, args, selection] = fieldOf(random, schema, field, ids, 0, id) as [string, Group, Group?]
+  const hasID = selection && schema.get(bare(field.type))!.fields?.some((one) => one.name === 'id')
+  const items = selection?.items.filter(([first]) => first !== 'id') ?? []
+  const wanted: Group[] = selection
+    ? [{ ...selection, items: hasID ? [['id'], ...items] : items, required: hasID ? 1 : 0 }]
+    : []
+  return ['mutation', { brackets: '{}', items: [[`doc: ${name}`, args, ...wanted]], needsOne: true }]
 }
 
 export const print = (parts: Part[]): string =>

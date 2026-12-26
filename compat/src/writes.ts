@@ -1,6 +1,7 @@
 import path from 'node:path'
 
 import { payloadDir } from './checkout.ts'
+import { askMutation, type Part, print, smaller as smallerParts, withoutOrder } from './graphql.ts'
 import {
   type Collection,
   compareAnswers,
@@ -37,6 +38,7 @@ type AccountKind = (typeof accountKinds)[number]
 const isAccount = (kind: Kind): kind is AccountKind => accountKinds.includes(kind as AccountKind)
 
 type Kind =
+  | 'access'
   | 'create'
   | 'delete'
   | 'duplicate'
@@ -45,11 +47,12 @@ type Kind =
   | 'update'
   | 'update global'
   | 'update many'
+  | 'validate'
   | AccountKind
 
 type Upload = { file: string; name: string }
 
-type Step = { data?: Data; kind: Kind; query: string[]; upload?: Upload }
+type Step = { data?: Data; kind: Kind; mutation?: Part[]; query: string[]; upload?: Upload }
 
 type Case = { collection: Collection; steps: Step[] }
 
@@ -209,6 +212,7 @@ export const caseFor = (
   collections: Collection[],
   ids: Map<string, unknown[]>,
   locales: string[],
+  mutate?: (random: Random, kind: string, collection: Collection) => Part[] | undefined,
 ): Case => {
   const collection = random.pick(collections)
   let account: Data = {}
@@ -226,6 +230,10 @@ export const caseFor = (
     return change(data, place, { with: random.pick(values) })
   }
   const step = (kind: Kind): Step => {
+    const mutation = !collection.upload && random.chance(0.2) && mutate?.(random, kind, collection)
+    if (mutation) {
+      return { kind, mutation, query: [] }
+    }
     const query: string[] = []
     const add = (probability: number, key: string, values: string[]) => {
       if (random.chance(probability)) {
@@ -263,6 +271,9 @@ export const caseFor = (
       }
       return { data, kind, query }
     }
+    if (kind === 'validate') {
+      return { data: dataOf(false), kind, query }
+    }
     if (kind !== 'create' && !kind.startsWith('update')) {
       return { kind, query }
     }
@@ -275,8 +286,8 @@ export const caseFor = (
     return { data, kind, query, ...(withFile ? { upload: uploadOf(random) } : {}) }
   }
   const kinds: Kind[] = collection.isGlobal
-    ? ['update global', 'update global', 'read']
-    : ['update', 'update', 'update', 'update many', 'duplicate', 'read', 'delete']
+    ? ['update global', 'update global', 'read', 'validate', 'access']
+    : ['update', 'update', 'update', 'update many', 'duplicate', 'read', 'delete', 'validate', 'access']
   if (collection.versions) {
     kinds.push('restore')
   }
@@ -294,6 +305,9 @@ const smaller = function* ({ collection, steps }: Case): Generator<Case> {
     yield { collection, steps: steps.toSpliced(index, 1) }
   }
   for (const [index, step] of steps.entries()) {
+    for (const mutation of smallerParts(step.mutation ?? [])) {
+      yield { collection, steps: steps.with(index, { ...step, mutation }) }
+    }
     if (step.upload) {
       yield { collection, steps: steps.with(index, { ...step, upload: undefined }) }
       if (step.upload.name !== step.upload.file) {
@@ -312,12 +326,12 @@ const smaller = function* ({ collection, steps }: Case): Generator<Case> {
 
 const show = ({ collection, steps }: Case) =>
   steps
-    .map(({ data, kind, query, upload }) =>
+    .map(({ data, kind, mutation, query, upload }) =>
       [
         kind,
         query.length ? `${collection.slug}?${query.join('&')}` : collection.slug,
         upload ? `with ${upload.file}${upload.name === upload.file ? '' : ` as "${upload.name}"`}` : '',
-        data ? JSON.stringify(data) : '',
+        mutation ? print(mutation) : data ? JSON.stringify(data) : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -326,7 +340,7 @@ const show = ({ collection, steps }: Case) =>
 
 export const readCase = (lines: string[], collections: Collection[]): Case => {
   const steps = lines.map((line) => {
-    const parts = line.trim().match(/^(update (?:global|many)|[\w-]+) ([\w-]+)(?:\?(\S+))?(?: with (\S+)(?: as "(.*?)")?)?(?: ([[{].*))?$/)
+    const parts = line.trim().match(/^(update (?:global|many)|[\w-]+) ([\w-]+)(?:\?(\S+))?(?: with (\S+)(?: as "(.*?)")?)?(?: ((?:mutation )?[[{].*))?$/)
     if (!parts) {
       throw new Error(`Not a write as the report shows it: ${line}`)
     }
@@ -336,7 +350,7 @@ export const readCase = (lines: string[], collections: Collection[]): Case => {
       step: {
         kind: kind as Kind,
         query: query?.split('&') ?? [],
-        ...(data ? { data: JSON.parse(data) } : {}),
+        ...(data?.startsWith('mutation') ? { mutation: [data] } : data ? { data: JSON.parse(data) } : {}),
         ...(file ? { upload: { file, name: name! } } : {}),
       },
     }
@@ -426,7 +440,7 @@ const withCases = <T>(
     stuck: Set<string>
   }) => Promise<T>,
 ) =>
-  withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, send }) => {
+  withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, post, schema, send }) => {
     const ids = new Map<string, unknown[]>()
     const real: Map<string, unknown>[] = [new Map(), new Map()]
     const withRichText = (random: Random): Random => ({ ...random, richText: () => richText(random, ids) })
@@ -437,20 +451,28 @@ const withCases = <T>(
     const started = Date.now().toString(36)
     let files = 0
 
-    const resolve = (data: unknown, side: number) =>
-      JSON.stringify(data).replace(/"document \d+ of [\w-]+"/g, (name) =>
+    const resolve = (text: string, side: number) =>
+      text.replace(/"document \d+ of [\w-]+"/g, (name) =>
         JSON.stringify(real[side]!.get(JSON.parse(name))),
       )
     const bodyOf = async (side: number, data?: Data, upload?: Upload): Promise<RequestInit> => {
       if (!upload) {
-        return data ? { body: resolve(data, side), headers: { 'Content-Type': 'application/json' } } : {}
+        return data ? { body: resolve(JSON.stringify(data), side), headers: { 'Content-Type': 'application/json' } } : {}
       }
       const form = new FormData()
       const file = Bun.file(path.join(payloadDir, 'test/uploads', upload.file))
       const name = upload.name.replace(/(?<=^|\/)(?=[^./])/, `${started}-${files}-`)
-      form.set('_payload', resolve(data, side))
+      form.set('_payload', resolve(JSON.stringify(data), side))
       form.set('file', new Blob([await file.bytes()], { type: file.type }), name)
       return { body: form }
+    }
+    const { formatNames, toWords } = await import(path.join(payloadDir, 'packages/payload/src/utilities/formatLabels.ts'))
+    const mutate = (random: Random, kind: string, { graphQL, isGlobal, slug }: Collection) => {
+      const own = isGlobal ? graphQL?.name : graphQL?.singularName
+      const name = own ? toWords(own, true) : formatNames(slug).singular
+      const verb = { restore: 'restoreVersion', 'update global': 'update' }[kind] ?? kind
+      const id = kind === 'restore' ? '$version' : '$own'
+      return schema && askMutation(random, schema, `${verb}${name}`, [...ids.values()].flat(), id)
     }
     const stuck = new Set<string>()
     const remove = async (slug: string, ids: unknown[]) => {
@@ -480,7 +502,7 @@ const withCases = <T>(
           : (
               await call('create', (side) => ({
                 collection: slug,
-                data: JSON.parse(resolve(data, side)),
+                data: JSON.parse(resolve(JSON.stringify(data), side)),
                 depth: 0,
                 overrideAccess: true,
               }))
@@ -552,6 +574,16 @@ const withCases = <T>(
         }
         return answers
       }
+      const askToMutate = async (mutation: string, restored: unknown[]) => {
+        const answers = await send((side) => {
+          const ids = { $own: own[side], $version: restored[side] }
+          return post(resolve(mutation, side).replace(/\$(own|version)/g, (name) => JSON.stringify(ids[name as '$own'])))
+        })
+        return answers.map(({ body, status }) => {
+          const { errors, ...rest } = withoutOrder(body)
+          return { body: { ...rest, errors: errors?.map((error: object) => ({ ...error, locations: 'left out' })) }, status }
+        }) as [Answer, Answer]
+      }
       const one = (id: unknown) => (isGlobal ? '' : `/${id}`)
       const versionsOf = async (more: string) => {
         const answers = await ask(
@@ -581,7 +613,7 @@ const withCases = <T>(
         return differences.every(isOnPurpose)
       }
       const remember = (answers: Answer[], name: string) => {
-        const created = answers.map(({ body }) => (body as any)?.doc?.id)
+        const created = answers.map(({ body }) => ((body as any)?.data ?? (body as any))?.doc?.id)
         made.push(created)
         for (const [side, id] of created.entries()) {
           id === undefined || names[side]!.set(id, name)
@@ -599,13 +631,16 @@ const withCases = <T>(
         }
       }
       try {
-        for (const { data, kind, query, upload } of steps) {
+        for (const { data, kind, mutation, query, upload } of steps) {
           const sort = isGlobal ? '-updatedAt' : 'updatedAt'
           const restored = kind === 'restore' ? (await versionsOf(`&limit=1&sort=${sort}`)).oldest : []
           const parameters = (...more: string[]) => ([...query, ...more].length ? `?${[...query, ...more].join('&')}` : '')
-          const answers = isAccount(kind)
-            ? await askAccount(kind, parameters(), data)
-            : await {
+          const answers = mutation
+            ? await askToMutate(print(mutation), restored)
+            : isAccount(kind)
+              ? await askAccount(kind, parameters(), data)
+              : await {
+                access: () => ask('POST', (id) => `/access${one(id)}`),
                 create: () => ask('POST', () => parameters(), data, upload),
                 delete: () => ask('DELETE', (id) => `/${id}${parameters()}`),
                 duplicate: () => ask('POST', (id) => `/${id}/duplicate${parameters()}`),
@@ -614,6 +649,7 @@ const withCases = <T>(
                 update: () => ask('PATCH', (id) => `/${id}${parameters()}`, data, upload),
                 'update global': () => ask('POST', () => parameters(), data),
                 'update many': () => ask('PATCH', (id) => parameters(`where[id][equals]=${id}`), data, upload),
+                validate: () => ask('POST', (id) => `${one(id)}/validate${parameters()}`, data),
               }[kind]()
           if (kind === 'create') {
             ;[own[0], own[1]] = remember(answers, 'this document')
@@ -646,7 +682,7 @@ const withCases = <T>(
         loggedIn,
         next: (random) => {
           const usable = collections.filter(({ slug }) => !stuck.has(slug))
-          return caseFor(withRichText(random), [...usable, ...globals], ids, locales)
+          return caseFor(withRichText(random), [...usable, ...globals], ids, locales, mutate)
         },
         run,
         stuck,
@@ -702,7 +738,10 @@ export const compareRandomWrites = ({
       const isLeftover = unexplained?.startsWith('read before')
       isLeftover || lastOn.set(tried.collection, text)
       return {
-        isAccepted: asked.some(({ answers, step }) => /^(create|update global)$/.test(step) && answers[0].status < 300),
+        isAccepted: asked.some(
+          ({ answers: [{ body, status }], step }) =>
+            /^(create|update global)$/.test(step) && status < 300 && !(body as any)?.errors?.length,
+        ),
         leftBy: isLeftover ? lastOn.get(tried.collection) : undefined,
         unexplained,
         used,
