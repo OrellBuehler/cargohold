@@ -55,7 +55,7 @@ pub use provider::Downloads;
 pub use receipt::Receipt;
 pub use rename::{RenamedFiles, rename_files};
 pub use replace::{change_files, replace_files, store_files};
-pub use serve::endpoints;
+pub use serve::{endpoints, with_filename};
 pub use state::{transform_schema, validate_transforms};
 pub use stored::{before_read, stored_doc};
 pub use transformers::init_transformers;

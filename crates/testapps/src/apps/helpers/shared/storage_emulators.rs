@@ -1,7 +1,7 @@
 use std::env;
 
 use cargohold::storage::{
-    AzureStorage, GcsStorage, S3Storage,
+    AzureStorage, GcsStorage, S3Storage, VercelBlobStorage,
     gcs::GcsConfig,
     s3::{Credentials, S3Config},
 };
@@ -44,4 +44,15 @@ pub fn azure_storage_in(container: impl Into<String>) -> AzureStorage {
 
 pub fn azure_storage() -> AzureStorage {
     azure_storage_in(variable("AZURE_STORAGE_CONTAINER_NAME", "az-media"))
+}
+
+pub fn vercel_blob_storage() -> VercelBlobStorage {
+    let token = variable("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_emulator_test");
+    let api = "NEXT_PUBLIC_VERCEL_BLOB_API_URL";
+    VercelBlobStorage::new(token)
+        .api_url(variable(api, "http://localhost:3100/api/blob"))
+        .base_url(variable(
+            "STORAGE_VERCEL_BLOB_BASE_URL",
+            "http://localhost:3100",
+        ))
 }

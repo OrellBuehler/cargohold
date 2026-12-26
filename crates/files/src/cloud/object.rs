@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 use async_trait::async_trait;
 use cargohold_contracts::{Body, Req, Response, Result, UploadHandlerArgs};
 use http::{
-    HeaderValue, StatusCode,
+    HeaderMap, HeaderValue, StatusCode,
     header::{CONTENT_TYPE, ETAG, IF_NONE_MATCH},
 };
 use tracing::error;
@@ -14,6 +14,7 @@ use crate::serve::{Answer, change_headers, restrict_xml};
 pub struct StoredObject {
     pub content_type: Option<String>,
     pub etag: Option<String>,
+    pub headers: HeaderMap,
     pub size: u64,
 }
 
@@ -25,6 +26,7 @@ pub trait ObjectSource: Send + Sync {
         &self,
         req: &Req,
         key: &str,
+        object: &StoredObject,
         range: Option<RangeInclusive<u64>>,
     ) -> Result<Option<Body>>;
 }
@@ -69,6 +71,7 @@ async fn read(
         *response.headers_mut() = headers;
         return Ok(Some(response));
     }
+    headers.extend(object.headers.clone());
     let content_type = object.content_type.as_deref();
     let content_type = content_type.unwrap_or("application/octet-stream");
     headers.insert(CONTENT_TYPE, HeaderValue::from_str(content_type)?);
@@ -89,7 +92,7 @@ async fn read(
             return Ok(Some(response));
         }
     }
-    let Some(body) = source.read(req, key, range).await? else {
+    let Some(body) = source.read(req, key, &object, range).await? else {
         return Ok(None);
     };
     *response.body_mut() = body;

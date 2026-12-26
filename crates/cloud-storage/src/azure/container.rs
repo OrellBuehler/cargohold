@@ -288,6 +288,7 @@ impl ObjectSource for Container {
             content_type: header(&found, CONTENT_TYPE).map(Into::into),
             etag: header(&found, ETAG).map(Into::into),
             size: size.ok_or_else(|| Error::internal(format!("{key} is empty")))?,
+            ..StoredObject::default()
         }))
     }
 
@@ -295,6 +296,7 @@ impl ObjectSource for Container {
         &self,
         _req: &Req,
         key: &str,
+        _object: &StoredObject,
         range: Option<RangeInclusive<u64>>,
     ) -> Result<Option<Body>> {
         let response = self.get(key, range, None).await?;

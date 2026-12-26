@@ -331,6 +331,7 @@ impl ObjectSource for Bucket {
             content_type: text("contentType"),
             etag: text("etag"),
             size: size.ok_or_else(|| Error::internal(format!("The size of {key} is unknown")))?,
+            ..StoredObject::default()
         }))
     }
 
@@ -338,6 +339,7 @@ impl ObjectSource for Bucket {
         &self,
         _req: &Req,
         key: &str,
+        _object: &StoredObject,
         range: Option<RangeInclusive<u64>>,
     ) -> Result<Option<Body>> {
         let mut call = Call::new(Method::GET, self.object(key)).query("alt", "media");

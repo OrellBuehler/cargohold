@@ -1,6 +1,6 @@
 [package]
 name = "cargohold-cloud-storage"
-description = "Storage providers for uploads: S3 and compatible services"
+description = "Storage providers for uploads: S3, Google Cloud Storage, Azure Blob Storage and Vercel Blob"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -31,7 +31,8 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+cargohold.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["server"] }
 hyper-util.workspace = true
-tokio = { workspace = true, features = ["net", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }

@@ -174,6 +174,32 @@ impl CloudFolder {
             upload_reference: upload_reference.into(),
         })
     }
+
+    pub fn overwrite(&self, req: &Req, upload: &UploadRequest) -> Result<Reserved> {
+        let filename = base_name(&upload.filename)?;
+        let prefix = upload.doc_prefix.as_deref().unwrap_or_default();
+        let key = self.upload_key(prefix, &filename)?;
+        let prefix = self.doc_prefix(prefix);
+        let receipt = Receipt {
+            allow_overwrite: true,
+            collection_slug: upload.collection_slug.clone(),
+            file_prefix: prefix.clone(),
+            filename: filename.clone(),
+            storage_file_path: key.clone(),
+            ..Receipt::default()
+        };
+        let upload_reference = document! {
+            "prefix": prefix.as_str(),
+            "signedReceipt": receipt.sign(req)?,
+        };
+        Ok(Reserved {
+            filename,
+            key,
+            object_key: String::new(),
+            prefix,
+            upload_reference: upload_reference.into(),
+        })
+    }
 }
 
 fn folder_of_file(doc: &Document, args: &UploadHandlerArgs) -> String {
