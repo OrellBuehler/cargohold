@@ -546,6 +546,19 @@ impl<'a> Builder<'a> {
             let locale = at.row_locale();
             let locale = locale.as_deref();
             let storage = format!("{}{name}", at.storage);
+            let is_value = match &node.kind {
+                NodeKind::Column(column) => !matches!(
+                    column.stored,
+                    Stored::Json | Stored::RichText | Stored::Related(_)
+                ),
+                NodeKind::Texts | NodeKind::Numbers | NodeKind::Choices(_) => true,
+                _ => false,
+            };
+            if let Some(name) = rest.first().filter(|_| is_value)
+                && at.storage.contains(ANY_ROW)
+            {
+                return Err(invalid(format!("Cannot find field for path at {name}")));
+            }
             match &node.kind {
                 NodeKind::Group(nodes) => {
                     at.nodes = nodes;
@@ -1257,12 +1270,7 @@ impl<'a> Builder<'a> {
         for (index, (path, descending)) in keys.into_iter().enumerate() {
             let known = self.joins.len();
             match self.resolve(at, &segments(&path), &Value::Null) {
-                Ok((
-                    Target::Column {
-                        column, json_path, ..
-                    },
-                    _,
-                )) if json_path.is_empty() => {
+                Ok((Target::Column { column, .. }, _)) => {
                     self.has_sort |= index == 0;
                     order.push(Order {
                         is_own: column.starts_with(&at.doc),

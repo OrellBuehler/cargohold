@@ -48,7 +48,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - `exists=false` in a URL also works inside JSON. Payload takes the text `false` for true there.
 - Conditions on a has-many field inside an array look only into that array. Payload reads a `_` or `%` in a name as "any character", so `related_sections` also finds `relatedXsections`.
 - A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.
-- Leaving out a field with `select` keeps the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
+- Leaving out a field with `select` keeps the other blocks of a list, the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
 - `select` of a join field inside a translated group returns it, with `locale=all` in each language. Payload returns an empty group, or with `locale=all` the join field or array directly in the group.
 - `select` of a group or tab, or of an array in it, returns the rows of the array. Payload returns the array empty or leaves it out.
 - `select` of a group with a value such as `1` returns all of it, as for other fields. Payload leaves out its plain fields.

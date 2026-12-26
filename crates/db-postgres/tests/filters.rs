@@ -292,6 +292,67 @@ fn refuses_shapes_that_are_no_geojson() {
 }
 
 #[test]
+fn sorts_by_json_as_a_whole() {
+    with_database("json_sort", async |db| {
+        let items = Collection::new("items")
+            .versions(false)
+            .field(text("title"))
+            .field(json("data"))
+            .field(array("rows").field(json("data")));
+        let cms = start_app(Config::new("secret", db).collection(items))
+            .await
+            .unwrap();
+        for (title, data) in [("b", 2), ("c", 3), ("a", 1)] {
+            let data = json!({ "rank": data });
+            let item = document! { "title": title, "data": data, "rows": [{ "data": data }] };
+            let args = Create::new("items", item).override_access(true);
+            cms.create(args).await.unwrap();
+        }
+        for sort in ["data", "data.rank", "data.nope", "rows.data.rank"] {
+            let args = Find::new("items").sort(sort).override_access(true);
+            let page = cms.find(args).await.unwrap();
+            let titles: Vec<_> = page.docs.iter().map(|doc| doc["title"].clone()).collect();
+            assert_eq!(titles, ["a", "b", "c"], "{sort}");
+        }
+    });
+}
+
+#[test]
+fn asks_only_blocks_that_have_the_path() {
+    with_database("block_paths", async |db| {
+        let plain = Block::new("plain").field(text("content"));
+        let nested = Block::new("nested").field(group("content").field(text("text")));
+        let items = Collection::new("items")
+            .versions(false)
+            .field(text("title"))
+            .field(blocks("layout").block(plain).block(nested));
+        let cms = start_app(Config::new("secret", db).collection(items))
+            .await
+            .unwrap();
+        for (title, block) in [
+            ("plain", json!({ "blockType": "plain", "content": "b" })),
+            (
+                "nested",
+                json!({ "blockType": "nested", "content": { "text": "b" } }),
+            ),
+        ] {
+            let item = document! { "title": title, "layout": [block] };
+            let args = Create::new("items", item).override_access(true);
+            cms.create(args).await.unwrap();
+        }
+        for (path, expected) in [
+            ("layout.content", "plain"),
+            ("layout.content.text", "nested"),
+        ] {
+            for filter in [json!({ "greater_than": "a" }), json!({ "exists": true })] {
+                let found = titles(&cms, json!({ path: filter })).await;
+                assert_eq!(found, [expected], "{path}");
+            }
+        }
+    });
+}
+
+#[test]
 fn finds_rows_by_their_position() {
     with_database("positions", async |db| {
         let rows = array("rows").field(number("_order"));

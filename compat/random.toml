@@ -175,7 +175,7 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
 request = '^select=(false)?$'
-difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold |\.queryRestrictedBlocks: Payload \d items, Cargohold \d items$'
+difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold |\.(queryRestrictedBlocks|sortedBlocks): Payload \d items, Cargohold \d items$'
 
 [[on_purpose]]
 area = "postgres"
