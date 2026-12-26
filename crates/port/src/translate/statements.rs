@@ -132,7 +132,7 @@ impl<'a> Translator<'_, 'a> {
                                 };
                                 let term = self.awaited(value);
                                 let term = self.declare(pattern, term, &mut lines);
-                                self.bind(pattern, term);
+                                self.bind_here(pattern, term, &mut lines);
                             }
                             continue;
                         }
@@ -144,7 +144,7 @@ impl<'a> Translator<'_, 'a> {
                             None => stop("declares a variable without a value"),
                         };
                         let term = self.declare(&declarator.id, term, &mut lines);
-                        self.bind(&declarator.id, term);
+                        self.bind_here(&declarator.id, term, &mut lines);
                     }
                 }
                 Statement::ExpressionStatement(statement) => {
@@ -202,6 +202,17 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         Ok(lines.join("\n"))
+    }
+
+    pub fn bind_here(
+        &mut self,
+        pattern: &BindingPattern<'a>,
+        term: Result<Term>,
+        lines: &mut Vec<String>,
+    ) {
+        let first = std::mem::take(&mut self.first);
+        self.bind(pattern, term);
+        lines.extend(std::mem::replace(&mut self.first, first));
     }
 
     pub fn declare(
@@ -270,15 +281,24 @@ impl<'a> Translator<'_, 'a> {
                     quote(member.property.name.as_str())
                 )))
             }
+            Expression::UnaryExpression(unary) if unary.operator == UnaryOperator::Void => {
+                self.effect(&unary.argument)
+            }
             Expression::AwaitExpression(awaited) => self.awaited_effect(&awaited.argument),
             _ => match part(expression) {
-                Some(Part::Call(call)) => self.call_effect(call),
+                Some(Part::Call(call)) => match self.try_effect(call) {
+                    Err(Stop::Reason(reason)) => match self.started(expression, call)? {
+                        Some(code) => Ok(Some(code)),
+                        None => stop(reason),
+                    },
+                    result => result,
+                },
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
         }
     }
 
-    fn awaited_effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
+    pub fn awaited_effect(&mut self, expression: &Expression<'a>) -> Result<Option<String>> {
         let Some(Part::Call(call)) = part(expression) else {
             let term = self.awaited(expression)?;
             return Ok(is_effect(&term).then(|| format!("{};", term.code)));
@@ -299,6 +319,16 @@ impl<'a> Translator<'_, 'a> {
                 }
                 false => stop("reads the body of a request"),
             };
+        }
+        if let Some(Part::Static(callee)) = part(&call.callee)
+            && let [handler] = call.arguments.as_slice()
+            && let Some(handler) = handler.as_expression()
+        {
+            match callee.property.name.as_str() {
+                "catch" => return self.rescued_effect(&callee.object, handler).map(Some),
+                "then" => return self.followed(&callee.object, handler).map(Some),
+                _ => {}
+            }
         }
         if let Some(code) = self.own_effect(call, true)? {
             return Ok(Some(code));
@@ -323,10 +353,9 @@ impl<'a> Translator<'_, 'a> {
             && callee.property.name == "map"
             && let Some(source) =
                 Self::first_argument(call).and_then(|first| self.function_at(first))
-            && let [parameter] = source.parameters.items.as_slice()
         {
             let list = self.value(&callee.object)?;
-            return self.each(&list, &parameter.pattern, |own| {
+            return self.each(&list, &source.patterns(), |own, _| {
                 own.is_in_loop = false;
                 match source.body {
                     Body::Value(value) => Ok(own.awaited_effect(value)?.unwrap_or_default()),
@@ -376,6 +405,15 @@ impl<'a> Translator<'_, 'a> {
         Ok(Some(format!("{{\n{code}\n}}")))
     }
 
+    fn try_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let names = self.names.clone();
+        let result = self.call_effect(call);
+        if result.is_err() {
+            self.names = names;
+        }
+        result
+    }
+
     fn call_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         if let Some(code) = self.log(call)? {
             return Ok(Some(code));
@@ -398,6 +436,18 @@ impl<'a> Translator<'_, 'a> {
             && let Some(item) = item.as_expression()
         {
             return self.append(&callee.object, item).map(Some);
+        }
+        if self.snippet(&call.callee) == "`Object.assign`" && self.is_global_member(&call.callee) {
+            return self.assign_all(call).map(Some);
+        }
+        if let Some(code) = self.collection_change(call)? {
+            return Ok(Some(code));
+        }
+        if let Some(code) = self.date_change(call)? {
+            return Ok(Some(code));
+        }
+        if let Some(code) = self.rearranged(call)? {
+            return Ok(Some(code));
         }
         if let Some(code) = self.own_effect(call, false)? {
             return Ok(Some(code));
@@ -475,7 +525,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn error(&mut self, expression: &Expression<'a>) -> Result<String> {
+    pub fn error(&mut self, expression: &Expression<'a>) -> Result<String> {
         if let Expression::Identifier(_) = expression.get_inner_expression() {
             let term = self.value(expression)?;
             return match term.kind {

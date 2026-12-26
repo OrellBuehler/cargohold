@@ -357,6 +357,7 @@ dependencies = [
  "cargohold-graphql",
  "cargohold-hooks",
  "cargohold-http",
+ "cargohold-images",
  "cargohold-js",
  "cargohold-local-api",
  "cargohold-migrate",
@@ -513,6 +514,7 @@ dependencies = [
  "cargohold",
  "cargohold-auth",
  "cargohold-contracts",
+ "cargohold-fields",
  "cargohold-hooks",
  "cargohold-query",
  "cargohold-versions",
@@ -522,6 +524,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "indexmap",
  "miniz_oxide 0.8.9",
  "percent-encoding",
  "rustls",
@@ -624,6 +627,7 @@ dependencies = [
 name = "cargohold-js"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "bytes",
  "cargohold-contracts",
  "cargohold-fields",
@@ -633,6 +637,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "indexmap",
  "jiff",
  "percent-encoding",
  "regress",

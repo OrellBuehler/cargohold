@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::{
     Kind, Result, Term, Translator,
-    members::{BULK, COUNT, LOGIN, PAGE},
+    members::{BULK, COUNT, DISTINCT, LOGIN, PAGE},
     stop,
     values::Property,
 };
@@ -56,6 +56,12 @@ fn known(name: &str, has_id: bool) -> Option<Method> {
         ("duplicate", _) => method("duplicate", "Duplicate", ID, Document),
         ("find", _) => method("find", "Find", COLLECTION, Fields(PAGE)),
         ("findByID", _) => method("find_by_id", "FindById", ID, Optional),
+        ("findDistinct", _) => method(
+            "find_distinct",
+            "FindDistinct",
+            &["collection", "field"],
+            Fields(DISTINCT),
+        ),
         ("findGlobal", _) => method("find_global", "FindGlobal", GLOBAL, Optional),
         ("findGlobalVersionByID", _) => method(
             "find_global_version_by_id",
@@ -71,7 +77,9 @@ fn known(name: &str, has_id: bool) -> Option<Method> {
         ),
         ("findVersionByID", _) => method("find_version_by_id", "FindVersionById", ID, Optional),
         ("findVersions", _) => method("find_versions", "FindVersions", COLLECTION, Fields(PAGE)),
+        ("forgotPassword", _) => method("forgot_password", "ForgotPassword", DATA, Kind::Scalar),
         ("login", _) => method("login", "Login", DATA, Fields(LOGIN)),
+        ("resetPassword", _) => method("reset_password", "ResetPassword", DATA, Fields(LOGIN)),
         ("restoreGlobalVersion", _) => method(
             "restore_global_version",
             "RestoreGlobalVersion",
@@ -79,6 +87,7 @@ fn known(name: &str, has_id: bool) -> Option<Method> {
             Document,
         ),
         ("restoreVersion", _) => method("restore_version", "RestoreVersion", ID, Document),
+        ("unlock", _) => method("unlock", "Unlock", DATA, Kind::Bool),
         ("update", true) => method(
             "update_by_id",
             "UpdateById",
@@ -86,6 +95,12 @@ fn known(name: &str, has_id: bool) -> Option<Method> {
             Document,
         ),
         ("update", false) => method("update", "Update", DATA, Fields(BULK)),
+        ("verifyEmail", _) => method(
+            "verify_email",
+            "VerifyEmail",
+            &["collection", "token"],
+            Kind::Bool,
+        ),
         ("updateGlobal", _) => method("update_global", "UpdateGlobal", &["slug", "data"], Document),
         _ => return None,
     })
@@ -165,6 +180,7 @@ impl<'a> Translator<'_, 'a> {
             },
             "autosave"
             | "disableErrors"
+            | "disableEmail"
             | "disableTransaction"
             | "disableVerificationEmail"
             | "draft"
@@ -184,7 +200,9 @@ impl<'a> Translator<'_, 'a> {
                 }
                 value.into_code()
             }
-            "currentDepth" | "depth" | "limit" | "page" => self.integer(key, &term)?,
+            "currentDepth" | "depth" | "expiration" | "limit" | "page" => {
+                self.integer(key, &term)?
+            }
             "sort" => match (term.kind, &term.constant) {
                 (Kind::Constant, Value::Array(items)) if items.iter().all(Value::is_string) => {
                     json_code(&term.constant)
@@ -290,6 +308,9 @@ impl<'a> Translator<'_, 'a> {
                 Ok(format!("{} as i64", term.code))
             }
             (Kind::Integer, _) => Ok(term.code.clone()),
+            (Kind::Scalar, _) if term.code.ends_with(".length()") => {
+                Ok(format!("{}.unwrap_or_default() as i64", term.code))
+            }
             (Kind::Number | Kind::Owned, _) => Ok(format!("{} as i64", self.number(term)?)),
             _ => stop(format!("passes a `{key}` that may be missing")),
         }

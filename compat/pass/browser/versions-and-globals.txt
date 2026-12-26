@@ -1,0 +1,159 @@
+folders/e2e.spec.ts > should assign selected Media to a folder chosen in bulk Edit
+folders/e2e.spec.ts > should set folders for queued Media in bulk Upload
+folders/e2e.spec.ts > should use the folder header picker when creating a folder from bulk Edit
+hierarchy/bulk-delete.e2e.spec.ts > hierarchy bulk delete should hide the action without delete permission
+hierarchy/bulk-delete.e2e.spec.ts > hierarchy bulk delete should permanently delete Trash selections and retain live items
+hierarchy/bulk-delete.e2e.spec.ts > hierarchy bulk delete should trash selected items through a keyboard confirmation
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > Autosave create drawer > should keep autosave drawer open when creating an allowed document in a folder hierarchy
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should allow an unrestricted folder beneath a destination that allows every collection type
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should clear filter and show all folders
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should disable scoped destinations when moving an unrestricted folder
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should filter tree by selected collection type
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should not show newly created folder in filtered tree when it does not match filter
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should require an unrestricted destination when any moved folder is unrestricted
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should restrict hierarchy field dropdown options by document collection
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should show collection options in filter popup
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should show filter button when collectionSpecific is configured
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should show incompatible move destinations as disabled
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should show newly created folder in filtered tree when it matches filter
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Collection Filter > should translate the allowed types field label
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should keep confirm disabled when the assigned folder is selected again
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should not preselect a removed folder when reopening the list cell picker
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should open the assigned folder from the document header go to action
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should open the assigned folder from the list cell go to action
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should remove selected folders from their parent with the bulk move menu
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should remove the assigned folder from the document header
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should remove the assigned folder from the list cell
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should send one bulk move request when confirm is double clicked
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > Hierarchy actions > should show a folder created in the picker as the destination
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should expand column modal to show currently selected folder
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should offer move and remove actions for a selection inside a folder
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should open the hierarchy modal directly when the document has no assigned folder
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should put multi-select status and actions in the modal footer
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should reset transient expanded location after canceling and reopening the modal
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should reset transient selections after canceling and reopening the modal
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should show localized product names in the hierarchy picker
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Column Modal > should translate hierarchy action accessible names
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Document layouts > should keep the grid layout across All and By Organization views and navigate from a card link
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Document layouts > should open a hierarchy item from the All view in grid layout
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Document layouts > should open a hierarchy item from the All view in table layout
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Document layouts > should preserve the hierarchy view while navigating through hierarchy items
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Document layouts > should update the full breadcrumb trail while browsing folders
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should edit the current folder from the hierarchy title
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should edit the current folder from the list title
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should hide the hierarchy title edit action when the folder cannot be updated
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should hide the list title edit action when the folder cannot be updated
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should keep the unfiltered default list when viewing a selected folder from All Folders
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should return focus to the hierarchy title edit action when the drawer is closed with Escape
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Folder title edit action > should return focus to the list title edit action when the drawer is closed with Escape
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Move destination restrictions > should restrict folder destinations from the document header
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Move destination restrictions > should restrict folder destinations from the hierarchy list cell
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Move destination restrictions > should restrict folder destinations from the list cell
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Move destination restrictions > should show list-cell move errors without closing the destination picker
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Navigation > should navigate to children when clicking a tree node
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Search > should clear search and return to tree
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Search > should search within hierarchy
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Selection State > should highlight selected node when filtering by parent
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Selection State > should not highlight nodes in other tabs when filtering
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Sidebar Tab Visibility > should not show tab for collections with injectSidebarTab: false
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Sidebar Tab Visibility > should show collection in both nav and sidebar tab when group is explicitly set
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Sidebar Tab Visibility > should show collection with injectSidebarTab: false in nav
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Tab Isolation > should maintain separate expanded state per tab
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Tree Display > should collapse expanded nodes
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Tree Display > should display hierarchy tree in sidebar
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Tree Display > should expand nodes to show children
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > Tree Display > should navigate tree via keyboard and load more with Enter without navigation
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > should show root hierarchy items when the parent parameter is empty
+hierarchy/e2e.spec.ts > Hierarchy Sidebar > should use related collection icons in the hierarchy table and grid
+locked-documents/e2e.spec.ts > Locked Documents > dashboard - globals > should not show Document Locked modal when entering global with an expired lock
+locked-documents/e2e.spec.ts > Locked Documents > dashboard - globals > should not show lock on document card in dashboard view if lock expired
+locked-documents/e2e.spec.ts > Locked Documents > dashboard - globals > should not show lock on document card in dashboard view if locked by current user
+locked-documents/e2e.spec.ts > Locked Documents > dashboard - globals > should not show lock on document card in dashboard view if unlocked
+locked-documents/e2e.spec.ts > Locked Documents > dashboard - globals > should show lock on document card in dashboard view if locked
+locked-documents/e2e.spec.ts > Locked Documents > disabled locking > should prevent locking of documents if lockDocuments is false
+locked-documents/e2e.spec.ts > Locked Documents > document locking - incoming user > expired lock should render editable fields (no read-only)
+locked-documents/e2e.spec.ts > Locked Documents > document locking - incoming user > should not show Document Locked modal for incoming user when entering expired locked document
+locked-documents/e2e.spec.ts > Locked Documents > document locking - incoming user > should properly close modal and allow re-opening after clicking Go Back
+locked-documents/e2e.spec.ts > Locked Documents > document locking - incoming user > should show Document Locked modal for incoming user when entering locked document
+locked-documents/e2e.spec.ts > Locked Documents > document locking - incoming user > should show fields in read-only if incoming user views locked doc in read-only mode
+locked-documents/e2e.spec.ts > Locked Documents > document locking - incoming user > should show server rendered fields in read-only if incoming user views locked doc in read-only mode
+locked-documents/e2e.spec.ts > Locked Documents > document locking - previous user > should show Document Take Over modal for previous user if taken over
+locked-documents/e2e.spec.ts > Locked Documents > document locking - previous user > should show fields in read-only if previous user views doc in read-only mode
+locked-documents/e2e.spec.ts > Locked Documents > document locking - previous user > should show server rendered fields in read-only mode if previous user views doc in read-only mode
+locked-documents/e2e.spec.ts > Locked Documents > document locking - previous user > should take previous user back to dashboard on dashboard button click
+locked-documents/e2e.spec.ts > Locked Documents > document locking / unlocking - one user > should delete all expired locked documents upon initial editing of unlocked document
+locked-documents/e2e.spec.ts > Locked Documents > document locking / unlocking - one user > should keep document locked when navigating to other tabs i.e. api
+locked-documents/e2e.spec.ts > Locked Documents > document locking / unlocking - one user > should lock document upon initial editing of unlocked document
+locked-documents/e2e.spec.ts > Locked Documents > document take over - doc - incoming user > should render server rendered fields as editable after incoming user takes over from within document
+locked-documents/e2e.spec.ts > Locked Documents > document take over - doc - incoming user > should update user data if incoming user takes over from within document
+locked-documents/e2e.spec.ts > Locked Documents > document take over - modal - incoming user > should render server rendered fields as editable on take over from document modal
+locked-documents/e2e.spec.ts > Locked Documents > document take over - modal - incoming user > should update user data if incoming user takes over from document modal
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should not show lock icon on document if expired
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should not show lock icon on document row if locked by current user
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should not show lock icon on document row if unlocked
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should only allow bulk delete on unlocked documents on all pages
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should only allow bulk delete on unlocked documents on current page
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should only allow bulk edit on unlocked documents on all pages
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should only allow bulk publish on unlocked documents on all pages
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should only allow bulk unpublish on unlocked documents on all pages
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should show lock icon on document row if locked
+locked-documents/e2e.spec.ts > Locked Documents > list view - collections > should show tooltip with editing user when hovering the lock icon on a document row
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > collections > should detect stale data across multiple save cycles for collection with versions
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > collections > should detect stale data across multiple save cycles for collection without versions
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > collections > should not show modal if user edits their own saved changes
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > collections > should not show stale data modal after autosave for same user with rapid edits
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > collections > should reload document and show latest data when clicking reload button
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > collections > should show stale data modal when user2 edits after user1 saves
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > globals > should detect stale data across multiple save cycles for global with drafts
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > globals > should detect stale data across multiple save cycles for globals
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > globals > should not show stale data modal for autosave-enabled global with rapid edits
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > globals > should reload global and show latest data when clicking reload button
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > globals > should show stale data modal for global with drafts when user2 edits after user1 saves draft
+locked-documents/e2e.spec.ts > Locked Documents > stale data detection > globals > should show stale data modal for globals when user2 edits after user1 saves
+tags/e2e.spec.ts > Tags > hierarchy relationship field > should allow selecting tags in the bulk upload drawer
+tags/e2e.spec.ts > Tags > hierarchy relationship field > should apply, cancel, reopen, and clear Tags field selections
+tags/e2e.spec.ts > Tags > hierarchy relationship field > should show ancestor paths when searching Tags field options
+tags/e2e.spec.ts > Tags > sidebar tree refresh > should show a deeply nested newly created tag in the sidebar without navigating away
+trash/e2e.spec.ts > Trash > Auth enabled collection > Should be able to access trashed doc edit view from the trash view
+trash/e2e.spec.ts > Trash > Auth enabled collection > Should properly disable auth fields in the trashed user edit view
+trash/e2e.spec.ts > Trash > Auth enabled collection > Should properly restore trashed user as draft
+trash/e2e.spec.ts > Trash > Auth enabled collection > Should show trash tab in the list view of a collection with auth enabled
+trash/e2e.spec.ts > Trash > Auth enabled collection > Should successfully trash a user from the list view and show it in the trash view
+trash/e2e.spec.ts > Trash > Collection view > Edit view > Doc view delete toast message should properly correspond to trash / perma delete
+trash/e2e.spec.ts > Trash > Collection view > Edit view > Should not show checkbox to delete permanently doc controls delete modal in trash disabled collection
+trash/e2e.spec.ts > Trash > Collection view > Edit view > Should show checkbox to delete permanently doc controls delete modal in trash enabled collection
+trash/e2e.spec.ts > Trash > Collection view > List view > Bulk delete toast message should properly correspond to trash / perma delete
+trash/e2e.spec.ts > Trash > Collection view > List view > Should not show checkbox to delete permanently bulk delete modal in trash disabled collection
+trash/e2e.spec.ts > Trash > Collection view > List view > Should show checkbox to delete permanently in bulk delete modal in trash enabled collection
+trash/e2e.spec.ts > Trash > Collection view > List view > should not show trash tab in the list view of a colleciton without trash enabled
+trash/e2e.spec.ts > Trash > Collection view > List view > should show all posts tab in list view of a collection with trash enabled
+trash/e2e.spec.ts > Trash > Collection view > List view > should show trash tab in the list view of a colleciton with trash enabled
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should allow viewing of a specific version from the versions tab in the trash document view
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should allow viewing of the API tab view from trash edit view
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should allow viewing of the Versions tab view from trash edit view
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should collapse breadcrumbs into a popup menu when they do not fit the available width
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should collapse breadcrumbs once web fonts finish loading, without a viewport resize
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should navigate back to the trash view using the `trash` breadcrumb
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should navigate back to the trashed doc view using the post name breadcrumb from the API tab view
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should navigate back to the trashed doc view using the post name breadcrumb from the Versions tab view
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should not render dot menu popup
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should render Permanently Delete and Restore buttons in doc controls
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should render fields as read-only
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should render rich text fields as read-only, including inside tabs
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should render status block with correct status
+trash/e2e.spec.ts > Trash > Trash view > Edit view > Should show `trash` and doc name in breadcrumbs
+trash/e2e.spec.ts > Trash > Trash view > Edit view > should show trash banner in the edit view
+trash/e2e.spec.ts > Trash > Trash view > Edit view > should successfully permanently delete a trashed doc with Permanently Delete button
+trash/e2e.spec.ts > Trash > Trash view > Edit view > should successfully restore a trashed doc with Restore button
+trash/e2e.spec.ts > Trash > Trash view > List view > Should disable Empty trash button when there are no trashed docs
+trash/e2e.spec.ts > Trash > Trash view > List view > Should properly filter trashed docs through where query builder
+trash/e2e.spec.ts > Trash > Trash view > List view > Should show `Empty trash` button
+trash/e2e.spec.ts > Trash > Trash view > List view > Should show `restore` and `delete` buttons
+trash/e2e.spec.ts > Trash > Trash view > List view > Should show `trash` breadcrumb
+trash/e2e.spec.ts > Trash > Trash view > List view > Should successfully delete permanently all selected trashed docs with delete button
+trash/e2e.spec.ts > Trash > Trash view > List view > Should successfully perma delete all trashed docs with empty trash button
+trash/e2e.spec.ts > Trash > Trash view > List view > Should successfully restore all trashed docs with restore button as draft by default
+trash/e2e.spec.ts > Trash > Trash view > List view > Should successfully restore all trashed docs with restore button as published
+trash/e2e.spec.ts > Trash > Trash view > List view > Should successfully trash a doc from the list view and show it in the trash view
+trash/e2e.spec.ts > Trash > should preserve localized field data for all locales when bulk trashing draft documents
+trash/e2e.spec.ts > Trash > should preserve localized field data for all locales when trashing a draft document from the edit view

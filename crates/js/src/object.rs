@@ -1,12 +1,24 @@
-use cargohold_contracts::{Result, Value, js_number, json};
+use cargohold_contracts::{Document, Result, Value, js_number, json};
 
 use crate::{Js, View};
 
-pub fn add(left: impl Js, right: impl Js) -> Value {
+fn joined(left: &impl Js, right: &impl Js) -> Option<String> {
     let is_text = |view: View| matches!(view, View::Text(_) | View::Array(_) | View::Object(_));
-    match is_text(left.view()) || is_text(right.view()) {
-        true => format!("{}{}", left.to_text(), right.to_text()).into(),
-        false => js_number(left.to_number() + right.to_number()),
+    (is_text(left.view()) || is_text(right.view()))
+        .then(|| format!("{}{}", left.to_text(), right.to_text()))
+}
+
+pub fn add(left: impl Js, right: impl Js) -> Value {
+    match joined(&left, &right) {
+        Some(text) => text.into(),
+        None => js_number(left.to_number() + right.to_number()),
+    }
+}
+
+pub fn sum_of(left: impl Js, right: impl Js) -> f64 {
+    match joined(&left, &right) {
+        Some(text) => text.to_number(),
+        None => left.to_number() + right.to_number(),
     }
 }
 
@@ -59,4 +71,15 @@ pub fn join_lists(lists: impl IntoIterator<Item = Option<Value>>) -> Value {
             _ => Vec::new(),
         })
         .collect()
+}
+
+pub fn without(object: impl Js, names: &[&str]) -> Document {
+    let mut object = object.to_object();
+    object.retain(|name, _| !names.contains(&name.as_str()));
+    object
+}
+
+pub fn objects_mut(list: &mut Option<Value>) -> impl Iterator<Item = &mut Document> {
+    let items = list.as_mut().and_then(Value::as_array_mut);
+    items.into_iter().flatten().filter_map(Value::as_object_mut)
 }
