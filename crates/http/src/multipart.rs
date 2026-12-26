@@ -332,7 +332,7 @@ async fn read_file(
         name,
         size,
         temp_file_path: path,
-        upload_reference: None,
+        ..File::default()
     }))
 }
 

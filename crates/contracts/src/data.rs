@@ -8,12 +8,11 @@ use serde::{
 };
 
 use crate::{
-    Component, ComponentConfig, Concurrency, Cors, Database, DatabaseAdapter, Db, Document, Editor,
-    EditorComponents, Email, EmailAdapter, EmailMessage, Error, Field, FieldBase, FieldKind,
-    Function, IntoFunction, Kv, KvAdapter, KvStore, Label, LocaleConfig, LogLevel, Origins,
-    ReadFile, Req, Result, Retries, RichTextEditor, SanitizedConfig, Storage, StorageAdapter,
-    StoredContent, StoredFile, SyncFunction, Toggle, ValidateArgs, Validity, Value, db::IdType,
-    json, services::ByteRange,
+    Component, ComponentConfig, Concurrency, Config, Cors, Database, DatabaseAdapter, Db, Document,
+    Editor, EditorComponents, Email, EmailAdapter, EmailMessage, Error, Field, FieldBase,
+    FieldKind, Function, IntoFunction, Kv, KvAdapter, KvStore, Label, LocaleConfig, LogLevel,
+    Origins, Result, Retries, RichTextEditor, SanitizedConfig, Storage, StorageAdapter,
+    SyncFunction, Toggle, ValidateArgs, Validity, Value, db::IdType, json,
 };
 
 fn read<'de, T: DeserializeOwned, D: Deserializer<'de>>(value: Value) -> Result<T, D::Error> {
@@ -354,33 +353,12 @@ impl KvAdapter for Unported {
     }
 }
 
-#[async_trait]
 impl StorageAdapter for Unported {
     fn name(&self) -> &str {
         &self.name
     }
 
-    fn collections(&self) -> &[String] {
-        &[]
-    }
-
-    fn storage_key(&self, file: &StoredFile) -> String {
-        file.filename.clone()
-    }
-
-    async fn write(&self, _: &Req, _: &str, _: StoredContent) -> Result<Document> {
-        Err(missing(&self.name))
-    }
-
-    async fn read(&self, _: &Req, _: &str, _: Option<ByteRange>) -> Result<ReadFile> {
-        Err(missing(&self.name))
-    }
-
-    async fn delete(&self, _: &Req, _: &str) -> Result<()> {
-        Err(missing(&self.name))
-    }
-
-    async fn copy(&self, _: &Req, _: &str, _: &str) -> Result<()> {
-        Err(missing(&self.name))
+    fn init(&self, config: Config) -> Result<Config> {
+        Ok(config)
     }
 }
