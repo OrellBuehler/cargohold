@@ -177,6 +177,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
         name: &str,
         value: &Value,
     ) -> Given {
+        if matches!(kind, Kind::Skip) {
+            return Given::Unused;
+        }
         let Some((file, _, expression)) = self.property(parent, name) else {
             return match self.is_leaked(value) {
                 true => Given::Unclear,
@@ -228,6 +231,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 (Kind::DefaultValue, Some(own)) => Given::Optional(own.into()),
                 _ => Given::Code(code),
             };
+        }
+        if matches!(kind, Kind::Text)
+            && let Some(code) = self.configured(own_file, own, Output::OptionalString)
+        {
+            return Given::Optional(code);
         }
         if let Some(site) = self.choice_at(file, expression) {
             return Given::Choice(site);
@@ -680,7 +688,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
     }
 
-    fn is_taken(&self, site: SiteId, item: &Value) -> bool {
+    pub(super) fn is_taken(&self, site: SiteId, item: &Value) -> bool {
         let taken = self.taken(site);
         let items = self.graph.array(taken);
         item == taken || items.is_some_and(|items| items.contains(item))

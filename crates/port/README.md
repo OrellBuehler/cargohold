@@ -202,6 +202,34 @@ A function that changes the plugin's own fields is run once by the tool with the
 
 Their options are methods, such as `.push(false)` or `.auto_pluralization(false)`, and the migrations come along. `connectOptions` of MongoDB become `client_options(|options| …)`. `cargohold port` puts the matching database into `docker-compose.yml` and an address for it into `.env`.
 
+## Files
+
+`s3Storage`, `gcsStorage`, `azureStorage`, `vercelBlobStorage` and `r2Storage` become the ones in `cargohold::storage`, with their collections, `generateFileURL`, `clientUploads` and `signedDownloads`:
+
+```ts
+storage: process.env.S3_BUCKET
+  ? [
+      s3Storage({
+        bucket: process.env.S3_BUCKET,
+        collections: { media: { prefix: 'media' } },
+        config: { region: process.env.S3_REGION || 'eu-central-1' },
+      }),
+    ]
+  : [],
+```
+
+```rust
+.when(env::var("S3_BUCKET").ok().is_truthy(), |config| {
+    config.storage([S3Storage::new(env::var("S3_BUCKET").unwrap_or_default())
+        .collection("media", CloudCollection::new().prefix("media"))
+        .config(s3::S3Config::new().region(
+            env::var("S3_REGION").ok().truthy_or("eu-central-1").to_text(),
+        ))])
+})
+```
+
+`r2Storage` gets its bucket from Cloudflare Workers, where Cargohold does not run. The port reaches it over the network with `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and the report says so. A storage that the app wrote itself is left to do.
+
 ## Rich text
 
 `lexicalEditor` with its features becomes `lexical()` from `cargohold::richtext`:

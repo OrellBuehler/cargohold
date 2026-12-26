@@ -1,13 +1,15 @@
 import { mongooseAdapter } from '@payloadcms/db-mongodb'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { azureStorage } from '@payloadcms/storage-azure'
+import { gcsStorage } from '@payloadcms/storage-gcs'
 import { buildConfig } from 'payload'
-import { Memberships, Orders, Products, Users, others } from './collections'
+import { Downloads, Images, Memberships, Orders, Products, Users, others } from './collections'
 import { contact } from './endpoints'
 import { remind } from './jobs'
 
 export default buildConfig({
   admin: { user: Users.slug },
-  collections: [Users, Products, Orders, Memberships, ...others],
+  collections: [Users, Products, Orders, Memberships, Images, Downloads, ...others],
   cors: [process.env.WEBSITE_URL || ''].filter(Boolean),
   db: mongooseAdapter({
     autoPluralization: false,
@@ -32,4 +34,37 @@ export default buildConfig({
     }
   },
   secret: process.env.PAYLOAD_SECRET || '',
+  storage: [
+    gcsStorage({
+      acl: 'Public',
+      bucket: process.env.GCS_BUCKET || '',
+      collections: {
+        images: {
+          disablePayloadAccessControl: true,
+          generateFileURL: ({ filename, prefix, size }) =>
+            [process.env.IMAGE_URL, size?.name, prefix, filename].filter(Boolean).join('/'),
+          prefix: 'images',
+        },
+      },
+      options: {
+        credentials: {
+          client_email: process.env.GCS_EMAIL,
+          private_key: process.env.GCS_KEY?.replace(/\\n/g, '\n'),
+        },
+        projectId: process.env.GCS_PROJECT,
+      },
+    }),
+    azureStorage({
+      allowContainerCreate: false,
+      baseURL: process.env.AZURE_URL || '',
+      clientUploads: {
+        access: ({ collectionSlug, req }) =>
+          collectionSlug === 'downloads' && req.user?.role === 'admin',
+      },
+      collections: { downloads: true },
+      connectionString: process.env.AZURE_CONNECTION || '',
+      containerAccess: 'private',
+      containerName: 'downloads',
+    }),
+  ],
 })

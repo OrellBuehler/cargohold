@@ -125,6 +125,26 @@ const ADAPTERS: &[(&str, &str)] = &[
         "@payloadcms/richtext-lexical",
         "done, the editors use `cargohold::richtext`",
     ),
+    (
+        "@payloadcms/storage-azure",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-gcs",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-r2",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-s3",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-vercel-blob",
+        "done, the config uses `cargohold::storage`",
+    ),
     ("nodemailer", "`cargohold::smtp_email` sends the emails"),
 ];
 

@@ -1,6 +1,11 @@
+use std::env;
+
 use cargohold::{
     AdminConfig, AdminTimezones, Collection, Config, I18nOptions, Jobs, LocaleConfig, Localization,
-    TimezoneOption, TypescriptConfig, languages,
+    TimezoneOption, TypescriptConfig,
+    js::{Js, When},
+    languages,
+    storage::{S3Storage, s3},
 };
 
 use crate::apps::plugin_import_export::collections::{
@@ -24,7 +29,6 @@ fn jobs_collection_overrides(args: Collection) -> Collection {
 }
 
 // Not ported yet: plugins (importExportPlugin), plugin-import-export/config.ts:145
-// Not ported yet: storage, plugin-import-export/config.ts:410
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().timezones(AdminTimezones {
@@ -256,5 +260,20 @@ pub fn config(config: Config) -> Config {
             )
             .fallback(true),
         )
+        .storage([S3Storage::new(env::var("S3_BUCKET").unwrap_or_default())
+            .collection("posts-with-s3-export", true)
+            .collection("posts-with-s3-import", true)
+            .config(
+                s3::S3Config::new()
+                    .credentials(s3::Credentials::new(
+                        env::var("S3_ACCESS_KEY_ID").unwrap_or_default(),
+                        env::var("S3_SECRET_ACCESS_KEY").unwrap_or_default(),
+                    ))
+                    .when_some(env::var("S3_ENDPOINT").ok(), |options, value| {
+                        options.endpoint(value)
+                    })
+                    .force_path_style(env::var("S3_FORCE_PATH_STYLE").ok().is("true"))
+                    .region("us-east-1"),
+            )])
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

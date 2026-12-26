@@ -536,6 +536,28 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("variantName", ".variant_name", Scalar),
             ]),
         )]),
+        "ClientUpload" => table(&[("", Fields(&[REQ, ("collectionSlug", ".collection", Text)]))]),
+        "CloudFile" => table(&[(
+            "",
+            Fields(&[
+                ("collection", "", Fields(&[("slug", ".collection", Text)])),
+                ("filename", ".filename", Text),
+                ("prefix", ".prefix", Text),
+                (
+                    "size",
+                    ".variant.as_ref()",
+                    Fields(&[("name", ".map(|size| size.name.as_str())", Scalar)]),
+                ),
+            ]),
+        )]),
+        "s3::Download" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collection", "", Fields(&[("slug", ".collection", Text)])),
+                ("filename", ".filename", Text),
+            ]),
+        )]),
         "DocUrlArgs" => table(&[(
             "",
             Fields(&[

@@ -1,4 +1,5 @@
 mod plugins;
+pub mod storage;
 
 pub use plugins::{OfficialPlugin, PLUGIN_NAMES, PLUGINS, PRIORITY};
 
@@ -62,6 +63,7 @@ pub enum Kind {
     Block,
     Bool,
     Changes(Change),
+    CloudCollections,
     Collation,
     Collection,
     Component,
@@ -116,6 +118,7 @@ pub enum Kind {
     SmtpService,
     SmtpTransport,
     Sort,
+    Storage,
     Struct(&'static Shape),
     Text,
     Texts,
@@ -1932,6 +1935,7 @@ pub static CONFIG: &[Prop] = &[
     prop("routes", "routes", Kind::Struct(&ROUTES)),
     prop("secret", "secret", Text),
     prop("serverURL", "server_url", Text),
+    prop("storage", "storage", Kind::Storage),
     prop("telemetry", "", Skip),
     prop("typescript", "typescript", Kind::Shape(&TYPESCRIPT_CONFIG)),
     prop("upload", "upload", Kind::Shape(&UPLOAD_CONFIG)),

@@ -52,6 +52,16 @@ const FUNCTIONS: &[&str] = &[
     "sqlite",
 ];
 
+const STORAGE: &[&str] = &[
+    "AzureStorage",
+    "ClientUpload",
+    "ClientUploads",
+    "GcsStorage",
+    "R2Storage",
+    "S3Storage",
+    "VercelBlobStorage",
+];
+
 pub const JS_FUNCTIONS: &[&str] = &[
     "add",
     "add_response_header",
@@ -471,6 +481,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut http = BTreeSet::new();
     let mut richtext = BTreeSet::new();
     let mut mongodb = BTreeSet::new();
+    let mut storage = BTreeSet::new();
     let mut plugins: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
     let mut uses_env = false;
     let mut uses_duration = false;
@@ -548,6 +559,12 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             {
                 traits.insert(name);
             }
+            Some(':') if matches!(name, "azure" | "gcs" | "s3") => {
+                storage.insert(name);
+            }
+            _ if STORAGE.contains(&name) => {
+                storage.insert(name);
+            }
             Some(':') if name.starts_with("Collation") => {
                 mongodb.insert(name);
             }
@@ -595,6 +612,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         ("cargohold::mongodb_options", mongodb),
         ("cargohold::richtext", richtext),
         ("cargohold::sql", unaccent.into_iter().collect()),
+        ("cargohold::storage", storage),
         ("http", http),
     ];
     let mut all = vec![("cargohold", library), ("cargohold::js", traits)];

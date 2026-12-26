@@ -1,13 +1,14 @@
 use std::{env, time::Duration};
 
 use cargohold::{
-    AdminConfig, AutoRun, AutoRunCron, Cms, Collection, Config, Cors, Count, Create, Jobs,
-    LocalApi, Origins, Result, Schedule, Task, document,
-    js::{Js, log},
-    mongodb,
+    AdminConfig, AutoRun, AutoRunCron, CloudCollection, CloudFile, Cms, Collection, Config, Cors,
+    Count, Create, Jobs, LocalApi, Origins, Result, Schedule, Storage, Task, Value, document,
+    js::{Js, Prop, log, pattern},
+    json, mongodb,
     mongodb_options::{Collation, CollationStrength},
     number,
     richtext::lexical,
+    storage::{AzureStorage, ClientUpload, ClientUploads, GcsStorage, azure, gcs},
     text,
 };
 
@@ -30,6 +31,28 @@ async fn on_init(cms: Cms) -> Result<()> {
     Ok(())
 }
 
+fn file_url(args: CloudFile) -> Option<String> {
+    json!([
+        env::var("IMAGE_URL").ok().to_json(),
+        args.variant
+            .as_ref()
+            .map(|size| size.name.as_str())
+            .to_json(),
+        args.prefix,
+        args.filename
+    ])
+    .list()
+    .map(|items| {
+        items
+            .iter()
+            .filter(|item| item.is_truthy())
+            .cloned()
+            .collect::<Value>()
+    })
+    .join("/")
+    .string()
+}
+
 fn organizations() -> Collection {
     Collection::new("organizations").field(text("name"))
 }
@@ -45,6 +68,8 @@ pub fn config(config: Config) -> Config {
         .collection(collections::products())
         .collection(collections::orders())
         .collection(collections::memberships())
+        .collection(collections::images())
+        .collection(collections::downloads())
         .collection(organizations())
         .collection(messages())
         .cors(Cors {
@@ -90,4 +115,40 @@ pub fn config(config: Config) -> Config {
         )
         .on_init(on_init)
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
+        .storage([
+            Storage::from(
+                GcsStorage::new(env::var("GCS_BUCKET").unwrap_or_default())
+                    .acl(gcs::Acl::Public)
+                    .collection(
+                        "images",
+                        CloudCollection::new()
+                            .disable_payload_access_control(true)
+                            .file_url(file_url)
+                            .prefix("images"),
+                    )
+                    .config(
+                        gcs::GcsConfig::new().credentials(gcs::ServiceAccount::new(
+                            env::var("GCS_EMAIL").unwrap_or_default(),
+                            env::var("GCS_KEY")
+                                .ok()
+                                .replaced(pattern!(r"\\n", "g"), "\n")
+                                .string()
+                                .unwrap_or_default(),
+                        )),
+                    ),
+            ),
+            Storage::from(
+                AzureStorage::new(
+                    "downloads",
+                    env::var("AZURE_URL").unwrap_or_default(),
+                    env::var("AZURE_CONNECTION").unwrap_or_default(),
+                )
+                .allow_container_create(false)
+                .client_uploads(ClientUploads::new().access(|args: ClientUpload| {
+                    args.collection == "downloads" && args.req.user.prop("role").is("admin")
+                }))
+                .collection("downloads", true)
+                .container_access(azure::ContainerAccess::Private),
+            ),
+        ])
 }

@@ -2478,10 +2478,10 @@
     "versioned_s3_media": "fc970acf"
   },
   "plugin_cloud_storage/config.rs": {
-    "config": "737a70c2"
+    "config": "e41bae7b"
   },
   "plugin_cloud_storage/config_composite_prefixes.rs": {
-    "config": "737a70c2"
+    "config": "5f6e7f9a"
   },
   "plugin_cloud_storage/mod.rs": {},
   "plugin_cloud_storage/r2.rs": {
@@ -2571,7 +2571,7 @@
     "users": "8609c322"
   },
   "plugin_import_export/config.rs": {
-    "config": "67ffaaa7",
+    "config": "1efa3e67",
     "jobs_collection_overrides": "96468f56"
   },
   "plugin_import_export/mod.rs": {},
@@ -3098,7 +3098,7 @@
   },
   "storage_azure/client_uploads/collections/mod.rs": {},
   "storage_azure/client_uploads/config.rs": {
-    "config": "c962eb29",
+    "config": "306c6177",
     "media": "b8041ef5",
     "media_header_only": "3adca51e",
     "media_header_only_video": "b9ac9700",
@@ -3130,16 +3130,16 @@
     "users": "e1b6970c"
   },
   "storage_azure/config.rs": {
-    "config": "32b78395"
+    "config": "98490904"
   },
   "storage_azure/mod.rs": {},
   "storage_azure/public_access_config.rs": {
-    "config": "417bfae8",
+    "config": "ca081a64",
     "private_media": "4d7d5db3",
     "public_media": "14ed0124"
   },
   "storage_azure/streaming_uploads_config.rs": {
-    "config": "c4a252b2"
+    "config": "ada9d674"
   },
   "storage_azure/upload_sessions/collections/mod.rs": {},
   "storage_azure/upload_sessions/collections/videos.rs": {
@@ -3149,7 +3149,7 @@
     "videos_missing_container": "1c2cd356"
   },
   "storage_azure/upload_sessions/config.rs": {
-    "config": "180412d9"
+    "config": "bd6ad163"
   },
   "storage_azure/upload_sessions/mod.rs": {},
   "storage_gcs/collections/media.rs": {
@@ -3167,7 +3167,7 @@
     "users": "e1b6970c"
   },
   "storage_gcs/config.rs": {
-    "config": "fe8c1052"
+    "config": "28ce80b7"
   },
   "storage_gcs/mod.rs": {},
   "storage_gcs/upload_sessions/collections/mod.rs": {},
@@ -3181,7 +3181,7 @@
     "videos_small_segments": "8dfee49d"
   },
   "storage_gcs/upload_sessions/config.rs": {
-    "config": "9ae9349a"
+    "config": "a47451de"
   },
   "storage_gcs/upload_sessions/mod.rs": {},
   "storage_r2/collections/media.rs": {
@@ -3202,7 +3202,7 @@
     "users": "e1b6970c"
   },
   "storage_r2/config.rs": {
-    "config": "f281ecf0"
+    "config": "5f295018"
   },
   "storage_r2/mod.rs": {},
   "storage_r2/upload_sessions/collections/mod.rs": {},
@@ -3210,7 +3210,7 @@
     "videos": "6e8ab709"
   },
   "storage_r2/upload_sessions/config.rs": {
-    "config": "1419b6d4"
+    "config": "b56d82c0"
   },
   "storage_r2/upload_sessions/mod.rs": {},
   "storage_s3/client_uploads/collections/media_container.rs": {
@@ -3224,7 +3224,7 @@
   },
   "storage_s3/client_uploads/collections/mod.rs": {},
   "storage_s3/client_uploads/config.rs": {
-    "config": "929b9e28"
+    "config": "04fa04bd"
   },
   "storage_s3/client_uploads/mod.rs": {},
   "storage_s3/collections/media.rs": {
@@ -3252,11 +3252,11 @@
     "users": "e1b6970c"
   },
   "storage_s3/config.rs": {
-    "config": "6f3b1a01"
+    "config": "0aea9dc6"
   },
   "storage_s3/mod.rs": {},
   "storage_s3/search_before_s3_config.rs": {
-    "config": "65a70dc5"
+    "config": "2bb9466b"
   },
   "storage_s3/upload_sessions/collections/images_transformed.rs": {
     "images_transformed": "b5348ebf",
@@ -3275,7 +3275,7 @@
     "videos_with_drafts": "0a3e7f52"
   },
   "storage_s3/upload_sessions/config.rs": {
-    "config": "1fa04b08"
+    "config": "ed870271"
   },
   "storage_s3/upload_sessions/mod.rs": {},
   "storage_vercel_blob/client_uploads/collections/media_container.rs": {
@@ -3283,10 +3283,10 @@
   },
   "storage_vercel_blob/client_uploads/collections/mod.rs": {},
   "storage_vercel_blob/client_uploads/config.rs": {
-    "config": "a3b96b06"
+    "config": "7ef8281b"
   },
   "storage_vercel_blob/client_uploads/config_composite_prefixes.rs": {
-    "config": "6aed6085"
+    "config": "5b23f33b"
   },
   "storage_vercel_blob/client_uploads/mod.rs": {},
   "storage_vercel_blob/collections/media.rs": {
@@ -3314,7 +3314,7 @@
     "users": "e1b6970c"
   },
   "storage_vercel_blob/config.rs": {
-    "config": "23af05cb"
+    "config": "e122359c"
   },
   "storage_vercel_blob/mod.rs": {},
   "storage_vercel_blob/upload_sessions/collections/mod.rs": {},
@@ -3322,7 +3322,7 @@
     "videos": "6e8ab709"
   },
   "storage_vercel_blob/upload_sessions/config.rs": {
-    "config": "6c4288ce"
+    "config": "2a9b559d"
   },
   "storage_vercel_blob/upload_sessions/mod.rs": {},
   "tags/config.rs": {

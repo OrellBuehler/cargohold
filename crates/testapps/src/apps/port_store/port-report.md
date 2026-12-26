@@ -5,14 +5,14 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 1 |
-| Collections | 6 |
+| Collections | 8 |
 | Globals | 0 |
 | Blocks | 0 |
-| Fields | 32 |
+| Fields | 33 |
 | Endpoints | 3 |
-| Functions | 23 of 23 |
+| Functions | 26 of 26 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 14 of 14 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 17 of 17 |
 
 ## Left to do
 
@@ -24,6 +24,8 @@ Nothing.
 | --- | --- | --- |
 | `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/payload.config.ts` |
+| `@payloadcms/storage-azure` | use Cargohold's own adapter | `src/payload.config.ts` |
+| `@payloadcms/storage-gcs` | use Cargohold's own adapter | `src/payload.config.ts` |
 
 ## Types for the website
 
@@ -33,7 +35,17 @@ Nothing.
 
 The Rust code reads the same variables as the app:
 
+- `AZURE_CONNECTION`
+- `AZURE_URL`
 - `DATABASE_URL`
 - `EMAIL_FROM`
+- `GCS_BUCKET`
+- `GCS_EMAIL`
+- `GCS_KEY`
+- `IMAGE_URL`
 - `PAYLOAD_SECRET`
 - `WEBSITE_URL`
+
+The app reads these variables too, but the Rust code does not:
+
+- `GCS_PROJECT`, `src/payload.config.ts:54`

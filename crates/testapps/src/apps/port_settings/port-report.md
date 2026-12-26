@@ -5,7 +5,7 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 1 |
-| Collections | 4 |
+| Collections | 5 |
 | Globals | 1 |
 | Blocks | 0 |
 | Fields | 9 |
@@ -27,6 +27,7 @@ Nothing.
 | `@payloadcms/email-nodemailer` | done, the config uses `cargohold::smtp_email` | `src/payload.config.ts` |
 | `@payloadcms/email-resend` | done, the config uses `cargohold::resend_email` | `src/payload.config.ts` |
 | `@payloadcms/kv-redis` | done, the config uses `cargohold::redis_kv` | `src/payload.config.ts` |
+| `@payloadcms/storage-s3` | use Cargohold's own adapter | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 
@@ -56,6 +57,13 @@ The Rust code reads the same variables as the app:
 - `PREVIEW_SECRET`
 - `REDIS_URL`
 - `RESEND_API_KEY`
+- `S3_ACCESS_KEY_ID`
+- `S3_BUCKET`
+- `S3_ENDPOINT`
+- `S3_FORCE_PATH_STYLE`
+- `S3_PREFIX`
+- `S3_REGION`
+- `S3_SECRET_ACCESS_KEY`
 - `SERVER_URL`
 - `SESSION`
 - `SHOP_URL`

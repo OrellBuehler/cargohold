@@ -10,18 +10,19 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 402 |
 | Fields | 5627 |
 | Endpoints | 35 |
-| Functions | 1230 of 1481 |
+| Functions | 1241 of 1492 |
 | Others that are written by hand | 230 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1162 of 1316 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1173 of 1327 |
 
 ## Left to do
 
 - 2 times: changes a field that Payload adds
 - 1 times: depends on environment variables and has the value from the port
 - 2 times: has an unknown form
-- 39 times: has no counterpart yet
+- 20 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
 - 46 times: is not ported
+- 3 times: is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
 - 26 times: needs to be written by hand
@@ -180,14 +181,12 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:190`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
-- `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
 
 ### plugin_cloud_storage/config_composite_prefixes
 
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:190`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
-- `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
 
 ### plugin_cloud_storage/r2
 
@@ -233,7 +232,6 @@ Written by `cargohold-port`, do not edit.
 
 - `jobs_collection_overrides` needs to be written by hand because it takes `Collection`, `plugin-import-export/config.ts:125`
 - `plugins (importExportPlugin)` is not ported, `plugin-import-export/config.ts:145`
-- `storage` has no counterpart yet, `plugin-import-export/config.ts:410`
 
 ### plugin_mcp/collections/media
 
@@ -290,74 +288,19 @@ Written by `cargohold-port`, do not edit.
 
 - `db` is `LOG_LEVEL=trace` now, `select/config.postgreslogs.ts:14`
 
-### storage_azure/client_uploads/config
-
-- `storage` has no counterpart yet, `storage-azure/client-uploads/config.ts:64`
-
-### storage_azure/config
-
-- `storage` has no counterpart yet, `storage-azure/config.ts:49`
-
-### storage_azure/public_access_config
-
-- `storage` has no counterpart yet, `storage-azure/publicAccess.config.ts:47`
-
-### storage_azure/streaming_uploads_config
-
-- `storage` has no counterpart yet, `storage-azure/streamingUploads.config.ts:31`
-
-### storage_azure/upload_sessions/config
-
-- `storage` has no counterpart yet, `storage-azure/upload-sessions/config.ts:30`
-
-### storage_gcs/config
-
-- `storage` has no counterpart yet, `storage-gcs/config.ts:49`
-
-### storage_gcs/upload_sessions/config
-
-- `storage` has no counterpart yet, `storage-gcs/upload-sessions/config.ts:45`
-
 ### storage_r2/config
 
 - `getPlatformProxy({ configPath: path.resolve(dirname, 'wrangl…` depends on environment variables and has the value from the port, `storage-r2/config.ts:107`
-- `storage` has no counterpart yet, `storage-r2/config.ts:48`
+- `storage` is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, `storage-r2/config.ts:49`
+- `storage` is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, `storage-r2/config.ts:58`
 
 ### storage_r2/upload_sessions/config
 
-- `storage` has no counterpart yet, `storage-r2/upload-sessions/config.ts:34`
-
-### storage_s3/client_uploads/config
-
-- `storage` has no counterpart yet, `storage-s3/client-uploads/config.ts:45`
-
-### storage_s3/config
-
-- `storage` has no counterpart yet, `storage-s3/config.ts:52`
-
-### storage_s3/search_before_s3_config
-
-- `storage` has no counterpart yet, `storage-s3/searchBeforeS3.config.ts:40`
+- `storage` is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, `storage-r2/upload-sessions/config.ts:35`
 
 ### storage_s3/upload_sessions/config
 
-- `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:80`
-
-### storage_vercel_blob/client_uploads/config
-
-- `storage` has no counterpart yet, `storage-vercel-blob/client-uploads/config.ts:30`
-
-### storage_vercel_blob/client_uploads/config_composite_prefixes
-
-- `storage` has no counterpart yet, `storage-vercel-blob/client-uploads/config.compositePrefixes.ts:30`
-
-### storage_vercel_blob/config
-
-- `storage` has no counterpart yet, `storage-vercel-blob/config.ts:54`
-
-### storage_vercel_blob/upload_sessions/config
-
-- `storage` has no counterpart yet, `storage-vercel-blob/upload-sessions/config.ts:27`
+- `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:39`
 
 ### types/config
 

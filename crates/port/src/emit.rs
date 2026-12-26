@@ -163,6 +163,7 @@ mod adapters;
 mod editor;
 mod environment;
 mod plugins;
+mod storage;
 
 use environment::{Given, Step};
 
@@ -543,7 +544,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Kind::Database => self.database(scope, item, parent, path, out),
             Kind::Email => self.email(scope, item, parent, path, out),
+            Kind::CloudCollections => self.cloud_collections(scope, item, path, out),
             Kind::KeyValue => self.key_value(scope, item, parent, path, out),
+            Kind::Storage => self.storage(scope, item, parent, path, out),
             Kind::SmtpLogin => self.smtp_login(scope, item, path, out),
             Kind::SmtpOptions => self.smtp(scope, item, path, out),
             Kind::SmtpService => self.smtp_service(scope, item, parent, path, out),
@@ -1043,7 +1046,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 })
                 .collect();
             let arguments = arguments.join(", ");
-            out.push_str(&match shape.name.starts_with(char::is_lowercase) {
+            let own_name = shape.name.rsplit("::").next().unwrap_or_default();
+            out.push_str(&match own_name.starts_with(char::is_lowercase) {
                 true => format!("({arguments})"),
                 false => format!("::new({arguments})"),
             });
@@ -1468,6 +1472,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             | Kind::DefaultValue
             | Kind::Block
             | Kind::Changes(_)
+            | Kind::CloudCollections
             | Kind::Collection
             | Kind::Each(_)
             | Kind::Editor
@@ -1479,6 +1484,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             | Kind::Plugin
             | Kind::SaveToJwt
             | Kind::Skip
+            | Kind::Storage
             | Kind::Virtual => true,
         }
     }

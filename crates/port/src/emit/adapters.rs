@@ -37,7 +37,7 @@ const MAIL_SERVICES: &[(&str, &str, u16)] = &[
 ];
 
 impl<'e, 'a> Emitter<'e, 'a> {
-    fn adapter(&self, item: &'e Value) -> (String, &'e Value) {
+    pub(super) fn adapter(&self, item: &'e Value) -> (String, &'e Value) {
         let call = match self.graph.item(item) {
             Item::Node(_, node) => node.call.as_ref(),
             _ => None,

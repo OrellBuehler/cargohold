@@ -2,8 +2,8 @@ use std::sync::LazyLock;
 
 use cargohold::{
     Access, Auth, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, FieldAdmin,
-    FieldHookArgs, FieldOperation, FilterOptions, FilterOptionsArgs, ValidateArgs, Validity, Value,
-    array, checkbox, date, email, field,
+    FieldHookArgs, FieldOperation, FilterOptions, FilterOptionsArgs, Upload, ValidateArgs,
+    Validity, Value, array, checkbox, date, email, field,
     js::{Js, Prop},
     json, now_iso, number, relationship, select, text,
 };
@@ -188,4 +188,15 @@ pub fn memberships() -> Collection {
         .field(relationship("user", "users"))
         .field(relationship("organization", "organizations"))
         .field(select("status", ["active", "invited"]))
+}
+
+pub fn images() -> Collection {
+    Collection::new("images")
+        .read_access(|_| true)
+        .field(text("alt"))
+        .upload(true)
+}
+
+pub fn downloads() -> Collection {
+    Collection::new("downloads").upload(Upload::new().mime_types(["application/pdf"]))
 }

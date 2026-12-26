@@ -152,3 +152,16 @@ export const Memberships: CollectionConfig = {
     { name: 'status', type: 'select', options: ['active', 'invited'] },
   ],
 }
+
+export const Images: CollectionConfig = {
+  slug: 'images',
+  access: { read: () => true },
+  fields: [{ name: 'alt', type: 'text' }],
+  upload: true,
+}
+
+export const Downloads: CollectionConfig = {
+  slug: 'downloads',
+  fields: [],
+  upload: { mimeTypes: ['application/pdf'] },
+}

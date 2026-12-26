@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,627 fields and 1,230 of 1,481 functions. Of the 1,316 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,162 convert. Of all that the tool leaves, 230 were written by hand. Their settings match the originals, except for storage adapters, six official plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,627 fields and 1,241 of 1,492 functions. Of the 1,327 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,173 convert. Of all that the tool leaves, 230 were written by hand. Their settings match the originals, except for storages that an app wrote itself, six official plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
@@ -72,6 +72,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - `cargohold port` creates a new app for the port. It does not copy the values of `.env`, because `cargohold dev` changes the tables of the database it finds there. The original's folder `src` is left out, so the code is in `src/app/collections` and not in `src/app/src/collections`.
 - The tool reads the app's `.env` files, because a config often needs its variables to load. No value in them that is longer than five characters gets into the code, also when a computed text contains it.
 - `nodemailerAdapter()` without a mail server becomes `console_email()`. In Payload it opens a test account at `ethereal.email` when the server starts.
+- `r2Storage` reads its bucket from Cloudflare Workers. The port reads four variables instead and reaches the bucket over its S3 API.
+- The test apps keep their hand-written storages in `helpers/shared/storage_emulators.rs`, because the originals load the addresses of the emulators from a file of the test suite.
 - `sqliteAdapter` becomes `sqlite(…)` and `mongooseAdapter` becomes `mongodb(…)`. Hooks that get the connection of Mongoose and settings of its schemas are left to do by hand.
 - Dates are read and changed in the time zone of the server, like in Node.
 - `toLocaleString`, `Intl.NumberFormat` and `Intl.DateTimeFormat` are written again in `cargohold::js`, with a list of 460 KB that a script collects from Node. ICU4X, the library behind `icu_collator`, writes currencies only in an experimental crate and has no options for dates like those of JavaScript. A test compares with Node's answers.

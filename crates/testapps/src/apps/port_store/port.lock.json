@@ -8,7 +8,9 @@
     "published_only": "5916fe6b"
   },
   "collections.rs": {
+    "downloads": "06738cf9",
     "full_name_after_read": "8fffe6da",
+    "images": "ab9260d6",
     "memberships": "74e23e42",
     "orders": "05be2a0d",
     "products": "2a38b5a6",
@@ -35,7 +37,8 @@
     "remind_handler": "ff9bb70a"
   },
   "payload_config.rs": {
-    "config": "7eb26da6",
+    "config": "faa6c4b0",
+    "file_url": "976ed236",
     "messages": "a87d7767",
     "on_init": "c5192ce5",
     "organizations": "444ded54"
