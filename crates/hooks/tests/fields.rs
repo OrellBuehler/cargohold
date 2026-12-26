@@ -5,8 +5,8 @@ use cargohold::{
     BeforeValidateFields, Block, Cms, Collection, Config, Create, DefaultValue, Document,
     EntityConfig, Error, FallbackLocale, FieldAccessArgs, FieldAdmin, FieldHookArgs,
     FieldHookOutput, FieldOperation, LocalApi, Locale, Localization, Memory, Req, RequestOptions,
-    Select, Value, array, blocks, checkbox, collapsible, document, group, json, number, point,
-    relationship, row, start, tab, tabs, text,
+    Select, ValidateArgs, Validity, Value, array, blocks, checkbox, collapsible, document, group,
+    json, number, point, relationship, row, start, tab, tabs, text,
 };
 
 fn run(test: impl Future<Output = ()>) {
@@ -191,7 +191,7 @@ fn incoming_data_is_cleaned_and_filled() {
 
         let doc = document! { "meta": { "note": "old", "shown": true } };
         let data = setup.validated(document! { "meta": [1] }, Some(doc)).await;
-        assert_eq!(data["meta"], json!({}));
+        assert_eq!(data["meta"], json!([1]));
 
         for (kind, name) in [
             (json!("none"), "none"),
@@ -649,5 +649,25 @@ fn an_error_in_a_hook_stops_the_step() {
             .await
             .unwrap_err();
         assert_eq!(error.message, "No.");
+    });
+}
+
+#[test]
+fn a_list_in_place_of_a_group_hides_its_stored_fields() {
+    run(async {
+        let kind =
+            text("kind").validate(|args: ValidateArgs| match args.sibling_data.get("name") {
+                Some(_) => Validity::Invalid("A name needs a kind".into()),
+                None => Validity::Valid,
+            });
+        let group = group("file").field(text("name")).field(kind);
+        let setup = Setup::new(config(), Collection::new("posts").field(group)).await;
+        let stored = document! { "file": { "name": "a.png" } };
+        for (file, is_valid) in [(json!({}), false), (json!([]), true)] {
+            let args = setup.change(document! { "file": file }, stored.clone());
+            let fields = &setup.cms.operations.fields;
+            let result = fields.before_change(setup.req("en"), args).await;
+            assert_eq!(result.is_ok(), is_valid);
+        }
     });
 }
