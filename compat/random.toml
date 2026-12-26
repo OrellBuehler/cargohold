@@ -25,6 +25,10 @@ reason = "Sends every document to Stripe"
 apps = ["plugin-stripe"]
 
 [[excluded]]
+reason = "Sends every email to Resend"
+apps = ["email-resend"]
+
+[[excluded]]
 reason = "A template of Payload and not a test app, so `loopback.sh` cannot start it"
 apps = ["templates/blank", "templates/ecommerce", "templates/website", "templates/with-postgres"]
 
@@ -195,7 +199,12 @@ difference = '^([\w ]+: )?body\.stack: Payload .*, Cargohold nothing$'
 area = "test-harness"
 reason = "The hooks of this collection answer with the whole config as text, which `config` compares"
 request = '^(/|[\w ]+ )data-hooks\b'
-difference = 'ollection'
+difference = 'ollection|field_globalAndField'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "Payload shows the SQL that failed for a document of a bulk update, Cargohold the message of the database"
+difference = '^update many: body\.errors\.\d+\.message: Payload "Failed query: '
 
 [[on_purpose]]
 area = "test-harness"

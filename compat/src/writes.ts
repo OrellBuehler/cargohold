@@ -377,6 +377,7 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
     .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
     .replace(/(?<=-)([\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{32})(?=(-\d+)?\.\w+)/, 'random')
     .replace(/(?<=boundary=)[-\w]+/, 'random')
+    .replace(/(?<=-no-ending)-\d+/, '-version')
     .replace(/(?<=\w)-\d{2,}(?=(-random(-\d+)?)?\.\w+(\?|$))/g, '-version')
 }
 
@@ -633,6 +634,7 @@ export const compareRandomWrites = ({
     let accepted = 0
     let requests = 0
     const onPurpose = new Map<Purpose, number>()
+    const lastOn = new Map<Collection, string>()
 
     const check = async (tried: Case) => {
       const text = show(tried)
@@ -643,9 +645,13 @@ export const compareRandomWrites = ({
         return Boolean(purpose)
       })
       requests += asked.length
+      const unexplained = asked.at(-1)!.differences.find((difference) => !purposeOf(purposes, text, difference))
+      const isLeftover = unexplained?.startsWith('read before')
+      isLeftover || lastOn.set(tried.collection, text)
       return {
         isAccepted: asked.some(({ answers, step }) => /^(create|update global)$/.test(step) && answers[0].status < 300),
-        unexplained: asked.at(-1)!.differences.find((difference) => !purposeOf(purposes, text, difference)),
+        leftBy: isLeftover ? lastOn.get(tried.collection) : undefined,
+        unexplained,
         used,
       }
     }
@@ -655,7 +661,7 @@ export const compareRandomWrites = ({
     let cases = 0
     while (Date.now() < end && !collections.every(({ slug }) => stuck.has(slug))) {
       let tried = next(generator(seed + ++cases))
-      const { isAccepted, unexplained, used } = await check(tried)
+      const { isAccepted, leftBy, unexplained, used } = await check(tried)
       accepted += Number(isAccepted)
       for (const purpose of unexplained ? [] : used) {
         onPurpose.set(purpose, (onPurpose.get(purpose) ?? 0) + 1)
@@ -664,7 +670,7 @@ export const compareRandomWrites = ({
       if (!text || stuck.has(tried.collection.slug)) {
         continue
       }
-      for (let isSmaller = true, left = 200; isSmaller; ) {
+      for (let isSmaller = !leftBy, left = 200; isSmaller; ) {
         isSmaller = false
         for (const candidate of smaller(tried)) {
           if (left-- <= 0 || Date.now() > end + 30_000) {
@@ -684,7 +690,7 @@ export const compareRandomWrites = ({
         text.replace(/\d+/g, 'N').replace(/: Payload .*/, ''),
       ].join(' ')
       const known = found.get(shape)
-      known ? known.count++ : found.set(shape, { asked: show(tried), count: 1, difference: text })
+      known ? known.count++ : found.set(shape, { asked: leftBy ?? show(tried), count: 1, difference: text })
     }
     return {
       accepted,
