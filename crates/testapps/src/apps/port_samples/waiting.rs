@@ -79,7 +79,7 @@ async fn run_2(names: Option<&Value>) -> Result<Option<Value>> {
     *is_running = Some(Value::from(true));
     drop(is_running);
     let result = run_async(async {
-        for name in names.list().into_iter().flatten() {
+        for name in names.each().iter() {
             sleep(1).await;
             if name.is("z") {
                 return Err(Error::internal("Not z").with_name("Error"));
@@ -98,7 +98,7 @@ async fn run_2(names: Option<&Value>) -> Result<Option<Value>> {
 
 pub async fn waiting_before_change(args: BeforeChangeArgs) -> Result<Option<Document>> {
     let mut names: Option<Value> = Some(json!([]));
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         names.append(load(item.prop("name")).await?);
     }
     let loaded = lock_loaded();
@@ -183,13 +183,13 @@ pub async fn waiting_before_change_4(args: BeforeChangeArgs) -> Result<Option<Do
 
 pub async fn waiting_before_change_5(args: BeforeChangeArgs) -> Result<Option<Document>> {
     let mut pending = lock_pending();
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         pending.add(item.prop("name"));
     }
     let mut all: Option<Value> = Some(json!([]));
     let pending_now = pending.values();
     drop(pending);
-    for name in pending_now.list().into_iter().flatten() {
+    for name in pending_now.each().iter() {
         sleep(1).await;
         all.append(name_of(Some(name)).await?);
         let mut pending = lock_pending();
@@ -358,7 +358,7 @@ pub fn waiting_before_change_10(mut args: BeforeChangeArgs) -> Option<Document> 
 pub async fn waiting_before_change_11(args: BeforeChangeArgs) -> Result<Option<Document>> {
     let mut names: Option<Value> = Some(json!([]));
     let result = run_async(async {
-        for item in args.data.prop("items").list().into_iter().flatten() {
+        for item in args.data.prop("items").each().iter() {
             if item.prop("name").is("a") {
                 return Ok(Some(Some(
                     Document::new().with("names", &names).with("isEarly", true),

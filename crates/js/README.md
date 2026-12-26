@@ -116,7 +116,8 @@ They do not write names of time zones, shortened numbers such as `1.2M`, units, 
 - A date in a time zone that is not known is written in the one of the server, and a date that is not valid gives `Invalid Date`. `Intl.DateTimeFormat` throws an error.
 - `is_same_secret` gives `false` for texts of different length. `timingSafeEqual` throws an error.
 - `sin`, `cos`, `exp`, `log` and their relatives can differ from Node in the last of 16 digits.
-- `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
+- `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error, and so does `valid_iso_date`, which the port tool writes in functions that can fail.
 - `date_fns::parse_iso` of a value that is not a text gives `NaN`. In JavaScript it throws an error.
+- `create_auth_token` stores the new session of the user it gets. Payload writes all fields of that user back, also those that were changed in the meantime.
 - A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
 - `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` tell the website with a request to `REVALIDATE_URL`, [as the port tool's README describes](../port/README.md#a-website-with-nextjs).

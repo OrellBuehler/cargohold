@@ -11,7 +11,7 @@
   "endpoints/mod.rs": {},
   "endpoints/rooms.rs": {
     "export_bookings": "6bae93c1",
-    "free": "9af61d9a"
+    "free": "0f569191"
   },
   "fields/link.rs": {
     "url_validate": "380a8b89"
@@ -27,7 +27,7 @@
     "add_duration": "1e333ded",
     "clean_up": "f658f71e",
     "durations": "eaced83e",
-    "plan_booking": "8291b19e",
+    "plan_booking": "713178c6",
     "protect_past": "76763474",
     "tell_booking": "af7030fe"
   },

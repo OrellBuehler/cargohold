@@ -1,6 +1,9 @@
 use cargohold::{
     BeforeChangeArgs, Document, Result, Value,
-    js::{Assign, Js, Prop, date_fns, escaped_html, iso_date, lodash, time_of, without},
+    js::{
+        Assign, Js, Prop, date_fns, escaped_html, iso_date, lodash, time_of, valid_iso_date,
+        without,
+    },
     json,
 };
 
@@ -24,7 +27,7 @@ pub fn packages_before_change(mut args: BeforeChangeArgs) -> Result<Option<Docum
             date_fns::format(end, "PPP")?
         ),
     );
-    args.data.assign("end", iso_date(end));
+    args.data.assign("end", valid_iso_date(end)?);
     Ok(Some(args.data))
 }
 

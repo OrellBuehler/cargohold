@@ -18,6 +18,7 @@ export const remindMembers: TaskConfig<'remindMembers'> = {
           memberUntil: { less_than_equal: until.toISOString() },
           reminded: { not_equals: true },
         },
+        overrideAccess: true,
       })
       for (const group of chunk(result.docs, 10)) {
         await Promise.all(
@@ -50,6 +51,7 @@ export const cleanUp: TaskConfig<'cleanUp'> = {
     const { docs, errors } = await req.payload.delete({
       collection: 'audit-log',
       where: { createdAt: { less_than: old } },
+      overrideAccess: true,
     })
     if (errors.length) {
       throw new Error(errors.map((error) => error.message).join('; '))
@@ -63,7 +65,7 @@ export const cleanUp: TaskConfig<'cleanUp'> = {
 export const report: WorkflowConfig<'report'> = {
   handler: async ({ job, req, tasks }) => {
     const { deleted } = await tasks.cleanUp('clean', { input: {} })
-    const { docs } = await req.payload.find({ collection: 'users', pagination: false })
+    const { docs } = await req.payload.find({ collection: 'users', pagination: false, overrideAccess: true })
     const byRank = groupBy(docs, (user) => user.rank ?? 'guest')
     const lines = Object.entries(byRank).map(([rank, users]) => `${rank}: ${users.length}`)
     await req.payload.sendEmail({

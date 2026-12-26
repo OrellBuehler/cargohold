@@ -219,6 +219,8 @@ fn given() -> Collection {
         .before_change(given::given_before_change_7)
         .before_change(given::given_before_change_8)
         .before_change(given::given_before_change_9)
+        .before_change(given::given_before_change_10)
+        .before_change(given::given_before_change_11)
 }
 
 fn kept() -> Collection {

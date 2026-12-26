@@ -1,10 +1,10 @@
 use cargohold::{
     Collection, CollectionAdmin, CollectionVersions, Drafts, Error, FieldHookArgs, Result,
     SchedulePublish, Value,
+    http::StatusCode,
     js::{Js, Prop},
     text, textarea,
 };
-use http::StatusCode;
 
 pub fn draft_with_change_hook_posts() -> Collection {
     Collection::new("draft-posts-with-change-hook")

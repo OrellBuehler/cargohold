@@ -190,6 +190,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "to_fixed",
     "to_int32",
     "utc_text",
+    "valid_iso_date",
     "utc_time",
     "values",
     "without",
@@ -242,6 +243,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "code_point_at",
             "concat",
             "defined_or",
+            "each",
             "ends_with",
             "filled",
             "flat",
@@ -653,7 +655,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         ("cargohold::richtext", richtext),
         ("cargohold::sql", unaccent.into_iter().collect()),
         ("cargohold::storage", storage),
-        ("http", http),
+        ("cargohold::http", http),
     ];
     let mut all = vec![("cargohold", library), ("cargohold::js", traits)];
     all.extend(

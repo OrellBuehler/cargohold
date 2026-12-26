@@ -1,9 +1,9 @@
 use cargohold::{
     Document, Error, Find, FindById, LocalApi, Req, Response, Result, Value, field,
-    js::{Assign, Js, Prop, Query, Set, field_error, iso_date, pattern, run_async, time_of},
+    http::StatusCode,
+    js::{Assign, Js, Prop, Query, Set, field_error, pattern, run_async, time_of, valid_iso_date},
     json_response,
 };
-use http::StatusCode;
 
 use crate::apps::port_booking::lib::time;
 
@@ -40,11 +40,8 @@ pub async fn free(req: Req) -> Result<Response> {
                 .filter(
                     field("room")
                         .equals(room.prop("id").cloned())
-                        .and(field("start").greater_than_equal(iso_date(date).to_json()))
-                        .and(
-                            field("start")
-                                .less_than(iso_date(time_of(date + 86400000.0)).to_json()),
-                        ),
+                        .and(field("start").greater_than_equal(valid_iso_date(date)?))
+                        .and(field("start").less_than(valid_iso_date(time_of(date + 86400000.0))?)),
                 )
                 .pagination(false)
                 .sort("start"),

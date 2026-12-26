@@ -3,7 +3,7 @@ use cargohold::{
     WorkflowArgs, field,
     js::{
         Assign, DateFormat, Js, Listed, Prop, add, addresses, entries, get_date, iso_date,
-        join_lists, now_ms, set_date, sleep, sum_of, time_of,
+        join_lists, now_ms, set_date, sleep, sum_of, time_of, valid_iso_date,
     },
     json,
 };
@@ -27,18 +27,18 @@ pub async fn remind_members_handler(args: TaskArgs) -> Result<TaskOutput> {
                     .page(page.to_number() as i64)
                     .filter(
                         field("memberUntil")
-                            .less_than_equal(iso_date(until).to_json())
+                            .less_than_equal(valid_iso_date(until)?)
                             .and(field("reminded").not_equals(true)),
-                    ),
+                    )
+                    .override_access(true),
             )
             .await?;
         for group in list::chunk(
             Some(&result.docs.iter().cloned().collect::<Value>()),
             Some(&json!(10)),
         )
-        .list()
-        .into_iter()
-        .flatten()
+        .each()
+        .iter()
         {
             for user in group.list().into_iter().flatten() {
                 args.req
@@ -71,7 +71,11 @@ pub async fn clean_up_handler(args: TaskArgs) -> Result<TaskOutput> {
     let source = args
         .req
         .cms
-        .delete(Delete::new("audit-log").filter(field("createdAt").less_than(old.to_json())))
+        .delete(
+            Delete::new("audit-log")
+                .filter(field("createdAt").less_than(old.to_json()))
+                .override_access(true),
+        )
         .await?;
     if source.errors.listed().length().is_truthy() {
         return Err(Error::internal(
@@ -98,7 +102,7 @@ pub async fn report_handler(args: WorkflowArgs) -> Result<()> {
     let source_2 = args
         .req
         .cms
-        .find(Find::new("users").pagination(false))
+        .find(Find::new("users").pagination(false).override_access(true))
         .await?;
     let by_rank = list::group_by(
         Some(&source_2.docs.iter().cloned().collect::<Value>()),

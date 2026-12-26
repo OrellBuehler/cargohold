@@ -25,7 +25,7 @@
     "contact": "e0ac2ae5",
     "contact_handler": "9ca4c815",
     "stats": "3ddc9531",
-    "stats_handler": "e0498127"
+    "stats_handler": "23325939"
   },
   "endpoints/rates.rs": {
     "get_rate": "12ca9135",
@@ -38,9 +38,9 @@
     "lock_views": "e22bc5c1",
     "rate": "d2ca6f08",
     "rate_handler": "9428bd96",
-    "save_views": "de3c0801",
+    "save_views": "abf46b0e",
     "sync": "88d3d6b0",
-    "sync_handler": "5d38696d",
+    "sync_handler": "1921d8da",
     "view": "77e3eba5",
     "view_handler": "11c765fb"
   },
@@ -49,10 +49,10 @@
     "assign_number": "302ff311",
     "check_dates": "72f38aa0",
     "price_order": "55fde284",
-    "reduce_stock": "f10bdb84"
+    "reduce_stock": "7e40c7bf"
   },
   "jobs.rs": {
-    "remind_handler": "ff9bb70a"
+    "remind_handler": "43416caf"
   },
   "payload_config.rs": {
     "config": "69c10219",
@@ -63,8 +63,8 @@
   },
   "utilities/limit.rs": {
     "lock_store": "eb04c6f8",
-    "rate_limit": "0ddef235",
-    "timer": "ea9bd9fd"
+    "rate_limit": "68b30eb0",
+    "timer": "2e8b03ed"
   },
   "utilities/mod.rs": {},
   "utilities/price.rs": {

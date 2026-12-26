@@ -1,8 +1,7 @@
 use cargohold::{
     AfterErrorArgs, AfterErrorResult, Cms, Config, Endpoint, Error, Req, Response, Result,
-    TypescriptConfig,
+    TypescriptConfig, http::StatusCode,
 };
-use http::StatusCode;
 
 use crate::apps::hooks::{
     collections::{

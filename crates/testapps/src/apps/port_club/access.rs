@@ -35,7 +35,8 @@ pub async fn own_teams(args: AccessArgs) -> Result<Access> {
                 .filter(Where::any_of([
                     field("coaches").contains(args.req.user.prop("id").cloned()),
                     field("members").contains(args.req.user.prop("id").cloned()),
-                ])),
+                ]))
+                .override_access(true),
         )
         .await?;
     let ids = source

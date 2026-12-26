@@ -3,13 +3,13 @@ use std::env;
 use cargohold::{
     AfterChangeArgs, BeforeChangeArgs, BeforeValidateArgs, Document, EmailMessage, Entity, Error,
     Find, FindById, I18n, LocalApi, Operation, Result, UpdateById, Value, document, field,
+    http::StatusCode,
     js::{
         Append, Assign, Js, Prop, addresses, field_errors, get_full_year, largest, log, now_ms,
         run_async, time_of,
     },
     json,
 };
-use http::StatusCode;
 
 use crate::apps::port_store::utilities::price;
 
@@ -111,7 +111,7 @@ pub async fn reduce_stock(args: AfterChangeArgs) -> Result<Option<Document>> {
     let is_paid =
         args.doc.prop("status").is("paid") && !args.previous_doc.prop("status").is("paid");
     if args.operation == Operation::Update && is_paid {
-        for item in args.doc.prop("lines").list().into_iter().flatten() {
+        for item in args.doc.prop("lines").each().iter() {
             let id = if item.prop("product").type_of() == "string" {
                 item.prop("product").cloned()
             } else {

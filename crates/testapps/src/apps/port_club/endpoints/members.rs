@@ -1,6 +1,7 @@
 use cargohold::{
     Create, Document, Endpoint, Error, Find, FindById, LocalApi, Req, Response, Result, UpdateById,
     Value, Where, document, field,
+    http::StatusCode,
     js::{
         Append, Assign, Js, Map, Prop, add, commit_transaction, from_entries, init_transaction,
         join_lists, kill_transaction, largest, log, pattern, random_uuid, run_async, smallest,
@@ -8,7 +9,6 @@ use cargohold::{
     },
     json, json_response, read_data,
 };
-use http::StatusCode;
 
 use crate::apps::port_club::lib::list;
 
@@ -16,7 +16,7 @@ fn parse_line(line: Option<&Value>) -> Option<Value> {
     let mut cells: Option<Value> = Some(json!([]));
     let mut cell: Option<Value> = Some(Value::from(""));
     let mut quoted: Option<Value> = Some(Value::from(false));
-    for letter in line.list().into_iter().flatten() {
+    for letter in line.each().iter() {
         if letter.is("\"") {
             quoted = Some(Value::from(!quoted.is_truthy()));
         } else if letter.is(";") && !quoted.is_truthy() {
@@ -118,7 +118,8 @@ async fn import_members_handler(mut req: Req) -> Result<Response> {
                                 .iter()
                                 .map(|row| row.prop("email").cloned())
                                 .collect::<Value>()
-                        }))),
+                        })))
+                        .override_access(true),
                 )
                 .await?;
             let ids = Map::new(
@@ -148,7 +149,9 @@ async fn import_members_handler(mut req: Req) -> Result<Response> {
                 if id.is_truthy() {
                     req.cms
                         .update_by_id(
-                            UpdateById::new("users", id.to_id(), row.to_object()).req(&req),
+                            UpdateById::new("users", id.to_id(), row.to_object())
+                                .req(&req)
+                                .override_access(true),
                         )
                         .await?;
                     let value = add(result.prop("updated"), 1);
@@ -164,7 +167,8 @@ async fn import_members_handler(mut req: Req) -> Result<Response> {
                                     .with("rank", "member"),
                             )
                             .disable_verification_email(true)
-                            .req(&req),
+                            .req(&req)
+                            .override_access(true),
                         )
                         .await?;
                     let value = add(result.prop("created"), 1);
@@ -314,7 +318,8 @@ async fn sign_up_handler(req: Req) -> Result<Response> {
             FindById::new("events", req.route_params.prop("id").to_id())
                 .depth(0)
                 .disable_errors(true)
-                .req(&req),
+                .req(&req)
+                .override_access(true),
         )
         .await?;
     if event.is_none() {
@@ -352,7 +357,8 @@ async fn sign_up_handler(req: Req) -> Result<Response> {
                     ]),
                 ),
             )
-            .req(&req),
+            .req(&req)
+            .override_access(true),
         )
         .await?;
     json_response(

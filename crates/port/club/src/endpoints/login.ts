@@ -84,9 +84,11 @@ export const finishOAuth: Endpoint = {
 
     const { docs } = await req.payload.find({
       collection: 'users',
+      depth: 0,
       limit: 1,
       req,
       where: { email: { equals: profile.email.toLowerCase() } },
+      overrideAccess: true,
     })
     const user =
       docs[0] ??
@@ -100,6 +102,7 @@ export const finishOAuth: Endpoint = {
           rank: 'guest',
         },
         req,
+        overrideAccess: true,
       }))
     return signIn(req, user as TypedUser)
   },
@@ -117,6 +120,7 @@ export const requestLink: Endpoint = {
       collection: 'users',
       limit: 1,
       where: { email: { equals: email.toLowerCase() } },
+      overrideAccess: true,
     })
     if (user) {
       const token = newToken()
@@ -127,6 +131,7 @@ export const requestLink: Endpoint = {
           linkExpires: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
           linkHash: hashToken(token),
         },
+        overrideAccess: true,
       })
       await req.payload.sendEmail({
         subject: 'Your login link',
@@ -145,6 +150,7 @@ export const useLink: Endpoint = {
     const token = req.routeParams?.token as string
     const { docs } = await req.payload.find({
       collection: 'users',
+      depth: 0,
       limit: 1,
       showHiddenFields: true,
       where: {
@@ -153,6 +159,7 @@ export const useLink: Endpoint = {
           { linkExpires: { greater_than: new Date().toISOString() } },
         ],
       },
+      overrideAccess: true,
     })
     const user = docs[0]
     if (!user) return Response.redirect(`${process.env.SERVER_URL}/login?error=expired`)
@@ -160,8 +167,9 @@ export const useLink: Endpoint = {
       id: user.id,
       collection: 'users',
       data: { linkExpires: null, linkHash: null },
+      overrideAccess: true,
     })
-    return signIn(req, user as TypedUser, '/')
+    return signIn(req, { ...user, linkExpires: null, linkHash: null } as TypedUser, '/')
   },
   method: 'get',
   path: '/link/:token',

@@ -459,7 +459,7 @@ fn variables_loops_and_lists_are_ported() {
             }"
         ),
         "let mut total: Option<Value> = Some(json!(0));\n\
-         for item in args.data.prop(\"items\").list().into_iter().flatten() {\n\
+         for item in args.data.prop(\"items\").each().iter() {\n\
          if item.prop(\"isFree\").is_truthy() {\ncontinue;\n}\n\
          total = Some(add(&total, item.prop(\"price\")));\n}\n\
          for i in 0..2 {\ntotal = Some(add(&total, i));\n}\n\
@@ -994,7 +994,7 @@ fn functions_take_other_functions() {
         "fn group_by(items: Option<&Value>, key: impl Fn(Option<&Value>) -> Option<Value>) \
          -> Option<Value> {\n\
          let mut groups = Document::new();\n\
-         for item in items.list().into_iter().flatten() {\n\
+         for item in items.each().iter() {\n\
          let value = groups.prop(&key(Some(item)).to_text()).defined_or(json!([]));\n\
          groups.assign(&key(Some(item)).to_text(), value);\n\
          groups.append_at(&[&key(Some(item)).to_text()], item);\n}\n\
@@ -1231,7 +1231,7 @@ fn sets_maps_and_other_properties_are_ported() {
             }"
         ),
         "let mut totals = Map::default();\n\
-         for item in req.data.prop(\"items\").list().into_iter().flatten() {\n\
+         for item in req.data.prop(\"items\").each().iter() {\n\
          let value = add(totals.get(item.prop(\"sku\")).truthy_or(0), item.prop(\"count\"));\n\
          totals.set(item.prop(\"sku\"), value);\n}\n\
          let rest = without(&req.data, &[\"secret\"]);\n\
@@ -1311,7 +1311,7 @@ fn a_function_that_calls_itself_stays_one() {
             }"#
         ),
         r#"fn walk(types: &mut Option<Value>, nodes: Option<&Value>) {
-for node in nodes.defined_or(json!([])).list().into_iter().flatten() {
+for node in nodes.defined_or(json!([])).each().iter() {
 types.append(node.prop("type"));
 if node.prop("children").is_truthy() {
 walk(types, node.prop("children"));
@@ -1380,7 +1380,7 @@ fn loops_leave_and_go_on_like_in_javascript() {
 let mut found: Option<Value> = Some(json!(0));
 'rows: while queue.length().is_truthy() {
 let node = queue.take_first();
-for tag in node.prop("tags").list().into_iter().flatten() {
+for tag in node.prop("tags").each().iter() {
 if tag.is("skip") {
 continue 'rows;
 }
@@ -1454,7 +1454,7 @@ fn the_last_steps_run_after_an_error_too() {
         ),
         r#"let lock = args.req.cms.create(Create::new("locks", Document::new().with("doc", args.doc.prop("id"))).req(&args.req)).await?;
 let result = run_async(async {
-for id in args.doc.prop("orders").list().into_iter().flatten() {
+for id in args.doc.prop("orders").each().iter() {
 if !id.is_truthy() {
 continue;
 }
@@ -2345,7 +2345,7 @@ fn a_copied_document_can_be_used_again() {
         ),
         "let copy = args.data.clone().with(\"name\", \"other\");\n\
          let mut parts: Option<Value> = Some(json!([]));\n\
-         for tag in args.data.prop(\"tags\").list().into_iter().flatten() {\n\
+         for tag in args.data.prop(\"tags\").each().iter() {\n\
          let part = copy.clone().with(\"tag\", tag);\n\
          parts.append(part.prop(\"name\"));\n}\n\
          if args.data.prop(\"vat\").is_truthy() {\n\

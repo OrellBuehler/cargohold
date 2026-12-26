@@ -496,7 +496,7 @@ pub fn values_before_change_24(mut args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn values_before_change_25(mut args: BeforeChangeArgs) -> Option<Document> {
     let keys = keys(&args.data);
-    for key in keys.list().into_iter().flatten() {
+    for key in keys.each().iter() {
         if args.data.prop(&key.to_text()).type_of() == "string" {
             let value = args.data.prop(&key.to_text()).trimmed();
             args.data.assign(&key.to_text(), value);
@@ -506,7 +506,7 @@ pub fn values_before_change_25(mut args: BeforeChangeArgs) -> Option<Document> {
 }
 
 pub fn values_before_change_26(mut args: BeforeChangeArgs) -> Option<Document> {
-    for item in entries(&args.data).list().into_iter().flatten() {
+    for item in entries(&args.data).each().iter() {
         if item.prop(1).is("") || item.prop(1).is_null() {
             args.data.shift_remove(&item.prop(0).to_text());
         }
@@ -829,14 +829,8 @@ pub fn values_before_change_48(mut args: BeforeChangeArgs) -> Option<Document> {
 }
 
 pub fn values_before_change_49(mut args: BeforeChangeArgs) -> Option<Document> {
-    'outer: for item in args.data.prop("items").list().cloned().unwrap_or_default() {
-        for name in item
-            .prop("names")
-            .truthy_or(json!([]))
-            .list()
-            .into_iter()
-            .flatten()
-        {
+    'outer: for item in args.data.prop("items").each().into_owned() {
+        for name in item.prop("names").truthy_or(json!([])).each().iter() {
             if name.is("zz") {
                 continue 'outer;
             }

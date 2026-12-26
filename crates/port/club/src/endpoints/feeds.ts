@@ -43,6 +43,7 @@ export const calendar: Endpoint = {
       collection: 'users',
       limit: 1,
       where: { calendarToken: { equals: token } },
+      overrideAccess: true,
     })
     if (!token || !owners[0]) return new Response('Not found', { status: 404 })
     const teams = (owners[0].teams ?? []).map((team) => (typeof team === 'object' ? team.id : team))
@@ -57,6 +58,7 @@ export const calendar: Endpoint = {
           { or: [{ team: { exists: false } }, { team: { in: teams } }] },
         ],
       },
+      overrideAccess: true,
     })
     const lines = events.flatMap((event) => [
       'BEGIN:VEVENT',

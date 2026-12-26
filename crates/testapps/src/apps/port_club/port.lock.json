@@ -1,7 +1,7 @@
 {
   "access.rs": {
     "active_members": "b02be686",
-    "own_teams": "2ab7baa3",
+    "own_teams": "be46eef3",
     "rank_update_access": "71a2e5ac"
   },
   "collections.rs": {
@@ -14,39 +14,39 @@
   },
   "endpoints/feeds.rs": {
     "calendar": "fed22893",
-    "calendar_handler": "44fd670a",
+    "calendar_handler": "a4af00a3",
     "feed": "e303cc28",
     "program": "450c1a50",
-    "program_handler": "dc35e205"
+    "program_handler": "12f8a531"
   },
   "endpoints/login.rs": {
     "finish_o_auth": "77f831e4",
-    "finish_o_auth_handler": "3a0f2872",
+    "finish_o_auth_handler": "961ee1d0",
     "leave": "a54c3b57",
     "leave_handler": "bc8aea89",
     "request_link": "b3ac0588",
-    "request_link_handler": "9451110a",
+    "request_link_handler": "f9c94c6c",
     "start_o_auth": "2cac18c6",
     "start_o_auth_handler": "60229721",
     "use_link": "a936f7e1",
-    "use_link_handler": "9831a6ee"
+    "use_link_handler": "1377ae48"
   },
   "endpoints/members.rs": {
     "import_members": "5d403a45",
-    "import_members_handler": "3c4f795b",
-    "parse_line": "8b2bc979",
+    "import_members_handler": "eece17f0",
+    "parse_line": "6333f61e",
     "search": "b310d54b",
     "search_handler": "0f0328fd",
     "sign_up": "9138c126",
-    "sign_up_handler": "ee0fa519"
+    "sign_up_handler": "e95d146e"
   },
   "endpoints/mod.rs": {},
   "hooks/audit.rs": {
-    "audit": "88359b93",
-    "audit_delete": "e58e8cd8",
+    "audit": "47aebf69",
+    "audit_delete": "d0a1c53e",
     "changed_fields": "4fd7f0a8",
     "ignored": "d7c6a35a",
-    "keep_used_teams": "a57b8c63"
+    "keep_used_teams": "3733a8fd"
   },
   "hooks/members.rs": {
     "age": "6cd419ab",
@@ -54,16 +54,16 @@
     "full_name": "73e32046",
     "hide_for_others": "f3027e25",
     "locate": "3db60672",
-    "member_number": "4ed79dde",
-    "one_email": "3e6246af",
-    "remember_login": "fa584d71",
+    "member_number": "75d59b84",
+    "one_email": "33596d6f",
+    "remember_login": "fea1011a",
     "welcome": "c724a121"
   },
   "hooks/mod.rs": {},
   "jobs.rs": {
-    "clean_up_handler": "6f46866a",
-    "remind_members_handler": "7a192413",
-    "report_handler": "d13a4cfe"
+    "clean_up_handler": "cd867437",
+    "remind_members_handler": "af56afec",
+    "report_handler": "44e83549"
   },
   "lib/list.rs": {
     "chunk": "bfdc51b9",

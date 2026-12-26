@@ -171,7 +171,7 @@ fn before(args: ExportBatchArgs) -> Vec<Document> {
         let mut items = Vec::new();
         for row in &args.data {
             let mut renamed = Document::new();
-            for item in entries(row).list().into_iter().flatten() {
+            for item in entries(row).each().iter() {
                 renamed.assign(
                     &posts_with_column_map::export_rename_map()
                         .prop(&item.prop(0).to_text())
@@ -199,7 +199,7 @@ fn before_2(args: ImportBatchArgs) -> Vec<Document> {
         let mut items = Vec::new();
         for doc in &args.data {
             let mut renamed = Document::new();
-            for item in entries(doc).list().into_iter().flatten() {
+            for item in entries(doc).each().iter() {
                 let payload_key = posts_with_column_map::import_rename_map()
                     .prop(&item.prop(0).to_text())
                     .cloned();

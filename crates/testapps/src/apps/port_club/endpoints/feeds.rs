@@ -2,14 +2,14 @@ use std::env;
 
 use cargohold::{
     Document, Endpoint, Find, LocalApi, Req, Response, Result, Value, Where, field,
+    http::StatusCode,
     js::{
         Assign, Js, Prop, Query, Set, WithHeader, entries, get_utc_month, iso_date, join_lists,
-        now_ms, pattern, set_utc_month, text_response, time_of, utc_text,
+        now_ms, pattern, set_utc_month, text_response, time_of, utc_text, valid_iso_date,
     },
     json, json_response, now_iso,
     richtext::{PlaintextConverters, to_plaintext},
 };
-use http::StatusCode;
 
 use crate::apps::port_club::lib::{list, xml};
 
@@ -100,7 +100,8 @@ async fn calendar_handler(req: Req) -> Result<Response> {
         .find(
             Find::new("users")
                 .limit(1)
-                .filter(field("calendarToken").equals(token.to_json())),
+                .filter(field("calendarToken").equals(token.to_json()))
+                .override_access(true),
         )
         .await?;
     if !token.is_truthy() || source.docs.is_empty() {
@@ -138,32 +139,32 @@ async fn calendar_handler(req: Req) -> Result<Response> {
                         field("team").exists(false),
                         field("team").is_in(teams.clone()),
                     ]),
-                ])),
+                ]))
+                .override_access(true),
         )
         .await?;
-    let lines = source_2
-        .docs
-        .iter()
-        .map(|event| {
-            Some(join_lists([
+    let lines = {
+        let mut items = Vec::new();
+        for event in &source_2.docs {
+            items.push(join_lists([
                 Some(json!([
                     "BEGIN:VEVENT",
                     format!("UID:{}@club", event.prop("id").to_text()),
                     format!(
                         "DTSTAMP:{}",
-                        iso_date(time_of(event.prop("updatedAt")))
+                        valid_iso_date(time_of(event.prop("updatedAt")))?
                             .replaced(pattern!(r"[-:]|\.\d{3}", "g"), "")
                             .to_text()
                     ),
                     format!(
                         "DTSTART:{}",
-                        iso_date(time_of(event.prop("start")))
+                        valid_iso_date(time_of(event.prop("start")))?
                             .replaced(pattern!(r"[-:]|\.\d{3}", "g"), "")
                             .to_text()
                     ),
                     format!(
                         "DTEND:{}",
-                        iso_date(time_of(event.prop("end").defined_or(event.prop("start"))))
+                        valid_iso_date(time_of(event.prop("end").defined_or(event.prop("start"))))?
                             .replaced(pattern!(r"[-:]|\.\d{3}", "g"), "")
                             .to_text()
                     ),
@@ -184,10 +185,11 @@ async fn calendar_handler(req: Req) -> Result<Response> {
                     Some(json!([]))
                 }),
                 Some(json!(["END:VEVENT"])),
-            ]))
-        })
-        .collect::<Value>()
-        .flat();
+            ]));
+        }
+        Value::Array(items)
+    }
+    .flat();
     let text = join_lists([
         Some(json!([
             "BEGIN:VCALENDAR",
@@ -227,8 +229,8 @@ async fn program_handler(req: Req) -> Result<Response> {
                 .sort("start")
                 .filter(
                     field("start")
-                        .greater_than_equal(iso_date(start).to_json())
-                        .and(field("start").less_than(iso_date(end).to_json())),
+                        .greater_than_equal(valid_iso_date(start)?)
+                        .and(field("start").less_than(valid_iso_date(end)?)),
                 ),
         )
         .await?;

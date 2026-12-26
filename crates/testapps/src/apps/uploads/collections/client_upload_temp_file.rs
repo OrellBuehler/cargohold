@@ -3,10 +3,11 @@ use std::fs;
 use cargohold::{
     BeforeChangeArgs, Collection, CollectionAdmin, Document, Error, Function, Response, Result,
     Upload, UploadHandlerArgs, checkbox,
+    http::StatusCode,
     js::{Js, Prop},
     text,
 };
-use http::{HeaderValue, StatusCode, header::CONTENT_TYPE};
+use http::{HeaderValue, header::CONTENT_TYPE};
 
 pub fn client_upload_temp_file_collection() -> Collection {
     Collection::new("client-upload-temp-file")

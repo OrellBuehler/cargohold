@@ -2,13 +2,13 @@ use std::env;
 
 use cargohold::{
     Endpoint, LocalApi, Req, Response, Result, Update, document, field,
+    http::StatusCode,
     js::{
         Header, Js, Prop, empty_response, hmac_sha256_hex, log, parse_json, read_text,
         text_response,
     },
     json, json_response,
 };
-use http::StatusCode;
 
 pub fn paid() -> Endpoint {
     Endpoint::post("/paid", paid_handler)

@@ -1,9 +1,9 @@
 use cargohold::{
     AccessArgs, Collection, Upload,
+    http::{HeaderMap, HeaderValue},
     js::{Header, Js},
     text,
 };
-use http::{HeaderMap, HeaderValue};
 
 pub fn media() -> Collection {
     Collection::new("media")

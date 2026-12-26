@@ -2,13 +2,13 @@ use std::env;
 
 use cargohold::{
     EmailMessage, Endpoint, Find, LocalApi, Req, Response, Result, Value, field,
+    http::StatusCode,
     js::{
         Js, Prop, WithHeader, addresses, empty_response, read_json, read_text, set_response_header,
         text_response,
     },
     json, json_response,
 };
-use http::StatusCode;
 
 pub fn contact() -> Endpoint {
     Endpoint::post("/contact", contact_handler)

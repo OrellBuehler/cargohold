@@ -1,12 +1,12 @@
 use cargohold::{
     Create, Document, Endpoint, LocalApi, Req, Response, Result, Value, document,
+    http::StatusCode,
     js::{
         Append, Assign, Js, Prop, commit_transaction, init_transaction, kill_transaction,
         read_json, run_async,
     },
     json, json_response,
 };
-use http::StatusCode;
 
 pub fn import_orders() -> Endpoint {
     Endpoint::post("/import", import_orders_handler)
@@ -23,7 +23,7 @@ async fn import_orders_handler(mut req: Req) -> Result<Response> {
     let owns_transaction = init_transaction(&mut req).await?;
     match run_async(async {
         let mut ids: Option<Value> = Some(json!([]));
-        for order in source.prop("orders").list().into_iter().flatten() {
+        for order in source.prop("orders").each().iter() {
             let source_2 = req
                 .cms
                 .create(

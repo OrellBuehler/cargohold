@@ -3,10 +3,10 @@ use std::sync::LazyLock;
 use cargohold::{
     AfterChangeArgs, AfterDeleteArgs, BeforeDeleteArgs, Count, Create, Document, Error, LocalApi,
     Operation, Result, Value, document, field,
+    http::StatusCode,
     js::{Assign, Header, Js, Prop, Set, keys, stringify},
     json,
 };
-use http::StatusCode;
 
 fn ignored() -> &'static Set {
     static IGNORED: LazyLock<Set> =
@@ -83,7 +83,8 @@ pub async fn audit(args: AfterChangeArgs) -> Result<Option<Document>> {
                     .with("user", args.req.user.prop("id")),
             )
             .context(document! { "skipAudit": true })
-            .req(&args.req),
+            .req(&args.req)
+            .override_access(true),
         )
         .await?;
     Ok(Some(args.doc))
@@ -116,7 +117,8 @@ pub async fn audit_delete(args: AfterDeleteArgs) -> Result<Option<Document>> {
                     .with("slug", &args.collection.slug)
                     .with("user", args.req.user.prop("id")),
             )
-            .req(&args.req),
+            .req(&args.req)
+            .override_access(true),
         )
         .await?;
     Ok(None)
@@ -129,7 +131,8 @@ pub async fn keep_used_teams(args: BeforeDeleteArgs) -> Result<()> {
         .count(
             Count::new("events")
                 .req(&args.req)
-                .filter(field("team").equals(args.id.to_json())),
+                .filter(field("team").equals(args.id.to_json()))
+                .override_access(true),
         )
         .await?;
     let members = args
@@ -138,7 +141,8 @@ pub async fn keep_used_teams(args: BeforeDeleteArgs) -> Result<()> {
         .count(
             Count::new("users")
                 .req(&args.req)
-                .filter(field("teams").contains(args.id.to_json())),
+                .filter(field("teams").contains(args.id.to_json()))
+                .override_access(true),
         )
         .await?;
     let total = (events.total_docs as f64) + (members.total_docs as f64);

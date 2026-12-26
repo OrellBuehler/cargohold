@@ -30,6 +30,7 @@ export const ownTeams: Access = async ({ req }) => {
     where: {
       or: [{ coaches: { contains: req.user.id } }, { members: { contains: req.user.id } }],
     },
+    overrideAccess: true,
   })
   const ids = docs.map((team) => team.id)
   const conditions: Where[] = [{ visibility: { equals: 'everyone' } }]

@@ -1,12 +1,12 @@
 use cargohold::{
     Document, Endpoint, Find, LocalApi, Req, Response, Result, Value,
+    http::StatusCode,
     js::{
-        Append, Assign, Js, Map, Prop, Take, add, from_entries, iso_date, log, run, set_utc_hours,
-        time_of,
+        Append, Assign, Js, Map, Prop, Take, add, from_entries, log, run, set_utc_hours, time_of,
+        valid_iso_date,
     },
     json, json_response,
 };
-use http::StatusCode;
 
 pub fn revenue() -> Endpoint {
     Endpoint::get("/revenue", revenue_handler)
@@ -19,7 +19,7 @@ async fn revenue_handler(req: Req) -> Result<Response> {
     for order in &source.docs {
         let mut day = time_of(order.prop("createdAt"));
         day = set_utc_hours(day, [0.0, 0.0, 0.0, 0.0]);
-        let key = iso_date(day);
+        let key = valid_iso_date(day)?;
         if !by_day.contains(&key) {
             by_day.set(&key, json!([]));
         }

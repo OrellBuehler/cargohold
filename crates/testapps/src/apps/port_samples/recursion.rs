@@ -60,7 +60,7 @@ fn factorial(n: Option<&Value>) -> Option<Value> {
 }
 
 fn find_block(nodes: Option<&Value>, type_: Option<&Value>) -> Option<Value> {
-    for node in nodes.list().into_iter().flatten() {
+    for node in nodes.each().iter() {
         if node.prop("type").is(type_) {
             return node.to_json();
         }
@@ -104,7 +104,7 @@ pub fn recursion_before_change_2(mut args: BeforeChangeArgs) -> Option<Document>
 
 pub fn recursion_before_change_3(mut args: BeforeChangeArgs) -> Option<Document> {
     fn walk(ids: &mut Option<Value>, nodes: Option<&Value>) {
-        for node in nodes.truthy_or(json!([])).list().into_iter().flatten() {
+        for node in nodes.truthy_or(json!([])).each().iter() {
             ids.append(node.prop("type"));
             if node.prop("children").is_truthy() {
                 walk(ids, node.prop("children"));
@@ -154,7 +154,7 @@ pub fn recursion_before_change_6(mut args: BeforeChangeArgs) -> Option<Document>
         }
         if value.is_truthy() && value.type_of() == "object" {
             let mut result = Document::new();
-            for item in entries(value).list().into_iter().flatten() {
+            for item in entries(value).each().iter() {
                 if item.prop(0).is("price") {
                     continue;
                 }

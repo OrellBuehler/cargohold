@@ -24,7 +24,7 @@ fn text_of_2(node: Option<&Value>) -> Option<Value> {
 pub fn outline(mut args: BeforeChangeArgs) -> Option<Document> {
     fn visit(headings: &mut Option<Value>, nodes: Option<&Value>, level: Option<&Value>) {
         let level = level.defined_or(0);
-        for node in nodes.defined_or(json!([])).list().into_iter().flatten() {
+        for node in nodes.defined_or(json!([])).each().iter() {
             if node.prop("type").is("heading") {
                 headings.append(
                     Document::new()

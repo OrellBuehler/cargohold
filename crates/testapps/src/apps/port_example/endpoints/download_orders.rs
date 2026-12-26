@@ -1,9 +1,9 @@
 use cargohold::{
     Endpoint, Error, Find, LocalApi, Req, Response, Result, Value,
+    http::StatusCode,
     js::{Js, Prop, WithHeader, join_lists, text_response},
     json,
 };
-use http::StatusCode;
 
 pub fn download_orders() -> Endpoint {
     Endpoint::get("/orders.csv", download_orders_handler)

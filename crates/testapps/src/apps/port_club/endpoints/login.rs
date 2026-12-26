@@ -3,6 +3,7 @@ use std::env;
 use cargohold::{
     Create, Document, EmailMessage, Endpoint, Error, Find, LocalApi, Req, Response, Result,
     UpdateById, Value, Where, document, field,
+    http::{HeaderMap, StatusCode},
     js::{
         Assign, Fetch, Header, Js, Prop, Url, WithHeader, addresses, create_auth_token,
         empty_response, expired_payload_cookie, fetch, iso_date, log, now_ms, pattern,
@@ -11,7 +12,6 @@ use cargohold::{
     },
     json, json_response, now_iso,
 };
-use http::{HeaderMap, StatusCode};
 
 use crate::apps::port_club::lib::tokens;
 
@@ -116,7 +116,8 @@ async fn finish_o_auth_handler(req: Req) -> Result<Response> {
             Find::new("users")
                 .limit(1)
                 .req(&req)
-                .filter(field("email").equals(profile.prop("email").lower_case().to_json())),
+                .filter(field("email").equals(profile.prop("email").lower_case().to_json()))
+                .override_access(true),
         )
         .await?;
     let user = match source_2.docs.first().to_json() {
@@ -133,7 +134,8 @@ async fn finish_o_auth_handler(req: Req) -> Result<Response> {
                             .with("password", text_of(&random_bytes(32), "base64url"))
                             .with("rank", "guest"),
                     )
-                    .req(&req),
+                    .req(&req)
+                    .override_access(true),
                 )
                 .await?,
         )),
@@ -173,22 +175,26 @@ async fn request_link_handler(req: Req) -> Result<Response> {
         .find(
             Find::new("users")
                 .limit(1)
-                .filter(field("email").equals(source.prop("email").lower_case().to_json())),
+                .filter(field("email").equals(source.prop("email").lower_case().to_json()))
+                .override_access(true),
         )
         .await?;
     if !source_2.docs.is_empty() {
         let token = text_of(&random_bytes(32), "base64url");
         req.cms
-            .update_by_id(UpdateById::new(
-                "users",
-                source_2.docs.first().prop("id").to_id(),
-                Document::new()
-                    .with(
-                        "linkExpires",
-                        iso_date(time_of(now_ms() + ((15.0 * 60.0) * 1000.0))),
-                    )
-                    .with("linkHash", sha256_hex(&token)),
-            ))
+            .update_by_id(
+                UpdateById::new(
+                    "users",
+                    source_2.docs.first().prop("id").to_id(),
+                    Document::new()
+                        .with(
+                            "linkExpires",
+                            iso_date(time_of(now_ms() + ((15.0 * 60.0) * 1000.0))),
+                        )
+                        .with("linkHash", sha256_hex(&token)),
+                )
+                .override_access(true),
+            )
             .await?;
         req.cms
             .send_email(
@@ -223,7 +229,8 @@ async fn use_link_handler(req: Req) -> Result<Response> {
                 .filter(Where::all_of([
                     field("linkHash").equals(sha256_hex(req.route_params.prop("token"))),
                     field("linkExpires").greater_than(now_iso()),
-                ])),
+                ]))
+                .override_access(true),
         )
         .await?;
     let user = source.docs.first();
@@ -237,11 +244,14 @@ async fn use_link_handler(req: Req) -> Result<Response> {
         );
     }
     req.cms
-        .update_by_id(UpdateById::new(
-            "users",
-            user.prop("id").to_id(),
-            document! { "linkExpires": null, "linkHash": null },
-        ))
+        .update_by_id(
+            UpdateById::new(
+                "users",
+                user.prop("id").to_id(),
+                document! { "linkExpires": null, "linkHash": null },
+            )
+            .override_access(true),
+        )
         .await?;
     let collection = req.cms.config.collection("users");
     let source_2 = create_auth_token(

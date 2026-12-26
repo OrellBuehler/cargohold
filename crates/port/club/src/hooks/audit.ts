@@ -37,6 +37,7 @@ export const audit: CollectionAfterChangeHook = async ({
       user: req.user?.id,
     },
     req,
+    overrideAccess: true,
   })
   return doc
 }
@@ -52,13 +53,14 @@ export const auditDelete: CollectionAfterDeleteHook = async ({ collection, doc, 
       user: req.user?.id,
     },
     req,
+    overrideAccess: true,
   })
 }
 
 export const keepUsedTeams: CollectionBeforeDeleteHook = async ({ id, req }) => {
   const [events, members] = await Promise.all([
-    req.payload.count({ collection: 'events', req, where: { team: { equals: id } } }),
-    req.payload.count({ collection: 'users', req, where: { teams: { contains: id } } }),
+    req.payload.count({ collection: 'events', req, where: { team: { equals: id } }, overrideAccess: true }),
+    req.payload.count({ collection: 'users', req, where: { teams: { contains: id } }, overrideAccess: true }),
   ])
   const total = events.totalDocs + members.totalDocs
   if (total > 0) {

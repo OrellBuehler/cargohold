@@ -85,7 +85,7 @@ pub fn shared_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
         "all",
         join_lists([Some(json!(["a", "b"])), Some(json!(["c"]))]),
     );
-    for state in json!(["a", "b"]).list().into_iter().flatten() {
+    for state in json!(["a", "b"]).each().iter() {
         args.data.assign(&state.to_text(), 1);
     }
     if !(args.data.prop("name").is("a") || args.data.prop("name").is("b")) {

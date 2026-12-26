@@ -68,7 +68,13 @@ pub async fn member_number(mut args: BeforeChangeArgs) -> Result<Option<Document
     let source = args
         .req
         .cms
-        .find(Find::new("users").limit(1).req(&args.req).sort("-number"))
+        .find(
+            Find::new("users")
+                .limit(1)
+                .req(&args.req)
+                .sort("-number")
+                .override_access(true),
+        )
         .await?;
     let last = parse_int(
         source
@@ -220,7 +226,8 @@ pub async fn one_email(args: BeforeValidateArgs) -> Result<Option<Document>> {
                             Some(json!([]))
                         }),
                     ]),
-                ))),
+                )))
+                .override_access(true),
         )
         .await?;
     if !source.docs.is_empty() {
@@ -316,7 +323,8 @@ pub async fn remember_login(args: LoginHookArgs) -> Result<Option<Document>> {
                     .with("logins", &logins),
             )
             .context(document! { "skipAudit": true })
-            .req(&args.req),
+            .req(&args.req)
+            .override_access(true),
         )
         .await?;
     Ok(Some(args.user))

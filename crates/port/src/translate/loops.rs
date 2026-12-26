@@ -166,6 +166,16 @@ impl<'a> Translator<'_, 'a> {
         parameters: &[&BindingPattern<'a>],
         body: impl FnOnce(&mut Self, &str) -> Result<String>,
     ) -> Result<String> {
+        self.each_part(list, parameters, false, body)
+    }
+
+    fn each_part(
+        &mut self,
+        list: &Term,
+        parameters: &[&BindingPattern<'a>],
+        with_letters: bool,
+        body: impl FnOnce(&mut Self, &str) -> Result<String>,
+    ) -> Result<String> {
         let list = &self.listed(list);
         let (item, rest) = match parameters {
             [] => (None, parameters),
@@ -226,15 +236,19 @@ impl<'a> Translator<'_, 'a> {
             _ => {
                 let own = self.reference(list)?;
                 let root = own.split(".prop(").next().unwrap_or(&own);
-                match (is_changed_in(&body, root), is_counted) {
-                    (true, true) => {
-                        format!("{own}.list().cloned().unwrap_or_default().into_iter()")
-                    }
-                    (true, false) => format!("{own}.list().cloned().unwrap_or_default()"),
-                    (false, _) => {
-                        body = passed(&body, &name);
-                        format!("{own}.list().into_iter().flatten()")
-                    }
+                let is_changed = is_changed_in(&body, root);
+                if !is_changed {
+                    body = passed(&body, &name);
+                }
+                let items = match (with_letters, is_changed) {
+                    (true, true) => "each().into_owned()",
+                    (true, false) => "each().iter()",
+                    (false, true) => "list().cloned().unwrap_or_default()",
+                    (false, false) => "list().into_iter().flatten()",
+                };
+                match is_changed && is_counted {
+                    true => format!("{own}.{items}.into_iter()"),
+                    false => format!("{own}.{items}"),
                 }
             }
         };
@@ -369,7 +383,7 @@ impl<'a> Translator<'_, 'a> {
                 own.statements(branch(&statement.body), output, None)
             });
         }
-        let code = self.each(&list, &[&declarator.id], |own, _| {
+        let code = self.each_part(&list, &[&declarator.id], true, |own, _| {
             own.statements(branch(&statement.body), output, None)
         })?;
         if let Ok(target) = self.try_out(|own| own.target(&statement.right, Vec::new()))

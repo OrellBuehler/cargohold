@@ -48,6 +48,7 @@ export const importMembers: Endpoint = {
           limit: 50,
           req,
           where: { email: { in: group.map((row) => row.email) } },
+          overrideAccess: true,
         })
         const ids = new Map(known.map((user) => [user.email, user.id]))
         for (const [index, row] of group.entries()) {
@@ -58,7 +59,7 @@ export const importMembers: Endpoint = {
           }
           const id = ids.get(row.email)
           if (id) {
-            await req.payload.update({ id, collection: 'users', data: row, req })
+            await req.payload.update({ id, collection: 'users', data: row, req, overrideAccess: true })
             result.updated++
           } else {
             await req.payload.create({
@@ -66,6 +67,7 @@ export const importMembers: Endpoint = {
               data: { ...row, password: crypto.randomUUID(), rank: 'member' },
               disableVerificationEmail: true,
               req,
+              overrideAccess: true,
             })
             result.created += 1
           }
@@ -130,6 +132,7 @@ export const signUp: Endpoint = {
       depth: 0,
       disableErrors: true,
       req,
+      overrideAccess: true,
     })
     if (!event) throw new APIError('This event does not exist.', 404)
     const guests = (event.guests ?? []) as (number | string)[]
@@ -144,6 +147,7 @@ export const signUp: Endpoint = {
       collection: 'events',
       data: { [list]: [...(isFull ? waiting : guests), req.user.id] },
       req,
+      overrideAccess: true,
     })
     return Response.json(
       { free: event.places ? event.places - (updated.guests?.length ?? 0) : null, list },

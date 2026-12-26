@@ -56,9 +56,8 @@ pub fn everyday_before_change_4(mut args: BeforeChangeArgs) -> Option<Document> 
             .prop(&i.to_text())
             .prop("children")
             .defined_or(json!([]))
-            .list()
-            .cloned()
-            .unwrap_or_default()
+            .each()
+            .into_owned()
         {
             queue.append(&child);
         }
@@ -82,7 +81,7 @@ pub fn everyday_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> 
 
 pub fn everyday_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
     let mut groups = Document::new();
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         let value = groups
             .prop(&item.prop("name").to_text())
             .defined_or(json!({ "count": 0, "ids": [] }));
@@ -532,7 +531,7 @@ pub fn everyday_before_change_32(mut args: BeforeChangeArgs) -> Option<Document>
 pub fn everyday_before_change_33(mut args: BeforeChangeArgs) -> Option<Document> {
     let lines = args.data.prop("lines").defined_or(json!([]));
     let mut done: Option<Value> = Some(json!(0));
-    for line in lines.list().into_iter().flatten() {
+    for line in lines.each().iter() {
         if line.prop("checked").is(false) {
             continue;
         }
@@ -994,7 +993,7 @@ pub fn everyday_before_change_62(mut args: BeforeChangeArgs) -> Option<Document>
 
 pub fn everyday_before_change_63(mut args: BeforeChangeArgs) -> Option<Document> {
     let mut stack: Option<Value> = Some(json!([]));
-    for tag in args.data.prop("tags").list().into_iter().flatten() {
+    for tag in args.data.prop("tags").each().iter() {
         if stack.length().is_truthy() && stack.prop(stack.length().to_number() - 1.0).is(tag) {
             stack.take_last();
         } else {

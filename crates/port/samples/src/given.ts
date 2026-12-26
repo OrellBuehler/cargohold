@@ -33,6 +33,21 @@ export async function retry<T>(work: (attempt: number) => Promise<T>, attempts =
 
 const compute = (value, work: (value: number) => number) => (value == null ? null : work(value))
 
+const cellsOf = (line: string) => {
+  const cells: string[] = []
+  let cell = ''
+  let quoted = false
+  for (const letter of line) {
+    if (letter === '"') quoted = !quoted
+    else if (letter === ';' && !quoted) {
+      cells.push(cell.trim())
+      cell = ''
+    } else cell += letter
+  }
+  cells.push(cell.trim())
+  return cells
+}
+
 const check = async (count: number) => {
   if (count > 2) throw new Error(`Too many: ${count}`)
   return `ok ${count}`
@@ -93,6 +108,18 @@ export const given: CollectionBeforeChangeHook[] = [
   },
   ({ data }) => {
     data.sorted = sortBy(data.items, 'name', 'price').map((item) => item.name)
+    return data
+  },
+  ({ data }) => {
+    data.cells = cellsOf(`${data.name};"a;b" ;ü😀`)
+    data.letters = []
+    for (const letter of data.name) data.letters.unshift(letter)
+    return data
+  },
+  async ({ data }) => {
+    data.key = await check(data.items.length).catch(() => 'many')
+    data.day = new Date(`2026-0${data.items.length}-31T00:00:00Z`).toISOString()
+    data.wrong = new Date(`2026-1${data.items.length}-01T00:00:00Z`).toISOString()
     return data
   },
 ]

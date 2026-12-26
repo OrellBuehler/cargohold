@@ -3,13 +3,13 @@ use std::env;
 use cargohold::{
     Cms, Count, Document, Endpoint, Error, FindById, LocalApi, Req, Response, Result, UpdateById,
     Value,
+    http::StatusCode,
     js::{
         Assign, Fetch, Header, Held, Js, Map, Prop, Shared, WithHeader, add, entries, fetch, keys,
         log, now_ms, run_async, stringify,
     },
     json, json_response,
 };
-use http::StatusCode;
 
 use crate::apps::port_store::utilities::limit;
 
@@ -105,7 +105,7 @@ async fn save_views(cms: &Cms) -> Result<()> {
     let views = lock_views();
     let views_now = views.clone();
     drop(views);
-    for item in entries(&views_now).list().into_iter().flatten() {
+    for item in entries(&views_now).each().iter() {
         let product = cms
             .find_by_id(FindById::new("products", item.prop(0).to_id()).depth(0))
             .await?;
@@ -208,7 +208,7 @@ async fn sync_handler(req: Req) -> Result<Response> {
         *product_count = None;
         drop(product_count);
         drop(rates);
-        for currency in json!(["EUR", "USD"]).list().into_iter().flatten() {
+        for currency in json!(["EUR", "USD"]).each().iter() {
             get_rate(Some(currency)).await?;
         }
         save_views(&req.cms).await?;

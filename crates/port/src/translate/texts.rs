@@ -45,6 +45,12 @@ pub fn date_value(term: &Term) -> Term {
     }
 }
 
+fn is_now(code: &str) -> bool {
+    code.split(|letter: char| !letter.is_ascii_alphanumeric() && letter != '_')
+        .filter(|word| word.starts_with(|first: char| first.is_ascii_alphabetic()))
+        .all(|word| matches!(word, "now_ms" | "time_of"))
+}
+
 fn calculated(number: &str, method: &str) -> String {
     match number.contains(|letter: char| letter.is_ascii_alphabetic()) {
         true => format!("{number}.{method}()"),
@@ -378,6 +384,10 @@ impl<'a> Translator<'_, 'a> {
                     format!("{}.to_string()", object.code),
                     Kind::Text,
                 )));
+            }
+            (Kind::Date, "toISOString", []) if self.mode.throws && !is_now(&object.code) => {
+                let code = format!("valid_iso_date({})?", bare(&object.code));
+                return Ok(Some(Term::new(code, Kind::Text)));
             }
             (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
             (Kind::Date, ..) => return self.date_method(object, method, &arguments),

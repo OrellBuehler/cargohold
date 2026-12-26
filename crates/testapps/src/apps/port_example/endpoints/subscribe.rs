@@ -1,9 +1,9 @@
 use cargohold::{
     Create, Document, Endpoint, Error, LocalApi, Req, Response, Result,
+    http::StatusCode,
     js::{Assign, Fetch, Header, Js, Prop, fetch, pattern, search_params},
     json, json_response, read_data,
 };
-use http::StatusCode;
 
 pub fn subscribe() -> Endpoint {
     Endpoint::post("/subscribe", subscribe_handler)

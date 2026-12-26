@@ -1,15 +1,15 @@
 use cargohold::{
     BeforeChangeArgs, BoxFuture, Document, Error, Result, Value,
     js::{
-        Append, Assign, Js, Prop, hmac_sha1, join_lists, keys, md5, run, run_async, sha1, text_of,
-        time_of, to_fixed, utc_text,
+        Append, Assign, Js, Prop, Take, add, hmac_sha1, join_lists, keys, md5, run, run_async,
+        sha1, text_of, time_of, to_fixed, utc_text, valid_iso_date,
     },
     json,
 };
 
 fn group_by(items: Option<&Value>, key: impl Fn(Option<&Value>) -> Option<Value>) -> Option<Value> {
     let mut groups = Document::new();
-    for item in items.list().into_iter().flatten() {
+    for item in items.each().iter() {
         let own = key(Some(item));
         let value = groups.prop(&own.to_text()).defined_or(json!([]));
         groups.assign(&own.to_text(), value);
@@ -41,6 +41,24 @@ fn compute(value: Option<&Value>, work: impl Fn(Option<&Value>) -> Option<Value>
     } else {
         work(value)
     }
+}
+
+fn cells_of(line: Option<&Value>) -> Option<Value> {
+    let mut cells: Option<Value> = Some(json!([]));
+    let mut cell: Option<Value> = Some(Value::from(""));
+    let mut quoted: Option<Value> = Some(Value::from(false));
+    for letter in line.each().iter() {
+        if letter.is("\"") {
+            quoted = Some(Value::from(!quoted.is_truthy()));
+        } else if letter.is(";") && !quoted.is_truthy() {
+            cells.append(cell.trimmed());
+            cell = Some(Value::from(""));
+        } else {
+            cell = Some(add(&cell, letter));
+        }
+    }
+    cells.append(cell.trimmed());
+    cells
 }
 
 fn check(count: Option<&Value>) -> Result<Option<Value>> {
@@ -210,7 +228,7 @@ pub fn given_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
     let value = run(|| {
         let others = join_lists([Some(json!(["name"])), Some(json!(["price"]))]);
         join_lists([args.data.prop("items").cloned()]).sorted(|a, b| {
-            for key in others.list().into_iter().flatten() {
+            for key in others.each().iter() {
                 if a.prop(&key.to_text()).is_below(b.prop(&key.to_text())) {
                     return -1.0;
                 }
@@ -230,4 +248,39 @@ pub fn given_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
     });
     args.data.assign("sorted", value);
     Some(args.data)
+}
+
+pub fn given_before_change_10(mut args: BeforeChangeArgs) -> Option<Document> {
+    let value = cells_of(Some(&Value::from(format!(
+        "{};\"a;b\" ;ü😀",
+        args.data.prop("name").to_text()
+    ))));
+    args.data.assign("cells", value);
+    args.data.assign("letters", json!([]));
+    for letter in args.data.prop("name").each().into_owned() {
+        args.data
+            .splice_at(&["letters"], 0, 0, json!([letter.to_json()]));
+    }
+    Some(args.data)
+}
+
+pub fn given_before_change_11(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
+    let value = match run(|| -> Result<_> {
+        Ok(check(args.data.prop("items").length().to_json().as_ref())?)
+    }) {
+        Ok(value) => value,
+        Err(_) => Some(Value::from("many")),
+    };
+    args.data.assign("key", value);
+    let value = valid_iso_date(time_of(format!(
+        "2026-0{}-31T00:00:00Z",
+        args.data.prop("items").length().to_text()
+    )))?;
+    args.data.assign("day", value);
+    let value = valid_iso_date(time_of(format!(
+        "2026-1{}-01T00:00:00Z",
+        args.data.prop("items").length().to_text()
+    )))?;
+    args.data.assign("wrong", value);
+    Ok(Some(args.data))
 }

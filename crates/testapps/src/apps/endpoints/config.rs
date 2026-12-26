@@ -1,7 +1,7 @@
 use cargohold::{
-    Collection, Config, Endpoint, Global, Routes, TypescriptConfig, json, json_response, text,
+    Collection, Config, Endpoint, Global, Routes, TypescriptConfig, http::StatusCode, json,
+    json_response, text,
 };
-use http::StatusCode;
 
 use crate::apps::endpoints::endpoints::{collections, globals, root};
 

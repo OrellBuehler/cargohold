@@ -38,6 +38,7 @@ export const memberNumber: CollectionBeforeChangeHook = async ({ data, operation
     limit: 1,
     req,
     sort: '-number',
+    overrideAccess: true,
   })
   const last = Number.parseInt(docs[0]?.number?.replace(/\D/g, '') || '0', 10)
   data.number = `M-${String(last + 1).padStart(5, '0')}`
@@ -87,6 +88,7 @@ export const oneEmail: CollectionBeforeValidateHook = async ({ data, originalDoc
         ...(originalDoc?.id ? [{ id: { not_equals: originalDoc.id } }] : []),
       ],
     },
+    overrideAccess: true,
   })
   if (docs.length) {
     throw new ValidationError(
@@ -128,6 +130,7 @@ export const rememberLogin: CollectionAfterLoginHook = async ({ req, user }) => 
     context: { skipAudit: true },
     data: { lastLogin: logins[0]?.at, logins },
     req,
+    overrideAccess: true,
   })
   return user
 }

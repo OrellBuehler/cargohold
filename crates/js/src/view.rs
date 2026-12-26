@@ -503,6 +503,17 @@ pub trait Js {
             _ => None,
         }
     }
+
+    fn each(&self) -> Cow<'_, [Value]> {
+        match self.view() {
+            View::Array(items) => Cow::Borrowed(items),
+            View::Text(text) => text
+                .chars()
+                .map(|letter| letter.to_string().into())
+                .collect(),
+            _ => Cow::Borrowed(&[]),
+        }
+    }
 }
 
 fn whole(number: f64) -> f64 {

@@ -1,4 +1,4 @@
-use cargohold_contracts::js_date_string;
+use cargohold_contracts::{Error, Result, js_date_string};
 use cargohold_fields::parse_date;
 use jiff::{Timestamp, tz::TimeZone};
 
@@ -34,6 +34,10 @@ pub fn time_of(date: impl Js) -> f64 {
 
 pub fn iso_date(time: f64) -> Option<String> {
     (time.abs() <= LAST).then(|| js_date_string(time as i64))
+}
+
+pub fn valid_iso_date(time: f64) -> Result<String> {
+    iso_date(time).ok_or_else(|| Error::internal("Invalid time value"))
 }
 
 const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

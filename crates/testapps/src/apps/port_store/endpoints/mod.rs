@@ -3,10 +3,13 @@ pub mod rates;
 use cargohold::{
     Create, Document, Endpoint, Error, Find, FindById, LocalApi, Req, Response, Result, UpdateById,
     Value, field,
-    js::{Assign, Header, Js, Prop, add, iso_date, now_ms, run, run_async, text_response, time_of},
+    http::StatusCode,
+    js::{
+        Assign, Header, Js, Prop, add, now_ms, run, run_async, text_response, time_of,
+        valid_iso_date,
+    },
     json, json_response, read_data,
 };
-use http::StatusCode;
 
 pub fn stats() -> Endpoint {
     Endpoint::get("/stats", stats_handler)
@@ -29,7 +32,7 @@ async fn stats_handler(req: Req) -> Result<Response> {
         .find(
             Find::new("orders")
                 .limit(0)
-                .filter(field("createdAt").greater_than(iso_date(from).to_json())),
+                .filter(field("createdAt").greater_than(valid_iso_date(from)?)),
         )
         .await?;
     let by_status = run(|| {
@@ -52,7 +55,7 @@ async fn stats_handler(req: Req) -> Result<Response> {
     json_response(
         StatusCode::OK,
         &Document::new()
-            .with("from", iso_date(from))
+            .with("from", valid_iso_date(from)?)
             .with("byStatus", &by_status),
     )
 }
