@@ -4,7 +4,7 @@ import type { PayloadRequest } from 'payload'
 type Notification = { event: string; data: Record<string, unknown> }
 
 export async function notify(req: PayloadRequest, { event, data }: Notification): Promise<void> {
-  const settings = await req.payload.findGlobal({ slug: 'settings', depth: 0, req })
+  const settings = await req.payload.findGlobal({ slug: 'settings', depth: 0, req, overrideAccess: true })
   const hooks = (settings.webhooks ?? []).filter(
     (hook) => hook.events?.includes(event) && hook.enabled,
   )

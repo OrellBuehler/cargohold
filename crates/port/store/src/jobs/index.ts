@@ -18,6 +18,7 @@ export const remind: TaskConfig<any> = {
         page,
         limit: 100,
         where: { status: { equals: 'open' }, createdAt: { less_than: limit.toISOString() } },
+        overrideAccess: true,
       })
       for (const order of result.docs) {
         await req.payload.sendEmail({

@@ -39,6 +39,7 @@ export const planBooking: CollectionBeforeChangeHook = async ({
         start: { greater_than: new Date(Date.now() - 7 * DAY).toISOString() },
       },
       req,
+      overrideAccess: true,
     })
     if (totalDocs >= MAX_BOOKINGS) throw new QuotaError(MAX_BOOKINGS, totalDocs)
   }
@@ -54,6 +55,7 @@ export const planBooking: CollectionBeforeChangeHook = async ({
     },
     limit: 200,
     req,
+    overrideAccess: true,
   })
   const own = { start: start.toISOString(), end: end.toISOString() }
   const conflict = others.find((other) => overlaps(own, other as any))
@@ -90,6 +92,7 @@ export const protectPast: CollectionBeforeDeleteHook = async ({ id, req }) => {
     id,
     depth: 0,
     disableErrors: true,
+    overrideAccess: true,
   })
   if (booking && new Date(booking.end) < new Date()) {
     throw new Error('Past bookings cannot be deleted')
@@ -97,7 +100,7 @@ export const protectPast: CollectionBeforeDeleteHook = async ({ id, req }) => {
 }
 
 export const cleanUp: CollectionAfterDeleteHook = async ({ id, req: { payload }, req }) => {
-  await payload.delete({ collection: 'comments', where: { booking: { equals: id } }, req })
+  await payload.delete({ collection: 'comments', where: { booking: { equals: id } }, req, overrideAccess: true })
 }
 
 export const addDuration: CollectionAfterReadHook = ({ doc }) => {

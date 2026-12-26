@@ -25,11 +25,12 @@ export default buildConfig({
   endpoints: [contact, rate, view, sync],
   jobs: { tasks: [remind], autoRun: [{ cron: '0 * * * *', queue: 'daily' }] },
   onInit: async (payload) => {
-    const { totalDocs } = await payload.count({ collection: 'users' })
+    const { totalDocs } = await payload.count({ collection: 'users', overrideAccess: true })
     if (totalDocs === 0) {
       await payload.create({
         collection: 'users',
         data: { email: 'admin@example.com', password: 'change-me', role: 'admin' },
+        overrideAccess: true,
       })
       payload.logger.info('Created the first user')
     }

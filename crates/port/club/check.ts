@@ -1,109 +1,9 @@
-import { SQL } from 'bun'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { emails, finish, hide, login, run, step, table } from '../check/compare.ts'
 
-type Json = any
-type Answer = { body: Json; headers: Record<string, string>; status: number }
-type Request = {
-  as?: string
-  body?: Json
-  form?: () => FormData
-  headers?: Record<string, string>
-  method?: string
-  path: string
-}
-
-const servers = process.argv.slice(2).map((argument) => {
-  const [url, database, log] = argument.split(',')
-  return { database: new SQL(database), log, sessions: {} as Record<string, string | undefined>, url }
-})
-type Server = (typeof servers)[number]
-
-let differences = 0
-let total = 0
-
-const day = 86_400_000
-const hideNow = (text: string) =>
-  Math.abs(Date.parse(text.replace(/^(\d{4})(\d\d)(\d\dT\d\d)(\d\d)(\d\dZ)$/, '$1-$2-$3:$4:$5')) - Date.now()) < 2 * day
-    ? '<now>'
-    : text
-
-const clean = (value: Json): Json => {
-  if (Array.isArray(value)) return value.map(clean)
-  if (value && typeof value === 'object') {
-    const isSplit = value.and?.length === 2 && value.and[0].entitySlug
-    const parts = Object.entries<Json>(isSplit ? { ...value.and[0], ...value.and[1] } : value)
-      .map(([name, part]) => {
-        const isAudit = name === 'changes' && Array.isArray(part)
-        const isListed = (change: Json) => change.field !== 'address' || change.to
-        return [name, clean(isAudit ? part.filter(isListed) : part)] as const
-      })
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-    return Object.fromEntries(parts)
-  }
-  if (typeof value === 'number') return Math.abs(value * 1000 - Date.now()) < 40 * day ? '<seconds>' : value
-  if (typeof value !== 'string') return value
-  return value
-    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '<token>')
-    .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z|\d{8}T\d{6}Z|\w{3}, \d\d \w{3} \d{4} [\d:]+ GMT/g, hideNow)
-    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}|\b[0-9a-f]{24}\b/g, '<id>')
-    .replace(/http:\/\/localhost:\d+/g, 'http://server')
-    .replace(/state=[\w%.-]+/g, 'state=<state>')
-}
-
-const compare = (name: string, answers: Json[]) => {
-  total++
-  const [ours, theirs] = answers.map((answer) => JSON.stringify(clean(answer), null, 1).split('\n'))
-  if (ours.join() === theirs.join()) return
-  differences++
-  console.log(`${name} differs`)
-  for (const [sign, lines, others] of [['-', ours, theirs], ['+', theirs, ours]] as const) {
-    const own = lines.filter((line) => !others.includes(line))
-    for (const line of own.slice(0, 20)) console.log(`  ${sign} ${line.slice(0, 200)}`)
-  }
-}
-
-const send = async ({ sessions, url }: Server, request: Request): Promise<Answer> => {
-  const headers: Record<string, string> = { ...request.headers }
-  if (request.as) headers.cookie = `club-token=${sessions[request.as]}`
-  if (request.body) headers['content-type'] = 'application/json'
-  const response = await fetch(`${url}/api${request.path}`, {
-    body: request.form?.() ?? (request.body && JSON.stringify(request.body)),
-    headers,
-    method: request.method,
-    redirect: 'manual',
-  })
-  const text = await response.text()
-  const isJson = response.headers.get('content-type')?.includes('json')
-  const names = ['cache-control', 'clear-site-data', 'content-disposition', 'content-type', 'location', 'set-cookie']
-  return {
-    body: isJson ? JSON.parse(text) : text,
-    headers: Object.fromEntries(names.flatMap((name) => [[name, response.headers.get(name) ?? '']])),
-    status: response.status,
-  }
-}
-
-const step = async (name: string, request: Request, keep?: (body: Json, server: Server, answer: Answer) => void) => {
-  const answers: Answer[] = []
-  for (const server of servers) {
-    const answer = await send(server, request)
-    keep?.(answer.body, server, answer)
-    answers.push(answer)
-  }
-  compare(name, answers)
-}
-
-const table = async (name: string, query: string) =>
-  compare(name, await Promise.all(servers.map(async ({ database }) => [...(await database.unsafe(query))])))
-
-const login = (as: string, email: string, password = 'test1234') =>
-  step(
-    `login ${as}`,
-    { body: { email, password }, headers: { 'user-agent': 'check' }, method: 'POST', path: '/users/login' },
-    (answer, { sessions }) => {
-      sessions[as] = answer.token
-    },
-  )
+hide('changes', (changes) =>
+  Array.isArray(changes) ? changes.filter(({ field, to }) => field !== 'address' || to) : changes,
+)
 
 await step('teams without login', { path: '/teams' })
 await step('users without login', { path: '/users' })
@@ -301,7 +201,7 @@ await step('import without file', { as: 'admin', body: {}, method: 'POST', path:
 await step('import as member', { as: 'member', form: csv(table1), method: 'POST', path: '/users/import' })
 await step('import as nobody', { form: csv(table1), method: 'POST', path: '/users/import' })
 await table('users', 'select id, number, first_name, last_name, email, rank, birthday, length(calendar_token) from users order by id')
-for (const { database } of servers) await database.unsafe("update users set calendar_token = 'calendar' where id = 3")
+await run("update users set calendar_token = 'calendar' where id = 3")
 await step('german title', { as: 'admin', body: { title: 'Vortrag' }, method: 'PATCH', path: '/events/5' })
 await step('calendar', { path: '/events/calendar.ics?token=calendar' })
 await step('calendar with a wrong token', { path: '/events/calendar.ics?token=x' })
@@ -313,7 +213,7 @@ await step('link without a body', { method: 'POST', path: '/users/link' })
 await table('links', 'select id, length(link_hash), link_expires > now() from users where link_hash is not null')
 await step('wrong link', { path: '/users/link/abc' })
 const hash = createHash('sha256').update('abc').digest('hex')
-for (const { database } of servers) await database.unsafe(`update users set link_hash = '${hash}' where id = 3`)
+await run(`update users set link_hash = '${hash}' where id = 3`)
 await step('link', { path: '/users/link/abc' }, (_, { sessions }, { headers }) => {
   sessions.linked = /club-token=([^;]+)/.exec(headers['set-cookie'])?.[1]
 })
@@ -338,12 +238,10 @@ await step('preview', { as: 'admin', path: '/news/1/preview' })
 await step('unknown path', { path: '/unknown' })
 await step('audit log', { as: 'admin', path: '/audit-log?sort=id&limit=0&depth=0' })
 await step('logout', { as: 'admin', method: 'POST', path: '/users/logout' })
-for (const { database } of servers) {
-  await database.unsafe(`insert into payload_jobs (input, workflow_slug, task_slug, queue) values
-    ('{"to":"board@club.test"}', 'report', null, 'default'),
-    ('{"days":3}', null, 'remindMembers', 'default'),
-    ('{}', 'report', null, 'default')`)
-}
+await run(`insert into payload_jobs (input, workflow_slug, task_slug, queue) values
+  ('{"to":"board@club.test"}', 'report', null, 'default'),
+  ('{"days":3}', null, 'remindMembers', 'default'),
+  ('{}', 'report', null, 'default')`)
 await step('run jobs', { headers: { authorization: 'Bearer cron' }, path: '/payload-jobs/run?limit=10' })
 await step('run jobs again', {
   headers: { authorization: 'Bearer cron' },
@@ -351,17 +249,8 @@ await step('run jobs again', {
 })
 await table('jobs', 'select id, input, workflow_slug, task_slug, queue, has_error, total_tried, completed_at is null, error from payload_jobs order by id')
 await table('job log', 'select _parent_id, task_slug, task_i_d, input, output, state, error from payload_jobs_log order by 1')
-compare(
-  'emails',
-  servers.map(({ log }) =>
-    readFileSync(log, 'utf8')
-      .split('\n')
-      .flatMap((line) => /Email attempted.*?Subject: '[^']*'/.exec(line)?.[0].replace('undefined', '') ?? [])
-      .sort(),
-  ),
-)
+emails()
 await table('audit log', 'select id, action, slug, document, user_id, ip, changes from audit_log order by id')
 await table('logins', "select id, logins from users where logins is not null order by id")
 await table('events', 'select e.id, place, places, team_id, visibility, l.title, l._locale from events e left join events_locales l on l._parent_id = e.id order by 1, 7')
-console.log(`${total - differences} of ${total} answers and tables are the same`)
-process.exit(differences ? 1 : 0)
+finish()

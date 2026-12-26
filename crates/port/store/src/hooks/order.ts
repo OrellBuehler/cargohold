@@ -15,6 +15,7 @@ export const assignNumber: CollectionBeforeValidateHook = async ({ data, operati
     sort: '-number',
     where: { number: { like: `${year}-` } },
     req,
+    overrideAccess: true,
   })
   const previous = last.docs[0]?.number
   const next = previous ? Number(previous.split('-')[1]) + 1 : 1
@@ -25,7 +26,7 @@ export const priceOrder: CollectionBeforeChangeHook = async ({ data, req, origin
   const lines = await Promise.all(
     (data.lines ?? []).map(async (line) => {
       const id = typeof line.product === 'object' ? line.product.id : line.product
-      const product = await req.payload.findByID({ collection: 'products', id, depth: 0, req })
+      const product = await req.payload.findByID({ collection: 'products', id, depth: 0, req, overrideAccess: true })
       if (product.stock < line.quantity) {
         throw new APIError(`${product.title} is sold out`, 409)
       }
@@ -51,13 +52,14 @@ export const reduceStock: CollectionAfterChangeHook = async ({
   if (operation === 'update' && isPaid) {
     for (const { product, quantity } of doc.lines) {
       const id = typeof product === 'string' ? product : product.id
-      const { stock } = await req.payload.findByID({ collection: 'products', id, req })
+      const { stock } = await req.payload.findByID({ collection: 'products', id, req, overrideAccess: true })
       await req.payload.update({
         collection: 'products',
         id,
         data: { stock: Math.max(0, stock - quantity) },
         context: { skipStock: true },
         req,
+        overrideAccess: true,
       })
     }
     try {

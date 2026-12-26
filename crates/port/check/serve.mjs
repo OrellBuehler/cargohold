@@ -1,12 +1,14 @@
 import http from 'node:http'
+import { createRequire } from 'node:module'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
-import { getPayload, handleEndpoints } from 'payload'
 
 const send = globalThis.fetch
 globalThis.fetch = (url, init) =>
   String(url).includes('nominatim') ? Promise.reject(new TypeError('fetch failed')) : send(url, init)
 const [folder, port] = process.argv.slice(2)
+const payload = createRequire(`${folder}/`).resolve('payload')
+const { getPayload, handleEndpoints } = await import(pathToFileURL(payload).href)
 const { default: config } = await import(pathToFileURL(`${folder}/src/payload.config.ts`).href)
 await getPayload({ config })
 http

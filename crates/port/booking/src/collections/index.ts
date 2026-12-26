@@ -92,6 +92,7 @@ export const Users: CollectionConfig = {
           id: user.id,
           data: { lastLogin: new Date().toISOString(), logins: (user.logins || 0) + 1 },
           req,
+          overrideAccess: true,
         })
       },
     ],
