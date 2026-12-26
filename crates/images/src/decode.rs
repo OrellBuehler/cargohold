@@ -2,8 +2,6 @@ use std::io::Cursor;
 
 use bytes::Bytes;
 use cargohold_contracts::{Error, Result};
-use gamut_avif::{AvifContainer, AvifDecoder};
-use gamut_core::{DecodeImage, ImageBuf, Rgba8};
 use image::{
     AnimationDecoder, DynamicImage, ImageDecoder, ImageError, ImageReader, Limits, RgbaImage,
     codecs::{
@@ -13,6 +11,7 @@ use image::{
 };
 
 use crate::{
+    avif,
     options::{Format, Load},
     palette_tiff,
 };
@@ -86,9 +85,7 @@ fn is_avif(data: &[u8]) -> bool {
 
 pub fn size_of(data: &Bytes) -> Option<(u32, u32)> {
     if format_of(data)? == Format::Avif {
-        let container = AvifContainer::parse(data).ok()?;
-        let size = container.image().primary_item().dimensions()?;
-        return Some((size.width(), size.height()));
+        return avif::size_of(data);
     }
     let reader = ImageReader::new(Cursor::new(data)).with_guessed_format();
     reader.ok()?.into_dimensions().ok()
@@ -96,7 +93,7 @@ pub fn size_of(data: &Bytes) -> Option<(u32, u32)> {
 
 pub fn decode(data: &Bytes, load: &Load) -> Result<Decoded> {
     match format_of(data) {
-        Some(Format::Avif) => decode_avif(data, load),
+        Some(Format::Avif) => avif::decode(data, load),
         Some(Format::Gif) => {
             let decoder = GifDecoder::new(Cursor::new(data)).map_err(corrupt)?;
             let still = GifDecoder::new(Cursor::new(data)).map_err(corrupt)?;
@@ -164,7 +161,7 @@ fn memory_limits() -> Limits {
     limits
 }
 
-fn check_pixels(width: u32, height: u32, pages: usize, load: &Load) -> Result<()> {
+pub fn check_pixels(width: u32, height: u32, pages: usize, load: &Load) -> Result<()> {
     let pixels = u64::from(width) * u64::from(height) * pages as u64;
     if pixels > load.max_pixels {
         return Err(Error::internal("Input image exceeds pixel limit"));
@@ -257,40 +254,6 @@ fn decode_frames<'a>(
         icc: metadata.icc,
         exif: metadata.exif,
         xmp: metadata.xmp,
-    })
-}
-
-fn decode_avif(data: &Bytes, load: &Load) -> Result<Decoded> {
-    let failed = |error: gamut_core::Error| {
-        Error::internal(format!(
-            "Input buffer has corrupt header: heifload: {error}"
-        ))
-    };
-    let limits = gamut_core::DecodeLimits::default().with_max_pixels(load.max_pixels);
-    let decoder = AvifDecoder::new()
-        .with_limits(limits)
-        .with_narrow_to_8bit(true);
-    let container = AvifContainer::parse(data).map_err(failed)?;
-    let primary = container.image().primary_item();
-    if let Some(size) = primary.dimensions() {
-        check_pixels(size.width(), size.height(), 1, load)?;
-    }
-    let has_alpha = container.image().alpha_auxiliary_of(primary.id()).is_some();
-    let metadata = decoder.metadata(data).unwrap_or_default();
-    let image: ImageBuf<Rgba8> = decoder.decode_image(data).map_err(failed)?;
-    let size = image.dimensions();
-    let image = RgbaImage::from_raw(size.width(), size.height(), image.into_samples())
-        .map(DynamicImage::ImageRgba8)
-        .ok_or_else(|| Error::internal("Input buffer has corrupt header"))?;
-    let image = match has_alpha {
-        true => image,
-        false => DynamicImage::ImageRgb8(image.into_rgb8()),
-    };
-    Ok(Decoded {
-        icc: metadata.icc,
-        exif: metadata.exif,
-        xmp: metadata.xmp,
-        ..Decoded::still(Format::Avif, image)
     })
 }
 
