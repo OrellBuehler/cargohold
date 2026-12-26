@@ -1,6 +1,8 @@
 use cargohold::{
     Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, FieldAdmin, FieldHookArgs, Label,
-    Value, js::Prop, textarea,
+    Value,
+    js::{Js, Prop},
+    textarea,
 };
 
 pub fn textarea_fields() -> Collection {
@@ -93,5 +95,8 @@ fn field_with_default_value_default_value(_: DefaultValueArgs) -> &'static str {
 }
 
 fn dependent_on_field_with_default_value_before_change(args: FieldHookArgs) -> Value {
-    args.data.prop("fieldWithDefaultValue").truthy_or("")
+    args.data
+        .prop("fieldWithDefaultValue")
+        .truthy_or("")
+        .unwrap_or_default()
 }
