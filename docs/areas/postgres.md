@@ -49,8 +49,9 @@ The work below is written. Migrations and changes to existing tables are an area
 - Conditions on a has-many field inside an array look only into that array. Payload reads a `_` or `%` in a name as "any character", so `related_sections` also finds `relatedXsections`.
 - A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.
 - Leaving out a field with `select` keeps the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
-- `select` of a join field inside a translated group returns it, with `locale=all` in each language. Payload returns an empty group, or with `locale=all` the join field next to the languages.
+- `select` of a join field inside a translated group returns it, with `locale=all` in each language. Payload returns an empty group, or with `locale=all` the join field or array directly in the group.
 - `select` of a group or tab, or of an array in it, returns the rows of the array. Payload returns the array empty or leaves it out.
+- `select` of a group with a value such as `1` returns all of it, as for other fields. Payload leaves out its plain fields.
 - `sort` of a join field takes several fields with commas between them. Payload ignores such a sort.
 - `exists` on a join field over a has-many relationship, and `not_equals` with `null`, look only at that relationship. Payload also counts documents that another relationship of the joined collection points to.
 - Text in a JSON or rich text field that would be too large as a number, such as `1e999`, stays text. Payload returns `null`.
@@ -65,7 +66,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
 - A link to a collection that does not exist is left out, as in Payload, but without the empty row that Payload stores for it.
 - `updatedAt` changes with every update, also when only rows of arrays, blocks or relationships change. Payload keeps the old time when the row of the document itself has nothing new. Only `$push` and `$remove` on relationships leave the time alone in both.
-- A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position.
+- A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position. In both, a condition on it looks at the position.
 - `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
 - `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.
 - Setting only fields of the main row returns the whole document. Payload leaves out relationships and translated values when the collection has a point field.

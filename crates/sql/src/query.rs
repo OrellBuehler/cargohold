@@ -496,8 +496,21 @@ impl<'a> Builder<'a> {
             let name = path.get(used).map(String::as_str).unwrap_or_default();
             let node = at.nodes.iter().find(|node| node.name == name);
             let Some(node) = node else {
-                let is_row = at.storage.is_empty() || at.storage.ends_with(&format!("{ANY_ROW}."));
-                if name == "id" && is_row {
+                let is_row = at.storage.ends_with(&format!("{ANY_ROW}."));
+                if name == "_order" && is_row {
+                    let mut column = Sql::default();
+                    column.push(&at.row).push(".\"_order\"");
+                    let target = Target::Column {
+                        field: None,
+                        column,
+                        kind: ColumnKind::Integer,
+                        stored: Stored::Number,
+                        has_many: false,
+                        json_path: Vec::new(),
+                    };
+                    return Ok((Step::Found(target), path.len()));
+                }
+                if name == "id" && (is_row || at.storage.is_empty()) {
                     let mut column = Sql::default();
                     column.push(&at.row).push(".\"id\"");
                     let kind = at.rows.id_kind(&self.store.schema).clone();

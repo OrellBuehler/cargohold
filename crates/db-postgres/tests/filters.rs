@@ -292,6 +292,36 @@ fn refuses_shapes_that_are_no_geojson() {
 }
 
 #[test]
+fn finds_rows_by_their_position() {
+    with_database("positions", async |db| {
+        let rows = array("rows").field(number("_order"));
+        let layout = blocks("layout").block(Block::new("step").field(number("_order")));
+        let items = Collection::new("items")
+            .versions(false)
+            .field(text("title"))
+            .field(rows)
+            .field(layout);
+        let cms = start_app(Config::new("secret", db).collection(items))
+            .await
+            .unwrap();
+        for count in 0..3 {
+            let rows = vec![json!({ "blockType": "step", "_order": 9 }); count];
+            let item = document! { "title": count.to_string(), "rows": rows, "layout": rows };
+            let args = Create::new("items", item).override_access(true);
+            cms.create(args).await.unwrap();
+        }
+        for path in ["rows._order", "layout._order"] {
+            let found = titles(&cms, json!({ path: { "equals": 1 } })).await;
+            assert_eq!(found, ["1", "2"], "{path}");
+            let found = titles(&cms, json!({ path: { "greater_than": 1 } })).await;
+            assert_eq!(found, ["2"], "{path}");
+            let found = titles(&cms, json!({ path: { "exists": false } })).await;
+            assert_eq!(found, ["0"], "{path}");
+        }
+    });
+}
+
+#[test]
 fn asks_every_type_of_block() {
     with_database("every_block", async |db| {
         let quote = || Block::new("quote").field(text("heading"));
