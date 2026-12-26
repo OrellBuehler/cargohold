@@ -122,6 +122,8 @@ mod tests {
 
     use super::*;
 
+    type Change = fn(&mut Case);
+
     struct Case {
         cart: Value,
         email: Value,
@@ -184,7 +186,7 @@ mod tests {
         assert_eq!(check(|_| {}), None);
         assert_eq!(check(|case| as_guest(case, " Buyer@Example.COM ")), None);
 
-        let refused: [(&str, fn(&mut Case)); 14] = [
+        let refused: [(&str, Change); 14] = [
             ("PaymentIntent does not match the transaction", |case| {
                 case.transaction["stripe"]["paymentIntentID"] = "pi_2".into();
             }),

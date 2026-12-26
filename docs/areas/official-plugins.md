@@ -14,6 +14,7 @@ Provides Rust versions of Payload's official plugins.
 
 | Plugin | Module of `cargohold::plugins` |
 | --- | --- |
+| Ecommerce | `ecommerce` |
 | Form builder | `form_builder` |
 | Multi-tenant | `multi_tenant` |
 | Nested docs | `nested_docs` |
@@ -23,7 +24,7 @@ Provides Rust versions of Payload's official plugins.
 | SEO | `seo` |
 | Stripe | `stripe` |
 
-Missing: ecommerce, import and export, and MCP.
+Missing: import and export, and MCP.
 
 ```rust
 use cargohold::plugins::redirects::{RedirectsOptions, redirects_plugin};
@@ -51,12 +52,16 @@ config.plugin(redirects_plugin(
 - The sync of Stripe names a resource once, `StripeResource::Customers`, not twice.
 - Stripe takes both a handler for all events, `webhooks`, and handlers for single ones, `webhook`. `stripe_url` is new, for tests against another server.
 - Stripe's `files.create` and `quotes.pdf` are missing, since both need more than JSON. The option `host` of a call is ignored, so that no one can send the secret key to another server.
+- Ecommerce takes the slug of the customers as `customers_slug` and the payment methods as `payment_methods`. `inventory` only switches it on or off, since Payload does not use its `fieldName`. Overrides cannot be asynchronous.
+- Ecommerce checks at the start that the app gives all required access functions. Payload fails when the first one is called.
+- Ecommerce's Stripe adapter has no `publishableKey` and no `appInfo`: only the browser needs the first, and the second only names the app to Stripe.
 - `beforeEmail` gets the emails as `EmailMessage`, the type that `send_email` takes.
 
 ## Tests that cannot pass as they are
 
 | Payload's test | Instead |
 | --- | --- |
+| `plugin-ecommerce`, 4 tests of authors, languages and settled payments | They read or replace parts of the running JavaScript. `crates/plugins/tests/ecommerce.rs` and `crates/plugins/src/ecommerce/payments/stripe/settlement.rs` |
 | `plugin-form-builder`, 24 tests that call functions of the package directly | The tests in `crates/plugins/src/form_builder/html.rs` |
 | `plugin-form-builder`, should link internal links in sent emails when defaultDepth is 0 | It replaces `sendEmail` in the running JavaScript. `crates/plugins/tests/form_builder.rs` |
 | `plugin-multi-tenant`, should use update access for validation when an access result callback is configured | It replaces a function in the running JavaScript. `crates/plugins/tests/multi_tenant.rs` |

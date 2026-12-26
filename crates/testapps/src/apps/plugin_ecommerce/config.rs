@@ -62,7 +62,7 @@ fn published(args: AccessArgs) -> cargohold::Access {
 
 fn own(args: AccessArgs) -> cargohold::Access {
     match args.req.user.as_ref().and_then(|user| user.get("id")) {
-        Some(id) => Where::from(field("customer").equals(id.clone())).into(),
+        Some(id) => field("customer").equals(id.clone()).into(),
         None => false.into(),
     }
 }
