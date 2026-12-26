@@ -1,0 +1,322 @@
+{
+  "ar": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "تعيين المستأجر",
+      "assign-tenant-modal-title": "قم بتعيين \"{{title}}\"",
+      "field-assignedTenant-label": "المستأجر المعين",
+      "nav-tenantSelector-label": "المستأجر"
+    }
+  },
+  "az": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Kirayəçiyə təyin et",
+      "assign-tenant-modal-title": "\"{{title}}\" təyin edin",
+      "field-assignedTenant-label": "Təyin edilmiş İcarəçi",
+      "nav-tenantSelector-label": "Kirayəçi"
+    }
+  },
+  "bg": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Назначаване на Tenant",
+      "assign-tenant-modal-title": "Назначете \"{{title}}\"",
+      "field-assignedTenant-label": "Назначен наемател",
+      "nav-tenantSelector-label": "Потребител"
+    }
+  },
+  "ca": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Assignar Tenant",
+      "assign-tenant-modal-title": "Assigna \"{{title}}\"",
+      "field-assignedTenant-label": "Llogater Assignat",
+      "nav-tenantSelector-label": "Inquilí"
+    }
+  },
+  "cs": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Přiřadit nájemce",
+      "assign-tenant-modal-title": "Přiřadit \"{{title}}\"",
+      "field-assignedTenant-label": "Přiřazený nájemce",
+      "nav-tenantSelector-label": "Nájemce"
+    }
+  },
+  "da": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Tildel Tenant",
+      "assign-tenant-modal-title": "Tildel \"{{title}}\"",
+      "field-assignedTenant-label": "Tildelt Lejer",
+      "nav-tenantSelector-label": "Lejer"
+    }
+  },
+  "de": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Mandant zuweisen",
+      "assign-tenant-modal-title": "\"{{title}}\" zuweisen",
+      "field-assignedTenant-label": "Zugewiesener Mandant",
+      "nav-tenantSelector-label": "Mandant"
+    }
+  },
+  "en": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Assign Tenant",
+      "assign-tenant-modal-title": "Assign \"{{title}}\"",
+      "field-assignedTenant-label": "Assigned Tenant",
+      "nav-tenantSelector-label": "Filter by Tenant"
+    }
+  },
+  "es": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Asignar Inquilino",
+      "assign-tenant-modal-title": "Asignar \"{{title}}\"",
+      "field-assignedTenant-label": "Inquilino Asignado",
+      "nav-tenantSelector-label": "Inquilino"
+    }
+  },
+  "et": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Määra Tenant",
+      "assign-tenant-modal-title": "Määra \"{{title}}\"",
+      "field-assignedTenant-label": "Määratud üürnik",
+      "nav-tenantSelector-label": "Üürnik"
+    }
+  },
+  "fa": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "اختصاص Tenant",
+      "assign-tenant-modal-title": "اختصاص \"{{title}}\"",
+      "field-assignedTenant-label": "مستاجر اختصاص یافته",
+      "nav-tenantSelector-label": "مستاجر"
+    }
+  },
+  "fr": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Attribuer un Locataire",
+      "assign-tenant-modal-title": "Attribuer \"{{title}}\"",
+      "field-assignedTenant-label": "Locataire Attribué",
+      "nav-tenantSelector-label": "Locataire"
+    }
+  },
+  "he": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "הקצה Tenant",
+      "assign-tenant-modal-title": "הקצה \"{{title}}\"",
+      "field-assignedTenant-label": "דייר מוקצה",
+      "nav-tenantSelector-label": "דייר"
+    }
+  },
+  "hr": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Dodijeli Najmoprimca",
+      "assign-tenant-modal-title": "Dodijeli \"{{title}}\"",
+      "field-assignedTenant-label": "Dodijeljeni stanar",
+      "nav-tenantSelector-label": "Podstanar"
+    }
+  },
+  "hu": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Hozzárendelési bérlő",
+      "assign-tenant-modal-title": "Rendelje hozzá a \"{{title}}\"",
+      "field-assignedTenant-label": "Kijelölt Bérlő",
+      "nav-tenantSelector-label": "Bérlő"
+    }
+  },
+  "hy": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Տեղադրել Tenant",
+      "assign-tenant-modal-title": "Հանձնել \"{{title}}\"",
+      "field-assignedTenant-label": "Հանձնարարված վարձակալ",
+      "nav-tenantSelector-label": "Տենանտ"
+    }
+  },
+  "is": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Úthluta sviði",
+      "assign-tenant-modal-title": "Úthluta \"{{title}}\"",
+      "field-assignedTenant-label": "Úthlutað svið",
+      "nav-tenantSelector-label": "Sía eftir sviði"
+    }
+  },
+  "it": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Assegna Tenant",
+      "assign-tenant-modal-title": "Assegna \"{{title}}\"",
+      "field-assignedTenant-label": "Inquilino Assegnato",
+      "nav-tenantSelector-label": "Inquilino"
+    }
+  },
+  "ja": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "テナントを割り当てる",
+      "assign-tenant-modal-title": "\"{{title}}\"を割り当てる",
+      "field-assignedTenant-label": "割り当てられたテナント",
+      "nav-tenantSelector-label": "テナント"
+    }
+  },
+  "ko": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "테넌트 지정",
+      "assign-tenant-modal-title": "\"{{title}}\"를 지정하십시오.",
+      "field-assignedTenant-label": "지정된 세입자",
+      "nav-tenantSelector-label": "세입자"
+    }
+  },
+  "lt": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Priskirkite nuomininką",
+      "assign-tenant-modal-title": "Paskirkite \"{{title}}\"",
+      "field-assignedTenant-label": "Paskirtas nuomininkas",
+      "nav-tenantSelector-label": "Nuomininkas"
+    }
+  },
+  "my": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "အသစ်ထည့်သည့် Tenant",
+      "assign-tenant-modal-title": "Tetapkan \"{{title}}\"",
+      "field-assignedTenant-label": "ခွဲစိုက်ထားသော အငှားယူသူ",
+      "nav-tenantSelector-label": "Penyewa"
+    }
+  },
+  "nb": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Tildel organisasjon",
+      "assign-tenant-modal-title": "Tildel \"{{title}}\"",
+      "field-assignedTenant-label": "Tildelt organisasjon",
+      "nav-tenantSelector-label": "Filtrer etter organisasjon"
+    }
+  },
+  "nl": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Toewijzen Tenant",
+      "assign-tenant-modal-title": "Wijs \"{{title}}\" toe",
+      "field-assignedTenant-label": "Toegewezen Huurder",
+      "nav-tenantSelector-label": "Huurder"
+    }
+  },
+  "pl": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Przypisz Najemcę",
+      "assign-tenant-modal-title": "Przypisz \"{{title}}\"",
+      "field-assignedTenant-label": "Przypisany Najemca",
+      "nav-tenantSelector-label": "Najemca"
+    }
+  },
+  "pt": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Atribuir Inquilino",
+      "assign-tenant-modal-title": "Atribuir \"{{title}}\"",
+      "field-assignedTenant-label": "Inquilino Atribuído",
+      "nav-tenantSelector-label": "Inquilino"
+    }
+  },
+  "ro": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Alocați Tenant",
+      "assign-tenant-modal-title": "Atribuiți \"{{title}}\"",
+      "field-assignedTenant-label": "Locatar Atribuit",
+      "nav-tenantSelector-label": "Locatar"
+    }
+  },
+  "rs": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Dodeli Tenant",
+      "assign-tenant-modal-title": "Dodelite \"{{title}}\"",
+      "field-assignedTenant-label": "Dodeljen stanar",
+      "nav-tenantSelector-label": "Podstanar"
+    }
+  },
+  "rs-latin": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Dodeli Tenant",
+      "assign-tenant-modal-title": "Dodeli \"{{title}}\"",
+      "field-assignedTenant-label": "Dodeljen stanar",
+      "nav-tenantSelector-label": "Podstanar"
+    }
+  },
+  "ru": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Назначить Арендатора",
+      "assign-tenant-modal-title": "Назначить \"{{title}}\"",
+      "field-assignedTenant-label": "Назначенный Арендатор",
+      "nav-tenantSelector-label": "Арендатор"
+    }
+  },
+  "sk": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Priradiť nájomcu",
+      "assign-tenant-modal-title": "Priradiť \"{{title}}\"",
+      "field-assignedTenant-label": "Pridelený nájomca",
+      "nav-tenantSelector-label": "Nájomca"
+    }
+  },
+  "sl": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Dodeli najemnika",
+      "assign-tenant-modal-title": "Dodeli \"{{title}}\"",
+      "field-assignedTenant-label": "Dodeljen najemnik",
+      "nav-tenantSelector-label": "Najemnik"
+    }
+  },
+  "sv": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Tilldela Hyresgäst",
+      "assign-tenant-modal-title": "Tilldela \"{{title}}\"",
+      "field-assignedTenant-label": "Tilldelad hyresgäst",
+      "nav-tenantSelector-label": "Hyresgäst"
+    }
+  },
+  "ta": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "டெனன்டை ஒதுக்குக",
+      "assign-tenant-modal-title": "\"{{title}}\"ஐ ஒதுக்கி வைக்கவும்.",
+      "field-assignedTenant-label": "ஒதுக்கப்பட்ட Tenant",
+      "nav-tenantSelector-label": "Tenant"
+    }
+  },
+  "th": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "กำหนดผู้เช่า",
+      "assign-tenant-modal-title": "มอบหมาย \"{{title}}\"",
+      "field-assignedTenant-label": "ผู้เช่าที่ได้รับการกำหนด",
+      "nav-tenantSelector-label": "ผู้เช่า"
+    }
+  },
+  "tr": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Kiracı Ata",
+      "assign-tenant-modal-title": "\"{{title}}\" atayın.",
+      "field-assignedTenant-label": "Atanan Kiracı",
+      "nav-tenantSelector-label": "Kiracı"
+    }
+  },
+  "uk": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Призначити орендаря",
+      "assign-tenant-modal-title": "Призначте \"{{title}}\"",
+      "field-assignedTenant-label": "Призначений орендар",
+      "nav-tenantSelector-label": "Орендар"
+    }
+  },
+  "vi": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "Giao Tenant",
+      "assign-tenant-modal-title": "Gán \"{{title}}\"",
+      "field-assignedTenant-label": "Người thuê đã được chỉ định",
+      "nav-tenantSelector-label": "Người thuê"
+    }
+  },
+  "zh": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "分配租户",
+      "assign-tenant-modal-title": "分配\"{{title}}\"",
+      "field-assignedTenant-label": "指定租户",
+      "nav-tenantSelector-label": "租户"
+    }
+  },
+  "zh-TW": {
+    "plugin-multi-tenant": {
+      "assign-tenant-button-label": "指派租戶",
+      "assign-tenant-modal-title": "將 \"{{title}}\"",
+      "field-assignedTenant-label": "指派的租用戶",
+      "nav-tenantSelector-label": "租戶"
+    }
+  }
+}

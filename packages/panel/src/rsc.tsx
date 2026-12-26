@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType, ReactElement, ReactNode } from 'react'
 
 import { useNavigation } from './router.tsx'
 import * as panel from './server/index.ts'
@@ -48,3 +48,8 @@ export const MinimalTemplate = ({
   children?: ReactNode
   className?: string
 }) => <panel.MinimalTemplate className={className}>{children}</panel.MinimalTemplate>
+
+export const Logo = () => {
+  const { props } = (useNavigation().state.page.view ?? {}) as ReactElement<{ CustomLogo?: ReactNode }>
+  return props?.CustomLogo ?? <panel.Logo />
+}
