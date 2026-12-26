@@ -1,8 +1,9 @@
 mod common;
 
 use cargohold::{
-    Cms, Collection, CollectionAdmin, CollectionSpecific, Config, Create, Document, DocumentExt,
-    Find, FindById, Hierarchy, HierarchyAdmin, Id, LocalApi, Memory, RequestOptions, UpdateById,
+    Cms, Collection, CollectionAdmin, CollectionSpecific, Config, Create, DeleteById, Document,
+    DocumentExt, Find, FindById, Hierarchy, HierarchyAdmin, Id, LocalApi, Memory, RequestOptions,
+    UpdateById,
     db::{self, DbContext},
     document, field, relationship, start, text,
 };
@@ -37,6 +38,15 @@ async fn create(cms: &Cms, title: &str, parent: Option<&Id>) -> Id {
     let data = document! { "title": title, "parent": parent };
     let args = Create::new("pages", data).override_access(true);
     cms.create(args).await.unwrap().id().unwrap()
+}
+
+async fn set_parent(cms: &Cms, id: &Id, parent: &Id) {
+    let update = db::UpdateOne {
+        filter: field("id").equals(id.clone()),
+        ..db::UpdateOne::new("pages", document! { "parent": parent })
+    };
+    let context = DbContext::default();
+    cms.db.update_one(&context, update).await.unwrap();
 }
 
 fn find() -> Find {
@@ -161,18 +171,59 @@ fn parents_that_form_a_circle_in_the_database_end_the_path() {
         let cms = cms(pages(Hierarchy::new()).read_access(|_| true)).await;
         let first = create(&cms, "first", None).await;
         let second = create(&cms, "second", Some(&first)).await;
-        let update = db::UpdateOne {
-            filter: field("id").equals(first.clone()),
-            ..db::UpdateOne::new("pages", document! { "parent": &second })
-        };
-        cms.db
-            .update_one(&DbContext::default(), update)
-            .await
-            .unwrap();
+        set_parent(&cms, &first, &second).await;
         let doc = cms.find_by_id(with_paths(&second)).await.unwrap().unwrap();
         assert!(doc.text("_h_slugPath").unwrap().ends_with("first/second"));
         let req = cms.request(RequestOptions::default());
         assert_eq!(ancestors(&req, "pages", second).await.unwrap().len(), 2);
+    });
+}
+
+#[test]
+fn a_document_cannot_be_created_below_itself() {
+    run(async {
+        let cms = cms(pages(Hierarchy::new())).await;
+        let Id::Number(first) = create(&cms, "first", None).await else {
+            panic!("the ID is a number");
+        };
+        let data = document! { "title": "second", "parent": first + 1 };
+        let args = Create::new("pages", data).override_access(true);
+        assert_eq!(cms.create(args).await.unwrap_err().status, 400);
+    });
+}
+
+#[test]
+fn deleting_ends_when_parents_form_a_circle() {
+    run(async {
+        let cms = cms(pages(Hierarchy::new())).await;
+        let own = create(&cms, "own", None).await;
+        let first = create(&cms, "first", None).await;
+        let second = create(&cms, "second", Some(&first)).await;
+        create(&cms, "third", Some(&second)).await;
+        set_parent(&cms, &own, &own).await;
+        set_parent(&cms, &first, &second).await;
+        for id in [own, first] {
+            let args = DeleteById::new("pages", id).override_access(true);
+            cms.delete_by_id(args).await.unwrap();
+        }
+        assert!(cms.find(find()).await.unwrap().docs.is_empty());
+    });
+}
+
+#[test]
+fn many_levels_are_deleted() {
+    run(async {
+        let cms = cms(pages(Hierarchy::new())).await;
+        let mut ids = Vec::new();
+        for _ in 0..500 {
+            ids.push(create(&cms, "page", None).await);
+        }
+        for pair in ids.windows(2) {
+            set_parent(&cms, &pair[1], &pair[0]).await;
+        }
+        let args = DeleteById::new("pages", ids[0].clone()).override_access(true);
+        cms.delete_by_id(args).await.unwrap();
+        assert!(cms.find(find()).await.unwrap().docs.is_empty());
     });
 }
 

@@ -33,7 +33,8 @@ What hierarchies do differently from Payload:
 - After writing a document below several others, its path and those of populated parents have all titles. Payload writes the ID of some of them in place of the title there.
 - The ID 0 is a parent that does not exist, also in a field for several folders or tags. Payload ignores it there.
 - The parent and the allowed types of a folder are checked like any other relationship and select field: text that is no ID, a type that does not exist and a type that is listed twice are invalid. Payload adds these fields without their checks, so it saves a type twice, answers the other two with status 500, and `validate` finds nothing wrong. The ID of the parent may be text, such as `"1"`, as in Payload. There this only works as long as the app does not define the field itself.
-- If the parents of documents form a circle in the database, the path ends there. Payload never answers.
+- If the parents of documents form a circle in the database, the path ends there and deleting one of them deletes all. Payload never answers.
+- The parent of a new document has to exist, on databases that count their IDs. In Payload a document can name the ID that it will get itself, and deleting it never ends. For other IDs the answer is 400 instead of 500.
 - `hierarchyCacheStats` in the context is not filled in. Each level above the documents found is read once for all of them.
 
 `crates/versions/tests` covers what Payload tests inside JavaScript, by changing the running config or watching the database: `saving.rs` for the limit of versions, the `draft` flag of hooks and failing writes, `locks.rs` for old locks, `hierarchies.rs` for how often ancestors are read.

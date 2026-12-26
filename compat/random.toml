@@ -287,6 +287,13 @@ difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
 area = "versions-and-globals"
+databases = ["postgres", "sqlite"]
+reason = "A new document cannot name the ID that it will get as its parent. Payload saves it and never ends when it is deleted"
+request = '^ *create [^\n]*\b(parent\w*|_h_\w+)"?: ?"?\d'
+difference = '^create: (status: Payload 201, Cargohold 400 .*|body\.errors: Payload nothing, .*)Hierarchy item with ID \d+ not found|^create: body\.data\.doc: Payload \{.*, Cargohold null$'
+
+[[on_purpose]]
+area = "versions-and-globals"
 reason = "The allowed types of a folder are checked like any other select field, Payload saves the same type twice"
 request = '\ballowedTypes"?: ?\[[^\]]*\b([\w-]+)\b[^\]]*\b\1\b'
 difference = '"label":"Allowed types","message":"This field has the following invalid selections|^create: body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
@@ -350,7 +357,7 @@ difference = '\.customStorageId: Payload "storage-\d+", Cargohold "storage-\d+"$
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Payload keeps the old times when the row of the document itself has nothing else to save"
-request = '^ *(update( many| global)?) '
+request = '^ *(update( many| global)?|restore) '
 difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "(now|\d{4}-[^"]+)", Cargohold "\d{4}-[^"]+")$'
 
 [[on_purpose]]
@@ -382,7 +389,7 @@ difference = 'Cargohold (500|null$|\[.*"statusCode":500|"\d{4}-)'
 area = "write-path"
 reason = "An `updatedAt` in an update is not used. Payload checks it in collections that share a list of fields with others"
 request = '^ *update( many)? [^\n]*updatedAt"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)'
+difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)|^versions: body\.(docs: Payload \d+ items, Cargohold \d+ items|totalDocs: Payload \d+, Cargohold \d+)$'
 
 [[on_purpose]]
 area = "hooks-and-local-api"
