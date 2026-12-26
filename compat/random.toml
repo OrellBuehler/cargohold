@@ -67,7 +67,7 @@ apps = ["queues/config.schedules-autocron"]
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A limit that is no number is answered as 0 and not repeated"
-request = '[?&]limit(=(?!-?[\d.]+(&|$))|&|$)'
+request = '[?&]limit(=(?!-?(\d+\.?|\.\d)\d*(&|$))|&|$)'
 difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
 
 [[on_purpose]]
@@ -127,7 +127,7 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` or an empty date in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?( [^=&\n]*)?(=([^&\n]*,)?)?(&|$)'
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?( [^=&\n]*)?(=([^&\n]*,)?)?(,|&|$)'
 
 [[on_purpose]]
 area = "postgres"
