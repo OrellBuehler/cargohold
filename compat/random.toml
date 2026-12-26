@@ -827,4 +827,4 @@ area = "sqlite"
 databases = ["sqlite"]
 reason = "A list in place of an object with languages is left out. Payload stores the places in the list as languages"
 request = '\?(\S*&)?locale=all .*":\['
-difference = '\.\d+: Payload .*, Cargohold nothing$|\.\w\w: Payload nothing, Cargohold \[\]$'
+difference = '\.\d+: Payload .*, Cargohold nothing$|(\.\w\w|^delete: body\.doc\.\S+): Payload nothing, Cargohold \[\]$'
