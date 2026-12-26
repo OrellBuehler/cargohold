@@ -339,6 +339,49 @@ pub trait Js {
             .map(|items| items.iter().rev().cloned().collect())
     }
 
+    fn at(&self, place: impl Js) -> Option<Value> {
+        let place = whole(place.to_number());
+        match (self.view(), place < 0.0) {
+            (View::Array(items), true) => items.iter().nth_back((-place - 1.0) as usize).cloned(),
+            (View::Array(items), false) => items.get(place as usize).cloned(),
+            (_, true) => {
+                let place = self.length()? as f64 + place;
+                self.char_at(place)
+                    .filter(|_| place >= 0.0)
+                    .map(Value::from)
+            }
+            (_, false) => {
+                let letter = self.char_at(place).filter(|letter| !letter.is_empty());
+                letter.map(Value::from)
+            }
+        }
+    }
+
+    fn concat(&self, other: impl Js) -> Option<Value> {
+        match self.view() {
+            View::Array(items) => {
+                let mut items = items.clone();
+                match other.view() {
+                    View::Array(more) => items.extend_from_slice(more),
+                    _ => items.push(other.to_json().unwrap_or_default()),
+                }
+                Some(items.into())
+            }
+            View::Text(text) => Some((text.into_owned() + &other.to_text()).into()),
+            _ => None,
+        }
+    }
+
+    fn flat(&self) -> Option<Value> {
+        self.list().map(|items| {
+            let inner = |item: &Value| match item {
+                Value::Array(items) => items.clone(),
+                item => vec![item.clone()],
+            };
+            items.iter().flat_map(inner).collect()
+        })
+    }
+
     fn join(&self, separator: &str) -> Option<String> {
         self.list().map(|items| {
             let text = |item: &Value| match item {
@@ -443,6 +486,12 @@ impl Js for Value {
             Self::Array(items) => View::Array(items),
             Self::Object(document) => View::Object(document),
         }
+    }
+}
+
+impl Js for Vec<Value> {
+    fn view(&self) -> View<'_> {
+        View::Array(self)
     }
 }
 

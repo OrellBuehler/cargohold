@@ -1,6 +1,9 @@
+mod callbacks;
 mod calls;
 mod changes;
+mod collections;
 mod conditions;
+mod dates;
 mod local_api;
 mod loops;
 mod members;
@@ -34,6 +37,7 @@ use crate::{
     closure::{self, Environment},
     graph::{Graph, Item, Node, NodeKind},
     json,
+    module::JS_FUNCTIONS,
     project::{FileId, Project, Resolved, SiteId},
     rust::{is_keyword, quote, snake},
     shapes::Signature,
@@ -43,6 +47,8 @@ use outputs::Output;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const OUTER_JOB: &str = "args.job";
+const WAIT: &str = ".await";
+const LATER_WAIT: &str = ".\0await";
 
 type Result<T> = std::result::Result<T, Stop>;
 
@@ -130,6 +136,14 @@ struct Mode {
     throws: bool,
     owns_job: bool,
     kept: Option<String>,
+    reserved: HashSet<String>,
+}
+
+impl Mode {
+    fn names(&self, own: &str) -> HashSet<String> {
+        let own = [own.to_string()].into_iter();
+        own.chain(self.reserved.iter().cloned()).collect()
+    }
 }
 
 enum Local {
@@ -202,6 +216,16 @@ struct Source<'a> {
     body: Body<'a>,
 }
 
+impl<'a> Source<'a> {
+    fn patterns(&self) -> Vec<&'a BindingPattern<'a>> {
+        let parameters = &self.parameters.items;
+        parameters
+            .iter()
+            .map(|parameter| &parameter.pattern)
+            .collect()
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Body<'a> {
     Value(&'a Expression<'a>),
@@ -266,7 +290,7 @@ pub fn translate(
                 environment,
                 locals: HashMap::new(),
                 root: parameters.name,
-                names: HashSet::from([parameters.name.to_string()]),
+                names: mode.names(parameters.name),
                 variables: HashSet::new(),
                 changed: HashSet::new(),
                 captures: None,
@@ -289,7 +313,10 @@ pub fn translate(
             })
         });
         match attempt {
-            Ok(translation) => return Ok(translation),
+            Ok(mut translation) => {
+                translation.body = translation.body.replace(LATER_WAIT, WAIT);
+                return Ok(translation);
+            }
             Err(reason) => last = reason,
         }
     }
@@ -308,7 +335,12 @@ fn attempts(
                 true => mode.throws = true,
                 false => return Err("waits in a function that cannot wait".into()),
             },
-            Ok(translation) => return Ok(translation),
+            Ok(translation) => match hidden_function(&translation.body, &mode.reserved) {
+                Some(name) => {
+                    mode.reserved.insert(name.into());
+                }
+                None => return Ok(translation),
+            },
             Err(Stop::Throws) if !mode.throws && can_throw => mode.throws = true,
             Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
@@ -316,6 +348,27 @@ fn attempts(
             Err(stop) => return Err(stop.reason()),
         }
     }
+}
+
+fn hidden_function(code: &str, reserved: &HashSet<String>) -> Option<&'static str> {
+    let functions = JS_FUNCTIONS.iter().chain(&["field", "json_response"]);
+    let others = functions.filter(|name| !reserved.contains(**name));
+    others.copied().find(|name| {
+        let mut is_variable = false;
+        let mut calls = 0;
+        for at in places(code, name) {
+            let (before, after) = (&code[..at], &code[at + name.len()..]);
+            let is_own = [format!("let {name} = "), format!("let mut {name} = ")]
+                .iter()
+                .any(|binding| before.ends_with(binding.as_str()));
+            match after.starts_with('(') {
+                true if is_own => calls += 1,
+                true => calls += 2,
+                false => is_variable = true,
+            }
+        }
+        is_variable && calls > 1
+    })
 }
 
 fn ends(statements: &[Statement<'_>]) -> bool {
@@ -345,7 +398,7 @@ fn filled(code: &str) -> Option<String> {
 }
 
 fn waits(code: &str) -> bool {
-    code.contains(".await")
+    code.contains(WAIT)
 }
 
 fn inside(code: &str) -> Option<&str> {
@@ -365,11 +418,31 @@ fn passed(code: &str, name: &str) -> String {
     code
 }
 
-fn mentions(code: &str, name: &str) -> bool {
-    code.match_indices(name).any(|(at, _)| {
-        let is_letter = |letter: char| letter.is_alphanumeric() || letter == '_';
-        !code[..at].ends_with(is_letter) && !code[at + name.len()..].starts_with(is_letter)
+fn is_whole(code: &str) -> bool {
+    let mut depth = 0;
+    code.chars().all(|letter| {
+        depth += match letter {
+            '(' | '{' => 1,
+            ')' | '}' => -1,
+            _ => 0,
+        };
+        depth >= 0
     })
+}
+
+fn places(code: &str, name: &str) -> impl Iterator<Item = usize> {
+    let is_letter = |letter: char| letter.is_alphanumeric() || letter == '_';
+    code.match_indices(name)
+        .map(|(at, _)| at)
+        .filter(move |at| {
+            let (before, after) = (&code[..*at], &code[at + name.len()..]);
+            let is_part = before.ends_with('.') && !before.ends_with("..");
+            !is_part && !before.ends_with(is_letter) && !after.starts_with(is_letter)
+        })
+}
+
+fn mentions(code: &str, name: &str) -> bool {
+    places(code, name).next().is_some()
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -441,6 +514,10 @@ impl<'a> Translator<'_, 'a> {
                 .replace(
                     &format!("for mut {name} in &mut "),
                     &format!("for {name} in &mut "),
+                )
+                .replace(
+                    &format!("for mut {name} in objects_mut("),
+                    &format!("for {name} in objects_mut("),
                 );
         }
         if self.mode.fills_output {
@@ -530,7 +607,15 @@ impl<'a> Translator<'_, 'a> {
                     self.bind(&property.value, term);
                 }
                 if let Some(rest) = &pattern.rest {
-                    self.bind(&rest.argument, stop("collects the other properties"));
+                    let names = pattern.properties.iter();
+                    let names = names.map(|property| json::key(&property.key)).collect();
+                    let term = match (&source, names) {
+                        (Ok(term), Some(names)) => self.other_properties(term, names),
+                        (Err(reason), _) => stop(reason.clone()),
+                        (_, None) => stop("has a computed key"),
+                    };
+                    let term = term.map(|term| self.kept(&rest.argument, term));
+                    self.bind(&rest.argument, term);
                 }
             }
             BindingPattern::AssignmentPattern(pattern) => {
@@ -548,8 +633,29 @@ impl<'a> Translator<'_, 'a> {
                         self.bind(element, term);
                     }
                 }
+                if let Some(rest) = &pattern.rest {
+                    let term = match &source {
+                        Ok(term) => self.other_items(term, pattern.elements.len()),
+                        Err(reason) => stop(reason.clone()),
+                    };
+                    let term = term.map(|term| self.kept(&rest.argument, term));
+                    self.bind(&rest.argument, term);
+                }
             }
         }
+    }
+
+    fn kept(&mut self, pattern: &BindingPattern<'a>, term: Term) -> Term {
+        if self.is_in_callback || matches!(term.kind, Kind::Constant | Kind::Undefined) {
+            return term;
+        }
+        let name = self.name(
+            pattern
+                .get_identifier_name()
+                .map_or("rest", |name| name.as_str()),
+        );
+        self.first.push(format!("let {name} = {};", term.code));
+        Term::place(name, term.kind)
     }
 
     fn try_out<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
@@ -661,6 +767,9 @@ impl<'a> Translator<'_, 'a> {
                 "args.tasks.job().prop(\"taskStatus\")",
                 Kind::Json,
             )),
+            Kind::Map | Kind::Set if key == "size" => {
+                Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
+            }
             Kind::Context => Ok(Term::new(
                 format!("{}.get({})", term.code, quote(key)),
                 Kind::Owned,
