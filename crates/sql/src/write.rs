@@ -4,7 +4,10 @@ use cargohold_contracts::{Document, Error, Result, Value, js_date_string, now_is
 use http::StatusCode;
 use indexmap::{IndexMap, IndexSet};
 
-use crate::layout::{BlockNode, ColumnNode, Node, NodeKind, Rows, Stored};
+use crate::{
+    layout::{BlockNode, ColumnNode, Node, NodeKind, Rows, Stored},
+    sql::value_text,
+};
 
 pub(crate) type Row<'a> = IndexMap<&'a str, Cell>;
 
@@ -394,11 +397,11 @@ impl<'a> Writer<'a, '_> {
             return;
         }
         let relation = |order: Option<usize>, item: Value| {
-            let (to, id) = match (to, item) {
+            let (slug, id) = match (to, item) {
                 (Some(to), item) => (to.to_string(), item),
                 (None, Value::Object(mut item)) => {
-                    let to = item.swap_remove("relationTo")?.as_str()?.to_string();
-                    (to, item.swap_remove("value")?)
+                    let slug = value_text(&item.swap_remove("relationTo")?);
+                    (slug.unwrap_or_default(), item.swap_remove("value")?)
                 }
                 (None, _) => return None,
             };
@@ -406,10 +409,10 @@ impl<'a> Writer<'a, '_> {
                 Value::Object(mut document) => document.swap_remove("id")?,
                 id => id,
             };
-            is_truthy(&id).then(|| Related {
+            (to.is_none() || is_truthy(&id)).then(|| Related {
                 spot: spot.clone(),
                 order,
-                to,
+                to: slug,
                 id,
             })
         };

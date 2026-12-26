@@ -317,6 +317,10 @@ fn leaves_out_links_to_unknown_collections() {
         for (many, left) in [
             (json!({ "$push": [unknown.clone()] }), json!([known])),
             (json!([unknown.clone()]), json!([])),
+            (json!([known.clone()]), json!([known])),
+            (json!([{ "relationTo": 1.5, "value": 1 }]), json!([])),
+            (json!([known.clone()]), json!([known])),
+            (json!([{ "relationTo": "tags", "value": null }]), json!([])),
         ] {
             let data = document! { "one": unknown.clone(), "many": many };
             let args = UpdateOne::new("posts", data).id(id.as_i64().unwrap());

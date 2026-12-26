@@ -11,7 +11,10 @@ use crate::{
     schema::{Column, ColumnKind, IdColumn, Table},
     sql::{Sql, array_literal, bind_column, value_text},
     store::{Batch, Context, Failure, Store},
-    write::{Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, writes},
+    write::{
+        Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, is_truthy,
+        writes,
+    },
 };
 
 const MAX_BINDS: usize = 65_535;
@@ -510,10 +513,15 @@ impl Store {
         pushed: Vec<Related>,
         removed: Vec<Related>,
     ) -> Result<()> {
+        let column = |relation: &Related| {
+            let column = target.targets.get(&relation.to);
+            column.filter(|_| is_truthy(&relation.id))
+        };
         let columns = &self.table(&target.table)?.columns;
         let mut values = Vec::with_capacity(relations.len());
         for relation in relations {
-            let Some((key, _)) = columns.get_key_value(&format!("{}ID", relation.to)) else {
+            let key = columns.get_key_value(&format!("{}ID", relation.to));
+            let (Some((key, _)), Some(_)) = (key, column(&relation)) else {
                 continue;
             };
             let mut row = spot_row(relation.spot, relation.order, id);
@@ -533,7 +541,7 @@ impl Store {
             equals(sql, &column.name, &relation.id);
         };
         for relation in pushed {
-            let Some(column) = target.targets.get(&relation.to) else {
+            let Some(column) = column(&relation) else {
                 continue;
             };
             let mut sql = Sql::from("insert into ");
@@ -562,7 +570,7 @@ impl Store {
             batch.add(sql);
         }
         for relation in removed {
-            let Some(column) = target.targets.get(&relation.to) else {
+            let Some(column) = column(&relation) else {
                 continue;
             };
             let mut sql = Sql::from("delete from ");
