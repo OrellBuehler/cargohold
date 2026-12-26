@@ -24,7 +24,6 @@ What versions do differently from Payload:
 - `beforeRead` of a global works when one version is found by its ID. Payload loses the content of the version there.
 - A virtual field that is selected inside a version is filled in. Payload leaves it empty.
 - A `_status` other than `draft` and `published` is an invalid field. With a status per language, Payload passes it to the database, which refuses it with status 500.
-- A localized field in a block that was never filled in is left out of versions and updated documents on Postgres. Payload stores an empty row for every language there and answers `null`.
 
 What hierarchies do differently from Payload:
 
