@@ -463,3 +463,37 @@ area = "login-and-access"
 reason = "A rule with several conditions in one object is ported with `.and()`, which gives an `and` list of the same meaning"
 request = '\baccess access-join-notes\b'
 difference = '^access: body\.\w+\.where\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A checkbox is compared with `true`, `false`, 1 and 0, also in lists. Payload takes every other text for true, also `0` and the `false` in a list"
+request = '=(?!(true|false|1)(&|\n))[^\n]*\n(.*\n)*checkbox '
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "`not_like` on numbers and relationships means `not_equals`. Payload compares `2` with `2.0`, so it finds every document that has a value"
+request = '^(number|relationship|upload)( of [a-z ]*(blocks|fields))? not_like='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "`select` returns points, Payload leaves them out"
+request = '\bselect\b'
+difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "A number, `true` or `false` in a field for text is stored as `5` or `true`. Payload stores `5.0` and `1.0`, because its driver sends every number as a decimal"
+difference = ': Payload "-?\d+\.0", Cargohold "(-?\d+|true|false)"$'
+
+[[on_purpose]]
+area = "sqlite"
+databases = ["sqlite"]
+reason = "An unknown `_status` and a `createdAt` that is no date are refused, Payload stores them"
+request = '"_status":(?!"(draft|published)"|null)|\b(created|deleted|updated)At"?: ?"(?!\d)'
+difference = '^((create|update)( many| global)?: (status: Payload 20\d, Cargohold 400 |body\.)|(read after [\w ]+|versions): )'

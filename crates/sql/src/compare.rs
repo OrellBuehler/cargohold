@@ -531,7 +531,7 @@ impl Column<'_> {
                 Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Null | Operand::Never => "false".into(),
             },
-            Operator::NotLike if is_converted => match operand(value) {
+            Operator::NotLike if is_converted && !is_exact => match operand(value) {
                 Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Null | Operand::Never => "false".into(),
             },

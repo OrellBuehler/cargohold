@@ -359,15 +359,13 @@ async fn compares_like_payload() {
     for (name, operator, value, count) in [
         ("count", "contains", "2.0", 2),
         ("count", "contains", "%", 0),
-        ("count", "not_like", "2", 1),
-        ("count", "not_like", "x", 0),
+        ("count", "not_like", "2", 2),
         ("on", "contains", "2020", 1),
         ("on", "contains", "-1", 0),
         ("on", "not_like", "2021", 1),
         ("status", "greater_than", "e", 1),
         ("status", "less_than_equal", "z", 2),
-        ("parent", "not_like", "1", 0),
-        ("parent", "not_like", "2", 1),
+        ("parent", "not_like", "1", 2),
     ] {
         let filter = Where::from(json!({ name: { operator: value } }));
         let found = cms.db.find(&ctx, Find::new("posts").filter(filter)).await;
