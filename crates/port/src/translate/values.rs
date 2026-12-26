@@ -32,7 +32,7 @@ impl<'a> Translator<'_, 'a> {
                     let name = quote(member.property.name.as_str());
                     return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
                 }
-                if let Some(term) = self.part_from_environment(member)? {
+                if let Some(term) = self.environment_part(member)? {
                     return Ok(term);
                 }
                 let object = self.object_of(&member.object)?;

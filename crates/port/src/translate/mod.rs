@@ -946,7 +946,7 @@ impl<'a> Translator<'_, 'a> {
                 {
                     return self.collator(&new.arguments);
                 }
-                match self.from_environment(file, initializer) {
+                match self.environment_value(file, initializer) {
                     Ok(None) => {}
                     Ok(Some(term)) => return Ok(term),
                     Err(Stop::Reason(_)) => return unknown(),
@@ -998,7 +998,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn from_environment(
+    fn environment_value(
         &mut self,
         file: FileId,
         value: &'a Expression<'a>,
@@ -1029,10 +1029,7 @@ impl<'a> Translator<'_, 'a> {
         }))
     }
 
-    fn part_from_environment(
-        &mut self,
-        member: &StaticMemberExpression<'a>,
-    ) -> Result<Option<Term>> {
+    fn environment_part(&mut self, member: &StaticMemberExpression<'a>) -> Result<Option<Term>> {
         let Expression::Identifier(name) = member.object.get_inner_expression() else {
             return Ok(None);
         };
@@ -1058,7 +1055,7 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         match value {
-            Some(value) => self.from_environment(file, value),
+            Some(value) => self.environment_value(file, value),
             None => Ok(None),
         }
     }
