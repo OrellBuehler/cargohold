@@ -1,7 +1,7 @@
 use cargohold::{
-    AccessArgs, AdminConfig, Block, Collection, Config, FieldAdmin, FieldKind, Labels,
-    Localization, Timezone, TypescriptConfig, document,
-    js::{Js, Prop},
+    AccessArgs, AdminConfig, Block, Collection, Config, DateField, EmailMessage, FieldAdmin,
+    FieldBuilder, GroupField, Labels, Localization, Timezone, TypescriptConfig, document,
+    js::{Js, Prop, change_field},
     plugins::form_builder::{
         BeforeEmailArgs, FormBuilderOptions, date_block, form_builder_plugin, text_block,
     },
@@ -17,28 +17,30 @@ fn color_field() -> Block {
         .labels(Labels::new("Color", "Colors"))
 }
 
-fn date_field() -> Block {
+fn before_email(args: BeforeEmailArgs) -> Vec<EmailMessage> {
+    args.emails
+}
+
+fn date_form_field() -> Block {
     let mut block = date_block();
-    for field in &mut block.fields {
-        if field.name() != Some("defaultValue") {
-            continue;
-        }
-        field.base.admin = FieldAdmin::new().description("This is a date field");
-        if let FieldKind::Date(date) = &mut field.kind {
-            date.timezone = Some(Timezone::Enabled(true));
-        }
-    }
+    change_field(
+        &mut block.fields,
+        "defaultValue",
+        |field: FieldBuilder<DateField>| {
+            field
+                .admin(FieldAdmin::new().description("This is a date field"))
+                .timezone(Timezone::Enabled(true))
+        },
+    );
     block
 }
 
-fn submission_overrides(mut collection: Collection) -> Collection {
-    for field in &mut collection.fields {
-        if field.name() == Some("payment")
-            && let FieldKind::Group(group) = &mut field.kind
-        {
-            group.fields.push(text("stripeCheckoutSession").into());
-        }
-    }
+fn form_submissions_overrides(mut collection: Collection) -> Collection {
+    change_field(
+        &mut collection.fields,
+        "payment",
+        |field: FieldBuilder<GroupField>| field.field(text("stripeCheckoutSession")),
+    );
     collection
         .update_access(|args: AccessArgs| args.req.user.prop("roles").includes("admin"))
         .field(text("custom"))
@@ -65,9 +67,9 @@ pub fn config(config: Config) -> Config {
         )
         .plugin(form_builder_plugin(
             FormBuilderOptions::new()
-                .before_email(|args: BeforeEmailArgs| args.emails)
+                .before_email(before_email)
                 .field("colorField", color_field())
-                .field("date", date_field())
+                .field("date", date_form_field())
                 .field("payment", true)
                 .field(
                     "text",
@@ -75,7 +77,7 @@ pub fn config(config: Config) -> Config {
                 )
                 .field("upload", true)
                 .form_overrides(|collection| collection.field(text("custom")))
-                .form_submission_overrides(submission_overrides)
+                .form_submission_overrides(form_submissions_overrides)
                 .redirect_relationships(["pages"])
                 .upload_collections(["media", "documents"]),
         ))

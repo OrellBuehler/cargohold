@@ -1,6 +1,7 @@
 use cargohold::{
-    Api, Collection, CollectionVersions, Document, FieldAdmin, ReadHookArgs, Value, js::Js, point,
-    relationship, text,
+    Api, Collection, CollectionVersions, Document, FieldAdmin, ReadHookArgs,
+    js::{Assign, Js, Prop, keys},
+    point, relationship, text,
 };
 
 pub fn posts() -> Collection {
@@ -36,23 +37,20 @@ pub fn posts() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-fn posts_before_read(args: ReadHookArgs) -> Document {
-    let ReadHookArgs { mut doc, req, .. } = args;
-    if req.api != Api::Mcp {
-        return doc;
-    }
-    let marked = |title: &str| Value::from(format!("{title} (MCP Hook Override)"));
-    match doc.get_mut("title") {
-        Some(Value::Object(title)) => {
-            for (_, title) in title.iter_mut() {
-                *title = marked(&title.to_text());
+fn posts_before_read(mut args: ReadHookArgs) -> Option<Document> {
+    if args.req.api == Api::Mcp {
+        if args.doc.prop("title").type_of() == "object" && !args.doc.prop("title").is_null() {
+            for locale in keys(args.doc.prop("title")).list().into_iter().flatten() {
+                let value = format!(
+                    "{} (MCP Hook Override)",
+                    args.doc.prop("title").prop(&locale.to_text()).to_text()
+                );
+                args.doc.assign_at(&["title", &locale.to_text()], value);
             }
+        } else if args.doc.prop("title").type_of() == "string" {
+            let value = format!("{} (MCP Hook Override)", args.doc.prop("title").to_text());
+            args.doc.assign("title", value);
         }
-        Some(Value::String(title)) => {
-            let title = marked(title);
-            doc.insert("title".into(), title);
-        }
-        _ => {}
     }
-    doc
+    Some(args.doc)
 }

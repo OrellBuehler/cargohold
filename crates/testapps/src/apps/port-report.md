@@ -7,29 +7,28 @@ Written by `cargohold-port`, do not edit.
 | Apps | 139 |
 | Collections | 994 |
 | Globals | 125 |
-| Blocks | 401 |
-| Fields | 5617 |
+| Blocks | 402 |
+| Fields | 5648 |
 | Endpoints | 35 |
-| Functions | 1208 of 1459 |
-| Others that are written by hand | 230 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1144 of 1298 |
+| Functions | 1356 of 1570 |
+| Others that are written by hand | 200 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1269 of 1395 |
 
 ## Left to do
 
 - 2 times: changes a field that Payload adds
 - 1 times: depends on environment variables and has the value from the port
 - 2 times: has an unknown form
-- 39 times: has no counterpart yet
+- 10 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
-- 55 times: is not ported
+- 1 times: is built in, set `SENTRY_DSN`
+- 19 times: is not ported
+- 3 times: is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
-- 26 times: needs to be written by hand
+- 27 times: needs to be written by hand
+- 7 times: runs when the app starts, which is not ported
 - 10 times: was decided by an environment variable while porting
-
-### a11y/config
-
-- `plugins (seoPlugin)` is not ported, `a11y/config.ts:135`
 
 ### access_control/collections/owned_documents
 
@@ -38,6 +37,18 @@ Written by `cargohold-port`, do not edit.
 ### access_control/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `access-control/config.postgreslogs.ts:14`
+
+### admin/config
+
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `admin/config.ts:65`
+
+### auth/config
+
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `auth/config.ts:26`
+
+### base_path/config
+
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `base-path/config.ts:6`
 
 ### cli/config
 
@@ -115,11 +126,6 @@ Written by `cargohold-port`, do not edit.
 
 - `ui_field: a function in data` is not ported, `lexical/collections/Array/index.ts:37`
 
-### lexical/collections/lexical_fully_featured
-
-- `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:75`
-- `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:76`
-
 ### lexical/collections/lexical_link_feature
 
 - `rich_text: editor.link.fields` changes a field that Payload adds, `lexical/collections/LexicalLinkFeature/index.ts:33`
@@ -132,6 +138,10 @@ Written by `cargohold-port`, do not edit.
 
 - `custom_frontend_views: editor.features` needs to be written by hand, `lexical/collections/LexicalViewsFrontend/index.ts:25`
 
+### lexical/collections/rich_text
+
+- `converters` needs to be written by hand, `lexical/collections/RichText/index.ts:75`
+
 ### lexical/config
 
 - `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
@@ -142,31 +152,31 @@ Written by `cargohold-port`, do not edit.
 
 ### lexical_mdx/mdx/jsx_blocks/banner
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/banner.ts:10`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/banner.ts:10`
 
 ### lexical_mdx/mdx/jsx_blocks/code
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/code/code.ts:11`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/code/code.ts:11`
 
 ### lexical_mdx/mdx/jsx_blocks/inline_code
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/inlineCode.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/inlineCode.ts:5`
 
 ### lexical_mdx/mdx/jsx_blocks/package_install_options
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/packageInstallOptions.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/packageInstallOptions.ts:5`
 
 ### lexical_mdx/mdx/jsx_blocks/rest_examples
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/restExamples/index.ts:52`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/restExamples/index.ts:52`
 
 ### lexical_mdx/mdx/jsx_blocks/text_container
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainer.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/TextContainer.ts:5`
 
 ### lexical_mdx/mdx/jsx_blocks/text_container_no_trim
 
-- `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
+- `jsx` needs to be written by hand, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
 
 ### payload_cloud/config
 
@@ -184,125 +194,33 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:190`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
-- `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
 
 ### plugin_cloud_storage/config_composite_prefixes
 
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:190`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
-- `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
 
 ### plugin_cloud_storage/r2
 
 - `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:11`
 
-### plugin_ecommerce/config
-
-- `plugins (ecommercePlugin)` is not ported, `plugin-ecommerce/config.ts:45`
-
-### plugin_form_builder/config
-
-- `plugins (formBuilderPlugin)` is not ported, `plugin-form-builder/config.ts:67`
-
-### plugin_import_export/collections/pages
-
-- `custom: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:138`
-- `custom: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:34`
-- `custom_rel_id_name: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:89`
-- `custom_rel_name_email: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:72`
-- `custom_relationship: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:48`
-- `tab_to_csv: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:160`
-- `tab_to_csv: a function in data` is not ported, `plugin-import-export/collections/Pages.ts:182`
-
-### plugin_import_export/collections/posts_with_column_map
-
-- `shared_name: a function in data` is not ported, `plugin-import-export/collections/PostsWithColumnMap.ts:31`
-
-### plugin_import_export/collections/posts_with_field_hooks
-
-- `body: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:133`
-- `collapsible_field: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:199`
-- `custom_export: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:42`
-- `custom_import: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:57`
-- `deep_field: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:84`
-- `email: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:12`
-- `may_crash: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:153`
-- `note: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:108`
-- `row_field: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:178`
-- `sibling_echo: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:242`
-- `slug_from_title: a function in data` is not ported, `plugin-import-export/collections/PostsWithFieldHooks.ts:222`
-
-### plugin_import_export/collections/posts_with_hooks
-
-- `email: a function in data` is not ported, `plugin-import-export/collections/PostsWithHooks.ts:28`
-
-### plugin_import_export/config
-
-- `jobs_collection_overrides` needs to be written by hand because it takes `Collection`, `plugin-import-export/config.ts:125`
-- `plugins (importExportPlugin)` is not ported, `plugin-import-export/config.ts:145`
-- `storage` has no counterpart yet, `plugin-import-export/config.ts:410`
-
 ### plugin_mcp/collections/media
 
 - `upload.uploadInstructions` has no counterpart yet, `plugin-mcp/collections/Media.ts:23`
 
-### plugin_mcp/collections/pages
-
-- `pages_update_access` needs to be written by hand because it reads `collections`, `plugin-mcp/collections/Pages.ts:11`
-
-### plugin_mcp/collections/posts
-
-- `posts_before_read` needs to be written by hand because it compares with "MCP", `plugin-mcp/collections/Posts.ts:50`
-
 ### plugin_mcp/config
 
-- `plugins (mcpPlugin)` is not ported, `plugin-mcp/config.ts:90`
 - `plugins` is not ported, `plugin-mcp/config.ts:66`
-
-### plugin_multi_tenant/collections/menu_items
-
-- `collection_tenant_read_access` needs to be written by hand because it calls `getUserTenantIDs`, `plugin-multi-tenant/collections/MenuItems.ts:7`
-- `collection_tenant_update_and_delete_access` needs to be written by hand because it calls `getUserTenantIDs`, `plugin-multi-tenant/collections/MenuItems.ts:46`
-
-### plugin_multi_tenant/config
-
-- `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
-
-### plugin_multi_tenant/config_base
-
-- `filter_available_locales` needs to be written by hand because it takes `FilterLocalesArgs`, `plugin-multi-tenant/config.base.ts:165`
-- `post_unassign_tenant_id_handler` needs to be written by hand because it waits for `req.payload.db.updateOne({`, `plugin-multi-tenant/config.base.ts:88`
-
-### plugin_multi_tenant/config_conditional_provider
-
-- `plugins (multiTenantPlugin)` is not ported, `plugin-multi-tenant/config.base.ts:102`
-
-### plugin_nested_docs/config
-
-- `plugins (nestedDocsPlugin)` is not ported, `plugin-nested-docs/config.ts:29`
-- `plugins (nestedDocsPlugin)` is not ported, `plugin-nested-docs/config.ts:34`
-
-### plugin_redirects/config
-
-- `plugins (redirectsPlugin)` is not ported, `plugin-redirects/config.ts:53`
-
-### plugin_search/config
-
-- `plugins (searchPlugin)` is not ported, `plugin-search/config.ts:120`
-- `plugins (searchPlugin)` is not ported, `plugin-search/config.ts:62`
 
 ### plugin_sentry/config
 
-- `plugins (sentryPlugin)` is not ported, `plugin-sentry/config.ts:37`
-
-### plugin_seo/config
-
-- `plugins (seoPlugin)` is not ported, `plugin-seo/config.ts:80`
+- `plugins.Sentry` is built in, set `SENTRY_DSN`, `plugin-sentry/config.ts:42`
 
 ### plugin_stripe/config
 
-- `plugins (stripePlugin)` is not ported, `plugin-stripe/config.ts:35`
+- `process.env.STRIPE_SECRET_KEY = 'sk_test_123'` runs when the app starts, which is not ported, `plugin-stripe/config.ts:18`
+- `process.env.STRIPE_WEBHOOKS_ENDPOINT_SECRET = 'whsec_123'` runs when the app starts, which is not ported, `plugin-stripe/config.ts:17`
 
 ### plugins/config
 
@@ -316,75 +234,23 @@ Written by `cargohold-port`, do not edit.
 
 - `db` is `LOG_LEVEL=trace` now, `select/config.postgreslogs.ts:14`
 
-### storage_azure/client_uploads/config
-
-- `storage` has no counterpart yet, `storage-azure/client-uploads/config.ts:64`
-
-### storage_azure/config
-
-- `storage` has no counterpart yet, `storage-azure/config.ts:49`
-
-### storage_azure/public_access_config
-
-- `storage` has no counterpart yet, `storage-azure/publicAccess.config.ts:47`
-
-### storage_azure/streaming_uploads_config
-
-- `storage` has no counterpart yet, `storage-azure/streamingUploads.config.ts:31`
-
-### storage_azure/upload_sessions/config
-
-- `storage` has no counterpart yet, `storage-azure/upload-sessions/config.ts:30`
-
-### storage_gcs/config
-
-- `storage` has no counterpart yet, `storage-gcs/config.ts:49`
-
-### storage_gcs/upload_sessions/config
-
-- `storage` has no counterpart yet, `storage-gcs/upload-sessions/config.ts:45`
-
 ### storage_r2/config
 
 - `getPlatformProxy({ configPath: path.resolve(dirname, 'wrangl…` depends on environment variables and has the value from the port, `storage-r2/config.ts:107`
-- `storage` has no counterpart yet, `storage-r2/config.ts:48`
+- `storage` is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, `storage-r2/config.ts:49`
+- `storage` is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, `storage-r2/config.ts:58`
 
 ### storage_r2/upload_sessions/config
 
-- `storage` has no counterpart yet, `storage-r2/upload-sessions/config.ts:34`
-
-### storage_s3/client_uploads/config
-
-- `storage` has no counterpart yet, `storage-s3/client-uploads/config.ts:45`
-
-### storage_s3/config
-
-- `storage` has no counterpart yet, `storage-s3/config.ts:52`
-
-### storage_s3/search_before_s3_config
-
-- `plugins (searchPlugin)` is not ported, `storage-s3/searchBeforeS3.config.ts:30`
-- `storage` has no counterpart yet, `storage-s3/searchBeforeS3.config.ts:40`
+- `storage` is reached over the S3 API outside of Workers, set `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, `storage-r2/upload-sessions/config.ts:35`
 
 ### storage_s3/upload_sessions/config
 
-- `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:80`
+- `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:39`
 
-### storage_vercel_blob/client_uploads/config
+### trailing_slash/config
 
-- `storage` has no counterpart yet, `storage-vercel-blob/client-uploads/config.ts:30`
-
-### storage_vercel_blob/client_uploads/config_composite_prefixes
-
-- `storage` has no counterpart yet, `storage-vercel-blob/client-uploads/config.compositePrefixes.ts:30`
-
-### storage_vercel_blob/config
-
-- `storage` has no counterpart yet, `storage-vercel-blob/config.ts:54`
-
-### storage_vercel_blob/upload_sessions/config
-
-- `storage` has no counterpart yet, `storage-vercel-blob/upload-sessions/config.ts:27`
+- `process.env.NEXT_TRAILING_SLASH = 'true'` runs when the app starts, which is not ported, `trailing-slash/config.ts:5`
 
 ### types/config
 
@@ -408,10 +274,6 @@ Written by `cargohold-port`, do not edit.
 - `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `uploads/config.ts:300`
 - `with_metadata` needs to be written by hand because it takes `WithMetadataArgs`, `uploads/config.ts:149`
 
-### v4/base_config
-
-- `jsx` has no counterpart yet, `v4/collections/RichText/index.ts:108`
-
 ### validate/collections
 
 - `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
@@ -420,6 +282,7 @@ Written by `cargohold-port`, do not edit.
 ### versions/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `versions/config.ts:140`
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `versions/config.ts:55`
 
 ## Packages
 
@@ -435,23 +298,23 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/graphql` | use Cargohold's version | `custom-graphql/config.ts`, `graphql/config.ts` |
 | `@payloadcms/payload-cloud` | use Cargohold's version | `payload-cloud/config.ts` |
 | `@payloadcms/plugin-cloud-storage` | use Cargohold's version of the plugin | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `upload-dynamic/config.ts`, `versions/config.ts` |
-| `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `plugin-ecommerce/config.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `plugin-form-builder/config.ts` |
-| `@payloadcms/plugin-import-export` | use Cargohold's version of the plugin | `plugin-import-export/config.ts` |
-| `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `buildConfigWithDefaults.ts`, `plugin-mcp/config.ts` |
-| `@payloadcms/plugin-multi-tenant` | use Cargohold's version of the plugin | `plugin-multi-tenant/collections/MenuItems.ts`, `plugin-multi-tenant/config.base.ts` |
-| `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `plugin-nested-docs/collections/Categories.ts`, `plugin-nested-docs/config.ts` |
-| `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `plugin-redirects/config.ts` |
-| `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `plugin-search/config.ts`, `storage-s3/searchBeforeS3.config.ts` |
-| `@payloadcms/plugin-sentry` | use Cargohold's version of the plugin | `plugin-sentry/config.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
-| `@payloadcms/plugin-stripe` | use Cargohold's version of the plugin | `plugin-stripe/config.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
-| `@payloadcms/storage-azure` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
-| `@payloadcms/storage-gcs` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
-| `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
-| `@payloadcms/storage-s3` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
-| `@payloadcms/storage-vercel-blob` | use Cargohold's own adapter | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
+| `@payloadcms/plugin-ecommerce` | done, the config uses `cargohold::plugins::ecommerce` | `plugin-ecommerce/config.ts` |
+| `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `plugin-form-builder/config.ts` |
+| `@payloadcms/plugin-import-export` | done, the config uses `cargohold::plugins::import_export` | `plugin-import-export/config.ts` |
+| `@payloadcms/plugin-mcp` | done, the config uses `cargohold::plugins::mcp` | `buildConfigWithDefaults.ts`, `plugin-mcp/config.ts` |
+| `@payloadcms/plugin-multi-tenant` | done, the config uses `cargohold::plugins::multi_tenant` | `plugin-multi-tenant/collections/MenuItems.ts`, `plugin-multi-tenant/config.base.ts` |
+| `@payloadcms/plugin-nested-docs` | done, the config uses `cargohold::plugins::nested_docs` | `plugin-nested-docs/collections/Categories.ts`, `plugin-nested-docs/config.ts` |
+| `@payloadcms/plugin-redirects` | done, the config uses `cargohold::plugins::redirects` | `plugin-redirects/config.ts` |
+| `@payloadcms/plugin-search` | done, the config uses `cargohold::plugins::search` | `plugin-search/config.ts`, `storage-s3/searchBeforeS3.config.ts` |
+| `@payloadcms/plugin-sentry` | done, the config uses `cargohold::plugins::sentry` | `plugin-sentry/config.ts` |
+| `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
+| `@payloadcms/plugin-stripe` | done, the config uses `cargohold::plugins::stripe` | `plugin-stripe/config.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
+| `@payloadcms/storage-azure` | done, the config uses `cargohold::storage` | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
+| `@payloadcms/storage-gcs` | done, the config uses `cargohold::storage` | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
+| `@payloadcms/storage-r2` | done, the config uses `cargohold::storage` | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
+| `@payloadcms/storage-s3` | done, the config uses `cargohold::storage` | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
+| `@payloadcms/storage-vercel-blob` | done, the config uses `cargohold::storage` | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
 | `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |

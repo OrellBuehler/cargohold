@@ -1,12 +1,13 @@
 {
   "collections.rs": {
+    "media": "83425d43",
     "notes": "38b93bb4",
     "posts": "2b0d9021",
     "reports": "ace8b2f8",
     "users": "f2adbb3f"
   },
   "payload_config.rs": {
-    "config": "12bb2f2c",
+    "config": "500ea1f8",
     "support": "5fe88126"
   }
 }

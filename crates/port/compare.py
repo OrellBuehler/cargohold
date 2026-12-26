@@ -25,6 +25,7 @@ KNOWN = {
     "admin.globals[2].admin.components.views.edit.api.tab.condition": "a condition with one answer is that answer",
     "hierarchy.collections[7].admin.components.Icon.clientProps": "server props are not sent, written as client props",
     "hierarchy.collections[7].admin.components.Icon.serverProps": "server props are not sent, written as client props",
+    "port-store.hooks.afterInit": "a timer that the original starts while its files are loaded",
     "v4.collections[39].fields[18].name": "a `tabs` field has no name, Payload ignores it",
 }
 

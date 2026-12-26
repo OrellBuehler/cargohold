@@ -92,3 +92,7 @@ pub fn notes() -> Collection {
 pub fn reports() -> Collection {
     Collection::new("reports").field(text("reason"))
 }
+
+pub fn media() -> Collection {
+    Collection::new("media").upload(true)
+}

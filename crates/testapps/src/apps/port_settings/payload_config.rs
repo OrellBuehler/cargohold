@@ -1,10 +1,11 @@
 use std::{env, time::Duration};
 
 use cargohold::{
-    AdminConfig, AutoLogin, Config, Cors, Global, GraphqlConfig, IdColumn, Origins,
-    TypescriptConfig, UploadConfig, Value, document, email,
+    AdminConfig, AutoLogin, CloudCollection, Config, Cors, Global, GraphqlConfig, IdColumn,
+    Origins, TypescriptConfig, UploadConfig, Value, document, email,
     js::{Js, When, list_of, node_env, parse_int},
     postgres, redis_kv, resend_email, smtp_email, sqlite,
+    storage::{S3Storage, s3},
 };
 
 use crate::apps::port_settings::collections;
@@ -36,6 +37,7 @@ pub fn config(config: Config) -> Config {
         )
         .collection(collections::users())
         .collection(collections::posts())
+        .collection(collections::media())
         .when(
             ["1", "on", "true"]
                 .iter()
@@ -151,6 +153,38 @@ pub fn config(config: Config) -> Config {
                 .truthy_or("http://localhost:3000")
                 .to_text(),
         )
+        .when(env::var("S3_BUCKET").ok().is_truthy(), |config| {
+            config.storage([S3Storage::new(env::var("S3_BUCKET").unwrap_or_default())
+                .collection(
+                    "media",
+                    CloudCollection::new().when_some(env::var("S3_PREFIX").ok(), |options, value| {
+                        options.prefix(value)
+                    }),
+                )
+                .config(
+                    s3::S3Config::new()
+                        .credentials(s3::Credentials::new(
+                            env::var("S3_ACCESS_KEY_ID").unwrap_or_default(),
+                            env::var("S3_SECRET_ACCESS_KEY").unwrap_or_default(),
+                        ))
+                        .when_some(env::var("S3_ENDPOINT").ok(), |options, value| {
+                            options.endpoint(value)
+                        })
+                        .force_path_style(env::var("S3_FORCE_PATH_STYLE").ok().is("true"))
+                        .region(
+                            env::var("S3_REGION")
+                                .ok()
+                                .truthy_or("eu-central-1")
+                                .to_text(),
+                        ),
+                )
+                .when(node_env() == "production", |options| {
+                    options.signed_downloads(s3::SignedDownloads::new().expires_in(600))
+                })
+                .when(node_env() != "production", |options| {
+                    options.signed_downloads(false)
+                })])
+        })
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .upload(UploadConfig::new().limits(
             document! { "fileSize": (env::var("UPLOAD_MB").ok().defined_or(5).to_number() * 1000000.0)

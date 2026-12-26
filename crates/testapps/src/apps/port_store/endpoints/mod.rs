@@ -1,3 +1,5 @@
+pub mod rates;
+
 use cargohold::{
     Create, Document, Endpoint, Error, Find, FindById, LocalApi, Req, Response, Result, UpdateById,
     Value, field,

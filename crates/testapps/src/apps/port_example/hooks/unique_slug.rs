@@ -20,13 +20,16 @@ pub async fn unique_slug(args: BeforeValidateArgs) -> Result<Option<Document>> {
                     join_lists([
                         Some(json!([Some(Value::from(Document::new().with(
                             "slug",
-                            Document::new().with("equals", args.data.prop("slug"))
+                            Document::new().with("equals", args.data.prop("slug").or_null())
                         )))])),
                         (if args.original_doc.prop("id").is_truthy() {
-                            Some(json!([Some(Value::from(Document::new().with(
-                                "id",
-                                Document::new().with("not_equals", args.original_doc.prop("id"))
-                            )))]))
+                            Some(json!([Some(Value::from(
+                                Document::new().with(
+                                    "id",
+                                    Document::new()
+                                        .with("not_equals", args.original_doc.prop("id").or_null())
+                                )
+                            ))]))
                         } else {
                             Some(json!([]))
                         }),

@@ -70,6 +70,10 @@ fn name(specifier: &str) -> String {
 
 const ADAPTERS: &[(&str, &str)] = &[
     (
+        "@payloadcms/db-mongodb",
+        "done, the config uses `cargohold::mongodb`",
+    ),
+    (
         "@payloadcms/db-postgres",
         "done, the config uses `cargohold::postgres`",
     ),
@@ -96,6 +100,74 @@ const ADAPTERS: &[(&str, &str)] = &[
     (
         "@payloadcms/transformer-sharp",
         "done, the config uses `cargohold::sharp_transformer`",
+    ),
+    (
+        "@payloadcms/plugin-ecommerce",
+        "done, the config uses `cargohold::plugins::ecommerce`",
+    ),
+    (
+        "@payloadcms/plugin-form-builder",
+        "done, the config uses `cargohold::plugins::form_builder`",
+    ),
+    (
+        "@payloadcms/plugin-import-export",
+        "done, the config uses `cargohold::plugins::import_export`",
+    ),
+    (
+        "@payloadcms/plugin-mcp",
+        "done, the config uses `cargohold::plugins::mcp`",
+    ),
+    (
+        "@payloadcms/plugin-multi-tenant",
+        "done, the config uses `cargohold::plugins::multi_tenant`",
+    ),
+    (
+        "@payloadcms/plugin-nested-docs",
+        "done, the config uses `cargohold::plugins::nested_docs`",
+    ),
+    (
+        "@payloadcms/plugin-redirects",
+        "done, the config uses `cargohold::plugins::redirects`",
+    ),
+    (
+        "@payloadcms/plugin-search",
+        "done, the config uses `cargohold::plugins::search`",
+    ),
+    (
+        "@payloadcms/plugin-sentry",
+        "done, the config uses `cargohold::plugins::sentry`",
+    ),
+    (
+        "@payloadcms/plugin-seo",
+        "done, the config uses `cargohold::plugins::seo`",
+    ),
+    (
+        "@payloadcms/plugin-stripe",
+        "done, the config uses `cargohold::plugins::stripe`",
+    ),
+    (
+        "@payloadcms/richtext-lexical",
+        "done, the editors use `cargohold::richtext`",
+    ),
+    (
+        "@payloadcms/storage-azure",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-gcs",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-r2",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-s3",
+        "done, the config uses `cargohold::storage`",
+    ),
+    (
+        "@payloadcms/storage-vercel-blob",
+        "done, the config uses `cargohold::storage`",
     ),
     ("nodemailer", "`cargohold::smtp_email` sends the emails"),
 ];

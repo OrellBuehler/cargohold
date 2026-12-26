@@ -68,7 +68,7 @@ pub fn config(config: Config) -> Config {
                         .limit(100)
                         .queue("autorunSecond"),
                 ]))
-                .jobs_collection_overrides(get_config::jobs_collection_overrides)
+                .jobs_collection_overrides(get_config::payload_jobs_overrides)
                 .processing_order(ProcessingOrder::Queues {
                     default: None,
                     queues: [("lifo".into(), "-createdAt".into())].into(),

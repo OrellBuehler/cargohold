@@ -48,9 +48,12 @@ impl<'t, 'a> Translator<'t, 'a> {
             environment,
             locals: HashMap::new(),
             aliases: HashMap::new(),
+            stored: HashSet::new(),
             functions: self.functions.clone(),
+            states: self.states.clone(),
             root: self.root,
             request: self.request.clone(),
+            is_entry: self.is_entry,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
@@ -69,6 +72,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_loop: self.is_in_loop,
             is_in_callback: self.is_in_callback,
             is_nested: false,
+            keeps_values: false,
             jumps: Jumps::default(),
             depth: self.depth + 1,
         }
@@ -269,6 +273,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.web_call(call)? {
             return Ok(term);
         }
+        if let Some(term) = self.stripe_call(call)? {
+            return Ok(term);
+        }
         let first = call.arguments.first().and_then(Argument::as_expression);
         let unknown = |own: &Self| stop(format!("calls {}", own.snippet(&call.callee)));
         if let Expression::Identifier(name) = &call.callee {
@@ -309,6 +316,8 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(term);
             }
             return match (name.name.as_str(), first) {
+                ("setTimeout", _) => self.timer(call, false),
+                ("setInterval", _) => self.timer(call, true),
                 ("String", Some(first)) => {
                     let term = self.value(first)?;
                     match term.kind {

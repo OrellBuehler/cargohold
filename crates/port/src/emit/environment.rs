@@ -18,6 +18,7 @@ use serde_json::Value;
 use super::{Emitter, FileId, Kind, Left, Scope, SiteId, module_path, wrap};
 use crate::{
     closure,
+    effects::effects,
     graph::{Graph, Item, Node, NodeIndex},
     json::{key, literal},
     project::{Project, Site},
@@ -28,6 +29,7 @@ use crate::{
 const DEPENDS: &str = "depends on environment variables";
 const KEPT: &str = "depends on environment variables and has the value from the port";
 const DECIDED: &str = "was decided by an environment variable while porting";
+const STARTS: &str = "runs when the app starts, which is not ported";
 const MAX_DEPTH: usize = 10;
 const MAX_WIDTH: usize = 60;
 pub(super) static NOTHING: Value = Value::Null;
@@ -177,6 +179,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
         name: &str,
         value: &Value,
     ) -> Given {
+        if matches!(kind, Kind::Skip) {
+            return Given::Unused;
+        }
         let Some((file, _, expression)) = self.property(parent, name) else {
             return match self.is_leaked(value) {
                 true => Given::Unclear,
@@ -229,6 +234,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 _ => Given::Code(code),
             };
         }
+        if matches!(kind, Kind::Text)
+            && let Some(code) = self.configured(own_file, own, Output::OptionalString)
+        {
+            return Given::Optional(code);
+        }
         if let Some(site) = self.choice_at(file, expression) {
             return Given::Choice(site);
         }
@@ -272,19 +282,40 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 AstKind::CallExpression(_) => (span, KEPT),
                 _ => (span, DECIDED),
             };
-            let test = span.source_text(self.project.files[file].source);
-            let mut test = test.split_whitespace().collect::<Vec<_>>().join(" ");
-            if test.chars().count() > MAX_WIDTH {
-                test = test.chars().take(MAX_WIDTH).chain("…".chars()).collect();
-            }
-            self.left.push(Left {
-                what: test,
-                location: self.project.line(file, span.start),
-                reason,
-                detail: None,
-                file: module_path(self.project.name_of(file)).join("/"),
-            });
+            self.leave_code(file, span, reason);
         }
+    }
+
+    pub(super) fn leave_effects(&mut self) {
+        let timers = self.graph.configs.iter().flat_map(|loaded| &loaded.timers);
+        let timers: Vec<Site> = timers
+            .filter_map(|timer| match self.graph.item(&timer.work) {
+                Item::Node(_, node) => Some(self.project.sites[node.site?]),
+                _ => None,
+            })
+            .collect();
+        for (file, _) in &self.graph.files {
+            let own = timers.iter().filter(|site| site.file == *file);
+            let known: Vec<Span> = own.map(|site| site.span).collect();
+            for span in effects(self.project, *file, &known) {
+                self.leave_code(*file, span, STARTS);
+            }
+        }
+    }
+
+    fn leave_code(&mut self, file: FileId, span: Span, reason: &'static str) {
+        let code = span.source_text(self.project.files[file].source);
+        let mut code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        if code.chars().count() > MAX_WIDTH {
+            code = code.chars().take(MAX_WIDTH).chain("…".chars()).collect();
+        }
+        self.left.push(Left {
+            what: code,
+            location: self.project.line(file, span.start),
+            reason,
+            detail: None,
+            file: module_path(self.project.name_of(file)).join("/"),
+        });
     }
 
     fn is_leaked(&self, value: &Value) -> bool {
@@ -432,6 +463,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let own = own.map_err(|reason| self.reason = Some(reason)).ok()?;
         self.settle(file, expression.span());
         let mut used = Vec::new();
+        self.add_states(&own.states);
         let code = self.with_constants(&own.body, &mut used);
         let code = self.with_helpers(&code, &own.helpers);
         self.keep_constants(&used, None);
@@ -680,7 +712,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
     }
 
-    fn is_taken(&self, site: SiteId, item: &Value) -> bool {
+    pub(super) fn is_taken(&self, site: SiteId, item: &Value) -> bool {
         let taken = self.taken(site);
         let items = self.graph.array(taken);
         item == taken || items.is_some_and(|items| items.contains(item))

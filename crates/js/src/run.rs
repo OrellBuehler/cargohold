@@ -11,11 +11,13 @@ pub async fn run_async<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
 }
 
 pub fn in_background(work: impl Future<Output = Result<()>> + Send + 'static) {
-    tokio::spawn(async {
-        if let Err(error) = work.await {
-            tracing::error!("{error}");
-        }
-    });
+    tokio::spawn(async { log_error(work.await) });
+}
+
+pub fn log_error(result: Result<()>) {
+    if let Err(error) = result {
+        tracing::error!("{error}");
+    }
 }
 
 pub fn now_ms() -> f64 {
@@ -24,9 +26,12 @@ pub fn now_ms() -> f64 {
 }
 
 pub async fn sleep(milliseconds: impl crate::Js) {
+    tokio::time::sleep(duration(milliseconds)).await;
+}
+
+pub fn duration(milliseconds: impl crate::Js) -> Duration {
     let milliseconds = milliseconds.to_number().max(0.0);
-    let duration = Duration::try_from_secs_f64(milliseconds / 1000.0);
-    tokio::time::sleep(duration.unwrap_or_default()).await;
+    Duration::try_from_secs_f64(milliseconds / 1000.0).unwrap_or_default()
 }
 
 pub fn settled(result: Result<Option<Value>>) -> Value {

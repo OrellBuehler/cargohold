@@ -1,3 +1,5 @@
+mod answers;
+mod blocks;
 mod callbacks;
 mod calls;
 mod changes;
@@ -8,11 +10,13 @@ mod errors;
 mod functions;
 mod intl;
 mod local_api;
+mod locks;
 mod loops;
 mod members;
 mod outputs;
 mod packages;
 mod statements;
+mod states;
 mod tasks;
 #[cfg(test)]
 mod tests;
@@ -49,9 +53,14 @@ use crate::{
 use changes::Target;
 use functions::{Function, Given};
 pub use functions::{HELPER, Helper};
-use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
+use members::{
+    ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, Parameters, REQUEST, TOOL_RESPONSE,
+    parameters,
+};
 pub use outputs::Output;
 pub use packages::is_known_package;
+pub use states::State;
+use states::States;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;
@@ -92,6 +101,7 @@ pub struct Translation {
     pub is_expression: bool,
     pub waits: bool,
     pub helpers: Vec<Helper>,
+    pub states: Vec<State>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -225,9 +235,12 @@ struct Translator<'t, 'a> {
     environment: &'t [(String, Value)],
     locals: HashMap<SymbolId, Local<'a>>,
     aliases: HashMap<SymbolId, Target>,
+    stored: HashSet<u32>,
     functions: BTreeMap<functions::Key, Function>,
+    states: States,
     root: &'static str,
     request: Option<String>,
+    is_entry: bool,
     names: HashSet<String>,
     lent: HashSet<String>,
     given: HashMap<String, Given>,
@@ -243,6 +256,7 @@ struct Translator<'t, 'a> {
     is_in_loop: bool,
     is_in_callback: bool,
     is_nested: bool,
+    keeps_values: bool,
     jumps: Jumps,
     depth: usize,
 }
@@ -404,7 +418,8 @@ pub fn translate(
     let mut last = format!("returns `{}`", signature.output);
     let can_fill = signature.output == "FieldHookOutput";
     for output in Output::candidates(signature) {
-        let attempt = attempts(!signature.is_sync, can_fill, |mode| {
+        let allowed = (signature.can_throw, !signature.is_sync);
+        let attempt = attempts(allowed, can_fill, |mode| {
             let output_type = match mode.fills_output {
                 true => signature.output,
                 false => output.rust(),
@@ -416,6 +431,7 @@ pub fn translate(
             let mut translator = Translator {
                 environment,
                 request: request_in(&parameters),
+                is_entry: true,
                 ..Translator::new(
                     project,
                     graph,
@@ -425,8 +441,10 @@ pub fn translate(
                 )
             };
             let (body, is_expression) = translator.function(&source, &parameters, *output)?;
+            let helpers = translator.helpers(&body);
             Ok(Translation {
-                helpers: translator.helpers(&body),
+                states: translator.states_of(&body, &helpers),
+                helpers,
                 parameter: translator.parameter(&parameters, &body),
                 output: output_type,
                 waits: waits(&body),
@@ -437,6 +455,19 @@ pub fn translate(
         match attempt {
             Ok(mut translation) => {
                 translation.body = finished(&translation.body);
+                if signature.args == "FieldTransformArgs" {
+                    translation.parameter = translation.parameter.replace("mut ", "");
+                    for place in ["args.data", "args.sibling_doc", "args.value"] {
+                        translation.body = passed(&translation.body, place);
+                    }
+                }
+                let block = translation.body.strip_prefix("{\n");
+                if let Some(block) = block.and_then(|block| block.strip_suffix("\n}"))
+                    && is_whole(block)
+                {
+                    translation.body = block.into();
+                    translation.is_expression = false;
+                }
                 for helper in &mut translation.helpers {
                     helper.body = finished(&helper.body);
                 }
@@ -457,7 +488,7 @@ pub fn configured<'a>(
     is_opposite: bool,
 ) -> std::result::Result<Translation, String> {
     let attempt = |is_direct: bool| {
-        attempts(false, false, |mode| {
+        attempts((false, false), false, |mode| {
             let mut translator = Translator::new(project, graph, file, "args", mode);
             let code = match (is_opposite, is_direct) {
                 (true, _) => translator.condition(expression)?.negate().into_code(),
@@ -465,9 +496,14 @@ pub fn configured<'a>(
                 _ => translator.output(expression, output)?,
             };
             let code = translator.with_changes(translator.with_first(code));
+            if states::has_state(&code) {
+                return stop("uses a value which changes");
+            }
             let code = translator.with_functions(code);
+            let helpers = translator.helpers(&code);
             Ok(Translation {
-                helpers: translator.helpers(&code),
+                states: translator.states_of(&code, &helpers),
+                helpers,
                 parameter: String::new(),
                 output: output.rust().into(),
                 waits: waits(&code),
@@ -509,14 +545,14 @@ fn finished(body: &str) -> String {
 }
 
 fn attempts(
-    can_throw: bool,
+    (can_throw, can_wait): (bool, bool),
     can_fill: bool,
     mut attempt: impl FnMut(Mode) -> Result<Translation>,
 ) -> std::result::Result<Translation, String> {
     let mut mode = Mode::default();
     loop {
         match attempt(mode.clone()) {
-            Ok(translation) if translation.waits && !mode.throws => match can_throw {
+            Ok(translation) if translation.waits && !(mode.throws && can_wait) => match can_wait {
                 true => mode.throws = true,
                 false => return Err("waits in a function that cannot wait".into()),
             },
@@ -525,7 +561,10 @@ fn attempts(
                     mode.reserved.insert(name.into());
                     continue;
                 }
-                match changed_later(&translation.body) {
+                let copied = changed_later(&translation.body)
+                    .filter(|name| !mode.copied.contains(name))
+                    .or_else(|| moved_early(&translation.body, &mode.copied));
+                match copied {
                     Some(name) if mode.copied.insert(name.clone()) => {}
                     _ => return Ok(translation),
                 }
@@ -576,6 +615,113 @@ fn changed_later(code: &str) -> Option<String> {
             && !name.contains([':', ' ']);
         let last = places(rest, name).last()?;
         (is_place && loops::is_changed_in(&rest[..last], root)).then(|| name.to_string())
+    })
+}
+
+fn moved_early(code: &str, copied: &HashSet<String>) -> Option<String> {
+    let is_name = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let moved = code.match_indices(".with").filter_map(|(at, _)| {
+        let rest = &code[at + ".with".len()..];
+        let before = code[..at].trim_end();
+        let start = before
+            .rfind(|letter| !is_name(letter))
+            .map_or(0, |end| end + 1);
+        let start = match before[..start].strip_suffix("args.") {
+            Some(before) => before.len(),
+            None => start,
+        };
+        let is_place = start < before.len() && !before[..start].ends_with(['.', ':', '"']);
+        (is_place && rest.starts_with(['(', '_'])).then(|| (&before[start..], start, at))
+    });
+    let taken = [(" = ", ';'), ("Value::from(", ')')];
+    let renamed = taken.into_iter().flat_map(|(before, after)| {
+        code.match_indices(before).filter_map(move |(at, _)| {
+            let start = at + before.len();
+            let value = code[start..].split_once(after)?.0;
+            let own = value.strip_prefix("args.").unwrap_or(value);
+            let is_place = own.chars().all(is_name);
+            is_place.then_some((value, start, start + value.len()))
+        })
+    });
+    moved.chain(renamed).find_map(|(place, start, end)| {
+        let is_moved = is_repeated(&code[..start], place) || {
+            let line = code[..start].rsplit('\n').next().unwrap_or_default();
+            let rest = &code[end..];
+            let later = match line.trim_start().starts_with("return ") {
+                true => &rest[..statement_end(rest)],
+                false => rest,
+            };
+            places(&reached(later), place).next().is_some()
+        };
+        (is_moved && !copied.contains(place)).then(|| place.to_string())
+    })
+}
+
+fn is_repeated(before: &str, place: &str) -> bool {
+    let declaration = [format!("let {place} = "), format!("let mut {place}")];
+    let declared = declaration.iter().filter_map(|line| before.rfind(line));
+    let inner = &before[declared.max().unwrap_or(0)..];
+    let mut open = Vec::new();
+    for (at, letter) in letters(inner) {
+        match letter {
+            '(' => {
+                let rest = inner[at + 1..].trim_start();
+                open.push(rest.starts_with('|') || rest.starts_with("move |"));
+            }
+            '{' => {
+                let line = inner[..at].rsplit('\n').next().unwrap_or_default();
+                let line = line.trim_start();
+                let is_loop = ["for ", "while ", "loop "]
+                    .iter()
+                    .any(|own| line.starts_with(own));
+                open.push(is_loop || line.trim_end().ends_with('|'));
+            }
+            '[' => open.push(false),
+            ')' | '}' | ']' => {
+                open.pop();
+            }
+            _ => {}
+        }
+    }
+    open.contains(&true)
+}
+
+fn reached(code: &str) -> String {
+    let mut kept = String::new();
+    let mut depth = 0;
+    let mut is_skipped = false;
+    for (at, letter) in letters(code) {
+        depth += match letter {
+            '(' | '{' | '[' => 1,
+            ')' | '}' | ']' => -1,
+            _ => 0,
+        };
+        if letter == '}' && depth == if is_skipped { 0 } else { -1 } {
+            is_skipped = code[at + 1..].trim_start().starts_with("else");
+        }
+        depth = depth.max(0);
+        if !is_skipped {
+            kept.push(letter);
+        }
+    }
+    kept
+}
+
+fn letters(code: &str) -> impl Iterator<Item = (usize, char)> {
+    let mut is_text = false;
+    let mut is_escaped = false;
+    code.char_indices().filter(move |(_, letter)| {
+        let was_text = is_text;
+        match (letter, is_escaped) {
+            ('\\', false) => {
+                is_escaped = is_text;
+                return !was_text;
+            }
+            ('"', false) => is_text = !is_text,
+            _ => {}
+        }
+        is_escaped = false;
+        !was_text && !is_text
     })
 }
 
@@ -730,9 +876,12 @@ impl<'t, 'a> Translator<'t, 'a> {
             environment: &[],
             locals: HashMap::new(),
             aliases: HashMap::new(),
+            stored: HashSet::new(),
             functions: BTreeMap::new(),
+            states: States::default(),
             root,
             request: None,
+            is_entry: false,
             names: mode.names(root),
             lent: HashSet::new(),
             given: HashMap::new(),
@@ -748,6 +897,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_loop: false,
             is_in_callback: false,
             is_nested: false,
+            keeps_values: false,
             jumps: Jumps::default(),
             depth: 0,
         }
@@ -790,8 +940,10 @@ impl<'t, 'a> Translator<'t, 'a> {
         match source.body {
             Body::Value(expression) => {
                 let code = self.output(expression, output)?;
-                let code = self.with_functions(self.with_changes(self.with_first(code)));
-                if self.functions.values().any(|function| !function.is_shared) {
+                let code = self.with_changes(self.with_first(code));
+                let has_state = states::has_state(&code);
+                let code = self.with_functions(self.with_locks(code)?);
+                if has_state || self.functions.values().any(|function| !function.is_shared) {
                     return Ok((code, false));
                 }
                 Ok(match inside(&code) {
@@ -801,7 +953,8 @@ impl<'t, 'a> Translator<'t, 'a> {
             }
             Body::Statements(statements) => {
                 let code = self.block(statements, Some(output))?;
-                let code = self.with_functions(self.with_changes(self.with_first(code)));
+                let code = self.with_changes(self.with_first(code));
+                let code = self.with_functions(self.with_locks(code)?);
                 let is_expression =
                     matches!(statements, [Statement::ReturnStatement(_)]) && !code.contains('\n');
                 Ok((code, is_expression))
@@ -990,9 +1143,12 @@ impl<'t, 'a> Translator<'t, 'a> {
             environment: self.environment,
             locals: self.locals.clone(),
             aliases: self.aliases.clone(),
+            stored: self.stored.clone(),
             functions: self.functions.clone(),
+            states: self.states.clone(),
             root: self.root,
             request: self.request.clone(),
+            is_entry: self.is_entry,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
@@ -1008,6 +1164,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             is_in_loop: self.is_in_loop,
             is_in_callback: self.is_in_callback,
             is_nested: true,
+            keeps_values: self.keeps_values,
             jumps: Jumps::default(),
             depth: self.depth + 1,
         }
@@ -1085,15 +1242,18 @@ impl<'t, 'a> Translator<'t, 'a> {
             None => {}
         }
         let unknown = || stop(format!("uses `{name}`"));
-        if scoping.symbol_is_mutated(symbol) {
+        let is_at_top = scoping.symbol_scope_id(symbol) == scoping.root_scope_id();
+        if scoping.symbol_is_mutated(symbol) && !is_at_top {
             return stop(format!("uses the variable `{name}`, which changes"));
         }
         let place = self.project.resolve(self.file, symbol);
         if let Resolved::Local(file, symbol) = place {
-            let own = &self.project.files[file];
-            if own.semantic.scoping().symbol_is_mutated(symbol) {
-                return stop(format!("uses the variable `{name}`, which changes"));
+            if (self.project.is_changed(&place) || self.project.is_set_later(file, symbol))
+                && let Some(term) = self.state(file, symbol, name)?
+            {
+                return Ok(term);
             }
+            let own = &self.project.files[file];
             if let Some((key, default)) = own.variable_of(symbol) {
                 let term = Term::place("env", Kind::Environment);
                 let term = self.member(&term, &key)?;
@@ -1108,7 +1268,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                     Expression::NewExpression(new) => Some(&new.callee),
                     _ => None,
                 };
-                if callee.is_some_and(|callee| intl::intl_name(callee).is_some()) {
+                if callee.is_some_and(|callee| {
+                    intl::intl_name(callee).is_some() || self.is_stripe(file, callee)
+                }) {
                     return self.outside_value(file, initializer);
                 }
                 match self.environment_value(file, initializer) {
@@ -1265,6 +1427,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 format!("env::var({}).ok()", quote(key)),
                 Kind::Scalar,
             )),
+            Kind::Collections => self.computed(term, &Term::constant(key.into())),
             Kind::Fields(table) => find(table),
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),

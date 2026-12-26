@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::{
     emit::ModuleId,
     rust::{Before, is_keyword, names},
-    shapes::is_richtext,
+    shapes::{PLUGIN_NAMES, is_richtext},
 };
 
 const BUILDERS: &[&str] = &[
@@ -41,6 +41,7 @@ const FUNCTIONS: &[&str] = &[
     "console_email",
     "database_kv",
     "json_response",
+    "mongodb",
     "now_iso",
     "postgres",
     "read_data",
@@ -51,20 +52,35 @@ const FUNCTIONS: &[&str] = &[
     "sqlite",
 ];
 
+const STORAGE: &[&str] = &[
+    "AzureStorage",
+    "ClientUpload",
+    "ClientUploads",
+    "GcsStorage",
+    "R2Storage",
+    "S3Storage",
+    "VercelBlobStorage",
+];
+
 pub const JS_FUNCTIONS: &[&str] = &[
+    "access_value",
     "add",
     "add_response_header",
     "add_response_headers",
     "addresses",
     "bytes_of",
     "bytes_response",
+    "change_field",
+    "clear_timer",
     "commit_transaction",
     "date_text",
+    "emails_of",
     "empty_list",
     "empty_response",
     "encode_uri_component",
     "entries",
     "escaped_html",
+    "every",
     "fetch",
     "field_error",
     "field_errors",
@@ -104,6 +120,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "letters_of",
     "list_of",
     "local_time",
+    "locales_of",
     "nanoid",
     "node_env",
     "now_ms",
@@ -131,11 +148,13 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_date",
     "set_full_year",
     "set_hours",
+    "set_interval",
     "set_milliseconds",
     "set_minutes",
     "set_month",
     "set_response_header",
     "set_seconds",
+    "set_timeout",
     "set_utc_date",
     "set_utc_full_year",
     "set_utc_hours",
@@ -240,6 +259,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "normalized",
             "numbered",
             "object",
+            "or_null",
             "pad_end",
             "pad_start",
             "repeated",
@@ -467,6 +487,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut traits = BTreeSet::new();
     let mut http = BTreeSet::new();
     let mut richtext = BTreeSet::new();
+    let mut mongodb = BTreeSet::new();
+    let mut storage = BTreeSet::new();
+    let mut plugins: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
     let mut uses_env = false;
     let mut uses_duration = false;
     let mut uses_lock = false;
@@ -474,12 +497,35 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let code = without_std(code);
     for token in names(&code) {
         let name = token.text;
+        if token.before == Before::Dot
+            && token.after == Some('(')
+            && matches!(
+                name,
+                "before_export" | "before_import" | "disable_import_export"
+            )
+        {
+            plugins
+                .entry("cargohold::plugins::import_export".into())
+                .or_default()
+                .insert("ImportExportField");
+            continue;
+        }
         if token.before != Before::Other {
             let method = TRAITS
                 .iter()
                 .filter(|_| token.before == Before::Dot && token.after == Some('('))
                 .find(|(_, methods)| methods.contains(&name));
             traits.extend(method.map(|(own, _)| *own));
+            continue;
+        }
+        let plugin = PLUGIN_NAMES
+            .iter()
+            .find(|(_, names)| names.contains(&name) && !own.contains(name));
+        if let Some((plugin, _)) = plugin {
+            plugins
+                .entry(format!("cargohold::plugins::{plugin}"))
+                .or_default()
+                .insert(name);
             continue;
         }
         match token.after {
@@ -522,16 +568,27 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                 "Collator"
                     | "DateFormat"
                     | "Fetch"
+                    | "Held"
                     | "Js"
                     | "Map"
                     | "NumberFormat"
                     | "SearchParams"
                     | "Set"
+                    | "Shared"
                     | "Slug"
                     | "Url"
             ) =>
             {
                 traits.insert(name);
+            }
+            Some(':') if matches!(name, "azure" | "gcs" | "s3") => {
+                storage.insert(name);
+            }
+            _ if STORAGE.contains(&name) => {
+                storage.insert(name);
+            }
+            Some(':') if name.starts_with("Collation") => {
+                mongodb.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
                 http.insert(name);
@@ -573,13 +630,21 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         traits.insert("AssignShared");
     }
     let unaccent = uses_unaccent.then_some("postgres_unaccent");
-    for (package, names) in [
-        ("cargohold", library),
-        ("cargohold::js", traits),
+    let packages = [
+        ("cargohold::mongodb_options", mongodb),
         ("cargohold::richtext", richtext),
         ("cargohold::sql", unaccent.into_iter().collect()),
+        ("cargohold::storage", storage),
         ("http", http),
-    ] {
+    ];
+    let mut all = vec![("cargohold", library), ("cargohold::js", traits)];
+    all.extend(
+        plugins
+            .iter()
+            .map(|(package, names)| (&**package, names.clone())),
+    );
+    all.extend(packages);
+    for (package, names) in all {
         let names: Vec<&str> = names.into_iter().collect();
         match names.as_slice() {
             [] => {}

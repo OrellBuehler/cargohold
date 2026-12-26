@@ -11,6 +11,15 @@
   "access/admin_or_self.rs": {
     "admin_or_self": "bdfaa7e6"
   },
+  "access/customer_only_field_access.rs": {
+    "customer_only_field_access": "c235be2c"
+  },
+  "access/is_admin.rs": {
+    "is_admin": "ee4b320b"
+  },
+  "access/is_document_owner.rs": {
+    "is_document_owner": "2a349664"
+  },
   "access/mod.rs": {},
   "blocks/archive_block/config.rs": {
     "archive": "47b6c01d"
@@ -59,10 +68,14 @@
     "revalidate_page": "0aa7552e"
   },
   "collections/pages/mod.rs": {
-    "meta": "1dcdd7bb",
-    "pages": "67831fa6",
+    "pages": "0a0a4b0b",
     "pages_frontend_url": "104f2e42",
     "published_on_before_change": "1a6e5421"
+  },
+  "collections/products.rs": {
+    "products_collection": "66e1c5bf",
+    "related_products_filter_options": "9082ff90",
+    "variant_option_filter_options": "dca2d127"
   },
   "collections/users/hooks/ensure_first_user_is_admin.rs": {
     "ensure_first_user_is_admin": "e715583a"
@@ -83,7 +96,14 @@
   },
   "globals/mod.rs": {},
   "payload_config.rs": {
-    "config": "5c896d95"
+    "config": "ce210d68"
+  },
+  "plugins.rs": {
+    "access_token_before_validate": "3339e99d",
+    "form_submissions_overrides": "5e589006",
+    "forms_overrides": "f4430cbf",
+    "generate_title": "4a115df6",
+    "orders_overrides": "194e4fef"
   },
   "utilities/generate_preview_path.rs": {
     "collection_prefix_map": "ebb7b819",

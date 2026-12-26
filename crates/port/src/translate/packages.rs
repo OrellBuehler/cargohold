@@ -12,7 +12,7 @@ use super::{
     values::{Property, bare},
 };
 use crate::{
-    project::Resolved,
+    project::{FileId, Resolved},
     rust::{quote, snake},
 };
 
@@ -21,6 +21,7 @@ pub enum Package {
     Dates,
     EscapeHtml,
     Lodash,
+    MultiTenant,
     Nanoid,
     Slugify,
     Uuid,
@@ -66,6 +67,9 @@ const DURATION: [&str; 7] = [
 ];
 
 fn known(package: &str, name: &str) -> Option<(Package, String)> {
+    if package == "@payloadcms/plugin-multi-tenant/utilities" {
+        return Some((Package::MultiTenant, name.into()));
+    }
     let (own, inner) = match package.split_once('/') {
         Some((own, inner)) => (own, Some(inner)),
         None => (package, None),
@@ -96,11 +100,21 @@ pub fn is_known_package(name: &str) -> bool {
 }
 
 impl<'a> Translator<'_, 'a> {
-    fn imported(&self, expression: &Expression<'a>) -> Option<(String, String)> {
+    pub fn imported(&self, expression: &Expression<'a>) -> Option<(String, String)> {
+        self.imported_in(self.file, expression)
+    }
+
+    pub fn imported_in(
+        &self,
+        file: FileId,
+        expression: &Expression<'a>,
+    ) -> Option<(String, String)> {
         let Expression::Identifier(identifier) = expression.get_inner_expression() else {
             return None;
         };
-        match self.project.resolve(self.file, self.symbol(identifier)?) {
+        let scoping = self.project.files[file].semantic.scoping();
+        let reference = scoping.get_reference(identifier.reference_id());
+        match self.project.resolve(file, reference.symbol_id()?) {
             Resolved::Package(package, name) => Some((package, name)),
             _ => None,
         }
@@ -147,6 +161,7 @@ impl<'a> Translator<'_, 'a> {
                 let text = self.passed_value(text)?;
                 Some(Term::new(format!("escaped_html({text})"), Kind::Text))
             }
+            (Package::MultiTenant, name, arguments) => self.tenant_function(name, arguments)?,
             (Package::Nanoid, "nanoid", []) => Some(Term::new("nanoid(21)", Kind::Text)),
             (Package::Nanoid, "nanoid", [length]) => {
                 let length = self.passed_value(length)?;
@@ -167,6 +182,54 @@ impl<'a> Translator<'_, 'a> {
     fn passed_value(&mut self, expression: &Expression<'a>) -> Result<String> {
         let term = self.value(expression)?;
         self.by_reference(&term)
+    }
+
+    fn tenant_function(
+        &mut self,
+        name: &str,
+        arguments: &[&Expression<'a>],
+    ) -> Result<Option<Term>> {
+        Ok(match (name, arguments) {
+            ("getTenantFromCookie", [headers, id_type]) => {
+                let (headers, id_type) = (self.value(headers)?, self.value(id_type)?);
+                let id_type = match (id_type.kind, id_type.constant.as_str()) {
+                    (Kind::Enumeration("IdType", false), _) => id_type.code,
+                    (_, Some("number")) => "IdType::Number".into(),
+                    (_, Some("text")) => "IdType::Text".into(),
+                    _ => return stop("reads a tenant with a computed kind of id"),
+                };
+                match headers.kind {
+                    Kind::Headers => Some(Term::new(
+                        format!("get_tenant_from_cookie(&{}, {id_type})", headers.code),
+                        Kind::Scalar,
+                    )),
+                    _ => None,
+                }
+            }
+            ("getUserTenantIDs", [user, options @ ..]) if options.len() < 2 => {
+                let user = self.value(user)?;
+                let user = match user.kind {
+                    Kind::Optional if user.code.ends_with("req.user") => {
+                        format!("{}.as_ref()", user.code)
+                    }
+                    Kind::Object if user.code == "user" => "Some(&user)".into(),
+                    _ => return stop("reads the tenants of a computed user"),
+                };
+                let mut tenancy = String::from("Tenancy::new()");
+                if let [options] = options {
+                    let names = ["tenantsArrayFieldName", "tenantsArrayTenantFieldName"];
+                    for (name, value) in self.options(options, &names)? {
+                        let value = self.passed_value(value)?;
+                        tenancy.push_str(&format!(".{}({value})", snake(&name)));
+                    }
+                }
+                Some(Term::new(
+                    format!("json!(get_user_tenant_ids({user}, &{tenancy}))"),
+                    Kind::Item,
+                ))
+            }
+            _ => None,
+        })
     }
 
     fn slug_of(&mut self, text: &Expression<'a>, options: Option<&Expression<'a>>) -> Result<Term> {

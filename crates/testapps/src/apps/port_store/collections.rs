@@ -1,11 +1,14 @@
 use std::sync::LazyLock;
 
 use cargohold::{
-    Access, Auth, Collection, CollectionAdmin, CollectionVersions, ConditionArgs, FieldAdmin,
-    FieldHookArgs, FieldOperation, FilterOptions, FilterOptionsArgs, ValidateArgs, Validity, Value,
-    array, checkbox, date, email, field,
+    Access, Auth, Block, BlockAdmin, Collection, CollectionAdmin, CollectionVersions, Component,
+    ConditionArgs, FieldAdmin, FieldComponents, FieldHookArgs, FieldOperation, FilterOptions,
+    FilterOptionsArgs, Upload, ValidateArgs, Validity, Value, array, checkbox, code, date,
+    document, email, field,
     js::{Js, Prop},
-    json, now_iso, number, relationship, select, text,
+    json, now_iso, number, relationship, rich_text,
+    richtext::{blocks_feature, code_converter, html_field, lexical},
+    select, text,
 };
 
 use crate::apps::port_store::{access, endpoints, hooks::order, utilities::slug};
@@ -65,6 +68,38 @@ fn full_name_after_read(args: FieldHookArgs) -> Option<Value> {
     .to_json()
 }
 
+fn code_block() -> Block {
+    Block::new("Code")
+        .admin(
+            BlockAdmin::new()
+                .components([(
+                    "Block".to_string(),
+                    Component::with_props(
+                        "@payloadcms/richtext-lexical/client#CodeBlockBlockComponent",
+                        document! { "languages": { "sh": "Shell" } },
+                    ),
+                )])
+                .jsx("@payloadcms/richtext-lexical/client#codeConverterClient"),
+        )
+        .field(
+            select("language", [("sh", "Shell")])
+                .admin(FieldAdmin::new().hidden(true))
+                .default_value("sh"),
+        )
+        .field(
+            code("code")
+                .admin(FieldAdmin::new().components(FieldComponents {
+                    field: Some(Component::with_props(
+                        "@payloadcms/richtext-lexical/client#CodeComponent",
+                        document! { "defaultLanguage": "sh", "languages": { "sh": "Shell" } },
+                    )),
+                    ..FieldComponents::default()
+                }))
+                .label(""),
+        )
+        .jsx(code_converter())
+}
+
 pub fn products() -> Collection {
     Collection::new("products")
         .read_access(access::published_only)
@@ -77,6 +112,12 @@ pub fn products() -> Collection {
                 .index()
                 .before_validate(slug::slug_before_validate),
         )
+        .field(rich_text("manual").editor(lexical().features_with(|args| {
+            let mut features = args.default_features;
+            features.push(blocks_feature().block(code_block()).into());
+            features
+        })))
+        .field(html_field("manualHtml", "manual").store_in_db(true))
         .field(number("price").min(0).validate(|args: ValidateArgs| {
             if args.sibling_data.prop("isFree").is_truthy() || args.value.to_number() > 0.0 {
                 Validity::Valid
@@ -188,4 +229,15 @@ pub fn memberships() -> Collection {
         .field(relationship("user", "users"))
         .field(relationship("organization", "organizations"))
         .field(select("status", ["active", "invited"]))
+}
+
+pub fn images() -> Collection {
+    Collection::new("images")
+        .read_access(|_| true)
+        .field(text("alt"))
+        .upload(true)
+}
+
+pub fn downloads() -> Collection {
+    Collection::new("downloads").upload(Upload::new().mime_types(["application/pdf"]))
 }

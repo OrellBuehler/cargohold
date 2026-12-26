@@ -6,9 +6,11 @@ use cargohold::{
     PreviewUrl, Timezone, UrlArgs, array, blocks, checkbox, code, collapsible, date, document,
     group,
     js::{Js, Prop},
-    json, number, point, relationship, rich_text,
+    json, number,
+    plugins::seo::{meta_description_field, meta_title_field},
+    point, relationship, rich_text,
     richtext::{blocks_feature, fixed_toolbar_feature, lexical, table_feature},
-    select, tab, tabs, text, textarea, ui, unlabeled_collapsible, unnamed_tab, upload,
+    select, tab, tabs, text, ui, unlabeled_collapsible, unnamed_tab, upload,
 };
 
 pub fn posts_collection() -> Collection {
@@ -113,28 +115,8 @@ pub fn posts_collection() -> Collection {
         )
         .field(
             group("contrastSEO")
-                .field(
-                    text("title")
-                        .admin(FieldAdmin::new().components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#MetaTitleComponent",
-                                document! { "hasGenerateTitleFn": false },
-                            )),
-                            ..FieldComponents::default()
-                        }))
-                        .localized(),
-                )
-                .field(
-                    textarea("description")
-                        .admin(FieldAdmin::new().components(FieldComponents {
-                            field: Some(Component::with_props(
-                                "@payloadcms/plugin-seo/client#MetaDescriptionComponent",
-                                document! { "hasGenerateDescriptionFn": false },
-                            )),
-                            ..FieldComponents::default()
-                        }))
-                        .localized(),
-                )
+                .field(meta_title_field(false))
+                .field(meta_description_field(false))
                 .label("Contrast SEO"),
         )
         .field(
