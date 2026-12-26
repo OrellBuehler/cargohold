@@ -2726,9 +2726,9 @@
     "users": "e1b6970c"
   },
   "plugin_nested_docs/config.rs": {
-    "config": "3b21b445",
-    "generate_url": "removed",
-    "generate_url_2": "removed"
+    "config": "a81d40d2",
+    "generate_url": "52d2798f",
+    "generate_url_2": "10e3cb74"
   },
   "plugin_nested_docs/mod.rs": {},
   "plugin_redirects/collections/mod.rs": {},

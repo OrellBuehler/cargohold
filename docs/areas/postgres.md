@@ -51,6 +51,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - Leaving out a field with `select` keeps the other blocks of a list, the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
 - `select` of a join field inside a translated group returns it, with `locale=all` in each language. Payload returns an empty group, or with `locale=all` the join field or array directly in the group, also when `select` only leaves out another field.
 - `select` of a group or tab, or of an array in it, returns the rows of the array, and the values of a select field with several values in a translated group. Payload returns them empty or leaves them out.
+- `select` inside a translated array works the same with `locale=all` as with one language. Payload then also returns the relationships that were not selected, and with `select` of the whole array it returns the relationships and lists in it empty.
 - `select` of a group with a value such as `1` returns all of it, as for other fields. Payload leaves out its plain fields.
 - `sort` of a join field takes several fields with commas between them. Payload ignores such a sort.
 - `exists` on a join field over a has-many relationship, and `not_equals` with `null`, look only at that relationship. Payload also counts documents that another relationship of the joined collection points to.

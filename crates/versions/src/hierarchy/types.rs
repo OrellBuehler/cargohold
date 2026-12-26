@@ -4,7 +4,10 @@ use cargohold_contracts::{
     BeforeValidateArgs, Document, EntityConfig, Error, Field, Find, FindById, Function, Hook, Id,
     Result, Select, ValidateArgs, Validity, Value, Where, field,
 };
-use cargohold_fields::{js::to_text, validate_default};
+use cargohold_fields::{
+    js::{is_truthy, to_text},
+    validate_default,
+};
 use http::StatusCode;
 
 use super::{Names, id_of};
@@ -68,10 +71,10 @@ impl Folder<'_> {
     }
 
     fn error(&self, problem: impl std::fmt::Display) -> Error {
-        let is_name = |name: &&Value| name.as_str().is_some_and(|name| !name.is_empty());
-        let name = self.args.data.get("name").filter(is_name);
-        let name = name.or_else(|| self.stored("name")).and_then(Value::as_str);
-        let name = name.unwrap_or("undefined");
+        let name = self.args.data.get("name");
+        let name = name.filter(|name| is_truthy(Some(name)));
+        let name = name.or_else(|| self.stored("name"));
+        let name = name.map_or("undefined".into(), to_text);
         let message = format!("The folder \"{name}\" {problem}");
         Error::api(message, StatusCode::BAD_REQUEST)
     }

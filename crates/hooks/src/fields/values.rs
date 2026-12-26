@@ -35,7 +35,12 @@ fn related_id(value: &Value, collection: Option<&str>, config: &SanitizedConfig)
     let id = value.get("id").filter(|_| value.is_object());
     let id = id.unwrap_or(value).clone();
     match collection.and_then(|slug| config.collection(slug)) {
-        Some(related) if related.custom_id_type == Some(IdType::Number) => to_number(id),
+        Some(related) if related.custom_id_type == Some(IdType::Number) => {
+            match float(&to_text(&id)) {
+                Value::Null => "NaN".into(),
+                number => number,
+            }
+        }
         _ => id,
     }
 }
@@ -326,6 +331,11 @@ mod tests {
         check(many().into(), json!([{ "id": 3 }, 4]), json!([3, 4]));
         check(relationship("one", "posts").into(), json!(""), Value::Null);
         check(relationship("one", "things").into(), json!("8"), json!(8));
+        check(
+            relationship("many", "things").has_many(true).into(),
+            json!(["8", 9, null, [], "x", ""]),
+            json!([8, 9, "NaN", "NaN", "NaN", "NaN"]),
+        );
         check(
             relationship("any", ["things", "posts"]).into(),
             json!({ "relationTo": "things", "value": { "id": "9" } }),

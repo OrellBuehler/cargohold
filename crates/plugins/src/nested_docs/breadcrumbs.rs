@@ -95,15 +95,13 @@ pub(super) async fn populate_breadcrumbs(
         let label = match (&options.generate_label, &collection.admin.use_as_title) {
             (Some(generate), _) => generate.call(args.clone()),
             (None, Some(field)) => match args.doc.get(field) {
-                Some(title @ (Value::String(_) | Value::Number(_))) => Some(title.to_text()),
-                _ => Some(String::new()),
+                Some(title @ (Value::String(_) | Value::Number(_))) => Some(title.to_text().into()),
+                _ => Some("".into()),
             },
-            (None, None) => Some(String::new()),
+            (None, None) => Some("".into()),
         };
         let has_empty_columns = args.doc.contains_key("id") && req.cms.db.name() != "mongoose";
-        let label = label
-            .map(Value::from)
-            .or(has_empty_columns.then_some(Value::Null));
+        let label = label.or(has_empty_columns.then_some(Value::Null));
         let url = options.generate_url.as_ref();
         let url = url.and_then(|generate| generate.call(args.clone()));
         row.cloned()

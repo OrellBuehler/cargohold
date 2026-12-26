@@ -79,7 +79,7 @@ difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A condition without an operator is an error, Payload drops it in production"
-request = '[?&]where(=?&|\S*\[(?!((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\])[^\[\]=]+\]=(&|$)|[^=&\n]*(&|$)|[^=&\n]*\[[^\]=&\n]*=)'
+request = '[?&]where(=?&|\S*\[(?!((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\])[^\[\]=]+\]=(&|$)|[^=&\n]*(&|$)|[^=&\n]*\[[^\]=&\n]*=|\[[^\[\]=&\n]*\][^\[=&\n][^=&\n]*=)'
 difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.errors\.0\.)'
 
 [[on_purpose]]
@@ -119,8 +119,19 @@ difference = '^status: Payload 400, Cargohold 200 '
 [[on_purpose]]
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
-request = '\blocalizedBlocks(\.|__)nestedArray(\.|__)|\bg1(\.|__)g2(\.|__)g2a1(\.|__)'
+request = '\blocalizedBlocks(\.|__)nestedArray(\.|__)|(\b|_)g1(\.|__)g2(\.|__)g2a1(\.|__)'
 difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$|body\.errors\.0\.(data\.\d+\.path|message): Payload (nothing|"[^"]*\.en\.))'
+
+[[on_purpose]]
+area = "read-path"
+reason = "A field inside a tab that may not be read cannot be used in a filter"
+request = '\baccessControlTab(\.|__)'
+difference = '^(status: Payload 200, Cargohold 400 .*accessControlTab|body\.data\.\w+: Payload \{.*, Cargohold null$|body\.errors: Payload nothing, Cargohold .*accessControlTab)'
+
+[[on_purpose]]
+area = "graphql"
+reason = "Related documents keep the order of the list. Payload returns them as they are loaded, so the path of an error has other numbers"
+difference = '^body\.errors\.\d+\.path\.\d+: Payload \d+, Cargohold \d+$'
 
 [[on_purpose]]
 area = "postgres"
@@ -205,6 +216,13 @@ difference = ': Payload (\[.*\]|\{"docs":.*), Cargohold nothing$|\.\w\w: Payload
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
+reason = "With all locales, `select` also picks the relationships and lists inside a translated array, Payload adds or empties them"
+request = '\bselect\S*=(true|1|false)?&(\S*&)?locale=(all|\*)'
+difference = '\.\w\w\.\d+\.\w+: Payload (\d+ items, Cargohold 0 items$|0 items, Cargohold |nothing, Cargohold |.*, Cargohold nothing$)'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "`select` of a group with a value such as `1` returns all of it, Payload leaves out its plain fields"
 request = '^select=(?!(true|false)?$)'
 difference = ': Payload nothing, Cargohold '
@@ -238,7 +256,7 @@ request = '^sort \S+ many$'
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Sorting works for fields in translated tabs, Payload ignores it"
-request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|myTab)\.'
+request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|localizedTab|myTab)\.'
 difference = '^body\.(?!docs:|totalDocs: Payload \d+, Cargohold [1-9])'
 
 [[on_purpose]]
@@ -263,8 +281,8 @@ difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload (
 [[on_purpose]]
 area = "graphql"
 reason = "With `select: true`, a related folder or tag is there when its path is selected, Payload answers null"
-request = '\bselect: true\b[\s\S]*\b_h_(slug|title)Path\b'
-difference = ': Payload null, Cargohold \{.*"_h_(slug|title)Path":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
+request = '\bselect: true\b[\s\S]*\b_(h_(slug|title)Path|breadcrumb\w*)\b'
+difference = ': Payload null, Cargohold \{.*"_(h_(slug|title)Path|breadcrumb\w*)":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
 
 [[on_purpose]]
 area = "write-path"
@@ -444,22 +462,63 @@ difference = '(\.(?!id:)[a-z]{2}(-[A-Z]{2})?: Payload null, Cargohold nothing|: 
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A limit that is negative or no number gives all documents, as on the other databases"
-request = '[?&]limit=(?!(\d+\.?\d*|\.\d+)(&|$))|\blimit: -\d'
+request = '[?&]limit(=(?!(\d+\.?\d*|\.\d+)(&|$))|&|\[|$)|\blimit: -\d'
 difference = '^body\.|^status: Payload 200, Cargohold 400 .*restrictedField'
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
 reason = "`select` takes every value except `false` as `true`, as on the other databases"
-request = 'select[^=\n]*=(?!(true|false)(&|$))'
+request = 'select[^=\n]*=(?!(true|false)(&|$))|[?&]select[^=&\n]*(&|$)'
 difference = '^body\.'
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
+reason = "`select` returns blocks inside of blocks, as on the other databases. Payload leaves them out"
+request = '\bselect: true\b.*\.\.\. on \w+ \{[^}]*\{|[?&]select(\[\w+\]){4,}='
+difference = '^body\.(\w+\.)+\d+\.(\w+(\.\w+)*: Payload 0 items, Cargohold \d+ items|id: Payload "[^"]+", Cargohold "[^"]+")$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A path that ends with a dot is an error, as on the other databases"
+request = '\.\]\[\w+\]'
+difference = '^status: Payload 200, Cargohold 400 .*"path":"[^"]*"'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
 reason = "`not_like` leaves out a value that is no text, Payload finds only the documents that have it"
-request = '(^(checkbox|date|number|relationship|upload)( of [a-z ]*(blocks|fields))? not_like=)|(\[[^\]]+\]\[not_like\])=[^\n]*&\S*\4='
-difference = '^body\.'
+request = '(^(checkbox|date|number|relationship|upload)( of [a-z ]*(blocks|fields))? not_like=)|\]\[not_like\]\[|(\[[^\]]+\]\[not_like\])=[^\n]*&\S*\4='
+difference = '^body\.|^status: Payload 200, Cargohold 400 .*restrictedField'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+apps = ["lexical-mdx"]
+reason = "A document whose file is missing is a server error, as in Payload. Payload does not find it with a limit that is no number or with `not_like`"
+request = '[?&]limit(=(?!\d)|&|$)|\]\[not_like\]='
+difference = '^status: Payload 200, Cargohold 500 '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A `\\0` in the name of a field to sort by is a server error, as in Payload. Payload does not search when the limit is no number"
+request = '^(?=[^\n]*\0)[^\n]*[?&]limit(=(?!\d)|&|$)'
+difference = '^status: Payload 200, Cargohold 500 '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Join fields sort by the ID last. Payload leaves the order of documents with the same title to the database"
+difference = '^([\w -]+: )?body\.(\S+\.)?relatedPosts\.docs\.\d+(\.\S+)?: '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "The message about a value of the wrong type shows it as JSON, Payload as Node prints it"
+difference = ': Payload .*\bCast to \w+ failed for value .*, Cargohold .*\bCast to \w+ failed for value '
 
 [[on_purpose]]
 area = "mongodb"
@@ -472,7 +531,7 @@ difference = '^body\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A relationship with an invalid id matches nothing, and everything with `not_equals`. Payload ignores the condition or finds nothing"
-request = '^(join|relationship|upload)( of [a-z ]*(blocks|fields))? \S+=odd$|\]\[\w+\]=(?![\da-f]{24}(&|$))(?=[^&\n]*[\da-f]{8})[^&\n-]{18,26}(&|$)|^\S+_operator JSON \w+: (?!"[\da-f]{24}"$)'
+request = '^(join|relationship|upload)( of [a-z ]*(blocks|fields))? \S+=odd$|^\S+_operator JSON \w+: (?!"[\da-f]{24}"$)'
 difference = '^body\.'
 
 [[on_purpose]]
@@ -480,7 +539,7 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "`near`, `within` and `intersects` are an error on fields that are no points, as on the other databases"
 request = '^(?!point)\S+( of [a-z ]*(blocks|fields))? (intersects|near|within)='
-difference = '^status: Payload 200, Cargohold 400 '
+difference = '^(status: Payload 200, Cargohold 400 |body\.errors\.0\.)'
 
 [[on_purpose]]
 area = "mongodb"
@@ -492,7 +551,7 @@ difference = '\.(defaultValueFromReq|thumbnailURL): Payload nothing, Cargohold n
 area = "mongodb"
 databases = ["mongodb"]
 reason = "Counts with `near` are exact, and an impossible place matches nothing. Payload counts all documents"
-request = '^point( of [a-z ]*(blocks|fields))? near='
+request = '^point( of [a-z ]*(blocks|fields))? near=|\{near: \['
 difference = '^body\.'
 
 [[on_purpose]]
@@ -548,13 +607,13 @@ databases = ["mongodb"]
 apps = ["database", "database/row-id-migration"]
 reason = "`exists` works through relationships, also in the filter of an access rule"
 request = '^ *[\w ]+ virtual-linked-roles\b'
-difference = '^[\w ]+: status: Payload 40[34], Cargohold 200 '
+difference = '^[\w ]+: status: (Payload 40[34], Cargohold 200|Payload 200, Cargohold 40[34]) '
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "A page that is no number is page 1, as on the other databases"
-request = '[?&]page(=(?!-?[\d.]+(&|$))|&|$)'
+reason = "A page that is negative or no number is page 1, as on the other databases"
+request = '[?&]page(=(?![\d.]+(&|$))|&|$)'
 difference = '^body\.'
 
 [[on_purpose]]
@@ -582,7 +641,7 @@ difference = '^body\.docs\.\d+\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A join field that is read in all languages has its documents"
-difference = '^[\w ]+: body\.[\w.%]+: Payload nothing, Cargohold \{.*"docs":\['
+difference = '^[\w -]+: body\.[\w.%]+: Payload nothing, Cargohold \{.*"docs":\['
 
 [[on_purpose]]
 area = "mongodb"
@@ -609,7 +668,7 @@ difference = '\blocalizedSectionMembers\.(docs: Payload 0 items|totalDocs: Paylo
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A page counts in join fields and with `pagination: false` too, as on the other databases"
-request = '^(?=[^\n]*[?&]page=)[^\n]*[?&]pagination=false(&|$)|^(?=[^\n]*\bpage: )[^\n]*\bpagination: false\b|^\{[^{]*\{[^\n]*\([^()]*\bpage: \d'
+request = '^(?=[^\n]*[?&]page=)[^\n]*[?&]pagination=false(&|$)|^(?=[^\n]*\bpage: )[^\n]*\bpagination: (false|null)\b|^\{[^{]*\{[^\n]*\([^()]*\bpage: \d'
 difference = '^body\.'
 
 [[on_purpose]]
@@ -630,7 +689,7 @@ difference = '\.(group|myTab)\.id: Payload (nothing|null), Cargohold '
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-apps = ["field-error-states", "fields-relationship", "live-preview"]
+apps = ["field-error-states", "fields-relationship", "live-preview", "plugin-form-builder"]
 reason = "A relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the transaction invalid"
 difference = '\berrors(\.0\.data\.errors: Payload \d+ items, Cargohold \d+ items$|\.0\.message: Payload "The following fields? |\.0\.data\.errors\.\d+\.message: Payload "This field has the following invalid selections)|^\w+: status: Payload 400, Cargohold 20[01] '
 
@@ -661,6 +720,13 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "Empty groups in blocks and translated values are kept"
 difference = ': Payload nothing, Cargohold \{("\w+":(\[\]|\{\}),?)*\}$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A translated field without a value stays without one when a version is restored, Payload stores it without languages"
+request = '^ *restore '
+difference = '^[\w -]+: body\.\S+: Payload \{\}, Cargohold nothing$'
 
 [[on_purpose]]
 area = "mongodb"

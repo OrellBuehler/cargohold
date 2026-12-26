@@ -12,7 +12,8 @@ static BEFORE_EMAIL: Signature = asynchronous("BeforeEmailArgs", "Emails");
 static BEFORE_SYNC: Signature = asynchronous("BeforeSyncArgs", "Option<Document>");
 pub static BEFORE_EXPORT: Signature = throwing("FieldTransformArgs", "Option<Value>", "None");
 pub static BEFORE_IMPORT: Signature = throwing("FieldTransformArgs", "Option<Value>", "None");
-static BREADCRUMB: Signature = synchronous("BreadcrumbArgs", "String", "String::new()");
+static BREADCRUMB_LABEL: Signature = synchronous("BreadcrumbArgs", "Option<Value>", "None");
+static BREADCRUMB_URL: Signature = synchronous("BreadcrumbArgs", "String", "String::new()");
 static GENERATE: Signature = asynchronous("GenerateArgs", "String");
 static GENERATE_IMAGE: Signature = asynchronous("GenerateArgs", "Value");
 static SKIP_SYNC: Signature = asynchronous("SkipSyncArgs", "bool");
@@ -658,8 +659,12 @@ pub static PLUGINS: &[OfficialPlugin] = &[
         &[
             prop("breadcrumbsFieldSlug", "breadcrumbs_field_slug", Text),
             prop("collections", "collections", List(&Text)),
-            prop("generateLabel", "generate_label", Function(&BREADCRUMB)),
-            prop("generateURL", "generate_url", Function(&BREADCRUMB)),
+            prop(
+                "generateLabel",
+                "generate_label",
+                Function(&BREADCRUMB_LABEL),
+            ),
+            prop("generateURL", "generate_url", Function(&BREADCRUMB_URL)),
             prop("overrideAccess", "override_access", Bool),
             prop("parentFieldSlug", "parent_field_slug", Text),
         ],

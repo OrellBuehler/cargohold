@@ -414,8 +414,16 @@ const inOrder = (body: any) => {
   return { ...body, errors: [{ ...rest, data: error.data.map(({ path }: { path: string }) => path).sort() }] }
 }
 
-const describe = (asked: Asked) =>
-  [decode(write(asked)), ...asked.pairs.map(({ shape }) => shape), ...shapesOf(asked.graphql ?? [])].join('\n')
+const describe = (asked: Asked) => {
+  const written = write(asked)
+  const parts = written.split(/[?&]/)
+  const shapes = asked.pairs.map(({ key, shape, value }) => {
+    const [part, ...others] = parts.filter((part) => part.startsWith(`${key}=`))
+    const isWhole = part === `${key}=${encodeURIComponent(value)}` && !others.length
+    return isWhole ? shape : shape.replace(/=$/, '=odd')
+  })
+  return [decode(written), ...shapes, ...shapesOf(asked.graphql ?? [])].join('\n')
+}
 
 export const purposeOf = (purposes: Purpose[], asked: Asked | string, difference: string) => {
   const request = typeof asked === 'string' ? asked : describe(asked)
