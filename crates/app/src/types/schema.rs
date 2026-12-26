@@ -111,54 +111,50 @@ fn are_supported(options: &[SelectOption], timezones: &[TimezoneOption]) -> bool
     options == timezones
 }
 
-fn shape(schema: &Value, is_map: bool) -> Value {
-    let sorted = |values: &[Value], as_shapes: bool| {
-        let mut texts: Vec<_> = values
-            .iter()
-            .map(|value| {
-                if as_shapes {
-                    shape(value, false).to_string()
-                } else {
-                    value.to_string()
-                }
-            })
-            .collect();
-        texts.sort();
-        json!(texts)
+fn is_same_list(one: &Value, other: &Value, is_same: fn(&Value, &Value) -> bool) -> bool {
+    let (Some(one), Some(other)) = (one.as_array(), other.as_array()) else {
+        return is_same_shape(one, other);
     };
-    match schema {
-        Value::Array(values) => values.iter().map(|value| shape(value, false)).collect(),
-        Value::Object(entries) => {
-            let mut keys: Vec<_> = entries.keys().collect();
-            keys.sort();
-            let entries = keys.into_iter().filter_map(|key| {
-                let value = &entries[key];
-                let value = match key.as_str() {
-                    _ if is_map => shape(value, false),
-                    "description" => return None,
-                    "const" => value.clone(),
-                    "enum" if value.is_array() => sorted(value.as_array()?, false),
-                    "anyOf" | "oneOf" | "required" if value.is_array() => {
-                        sorted(value.as_array()?, true)
-                    }
-                    _ => shape(
-                        value,
-                        matches!(
-                            key.as_str(),
-                            "$defs" | "definitions" | "patternProperties" | "properties"
-                        ),
-                    ),
-                };
-                Some((key.clone(), value))
-            });
-            Value::Object(entries.collect())
+    let mut left: Vec<_> = other.iter().collect();
+    one.len() == other.len()
+        && one.iter().all(|one| {
+            let found = left.iter().position(|other| is_same(one, other));
+            found.map(|index| left.remove(index)).is_some()
+        })
+}
+
+fn is_same_object(one: &Document, other: &Document, is_map: bool) -> bool {
+    let is_left_out = |key: &str| !is_map && key == "description";
+    let count = |object: &Document| object.keys().filter(|key| !is_left_out(key)).count();
+    let is_same_entry = |(key, one): (&String, &Value)| {
+        let Some(other) = other.get(key) else {
+            return is_left_out(key);
+        };
+        match key.as_str() {
+            _ if is_map => is_same_shape(one, other),
+            "description" => true,
+            "const" => one == other,
+            "enum" => is_same_list(one, other, |one, other| one == other),
+            "anyOf" | "oneOf" | "required" => is_same_list(one, other, is_same_shape),
+            "$defs" | "definitions" | "patternProperties" | "properties" => match (one, other) {
+                (Value::Object(one), Value::Object(other)) => is_same_object(one, other, true),
+                _ => is_same_shape(one, other),
+            },
+            _ => is_same_shape(one, other),
         }
-        _ => schema.clone(),
-    }
+    };
+    count(one) == count(other) && one.iter().all(is_same_entry)
 }
 
 fn is_same_shape(one: &Value, other: &Value) -> bool {
-    shape(one, false) == shape(other, false)
+    match (one, other) {
+        (Value::Array(one), Value::Array(other)) => {
+            let mut pairs = one.iter().zip(other);
+            one.len() == other.len() && pairs.all(|(one, other)| is_same_shape(one, other))
+        }
+        (Value::Object(one), Value::Object(other)) => is_same_object(one, other, false),
+        _ => one == other,
+    }
 }
 
 fn hash(schema: &Value) -> String {

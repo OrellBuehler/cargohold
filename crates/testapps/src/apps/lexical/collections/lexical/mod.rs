@@ -1,9 +1,10 @@
 pub mod blocks;
 
 use cargohold::{
-    Block, BlockAdmin, Component, ConditionArgs, Error, FieldAccessArgs, FieldAdmin, FieldHookArgs,
-    FieldHookOutput, Label, Result, ValidateArgs, Validity, array, checkbox, group,
+    Block, BlockAdmin, Component, ConditionArgs, FieldAccessArgs, FieldAdmin, FieldHookArgs,
+    FieldKind, Label, Result, ValidateArgs, Validity, Value, array, checkbox, group,
     js::{Js, Prop},
+    richtext::Feature,
     select, text, upload,
 };
 
@@ -161,43 +162,22 @@ pub fn my_inline_block_with_block_and_label() -> Block {
         )
 }
 
-// Not ported yet: lexical/collections/Lexical/index.ts:411
-//
-// ({ data, req, siblingData }) => {
-//   const yourSanitizedEditorConfig = sanitizeServerEditorConfig(
-//     editorConfig,
-//     req.payload.config,
-//   )
-//
-//   const headlessEditor = createHeadlessEditor({
-//     nodes: getEnabledNodes({
-//       editorConfig: yourSanitizedEditorConfig,
-//     }),
-//   })
-//
-//   const yourEditorState: SerializedEditorState = siblingData.lexicalWithBlocks
-//   try {
-//     headlessEditor.update(
-//       () => {
-//         headlessEditor.setEditorState(headlessEditor.parseEditorState(yourEditorState))
-//       },
-//       { discrete: true },
-//     )
-//   } catch (e) {
-//     /* empty */
-//   }
-//
-//   // Export to markdown
-//   let markdown: string = ''
-//   headlessEditor.getEditorState().read(() => {
-//     markdown = $convertToMarkdownString(
-//       yourSanitizedEditorConfig?.features?.markdownTransformers,
-//     )
-//   })
-//   return markdown
-// }
-pub fn lexical_with_blocks_markdown_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/index.ts:411",
-    ))
+pub fn modify_inline_block_feature() -> Feature {
+    Feature::new("ModifyInlineBlockFeature").client("./collections/Lexical/ModifyInlineBlockFeature/feature.client.js#ModifyInlineBlockFeatureClient")
+}
+
+pub fn lexical_with_blocks_markdown_after_read(args: FieldHookArgs) -> Result<Value> {
+    let name = "lexicalWithBlocks";
+    let mut fields = args.sibling_fields.iter();
+    let field = fields.find(|field| field.name() == Some(name));
+    let editor = field.and_then(|field| match &field.kind {
+        FieldKind::RichText(kind) => kind.editor.as_ref(),
+        _ => None,
+    });
+    match (editor, args.sibling_data.get(name)) {
+        (Some(editor), Some(value)) if value.is_object() => {
+            Ok(editor.0.write_markdown(value)?.into())
+        }
+        _ => Ok("".into()),
+    }
 }
