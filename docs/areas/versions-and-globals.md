@@ -30,7 +30,6 @@ What hierarchies do differently from Payload:
 - If a document has no title in a language, that part is left out of the path in that language. Payload writes `undefined`.
 - Paths also work when the title is a number or the ID. Payload fails there and leaves the paths out. If the title is the ID and only paths are selected, Payload leaves out the ID as well.
 - After writing a document below several others, its path and those of populated parents have all titles. Payload writes the ID of some of them in place of the title there.
-- A parent that is no ID, such as `true`, is one more invalid field when a document is created. Payload answers only that the parent would create a loop.
 - The ID 0 is a parent that does not exist, also in a field for several folders or tags. Payload ignores it there.
 - If the parents of documents form a circle in the database, the path ends there. Payload never answers.
 - `hierarchyCacheStats` in the context is not filled in. Each level above the documents found is read once for all of them.
