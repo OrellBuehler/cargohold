@@ -1,8 +1,8 @@
 mod common;
 
 use cargohold::{
-    Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
-    Value, array, blocks, date,
+    Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, Select,
+    UpdateById, Value, array, blocks, date,
     db::{Create, CreateVersion, DbContext, Execute, Find, UpdateJobs, UpdateMany, UpdateOne},
     document, field, json, relationship, text, textarea,
 };
@@ -328,6 +328,55 @@ fn leaves_out_links_to_unknown_collections() {
             let post = cms.db.update_one(&ctx, args).await.unwrap().unwrap();
             assert_eq!(post.get("one").unwrap_or(&Value::Null), &Value::Null);
             assert_eq!(post["many"], left);
+        }
+    });
+}
+
+#[test]
+fn reads_json_that_was_saved_as_text() {
+    with_database("json_text", async |db| {
+        let posts = Collection::new("posts").versions(false).field(json("data"));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        for (saved, read) in [
+            (json!("0"), json!(0)),
+            (
+                json!(r#"{"b":1.0,"a":["0"]}"#),
+                json!({ "b": 1, "a": ["0"] }),
+            ),
+            (json!("text"), json!("text")),
+        ] {
+            let id = create(&cms, "posts", document! { "data": saved }).await;
+            let posts = all(&cms, "posts").await;
+            let post = posts.iter().find(|post| post["id"] == id).unwrap();
+            assert_eq!(post["data"], read);
+        }
+    });
+}
+
+#[test]
+fn keeps_a_list_with_an_odd_selection_when_another_is_read() {
+    with_database("odd_selection", async |db| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("title"))
+            .field(text("one").has_many(true))
+            .field(text("two").has_many(true));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        let post = document! { "title": "a", "one": ["1"], "two": ["2"] };
+        create(&cms, "posts", post).await;
+        for (two, one) in [(None, json!(["1"])), (Some(""), json!([]))] {
+            let mut select = document! { "title": "", "one": "", "createdAt": false };
+            if let Some(two) = two {
+                select.insert("two".into(), two.into());
+            }
+            let args = Find::new("posts").select(Select(select));
+            let page = cms.db.find(&DbContext::default(), args).await.unwrap();
+            assert_eq!(page.docs[0].get("title"), None);
+            assert_eq!(page.docs[0]["one"], one);
         }
     });
 }
