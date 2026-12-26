@@ -4,7 +4,7 @@ Payload's [website template](https://github.com/payloadcms/payload/tree/c3bb9211
 
 | Folder | What it is |
 | --- | --- |
-| `src/app` | The config, access rules, hooks and plugins, in Rust. Written by the port tool and finished by hand |
+| `src/app` | The config, access rules, hooks and plugins, in Rust. Written by the port tool. Only two folders are set by hand |
 | `src/seed` | The demo content |
 | `panel` | The app's own React components for the admin panel |
 | `web` | The website, still Next.js. It asks Cargohold for its content over REST |
