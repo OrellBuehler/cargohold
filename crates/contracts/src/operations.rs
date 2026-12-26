@@ -547,6 +547,7 @@ operations! {
     pub trait FileOperations {
         restore_files(RestoreFiles) -> Document;
         remove_version_files(RemoveVersionFiles) -> ();
+        uploaded_file(UploadedFile) -> File;
     }
 
     pub trait FieldPipeline {
@@ -765,6 +766,12 @@ pub struct RestoreFiles {
     pub id: Id,
     pub current: Document,
     pub selected: Document,
+}
+
+#[derive(Clone, Debug)]
+pub struct UploadedFile {
+    pub collection: Arc<SanitizedCollection>,
+    pub file: Value,
 }
 
 #[derive(Clone, Debug)]
