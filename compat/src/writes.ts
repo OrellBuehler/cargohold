@@ -375,7 +375,8 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
     .replace(/(?<=\/)\d+(?=\/)/, (id) => names.get(Number(id)) ?? id)
     .replace(/\d{4}-\d\d-\d\dT\d{6}\.\d{3}Z/, 'now')
     .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
-    .replace(/(?<=-)([\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{32})(?=(-\d+)?\.\w+)/, 'random')
+    .replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'random')
+    .replace(/(?<=-)[\da-f]{32}(?=[-\w]*\.\w+)/g, 'random')
     .replace(/(?<=boundary=)[-\w]+/, 'random')
     .replace(/(?<=-no-ending)-\d+/, '-version')
     .replace(/(?<=\w)-\d{2,}(?=(-random(-\d+)?)?\.\w+(\?|$))/g, '-version')
@@ -686,7 +687,9 @@ export const compareRandomWrites = ({
         }
       }
       const shape = [
-        ...tried.steps.map(({ kind, query }) => [kind, ...query].join(' ').replace(/(?<=uploadEdits\S*)=[^&]*/g, '')),
+        ...(leftBy ? [tried.collection.slug] : tried.steps).map((step) =>
+          typeof step === 'string' ? step : [step.kind, ...step.query].join(' ').replace(/(?<=uploadEdits\S*)=[^&]*/g, ''),
+        ),
         text.replace(/\d+/g, 'N').replace(/: Payload .*/, ''),
       ].join(' ')
       const known = found.get(shape)

@@ -159,7 +159,7 @@ difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
 area = "write-path"
 reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
 request = '"_status":(?!"(draft|published)"|null)'
-difference = '^[\w ]+: body\.errors\.0\.'
+difference = '^[\w -]+: body\.errors\.0\.'
 
 [[on_purpose]]
 area = "write-path"
@@ -171,7 +171,7 @@ difference = '^create: status: Payload 2\d\d, Cargohold 400 .*"message":"This fi
 area = "postgres"
 reason = "The filter of related posts is `not_in` with `null` in the list, which finds the documents with another ID"
 request = '^ *(create|update( many)?) posts\S* .*"relatedPosts":'
-difference = '^[\w ]+: (body\.errors\.0\.|status: Payload 400, Cargohold 20\d )'
+difference = '^[\w -]+: (body\.errors\.0\.|status: Payload 400, Cargohold 20\d )'
 
 [[on_purpose]]
 area = "versions-and-globals"
@@ -193,13 +193,13 @@ difference = 'OverrideAccess: Payload nothing, Cargohold false$'
 [[on_purpose]]
 area = "test-harness"
 reason = "Cargohold has no JavaScript stack to show"
-difference = '^([\w ]+: )?body\.stack: Payload .*, Cargohold nothing$'
+difference = '^([\w -]+: )?body\.stack: Payload .*, Cargohold nothing$'
 
 [[on_purpose]]
 area = "test-harness"
 reason = "The hooks of this collection answer with the whole config as text, which `config` compares"
 request = '^(/|[\w ]+ )data-hooks\b'
-difference = 'ollection|field_globalAndField'
+difference = 'ollection|_global'
 
 [[on_purpose]]
 area = "test-harness"
