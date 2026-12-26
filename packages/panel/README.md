@@ -64,6 +64,8 @@ Components without `'use client'` run on the server in Payload. Here they run in
 { "/components/Logo#Logo": { "component": "app/components/Logo.tsx#Logo", "browserSafe": true } }
 ```
 
+Components of Payload's own packages need no mark, because their code is public.
+
 The build names every file of the app, or of the component's own package, that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
 
 The build never downloads a package. It turns off Bun's automatic install, which would otherwise fetch missing packages without a lockfile. Install the packages of the app first.

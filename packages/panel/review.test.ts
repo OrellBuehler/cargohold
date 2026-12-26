@@ -45,6 +45,17 @@ test('a harmless server component still needs a mark', async () => {
   expect(await reviewOne('plain.tsx', true)).toEqual({ ...result, browserSafe: true })
 })
 
+test('a component of an official plugin needs no mark', async () => {
+  const official = 'node_modules/@payloadcms/plugin-test'
+  await write(
+    `${official}/package.json`,
+    `{ "name": "@payloadcms/plugin-test", "exports": { "./*": "./*.js" } }`,
+  )
+  await write(`${official}/client.js`, `export const Test = () => null`)
+  const result = { files: ['client.js'], findings: [] }
+  expect(await reviewOne('@payloadcms/plugin-test/client')).toEqual({ ...result, browserSafe: true })
+})
+
 test('finds secrets, server modules and skipped access checks in all files it brings along', async () => {
   await write('client.tsx', `'use client'\nexport const Client = () => null`)
   await write('actions.ts', `'use server'\nexport const act = async () => {}`)
