@@ -1,16 +1,27 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, FieldAdmin, Label, Labels, Timezone,
-    array, blocks, checkbox, code, collapsible, date, document, email, group, json, number, point,
-    radio, relationship, rich_text, select, tab, tabs, text, textarea, unnamed_tab, upload,
+    array, blocks, checkbox, code, collapsible, date, email, group,
+    js::{Js, Prop},
+    json, number,
+    plugins::import_export::{FieldTransformArgs, ImportExportField},
+    point, radio, relationship, rich_text, select, tab, tabs, text, textarea, unnamed_tab, upload,
 };
 
-// Not ported yet: custom: a function in data, plugin-import-export/collections/Pages.ts:34
-// Not ported yet: custom_relationship: a function in data, plugin-import-export/collections/Pages.ts:48
-// Not ported yet: custom_rel_name_email: a function in data, plugin-import-export/collections/Pages.ts:72
-// Not ported yet: custom_rel_id_name: a function in data, plugin-import-export/collections/Pages.ts:89
-// Not ported yet: custom: a function in data, plugin-import-export/collections/Pages.ts:138
-// Not ported yet: tab_to_csv: a function in data, plugin-import-export/collections/Pages.ts:160
-// Not ported yet: tab_to_csv: a function in data, plugin-import-export/collections/Pages.ts:182
+fn to_csv(args: FieldTransformArgs) -> String {
+    format!("{} toCSV", args.value.to_text())
+}
+
+fn add_columns(args: FieldTransformArgs, columns: [(&str, &str); 2]) {
+    let [first, second] = columns.map(|(name, _)| args.value.prop(name));
+    let (Some(first), Some(second)) = (first, second) else {
+        return;
+    };
+    for ((_, column), value) in columns.into_iter().zip([first, second]) {
+        let column = format!("{}_{column}", args.column_name);
+        args.sibling_data.insert(column, value.clone());
+    }
+}
+
 pub fn pages() -> Collection {
     Collection::new("pages")
         .labels(Labels::new(
@@ -32,28 +43,24 @@ pub fn pages() -> Collection {
         .field(
             text("custom")
                 .default_value("my custom csv transformer")
-                .custom(document! {
-                    "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
+                .before_export(to_csv),
+        )
+        .field(
+            relationship("customRelationship", "users")
+                .before_export(|args: FieldTransformArgs| {
+                    add_columns(args, [("id", "id"), ("email", "email")])
+                })
+                .before_import(|args: FieldTransformArgs| {
+                    let id = args.data.prop(&*format!("{}_id", args.column_name));
+                    id.filter(|id| id.is_truthy()).cloned()
                 }),
         )
-        .field(
-            relationship("customRelationship", "users").custom(document! {
-                "plugin-import-export": {
-                    "hooks": {
-                        "beforeExport": { "$function": true },
-                        "beforeImport": { "$function": true },
-                    },
-                },
-            }),
-        )
-        .field(
-            relationship("customRelNameEmail", "users").custom(document! {
-                "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-            }),
-        )
-        .field(relationship("customRelIdName", "users").custom(document! {
-            "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-        }))
+        .field(relationship("customRelNameEmail", "users").before_export(
+            |args: FieldTransformArgs| add_columns(args, [("name", "name"), ("email", "email")]),
+        ))
+        .field(relationship("customRelIdName", "users").before_export(
+            |args: FieldTransformArgs| add_columns(args, [("id", "id"), ("name", "locationName")]),
+        ))
         .field(
             group("group")
                 .field(text("value").default_value("group value"))
@@ -62,9 +69,7 @@ pub fn pages() -> Collection {
                 .field(
                     text("custom")
                         .default_value("my custom csv transformer")
-                        .custom(document! {
-                            "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-                        }),
+                        .before_export(to_csv),
                 ),
         )
         .field(
@@ -73,9 +78,7 @@ pub fn pages() -> Collection {
                     unnamed_tab("No Name").field(
                         text("tabToCSV")
                             .default_value("my custom csv transformer")
-                            .custom(document! {
-                                "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-                            }),
+                            .before_export(to_csv),
                     ),
                 )
                 .tab(
@@ -83,9 +86,7 @@ pub fn pages() -> Collection {
                         text("tabToCSV")
                             .admin(FieldAdmin::new().description("Field inside a named tab"))
                             .default_value("my custom csv transformer")
-                            .custom(document! {
-                                "plugin-import-export": { "hooks": { "beforeExport": { "$function": true } } },
-                            }),
+                            .before_export(to_csv),
                     ),
                 ),
         )
@@ -108,11 +109,16 @@ pub fn pages() -> Collection {
         .field(rich_text("richTextField"))
         .field(relationship("relationship", "users"))
         .field(text("excerpt").label("Excerpt"))
-        .field(date("date").admin(FieldAdmin::new().description("Date field for testing export/import timezone handling")))
+        .field(date("date").admin(
+            FieldAdmin::new().description("Date field for testing export/import timezone handling"),
+        ))
         .field(
             date("dateWithTimezone")
                 .timezone(Timezone::Enabled(true))
-                .admin(FieldAdmin::new().description("Date field for testing export/import timezone handling")),
+                .admin(
+                    FieldAdmin::new()
+                        .description("Date field for testing export/import timezone handling"),
+                ),
         )
         .field(relationship("hasOnePolymorphic", ["users", "posts"]).has_many(false))
         .field(relationship("hasManyPolymorphic", ["users", "posts"]).has_many(true))

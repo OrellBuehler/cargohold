@@ -1,3 +1,81 @@
+llm-instructions/access.int.spec.ts > LLM instruction target access > should not grant access to another entity type with the same slug
+llm-instructions/access.int.spec.ts > LLM instruction target access > should return configured instructions without logging an error when all target reads are denied
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should include configured and saved collection instructions alongside the CLI JSON schema
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should include instructions in the normal CLI schema output
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should include saved global instructions alongside the CLI schema
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit CLI instructions when none are configured or saved
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from countDocuments responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from createDocuments responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from findGlobal responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from updateGlobal responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should return the schema for non-target hidden-pages
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should return the schema for non-target hidden-settings
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should return the schema for non-target payload-llm-instructions
+llm-instructions/int.spec.ts > LLM instructions > should allow querying an entity slug outside the configured targets
+llm-instructions/int.spec.ts > LLM instructions > should combine configured and saved collection instructions as Markdown
+llm-instructions/int.spec.ts > LLM instructions > should combine configured and saved global instructions as Markdown
+llm-instructions/int.spec.ts > LLM instructions > should initialize one instruction document per collection and global without duplicates
+llm-instructions/int.spec.ts > LLM instructions > should keep initialized instructions when a caller rolls back its transaction
+llm-instructions/int.spec.ts > LLM instructions > should keep system instructions read-only through the API
+llm-instructions/int.spec.ts > LLM instructions > should leave system instructions empty when none are configured
+llm-instructions/int.spec.ts > LLM instructions > should preserve the target on a partial update for {"entitySlug":"pages","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should preserve the target on a partial update for {"entitySlug":"site-settings","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should prevent changing a configuration-owned target
+llm-instructions/int.spec.ts > LLM instructions > should prevent users from creating and deleting configuration-owned entries
+llm-instructions/int.spec.ts > LLM instructions > should reject anonymous reads and edits
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"hidden-pages","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"hidden-settings","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"payload-llm-instructions","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"unknown-collection","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"unknown-global","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should reject duplicate instructions for {"entitySlug":"pages","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject duplicate instructions for {"entitySlug":"site-settings","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when creating instructions with {"entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when creating instructions with {}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when updating instructions with {"entitySlug":""}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when updating instructions with {"entitySlug":null}
+llm-instructions/int.spec.ts > LLM instructions > should require entityType when creating instructions with {"entitySlug":"pages"}
+llm-instructions/int.spec.ts > LLM instructions > should require entityType when updating instructions with {"entityType":null}
+llm-instructions/int.spec.ts > LLM instructions > should resolve target metadata when only list columns are selected
+llm-instructions/int.spec.ts > LLM instructions > should respect configured access when an authenticated user edits instructions
+llm-instructions/int.spec.ts > LLM instructions > should return configured instructions when no saved document exists
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should include instruction menus for users who can manage the target
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should omit empty list and global menus for users who cannot manage instructions
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should only include instruction menus for records matching conditional update access
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should preserve custom menu items when the instructions item is denied
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should preserve the request query when checking instruction menu access
+plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should allow authenticated users to access their cart without secret
+plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should allow authenticated users to add items without secret
+plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should not generate secret for authenticated user carts
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should add an item to a guest cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should add item with variant to cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should increment quantity when adding same item
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should require cart ID to add item
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should require product in add item request
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > clear endpoint > should clear all items from cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > clear endpoint > should fail to clear nonexistent cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > remove-item endpoint > should fail to remove nonexistent item
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > remove-item endpoint > should remove an item from cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should decrement item quantity with $inc operator
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should increment item quantity with $inc operator
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should remove item when quantity reaches zero
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should update item quantity directly
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should combine quantities when merging same items
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should delete source cart after merge
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should fail merge with invalid source secret
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should merge guest cart into user cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should require authentication for merge
+plugin-ecommerce/int.spec.ts > ecommerce > cart transfer to user > should allow transferring guest cart to user by updating customer field
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow access to cart with valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow deleting cart with valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow guest users to create carts
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow updating cart with valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny access with incorrect secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny access without valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny creating cart with custom secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny updating secret field
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should not expose secret field directly
+plugin-ecommerce/int.spec.ts > ecommerce > should add a variants collection
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can create a simple form
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can use form overrides
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > can create a form submission
@@ -30,6 +108,517 @@ plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload field
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when direct file upload succeeds
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > edge cases > should use default flattening when export hook returns undefined
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > execution order > should run field-level export hooks before collection-level hooks
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should receive format: csv during CSV export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should receive format: json during JSON export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should transform CSV output using field-level export hook
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should transform deeply nested fields (group > named tab > field)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level export hooks > should transform deeply nested fields in CSV preview (group > named tab > field)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeExport hook to its doc during CSV export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeExport hook to its doc during JSON export
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeImport hook to its row during CSV import
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hook error isolation > should isolate a thrown beforeImport hook to its row during JSON import
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level export hook on array item sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level export hook on array item sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level import hook on array item sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside arrays > should run field-level import hook on array item sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level export hook on block sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level export hook on block sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level import hook on block sub-fields (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks inside blocks > should run field-level import hook on block sub-fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire export hook on a field nested in a collapsible wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire export hook on a field nested in a row wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire import hook on a field nested in a collapsible wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level hooks under unnamed presentational wrappers > should fire import hook on a field nested in a row wrapper (CSV)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hook receives sibling-level data > should pass the nested parent object as siblingData to hooks inside a group (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hook receives top-level data > should pass the full top-level doc to hooks on nested fields (JSON)
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hooks > should transform value during CSV import using field-level import hook
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > field-level import hooks > should transform value during JSON import using field-level import hook
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > reusable field configs > should apply field-level hooks from a shared field definition
+plugin-import-export/field-hooks.int.spec.ts > @payloadcms/plugin-import-export — field-level hooks > synthetic import hooks should not clobber existing data with empty cells > should preserve existing number value when CSV update row has a blank count cell
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should reflect collection-level export.hooks.before in CSV export preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should reflect collection-level export.hooks.before in JSON export preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should rename CSV columns via collection-level export.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should rename JSON keys via collection-level export.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — export > should rename a single CSV column via field-level beforeExport mutation
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should drop foreign columns not present in the rename map
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should import a CSV with foreign column names via collection-level import.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should import a JSON file with foreign keys via collection-level import.hooks.before
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should reflect collection-level import.hooks.before in CSV import preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > column mapping — import > should reflect collection-level import.hooks.before in JSON import preview
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > export > should let the before hook apply an exportDoc value to the rows it writes
+plugin-import-export/hooks.int.spec.ts > @payloadcms/plugin-import-export — hooks > importDoc / exportDoc hook args > import > should let the before hook apply an importDoc value to the documents it creates
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > JSON-specific tests > should handle JSON export and import roundtrip with all field types
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > JSON-specific tests > should import deeply nested JSON objects
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > access control with jobs queue > should respect access control when export uses jobs queue
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > access control with jobs queue > should respect access control when import uses jobs queue
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > concurrent operations > should handle export during active import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > concurrent operations > should handle multiple simultaneous imports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > custom field functions edge cases > should apply beforeImport hook to reconstruct relationships
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > custom field functions edge cases > should handle beforeExport hook that returns undefined
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > disabled fields in complex structures > should exclude disabled fields from export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > error recovery > should continue processing after individual document errors
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > error recovery > should handle malformed CSV gracefully
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > error recovery > should report accurate error counts on partial failure
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should correctly encode UTF-8 characters for Excel
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should handle special CSV characters that could break Excel parsing
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should include UTF-8 BOM at the start of CSV files
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve Hebrew characters in CSV download via streaming endpoint
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve Hebrew characters in hook-created CSV export (no jobs queue)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve Hebrew characters in job-created CSV export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > Excel compatibility > should preserve formula-prefixed values as text in CSV files
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should keep derived columns before trailing fields and match preview column order
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should position derived columns at the base field position and remove the original column
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should remove original column when beforeExport hook writes _id and _locationName
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should remove original column when beforeExport hook writes _name and _email (no _id)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > beforeExport derived columns positioning > should respect custom field order with beforeExport field first and match preview column order
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > custom ID exports > should export documents with custom text IDs to CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > custom ID exports > should export documents with custom text IDs to JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should export date fields as ISO strings
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should handle null date values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should not create duplicate columns when selecting both date and timezone fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > date field export > should not include timezone column when only date field is selected
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should apply submitted export options in a synchronous export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should not replace the file of an existing export when a synchronous export is submitted with its ID
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > export collection config options > should reject download request with mismatched format when format is forced
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export checkbox field as true/false strings
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export code field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export email field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export hasMany text field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export point field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export radio field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export select field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export select hasMany field values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export textarea field with multiline content
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > fields > should export upload field values as IDs
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should handle json and richText fields in upsert mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should handle json fields in deeply nested array structures
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should handle multiple imports updating the same json fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should import json fields from manually created CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should roundtrip a block containing a nested array with richText through CSV export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should roundtrip json and richText fields through CSV export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should serialize json and richText fields as JSON strings in single columns
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > json and richText fields CSV serialization > should update json and richText fields in update mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should generate columns from schema without scanning documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should generate correct columns for empty export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should include all locale columns when locale is all
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > schema-based column inference > should include virtual fields in export columns (they have values)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a CSV file with columns matching the order of the fields array
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a CSV file with virtual fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a JSON file for collection
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a csv of all fields when fields is empty
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from array
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from array.subfield
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from blocks field
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from defined fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from hasMany field
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from limit and page 1
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from limit and page 2
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from multiple locales
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv from one locale
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with all documents when limit 0
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with all documents when no limit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with any positive limit value
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create a file for collection csv with draft data
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create an export with every field when no fields are defined
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should create jobs task for exports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should download an existing export JSON file
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export a large dataset without any duplicates
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export hasMany monomorphic relationship fields to CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export polymorphic relationship fields to CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export results sorted ASC by title when sort="title"
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should export results sorted DESC by title when sort="-title"
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should not create a file for collection csv when limit < 0
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should not produce duplicate columns for hasOne polymorphic relationship export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should only include selected fields in CSV export, nothing else
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should preserve user-specified field order in CSV export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > exports > should run beforeExport hook on a field
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > graphql > should not break graphql
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should create draft documents when explicit _status:draft is in CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should create published documents in upsert mode when document does not exist
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should handle batch processing with localized fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should handle errors in batch processing and continue
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should handle manual CSV with localized fields without locale suffix
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should process large imports in batches
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should report row numbers in errors correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > batch processing > should respect defaultVersionStatus configuration and create published documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should import documents with custom text IDs from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should import documents with custom text IDs in create mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should preserve custom IDs in upsert mode when creating new documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should report issue for non-existing documents in update mode with custom IDs
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should update existing documents with custom IDs in update mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > custom ID imports > should update existing documents with custom IDs in upsert mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import checkbox field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import code field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import email field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import point field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import radio field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import select field from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import selectHasMany field from CSV with indexed format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import textHasMany field from CSV with indexed format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import textarea field with multiline content from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > fields > should import upload field from CSV with media ID
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a hasMany monomorphic relationship through CSV export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a hasMany monomorphic relationship through JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a hasMany polymorphic relationship through JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > relationship roundtrips > should roundtrip a single polymorphic relationship through JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should correctly handle draft/published status when creating documents
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should create jobs task for imports
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should default to creating published documents when no _status specified
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle all field types in export/import roundtrip
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle error scenarios gracefully
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle explicit null vs empty polymorphic relationships in import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle partial import success correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle tabs and collapsible fields during import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should handle upsert mode correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import array fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import blocks fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import collection documents from CSV with defined fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import collection documents from JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import hasMany number fields from CSV with various formats
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import localized fields correctly regardless of CSV column order
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import localized fields from CSV with multiple locales
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import localized fields from CSV with single locale
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import nested group fields correctly
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import polymorphic relationship fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should import relationship fields from CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should skip virtual fields during import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should successfully roundtrip export and import with beforeExport/beforeImport hooks
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > imports > should update existing documents in update mode
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > limit and pagination edge cases > should export correctly with limit=1
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > limit and pagination edge cases > should handle page exceeding total pages
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > limit and pagination edge cases > should handle very large limit values
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should allow export with limit below dynamic maxLimit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should clamp request limit to dynamic maxLimit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should export up to 7 documents when user limit is set to 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should have preview match exactly what is exported with dynamic limit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should have preview pagination respect dynamic maxLimit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > export with dynamic user limit of 7 > should reflect dynamic maxLimit of 7 in export preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > import limit remains static despite user limit change > should allow import within static limit of 5 even with user limit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > import limit remains static despite user limit change > should reject import with 7 documents when static import limit is 5
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > dynamic user-based export limits > import limit remains static despite user limit change > should show static maxLimit of 5 in import preview despite user limit of 7
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should clamp user limit to maxLimit when user limit exceeds maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should have preview match exactly what is exported
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should have preview pagination respect maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should include maxLimit in export preview response
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should limit export to maxLimit when no user limit specified
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > export max limit > should use user limit when it is below maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should allow import when document count equals maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should allow import when document count is below maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should have import preview accurately predict import outcome
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should include maxLimit and limitExceeded in import preview response
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > max limit enforcement > import max limit > should reject import when document count exceeds maxLimit
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-exports-only > should export from posts-exports-only collection (no jobs queue)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-exports-only > should not allow restricted user to export from posts-exports-only (access control)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should create draft documents when defaultVersionStatus is draft in plugin config
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should import synchronously when the file is in a temp file and data is empty
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should import to posts-imports-only collection (no jobs queue, synchronous)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > posts-exports-only and posts-imports-only collections > posts-imports-only > should not allow restricted user to import to posts-imports-only (access control)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > rejects an invalid preview field path and keeps collection access unchanged
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should apply beforeExport hook customizations in export preview and remove replaced columns
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should default to previewLimit 10 and previewPage 1 for import preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should handle invalid collection slug in export preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should handle invalid collection slug in import preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should handle missing file data in import preview
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should have matching column order between preview and export when no fields selected
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should have matching column order between preview and export with selected fields
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should paginate import preview data for CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should paginate import preview data for JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should remove replaced columns from preview when no fields are selected
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should respect export limit when paginating preview (limit 11, per page 10)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should respect preview limit (max 10)
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return empty docs when preview page exceeds export limit boundary
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return export preview data for CSV format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return export preview data for JSON format
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return import preview data for CSV
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > preview endpoints > should return import preview data for JSON
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > rich text field handling > should export rich text inside blocks to CSV and import back
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > rich text field handling > should preserve Lexical numeric properties on JSON export/import
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > streaming export edge cases > should handle empty result set in streaming export
+plugin-import-export/int.spec.ts > @payloadcms/plugin-import-export > streaming export edge cases > should stream large exports without memory issues
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit MCP schema instructions when none are configured or saved
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP countDocuments responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP createDocuments responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP findGlobal responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP updateGlobal responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return collection schemas with create access and no target read access
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return collection schemas with update access and no target read access
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return global schemas with update access and no target read access
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return the same instructions alongside the getCollectionSchema schema through MCP and CLI
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return the same instructions alongside the getGlobalSchema schema through MCP and CLI
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not accept Bearer API keys for default API-key auth
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not allow GET /api/mcp
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not allow POST /api/mcp with unauthorized API key
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should create a page with a block
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should create a page with multiple block types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should return a concise validation error for invalid block data
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Blocks fields > should update a page layout that contains blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > getCollectionSchema returns collection fields for createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call collection version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call countDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call createDocuments with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call deleteDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call deleteDocuments with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call duplicateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call findDistinct
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call findDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call findDocuments with select and return only requested fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with nullable union type field set to null
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with relationship union type field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should call updateDocument with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create a draft without required fields using createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create a published document from data._status
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create an upload document from a URL
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create and update uploads without sending file bytes through MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create multiple documents and keep stable indexes for partial failures
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create multiple upload documents with different files
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should create one document with createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should forward publishAllLocales when updating a document
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should handle point fields with object format in createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should handle point fields with object format in updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should normalize string document IDs to the configured ID type
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not delete a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not enable duplicateDocument for auth collections by default
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should not update a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should reject a where clause with an invalid operator
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should replace an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should return named upload instructions for provider-specific uploaders
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Collections > should return upload requirements from getCollectionSchema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should call diceRoll
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should fail output validation when overrides drop structuredContent
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Custom MCP Tools > should return structuredContent changed by overrides and hooks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create and find document with atomic data fields (text, textarea, number, email, checkbox)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with collapsible children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with date, code, and json fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with group field (nested object)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with radio field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with row children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with select field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should create document with tabs fields (named tab as object, unnamed tab children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should find documents in field-types collection
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Create + round-trip > should return the collection schema when createDocuments fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Display field safety > should create and find document with all structural layout fields populated
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Display field safety > should create document with ui field present without errors and ui field absent from response
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include array field with item schema in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include collapsible children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include group field as nested object in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include named tab as nested object and unnamed tab children at top level in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include radio field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include row children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should include select field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Schema validation > should not include ui field in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should keep table rows as arrays when an agent adds a row to a json field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should return the collection schema when updateDocument fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update document with collapsible field (children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update document with group field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Field Types > Update > should update one required field in a group without requiring its siblings
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should expose only tool input schemas that are valid JSON Schema draft 2020-12
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list globals
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list prompts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list resources
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list tools injected by other plugins via slug and options
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should list updateDocument when API key permits update and include select schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > List > should return config info
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should create post with specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should find post in specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should find post with all locales
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should include locale parameters in tool schemas
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should update post to add translation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Localization > should use fallback locale when translation does not exist
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Minified JSON responses > should return minified JSON in findByID resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Minified JSON responses > should return minified JSON in global responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Minified JSON responses > should return minified JSON without newlines or indentation in resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should not call oauth.authenticate for API key requests
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should not call oauth.authenticate for tokens Payload auth accepts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > OAuth > should run requests as the authenticated user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should hide inaccessible fields inside blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should hide inaccessible fields inside nested field layouts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should intersect collection and field write access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getCollectionSchema: should list writable fields when update access returns a query
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getConfigInfo: should omit entities when Payload access denies read
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > getGlobalSchema: should not advertise global write tools when Payload access denies update
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Payload access control > updateDocument: should reject when Payload access denies that operation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Plugin access > should let overrideGetAuthorizedMCP replace the plugin access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Prompts > should get echo prompt
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Resources > should read the data resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Resources > should read the dataByID resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Virtual Fields > should ignore virtual fields when creating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Virtual Fields > should ignore virtual fields when updating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > Virtual Fields > should not include virtual fields in collection schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should call global version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should call operations with the payloadAPI context as MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should find site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should find site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should not update a global locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should update site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > payloadAPI context > should update site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should accept JSON content types case-insensitively and with parameters
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should accept request bodies up to the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should answer invalid JSON with a JSON-RPC parse error
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should handle an era-supported basic request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should keep simultaneous requests separate
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should negotiate the requested protocol era
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject invalid API keys before MCP handling
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject misleading non-JSON content types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should reject request bodies over the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > should return JSON responses without SSE in either protocol era
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should not accept Bearer API keys for default API-key auth
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should not allow GET /api/mcp
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > API Keyed Access > should not allow POST /api/mcp with unauthorized API key
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should create a page with a block
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should create a page with multiple block types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should return a concise validation error for invalid block data
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Blocks fields > should update a page layout that contains blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > getCollectionSchema returns collection fields for createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call collection version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call countDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call createDocuments with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call deleteDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call deleteDocuments with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call duplicateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call findDistinct
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call findDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call findDocuments with select and return only requested fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with nullable union type field set to null
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with object where clause
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with relationship union type field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should call updateDocument with select to limit returned fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create a draft without required fields using createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create a published document from data._status
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create an upload document from a URL
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create and update uploads without sending file bytes through MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create multiple documents and keep stable indexes for partial failures
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create multiple upload documents with different files
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should create one document with createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should forward publishAllLocales when updating a document
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should handle point fields with object format in createDocuments
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should handle point fields with object format in updateDocument
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should normalize string document IDs to the configured ID type
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not delete a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not enable duplicateDocument for auth collections by default
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should not update a post locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should reject a where clause with an invalid operator
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should replace an upload document from base64
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should return named upload instructions for provider-specific uploaders
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Collections > should return upload requirements from getCollectionSchema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should call diceRoll
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should fail output validation when overrides drop structuredContent
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Custom MCP Tools > should return structuredContent changed by overrides and hooks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create and find document with atomic data fields (text, textarea, number, email, checkbox)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with collapsible children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with date, code, and json fields
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with group field (nested object)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with radio field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with row children at top level
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with select field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should create document with tabs fields (named tab as object, unnamed tab children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should find documents in field-types collection
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Create + round-trip > should return the collection schema when createDocuments fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Display field safety > should create and find document with all structural layout fields populated
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Display field safety > should create document with ui field present without errors and ui field absent from response
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include array field with item schema in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include collapsible children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include group field as nested object in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include named tab as nested object and unnamed tab children at top level in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include radio field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include row children as top-level fields in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should include select field with enum values in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Schema validation > should not include ui field in create tool schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should keep table rows as arrays when an agent adds a row to a json field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should return the collection schema when updateDocument fails validation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update document with array field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update document with collapsible field (children at top level)
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update document with group field
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Field Types > Update > should update one required field in a group without requiring its siblings
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should expose only tool input schemas that are valid JSON Schema draft 2020-12
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list globals
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list prompts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list resources
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list tools injected by other plugins via slug and options
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should list updateDocument when API key permits update and include select schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > List > should return config info
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should create post with specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should find post in specific locale
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should find post with all locales
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should include locale parameters in tool schemas
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should update post to add translation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Localization > should use fallback locale when translation does not exist
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Minified JSON responses > should return minified JSON in findByID resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Minified JSON responses > should return minified JSON in global responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Minified JSON responses > should return minified JSON without newlines or indentation in resource responses
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should not call oauth.authenticate for API key requests
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should not call oauth.authenticate for tokens Payload auth accepts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > OAuth > should run requests as the authenticated user
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should hide inaccessible fields inside blocks
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should hide inaccessible fields inside nested field layouts
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should intersect collection and field write access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getCollectionSchema: should list writable fields when update access returns a query
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getConfigInfo: should omit entities when Payload access denies read
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > getGlobalSchema: should not advertise global write tools when Payload access denies update
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Payload access control > updateDocument: should reject when Payload access denies that operation
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Plugin access > should let overrideGetAuthorizedMCP replace the plugin access
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Prompts > should get echo prompt
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Resources > should read the data resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Resources > should read the dataByID resource
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Virtual Fields > should ignore virtual fields when creating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Virtual Fields > should ignore virtual fields when updating a post via MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > Virtual Fields > should not include virtual fields in collection schema
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should call global version tools
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should call operations with the payloadAPI context as MCP
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should find site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should find site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should not update a global locked by another user unless overrideLock is true
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should update site-settings global
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > payloadAPI context > should update site-settings global with select
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should accept JSON content types case-insensitively and with parameters
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should accept request bodies up to the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should answer invalid JSON with a JSON-RPC parse error
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should handle an era-supported basic request
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should keep simultaneous requests separate
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should negotiate the requested protocol era
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject invalid API keys before MCP handling
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject misleading non-JSON content types
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject request bodies over the configured maxRequestBodySize
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should reject subscription streams without opening SSE
+plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2026 modern > should return JSON responses without SSE in either protocol era
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow admin with empty tenants array to access all documents
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should allow user with no tenants to access their own user document
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control for users with no tenant memberships > should return Forbidden error (not 500) for user with no tenants
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > access control with user object passed directly > should enforce tenant access when user object is fetched from database
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should allow a user with all-tenant access to select another tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should create an autosave draft only for an available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should redirect a document route to the selected available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should redirect to a document in an available tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should return to Admin when the user has no available tenants
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should select an available tenant for the collection list
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > global collection redirects > should use the configured tenant field for an autosave draft
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > hasMany tenant field filtering > should not double-wrap tenant arrays in filterOptions
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant cleanup on delete > should delete a tenant that has a global collection document without hanging
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should allow a draft write in an assigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should preserve the tenant when a partial update omits it
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST create with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST draft create with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject a REST update that moves a document to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject clearing the tenant during a draft update
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject creating a document with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject creating a draft with an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject moving a document to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenant membership enforcement on writes > should reject moving a draft to an unassigned tenant
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship to different tenant cannot be created even if no tenant header passed
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship to different tenant cannot be created if tenant header passed
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > relationships > ensure relationship document with relationship within same tenant can be created
+plugin-multi-tenant/int.spec.ts > @payloadcms/plugin-multi-tenant > tenants > should create a tenant
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should exclude descendants after a restricted save without exposing hidden IDs
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > breadcrumb access > should leave unreadable descendants unchanged during an editor refresh
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should break a stored loop when the parent is cleared
@@ -39,6 +628,7 @@ plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular paren
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should save a draft whose new parent is still published under it
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > circular parent relationships > should stop building breadcrumbs when an ancestor loop is reached
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > overrides > should allow custom breadcrumb and parent slugs
+plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > scheduled publish > should allow scheduled publish on a collection with a nested-docs breadcrumbs field
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate three levels of breadcrumbs
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should populate two levels of breadcrumbs
 plugin-nested-docs/int.spec.ts > @payloadcms/plugin-nested-docs > seed > should return breadcrumbs as an array of objects
@@ -96,3 +686,8 @@ plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect collection read
 plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should respect global read access for generation endpoints
 plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return different previousValue and value in afterChange hooks when relationship changes
 plugin-seo/int.spec.ts > @payloadcms/plugin-seo > should return the frontend URL from the form state when it is requested
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should deny anonymous requests before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should deny regular authenticated users before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > REST API proxy > should reject an unlisted Stripe method before invoking Stripe
+plugin-stripe/int.spec.ts > Stripe Plugin > should create products
+plugin-stripe/int.spec.ts > Stripe Plugin > should preserve Stripe-managed fields during API updates

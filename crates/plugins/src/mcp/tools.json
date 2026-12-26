@@ -1,0 +1,3310 @@
+{
+  "collection": [
+    {
+      "key": "count",
+      "name": "countDocuments",
+      "description": "Count documents in any collection by passing the collection slug and optional where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Count Documents"
+      }
+    },
+    {
+      "key": "countVersions",
+      "name": "countVersions",
+      "requiresVersions": true,
+      "description": "Count document versions in any version-enabled collection by passing the collection slug and optional where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Count Versions"
+      }
+    },
+    {
+      "key": "create",
+      "name": "createDocuments",
+      "description": "Create one or more documents. Each can have different data or a file. Prefer uploadReference after upload, externalURL for URLs, or base64 for small local files.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "documents": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "The document fields."
+                },
+                "file": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The file name, including its extension."
+                        },
+                        "data": {
+                          "type": "string",
+                          "description": "The base64-encoded file bytes, without a data URL prefix."
+                        },
+                        "mimeType": {
+                          "type": "string",
+                          "pattern": "^[!#$%&'*+.^`|~\\w-]+\\/[!#$%&'*+.^`|~\\w-]+$",
+                          "description": "The file MIME type, for example image/png."
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "base64"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "data",
+                        "mimeType",
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "description": "File name override.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "externalURL"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "description": "The http or https URL to download."
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "object",
+                          "properties": {
+                            "filename": {
+                              "type": "string"
+                            },
+                            "mimeType": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "uploadReference": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          },
+                          "required": [
+                            "filename",
+                            "mimeType",
+                            "size",
+                            "uploadReference"
+                          ],
+                          "additionalProperties": false,
+                          "description": "getUploadInstructions file field post-upload."
+                        },
+                        "source": {
+                          "type": "string",
+                          "const": "uploadReference"
+                        }
+                      },
+                      "required": [
+                        "file",
+                        "source"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "A file for an upload collection. Prefer uploadReference after its upload succeeds; use base64 only for small local files or externalURL for an online file."
+                }
+              },
+              "required": [
+                "data"
+              ],
+              "additionalProperties": false
+            },
+            "description": "A JSON array of {\"data\": {...}, \"file\"?: ...} objects."
+          },
+          "draft": {
+            "default": false,
+            "description": "Write draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "publishAllLocales": {
+            "description": "Publish all locales.",
+            "type": "boolean"
+          },
+          "returning": {
+            "default": false,
+            "description": "Return complete documents instead of only their IDs.",
+            "type": "boolean"
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "slug",
+          "documents"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create Documents"
+      }
+    },
+    {
+      "key": "delete",
+      "name": "deleteDocuments",
+      "description": "Delete documents in any collection by passing the collection slug and ID or where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "overrideLock": {
+            "default": false,
+            "description": "Override document locks held by other users.",
+            "type": "boolean"
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete Documents"
+      }
+    },
+    {
+      "key": "duplicate",
+      "name": "duplicateDocument",
+      "requiresDuplicateEnabled": true,
+      "description": "Duplicate a document in any collection by passing the collection slug and source document ID.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The document fields."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "default": false,
+            "description": "Write draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          },
+          "selectedLocales": {
+            "description": "Localized field locales to include.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Duplicate Document"
+      }
+    },
+    {
+      "key": "find",
+      "name": "findDocuments",
+      "description": "Find documents in any collection by passing the collection slug and optional ID or where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "description": "Include or read draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "joins": {
+            "description": "Optional: configure join field queries, or pass false to disable all joins.",
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "boolean"
+                        },
+                        "limit": {
+                          "type": "number"
+                        },
+                        "page": {
+                          "type": "number"
+                        },
+                        "sort": {
+                          "type": "string"
+                        },
+                        "where": {
+                          "$ref": "#/$defs/__schema0"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of results.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "description": "Result page.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pagination": {
+            "default": true,
+            "description": "Enable pagination.",
+            "type": "boolean"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema1"
+                },
+                {
+                  "$ref": "#/$defs/__schema2"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema1"
+              },
+              {
+                "$ref": "#/$defs/__schema2"
+              }
+            ],
+            "type": "object"
+          },
+          "sort": {
+            "description": "Fields to sort by. Prefix a field with - for descending order.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          },
+          "__schema2": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Documents"
+      }
+    },
+    {
+      "key": "findDistinct",
+      "name": "findDistinct",
+      "description": "Find distinct values for a field in any collection by passing the collection slug and field path.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Field path."
+          },
+          "limit": {
+            "description": "Maximum number of results.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "page": {
+            "description": "Result page.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "sort": {
+            "description": "Fields to sort by. Prefix a field with - for descending order.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema2"
+          }
+        },
+        "required": [
+          "slug",
+          "field"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          },
+          "__schema2": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Distinct"
+      }
+    },
+    {
+      "key": "findVersionByID",
+      "name": "findVersionByID",
+      "requiresVersions": true,
+      "description": "Find a specific document version in any version-enabled collection by passing the collection slug and version ID.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "description": "Include or read draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Version By ID"
+      }
+    },
+    {
+      "key": "findVersions",
+      "name": "findVersions",
+      "requiresVersions": true,
+      "description": "Find document versions in any version-enabled collection by passing the collection slug and optional where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "description": "Include or read draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of results.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "description": "Result page.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pagination": {
+            "default": true,
+            "description": "Enable pagination.",
+            "type": "boolean"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          },
+          "sort": {
+            "description": "Fields to sort by. Prefix a field with - for descending order.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema2"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          },
+          "__schema2": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Versions"
+      }
+    },
+    {
+      "key": "getCollectionSchema",
+      "name": "getCollectionSchema",
+      "description": "Get the input schema and LLM instructions before creating or updating documents in a collection.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get Collection Schema"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "JSON Schema for the document data."
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "filesRequiredOnCreate": {
+                    "type": "boolean"
+                  },
+                  "maxFileSize": {
+                    "type": "number"
+                  },
+                  "mimeTypes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "base64",
+                        "externalURL",
+                        "uploadReference"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "filesRequiredOnCreate",
+                  "mimeTypes",
+                  "sources"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "schema",
+          "upload"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "key": "getUploadInstructions",
+      "name": "getUploadInstructions",
+      "requiresUpload": true,
+      "description": "Prepare uploads for createDocuments or updateDocument. This does not upload bytes; finish the returned action before use.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "docPrefix": {
+            "description": "Document folder or prefix.",
+            "type": "string"
+          },
+          "filename": {
+            "type": "string",
+            "description": "The original file name."
+          },
+          "filesize": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The file size in bytes."
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "The file MIME type."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug",
+          "filename",
+          "filesize",
+          "mimeType"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Get Upload Instructions"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "http"
+                  },
+                  "file": {
+                    "type": "object",
+                    "properties": {
+                      "filename": {
+                        "type": "string"
+                      },
+                      "mimeType": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "number"
+                      },
+                      "uploadReference": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "filename",
+                      "mimeType",
+                      "size",
+                      "uploadReference"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "headers": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "POST",
+                          "PUT"
+                        ]
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "url"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "type",
+                  "file",
+                  "request"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "dispatch"
+                  },
+                  "data": {},
+                  "file": {
+                    "type": "object",
+                    "properties": {
+                      "filename": {
+                        "type": "string"
+                      },
+                      "mimeType": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "number"
+                      },
+                      "uploadReference": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "filename",
+                      "mimeType",
+                      "size",
+                      "uploadReference"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "name",
+                  "type",
+                  "file"
+                ],
+                "additionalProperties": {}
+              }
+            ]
+          }
+        },
+        "required": [
+          "instructions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "key": "restoreVersion",
+      "name": "restoreVersion",
+      "requiresVersions": true,
+      "description": "Restore a document from a previous version in any version-enabled collection.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "default": false,
+            "description": "Write draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restore Version"
+      }
+    },
+    {
+      "key": "update",
+      "name": "updateDocument",
+      "description": "Update documents. Prefer uploadReference after upload, externalURL for URLs, or base64 for small local files.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The document fields."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "default": false,
+            "description": "Write draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The file name, including its extension."
+                  },
+                  "data": {
+                    "type": "string",
+                    "description": "The base64-encoded file bytes, without a data URL prefix."
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "pattern": "^[!#$%&'*+.^`|~\\w-]+\\/[!#$%&'*+.^`|~\\w-]+$",
+                    "description": "The file MIME type, for example image/png."
+                  },
+                  "source": {
+                    "type": "string",
+                    "const": "base64"
+                  }
+                },
+                "required": [
+                  "name",
+                  "data",
+                  "mimeType",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "description": "File name override.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source": {
+                    "type": "string",
+                    "const": "externalURL"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "The http or https URL to download."
+                  }
+                },
+                "required": [
+                  "source",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "object",
+                    "properties": {
+                      "filename": {
+                        "type": "string"
+                      },
+                      "mimeType": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "uploadReference": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "filename",
+                      "mimeType",
+                      "size",
+                      "uploadReference"
+                    ],
+                    "additionalProperties": false,
+                    "description": "getUploadInstructions file field post-upload."
+                  },
+                  "source": {
+                    "type": "string",
+                    "const": "uploadReference"
+                  }
+                },
+                "required": [
+                  "file",
+                  "source"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "A file for an upload collection. Prefer uploadReference after its upload succeeds; use base64 only for small local files or externalURL for an online file."
+          },
+          "limit": {
+            "description": "Maximum number of results.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "overrideLock": {
+            "default": false,
+            "description": "Override document locks held by other users.",
+            "type": "boolean"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "publishAllLocales": {
+            "description": "Publish all locales.",
+            "type": "boolean"
+          },
+          "returning": {
+            "default": false,
+            "description": "Return complete documents instead of only their IDs.",
+            "type": "boolean"
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          },
+          "sort": {
+            "description": "Fields to sort by. Prefix a field with - for descending order.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "trash": {
+            "description": "Read from or include the trash.",
+            "type": "boolean"
+          },
+          "unpublishAllLocales": {
+            "description": "Unpublish all locales.",
+            "type": "boolean"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema2"
+          }
+        },
+        "required": [
+          "slug",
+          "data"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          },
+          "__schema2": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Update Document"
+      }
+    }
+  ],
+  "auth": [
+    {
+      "key": "auth",
+      "name": "auth",
+      "description": "Checks authentication status for the current user.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "headers": {
+            "description": "Custom headers to send with the authentication request.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "slug"
+        ]
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Check Auth Status"
+      }
+    },
+    {
+      "key": "forgotPassword",
+      "name": "forgotPassword",
+      "description": "Sends a password reset email to a user.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "The user email address."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false,
+        "title": "Forgot Password"
+      }
+    },
+    {
+      "key": "login",
+      "name": "login",
+      "description": "Authenticates a user with email and password.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "depth": {
+            "default": 0,
+            "description": "Depth of population for relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "The user email address."
+          },
+          "password": {
+            "type": "string",
+            "description": "The user password."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug",
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "User Login"
+      }
+    },
+    {
+      "key": "resetPassword",
+      "name": "resetPassword",
+      "description": "Resets a user password with a reset token.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The new password for the user."
+          },
+          "token": {
+            "type": "string",
+            "description": "The password reset token sent to the user email."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug",
+          "password",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Reset Password"
+      }
+    },
+    {
+      "key": "unlock",
+      "name": "unlock",
+      "description": "Unlocks a user account that has been locked due to failed login attempts.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "The user email address."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Unlock Account"
+      }
+    },
+    {
+      "key": "verify",
+      "name": "verify",
+      "description": "Verifies a user email with a verification token.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The verification token sent to the user email."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Email Verification"
+      }
+    }
+  ],
+  "global": [
+    {
+      "key": "countGlobalVersions",
+      "name": "countGlobalVersions",
+      "requiresVersions": true,
+      "description": "Count global versions in any version-enabled global by passing the global slug and optional where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Count Global Versions"
+      }
+    },
+    {
+      "key": "find",
+      "name": "findGlobal",
+      "description": "Find any Payload global by passing the global slug.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Global"
+      }
+    },
+    {
+      "key": "findGlobalVersionByID",
+      "name": "findGlobalVersionByID",
+      "requiresVersions": true,
+      "description": "Find a specific global version in any version-enabled global by passing the global slug and version ID.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Global Version By ID"
+      }
+    },
+    {
+      "key": "findGlobalVersions",
+      "name": "findGlobalVersions",
+      "requiresVersions": true,
+      "description": "Find global versions in any version-enabled global by passing the global slug and optional where clause.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of results.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "description": "Result page.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pagination": {
+            "default": true,
+            "description": "Enable pagination.",
+            "type": "boolean"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          },
+          "sort": {
+            "description": "Fields to sort by. Prefix a field with - for descending order.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "where": {
+            "description": "Where query using Payload field operators and and/or groups.",
+            "$ref": "#/$defs/__schema2"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          },
+          "__schema2": {
+            "type": "object",
+            "properties": {
+              "and": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              },
+              "or": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema2"
+                }
+              }
+            },
+            "additionalProperties": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "not_equals",
+                  "in",
+                  "all",
+                  "not_in",
+                  "exists",
+                  "greater_than",
+                  "greater_than_equal",
+                  "less_than",
+                  "less_than_equal",
+                  "like",
+                  "not_like",
+                  "within",
+                  "intersects",
+                  "near"
+                ]
+              },
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find Global Versions"
+      }
+    },
+    {
+      "key": "getGlobalSchema",
+      "name": "getGlobalSchema",
+      "description": "Get the input schema and LLM instructions before updating a global.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get Global Schema"
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "JSON Schema for the global data."
+          }
+        },
+        "required": [
+          "slug",
+          "schema"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "key": "restoreGlobalVersion",
+      "name": "restoreGlobalVersion",
+      "requiresVersions": true,
+      "description": "Restore a global from a previous version in any version-enabled global.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Document or version ID."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "slug"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restore Global Version"
+      }
+    },
+    {
+      "key": "update",
+      "name": "updateGlobal",
+      "description": "Update any Payload global by passing the global slug and data.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The target slug."
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The document fields."
+          },
+          "depth": {
+            "default": 0,
+            "description": "How many levels deep to populate relationships.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "draft": {
+            "default": false,
+            "description": "Write draft content.",
+            "type": "boolean"
+          },
+          "fallbackLocale": {
+            "description": "Optional fallback locale code, or false to disable fallback.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean",
+                "const": false
+              }
+            ]
+          },
+          "locale": {
+            "description": "Optional locale code for localized fields.",
+            "type": "string"
+          },
+          "overrideLock": {
+            "default": false,
+            "description": "Override document locks held by other users.",
+            "type": "boolean"
+          },
+          "populate": {
+            "description": "Optional: control which fields to include from populated relationship or upload documents.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/__schema0"
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ],
+              "type": "object"
+            }
+          },
+          "publishAllLocales": {
+            "description": "Publish all locales.",
+            "type": "boolean"
+          },
+          "select": {
+            "description": "Optional: define exactly which fields you'd like to return in the response, for example {\"title\": true}.",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/__schema0"
+              },
+              {
+                "$ref": "#/$defs/__schema1"
+              }
+            ],
+            "type": "object"
+          },
+          "unpublishAllLocales": {
+            "description": "Unpublish all locales.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slug",
+          "data"
+        ],
+        "additionalProperties": false,
+        "$defs": {
+          "__schema0": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "$ref": "#/$defs/__schema0"
+                }
+              ]
+            }
+          },
+          "__schema1": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": false
+                },
+                {
+                  "$ref": "#/$defs/__schema1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Update Global"
+      }
+    }
+  ],
+  "top": [
+    {
+      "key": "getConfigInfo",
+      "name": "getConfigInfo",
+      "description": "List the Payload collection and global slugs visible to this MCP client.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Config Info"
+      }
+    }
+  ]
+}

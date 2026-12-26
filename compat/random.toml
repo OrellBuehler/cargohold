@@ -200,6 +200,12 @@ request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
+area = "official-plugins"
+reason = "The secret of a cart is random"
+request = '\bcarts\b'
+difference = '\.secret: Payload "\w+", Cargohold "\w+"$'
+
+[[on_purpose]]
 area = "files"
 reason = "Images have the size and format that Payload gives them, but not the same bytes"
 request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)'

@@ -1,6 +1,8 @@
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
 
+import { isReplaced } from './plugins.ts'
+
 export type Component = string | { browserSafe?: boolean; component: string }
 
 export type Finding = { file: string; line: number; reason: string }
@@ -59,7 +61,7 @@ const onlyPassesOn = (text: string) =>
 
 const inspect = async (file: string, files: Set<string>, seen: Set<string>): Promise<Finding[]> => {
   const isOutside = packageOf(file) !== packageOf([...seen][0] ?? file)
-  if (seen.has(file) || isOutside) {
+  if (seen.has(file) || isOutside || isReplaced(file)) {
     return []
   }
   seen.add(file)
