@@ -108,8 +108,10 @@ fn reads_keep_to_the_access_rule_and_the_trash() {
         assert_eq!(cms.find_by_id(quiet).await.unwrap(), None);
         let trashed = FindById::new("posts", 3).trash(true);
         assert!(cms.find_by_id(trashed).await.unwrap().is_some());
-        let empty = FindById::new("posts", "").override_access(true);
-        assert!(cms.find_by_id(empty).await.unwrap_err().is("NotFound"));
+        for id in ["", "NaN"] {
+            let by_id = FindById::new("posts", id).data(document! { "title": "a" });
+            assert!(cms.find_by_id(by_id).await.unwrap_err().is("NotFound"));
+        }
     });
 }
 

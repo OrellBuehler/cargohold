@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Document, EntityConfig, Error, FindById, HookOperation, Id, OperationArgs, Req, Result, Select,
-    SelectMode, db, field,
+    Document, EntityConfig, Error, FindById, HookOperation, Id, IdType, OperationArgs, Req, Result,
+    Select, SelectMode, db, field,
 };
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::{
@@ -38,7 +38,10 @@ pub(crate) async fn find_by_id(req: Req, args: FindById) -> Result<Option<Docume
     if access.is_denied() {
         return Ok(None);
     }
-    if matches!(&id, Id::Text(id) if id.is_empty()) {
+    let default_type = req.cms.db.default_id_type();
+    let id_type = collection.custom_id_type.unwrap_or(default_type);
+    let is_number = id_type == IdType::Number;
+    if matches!(&id, Id::Text(id) if id.is_empty() || is_number && id == "NaN") {
         return Err(Error::not_found(&req.i18n));
     }
 

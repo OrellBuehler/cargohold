@@ -2,9 +2,10 @@ use std::{collections::HashMap, mem, sync::Arc};
 
 use cargohold_contracts::{
     Access, AccessArgs, BoxFuture, Clause, Condition, EntityConfig, Error, FieldAccessArgs,
-    FieldKind, FlattenedField, Operator, Relation, Req, Result, SanitizedCollection,
+    FieldKind, FlattenedField, IdType, Operator, Relation, Req, Result, SanitizedCollection,
     SanitizedGlobal, Sort, Value, Virtual, Where, execute_access, field,
 };
+use cargohold_fields::js::to_number;
 
 use crate::{
     filter::{
@@ -353,6 +354,7 @@ impl<'a> QueryCheck<'a> {
             accesses.push(access);
         }
 
+        let mut fits_none = false;
         if let Some(joined) = paths.last().and_then(|path| self.joined_collection(path))
             && !self.override_access
         {
@@ -361,6 +363,8 @@ impl<'a> QueryCheck<'a> {
                 self.errors.push(incoming.into());
             }
             if let Some(access) = self.related_filter(joined, rule) {
+                let id_type = joined.custom_id_type.unwrap_or(self.paths.id_type);
+                fits_none = is_met_by_no_id(operator, &value, id_type);
                 paths.push(QueryPath {
                     collection: Some(joined),
                     field: None,
@@ -388,7 +392,9 @@ impl<'a> QueryCheck<'a> {
             return Ok(Checked {
                 value: None,
                 related_access: None,
-                required: vec![restrict_related(&paths, accesses, operator, value)],
+                required: vec![restrict_related(
+                    &paths, accesses, operator, value, fits_none,
+                )],
             });
         }
         let mut required = Vec::new();
@@ -497,11 +503,30 @@ impl<'a> QueryCheck<'a> {
     }
 }
 
+fn is_met_by_no_id(operator: Operator, value: &Value, id_type: IdType) -> bool {
+    let is_number = id_type == IdType::Number;
+    let is_none = value.is_null() || is_number && value.is_string() && to_number(value).is_nan();
+    match operator {
+        Operator::Exists => value.as_bool() != Some(true) && value.as_str() != Some("true"),
+        Operator::Equals => is_none,
+        Operator::NotEquals => !is_none,
+        Operator::Like => is_number && is_none,
+        Operator::NotLike => is_number && !is_none,
+        Operator::In => match value {
+            Value::Array(values) => values.iter().any(Value::is_null),
+            value => value.is_null(),
+        },
+        Operator::NotIn => value.is_null() || value.as_array().is_some_and(Vec::is_empty),
+        _ => false,
+    }
+}
+
 fn restrict_related(
     paths: &[QueryPath<'_>],
     mut accesses: Vec<Option<Where>>,
     operator: Operator,
     value: Value,
+    fits_none: bool,
 ) -> Where {
     let mut tail = String::new();
     let mut scoped: Option<Where> = None;
@@ -519,13 +544,22 @@ fn restrict_related(
             (inner, access) => {
                 let mut inner =
                     inner.unwrap_or_else(|| field(tail.as_str()).is(operator, value.clone()));
+                let mut without = None;
                 if let Some(access) = access {
+                    if fits_none && index + 2 == paths.len() {
+                        let readable = Value::from(access.clone());
+                        without = Some(field(&path.path).is(Operator::NotEquals, readable));
+                    }
                     inner = inner.and(access);
                 }
-                Some(if path.field.as_deref().is_some_and(is_many) {
+                let found = if path.field.as_deref().is_some_and(is_many) {
                     field(&path.path).contains(inner)
                 } else {
                     prefix_paths(inner, &path.path)
+                };
+                Some(match without {
+                    Some(without) => found.or(without),
+                    None => found,
                 })
             }
         };
