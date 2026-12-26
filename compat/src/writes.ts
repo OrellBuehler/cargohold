@@ -380,17 +380,23 @@ const emptied = (fields: Field[] = []): Data =>
     }),
   )
 
+const isRefused = ({ body, status }: Answer) => status >= 400 || Boolean((body as any)?.errors?.length)
+
 const envelope = ['', 'data', 'doc', 'docs', 'errors', 'refreshedToken', 'result', 'token', 'user', 'version']
 
-export const normalize = (value: any, names: Map<unknown, string>, at: string[] = ['']): unknown => {
+export const normalize = (value: any, names: Map<unknown, string>, slug?: string, at: string[] = ['']): unknown => {
   if (Array.isArray(value)) {
-    return value.map((item) => normalize(item, names, at))
+    return value.map((item) => normalize(item, names, slug, at))
   }
   if (value && typeof value === 'object') {
+    const isOther = slug && typeof value.relationTo === 'string' && value.relationTo !== slug
     return Object.fromEntries(
       Object.keys(value)
         .sort()
-        .map((name) => [name, normalize(value[name], names, [...at, name])]),
+        .map((name) => [
+          name,
+          isOther && typeof value[name] === 'number' ? value[name] : normalize(value[name], names, slug, [...at, name]),
+        ]),
     )
   }
   const key = at.at(-1)!
@@ -410,7 +416,7 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
   }
   if (/^eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+$/.test(value)) {
     const claims = JSON.parse(Buffer.from(value.split('.')[1]!, 'base64url').toString())
-    return normalize({ ...claims, exp: claims.exp - claims.iat, iat: 'now' }, names, at)
+    return normalize({ ...claims, exp: claims.exp - claims.iat, iat: 'now' }, names, slug, at)
   }
   if (/^\d{4}-\d\d-\d\dT(?!00:00:00.000Z)/.test(value) && Math.abs(Date.now() - Date.parse(value)) < 30 * 86_400_000) {
     return 'now'
@@ -638,7 +644,7 @@ const withCases = <T>(
           const id = isGlobal && ((body as any)?.id ?? (body as any)?.result?.id)
           id && names[side]!.set(id, 'this global')
         }
-        const [a, b] = answers.map(({ body, status }, side) => ({ body: normalize(body, names[side]!), status }))
+        const [a, b] = answers.map(({ body, status }, side) => ({ body: normalize(body, names[side]!, slug), status }))
         b!.body = sameNumbers(a!.body, b!.body, names as [Names, Names])
         const differences = compareAnswers(a!, b!).map((difference) => `${step}: ${difference}`)
         asked.push({ answers, differences, step })
@@ -700,6 +706,9 @@ const withCases = <T>(
           }
           const isMissing = !isGlobal && own.includes(undefined)
           if (!isSame(kind, answers) || isMissing || answers[0].status === 0 || hasFailed(answers[0])) {
+            return asked
+          }
+          if (isRefused(answers[0]) !== isRefused(answers[1])) {
             return asked
           }
           if (kind !== 'read' && !isSame(`read after ${kind}`, await ask('GET', (id) => `${one(id)}${again}`))) {

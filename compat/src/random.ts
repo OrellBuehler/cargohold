@@ -362,7 +362,12 @@ const decode = (text: string) =>
 export const hasFailed = ({ body, status }: Answer) =>
   status === 500 ||
   Boolean(
-    (body as any)?.errors?.some?.((error: any) => error?.isPublic === false || error?.extensions?.statusCode === 500),
+    (body as any)?.errors?.some?.(
+      (error: any) =>
+        error?.isPublic === false ||
+        error?.extensions?.statusCode === 500 ||
+        /^Cannot (read|set) properties of|is not (a function|iterable)/.test(error?.message),
+    ),
   )
 
 export const compareAnswers = (payload: Answer, cargohold: Answer) => {

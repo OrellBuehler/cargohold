@@ -113,3 +113,11 @@ test('names ids inside texts', () => {
     slug: 'this document in capitals',
   })
 })
+
+test('names a number only where it is the id of this collection', () => {
+  const names = new Map([[4, 'this document']])
+  const docs = [{ relationTo: 'pages', value: 4 }, { relationTo: 'posts', value: 4 }]
+  expect(normalize({ list: { docs } }, names, 'posts')).toEqual({
+    list: { docs: [{ relationTo: 'pages', value: 4 }, { relationTo: 'posts', value: 'this document' }] },
+  })
+})
