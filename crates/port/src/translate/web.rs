@@ -509,6 +509,17 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn status(&mut self, status: &Expression<'a>) -> Result<String> {
+        if let Expression::ConditionalExpression(choice) = status.get_inner_expression() {
+            let test = self.condition(&choice.test)?;
+            if test.as_constant().is_none() {
+                let yes = self.status(&choice.consequent)?;
+                let no = self.status(&choice.alternate)?;
+                return Ok(format!(
+                    "if {} {{ {yes} }} else {{ {no} }}",
+                    test.into_code()
+                ));
+            }
+        }
         let status = self.value(status)?;
         match (status.kind, status.constant.as_u64()) {
             (Kind::Undefined, _) => Ok("StatusCode::OK".into()),

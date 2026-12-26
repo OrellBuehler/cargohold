@@ -304,7 +304,9 @@ impl<'a> Translator<'_, 'a> {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
-        if !is_reassigned && term.kind == Kind::Documents {
+        if !is_reassigned
+            && (term.kind == Kind::Documents || (term.kind == Kind::Link && !term.is_place))
+        {
             let term = self.declare_as(identifier.name.as_str(), term, lines);
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());

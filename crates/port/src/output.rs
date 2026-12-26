@@ -297,6 +297,9 @@ fn report(emitted: &Emitted) -> String {
         text.push_str(&format!("| Migrations | {migrations} |\n"));
     }
     text.push_str("\n## Left to do\n\n");
+    if emitted.left.is_empty() {
+        text.push_str("Nothing.\n");
+    }
     for (reason, count) in group_left(&emitted.left) {
         text.push_str(&format!("- {count} times: {reason}\n"));
     }

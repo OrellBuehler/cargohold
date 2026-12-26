@@ -1,0 +1,43 @@
+{
+  "src/collections.rs": {
+    "bookings": "83d882c6",
+    "bookings_read_access": "b74f62a2",
+    "comments": "fb1ea478",
+    "rooms": "32a47f02",
+    "users": "53305c96",
+    "users_after_login": "69b70973",
+    "users_before_login": "80d54d3e"
+  },
+  "src/endpoints/mod.rs": {},
+  "src/endpoints/rooms.rs": {
+    "export_bookings": "6bae93c1",
+    "free": "83afcc05"
+  },
+  "src/fields/link.rs": {
+    "url_validate": "380a8b89"
+  },
+  "src/fields/mod.rs": {},
+  "src/globals/mod.rs": {},
+  "src/globals/settings.rs": {
+    "settings": "886b9612",
+    "settings_after_change": "98d0327a",
+    "settings_before_change": "02236a69"
+  },
+  "src/hooks/booking.rs": {
+    "add_duration": "1e333ded",
+    "clean_up": "f658f71e",
+    "durations": "eaced83e",
+    "plan_booking": "91a4481f",
+    "protect_past": "76763474",
+    "tell_booking": "4d7b5e40"
+  },
+  "src/hooks/mod.rs": {},
+  "src/lib/mod.rs": {},
+  "src/lib/time.rs": {
+    "weekday_names": "2b7db09d"
+  },
+  "src/mod.rs": {},
+  "src/payload_config.rs": {
+    "config": "d927e000"
+  }
+}

@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
+    Context, Document, DocumentRef, Error, Id, Operation, SelectOption, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Set, Take, add,
-    date_text, entries, from_entries, get_date, get_day, get_full_year, get_hours,
-    get_timezone_offset, get_utc_hours, iso_date, join_lists, keys, largest, local_time, numbers,
-    parse_float, parse_int, pattern, random, random_uuid, recode, run, run_async, set_date,
-    set_full_year, set_hours, set_month, set_utc_hours, sleep, smallest, stringify, sum_of,
-    time_of, to_fixed, to_int32, utc_time, values, without,
+    Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Query, Set,
+    Take, Url, add, date_text, entries, field_errors, from_entries, get_date, get_day,
+    get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date, join_lists,
+    keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random,
+    random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
+    set_utc_hours, settled, sleep, smallest, status_code, stringify, sum_of, time_of, to_fixed,
+    to_int32, utc_time, values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -589,4 +590,64 @@ fn texts_are_ordered_like_in_a_dictionary() {
     assert!(case.compare("ä", "a") == 0.0 && case.compare("A", "a") > 0.0);
     assert!("a".locale_compare("B") < 0.0);
     assert!(None::<Value>.locale_compare("B").is_nan());
+}
+
+#[test]
+fn numbers_are_written_with_other_digits() {
+    let texts = [
+        (255.0, 16, "ff"),
+        (-3.75, 2, "-11.11"),
+        (0.1, 3, "0.0022002200220022002200220022002201"),
+        (0.5, 36, "0.i"),
+        (9007199254740994.0, 3, "1121202011211211122211100012101111"),
+        (1e21, 36, "5v1j4f4ds7c000"),
+        (1e21, 10, "1e+21"),
+    ];
+    for (number, radix, text) in texts {
+        assert_eq!(in_radix(number, radix), text);
+    }
+    assert_eq!(in_radix("ff", 36), "ff");
+}
+
+#[test]
+fn addresses_are_read_and_changed_like_in_a_browser() {
+    let mut url = Url::based("/a?x=1&y=ä#h", "https://user:pw@Example.com:443/b/c").unwrap();
+    assert_eq!(url.href(), "https://user:pw@example.com/a?x=1&y=%C3%A4#h");
+    assert_eq!((url.host(), url.port()), ("example.com".into(), "".into()));
+    assert_eq!(
+        (url.search(), url.hash()),
+        ("?x=1&y=%C3%A4".into(), "#h".into())
+    );
+    assert!(url.query_param("y").is("ä") && url.query_param("z").to_json() == Some(Value::Null));
+    url.set_param("y", "a b&c");
+    url.append_param("x", "~!*()'");
+    assert_eq!(url.search(), "?x=1&y=a+b%26c&x=%7E%21*%28%29%27");
+    url.delete_param("x");
+    url.set_hash("");
+    url.set_pathname("/n ä?");
+    assert_eq!(
+        url.to_string(),
+        "https://user:pw@example.com/n%20%C3%A4%3F?y=a+b%26c"
+    );
+    url.set_search("");
+    assert_eq!(url.href(), "https://user:pw@example.com/n%20%C3%A4%3F");
+    assert!(Url::is_known("https://example.com") && !Url::is_known("/a"));
+    assert_eq!(Url::new("/a").unwrap_err().name, "TypeError");
+}
+
+#[test]
+fn errors_and_statuses_are_made_from_values() {
+    let errors = field_errors(json!([
+        { "path": "end", "message": "Too early", "label": "End" },
+        { "path": "start", "message": "Required" },
+    ]));
+    assert_eq!(errors.len(), 2);
+    assert!(errors[0].label.is_some() && errors[1].path == "start");
+    assert_eq!(status_code("404").unwrap().as_u16(), 404);
+    assert!(status_code(99).is_err() && status_code(Some("x")).is_err());
+    assert_eq!(settled(Ok(None)), json!({ "status": "fulfilled" }));
+    let failed = settled(Err(Error::internal("No")));
+    assert!(failed.prop("reason").prop("message").is("No"));
+    let options: Vec<SelectOption> = list_of(json!(["a", { "label": "B", "value": "b" }, 1]));
+    assert_eq!(options.len(), 2);
 }

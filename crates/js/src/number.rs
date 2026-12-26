@@ -145,14 +145,17 @@ pub fn to_fixed(number: f64, digits: usize) -> String {
 }
 
 pub fn in_radix(value: impl Js, radix: impl Js) -> String {
-    let radix = radix.to_number();
+    let radix = radix.to_number().trunc();
     let number = match value.view() {
-        View::Number(number) if number.is_finite() && (2.0..=36.0).contains(&radix) => number,
+        View::Number(number)
+            if number.is_finite() && radix != 10.0 && (2.0..=36.0).contains(&radix) =>
+        {
+            number
+        }
         _ => return value.to_text(),
     };
     let digit = |digit: f64| char::from_digit(digit as u32, 36).unwrap_or('0');
     let number_of = |digit: char| f64::from(digit.to_digit(36).unwrap_or(0));
-    let radix = radix.trunc();
     let positive = number.abs();
     let mut whole = positive.floor();
     let mut fraction = positive - whole;
@@ -183,7 +186,7 @@ pub fn in_radix(value: impl Js, radix: impl Js) -> String {
         }
     }
     let mut before = Vec::new();
-    while whole >= 2.0_f64.powi(53) {
+    while whole / radix >= 2.0_f64.powi(53) {
         whole /= radix;
         before.push('0');
     }

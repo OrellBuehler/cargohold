@@ -56,6 +56,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         kind: NodeKind::Other {
             name: "RegExp".into(),
             text: r"/\s+/g".into(),
+            items: None,
         },
         site: None,
         call: None,
@@ -1125,5 +1126,144 @@ Ok(())
 args.req.cms.delete_by_id(DeleteById::new("locks", lock.prop("id").to_id()).req(&args.req)).await?;
 result?;
 Ok(Some(args.doc))"#
+    );
+}
+
+#[test]
+fn own_error_classes_keep_their_name_and_status() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"import { APIError, NotFound } from "payload"
+            class LimitError extends Error {
+                status: number
+                constructor(limit, options) {
+                    super(`At most ${limit}`)
+                    this.name = 'LimitError'
+                    this.status = options?.status ?? 409
+                }
+            }
+            const rule = async ({ data, req }) => {
+                if (data.tags.length > data.limit) throw new LimitError(data.limit)
+                try {
+                    await req.payload.findByID({ collection: 'pages', id: data.page, req })
+                } catch (error) {
+                    if (error instanceof NotFound) throw new APIError('No page', data.isOld ? 410 : 404)
+                    throw error
+                }
+                return data
+            }"#
+        ),
+        r#"if args.data.prop("tags").length().is_above(args.data.prop("limit")) {
+return Err(Error::api(format!("At most {}", args.data.prop("limit").to_text()), StatusCode::CONFLICT).with_name("LimitError"));
+}
+if let Err(error) = run_async(async {
+args.req.cms.find_by_id(FindById::new("pages", args.data.prop("page").to_id()).req(&args.req)).await?;
+Ok(())
+}).await {
+if error.is("NotFound") {
+return Err(Error::api("No page", status_code(if args.data.prop("isOld").is_truthy() { Some(json!(410)) } else { Some(json!(404)) })?));
+}
+return Err(error);
+}
+Ok(Some(args.data))"#
+    );
+}
+
+#[test]
+fn lists_of_invalid_fields_are_collected_first() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data, req }) => {
+                const errors = []
+                if (!data.start) errors.push({ message: 'Required', path: 'start' })
+                if (data.end < data.start) errors.push({ message: 'Too early', path: 'end' })
+                if (errors.length) throw new ValidationError({ errors }, req.t)
+                return data
+            }"#
+        ),
+        r#"let mut errors: Option<Value> = Some(json!([]));
+if !args.data.prop("start").is_truthy() {
+errors.append(json!({ "message": "Required", "path": "start" }));
+}
+if args.data.prop("end").is_below(args.data.prop("start")) {
+errors.append(json!({ "message": "Too early", "path": "end" }));
+}
+if errors.length().is_truthy() {
+return Err(Error::validation(&args.req.i18n, None, None, field_errors(&errors)));
+}
+Ok(Some(args.data))"#
+    );
+}
+
+#[test]
+fn addresses_are_checked_and_changed() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            r#"const rule = async (req) => {
+                const target = new URL(req.query.to, 'https://example.com/shop/')
+                if (target.hostname !== 'example.com') return Response.redirect('https://example.com', 302)
+                target.searchParams.set('from', 'mail')
+                target.hash = ''
+                return Response.redirect(target.toString(), 302)
+            }"#
+        ),
+        r#"let mut target = Url::based(req.query.prop("to"), "https://example.com/shop/")?;
+if target.hostname() != "example.com" {
+return empty_response(StatusCode::FOUND).with_header("Location", "https://example.com");
+}
+target.set_param("from", "mail");
+target.set_hash("");
+empty_response(StatusCode::FOUND).with_header("Location", target.to_string())"#
+    );
+}
+
+#[test]
+fn calls_that_may_fail_are_all_waited_for() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            r#"const rule = async ({ doc, req }) => {
+                const results = await Promise.allSettled(doc.urls.map(async (url) => {
+                    const answer = await fetch(url)
+                    return answer.status
+                }))
+                const failed = results.filter(({ status }) => status === 'rejected').length
+                if (failed) req.payload.logger.warn(`${failed} calls failed`)
+                return doc
+            }"#
+        ),
+        r#"let results = {
+let mut items = Vec::new();
+for url in args.doc.prop("urls").list().into_iter().flatten() {
+items.push(settled(run_async(async {
+let answer = fetch(Fetch::new(url)).await?;
+Ok(Some(Value::from(answer.status)))
+}).await));
+}
+Value::Array(items)
+};
+let failed = results.list().map(|items| items.iter().filter(|item| item.prop("status").is("rejected")).cloned().collect::<Value>()).length();
+if failed.is_truthy() {
+log::warn(format!("{} calls failed", failed.to_text()));
+}
+Ok(Some(args.doc))"#
+    );
+}
+
+#[test]
+fn random_texts_and_statuses_that_depend_on_a_condition() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            r#"const rule = async (req) => {
+                const code = Math.random().toString(36).slice(2, 8)
+                return Response.json({ code }, { status: req.user ? 200 : 403 })
+            }"#
+        ),
+        r#"let code = in_radix(random(), 36).slice(2, 8);
+json_response(if req.user.is_some() { StatusCode::OK } else { StatusCode::FORBIDDEN }, &Document::new().with("code", &code))"#
     );
 }

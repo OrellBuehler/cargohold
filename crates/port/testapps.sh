@@ -25,7 +25,7 @@ for folder in "${templates[@]}"; do
   own+=(--app "templates/$folder=templates::$template::src::payload_config::config")
 done
 
-for folder in example samples; do
+for folder in example booking store samples; do
   (
     cd "$root/crates/port/$folder"
     [ -e node_modules ] || ln -s ../../../compat/.payload/test/node_modules node_modules
