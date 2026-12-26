@@ -64,6 +64,7 @@ impl Store {
 }
 
 pub struct NewFiles {
+    pub has_metadata: bool,
     pub keys: Vec<String>,
     pub store: Store,
 }
@@ -71,6 +72,7 @@ pub struct NewFiles {
 impl NewFiles {
     pub fn new(store: Store) -> Self {
         Self {
+            has_metadata: false,
             keys: Vec::new(),
             store,
         }

@@ -174,6 +174,10 @@ impl Edits {
         })
     }
 
+    pub fn query_crops(query: &Document) -> bool {
+        Self::of_query(query).is_some_and(|edits| edits.crop.is_some())
+    }
+
     pub fn query_changes_size(query: &Document) -> bool {
         Self::of_query(query).is_some_and(|edits| edits.changes_size())
     }

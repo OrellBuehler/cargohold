@@ -16,7 +16,7 @@ use cargohold::{
     db::{DbContext, Find, FindOne, UpdateOne, UpdateVersion},
     document, field, handle,
     images::{Load, Output, Sharp},
-    json, register_upload_variants, sharp_transformer, start_with, text,
+    json, register_upload_variants, relationship, sharp_transformer, start_with, text,
 };
 use http::{Method, Request, StatusCode};
 
@@ -182,7 +182,8 @@ fn media(slug: &str, has_versions: bool) -> Collection {
         .authorship(false)
         .access_all()
         .upload(true)
-        .field(text("storageMarker"));
+        .field(text("storageMarker"))
+        .field(relationship("related", "single"));
     match has_versions {
         true => media.versions(CollectionVersions::new().max_per_doc(3)),
         false => media.versions(false),
@@ -375,6 +376,27 @@ async fn an_upload_is_stored_once_in_a_folder_of_its_own() {
     site.cms.delete_by_id(delete).await.unwrap();
     site.settle().await;
     assert!(site.cloud.keys().is_empty());
+}
+
+#[tokio::test]
+async fn an_answer_with_values_of_the_provider_has_ids_of_related_documents() {
+    let site = Site::new().await;
+    let related = site.create("single", file("a.png", png(20))).await;
+    let related = related.unwrap().id().unwrap();
+    let id = Value::from(related.clone());
+    for slug in ["single", "versioned"] {
+        let data = document! { "related": related.clone() };
+        let create = Create::new(slug, data).file(file("b.png", png(20)));
+        let doc = site.cms.create(create.override_access(true)).await.unwrap();
+        let doc_id = doc.id().unwrap();
+        let updated = site.update(slug, &doc_id, file("c.png", png(20))).await;
+        for doc in [&doc, &updated.unwrap()] {
+            assert_eq!(doc["related"], id);
+        }
+        let update = UpdateById::new(slug, doc_id, Document::new());
+        let doc = site.cms.update_by_id(update.override_access(true)).await;
+        assert!(doc.unwrap()["related"].is_object());
+    }
 }
 
 #[tokio::test]
@@ -881,14 +903,17 @@ async fn a_disabled_plugin_only_adds_its_fields() {
     let config = Config::new("secret", Memory).collection(media("single", false));
     let plugin = CloudStorage::new().collection("single", options());
     let without_adapter = plugin.apply(config.clone()).unwrap();
-    assert_eq!(without_adapter.collections[0].fields.len(), 1);
+    assert_eq!(without_adapter.collections[0].fields.len(), 2);
     let disabled = plugin.enabled(false).apply(config).unwrap();
     let names: Vec<_> = disabled.collections[0]
         .fields
         .iter()
         .filter_map(|field| field.name())
         .collect();
-    assert_eq!(names, ["storageMarker", "url", "prefix", "_objectKey"]);
+    assert_eq!(
+        names,
+        ["storageMarker", "related", "url", "prefix", "_objectKey"]
+    );
     let upload = disabled.collections[0].upload.get().unwrap();
     assert!(upload.file_store.is_none());
 }
