@@ -5,7 +5,7 @@ use cargohold_contracts::{
     Field, FieldAccessArgs, FieldError, FieldHookArgs, FieldKind, FieldOperation, NodeHookArgs,
     NodeStage, Req, Result, RichTextArgs, ValidatedFields, Value, document,
 };
-use cargohold_fields::js::is_truthy;
+use cargohold_fields::js::{is_truthy, to_text};
 
 use super::{
     access_args, hook_args, nodes,
@@ -63,6 +63,7 @@ fn is_restoring(req: &Req) -> bool {
 }
 
 pub(super) fn invalid_block(req: &Req, path: &str, index: usize, kind: &Value) -> FieldError {
+    let kind = (!kind.is_null()).then(|| to_text(kind));
     FieldError {
         label: None,
         locale: None,
@@ -176,6 +177,9 @@ impl Walk<'_> {
                     .await?;
             }
             (FieldKind::Group(_) | FieldKind::Tab(_), Some(name)) => {
+                let is_list = level
+                    .data
+                    .with(name, |value| value.is_some_and(Value::is_array));
                 level.data.fill_object(name);
                 self.level(Level {
                     fields: field.fields(),
@@ -186,6 +190,9 @@ impl Walk<'_> {
                     is_localized,
                 })
                 .await?;
+                if is_list {
+                    level.data.set(name, Document::new());
+                }
             }
             _ if !field.fields().is_empty() => {
                 self.level(Level {
