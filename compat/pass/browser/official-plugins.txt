@@ -159,6 +159,8 @@ plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scop
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to individual selected documents with tenant and URL filters
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should allow tenant switching cancellation
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should allow tenant switching confirmation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should filter internal links in Lexical editor
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should filter relationship fields in Lexical BlocksFeature
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should set tenant upon entering document
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show all tenant items when tenant selector is empty
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show filtered tenant items when tenant selector is set
@@ -171,6 +173,7 @@ plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > should show correct f
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should navigate to globals with autosave enabled
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should prompt leave without saving changes modal when switching tenants
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect from create to edit view when tenant already has content
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect list view to edit view
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter hierarchy list table by selected tenant
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter hierarchy sidebar tree by selected tenant
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter move drawer miller columns by selected tenant
