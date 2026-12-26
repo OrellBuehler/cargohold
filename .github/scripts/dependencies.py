@@ -43,7 +43,7 @@ def compiled():
     )
 
 
-def shipped(target, built):
+def shipped(target, built, without=frozenset()):
     metadata = json.loads(
         subprocess.check_output(
             ["cargo", "metadata", "--format-version", "1", "--locked", "--all-features", "--filter-platform", target]
@@ -51,7 +51,12 @@ def shipped(target, built):
     )
     nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
     seen = set()
-    queue = list(metadata["workspace_members"])
+    members = {
+        package["id"]
+        for package in metadata["packages"]
+        if package["id"] in metadata["workspace_members"] and package["name"] not in without
+    }
+    queue = list(members)
     while queue:
         package = queue.pop()
         if package in seen:
