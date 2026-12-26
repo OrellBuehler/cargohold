@@ -99,6 +99,12 @@ impl<'a> Translator<'_, 'a> {
                 let code = format!("{}(&mut {})", snake(&name), req.code);
                 self.wait(&code, kind).map(Some)
             }
+            "createAuthToken"
+            | "extractJWT"
+            | "generateExpiredPayloadCookie"
+            | "generatePayloadCookie"
+            | "getFieldsToSign"
+            | "jwtSign" => self.login_function(&name, first).map(Some),
             "generateCookie" => {
                 let options = self.value(first)?;
                 let options = self.by_reference(&options)?;
@@ -178,11 +184,14 @@ impl<'a> Translator<'_, 'a> {
             return Ok(None);
         };
         let algorithm = self.value(algorithm)?.constant;
-        let Some(algorithm @ ("sha256" | "sha512")) = algorithm.as_str() else {
+        let Some(algorithm @ ("md5" | "sha1" | "sha256" | "sha512")) = algorithm.as_str() else {
             return stop(format!("calls `{name}` in an unusual way"));
         };
         let content = self.content(content)?;
         let (function, content) = match (name, arguments.next()) {
+            ("createHmac", Some(_)) if algorithm == "md5" => {
+                return stop("signs with `md5`");
+            }
             ("createHmac", Some(key)) => {
                 let key = self.content(key)?;
                 (format!("hmac_{algorithm}"), format!("{key}, {content}"))
@@ -243,7 +252,7 @@ impl<'a> Translator<'_, 'a> {
             (Value::String(name), "header") => quote(&name.to_ascii_lowercase()),
             (Value::String(name), _) => quote(name),
             (_, "header") => return stop("reads a header by a computed name"),
-            _ => format!("&{}", self.text(&name)?),
+            _ => self.name_text(&name)?,
         };
         Ok(Some(Term::new(
             format!("{}.{own}({name})", object.code),

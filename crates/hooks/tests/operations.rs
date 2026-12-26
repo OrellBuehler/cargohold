@@ -6,10 +6,11 @@ use std::{
 use cargohold::{
     AfterChangeArgs, Auth, Authenticate, BeforeChangeArgs, BeforeDeleteArgs, BeforeOperationArgs,
     BeforeValidateArgs, Cms, Collection, Config, Count, CountVersions, Create, Delete, DeleteById,
-    Document, DocumentExt, EntityConfig, Field, FieldAccessArgs, FieldHookArgs, Find, FindById,
-    FindDistinct, FindGlobal, FindVersionById, FindVersions, ForgotPassword, Global,
-    GlobalBeforeValidateArgs, HookOperation, Id, LocalApi, LoginHookArgs, Memory, Plugin,
-    ReadHookArgs, RequestOptions, ResetPassword, RestoreVersion, Update, UpdateById, UpdateGlobal,
+    Document, DocumentExt, EntityConfig, Field, FieldAccessArgs, FieldHookArgs, File, Find,
+    FindById, FindDistinct, FindGlobal, FindVersionById, FindVersions, ForgotPassword, Global,
+    GlobalBeforeValidateArgs, HookOperation, Id, LocalApi, LoginHookArgs, Memory, OperationArgs,
+    Plugin, ReadHookArgs, RequestOptions, ResetPassword, RestoreVersion, Update, UpdateById,
+    UpdateGlobal,
     db::{self, DbContext},
     document, field, group, handle, json, relationship, start, text,
 };
@@ -156,6 +157,37 @@ fn before_operation_hooks_get_the_name_of_the_operation() {
             .await
             .unwrap();
         assert_eq!(log.take(), [HookOperation::Delete; 2]);
+    });
+}
+
+#[test]
+fn before_operation_hooks_see_the_file_that_an_earlier_hook_changed() {
+    run(async {
+        let log = Log::new();
+        let named = |name: &str| File {
+            name: name.into(),
+            ..File::default()
+        };
+        let renamed = named("new.txt");
+        let posts = posts()
+            .before_operation(move |args: BeforeOperationArgs| {
+                let OperationArgs::Create(mut create) = args.args else {
+                    return None;
+                };
+                create.file = Some(renamed.clone());
+                Some(OperationArgs::Create(create))
+            })
+            .before_operation({
+                let log = log.clone();
+                move |args: BeforeOperationArgs| {
+                    log.add(args.req.file.as_ref().map(|file| file.name.clone()));
+                }
+            });
+        let config = Config::new("secret", Memory).collection(posts);
+        let cms = start(config).await.unwrap();
+        let args = Create::new("posts", titled("a")).file(named("old.txt"));
+        cms.create(args.override_access(true)).await.unwrap();
+        assert_eq!(log.take(), [Some("new.txt".to_owned())]);
     });
 }
 

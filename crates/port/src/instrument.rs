@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use oxc::{
     ast::{
         AstKind,
-        ast::{Expression, FormalParameterKind, ObjectPropertyKind},
+        ast::{
+            Class, ClassElement, Expression, FormalParameterKind, MethodDefinitionKind,
+            ObjectPropertyKind,
+        },
     },
     semantic::NodeId,
     span::GetSpan,
@@ -134,6 +137,11 @@ fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> St
             }
         }
     }
+    for node in file.semantic.nodes().iter() {
+        if let AstKind::Class(class) = node.kind() {
+            instrument_class(project, id, class, &mut edits);
+        }
+    }
     let source = edits.apply(file.source);
     if !project.reads_environment(id, file.program.span) {
         return source;
@@ -175,12 +183,16 @@ fn environment(project: &Project<'_>, id: FileId, site: SiteId) -> String {
         .filter(|symbol| {
             !matches!(
                 file.imports.get(symbol),
-                Some(import) if matches!(import.from, Source::Package(_)) || import.name == "*"
+                Some(import) if matches!(import.from, Source::Package(_))
             )
         })
         .map(|symbol| {
             let name = scoping.symbol_name(symbol);
-            format!("get {name}() {{ return {name} }}")
+            let is_module = matches!(file.imports.get(&symbol), Some(import) if import.name == "*");
+            match is_module {
+                true => format!("get {name}() {{ return __cargohold.module({name}) }}"),
+                false => format!("get {name}() {{ return {name} }}"),
+            }
         })
         .collect();
     format!("() => ({{{}}})", getters.join(", "))
@@ -207,6 +219,47 @@ fn own_methods(project: &Project<'_>, id: FileId, site: SiteId) -> String {
         })
         .collect();
     methods.join(", ")
+}
+
+fn instrument_class(project: &Project<'_>, id: FileId, class: &Class<'_>, edits: &mut Edits) {
+    if class.declare {
+        return;
+    }
+    let methods = |is_static: bool| {
+        let methods: Vec<String> = class
+            .body
+            .body
+            .iter()
+            .filter_map(|element| {
+                let ClassElement::MethodDefinition(method) = element else {
+                    return None;
+                };
+                if method.r#static != is_static || method.kind != MethodDefinitionKind::Method {
+                    return None;
+                }
+                let name = json::key(&method.key)?;
+                let site = project.site_of(id, method.value.span)?;
+                Some(format!(
+                    "{}: [{site}, {}]",
+                    serde_json::Value::from(name),
+                    environment(project, id, site)
+                ))
+            })
+            .collect();
+        methods.join(", ")
+    };
+    let own = format!("{{{}}}, {{{}}}", methods(true), methods(false));
+    let end = class.span.end;
+    match &class.id {
+        _ if class.is_expression() => edits.wrap(
+            class.span.start,
+            end,
+            "__cargohold.class(".into(),
+            format!(", {own})"),
+        ),
+        Some(name) => edits.insert(end, format!(";__cargohold.class({}, {own});", name.name)),
+        None => {}
+    }
 }
 
 fn instrument_function(project: &Project<'_>, id: FileId, site: SiteId, edits: &mut Edits) {

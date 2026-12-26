@@ -329,6 +329,15 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         if let Some(far) = new.uses.0.get_mut("crate") {
             far.retain(&|name| !near.contains(name));
         }
+        let shared = new
+            .uses
+            .0
+            .get("cargohold")
+            .and_then(|own| own.0.get("http"));
+        let shared = shared.map(Uses::names).unwrap_or_default();
+        if let Some(own) = new.uses.0.get_mut("http") {
+            own.retain(&|name| !shared.iter().any(|known| known == name));
+        }
     }
     for module in own_modules {
         if !new.modules.contains(module) {
@@ -476,6 +485,30 @@ fn picked() {
 }
 ";
         assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
+    }
+
+    #[test]
+    fn a_name_of_the_library_is_not_imported_again() {
+        let new = "use cargohold::http::StatusCode;
+
+fn found() -> StatusCode {
+    StatusCode::OK
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use http::{HeaderMap, StatusCode};
+
+fn found() -> StatusCode {
+    StatusCode::OK
+}
+
+fn read(headers: &HeaderMap) -> StatusCode {
+    StatusCode::CREATED
+}
+";
+        let merged = merge(new, Some(edited), &lock, &[]).text;
+        let expected = "use cargohold::http::StatusCode;\nuse http::HeaderMap;\n";
+        assert!(merged.starts_with(expected), "{merged}");
     }
 
     #[test]

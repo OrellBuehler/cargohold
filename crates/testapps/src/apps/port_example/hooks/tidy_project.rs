@@ -4,6 +4,14 @@ use cargohold::{
     json,
 };
 
+fn name_of(step: Option<&Value>) -> Option<Value> {
+    Some(Value::from(format!(
+        "{} ({})",
+        step.prop("title").to_text(),
+        step.prop("hours").to_text()
+    )))
+}
+
 pub fn tidy_project(args: BeforeChangeArgs) -> Option<Document> {
     let mut project = without(&args.data, &["draftNotes"]);
     let value = project
@@ -63,13 +71,7 @@ pub fn tidy_project(args: BeforeChangeArgs) -> Option<Document> {
         .map(|items| {
             items
                 .iter()
-                .map(|item| {
-                    Some(Value::from(format!(
-                        "{} ({})",
-                        item.prop("title").to_text(),
-                        item.prop("hours").to_text()
-                    )))
-                })
+                .map(|item| name_of(Some(item)))
                 .collect::<Value>()
         })
         .join(", ");

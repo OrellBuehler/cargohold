@@ -7,6 +7,14 @@ use cargohold::{
     json,
 };
 
+fn label(item: Option<&Value>) -> Option<Value> {
+    Some(Value::from(format!(
+        "{} ({})",
+        item.prop("name").to_text(),
+        item.prop("price").to_text()
+    )))
+}
+
 pub fn changes_before_change(args: BeforeChangeArgs) -> Option<Document> {
     let mut rest = without(&args.data, &["internal"]);
     rest.shift_remove("password");
@@ -112,13 +120,7 @@ pub fn changes_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
     let value = args.data.prop("items").list().map(|items| {
         items
             .iter()
-            .map(|item| {
-                Some(Value::from(format!(
-                    "{} ({})",
-                    item.prop("name").to_text(),
-                    item.prop("price").to_text()
-                )))
-            })
+            .map(|item| label(Some(item)))
             .collect::<Value>()
     });
     args.data.assign("labels", value);
@@ -162,7 +164,7 @@ pub fn changes_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
 pub fn changes_before_change_7(mut args: BeforeChangeArgs) -> Option<Document> {
     let mut totals = Map::default();
     let others = args.data.prop("items").slice(1, None::<Value>);
-    for item in others.list().into_iter().flatten() {
+    for item in others.each().iter() {
         let value = add(
             totals.get(item.prop("name")).truthy_or(0),
             item.prop("quantity"),
@@ -309,7 +311,7 @@ pub fn changes_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
 pub fn changes_before_change_11(args: BeforeChangeArgs) -> Option<Document> {
     let copy = args.data.clone().with("name", "other");
     let mut parts: Option<Value> = Some(json!([]));
-    for tag in args.data.prop("tags").list().into_iter().flatten() {
+    for tag in args.data.prop("tags").each().iter() {
         let part = copy.clone().with("tag", tag);
         parts.append(add(part.prop("tag"), part.prop("name")));
     }

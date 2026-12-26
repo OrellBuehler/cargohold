@@ -3,13 +3,13 @@ use std::env;
 use cargohold::{
     AfterChangeArgs, BeforeChangeArgs, BeforeValidateArgs, Document, EmailMessage, Entity, Error,
     Find, FindById, I18n, LocalApi, Operation, Result, UpdateById, Value, document, field,
+    http::StatusCode,
     js::{
         Append, Assign, Js, Prop, addresses, field_errors, get_full_year, largest, log, now_ms,
         run_async, time_of,
     },
     json,
 };
-use http::StatusCode;
 
 use crate::apps::port_store::utilities::price;
 
@@ -26,7 +26,8 @@ pub async fn assign_number(args: BeforeValidateArgs) -> Result<Option<Document>>
                 .limit(1)
                 .sort("-number")
                 .filter(field("number").like(format!("{}-", year.to_text())))
-                .req(&args.req),
+                .req(&args.req)
+                .override_access(true),
         )
         .await?;
     let previous = last.docs.first().prop("number").cloned();
@@ -67,7 +68,8 @@ pub async fn price_order(args: BeforeChangeArgs) -> Result<Option<Document>> {
                 .find_by_id(
                     FindById::new("products", id.to_id())
                         .depth(0)
-                        .req(&args.req),
+                        .req(&args.req)
+                        .override_access(true),
                 )
                 .await?;
             if product.prop("stock").is_below(line.prop("quantity")) {
@@ -111,7 +113,7 @@ pub async fn reduce_stock(args: AfterChangeArgs) -> Result<Option<Document>> {
     let is_paid =
         args.doc.prop("status").is("paid") && !args.previous_doc.prop("status").is("paid");
     if args.operation == Operation::Update && is_paid {
-        for item in args.doc.prop("lines").list().into_iter().flatten() {
+        for item in args.doc.prop("lines").each().iter() {
             let id = if item.prop("product").type_of() == "string" {
                 item.prop("product").cloned()
             } else {
@@ -120,7 +122,11 @@ pub async fn reduce_stock(args: AfterChangeArgs) -> Result<Option<Document>> {
             let source = args
                 .req
                 .cms
-                .find_by_id(FindById::new("products", id.to_id()).req(&args.req))
+                .find_by_id(
+                    FindById::new("products", id.to_id())
+                        .req(&args.req)
+                        .override_access(true),
+                )
                 .await?;
             args.req
                 .cms
@@ -138,7 +144,8 @@ pub async fn reduce_stock(args: AfterChangeArgs) -> Result<Option<Document>> {
                         ),
                     )
                     .context(document! { "skipStock": true })
-                    .req(&args.req),
+                    .req(&args.req)
+                    .override_access(true),
                 )
                 .await?;
         }

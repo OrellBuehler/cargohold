@@ -19,6 +19,7 @@ mod login;
 mod next;
 mod number;
 mod object;
+mod operation;
 mod or_null;
 mod pattern;
 mod prop;
@@ -72,6 +73,7 @@ pub use object::{
     add, empty_list, entries, join_lists, keys, objects_mut, parse_json, sort_documents, stringify,
     stringify_with, sum_of, values, without,
 };
+pub use operation::{ChangeFile, OperationParts, ResultParts};
 pub use or_null::OrNull;
 pub use pattern::{Found, Pattern, Search};
 pub use prop::{Key, Prop};

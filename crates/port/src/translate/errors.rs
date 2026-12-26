@@ -5,7 +5,7 @@ use oxc::ast::{
         IdentifierReference, NewExpression, Statement,
     },
 };
-use oxc::syntax::operator::AssignmentOperator;
+use oxc::syntax::operator::{AssignmentOperator, LogicalOperator};
 use serde_json::Value;
 
 use super::{
@@ -50,8 +50,20 @@ impl<'a> Translator<'_, 'a> {
             let term = self.value(expression)?;
             return match term.kind {
                 Kind::Error => Ok(term.code),
+                Kind::Failure => Ok(format!(
+                    "{}.unwrap_or_else(|| Error::internal(\"undefined\"))",
+                    term.code
+                )),
                 _ => stop("throws an unknown error"),
             };
+        }
+        if let Expression::LogicalExpression(logical) = expression.get_inner_expression()
+            && logical.operator != LogicalOperator::And
+            && let Ok(term) = self.value(&logical.left)
+            && term.kind == Kind::Failure
+        {
+            let other = self.error(&logical.right)?;
+            return Ok(format!("{}.unwrap_or_else(|| {other})", term.code));
         }
         let Expression::NewExpression(new) = expression.get_inner_expression() else {
             return stop("throws an unknown error");
@@ -479,7 +491,11 @@ pub fn status_name(status: u64) -> Result<&'static str> {
         200 => "OK",
         201 => "CREATED",
         202 => "ACCEPTED",
+        203 => "NON_AUTHORITATIVE_INFORMATION",
         204 => "NO_CONTENT",
+        205 => "RESET_CONTENT",
+        206 => "PARTIAL_CONTENT",
+        207 => "MULTI_STATUS",
         301 => "MOVED_PERMANENTLY",
         302 => "FOUND",
         303 => "SEE_OTHER",
@@ -492,18 +508,28 @@ pub fn status_name(status: u64) -> Result<&'static str> {
         402 => "PAYMENT_REQUIRED",
         404 => "NOT_FOUND",
         405 => "METHOD_NOT_ALLOWED",
+        406 => "NOT_ACCEPTABLE",
+        408 => "REQUEST_TIMEOUT",
         409 => "CONFLICT",
         410 => "GONE",
+        412 => "PRECONDITION_FAILED",
         413 => "PAYLOAD_TOO_LARGE",
         415 => "UNSUPPORTED_MEDIA_TYPE",
         418 => "IM_A_TEAPOT",
+        416 => "RANGE_NOT_SATISFIABLE",
         422 => "UNPROCESSABLE_ENTITY",
+        423 => "LOCKED",
+        424 => "FAILED_DEPENDENCY",
+        425 => "TOO_EARLY",
+        426 => "UPGRADE_REQUIRED",
+        428 => "PRECONDITION_REQUIRED",
         429 => "TOO_MANY_REQUESTS",
         500 => "INTERNAL_SERVER_ERROR",
         501 => "NOT_IMPLEMENTED",
         502 => "BAD_GATEWAY",
         503 => "SERVICE_UNAVAILABLE",
         504 => "GATEWAY_TIMEOUT",
+        507 => "INSUFFICIENT_STORAGE",
         _ => return stop(format!("uses the unusual status {status}")),
     })
 }

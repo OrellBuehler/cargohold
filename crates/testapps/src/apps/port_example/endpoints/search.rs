@@ -1,9 +1,9 @@
 use cargohold::{
     Endpoint, Find, LocalApi, Req, Response, Result, Where, field,
+    http::StatusCode,
     js::{Js, Query, WithHeader, parse_int},
     json, json_response,
 };
-use http::StatusCode;
 
 pub fn search() -> Endpoint {
     Endpoint::get("/search", search_handler)

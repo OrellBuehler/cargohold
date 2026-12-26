@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,648 fields and 1,356 of 1,570 functions. Of the 1,395 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,269 convert. Of all that the tool left, 200 were written by hand. Their settings match the originals, except for storages that an app wrote itself, plugins that the test of `plugin-mcp` adds, and one name on a `tabs` field. The suites of the official plugins run on the options that the tool wrote, and pass all 693 tests on their list. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 994 collections, 5,648 fields and 1,357 of 1,570 functions. Of the 1,395 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,270 convert. Of all that the tool left, 199 were written by hand. Their settings match the originals, except for storages that an app wrote itself, plugins that the test of `plugin-mcp` adds, and one name on a `tabs` field. The suites of the official plugins run on the options that the tool wrote, and pass all 693 tests on their list. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
@@ -21,9 +21,11 @@ Four of Payload's templates are ported next to them, in `templates`:
 | Ecommerce | 48 of 48 | nothing |
 | With Postgres | 1 of 1 | nothing |
 
-The test configs contain few functions like those of real apps. So three small apps in `crates/port` hold 91 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders, rate limits, values in memory) and `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment). All but one convert: `exportBookings` gives a helper a list with functions in it. `crates/port/samples` holds 221 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
+The test configs contain few functions like those of real apps. So four small apps in `crates/port` hold 138 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders, rate limits, values in memory), `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment, a CSV file with functions in its list of columns) and `club` (a login by link and by another service, functions that take functions, classes, feeds, an import, a log of changes). All of them convert. `crates/port/samples` holds 252 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
 
 The ported website template was started on MongoDB as `cargohold port` writes it, without a change by hand. These were tried: signing up, pages, posts in the search, forms with their email, redirects, and the calls that refresh the website.
+
+Three of the small apps were also compared as a whole. `crates/port/check.sh` starts the original in Node and the port next to each other and sends both the same requests: 75 to `booking` on SQLite, 117 to `store` on MongoDB and 138 to `club` on Postgres, including emails and requests to other servers. All answers are the same.
 
 The components of the templates for the admin panel are listed in `components.json`, and the panel builds with those of the website template.
 
@@ -64,6 +66,9 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - A function is converted as a whole or not at all, so nobody has to look for a gap inside of one.
 - `Promise.all` runs its calls one after the other. Rust would need every one of them to own its data, and calls in one transaction wait for each other anyway.
 - A hook that changes `data` and returns nothing returns the changed document in Rust, because Payload goes on with the object that the hook changed.
+- A list of the app that holds functions, such as the columns of a table, is gone through while the tool runs. The port has one line for each entry and no list any more.
+- `value instanceof Date` is false for a value of a document, because there a date is a text in Rust.
+- A property that is set to `undefined` is not there in Rust. So `Object.keys(…)` does not list it.
 - A function that changes a value which is also kept in another place is not converted. The copy in Rust would not change with it, and nobody would notice.
 - The app's own plugins run while its config is read, so what they add is ported like the rest. Payload's official ones do not run, because Cargohold has its own.
 - A function in the options of an official plugin that changes its fields, such as `overrides.fields` of redirects, gets the plugin's fields once while the tool runs. The port changes only what is different afterwards. A function that decides by the field's type or name is gone then, but nothing is lost, because the plugin always has the same fields.

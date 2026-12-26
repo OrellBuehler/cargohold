@@ -1,0 +1,61 @@
+use std::env;
+
+use cargohold::{
+    AdminConfig, AutoRun, AutoRunCron, Config, Endpoint, JobAccess, Jobs, Localization, Req,
+    Schedule, Task, TypescriptConfig, Workflow, email,
+    js::{Header, Js},
+    number, postgres,
+    richtext::lexical,
+};
+
+use crate::apps::port_club::{
+    collections,
+    endpoints::{feeds, members},
+    jobs,
+};
+
+pub fn config(config: Config) -> Config {
+    config
+        .admin(AdminConfig::new().user("users"))
+        .collection(collections::users())
+        .collection(collections::teams())
+        .collection(collections::events())
+        .collection(collections::news())
+        .collection(collections::audit_log())
+        .cookie_prefix("club")
+        .db(postgres(env::var("DATABASE_URL").unwrap_or_default()))
+        .editor(lexical())
+        .endpoint(Endpoint::get("/feed.xml", feeds::feed))
+        .endpoint(members::search())
+        .jobs(
+            Jobs::new()
+                .access(JobAccess::new().run(|req: Req| {
+                    req.user.is_some()
+                        || req
+                            .headers
+                            .header("authorization")
+                            .is(format!("Bearer {}", env::var("CRON_SECRET").ok().to_text()))
+                }))
+                .auto_run(AutoRun::Crons(vec![
+                    AutoRunCron::new().cron("*/5 * * * *").queue("nightly"),
+                ]))
+                .delete_job_on_complete(true)
+                .tasks([
+                    Task::new("remindMembers")
+                        .handler(jobs::remind_members_handler)
+                        .input_schema([number("days")])
+                        .output_schema([number("sent")])
+                        .retries(2)
+                        .schedule([Schedule::new("0 6 * * *", "nightly")]),
+                    Task::new("cleanUp")
+                        .handler(jobs::clean_up_handler)
+                        .output_schema([number("deleted")]),
+                ])
+                .workflows([Workflow::new("report")
+                    .handler(jobs::report_handler)
+                    .input_schema([email("to").required()])]),
+        )
+        .localization(Localization::new(vec!["de".into(), "en".into()], "de").fallback(true))
+        .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
+        .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+}

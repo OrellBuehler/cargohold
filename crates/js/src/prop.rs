@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     collections::HashMap,
     sync::{Arc, LazyLock, PoisonError, RwLock},
 };
@@ -41,6 +42,12 @@ impl From<f64> for Key<'_> {
 
 impl<'k> From<&'k str> for Key<'k> {
     fn from(name: &'k str) -> Self {
+        Self::Name(name)
+    }
+}
+
+impl<'k> From<&'k Cow<'_, str>> for Key<'k> {
+    fn from(name: &'k Cow<'_, str>) -> Self {
         Self::Name(name)
     }
 }

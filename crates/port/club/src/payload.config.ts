@@ -1,0 +1,33 @@
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { postgresAdapter } from '@payloadcms/db-postgres'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { buildConfig } from 'payload'
+import { AuditLog, Events, News, Teams, Users } from './collections'
+import { feed } from './endpoints/feeds'
+import { search } from './endpoints/members'
+import { cleanUp, remindMembers, report } from './jobs'
+
+const dirname = path.dirname(fileURLToPath(import.meta.url))
+
+export default buildConfig({
+  admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
+  collections: [Users, Teams, Events, News, AuditLog],
+  cookiePrefix: 'club',
+  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL || '' } }),
+  editor: lexicalEditor(),
+  endpoints: [{ handler: feed, method: 'get', path: '/feed.xml' }, search],
+  jobs: {
+    access: {
+      run: ({ req }) =>
+        !!req.user || req.headers.get('authorization') === `Bearer ${process.env.CRON_SECRET}`,
+    },
+    autoRun: [{ cron: '*/5 * * * *', queue: 'nightly' }],
+    deleteJobOnComplete: true,
+    tasks: [remindMembers, cleanUp],
+    workflows: [report],
+  },
+  localization: { defaultLocale: 'de', fallback: true, locales: ['de', 'en'] },
+  secret: process.env.PAYLOAD_SECRET || '',
+  typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
+})

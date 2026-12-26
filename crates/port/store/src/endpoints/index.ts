@@ -18,6 +18,7 @@ export const stats: Endpoint = {
       collection: 'orders',
       limit: 0,
       where: { createdAt: { greater_than: from.toISOString() } },
+      overrideAccess: true,
     })
     const byStatus = docs.reduce<Record<string, { count: number; total: number }>>((all, order) => {
       const entry = all[order.status] ?? { count: 0, total: 0 }
@@ -79,6 +80,7 @@ export const cancel: Endpoint = {
       id,
       data: { status: 'cancelled', cancelledBy: req.user?.id },
       req,
+      overrideAccess: true,
     })
     return Response.json(updated)
   },

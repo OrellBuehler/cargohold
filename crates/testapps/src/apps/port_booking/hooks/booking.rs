@@ -3,13 +3,13 @@ use std::{env, sync::LazyLock};
 use cargohold::{
     AfterChangeArgs, AfterDeleteArgs, BeforeChangeArgs, BeforeDeleteArgs, Count, Delete, Document,
     Error, Find, FindById, LocalApi, Operation, ReadHookArgs, Result, Value, Where, field,
+    http::StatusCode,
     js::{
         Assign, Js, Map, Prop, get_day, in_background, in_radix, iso_date, join_lists, now_ms,
-        random, stringify, time_of,
+        random, stringify, time_of, valid_iso_date,
     },
     json,
 };
-use http::StatusCode;
 
 use crate::apps::port_booking::lib::{notify, time};
 
@@ -57,7 +57,8 @@ pub async fn plan_booking(mut args: BeforeChangeArgs) -> Result<Option<Document>
                             iso_date(time_of(now_ms() - (7.0 * 86400000.0))).to_json(),
                         ),
                     ))
-                    .req(&args.req),
+                    .req(&args.req)
+                    .override_access(true),
             )
             .await?;
         if (source.total_docs as f64)
@@ -125,17 +126,18 @@ pub async fn plan_booking(mut args: BeforeChangeArgs) -> Result<Option<Document>
                         }),
                         Some(json!([Some(Value::from(Document::new().with(
                             "start",
-                            Document::new().with("less_than", iso_date(end).or_null())
+                            Document::new().with("less_than", valid_iso_date(end)?)
                         )))])),
                     ]),
                 )))
                 .limit(200)
-                .req(&args.req),
+                .req(&args.req)
+                .override_access(true),
         )
         .await?;
     let own = Document::new()
-        .with("start", iso_date(start))
-        .with("end", iso_date(end));
+        .with("start", valid_iso_date(start)?)
+        .with("end", valid_iso_date(end)?);
     let conflict = source_2.docs.iter().find(|other| {
         time_of(own.prop("start")) < time_of(other.prop("end"))
             && time_of(other.prop("start")) < time_of(own.prop("end"))
@@ -201,7 +203,8 @@ pub async fn protect_past(args: BeforeDeleteArgs) -> Result<()> {
         .find_by_id(
             FindById::new("bookings", args.id.to_id())
                 .depth(0)
-                .disable_errors(true),
+                .disable_errors(true)
+                .override_access(true),
         )
         .await?;
     if booking.is_some() && time_of(booking.prop("end")) < now_ms() {
@@ -216,7 +219,8 @@ pub async fn clean_up(args: AfterDeleteArgs) -> Result<Option<Document>> {
         .delete(
             Delete::new("comments")
                 .filter(field("booking").equals(args.id.to_json()))
-                .req(&args.req),
+                .req(&args.req)
+                .override_access(true),
         )
         .await?;
     Ok(None)

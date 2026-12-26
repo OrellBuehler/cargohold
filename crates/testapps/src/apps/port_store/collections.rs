@@ -133,6 +133,7 @@ pub fn products() -> Collection {
                     !args.sibling_data.prop("isFree").is_truthy()
                 })),
         )
+        .field(number("views").admin(FieldAdmin::new().read_only(true)))
         .field(date("publishedAt").before_change(|args: FieldHookArgs| {
             if args.sibling_data.prop("_status").is("published") && !args.value.is_truthy() {
                 Some(Value::from(now_iso()))

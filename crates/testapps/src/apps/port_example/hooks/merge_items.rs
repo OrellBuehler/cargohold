@@ -19,7 +19,7 @@ pub fn merge_items(mut args: BeforeChangeArgs) -> Option<Document> {
         }
     }
     let mut merged = Document::new();
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         let value = merged.prop(&item.prop("title").to_text()).defined_or(
             Document::new()
                 .with("title", item.prop("title"))

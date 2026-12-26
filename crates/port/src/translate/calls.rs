@@ -5,18 +5,18 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    Body, HashMap, HashSet, Jumps, Kind, Mode, NodeKind, Output, Part, Result, Source, Stop, Term,
+    Body, HashMap, HashSet, Jumps, Kind, Local, Mode, Output, Part, Result, Source, Stop, Term,
     Translator,
     callbacks::only_expressions,
     conditions::{Condition, variant},
     intl::intl_name,
-    part, source,
+    part,
     statements::branch,
     stop,
-    values::{Property, constant_code, constant_text},
+    values::{Property, bare, constant_code, constant_text},
+    waits,
 };
 use crate::{
-    graph::Item,
     json,
     project::{FileId, Resolved},
     rust::quote,
@@ -29,6 +29,18 @@ fn is_optional(callee: &Expression<'_>) -> bool {
         Some(Part::Static(member)) => member.optional || is_optional(&member.object),
         _ => false,
     }
+}
+
+fn happens_once(term: &Term) -> bool {
+    const STEPS: [&str; 5] = [
+        "Document::new()",
+        "random",
+        ".splice",
+        ".take_first(",
+        ".take_last(",
+    ];
+    !term.is_place
+        && (super::waits(&term.code) || STEPS.iter().any(|step| term.code.contains(step)))
 }
 
 impl<'t, 'a> Translator<'t, 'a> {
@@ -53,11 +65,15 @@ impl<'t, 'a> Translator<'t, 'a> {
             states: self.states.clone(),
             root: self.root,
             request: self.request.clone(),
+            owner: None,
+            chosen: None,
             is_entry: self.is_entry,
+            owns_file: self.owns_file,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
             variables: HashSet::new(),
+            copies: self.copies.clone(),
             reassigned: HashSet::new(),
             changed: HashSet::new(),
             captures: None,
@@ -94,7 +110,9 @@ impl<'a> Translator<'_, 'a> {
             {
                 return self.condition(first).map(Some);
             }
-            (Expression::Identifier(_), _) => {
+            _ if matches!(call.callee, Expression::Identifier(_))
+                || self.is_own_member(&call.callee) =>
+            {
                 let names = self.names.clone();
                 return match self.inline(call)? {
                     Some(Inlined::Condition(condition)) => Ok(Some(condition)),
@@ -263,7 +281,50 @@ impl<'a> Translator<'_, 'a> {
             .is_none()
     }
 
+    pub fn is_skipped(&mut self, call: &CallExpression<'a>) -> bool {
+        call.optional
+            && matches!(self.try_out(|own| own.value(&call.callee)),
+                Ok(term) if term.kind == Kind::Undefined && term.code == Term::undefined().code)
+    }
+
     pub fn call(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        if self.is_skipped(call) {
+            return Ok(Term::undefined());
+        }
+        let term = self.call_result(call)?;
+        let Some(Part::Static(callee)) = part(&call.callee) else {
+            return Ok(term);
+        };
+        if !callee.optional || !matches!(term.kind, Kind::Integer | Kind::Number | Kind::Text) {
+            return Ok(term);
+        }
+        let object = self.try_out(|own| own.value(&callee.object))?;
+        let can_be_missing = matches!(
+            object.kind,
+            Kind::Entry
+                | Kind::Header
+                | Kind::Item
+                | Kind::Json
+                | Kind::Optional
+                | Kind::Owned
+                | Kind::Scalar
+        );
+        if !can_be_missing {
+            return Ok(term);
+        }
+        if waits(&term.code) || term.code.contains('?') || !term.code.contains(&object.code) {
+            return stop("calls a method of a value that can be missing");
+        }
+        let name = self.try_out(|own| own.name("value"));
+        let code = term.code.replace(&object.code, &name);
+        let code = format!("{}.if_present(|{name}| {})", object.code, bare(&code));
+        Ok(Term::new(code, Kind::Scalar))
+    }
+
+    fn call_result(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        if let Some(term) = self.call_choice(call)? {
+            return Ok(term);
+        }
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
@@ -275,6 +336,9 @@ impl<'a> Translator<'_, 'a> {
         }
         if let Some(term) = self.stripe_call(call)? {
             return Ok(term);
+        }
+        if self.is_own_member(&call.callee) {
+            return self.call_named(call);
         }
         let first = call.arguments.first().and_then(Argument::as_expression);
         let unknown = |own: &Self| stop(format!("calls {}", own.snippet(&call.callee)));
@@ -295,22 +359,20 @@ impl<'a> Translator<'_, 'a> {
                     let object = self.value(&call.callee)?;
                     return self.translated(&object, call, first);
                 }
+                if let Some(function) = self.given_term(&call.callee) {
+                    let Some(arguments) = only_expressions(&call.arguments) else {
+                        return stop("spreads a list");
+                    };
+                    let given = arguments.into_iter().map(|argument| self.value(argument));
+                    let given = given.collect::<Result<Vec<_>>>()?;
+                    return self.call_given_function(function, &given);
+                }
                 if let Ok(callee) = self.value(&call.callee)
                     && callee.kind == Kind::InlineTask
                 {
                     return self.run_inline_task(&callee, call);
                 }
-                if let Some(term) = self.call_own(call)? {
-                    return Ok(term);
-                }
-                return match self.inline(call) {
-                    Ok(Some(Inlined::Value(term))) => Ok(term),
-                    Ok(Some(Inlined::Condition(condition))) => {
-                        Ok(super::values::boolean(condition.into_code()))
-                    }
-                    Ok(None) => self.own_value(call),
-                    Err(stop) => Err(stop),
-                };
+                return self.call_named(call);
             }
             if let Some(term) = self.global_function(name.name.as_str(), call)? {
                 return Ok(term);
@@ -399,6 +461,11 @@ impl<'a> Translator<'_, 'a> {
         if let ("catch", Some(handler)) = (method, first) {
             return self.rescued(&callee.object, handler);
         }
+        if let ("then", Some(next)) = (method, first)
+            && call.arguments.len() == 1
+        {
+            return self.continued(&callee.object, next);
+        }
         let mut object = self.value(&callee.object)?;
         if object.kind == Kind::Constant && object.constant.is_array() && method != "toString" {
             let list = self.reference(&object)?;
@@ -443,13 +510,18 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Cms, "sendEmail", Some(message)) => self.send_email(&object, message),
             (Kind::Cms | Kind::Jobs, _, _) => self.local_api(&object, method, call),
             (Kind::Tasks, slug, _) => self.run_task(&object, slug, call),
+            (Kind::Data, "flatMap" | "map", Some(callback)) => self.list(&object, method, callback),
             (
                 Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
                 "filter" | "find" | "findIndex" | "findLast" | "flatMap" | "map",
                 Some(callback),
             ) => {
                 let term = self.list(&object, method, callback)?;
-                if term.kind != Kind::Item || !object.is_place || !is_optional(&call.callee) {
+                if term.kind != Kind::Item
+                    || object.kind == Kind::Documents
+                    || !object.is_place
+                    || !is_optional(&call.callee)
+                {
                     return Ok(term);
                 }
                 let list = self.reference(&object)?;
@@ -486,12 +558,14 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Constant, "toString", None) => {
                 Ok(Term::constant(constant_text(&object.constant).into()))
             }
-            (Kind::Documents | Kind::Json | Kind::Owned | Kind::Item, "reduce", Some(callback)) => {
-                match call.arguments.get(1).and_then(Argument::as_expression) {
-                    Some(start) => self.reduced(&object, callback, start),
-                    None => unknown(self),
-                }
-            }
+            (
+                Kind::Data | Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
+                "reduce",
+                Some(callback),
+            ) => match call.arguments.get(1).and_then(Argument::as_expression) {
+                Some(start) => self.reduced(&object, callback, start),
+                None => unknown(self),
+            },
             (
                 Kind::Entry
                 | Kind::Header
@@ -549,17 +623,31 @@ impl<'a> Translator<'_, 'a> {
         ))
     }
 
+    fn call_named(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        if let Some(term) = self.call_own(call)? {
+            return Ok(term);
+        }
+        match self.inline(call)? {
+            Some(Inlined::Value(term)) => Ok(term),
+            Some(Inlined::Condition(condition)) => {
+                Ok(super::values::boolean(condition.into_code()))
+            }
+            None => self.own_value(call),
+        }
+    }
+
     fn inline(&mut self, call: &CallExpression<'a>) -> Result<Option<Inlined>> {
-        let Expression::Identifier(name) = &call.callee else {
+        if !matches!(call.callee, Expression::Identifier(_)) && !self.is_own_member(&call.callee) {
             return Ok(None);
-        };
-        let is_given = matches!(
-            self.value(&call.callee),
-            Ok(Term {
-                kind: Kind::InlineTask | Kind::Translate,
-                ..
-            })
-        );
+        }
+        let is_given = self.chosen.is_none()
+            && matches!(
+                self.value(&call.callee),
+                Ok(Term {
+                    kind: Kind::Choice | Kind::Function(_) | Kind::InlineTask | Kind::Translate,
+                    ..
+                })
+            );
         if is_given
             || self.is_global(&call.callee)
             || self.package_function(&call.callee).is_some()
@@ -588,13 +676,12 @@ impl<'a> Translator<'_, 'a> {
                 self.absorb(inner);
                 Ok(Some(result))
             }
-            Err(Stop::Reason(reason)) => stop(format!("calls `{}`, which {reason}", name.name)),
-            Err(stop) => Err(stop),
+            Err(stop) => Err(self.inside_of(call, stop)),
         }
     }
 
     pub fn has_steps(&mut self, call: &CallExpression<'a>, output: Output) -> bool {
-        matches!(&call.callee, Expression::Identifier(_))
+        (matches!(&call.callee, Expression::Identifier(_)) || self.is_own_member(&call.callee))
             && (!self.is_own_call(call) || !output.is_plain() && self.is_shared_call(call))
             && self.try_out(|own| matches!(own.inline(call), Ok(None)) && own.helper(call).is_ok())
     }
@@ -617,11 +704,12 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn inside_of(&self, call: &CallExpression<'a>, stop: Stop) -> Stop {
-        match (stop, &call.callee) {
-            (Stop::Reason(reason), Expression::Identifier(name)) => {
-                Stop::Reason(format!("calls `{}`, which {reason}", name.name))
-            }
-            (stop, _) => stop,
+        match stop {
+            Stop::Reason(reason) => Stop::Reason(format!(
+                "calls {}, which {reason}",
+                self.snippet(&call.callee)
+            )),
+            stop => stop,
         }
     }
 
@@ -638,7 +726,26 @@ impl<'a> Translator<'_, 'a> {
                 Err(_) => {}
             }
         }
+        if self.gives_text(call) {
+            match self.own_steps(call, Output::String) {
+                Ok(term) => {
+                    return Ok(Term {
+                        kind: Kind::Text,
+                        ..term
+                    });
+                }
+                Err(Stop::Throws) => return Err(Stop::Throws),
+                Err(_) => {}
+            }
+        }
         self.own_steps(call, Output::FieldValue)
+    }
+
+    fn gives_text(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| {
+            matches!(own.helper(call), Ok((inner, source))
+                if own.shared_outputs(inner.file, &source).contains(&Output::String))
+        })
     }
 
     fn mentions_dates(&mut self, call: &CallExpression<'a>) -> bool {
@@ -678,48 +785,29 @@ impl<'a> Translator<'_, 'a> {
         let code = inner.with_first(code);
         self.absorb(inner);
         if waits || super::waits(&code) {
+            if output == Output::String {
+                return stop("waits for a text");
+            }
             return self.wait(&format!("run_async(async {{\n{code}\n}})"), Kind::Owned);
         }
         Ok(Term::new(
-            match can_fail {
-                true => format!("run(|| -> Result<_> {{\n{code}\n}})?"),
-                false => format!("run(|| {{\n{code}\n}})"),
+            match (can_fail, output) {
+                (true, Output::String) => format!("run(|| -> Result<String> {{\n{code}\n}})?"),
+                (true, _) => format!("run(|| -> Result<_> {{\n{code}\n}})?"),
+                (false, Output::String) => format!("run(|| -> String {{\n{code}\n}})"),
+                (false, _) => format!("run(|| {{\n{code}\n}})"),
             },
             Kind::Owned,
         ))
     }
 
-    pub fn helper_named(&mut self, name: &str) -> Result<(Self, Source<'a>)> {
-        let unknown = || stop(format!("calls `{name}`"));
-        let Some(value) = self.known(name) else {
-            return unknown();
-        };
-        let Item::Node(_, node) = self.graph.item(value) else {
-            return unknown();
-        };
-        let (Some(site), NodeKind::Function { environment, .. }) = (node.site, &node.kind) else {
-            return unknown();
-        };
-        let Some(source) = source(self.project, site) else {
-            return unknown();
-        };
-        if self.depth >= MAX_DEPTH {
-            return unknown();
-        }
-        let inner = self.outside(self.project.sites[site].file, environment);
-        Ok((inner, source))
-    }
-
     pub fn helper(&mut self, call: &CallExpression<'a>) -> Result<(Self, Source<'a>)> {
         let callee = self.snippet(&call.callee);
         let unknown = || stop(format!("calls {callee}"));
-        let Expression::Identifier(name) = &call.callee else {
-            return unknown();
-        };
         let (mut inner, source) = match self.function_at(&call.callee) {
             Some(source) if self.depth < MAX_DEPTH => (self.nested(), source),
             Some(_) => return unknown(),
-            None => self.helper_named(name.name.as_str())?,
+            None => self.helper_at(&call.callee)?,
         };
         if let Some(rest) = &source.parameters.rest {
             let start = source.parameters.items.len().min(call.arguments.len());
@@ -751,8 +839,17 @@ impl<'a> Translator<'_, 'a> {
             if let BindingPattern::ObjectPattern(pattern) = &parameter.pattern
                 && let Some(Expression::ObjectExpression(object)) =
                     argument.map(Expression::get_inner_expression)
+                && self.literal(object.span).is_none()
                 && self.bind_properties(&mut inner, pattern, object)
             {
+                continue;
+            }
+            if inner.is_nested
+                && let Some(source) = argument.and_then(|argument| self.function_at(argument))
+                && let Some(name) = parameter.pattern.get_binding_identifier()
+            {
+                let function = Local::Function(source);
+                inner.locals.insert(name.symbol_id(), function);
                 continue;
             }
             let term = match argument {
@@ -787,7 +884,7 @@ impl<'a> Translator<'_, 'a> {
             _ => false,
         };
         match term {
-            Ok(term) if !is_used_once && super::waits(&term.code) => {
+            Ok(term) if !is_used_once && happens_once(&term) => {
                 let mut first = std::mem::take(&mut self.first);
                 let term = self.declare(pattern, Ok(term), &mut first);
                 self.first = first;
@@ -827,6 +924,14 @@ impl<'a> Translator<'_, 'a> {
                 Property::Value(own, value) if Some(own) == key.as_ref() => Some(*value),
                 _ => None,
             });
+            if inner.is_nested
+                && let Some(source) = value.and_then(|value| self.function_at(value))
+                && let Some(name) = property.value.get_binding_identifier()
+            {
+                let function = Local::Function(source);
+                inner.locals.insert(name.symbol_id(), function);
+                continue;
+            }
             let term = match value {
                 Some(value) => self.value(value),
                 None => Ok(Term::undefined()),

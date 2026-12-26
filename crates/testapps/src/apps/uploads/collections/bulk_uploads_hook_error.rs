@@ -1,9 +1,9 @@
 use cargohold::{
     BeforeChangeArgs, Collection, CollectionAdmin, Document, Error, Result, Upload, checkbox,
+    http::StatusCode,
     js::{Js, Prop},
     text,
 };
-use http::StatusCode;
 
 pub fn bulk_uploads_hook_error_collection() -> Collection {
     Collection::new("bulk-uploads-hook-error")

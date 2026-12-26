@@ -18,6 +18,7 @@ export const byOrganization: Access = async ({ req }) => {
     pagination: false,
     depth: 0,
     select: { organization: true },
+    overrideAccess: true,
   })
   const ids = memberships.docs.map((membership) =>
     typeof membership.organization === 'object'

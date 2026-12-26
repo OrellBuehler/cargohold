@@ -1,9 +1,9 @@
 use cargohold::{
     BeforeChangeArgs, Document, Error, Result, Value,
+    http::StatusCode,
     js::{Append, Assign, Held, Js, Map, Prop, Shared, Take, add, keys, now_ms},
     json,
 };
-use http::StatusCode;
 
 use crate::apps::port_samples::memory;
 
@@ -186,7 +186,7 @@ pub fn kept_before_change_5(args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn kept_before_change_6(args: BeforeChangeArgs) -> Option<Document> {
     let mut totals = lock_totals();
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         let value = add(
             totals.prop(&item.prop("name").to_text()).defined_or(0),
             item.prop("quantity").defined_or(1),
@@ -254,7 +254,7 @@ pub fn kept_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
     let mut seen = memory::lock_seen();
     let is_new = !seen.contains(args.data.prop("name"));
     seen.add(args.data.prop("name"));
-    for name in seen.values().list().into_iter().flatten() {
+    for name in seen.values().each().iter() {
         if name.length().to_number() > 5.0 {
             seen.delete(name);
         }
@@ -269,7 +269,7 @@ pub fn kept_before_change_10(args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn kept_before_change_11(args: BeforeChangeArgs) -> Option<Document> {
     let mut attempts = lock_attempts();
-    for item in attempts.entries().list().into_iter().flatten() {
+    for item in attempts.entries().each().iter() {
         if item.prop(1).prop("count").to_number() > 1.0 {
             attempts.delete(item.prop(0));
         }

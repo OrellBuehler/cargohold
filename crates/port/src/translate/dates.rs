@@ -59,8 +59,13 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Number,
             )));
         }
-        if method == "toDateString" {
-            let code = format!("date_text({})", bare(code));
+        let written = match method {
+            "toDateString" => Some("date_text"),
+            "toGMTString" | "toUTCString" => Some("utc_text"),
+            _ => None,
+        };
+        if let Some(name) = written {
+            let code = format!("{name}({})", bare(code));
             return Ok(Some(Term::new(code, Kind::Scalar)));
         }
         if method.starts_with("toLocale") {

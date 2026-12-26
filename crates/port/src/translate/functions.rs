@@ -1,7 +1,7 @@
 use oxc::{
     ast::{
         AstKind,
-        ast::{BindingPattern, CallExpression, Expression, Statement},
+        ast::{Argument, BindingPattern, CallExpression, Expression, Statement},
     },
     semantic::SymbolId,
 };
@@ -9,6 +9,7 @@ use oxc::{
 use super::{
     Body, Kind, Local, Mode, Output, Result, Source, Stop, Term, Translation, Translator, attempts,
     calls::single,
+    closures::Work,
     is_whole, locks,
     locks::Access,
     mentions, passed, source_of, stop,
@@ -47,6 +48,7 @@ pub enum Given {
     Date,
     Document,
     FormerDocument,
+    Function(Work),
     Json,
     Request,
     User,
@@ -59,6 +61,7 @@ impl Given {
             Self::Date => Kind::Date,
             Self::Document => Kind::Document,
             Self::FormerDocument | Self::User => Kind::Optional,
+            Self::Function(work) => Kind::Function(work),
             Self::Json => Kind::Json,
             Self::Request => Kind::Request,
         }
@@ -70,6 +73,7 @@ impl Given {
             Self::Date => "f64".into(),
             Self::Document => format!("&{life}Document"),
             Self::FormerDocument => format!("Option<&{life}Document>"),
+            Self::Function(work) => work.rust(!life.is_empty()),
             Self::Json => format!("Option<&{life}Value>"),
             Self::Request => format!("&{life}Req"),
             Self::User => format!("Option<&{life}User>"),
@@ -209,21 +213,20 @@ impl<'a> Translator<'_, 'a> {
         {
             return false;
         }
-        let own = &self.project.files[file];
-        let scoping = own.semantic.scoping();
-        let is_at_top = scoping.symbol_ids().any(|symbol| {
-            scoping.symbol_scope_id(symbol) == scoping.root_scope_id()
-                && function_of(self.project, file, symbol)
-                    .is_some_and(|own| own.span.start == source.span.start)
-        });
-        let lines = source.span.source_text(own.source).lines().count();
-        is_at_top
+        let text = source.span.source_text(self.project.files[file].source);
+        self.place_names(file, source).is_some()
+            && (!text.contains("this") || self.has_one_owner(file, source))
             && (single(source.body).is_none()
-                || lines >= MIN_LINES
+                || text.lines().count() >= MIN_LINES
+                || self.repeats_parameter(file, source)
+                || self.takes_function(file, source)
                 || self.calls_itself(file, source))
     }
 
     pub fn is_own_function(&mut self, callee: &Expression<'a>) -> bool {
+        if self.given_term(callee).is_some() {
+            return true;
+        }
         match self.function_called(callee) {
             Some((file, source)) => {
                 self.calls_itself(file, &source) || self.is_shared(file, &source)
@@ -235,8 +238,11 @@ impl<'a> Translator<'_, 'a> {
     pub fn is_own_call(&mut self, call: &CallExpression<'a>) -> bool {
         match self.function_called(&call.callee) {
             Some((file, source)) => {
+                let mut given = call.arguments.iter().filter_map(Argument::as_expression);
                 self.calls_itself(file, &source)
-                    || self.is_shared(file, &source) && !self.is_condition(call)
+                    || self.is_shared(file, &source)
+                        && !given.any(|argument| self.is_table(argument))
+                        && !self.is_condition(call)
             }
             None => false,
         }
@@ -291,11 +297,8 @@ impl<'a> Translator<'_, 'a> {
         if let Some(source) = self.local_function(callee) {
             return Some((self.file, source));
         }
-        let Expression::Identifier(name) = callee.get_inner_expression() else {
-            return None;
-        };
         let depth = std::mem::take(&mut self.depth);
-        let helper = self.helper_named(name.name.as_str());
+        let helper = self.helper_at(callee);
         self.depth = depth;
         let (inner, source) = helper.ok()?;
         Some((inner.file, source))
@@ -306,8 +309,13 @@ impl<'a> Translator<'_, 'a> {
             return Ok(None);
         }
         let called = self.function_called(&call.callee);
+        let mut given = call.arguments.iter().filter_map(Argument::as_expression);
+        let has_function = given.any(|own| self.function_at(own).is_some());
         let result = self.call_given(call);
-        self.unless_shared(called, result)
+        match has_function {
+            true => result,
+            false => self.unless_shared(called, result),
+        }
     }
 
     fn call_given(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
@@ -318,7 +326,7 @@ impl<'a> Translator<'_, 'a> {
                 None => return stop("spreads a list"),
             }
         }
-        let Some((_, source)) = self.function_called(&call.callee) else {
+        let Some((file, source)) = self.function_called(&call.callee) else {
             return Ok(None);
         };
         let mut given = Vec::new();
@@ -337,7 +345,12 @@ impl<'a> Translator<'_, 'a> {
                         _ => None,
                     });
                     match value {
-                        Some(value) => self.value(value)?,
+                        Some(value) => {
+                            match self.given_function(value, (file, &source), slot.pattern)? {
+                                Some(function) => function,
+                                None => self.value(value)?,
+                            }
+                        }
                         None => Term::undefined(),
                     }
                 }
@@ -345,13 +358,21 @@ impl<'a> Translator<'_, 'a> {
                     let term = self.value(argument)?;
                     self.member(&term, key)?
                 }
-                (Some(argument), None, _) => self.value(argument)?,
+                (Some(argument), None, _) => {
+                    match self.given_function(argument, (file, &source), slot.pattern)? {
+                        Some(function) => function,
+                        None => self.value(argument)?,
+                    }
+                }
             });
         }
         self.call_slots(&call.callee, &given).map(Some)
     }
 
     pub fn call_with(&mut self, callee: &Expression<'a>, given: &[Term]) -> Result<Term> {
+        if let Some(function) = self.given_term(callee) {
+            return self.call_given_function(function, given);
+        }
         let called = self.function_called(callee);
         let result = self.call_with_terms(callee, given);
         self.unless_shared(called, result)
@@ -384,7 +405,7 @@ impl<'a> Translator<'_, 'a> {
         if !self.functions.contains_key(&key) {
             let is_shared = self.is_shared(file, &source);
             let kinds = given.iter().map(|term| match self.given_as(term) {
-                own @ (Given::Cms | Given::Request) => own,
+                own @ (Given::Cms | Given::Function(_) | Given::Request) => own,
                 own if is_shared => own,
                 _ => Given::Json,
             });
@@ -399,23 +420,10 @@ impl<'a> Translator<'_, 'a> {
             if function.skipped.contains(&at) {
                 continue;
             }
-            let whole = |code: &str| {
-                let inner = code.strip_prefix("Some(")?.strip_suffix(')')?;
-                is_whole(inner).then(|| format!("Some(&{inner})"))
-            };
-            arguments.push(match term.kind {
-                _ if *kind != Given::Json => match self.given_as(term) == *kind {
-                    true => self.lent_out(term),
-                    false => return stop("calls a function with different values"),
-                },
-                Kind::Json => term.code.clone(),
-                Kind::Undefined => "None".into(),
-                Kind::Item if term.is_place => format!("Some(&{})", term.code),
-                Kind::Owned => format!("{}.as_ref()", term.code),
-                _ => {
-                    let code = self.json_option(term, false)?;
-                    whole(&code).unwrap_or_else(|| format!("{code}.as_ref()"))
-                }
+            arguments.push(match *kind {
+                Given::Json => self.lent_option(term)?,
+                kind if self.given_as(term) == kind => self.lent_out(term),
+                _ => return stop("calls a function with different values"),
             });
         }
         let is_inside = function.code.is_empty();
@@ -461,6 +469,25 @@ impl<'a> Translator<'_, 'a> {
         Ok(Term::new(code, kind))
     }
 
+    pub fn lent_option(&mut self, term: &Term) -> Result<String> {
+        Ok(match term.kind {
+            Kind::Json => term.code.clone(),
+            Kind::Undefined => "None".into(),
+            Kind::Item if term.is_place => format!("Some(&{})", term.code),
+            Kind::Owned => format!("{}.as_ref()", term.code),
+            _ => {
+                let code = self.json_option(term, false)?;
+                let inner = code
+                    .strip_prefix("Some(")
+                    .and_then(|code| code.strip_suffix(')'));
+                match inner.filter(|inner| is_whole(inner)) {
+                    Some(inner) => format!("Some(&{inner})"),
+                    None => format!("{code}.as_ref()"),
+                }
+            }
+        })
+    }
+
     fn given_as(&self, term: &Term) -> Given {
         if let Some(given) = self.given.get(&term.code) {
             return *given;
@@ -470,6 +497,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Cms if term.is_place => Given::Cms,
             Kind::Date => Given::Date,
             Kind::Document if term.is_place => Given::Document,
+            Kind::Function(work) => Given::Function(work),
             Kind::Optional if ends("req.user") => Given::User,
             Kind::Optional if ends(".original_doc") || ends(".previous_doc") => {
                 Given::FormerDocument
@@ -482,6 +510,8 @@ impl<'a> Translator<'_, 'a> {
     fn lent_out(&self, term: &Term) -> String {
         let code = bare(&term.code);
         match self.given_as(term) {
+            Given::Function(_) if term.is_place => format!("&{code}"),
+            Given::Function(_) => term.code.clone(),
             _ if self.given.contains_key(code) => code.into(),
             Given::Date => code.into(),
             Given::FormerDocument => format!("{code}.as_deref()"),
@@ -497,13 +527,13 @@ impl<'a> Translator<'_, 'a> {
         source: &Source<'a>,
         kinds: Vec<Given>,
     ) -> Result<()> {
-        let Expression::Identifier(called) = callee.get_inner_expression() else {
+        let Some(called) = self.name_of(callee) else {
             return stop("calls an unnamed function");
         };
         let mut function = Function {
-            name: self.name(called.name.as_str()),
+            name: self.name(&called),
             is_shared: false,
-            called: called.name.to_string(),
+            called: called.clone(),
             code: String::new(),
             signature: String::new(),
             body: String::new(),
@@ -543,7 +573,7 @@ impl<'a> Translator<'_, 'a> {
                     self.functions.remove(&key);
                     return Err(match error {
                         Stop::Reason(reason) => {
-                            Stop::Reason(format!("calls `{}`, which {reason}", called.name))
+                            Stop::Reason(format!("calls `{called}`, which {reason}"))
                         }
                         error => error,
                     });
@@ -551,7 +581,7 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         self.functions.remove(&key);
-        stop(format!("calls `{}`", called.name))
+        stop(format!("calls `{called}`"))
     }
 
     fn define_shared(
@@ -561,7 +591,7 @@ impl<'a> Translator<'_, 'a> {
         source: &Source<'a>,
         kinds: Vec<Given>,
     ) -> Result<()> {
-        let Expression::Identifier(called) = callee.get_inner_expression() else {
+        let Some(called) = self.name_of(callee) else {
             return stop("calls an unnamed function");
         };
         let mut last = Stop::Reason("calls a function".into());
@@ -569,7 +599,7 @@ impl<'a> Translator<'_, 'a> {
             let mut function = Function {
                 name: format!("{HELPER}{}_{}", key.0, key.1),
                 is_shared: true,
-                called: called.name.to_string(),
+                called: called.clone(),
                 code: String::new(),
                 signature: String::new(),
                 body: String::new(),
@@ -620,7 +650,7 @@ impl<'a> Translator<'_, 'a> {
         Err(last)
     }
 
-    fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
+    pub fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
         if source.gives() == Output::Unit {
             return vec![Output::Unit];
         }
@@ -669,7 +699,7 @@ impl<'a> Translator<'_, 'a> {
                     name: function.called.clone(),
                     signature: function.signature.clone(),
                     body: function.body.clone(),
-                    is_async: function.waits && !function.signature.contains("BoxFuture"),
+                    is_async: function.waits && !function.body.starts_with("Box::pin("),
                 });
             }
         }
@@ -687,14 +717,11 @@ impl<'a> Translator<'_, 'a> {
         let mut inner = match self.local_function(callee) {
             Some(_) => self.separate(mode),
             None => {
-                let Expression::Identifier(name) = callee.get_inner_expression() else {
-                    return stop("calls an unnamed function");
-                };
                 let depth = self.depth;
                 if function.is_shared {
                     self.depth = 0;
                 }
-                let helper = self.helper_named(name.name.as_str());
+                let helper = self.helper_at(callee);
                 self.depth = depth;
                 let (mut inner, _) = helper?;
                 inner.mode = mode;
@@ -837,7 +864,7 @@ impl<'a> Translator<'_, 'a> {
                 false => format!("_{name}"),
             };
             types.push(format!("{place}: {}", kind.rust(life)));
-            if *kind != Given::Json {
+            if !matches!(kind, Given::Function(_) | Given::Json) {
                 shared.push(name);
             }
         }
@@ -861,13 +888,14 @@ impl<'a> Translator<'_, 'a> {
             false => output.into(),
         };
         let types = types.join(", ");
+        let lives = if types.contains("'f") { "<'f>" } else { "" };
         let (signature, body) = match (is_boxed, output.as_str()) {
             (true, _) => (
                 format!("<'f>({types}) -> BoxFuture<'f, {output}>"),
                 format!("Box::pin(async move {{\n{code}\n}})"),
             ),
-            (false, "()") => (format!("({types})"), code),
-            (false, _) => (format!("({types}) -> {output}"), code),
+            (false, "()") => (format!("{lives}({types})"), code),
+            (false, _) => (format!("{lives}({types}) -> {output}"), code),
         };
         let code = format!("fn {}{signature} {{\n{body}\n}}", function.name);
         self.functions.extend(

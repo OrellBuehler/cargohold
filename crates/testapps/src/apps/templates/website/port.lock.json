@@ -55,7 +55,7 @@
   },
   "collections/posts/hooks/mod.rs": {},
   "collections/posts/hooks/populate_authors.rs": {
-    "populate_authors": "d406fb24"
+    "populate_authors": "e93832fb"
   },
   "collections/posts/hooks/revalidate_post.rs": {
     "revalidate_delete": "ff76914c",
@@ -113,7 +113,7 @@
     "search_overrides": "d5f09944"
   },
   "search/before_sync.rs": {
-    "before_sync_with_search": "45a7dd58"
+    "before_sync_with_search": "5c27b01f"
   },
   "search/field_overrides.rs": {
     "categories": "6c901ca7",

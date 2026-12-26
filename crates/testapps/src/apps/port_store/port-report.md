@@ -8,9 +8,9 @@ Written by `cargohold-port`, do not edit.
 | Collections | 8 |
 | Globals | 0 |
 | Blocks | 1 |
-| Fields | 37 |
-| Endpoints | 6 |
-| Functions | 30 of 30 |
+| Fields | 38 |
+| Endpoints | 7 |
+| Functions | 31 of 31 |
 | Others that are written by hand | 0 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 18 of 18 |
 
@@ -37,6 +37,7 @@ The Rust code reads the same variables as the app:
 
 - `AZURE_CONNECTION`
 - `AZURE_URL`
+- `DATABASE_NAME`
 - `DATABASE_URL`
 - `EMAIL_FROM`
 - `GCS_BUCKET`
@@ -50,4 +51,4 @@ The Rust code reads the same variables as the app:
 
 The app reads these variables too, but the Rust code does not:
 
-- `GCS_PROJECT`, `src/payload.config.ts:55`
+- `GCS_PROJECT`, `src/payload.config.ts:60`

@@ -105,7 +105,7 @@ impl Assign for Option<Value> {
     }
 }
 
-impl Assign for Option<&mut Value> {
+impl<T: Assign> Assign for Option<&mut T> {
     fn assign_at(&mut self, path: &[&str], value: impl Js) {
         if let Some(own) = self {
             own.assign_at(path, value);
@@ -169,7 +169,7 @@ impl Append for Option<Value> {
     }
 }
 
-impl Append for Option<&mut Value> {
+impl<T: Append> Append for Option<&mut T> {
     fn append_at(&mut self, path: &[&str], item: impl Js) {
         if let Some(own) = self {
             own.append_at(path, item);
@@ -269,7 +269,7 @@ impl Take for Option<Value> {
     }
 }
 
-impl Take for Option<&mut Value> {
+impl<T: Take> Take for Option<&mut T> {
     fn place_at(&mut self, path: &[&str]) -> Option<&mut Value> {
         self.as_mut()?.place_at(path)
     }

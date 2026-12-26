@@ -64,14 +64,27 @@ where
         return Ok(args);
     }
     run_hooks(hooks, args.into(), |args| BeforeOperationArgs {
+        req: with_file(req, &args),
         args,
         operation,
         entity: entity(),
         override_access,
-        req: req.clone(),
     })
     .await?
     .try_into()
+}
+
+fn with_file(req: &Req, args: &OperationArgs) -> Req {
+    let file = match args {
+        OperationArgs::Create(args) => &args.file,
+        OperationArgs::Update(args) => &args.file,
+        OperationArgs::UpdateById(args) => &args.file,
+        _ => return req.clone(),
+    };
+    match (file, &req.file) {
+        (None, None) => req.clone(),
+        _ => req.with(|parts| parts.file = file.clone().map(Arc::new)),
+    }
 }
 
 pub async fn after_operation<T>(

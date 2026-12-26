@@ -5,6 +5,7 @@ pub mod emit;
 pub mod graph;
 pub mod instrument;
 pub mod json;
+pub mod literals;
 pub mod merge;
 pub mod migrations;
 pub mod module;

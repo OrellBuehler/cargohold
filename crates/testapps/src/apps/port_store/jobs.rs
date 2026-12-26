@@ -1,6 +1,6 @@
 use cargohold::{
     Document, EmailMessage, Find, LocalApi, Result, TaskArgs, TaskOutput, Value, field,
-    js::{Assign, Js, Prop, add, addresses, get_date, iso_date, log, now_ms, set_date},
+    js::{Assign, Js, Prop, add, addresses, get_date, log, now_ms, set_date, valid_iso_date},
     json,
 };
 
@@ -24,8 +24,9 @@ pub async fn remind_handler(args: TaskArgs) -> Result<TaskOutput> {
                     .filter(
                         field("status")
                             .equals("open")
-                            .and(field("createdAt").less_than(iso_date(limit).to_json())),
-                    ),
+                            .and(field("createdAt").less_than(valid_iso_date(limit)?)),
+                    )
+                    .override_access(true),
             )
             .await?;
         for order in &result.docs {

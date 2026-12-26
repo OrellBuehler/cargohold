@@ -40,13 +40,7 @@ pub async fn before_sync_with_search(args: BeforeSyncArgs) -> Result<Option<Docu
         && args.original_doc.prop("categories").length().to_number() > 0.0
     {
         let mut populated_categories: Option<Value> = Some(json!([]));
-        for category in args
-            .original_doc
-            .prop("categories")
-            .list()
-            .into_iter()
-            .flatten()
-        {
+        for category in args.original_doc.prop("categories").each().iter() {
             if !category.is_truthy() {
                 continue;
             }

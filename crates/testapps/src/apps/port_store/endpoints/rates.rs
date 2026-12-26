@@ -1,15 +1,15 @@
 use std::env;
 
 use cargohold::{
-    Cms, Count, Document, Endpoint, Error, FindById, LocalApi, Req, Response, Result, UpdateById,
-    Value,
+    Cms, Count, Document, Endpoint, Error, FindById, LocalApi, QueueJob, Req, Response, Result,
+    RunJobs, UpdateById, Value,
+    http::StatusCode,
     js::{
-        Assign, Fetch, Header, Held, Js, Map, Prop, Shared, WithHeader, add, entries, fetch, keys,
-        log, now_ms, run_async, stringify,
+        Assign, Fetch, Header, Held, Js, Map, Prop, Query, Shared, WithHeader, add, entries, fetch,
+        keys, log, now_ms, run_async, stringify,
     },
     json, json_response,
 };
-use http::StatusCode;
 
 use crate::apps::port_store::utilities::limit;
 
@@ -105,18 +105,25 @@ async fn save_views(cms: &Cms) -> Result<()> {
     let views = lock_views();
     let views_now = views.clone();
     drop(views);
-    for item in entries(&views_now).list().into_iter().flatten() {
+    for item in entries(&views_now).each().iter() {
         let product = cms
-            .find_by_id(FindById::new("products", item.prop(0).to_id()).depth(0))
+            .find_by_id(
+                FindById::new("products", item.prop(0).to_id())
+                    .depth(0)
+                    .override_access(true),
+            )
             .await?;
-        cms.update_by_id(UpdateById::new(
-            "products",
-            item.prop(0).to_id(),
-            Document::new().with(
-                "views",
-                add(product.prop("views").defined_or(0), item.prop(1)),
-            ),
-        ))
+        cms.update_by_id(
+            UpdateById::new(
+                "products",
+                item.prop(0).to_id(),
+                Document::new().with(
+                    "views",
+                    add(product.prop("views").defined_or(0), item.prop(1)),
+                ),
+            )
+            .override_access(true),
+        )
         .await?;
         let mut views = lock_views();
         views.assign_at(&[&item.prop(0).to_text()], None::<Value>);
@@ -153,7 +160,7 @@ async fn rate_handler(req: Req) -> Result<Response> {
 }
 
 pub fn view() -> Endpoint {
-    Endpoint::post("/products/:id/view", view_handler)
+    Endpoint::post("/views/:id", view_handler)
 }
 
 async fn view_handler(req: Req) -> Result<Response> {
@@ -173,7 +180,10 @@ async fn view_handler(req: Req) -> Result<Response> {
     let value = match product_count_now {
         value if !value.is_nullish() => value,
         _ => Some(Value::from(
-            req.cms.count(Count::new("products")).await?.total_docs,
+            req.cms
+                .count(Count::new("products").override_access(true))
+                .await?
+                .total_docs,
         )),
     };
     let mut product_count = lock_product_count();
@@ -184,6 +194,38 @@ async fn view_handler(req: Req) -> Result<Response> {
         &Document::new()
             .with("products", &*product_count)
             .with("views", views.prop(&id.to_string()).defined_or(0)),
+    )
+}
+
+pub fn remind_now() -> Endpoint {
+    Endpoint::post("/remind", remind_now_handler)
+}
+
+async fn remind_now_handler(req: Req) -> Result<Response> {
+    if !req.user.prop("role").is("admin") {
+        return json_response(StatusCode::FORBIDDEN, &json!({ "error": "Forbidden" }));
+    }
+    let days = req.uri.query_param("days").defined_or(7).to_number();
+    let source = req
+        .cms
+        .queue(
+            QueueJob::new()
+                .input(Document::new().with("days", days))
+                .override_access(true)
+                .queue("daily")
+                .task("remind"),
+        )
+        .await?;
+    let result = json!(
+        req.cms
+            .run(RunJobs::new().override_access(true).queue("daily"))
+            .await?
+    );
+    json_response(
+        StatusCode::OK,
+        &Document::new()
+            .with("result", &result)
+            .with("taskSlug", source.prop("taskSlug")),
     )
 }
 
@@ -208,7 +250,7 @@ async fn sync_handler(req: Req) -> Result<Response> {
         *product_count = None;
         drop(product_count);
         drop(rates);
-        for currency in json!(["EUR", "USD"]).list().into_iter().flatten() {
+        for currency in json!(["EUR", "USD"]).each().iter() {
             get_rate(Some(currency)).await?;
         }
         save_views(&req.cms).await?;

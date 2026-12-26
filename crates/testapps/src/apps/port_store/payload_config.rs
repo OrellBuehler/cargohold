@@ -15,16 +15,19 @@ use cargohold::{
 use crate::apps::port_store::{collections, endpoints, endpoints::rates, jobs, utilities::limit};
 
 async fn on_init(cms: Cms) -> Result<()> {
-    let source = cms.count(Count::new("users")).await?;
+    let source = cms.count(Count::new("users").override_access(true)).await?;
     if source.total_docs == 0 {
-        cms.create(Create::new(
-            "users",
-            document! {
-                "email": "admin@example.com",
-                "password": "change-me",
-                "role": "admin",
-            },
-        ))
+        cms.create(
+            Create::new(
+                "users",
+                document! {
+                    "email": "admin@example.com",
+                    "password": "change-me",
+                    "role": "admin",
+                },
+            )
+            .override_access(true),
+        )
         .await?;
         log::info("Created the first user");
     }
@@ -92,7 +95,8 @@ pub fn config(config: Config) -> Config {
                     .build(),
             )
             .client_options(|options| {
-                options.default_database = Some("store".into());
+                options.default_database =
+                    Some(env::var("DATABASE_NAME").ok().truthy_or("store").to_text());
                 options.max_pool_size = Some(20);
                 options.server_selection_timeout = Some(Duration::from_millis(5000));
             })
@@ -104,6 +108,7 @@ pub fn config(config: Config) -> Config {
         .endpoint(rates::rate())
         .endpoint(rates::view())
         .endpoint(rates::sync())
+        .endpoint(rates::remind_now())
         .jobs(
             Jobs::new()
                 .tasks([Task::new("remind")

@@ -2,7 +2,9 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole, part, stop,
+    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole,
+    operations::{ARGS, RESULT},
+    part, stop,
     values::{Property, bare, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -164,6 +166,11 @@ impl<'a> Translator<'_, 'a> {
         if let (Output::Document, Some(place)) = (output, &self.mode.kept) {
             return Ok(self.leaf(format!("Some({place})")));
         }
+        if matches!(output, Output::DefaultOperation | Output::DefaultResult)
+            && let Some(place) = &self.mode.kept
+        {
+            return Ok(self.leaf(format!("Some({place})")));
+        }
         Ok(self.leaf(match output {
             Output::Access => "Access::Deny",
             Output::AccessCondition | Output::Condition => "false",
@@ -305,6 +312,11 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(self.leaf(code));
             }
             Expression::ObjectExpression(object)
+                if matches!(output, Output::DefaultOperation | Output::DefaultResult) =>
+            {
+                return self.operation(object, output);
+            }
+            Expression::ObjectExpression(object)
                 if matches!(output, Output::Prompt | Output::Resource | Output::Tool) =>
             {
                 let code = self.answer(object, output)?;
@@ -417,6 +429,9 @@ impl<'a> Translator<'_, 'a> {
             _ => {}
         }
         let is_default = matches!(output, Output::DefaultOperation | Output::DefaultResult);
+        if is_default && matches!(term.code.as_str(), ARGS | RESULT) {
+            return self.nothing(output);
+        }
         if self.keeps_values
             && !is_default
             && term.is_place
@@ -427,8 +442,6 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = &term.code;
         let code = match (output, term.kind) {
-            (Output::DefaultOperation, _) if code == "args.args" => "None".into(),
-            (Output::DefaultResult, _) if code == "args.result" => "None".into(),
             (Output::Access, Kind::Access)
             | (Output::Count, Kind::Integer)
             | (Output::OwnDocument, Kind::Document)

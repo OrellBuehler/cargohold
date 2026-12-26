@@ -1,6 +1,6 @@
 {
   "access.rs": {
-    "by_organization": "df092c45",
+    "by_organization": "4d1e2dfc",
     "is_admin": "d07485c9",
     "is_admin_field": "aa831601",
     "is_admin_or_self": "aeb4f0dc",
@@ -14,18 +14,18 @@
     "images": "ab9260d6",
     "memberships": "74e23e42",
     "orders": "05be2a0d",
-    "products": "17b160f8",
+    "products": "86c7527e",
     "status_validate": "06d1aadc",
     "statuses": "685cde09",
     "users": "f5e0fe13"
   },
   "endpoints/mod.rs": {
     "cancel": "6dd9e648",
-    "cancel_handler": "2414c92b",
+    "cancel_handler": "094590a5",
     "contact": "e0ac2ae5",
     "contact_handler": "9ca4c815",
     "stats": "3ddc9531",
-    "stats_handler": "e0498127"
+    "stats_handler": "bbab9a92"
   },
   "endpoints/rates.rs": {
     "get_rate": "12ca9135",
@@ -38,33 +38,35 @@
     "lock_views": "e22bc5c1",
     "rate": "d2ca6f08",
     "rate_handler": "9428bd96",
-    "save_views": "de3c0801",
+    "remind_now": "60740c97",
+    "remind_now_handler": "a13e7adb",
+    "save_views": "21221b54",
     "sync": "88d3d6b0",
-    "sync_handler": "5d38696d",
-    "view": "77e3eba5",
-    "view_handler": "11c765fb"
+    "sync_handler": "1921d8da",
+    "view": "0868e5e4",
+    "view_handler": "85bebf1e"
   },
   "hooks/mod.rs": {},
   "hooks/order.rs": {
-    "assign_number": "302ff311",
+    "assign_number": "b3163e7f",
     "check_dates": "72f38aa0",
-    "price_order": "55fde284",
-    "reduce_stock": "f10bdb84"
+    "price_order": "2e5d5f8b",
+    "reduce_stock": "af3d6df2"
   },
   "jobs.rs": {
-    "remind_handler": "ff9bb70a"
+    "remind_handler": "d991b23d"
   },
   "payload_config.rs": {
-    "config": "69c10219",
+    "config": "cf22a078",
     "file_url": "976ed236",
     "messages": "a87d7767",
-    "on_init": "c5192ce5",
+    "on_init": "6278b012",
     "organizations": "444ded54"
   },
   "utilities/limit.rs": {
     "lock_store": "eb04c6f8",
-    "rate_limit": "0ddef235",
-    "timer": "ea9bd9fd"
+    "rate_limit": "68b30eb0",
+    "timer": "2e8b03ed"
   },
   "utilities/mod.rs": {},
   "utilities/price.rs": {

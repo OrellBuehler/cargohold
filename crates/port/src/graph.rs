@@ -5,6 +5,7 @@ use std::{
     process::Command,
 };
 
+use oxc::semantic::SymbolId;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
@@ -30,6 +31,10 @@ pub struct Graph {
     pub used: usize,
     #[serde(default)]
     pub files: Vec<(FileId, Vec<(String, Value)>)>,
+    #[serde(skip)]
+    pub captured: HashMap<NodeIndex, Vec<SymbolId>>,
+    #[serde(skip)]
+    pub literals: HashMap<SiteId, Value>,
     #[serde(skip)]
     pub references: Vec<Value>,
 }
@@ -243,6 +248,20 @@ impl Graph {
             .iter()
             .find(|(name, _)| name == key)
             .map(|(_, value)| value)
+    }
+
+    pub fn member<'g>(&'g self, value: &'g Value, key: &str) -> Option<&'g Value> {
+        let properties = match self.item(value) {
+            Item::Node(_, node) => match &node.kind {
+                NodeKind::Function { properties, .. } | NodeKind::Object { properties } => {
+                    properties
+                }
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let mut found = properties.iter().filter(|(name, _)| name == key);
+        found.next().map(|(_, value)| value)
     }
 
     pub fn text<'g>(&'g self, value: &'g Value, key: &str) -> Option<&'g str> {

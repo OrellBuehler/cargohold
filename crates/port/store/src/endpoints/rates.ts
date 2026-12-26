@@ -36,11 +36,12 @@ export const getRate = async (currency: string) => {
 
 const saveViews = async (payload: Payload) => {
   for (const [id, count] of Object.entries(views)) {
-    const product = await payload.findByID({ id, collection: 'products', depth: 0 })
+    const product = await payload.findByID({ id, collection: 'products', depth: 0, overrideAccess: true })
     await payload.update({
       id,
       collection: 'products',
       data: { views: (product.views ?? 0) + count },
+      overrideAccess: true,
     })
     delete views[id]
   }
@@ -70,11 +71,30 @@ export const view: Endpoint = {
     if (Object.keys(views).length > 20) {
       await saveViews(req.payload)
     }
-    productCount ??= (await req.payload.count({ collection: 'products' })).totalDocs
+    productCount ??= (await req.payload.count({ collection: 'products', overrideAccess: true })).totalDocs
     return Response.json({ products: productCount, views: views[id] ?? 0 })
   },
   method: 'post',
-  path: '/products/:id/view',
+  path: '/views/:id',
+}
+
+export const remindNow: Endpoint = {
+  handler: async (req) => {
+    if (req.user?.role !== 'admin') {
+      return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const days = Number(req.searchParams.get('days') ?? 7)
+    const { taskSlug } = await req.payload.jobs.queue({
+      input: { days },
+      overrideAccess: true,
+      queue: 'daily',
+      task: 'remind',
+    })
+    const result = await req.payload.jobs.run({ overrideAccess: true, queue: 'daily' })
+    return Response.json({ result, taskSlug })
+  },
+  method: 'post',
+  path: '/remind',
 }
 
 export const sync: Endpoint = {

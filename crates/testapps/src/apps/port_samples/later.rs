@@ -2,13 +2,13 @@ use std::sync::LazyLock;
 
 use cargohold::{
     BeforeChangeArgs, Document, Entity, Error, I18n, Result, Value, document,
+    http::StatusCode,
     js::{
         Append, Assign, Js, Map, Prop, Query, Set, Url, add, field_errors, get_utc_date,
         get_utc_month, in_radix, join_lists, run, set_utc_month, status_code, time_of, to_int32,
     },
     json,
 };
-use http::StatusCode;
 
 fn minutes() -> &'static Map {
     static MINUTES: LazyLock<Map> = LazyLock::new(|| Map::new(json!([["a", 30], ["b", 90]])));
@@ -154,7 +154,7 @@ pub fn later_before_change_5(args: BeforeChangeArgs) -> Result<Option<Document>>
 
 pub fn later_before_change_6(args: BeforeChangeArgs) -> Result<Option<Document>> {
     let mut url = Url::based("/search?page=2&tag=x#top", "https://example.com:8080/shop/")?;
-    for tag in args.data.prop("tags").list().into_iter().flatten() {
+    for tag in args.data.prop("tags").each().iter() {
         url.append_param("tag", tag);
     }
     url.set_param("name", args.data.prop("name"));

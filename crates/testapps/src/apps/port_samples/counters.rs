@@ -143,7 +143,7 @@ pub fn counters_before_change_4(args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn counters_before_change_5(args: BeforeChangeArgs) -> Option<Document> {
     let mut by_name = lock_by_name();
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         if !by_name.prop(&item.prop("name").to_text()).is_truthy() {
             by_name.assign(&item.prop("name").to_text(), json!({ "count": 0 }));
         }
@@ -158,7 +158,7 @@ pub fn counters_before_change_5(args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn counters_before_change_6(args: BeforeChangeArgs) -> Option<Document> {
     let mut groups = Map::default();
-    for item in args.data.prop("items").list().into_iter().flatten() {
+    for item in args.data.prop("items").each().iter() {
         if !groups.get(item.prop("name")).is_truthy() {
             groups.set(item.prop("name"), json!({ "names": [], "total": 0 }));
         }
@@ -176,7 +176,7 @@ pub fn counters_before_change_6(args: BeforeChangeArgs) -> Option<Document> {
 
 pub fn counters_before_change_7(args: BeforeChangeArgs) -> Option<Document> {
     let mut lengths = Map::default();
-    for tag in args.data.prop("tags").list().into_iter().flatten() {
+    for tag in args.data.prop("tags").each().iter() {
         let mut same: Option<Value> = lengths.get(tag.length()).truthy_or(json!([]));
         same.append(tag);
         lengths.set(tag.length(), &same);
@@ -206,9 +206,8 @@ pub async fn counters_before_change_9(args: BeforeChangeArgs) -> Result<Option<D
         args.data.prop("tags").cloned(),
         args.data.prop("tags").cloned(),
     ])
-    .list()
-    .into_iter()
-    .flatten()
+    .each()
+    .iter()
     {
         clear_timer(timers.get(tag));
         let value = {

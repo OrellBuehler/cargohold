@@ -3,13 +3,17 @@ use std::env;
 use cargohold::{
     Access, AccessArgs, Auth, AuthEmailArgs, Collection, CollectionAdmin, ConditionArgs,
     DefaultValue, DefaultValueArgs, Document, Endpoint, Error, FieldAdmin, FieldHookArgs,
-    ForgotPasswordOptions, Labels, LocalApi, LoginHookArgs, Position, Result, UpdateById,
-    ValidateArgs, Validity, Value, checkbox, date, field, group, join,
+    ForgotPasswordOptions, Labels, LocalApi, LoginHookArgs, Position, Result, UpdateById, Upload,
+    ValidateArgs, Validity, Value, array, checkbox, date, field, group, join,
     js::{Assign, Js, Prop, add},
     now_iso, number, radio, relationship, row, select, tabs, text, textarea, unnamed_tab,
 };
 
-use crate::apps::port_booking::{endpoints::rooms, fields::link, hooks::booking};
+use crate::apps::port_booking::{
+    endpoints::rooms,
+    fields::link,
+    hooks::{booking, photo},
+};
 
 pub fn rooms() -> Collection {
     Collection::new("rooms")
@@ -132,6 +136,7 @@ pub fn users() -> Collection {
                     }),
             ),
         )
+        .before_operation(photo::check_login)
         .before_login(users_before_login)
         .after_login(users_after_login)
         .field(text("name"))
@@ -174,10 +179,36 @@ async fn users_after_login(args: LoginHookArgs) -> Result<Option<Document>> {
                     .with("lastLogin", now_iso())
                     .with("logins", add(args.user.prop("logins").truthy_or(0), 1)),
             )
-            .req(&args.req),
+            .req(&args.req)
+            .override_access(true),
         )
         .await?;
     Ok(None)
+}
+
+pub fn photos() -> Collection {
+    Collection::new("photos")
+        .upload(Upload::new().static_dir(env::var("PHOTOS_DIR").ok().truthy_or("photos").to_text()))
+        .before_operation(photo::name_photo)
+        .before_operation(photo::write_note)
+        .before_operation(photo::describe_photo)
+        .after_operation(photo::show_photos)
+        .field(text("alt"))
+        .field(text("note"))
+        .field(text("originalName"))
+        .field(checkbox("hidden"))
+        .field(array("changes").field(text("by")).field(number("size")))
+        .field(
+            relationship("changedBy", "users")
+                .admin(
+                    FieldAdmin::new()
+                        .position(Position::Sidebar)
+                        .read_only(true),
+                )
+                .before_change(|args: FieldHookArgs| {
+                    args.req.user.prop("id").defined_or(Value::Null)
+                }),
+        )
 }
 
 pub fn comments() -> Collection {

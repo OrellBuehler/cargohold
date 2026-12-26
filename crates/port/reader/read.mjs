@@ -22,6 +22,8 @@ const results = new WeakMap()
 const given = new WeakMap()
 const changes = new WeakMap()
 const defaultFields = new WeakMap()
+const classes = new WeakSet()
+const modules = new WeakSet()
 const choices = new Map()
 const decisions = new Set()
 const timers = []
@@ -78,6 +80,12 @@ globalThis.__cargohold = {
     }
     return value
   },
+  class(value, ownStatic, own) {
+    classes.add(value)
+    this.methods(value, ownStatic)
+    this.methods(value.prototype, own)
+    return value
+  },
   decided(site, test) {
     decisions.add(site)
     return test
@@ -95,14 +103,21 @@ globalThis.__cargohold = {
     }
     return value
   },
-  value(site, value, ownMethods) {
-    origins.set(value, site)
-    for (const [name, [methodSite, environment]] of Object.entries(ownMethods ?? {})) {
+  methods(value, own) {
+    for (const [name, [site, environment]] of Object.entries(own)) {
       const method = Object.getOwnPropertyDescriptor(value, name)?.value
       if (typeof method === 'function') {
-        this.function(methodSite, method, environment, name)
+        this.function(site, method, environment, name)
       }
     }
+  },
+  module(value) {
+    modules.add(value)
+    return value
+  },
+  value(site, value, ownMethods) {
+    origins.set(value, site)
+    this.methods(value, ownMethods ?? {})
     return value
   },
 }
@@ -266,6 +281,24 @@ const entriesOf = (value) =>
     }
   })
 
+const methodsOf = (value) => {
+  const names = new Set()
+  let owner = value
+  while (owner && owner !== Object.prototype && owner !== Function.prototype) {
+    for (const name of Object.getOwnPropertyNames(owner)) {
+      const method = Object.getOwnPropertyDescriptor(owner, name).value
+      if (typeof method === 'function' && origins.has(method)) {
+        names.add(name)
+      }
+    }
+    owner = Object.getPrototypeOf(owner)
+  }
+  const own = Object.keys(value)
+  return [...names]
+    .filter((name) => !own.includes(name))
+    .map((name) => [name, dump(value[name])])
+}
+
 const describe = (value, node) => {
   if (isEditor(value)) {
     const { args, site } = calls.get(value)
@@ -299,6 +332,11 @@ const describe = (value, node) => {
   if (defaultFields.has(value)) {
     node.place = defaultFields.get(value)
   }
+  if (modules.has(value)) {
+    node.kind = 'object'
+    node.properties = entriesOf(value)
+    return
+  }
   if (types.isModuleNamespaceObject(value)) {
     Object.assign(node, { kind: 'other', name: 'Module', text: '' })
     return
@@ -324,6 +362,9 @@ const describe = (value, node) => {
     }
     node.environment = environments.has(value) ? entriesOf(environments.get(value)()) : []
     node.properties = entriesOf(value)
+    if (classes.has(value)) {
+      node.properties.push(...methodsOf(value))
+    }
     return
   }
   if (Array.isArray(value)) {
@@ -344,6 +385,11 @@ const describe = (value, node) => {
   if (prototype === null || prototype === Object.prototype) {
     node.kind = 'object'
     node.properties = entriesOf(value)
+    return
+  }
+  if (classes.has(prototype.constructor)) {
+    node.kind = 'object'
+    node.properties = [...entriesOf(value), ...methodsOf(value)]
     return
   }
   node.kind = 'other'

@@ -35,11 +35,7 @@ pub async fn sync_members(args: AfterChangeArgs) -> Result<Option<Document>> {
                 .cloned()
                 .collect::<Value>()
         });
-    for id in join_lists([removed.clone(), added.clone()])
-        .list()
-        .into_iter()
-        .flatten()
-    {
+    for id in join_lists([removed.clone(), added.clone()]).each().iter() {
         let user = args
             .req
             .cms

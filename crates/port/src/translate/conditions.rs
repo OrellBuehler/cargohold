@@ -2,7 +2,9 @@ use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperato
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop,
+    COLLECTION_IN, Kind, Part, Result, Term, Translator,
+    members::{OPERATION_RESULT, VARIANTS},
+    part, stop,
     values::bare,
 };
 use crate::rust::quote;
@@ -266,16 +268,15 @@ impl<'a> Translator<'_, 'a> {
             }),
             Kind::Undefined => Condition::constant(false),
             Kind::Optional
+            | Kind::Failure
             | Kind::Flag
+            | Kind::Upload
             | Kind::Localization
             | Kind::Enumeration(_, true)
-            | Kind::Fields(COLLECTION_IN) => Condition::pair(
-                format!("{code}.is_some()"),
-                format!("{code}.is_none()"),
-                Level::Unary,
-            ),
+            | Kind::Fields(COLLECTION_IN) => existence(code, true),
             Kind::Address
             | Kind::Bytes
+            | Kind::Choice
             | Kind::Cms
             | Kind::Context
             | Kind::Cookies
@@ -292,6 +293,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Fetched
             | Kind::Fields(_)
             | Kind::Form
+            | Kind::Function(_)
             | Kind::Headers
             | Kind::I18n
             | Kind::InlineTask
@@ -362,6 +364,9 @@ impl<'a> Translator<'_, 'a> {
             In => {
                 let object = self.value(&binary.right)?;
                 match object.kind {
+                    Kind::Fields(OPERATION_RESULT) if self.key(&binary.left)? == "\"docs\"" => {
+                        Condition::new(format!("{}.has_docs()", object.code))
+                    }
                     Kind::Json
                     | Kind::Owned
                     | Kind::Object
@@ -378,6 +383,19 @@ impl<'a> Translator<'_, 'a> {
                 let object = self.value(&binary.left)?;
                 match (self.snippet(&binary.right).as_str(), object.kind) {
                     ("`Error`", Kind::Error) | ("`Date`", Kind::Date) => Condition::constant(true),
+                    (
+                        "`Date`",
+                        Kind::Bool
+                        | Kind::Constant
+                        | Kind::Integer
+                        | Kind::Item
+                        | Kind::Json
+                        | Kind::Number
+                        | Kind::Owned
+                        | Kind::Scalar
+                        | Kind::Text
+                        | Kind::Undefined,
+                    ) => Condition::constant(false),
                     ("`Blob`" | "`File`", Kind::Entry) => {
                         Condition::new(format!("{}.is_file()", object.code))
                     }
@@ -440,6 +458,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(match (term.kind, name) {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
             (Kind::Text, _) => Condition::constant(name == "string"),
+            (Kind::Function(_), _) => Condition::constant(name == "function"),
             (Kind::Object | Kind::Document, _) => Condition::constant(name == "object"),
             (Kind::Access, "boolean" | "object") => {
                 let test = format!("matches!({code}, Access::Where(_))");
@@ -448,16 +467,8 @@ impl<'a> Translator<'_, 'a> {
                     _ => Condition::new(test).negate(),
                 }
             }
-            (Kind::Optional, "undefined") => Condition::pair(
-                format!("{code}.is_none()"),
-                format!("{code}.is_some()"),
-                Level::Unary,
-            ),
-            (Kind::Optional, "object") => Condition::pair(
-                format!("{code}.is_some()"),
-                format!("{code}.is_none()"),
-                Level::Unary,
-            ),
+            (Kind::Optional, "undefined") => existence(code, false),
+            (Kind::Optional, "object") => existence(code, true),
             (Kind::Json | Kind::Owned | Kind::Item | Kind::Scalar, "undefined") => {
                 Condition::new(format!("{code}.is_undefined()"))
             }
@@ -481,13 +492,7 @@ impl<'a> Translator<'_, 'a> {
             return Ok(condition);
         }
         let code = &left.code;
-        let missing = || {
-            Condition::pair(
-                format!("{code}.is_none()"),
-                format!("{code}.is_some()"),
-                Level::Unary,
-            )
-        };
+        let missing = || existence(code, false);
         let is_null = right.kind == Kind::Constant && right.constant.is_null();
         let is_undefined = right.kind == Kind::Undefined;
         if is_null || is_undefined {
@@ -496,9 +501,12 @@ impl<'a> Translator<'_, 'a> {
                     Condition::constant(is_null || is_loose)
                 }
                 Kind::Undefined => Condition::constant(is_undefined || is_loose),
-                Kind::Optional | Kind::Flag | Kind::Localization | Kind::Enumeration(_, true) => {
-                    missing()
-                }
+                Kind::Optional
+                | Kind::Failure
+                | Kind::Flag
+                | Kind::Localization
+                | Kind::Upload
+                | Kind::Enumeration(_, true) => missing(),
                 Kind::Entry | Kind::Header => match is_null || is_loose {
                     true => missing(),
                     false => Condition::constant(false),
@@ -592,6 +600,17 @@ fn compared(code: &str, operator: BinaryOperator, number: i64) -> Condition {
             is_empty.negate()
         }
         _ => relation(code, operator, &number.to_string()),
+    }
+}
+
+fn existence(code: &str, is_there: bool) -> Condition {
+    let (yes, no) = match code.strip_suffix(".first()") {
+        Some(list) => (format!("!{list}.is_empty()"), format!("{list}.is_empty()")),
+        None => (format!("{code}.is_some()"), format!("{code}.is_none()")),
+    };
+    match is_there {
+        true => Condition::pair(yes, no, Level::Unary),
+        false => Condition::pair(no, yes, Level::Unary),
     }
 }
 

@@ -18,6 +18,8 @@ cargohold-port <folder> [<config>...] --out <folder> [--module crate::apps] [--p
 
 The tool runs the config once in Node, with the app's `.env` files like Next.js in development. It neither opens the database nor sends anything.
 
+An app on Payload 3 has to be on Payload 4 first, and the tool says so. `npx @payloadcms/codemod upgrade` changes most of its code. One of these changes matters for the port: since version 4 the Local API checks the access rules unless a call has `overrideAccess: true`, and Cargohold does the same.
+
 ## Functions
 
 Access rules, conditions, hooks, validation, labels, URLs, filters and endpoints that only read their arguments become Rust by rules:
@@ -81,6 +83,8 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `error instanceof QuotaError` | `error.is("QuotaError")` |
 | `errors.push({ path, message })`, `throw new ValidationError({ errors })` | `errors.append(…)`, `Err(Error::validation(…, field_errors(&errors)))` |
 | `await Promise.allSettled(hooks.map(send))` | a list of `settled(run_async(async { … }).await)` |
+| `req.file.name = 'new.jpg'`, `args.data.title = title` before an operation | `args.change_file(\|file\| file.name = "new.jpg".to_string())`, `args.args.data_mut().assign("title", title)` |
+| `if ('docs' in result) …`, `return { ...result, isNew: true }` after an operation | `if args.result.has_docs() { … }`, `Some(args.result.with_doc(…))` |
 | `const form = await req.formData()`, `payload.create({ …, file: { data, name, … } })` | `read_form(&req).await?`, `Create::new(…).file(File { … })` |
 | `await req.payload.auth({ headers: req.headers })` | `req.cms.auth(None, Authenticate { headers, … }).await?` |
 | `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, equal to Node's for 470 languages and countries |
@@ -99,6 +103,12 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `const nameOf = async (id, day: Date, req): Promise<string> => { … }`, `await nameOf(data.page, new Date(), req)` | `async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<String>`, `name_of(args.data.prop("page"), now_ms(), &args.req).await?` |
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
 | `try { … } finally { await unlock() }` | the last steps run after an error or a `return` too, then it goes on |
+| `const byRank = groupBy(users, (user) => user.rank)`, with a `groupBy` of the app | `list::group_by(users, \|user\| user.prop("rank").cloned())` |
+| `await retry(() => check(order), 3)`, with a `retry` of the app | `retry(\|\| Box::pin(async move { … }), Some(&Value::from(3))).await?` |
+| `COLUMNS.map(({ key, format }) => (format ? format(row[key]) : row[key]))` | `json!([row.prop("name").cloned(), …])`, one entry for each column of the list |
+| `class RateLimiter { … }`, `limiter.allow(ip)`, `import * as mails from './mails'` | the functions of its methods and of the module |
+| `await payload.jobs.queue({ task: 'remind', input })`, `await payload.jobs.run({ queue: 'daily' })` | `cms.queue(QueueJob::new()…).await?`, `cms.run(RunJobs::new()…).await?` |
+| `createAuthToken({ … })`, `getFieldsToSign`, `jwtSign`, `extractJWT` for a login of the app's own | `create_auth_token`, `fields_to_sign`, `jwt_sign`, `extract_jwt` |
 
 A variable, an object, a `Map` or a `Set` that changes while the app runs, such as the counters of a rate limit or a small cache, is kept in memory in Rust too:
 
@@ -134,9 +144,9 @@ A `setInterval` at the top of a file, such as one that removes old entries, star
 
 Other requests wait while a function holds such a value. In JavaScript they also run only while a function waits for something, so the port gives the value back before each `.await` and takes it again after.
 
-[`example`](example/src), [`store`](store/src) and [`booking`](booking/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
+[`example`](example/src), [`store`](store/src), [`booking`](booking/src) and [`club`](club/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
-A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
+A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that changes nothing becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
 
@@ -440,11 +450,23 @@ The report ends with the packages that the app's server code uses and what to do
 
 [`@cargohold/recorder`](../../packages/recorder/README.md) saves what the functions of the original app get and answer, [`cargohold-replay`](../replay/README.md) calls the ports with the same arguments and compares. This finds mistakes in functions that were written by hand, too.
 
+## Compare a whole app
+
+`crates/port/check.sh` converts one of the small apps, builds it, and starts the original in Node and the port next to each other, each with an empty database. The app's `check.ts` sends both the same requests and compares every answer, with its status and headers, and the emails that they would send:
+
+```sh
+crates/port/check.sh booking                              # SQLite, 75 comparisons
+crates/port/check.sh store                                # MongoDB, 117 comparisons, needs Docker
+crates/port/check.sh club postgres://user:password@host   # Postgres, 138 comparisons
+```
+
+All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` keeps the logs when something differs.
+
 ## Payload's test configs
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 221 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 252 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

@@ -6,7 +6,7 @@ import { slotsOf } from '../lib/time'
 const free: PayloadHandler = async (req) => {
   const { payload, routeParams, searchParams } = req
   const room = await payload
-    .findByID({ collection: 'rooms', id: routeParams?.id as string, req })
+    .findByID({ collection: 'rooms', id: routeParams?.id as string, req, overrideAccess: true })
     .catch(() => null)
   if (!room) throw new NotFound(req.t)
 
@@ -29,6 +29,7 @@ const free: PayloadHandler = async (req) => {
     },
     pagination: false,
     sort: 'start',
+    overrideAccess: true,
   })
   const starts = new Set(taken.docs.map((doc) => doc.start))
   const slots = slotsOf(date, room.open || '08:00', room.close || '18:00')
@@ -46,6 +47,7 @@ const exportBookings: PayloadHandler = async (req) => {
       page,
       depth: 1,
       req,
+      overrideAccess: true,
     })
     rows.push(
       ...result.docs.map(({ id, start, end, room, user }) => ({

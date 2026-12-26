@@ -32,7 +32,7 @@ for folder in "${templates[@]}"; do
   own+=(--app "templates/$folder=templates::$template::payload_config::config")
 done
 
-for folder in example booking store settings samples; do
+for folder in example booking store club settings samples; do
   (
     cd "$root/crates/port/$folder"
     [ -e node_modules ] || ln -s ../../../compat/.payload/test/node_modules node_modules
@@ -64,8 +64,10 @@ cargo build --quiet -p cargohold-testapps
 crates/port/compare.py "$data" target/debug/cargohold-testapp
 env "${others[@]}" crates/port/compare.py "$data-others/data" target/debug/cargohold-testapp
 
-app=$(mktemp -d)/new-app
 cargo build --quiet -p cargohold-cli
-target/debug/cargohold port compat/.payload/templates/blank "$app" --checkout .
-CARGO_TARGET_DIR=$root/target cargo check --quiet --manifest-path "$app/Cargo.toml"
-rm -r "$(dirname "$app")"
+for folder in compat/.payload/templates/blank crates/port/club; do
+  app=$(mktemp -d)/new-app
+  target/debug/cargohold port "$folder" "$app" --checkout .
+  CARGO_TARGET_DIR=$root/target cargo check --quiet --manifest-path "$app/Cargo.toml"
+  rm -r "$(dirname "$app")"
+done

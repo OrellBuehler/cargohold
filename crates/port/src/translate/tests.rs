@@ -6,11 +6,13 @@ use serde_json::{Value, json};
 use super::{replaced, translate};
 use crate::{
     graph::{Graph, Node, NodeKind},
+    literals,
     project::{Project, SiteKind},
     rust::snake,
     shapes::{
-        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_EXPORT, BEFORE_OPERATION, CONDITION,
-        DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        ACCESS, AFTER_CHANGE, AFTER_OPERATION, BEFORE_CHANGE, BEFORE_EXPORT, BEFORE_OPERATION,
+        CONDITION, DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE,
+        WORKFLOW,
         plugins::{
             ACCESS_RESULT, CHANGE_EXPORT, LIMIT, PROMPT, RESOURCE, RESPONSE, STRIPE_WEBHOOK, TOOL,
         },
@@ -70,7 +72,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         call: None,
         result: None,
     });
-    let graph = Graph {
+    let mut graph = Graph {
         choices: Default::default(),
         decisions: Default::default(),
         environment: Vec::new(),
@@ -78,8 +80,11 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         configs: Vec::new(),
         used: nodes.len(),
         nodes,
+        captured: Default::default(),
+        literals: Default::default(),
         references: Vec::new(),
     };
+    literals::add(&mut graph, &project);
     let rule = functions
         .iter()
         .position(|(_, name)| name == "rule")
@@ -459,7 +464,7 @@ fn variables_loops_and_lists_are_ported() {
             }"
         ),
         "let mut total: Option<Value> = Some(json!(0));\n\
-         for item in args.data.prop(\"items\").list().into_iter().flatten() {\n\
+         for item in args.data.prop(\"items\").each().iter() {\n\
          if item.prop(\"isFree\").is_truthy() {\ncontinue;\n}\n\
          total = Some(add(&total, item.prop(\"price\")));\n}\n\
          for i in 0..2 {\ntotal = Some(add(&total, i));\n}\n\
@@ -831,6 +836,82 @@ fn hooks_before_an_operation_keep_its_arguments() {
 }
 
 #[test]
+fn hooks_before_an_operation_change_its_data_and_file() {
+    let body = |code: &str| port(&BEFORE_OPERATION, code).unwrap().1;
+    assert_eq!(
+        body(
+            "const rule = ({ operation, req }) => {
+                if (operation !== 'create' || !req.file) return
+                const original = req.file.name
+                req.file.name = `${Date.now()}-${original}`
+                req.context.original = original
+            }"
+        ),
+        "if args.operation != HookOperation::Create || args.req.file.is_none() {\n\
+         return Some(args.args);\n}\n\
+         let original = args.req.file.as_ref().map(|file| file.name.as_str())\
+         .map(str::to_string);\n\
+         args.change_file(|file| file.name = \
+         format!(\"{}-{}\", now_ms().to_text(), original.to_text()));\n\
+         args.req.context.assign(\"original\", &original);\n\
+         Some(args.args)"
+    );
+    assert_eq!(
+        body(
+            "const rule = ({ args }) => {
+                args.data.title = args.data.title.trim()
+                return args
+            }"
+        ),
+        "let value = args.args.data_ref().prop(\"title\").trimmed();\n\
+         args.args.data_mut().assign(\"title\", value);\n\
+         Some(args.args)"
+    );
+    assert_eq!(
+        body(
+            "const rule = ({ args, operation }) => {
+                if (operation !== 'create') return args
+                return { ...args, data: { ...args.data, isNew: true } }
+            }"
+        ),
+        "if args.operation != HookOperation::Create {\nreturn None;\n}\n\
+         let data = Document::new().with_all(args.args.data_ref()).with(\"isNew\", true);\n\
+         Some(args.args.with_data_of(data))"
+    );
+    let change = "const rule = ({ args }) => { args.where = {}; return args }";
+    let reason = port(&BEFORE_OPERATION, change).unwrap_err();
+    assert_eq!(reason, "sets a property of `args`");
+}
+
+#[test]
+fn hooks_after_an_operation_change_its_result() {
+    let body = |code: &str| port(&AFTER_OPERATION, code).unwrap().1;
+    assert_eq!(
+        body(
+            "const rule = ({ operation, result }) => {
+                if ('docs' in result) {
+                    for (const doc of result.docs) doc.total = result.totalDocs
+                    return { ...result, docs: result.docs.filter((doc) => doc.isOpen) }
+                }
+                if (operation === 'create') return { ...result, isNew: true }
+                return result
+            }"
+        ),
+        "if args.result.has_docs() {\n\
+         let total_docs = args.result.total_docs();\n\
+         for doc in args.result.docs_mut() {\ndoc.assign(\"total\", total_docs);\n}\n\
+         let docs = list_of(args.result.docs_ref().iter()\
+         .filter(|doc_2| doc_2.prop(\"isOpen\").is_truthy())\
+         .cloned().collect::<Vec<_>>().into_iter().collect::<Value>());\n\
+         return Some(args.result.with_docs(docs));\n}\n\
+         if args.operation == HookOperation::Create {\n\
+         let doc_2 = Document::new().with_all(args.result.doc_ref()).with(\"isNew\", true);\n\
+         return Some(args.result.with_doc(doc_2));\n}\n\
+         Some(args.result)"
+    );
+}
+
+#[test]
 fn search_params_grow_one_by_one() {
     assert_eq!(
         body(
@@ -959,12 +1040,225 @@ fn hashes_are_written_as_hex() {
         "Value::from(hmac_sha256_hex(\"key\", args.req.user.prop(\"id\")))"
     );
     assert_eq!(
-        reason(
+        body(
             &DEFAULT_VALUE,
             "import { createHash } from 'crypto'
             const rule = () => createHash('md5').update('a').digest('hex')"
         ),
+        "Value::from(text_of(&md5(\"a\"), \"hex\"))"
+    );
+    assert_eq!(
+        reason(
+            &DEFAULT_VALUE,
+            "import { createHash } from 'crypto'
+            const rule = () => createHash('sha3-256').update('a').digest('hex')"
+        ),
         "calls `createHash` in an unusual way"
+    );
+}
+
+#[test]
+fn functions_take_other_functions() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const groupBy = (items, key) => {
+                const groups = {}
+                for (const item of items) (groups[key(item)] ??= []).push(item)
+                return groups
+            }
+            const rule = ({ data }) => {
+                data.groups = groupBy(data.items, (item) => item.kind ?? 'other')
+                return data
+            }"
+        ),
+        "fn group_by(items: Option<&Value>, key: impl Fn(Option<&Value>) -> Option<Value>) \
+         -> Option<Value> {\n\
+         let mut groups = Document::new();\n\
+         for item in items.each().iter() {\n\
+         let value = groups.prop(&key(Some(item)).to_text()).defined_or(json!([]));\n\
+         groups.assign(&key(Some(item)).to_text(), value);\n\
+         groups.append_at(&[&key(Some(item)).to_text()], item);\n}\n\
+         Some(Value::from(groups))\n}\n\
+         let value = group_by(args.data.prop(\"items\"), \
+         |item| item.prop(\"kind\").defined_or(\"other\"));\n\
+         args.data.assign(\"groups\", value);\nSome(args.data)"
+    );
+}
+
+#[test]
+fn a_caught_error_is_kept_in_a_variable() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "async function retry(work) {
+                let lastError
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        return await work()
+                    } catch (error) {
+                        lastError = error
+                    }
+                }
+                throw lastError
+            }
+            const rule = async ({ data, req }) => {
+                const post = await retry(() => req.payload.findByID({ collection: 'posts', id: data.post }))
+                data.title = post.title
+                return data
+            }"
+        ),
+        "async fn retry<'f>(work: impl Fn() -> BoxFuture<'f, Result<Option<Value>>> \
+         + Send + Sync) -> Result<Option<Value>> {\n\
+         let mut last_error: Option<Error> = None;\n\
+         for _ in 0..3 {\n\
+         match run_async(async {\nwork().await\n}).await {\n\
+         Ok(value) => return Ok(value),\n\
+         Err(error) => {\nlast_error = Some(error);\n}\n}\n}\n\
+         Err(last_error.unwrap_or_else(|| Error::internal(\"undefined\")))\n}\n\
+         let post = retry(|| {\nlet data = &args.data;\nlet req = &args.req;\n\
+         Box::pin(async move {\n\
+         Ok(req.cms.find_by_id(FindById::new(\"posts\", data.prop(\"post\").to_id()))\
+         .await?.to_json())\n})\n}).await?;\n\
+         args.data.assign(\"title\", post.prop(\"title\"));\n\
+         Ok(Some(args.data))"
+    );
+}
+
+#[test]
+fn logins_are_created_by_the_app() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { createAuthToken, generatePayloadCookie } from 'payload'
+            const rule = async (req) => {
+                const collection = req.payload.collections['users'].config
+                const { token } = await createAuthToken({
+                    collectionConfig: collection, email: req.user.email, req, user: req.user,
+                })
+                const cookie = generatePayloadCookie({
+                    collectionAuthConfig: collection.auth,
+                    cookiePrefix: req.payload.config.cookiePrefix,
+                    token,
+                })
+                return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie } })
+            }"
+        ),
+        "let collection = req.cms.config.collection(\"users\");\n\
+         let source = create_auth_token(&req, collection, Document::new()\
+         .with(\"email\", req.user.prop(\"email\")).with(\"user\", &req.user)).await?;\n\
+         let cookie = payload_cookie(&req.cms, collection, source.prop(\"token\"))?;\n\
+         json_response(StatusCode::OK, &json!({ \"ok\": true }))\
+         .with_header(\"Set-Cookie\", &cookie)"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { extractJWT, getFieldsToSign, jwtSign } from 'payload'
+            const rule = async (req) => {
+                const { config } = req.payload.collections.users
+                const fieldsToSign = getFieldsToSign({ collectionConfig: config, email: 'a', user: req.user })
+                const { token } = await jwtSign({
+                    fieldsToSign, secret: req.payload.secret, tokenExpiration: config.auth.tokenExpiration,
+                })
+                return Response.json({ old: extractJWT(req), token })
+            }"
+        ),
+        "let source = req.cms.config.collection(\"users\");\n\
+         let fields_to_sign = fields_to_sign(source, \
+         Document::new().with(\"email\", \"a\").with(\"user\", &req.user))?;\n\
+         let source_2 = jwt_sign(&fields_to_sign, payload_secret(&req.cms), \
+         source.and_then(|own| own.auth.get()).map(|auth| auth.token_expiration));\n\
+         json_response(StatusCode::OK, &Document::new().with(\"old\", extract_jwt(&req))\
+         .with(\"token\", source_2.prop(\"token\")))"
+    );
+}
+
+#[test]
+fn uploaded_files_are_read_and_passed_on() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                if (!req.file) return new Response('No file', { status: 400 })
+                const doc = await req.payload.create({
+                    collection: 'media', data: { alt: req.file.name }, file: req.file,
+                })
+                return Response.json({ id: doc.id, text: req.file.data.toString('utf8') })
+            }"
+        ),
+        "if req.file.is_none() {\n\
+         return text_response(StatusCode::BAD_REQUEST, \"No file\");\n}\n\
+         let doc = req.cms.create(Create::new(\"media\", Document::new()\
+         .with(\"alt\", req.file.as_ref().map(|file| file.name.as_str())))\
+         .file(req.file.clone())).await?;\n\
+         json_response(StatusCode::OK, &Document::new().with(\"id\", doc.prop(\"id\"))\
+         .with(\"text\", text_of(&req.file.as_ref().map(|file| file.data.clone())\
+         .unwrap_or_default(), \"utf8\")))"
+    );
+}
+
+#[test]
+fn rich_text_becomes_a_text_or_html() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import { convertLexicalToHTMLAsync } from '@payloadcms/richtext-lexical/html-async'
+            import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext'
+            const rule = async ({ data }) => {
+                data.html = await convertLexicalToHTMLAsync({ data: data.content, disableContainer: true })
+                data.summary = convertLexicalToPlaintext({ data: data.content })
+                return data
+            }"
+        ),
+        "let value = to_html(args.data.prop(\"content\").unwrap_or(&Value::Null), \
+         HtmlOptions { disable_container: true, ..HtmlOptions::default() }).await;\n\
+         args.data.assign(\"html\", value);\n\
+         let value = to_plaintext(args.data.prop(\"content\").unwrap_or(&Value::Null), \
+         &PlaintextConverters::default());\n\
+         args.data.assign(\"summary\", value);\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn a_method_of_a_missing_value_gives_nothing() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                data.name = data.name?.toString().trim() ?? ''
+                data.price = data.price?.toFixed(2)
+                data.isFull = data.count >= (data.places ?? Infinity)
+                return data
+            }"
+        ),
+        "let value = args.data.prop(\"name\").if_present(|value| value.to_text())\
+         .trimmed().defined_or(\"\");\n\
+         args.data.assign(\"name\", value);\n\
+         let value = args.data.prop(\"price\")\
+         .if_present(|value| to_fixed(value.to_number(), 2));\n\
+         args.data.assign(\"price\", value);\n\
+         let value = args.data.prop(\"count\").to_number() >= \
+         (if !args.data.prop(\"places\").is_nullish() \
+         { args.data.prop(\"places\").to_number() } else { f64::INFINITY });\n\
+         args.data.assign(\"isFull\", value);\nSome(args.data)"
+    );
+}
+
+#[test]
+fn an_answer_is_read_in_then() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data }) => {
+                const place = await fetch('https://a.example').then((response) => response.json())
+                data.place = place.name
+                return data
+            }"
+        ),
+        "let place = {\nlet response = fetch(Fetch::new(\"https://a.example\")).await?;\n\
+         response.json()?\n};\n\
+         args.data.assign(\"place\", place.prop(\"name\"));\nOk(Some(args.data))"
     );
 }
 
@@ -1018,7 +1312,7 @@ fn sets_maps_and_other_properties_are_ported() {
             }"
         ),
         "let mut totals = Map::default();\n\
-         for item in req.data.prop(\"items\").list().into_iter().flatten() {\n\
+         for item in req.data.prop(\"items\").each().iter() {\n\
          let value = add(totals.get(item.prop(\"sku\")).truthy_or(0), item.prop(\"count\"));\n\
          totals.set(item.prop(\"sku\"), value);\n}\n\
          let rest = without(&req.data, &[\"secret\"]);\n\
@@ -1098,7 +1392,7 @@ fn a_function_that_calls_itself_stays_one() {
             }"#
         ),
         r#"fn walk(types: &mut Option<Value>, nodes: Option<&Value>) {
-for node in nodes.defined_or(json!([])).list().into_iter().flatten() {
+for node in nodes.defined_or(json!([])).each().iter() {
 types.append(node.prop("type"));
 if node.prop("children").is_truthy() {
 walk(types, node.prop("children"));
@@ -1167,7 +1461,7 @@ fn loops_leave_and_go_on_like_in_javascript() {
 let mut found: Option<Value> = Some(json!(0));
 'rows: while queue.length().is_truthy() {
 let node = queue.take_first();
-for tag in node.prop("tags").list().into_iter().flatten() {
+for tag in node.prop("tags").each().iter() {
 if tag.is("skip") {
 continue 'rows;
 }
@@ -1241,7 +1535,7 @@ fn the_last_steps_run_after_an_error_too() {
         ),
         r#"let lock = args.req.cms.create(Create::new("locks", Document::new().with("doc", args.doc.prop("id"))).req(&args.req)).await?;
 let result = run_async(async {
-for id in args.doc.prop("orders").list().into_iter().flatten() {
+for id in args.doc.prop("orders").each().iter() {
 if !id.is_truthy() {
 continue;
 }
@@ -2132,7 +2426,7 @@ fn a_copied_document_can_be_used_again() {
         ),
         "let copy = args.data.clone().with(\"name\", \"other\");\n\
          let mut parts: Option<Value> = Some(json!([]));\n\
-         for tag in args.data.prop(\"tags\").list().into_iter().flatten() {\n\
+         for tag in args.data.prop(\"tags\").each().iter() {\n\
          let part = copy.clone().with(\"tag\", tag);\n\
          parts.append(part.prop(\"name\"));\n}\n\
          if args.data.prop(\"vat\").is_truthy() {\n\
@@ -2191,5 +2485,53 @@ fn a_list_inside_of_a_copied_object_is_still_shared() {
          let mut items: Option<Value> = copy.prop(\"items\").truthy_or(json!([]));\n\
          items.append(\"new\");\n\
          Some(args.data.with(\"count\", items.length()))"
+    );
+}
+
+#[test]
+fn lists_of_functions_are_gone_through_while_porting() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const steps = [(text) => text.trim(), (text) => `${text} ${data.unit}`]
+                let label = data.label
+                for (const step of steps) label = step(label)
+                data.label = label
+                data.cells = [{ key: 'a' }, { key: 'b', format: (value) => value * 2 }]
+                    .map(({ key, format }) => (format ? format(data[key]) : data[key]))
+                return data
+            }"
+        ),
+        "let mut label: Option<Value> = args.data.prop(\"label\").cloned();\n\
+         label = label.trimmed().to_json();\n\
+         label = Some(Value::from(format!(\"{} {}\", label.to_text(), args.data.prop(\"unit\").to_text())));\n\
+         args.data.assign(\"label\", &label);\n\
+         let value = json!([args.data.prop(\"a\").cloned(), (args.data.prop(\"b\").to_number() * 2.0)]);\n\
+         args.data.assign(\"cells\", value);\n\
+         Some(args.data)"
+    );
+}
+
+#[test]
+fn jobs_are_run_by_the_app() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = async ({ data, req }) => {
+                const job = await req.payload.jobs.queue({ input: {}, req, task: 'remind' })
+                const { jobStatus } = await req.payload.jobs.runByID({ id: job.id })
+                data.jobs = jobStatus
+                await req.payload.jobs.run({ allQueues: true, sequential: true, silent: true })
+                await req.payload.jobs.cancel({ queue: 'daily', where: { taskSlug: { equals: 'remind' } } })
+                return data
+            }"
+        ),
+        "let job = args.req.cms.queue(QueueJob::new().input(Document::new()).req(&args.req).task(\"remind\")).await?;\n\
+         let source = json!(args.req.cms.run(RunJobs::new().id(job.prop(\"id\").to_id())).await?);\n\
+         args.data.assign(\"jobs\", source.prop(\"jobStatus\"));\n\
+         args.req.cms.run(RunJobs::new().all_queues(true).sequential(true).silent(json!(true))).await?;\n\
+         args.req.cms.cancel(CancelJobs::new().queue(\"daily\").filter(field(\"taskSlug\").equals(\"remind\"))).await?;\n\
+         Ok(Some(args.data))"
     );
 }

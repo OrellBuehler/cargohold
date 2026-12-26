@@ -12,7 +12,7 @@ pub fn lock_store() -> Held<Map> {
 pub fn timer(_: Cms) {
     let now = now_ms();
     let mut store = lock_store();
-    for item in store.entries().list().into_iter().flatten() {
+    for item in store.entries().each().iter() {
         if item.prop(1).prop("resetTime").to_number() < now {
             store.delete(item.prop(0));
         }
@@ -29,7 +29,7 @@ pub fn rate_limit(
     let window_ms = window_ms.defined_or(60000);
     let now = now_ms();
     if store.len() > 10000 {
-        for item in store.entries().list().into_iter().flatten() {
+        for item in store.entries().each().iter() {
             if item.prop(1).prop("resetTime").to_number() < now {
                 store.delete(item.prop(0));
             }

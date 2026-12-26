@@ -73,6 +73,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "change_field",
     "clear_timer",
     "commit_transaction",
+    "create_auth_token",
     "date_text",
     "emails_of",
     "empty_list",
@@ -81,9 +82,12 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "entries",
     "escaped_html",
     "every",
+    "expired_payload_cookie",
+    "extract_jwt",
     "fetch",
     "field_error",
     "field_errors",
+    "fields_to_sign",
     "from_entries",
     "generate_cookie",
     "get_date",
@@ -104,6 +108,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "get_utc_month",
     "get_utc_seconds",
     "headers",
+    "hmac_sha1",
     "hmac_sha256",
     "hmac_sha256_hex",
     "hmac_sha512",
@@ -114,6 +119,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "is_same_secret",
     "iso_date",
     "join_lists",
+    "jwt_sign",
     "keys",
     "kill_transaction",
     "largest",
@@ -121,6 +127,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "list_of",
     "local_time",
     "locales_of",
+    "md5",
     "nanoid",
     "node_env",
     "now_ms",
@@ -129,6 +136,8 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "parse_float",
     "parse_int",
     "parse_json",
+    "payload_cookie",
+    "payload_secret",
     "random",
     "random_bytes",
     "random_hex",
@@ -163,6 +172,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_utc_month",
     "set_utc_seconds",
     "settled",
+    "sha1",
     "sha256",
     "sha256_hex",
     "sha512",
@@ -179,6 +189,8 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "time_of",
     "to_fixed",
     "to_int32",
+    "utc_text",
+    "valid_iso_date",
     "utc_time",
     "values",
     "without",
@@ -220,6 +232,7 @@ const TRAITS: &[(&str, &[&str])] = &[
         &["append", "append_all", "append_all_at", "append_at"],
     ),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
+    ("ChangeFile", &["change_file", "set_file"]),
     ("Entities", &["collection_slug", "global_slug"]),
     ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
@@ -231,6 +244,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "code_point_at",
             "concat",
             "defined_or",
+            "each",
             "ends_with",
             "filled",
             "flat",
@@ -289,8 +303,27 @@ const TRAITS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Listed", &["listed"]),
+    (
+        "OperationParts",
+        &["data_mut", "data_ref", "id_ref", "with_data_of"],
+    ),
     ("Prop", &["has", "prop"]),
     ("Query", &["params", "query_param"]),
+    (
+        "ResultParts",
+        &[
+            "doc_mut",
+            "doc_ref",
+            "docs_mut",
+            "docs_ref",
+            "has_docs",
+            "token_ref",
+            "total_docs",
+            "user_ref",
+            "with_doc",
+            "with_docs",
+        ],
+    ),
     (
         "Take",
         &[
@@ -353,8 +386,8 @@ pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
 }
 
 const PRELUDE: &[&str] = &[
-    "Box", "Default", "Err", "From", "Into", "None", "Ok", "Option", "Self", "Some", "String",
-    "Vec",
+    "Box", "Default", "Err", "Fn", "From", "Into", "None", "Ok", "Option", "Self", "Send", "Some",
+    "String", "Sync", "Vec",
 ];
 
 const TAKEN: &[&str] = &["cargohold", "core", "env", "http", "languages", "std"];
@@ -550,7 +583,14 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some('(') if is_richtext(name) => {
                 richtext.insert(name);
             }
-            _ if matches!(name, "DisableAutoLinks" | "Lexical") => {
+            Some('(') if matches!(name, "to_html" | "to_plaintext") => {
+                richtext.insert(name);
+            }
+            _ if matches!(
+                name,
+                "DisableAutoLinks" | "HtmlOptions" | "Lexical" | "PlaintextConverters"
+            ) =>
+            {
                 richtext.insert(name);
             }
             Some(':') if name == "env" => uses_env = true,
@@ -635,7 +675,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         ("cargohold::richtext", richtext),
         ("cargohold::sql", unaccent.into_iter().collect()),
         ("cargohold::storage", storage),
-        ("http", http),
+        ("cargohold::http", http),
     ];
     let mut all = vec![("cargohold", library), ("cargohold::js", traits)];
     all.extend(

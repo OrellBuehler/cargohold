@@ -3,15 +3,16 @@
     "bookings": "83d882c6",
     "bookings_read_access": "b74f62a2",
     "comments": "fb1ea478",
+    "photos": "4abeb1e7",
     "rooms": "32a47f02",
-    "users": "53305c96",
-    "users_after_login": "69b70973",
+    "users": "a8736097",
+    "users_after_login": "9bbcbc29",
     "users_before_login": "80d54d3e"
   },
   "endpoints/mod.rs": {},
   "endpoints/rooms.rs": {
-    "export_bookings": "6bae93c1",
-    "free": "9af61d9a"
+    "export_bookings": "d436239f",
+    "free": "40f79303"
   },
   "fields/link.rs": {
     "url_validate": "380a8b89"
@@ -25,16 +26,26 @@
   },
   "hooks/booking.rs": {
     "add_duration": "1e333ded",
-    "clean_up": "f658f71e",
+    "clean_up": "040da7eb",
     "durations": "eaced83e",
-    "plan_booking": "8291b19e",
-    "protect_past": "76763474",
+    "plan_booking": "72bf5434",
+    "protect_past": "d7b26814",
     "tell_booking": "af7030fe"
   },
   "hooks/mod.rs": {},
+  "hooks/photo.rs": {
+    "check_login": "864d3d87",
+    "describe_photo": "d8ce2358",
+    "name_photo": "1962b75d",
+    "show_photos": "bbdac092",
+    "write_note": "2db07016"
+  },
+  "lib/csv.rs": {
+    "escape": "253f8723"
+  },
   "lib/mod.rs": {},
   "lib/notify.rs": {
-    "notify": "ec8c3354"
+    "notify": "fe103585"
   },
   "lib/time.rs": {
     "parse_time": "4d325617",
@@ -43,6 +54,6 @@
     "weekday_names": "2b7db09d"
   },
   "payload_config.rs": {
-    "config": "6da36050"
+    "config": "2d1e0097"
   }
 }

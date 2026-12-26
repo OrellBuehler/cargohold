@@ -8,9 +8,17 @@ use oxc::{
 };
 
 use super::{
-    Body, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator, changes::Target,
-    collections::has_pairs, conditions::Condition, ends, is_whole, mentions, outputs::Output, part,
-    passed, source_of, statements::branch, stop, waits, waits::WAITS_IN_CALLBACK,
+    Body, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator,
+    changes::Target,
+    collections::has_pairs,
+    conditions::Condition,
+    ends, is_whole, mentions,
+    operations::{DOCS, RESULT, TOTAL, changeable},
+    outputs::Output,
+    part, passed, source_of,
+    statements::branch,
+    stop, waits,
+    waits::WAITS_IN_CALLBACK,
 };
 use crate::{
     json,
@@ -31,6 +39,7 @@ const CHANGES: &[&str] = &[
 ];
 
 pub fn is_changed_in(body: &str, root: &str) -> bool {
+    let root = &changeable(root);
     CHANGES
         .iter()
         .any(|method| body.contains(&format!("{root}.{method}")))
@@ -92,6 +101,9 @@ impl<'a> Translator<'_, 'a> {
                     None => stop("leaves a loop from an unusual place"),
                 };
             }
+            (None, "continue") if let Some(label) = &self.jumps.skips => {
+                return Ok(format!("break '{label};"));
+            }
             (None, "break") => self.jumps.can_break,
             (None, _) => self.jumps.can_continue,
         };
@@ -123,7 +135,10 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn visit(&mut self, body: Body<'a>, collects: Option<&str>) -> Result<String> {
-        self.jumps = Jumps::in_callback(collects.map(Into::into));
+        self.jumps = Jumps {
+            skips: self.jumps.skips.take(),
+            ..Jumps::in_callback(collects.map(Into::into))
+        };
         match body {
             Body::Value(value) => self.collected(Some(value)),
             Body::Statements(statements) => {
@@ -164,8 +179,21 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         list: &Term,
         parameters: &[&BindingPattern<'a>],
-        body: impl FnOnce(&mut Self, &str) -> Result<String>,
+        body: impl FnMut(&mut Self, &str) -> Result<String>,
     ) -> Result<String> {
+        self.each_part(list, parameters, false, body)
+    }
+
+    fn each_part(
+        &mut self,
+        list: &Term,
+        parameters: &[&BindingPattern<'a>],
+        with_letters: bool,
+        mut body: impl FnMut(&mut Self, &str) -> Result<String>,
+    ) -> Result<String> {
+        if let Some(items) = self.known_items(list) {
+            return self.each_known(list, items, parameters, body);
+        }
         let list = &self.listed(list);
         let (item, rest) = match parameters {
             [] => (None, parameters),
@@ -177,7 +205,10 @@ impl<'a> Translator<'_, 'a> {
             if self.is_changed(identifier.symbol_id()));
         let kind = match (list.kind, list.is_place) {
             (Kind::Documents, true) if is_changed => {
-                self.change(list.code.split('.').next().unwrap_or_default())?;
+                match list.code.as_str() {
+                    DOCS => self.change(DOCS)?,
+                    code => self.change(code.split('.').next().unwrap_or_default())?,
+                }
                 Kind::Document
             }
             (Kind::Documents, true) => Kind::Object,
@@ -208,16 +239,27 @@ impl<'a> Translator<'_, 'a> {
         for line in own.iter().rev() {
             body = format!("{line}\n{body}");
         }
+        let mut first = String::new();
+        if list.code == DOCS && is_changed && body.contains(RESULT) {
+            let name = self.name("total_docs");
+            body = body.replace(TOTAL, &name);
+            first = format!("let {name} = {TOTAL};\n");
+            if body.contains(RESULT) {
+                return stop("reads the result while it changes its documents");
+            }
+        }
         let is_counted = mentions(&body, &index);
         let list = match (list.kind, list.is_place, is_counted) {
             (Kind::Documents, true, _) if is_changed => match is_counted {
-                true => format!("{}.iter_mut()", list.code),
+                true => format!("{}.iter_mut()", changeable(&list.code)),
+                false if list.code == DOCS => changeable(&list.code),
                 false => format!("&mut {}", list.code),
             },
             (Kind::Documents, true, _) => {
                 body = passed(&body, &name);
                 match is_counted {
                     true => format!("{}.iter()", list.code),
+                    false if list.code == DOCS => list.code.clone(),
                     false => format!("&{}", list.code),
                 }
             }
@@ -226,15 +268,19 @@ impl<'a> Translator<'_, 'a> {
             _ => {
                 let own = self.reference(list)?;
                 let root = own.split(".prop(").next().unwrap_or(&own);
-                match (is_changed_in(&body, root), is_counted) {
-                    (true, true) => {
-                        format!("{own}.list().cloned().unwrap_or_default().into_iter()")
-                    }
-                    (true, false) => format!("{own}.list().cloned().unwrap_or_default()"),
-                    (false, _) => {
-                        body = passed(&body, &name);
-                        format!("{own}.list().into_iter().flatten()")
-                    }
+                let is_changed = is_changed_in(&body, root);
+                if !is_changed {
+                    body = passed(&body, &name);
+                }
+                let items = match (with_letters, is_changed) {
+                    (true, true) => "each().into_owned()",
+                    (true, false) => "each().iter()",
+                    (false, true) => "list().cloned().unwrap_or_default()",
+                    (false, false) => "list().into_iter().flatten()",
+                };
+                match is_changed && is_counted {
+                    true => format!("{own}.{items}.into_iter()"),
+                    false => format!("{own}.{items}"),
                 }
             }
         };
@@ -243,9 +289,51 @@ impl<'a> Translator<'_, 'a> {
             false => "_".into(),
         };
         Ok(match is_counted {
-            true => format!("{label}for ({name}, {index}) in {list}.zip(0i64..) {{\n{body}\n}}"),
-            false => format!("{label}for {name} in {list} {{\n{body}\n}}"),
+            true => {
+                format!("{first}{label}for ({name}, {index}) in {list}.zip(0i64..) {{\n{body}\n}}")
+            }
+            false => format!("{first}{label}for {name} in {list} {{\n{body}\n}}"),
         })
+    }
+
+    fn each_known(
+        &mut self,
+        list: &Term,
+        items: Vec<Result<Term>>,
+        parameters: &[&BindingPattern<'a>],
+        mut body: impl FnMut(&mut Self, &str) -> Result<String>,
+    ) -> Result<String> {
+        let label = self.name("each");
+        let mut steps = Vec::new();
+        for (at, item) in items.into_iter().enumerate() {
+            let item = item?;
+            let name = item.code.clone();
+            let first = std::mem::take(&mut self.first);
+            let given = [item, Term::constant(at.into()), list.clone()];
+            for (pattern, term) in parameters.iter().zip(given) {
+                self.bind(pattern, Ok(term));
+            }
+            let own = std::mem::replace(&mut self.first, first);
+            let code = self.inside_loop(|inner| {
+                inner.jumps.can_break = false;
+                inner.jumps.skips = Some(label.clone());
+                body(inner, &name)
+            })?;
+            let leaves = format!("break '{label};");
+            let code = [own, vec![code.replace(CONTINUE_EACH, &leaves)]].concat();
+            let code = code.join("\n");
+            let code = code.strip_suffix(&leaves).unwrap_or(&code).trim_end();
+            if code.is_empty() {
+                continue;
+            }
+            steps.push(match (code.contains(&leaves), code.contains("let ")) {
+                (true, _) => format!("'{label}: {{\n{code}\n}}"),
+                (_, true) => format!("{{\n{code}\n}}"),
+                _ => code.into(),
+            });
+        }
+        self.names.remove(&label);
+        Ok(steps.join("\n"))
     }
 
     fn each_changed(
@@ -369,7 +457,7 @@ impl<'a> Translator<'_, 'a> {
                 own.statements(branch(&statement.body), output, None)
             });
         }
-        let code = self.each(&list, &[&declarator.id], |own, _| {
+        let code = self.each_part(&list, &[&declarator.id], true, |own, _| {
             own.statements(branch(&statement.body), output, None)
         })?;
         if let Ok(target) = self.try_out(|own| own.target(&statement.right, Vec::new()))
@@ -458,7 +546,11 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn mapped_by_own(&mut self, list: &Term, callback: &Expression<'a>) -> Result<Term> {
         let source = self.function_called(callback).map(|(_, source)| source);
-        if source.is_none_or(|source| source.parameters.items.len() > 1) {
+        let count = match self.given_term(callback) {
+            Some((_, work)) => Some(work.arity),
+            None => source.map(|source| source.parameters.items.len()),
+        };
+        if count.is_none_or(|count| count > 1) {
             return stop(WAITS_IN_CALLBACK);
         }
         let name = self.name("items");

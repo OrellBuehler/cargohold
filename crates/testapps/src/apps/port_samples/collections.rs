@@ -1,8 +1,8 @@
 use cargohold::Collection;
 
 use crate::apps::port_samples::{
-    changes, codes, counters, country, everyday, kept, later, order, packages, recursion, shared,
-    values, waiting,
+    changes, codes, counters, country, everyday, given, kept, later, lists, order, packages,
+    recursion, services, shared, values, waiting,
 };
 
 pub fn collections() -> Vec<Collection> {
@@ -13,11 +13,14 @@ pub fn collections() -> Vec<Collection> {
         counters(),
         country(),
         everyday(),
+        given(),
         kept(),
         later(),
+        lists(),
         order(),
         packages(),
         recursion(),
+        services(),
         shared(),
         waiting(),
     ]
@@ -206,6 +209,22 @@ fn everyday() -> Collection {
         .before_change(everyday::everyday_before_change_63)
 }
 
+fn given() -> Collection {
+    Collection::new("given")
+        .before_change(given::given_before_change)
+        .before_change(given::given_before_change_2)
+        .before_change(given::given_before_change_3)
+        .before_change(given::given_before_change_4)
+        .before_change(given::given_before_change_5)
+        .before_change(given::given_before_change_6)
+        .before_change(given::given_before_change_7)
+        .before_change(given::given_before_change_8)
+        .before_change(given::given_before_change_9)
+        .before_change(given::given_before_change_10)
+        .before_change(given::given_before_change_11)
+        .before_change(given::given_before_change_12)
+}
+
 fn kept() -> Collection {
     Collection::new("kept")
         .before_change(kept::kept_before_change)
@@ -234,6 +253,20 @@ fn later() -> Collection {
         .before_change(later::later_before_change_8)
         .before_change(later::later_before_change_9)
         .before_change(later::later_before_change_10)
+}
+
+fn lists() -> Collection {
+    Collection::new("lists")
+        .before_change(lists::lists_before_change)
+        .before_change(lists::lists_before_change_2)
+        .before_change(lists::lists_before_change_3)
+        .before_change(lists::lists_before_change_4)
+        .before_change(lists::lists_before_change_5)
+        .before_change(lists::lists_before_change_6)
+        .before_change(lists::lists_before_change_7)
+        .before_change(lists::lists_before_change_8)
+        .before_change(lists::lists_before_change_9)
+        .before_change(lists::lists_before_change_10)
 }
 
 fn order() -> Collection {
@@ -269,6 +302,19 @@ fn recursion() -> Collection {
         .before_change(recursion::recursion_before_change_7)
         .before_change(recursion::recursion_before_change_8)
         .before_change(recursion::recursion_before_change_9)
+}
+
+fn services() -> Collection {
+    Collection::new("services")
+        .before_change(services::services_before_change)
+        .before_change(services::services_before_change_2)
+        .before_change(services::services_before_change_3)
+        .before_change(services::services_before_change_4)
+        .before_change(services::services_before_change_5)
+        .before_change(services::services_before_change_6)
+        .before_change(services::services_before_change_7)
+        .before_change(services::services_before_change_8)
+        .before_change(services::services_before_change_9)
 }
 
 fn shared() -> Collection {

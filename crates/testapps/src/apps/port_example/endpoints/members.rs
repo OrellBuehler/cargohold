@@ -1,9 +1,9 @@
 use cargohold::{
     Document, Endpoint, FindById, ForgotPassword, LocalApi, Req, Response, Result, Value,
+    http::StatusCode,
     js::{Assign, Js, Prop, from_entries, read_json, run_async, without},
     json, json_response,
 };
-use http::StatusCode;
 
 pub fn invite_member() -> Endpoint {
     Endpoint::post("/invite", invite_member_handler)

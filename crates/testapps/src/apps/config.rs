@@ -1,10 +1,10 @@
 use cargohold::{
     Block, Collection, Config, Cors, Document, Endpoint, Error, Global, Labels, Origins, Req,
     Response, Result, TypescriptConfig, UrlArgs, blocks, document,
+    http::StatusCode,
     js::{Assign, Js, Prop, Query},
     json, json_response, text,
 };
-use http::StatusCode;
 
 fn pages() -> Collection {
     Collection::new("pages")

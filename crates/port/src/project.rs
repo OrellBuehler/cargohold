@@ -10,7 +10,7 @@ use oxc::{
         AstKind,
         ast::{
             Argument, BindingPattern, CallExpression, Declaration, ExportDefaultDeclarationKind,
-            Expression, ImportDeclarationSpecifier, Program, Statement,
+            Expression, ImportDeclarationSpecifier, MethodDefinitionKind, Program, Statement,
         },
     },
     parser::Parser,
@@ -33,6 +33,7 @@ pub struct Project<'a> {
     by_path: HashMap<PathBuf, FileId>,
     aliases: Aliases,
     changed: HashSet<Resolved>,
+    changed_parts: HashSet<String>,
     is_in_src: bool,
 }
 
@@ -123,6 +124,19 @@ fn is_run_later(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
     })
 }
 
+fn is_in_constructor(nodes: &AstNodes<'_>, node: NodeId) -> bool {
+    let mut around = nodes.ancestors(node).filter(|parent| {
+        matches!(
+            parent.kind(),
+            AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+        )
+    });
+    around.next().is_some_and(|function| {
+        matches!(nodes.parent_kind(function.id()), AstKind::MethodDefinition(method)
+            if method.kind == MethodDefinitionKind::Constructor)
+    })
+}
+
 fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
     if !is_run_later(nodes, reference) {
         return false;
@@ -143,7 +157,9 @@ fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
             AstKind::UpdateExpression(_) => return node != reference,
             AstKind::UnaryExpression(unary) => return unary.operator == UnaryOperator::Delete,
             AstKind::CallExpression(call) if call.callee.span() == own => {
-                return method.is_some_and(|method| CHANGING.contains(&method.as_str()));
+                let is_own = matches!(nodes.kind(reference), AstKind::ThisExpression(_))
+                    && nodes.parent_id(reference) == node;
+                return !is_own && method.is_some_and(|method| CHANGING.contains(&method.as_str()));
             }
             AstKind::CallExpression(call) => {
                 let is_first = call.arguments.first().map(GetSpan::span) == Some(own);
@@ -172,6 +188,7 @@ impl<'a> Project<'a> {
             by_path: HashMap::new(),
             aliases: Aliases::default(),
             changed: HashSet::new(),
+            changed_parts: HashSet::new(),
         };
         let mut queue: VecDeque<PathBuf> = VecDeque::new();
         let mut seen = HashSet::new();
@@ -211,6 +228,7 @@ impl<'a> Project<'a> {
         }
         project.aliases = aliases;
         project.changed = project.find_changed();
+        project.changed_parts = project.find_changed_parts();
         Ok(project)
     }
 
@@ -229,6 +247,19 @@ impl<'a> Project<'a> {
         self.changed.contains(place)
     }
 
+    pub fn is_changed_part(&self, name: &str) -> bool {
+        self.changed_parts.contains(name)
+    }
+
+    pub fn module_part(&self, file: FileId, symbol: SymbolId, name: &str) -> Option<Resolved> {
+        match self.files[file].imports.get(&symbol) {
+            Some(import) if import.name == "*" && matches!(import.from, Source::File(_)) => {
+                Some(self.resolve_export(&import.from, name, 0))
+            }
+            _ => None,
+        }
+    }
+
     pub fn is_set_later(&self, file: FileId, symbol: SymbolId) -> bool {
         let semantic = &self.files[file].semantic;
         semantic.symbol_references(symbol).any(|reference| {
@@ -244,6 +275,23 @@ impl<'a> Project<'a> {
                 let mut references = file.semantic.symbol_references(symbol);
                 if references.any(|reference| is_change(nodes, reference.node_id())) {
                     changed.insert(self.resolve(id, symbol));
+                }
+            }
+        }
+        changed
+    }
+
+    fn find_changed_parts(&self) -> HashSet<String> {
+        let mut changed = HashSet::new();
+        for file in &self.files {
+            let nodes = file.semantic.nodes();
+            for node in nodes.iter() {
+                if let AstKind::ThisExpression(_) = node.kind()
+                    && let AstKind::StaticMemberExpression(member) = nodes.parent_kind(node.id())
+                    && !is_in_constructor(nodes, node.id())
+                    && is_change(nodes, node.id())
+                {
+                    changed.insert(member.property.name.to_string());
                 }
             }
         }
@@ -437,6 +485,20 @@ impl<'a> Project<'a> {
 
     pub fn resolve_from(&self, folder: &Path, specifier: &str) -> Option<PathBuf> {
         self.aliases.resolve(&folder.join("index.ts"), specifier)
+    }
+
+    pub fn functions_around(&self, site: SiteId) -> impl Iterator<Item = SiteId> {
+        let Site { file, node, .. } = self.sites[site];
+        let nodes = self.files[file].semantic.nodes();
+        nodes
+            .ancestor_kinds(node)
+            .filter(|kind| {
+                matches!(
+                    kind,
+                    AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+                )
+            })
+            .filter_map(move |kind| self.site_of(file, kind.span()))
     }
 
     pub fn kind(&self, site: SiteId) -> AstKind<'a> {

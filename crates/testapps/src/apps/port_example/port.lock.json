@@ -31,7 +31,7 @@
   },
   "endpoints/import_orders.rs": {
     "import_orders": "dc9bb762",
-    "import_orders_handler": "abff6340"
+    "import_orders_handler": "3a998197"
   },
   "endpoints/members.rs": {
     "invite_member": "7314eb65",
@@ -46,7 +46,7 @@
   },
   "endpoints/revenue.rs": {
     "revenue": "4497437c",
-    "revenue_handler": "052e75d9"
+    "revenue_handler": "35a4926b"
   },
   "endpoints/search.rs": {
     "search": "b310d54b",
@@ -84,11 +84,11 @@
     "log_state": "1e7975b8"
   },
   "hooks/merge_items.rs": {
-    "merge_items": "4dcab320"
+    "merge_items": "29602814"
   },
   "hooks/mod.rs": {},
   "hooks/outline.rs": {
-    "outline": "792051ea",
+    "outline": "325f7398",
     "text_of_2": "f7f1750d"
   },
   "hooks/page_path.rs": {
@@ -96,7 +96,7 @@
     "path_of": "c35319b6"
   },
   "hooks/plan_project.rs": {
-    "plan_project": "6f4f1f2d"
+    "plan_project": "e12ad1a3"
   },
   "hooks/queue_sync.rs": {
     "queue_sync": "5c6a02d6"
@@ -112,13 +112,14 @@
     "slug_from_title": "5b1a9bcd"
   },
   "hooks/sync_members.rs": {
-    "sync_members": "9fff7149"
+    "sync_members": "7e480891"
   },
   "hooks/tell_website.rs": {
     "tell_website": "22f7b559"
   },
   "hooks/tidy_project.rs": {
-    "tidy_project": "27a6b793"
+    "name_of": "0b21d8e3",
+    "tidy_project": "d1862dee"
   },
   "hooks/unique_slug.rs": {
     "unique_slug": "6e5780ef"

@@ -3,6 +3,7 @@ mod blocks;
 mod callbacks;
 mod calls;
 mod changes;
+mod closures;
 mod collections;
 mod conditions;
 mod dates;
@@ -11,12 +12,16 @@ mod functions;
 mod intl;
 mod local_api;
 mod locks;
+mod logins;
 mod loops;
 mod members;
+mod operations;
 mod outputs;
 mod packages;
+mod rich_texts;
 mod statements;
 mod states;
+mod tables;
 mod tasks;
 #[cfg(test)]
 mod tests;
@@ -55,8 +60,9 @@ use functions::{Function, Given};
 pub use functions::{HELPER, Helper};
 use members::{
     ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, Parameters, REQUEST, TOOL_RESPONSE,
-    parameters,
+    UPLOAD, parameters,
 };
+use operations::FILE_PART;
 pub use outputs::Output;
 pub use packages::is_known_package;
 pub use states::State;
@@ -65,6 +71,7 @@ use states::States;
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;
 const CONSTANT: &str = "constant_of_the_app_";
+const INFINITY: &str = "f64::INFINITY";
 const OUTER_JOB: &str = "args.job";
 const WAIT: &str = ".await";
 const LATER_WAIT: &str = ".\0await";
@@ -240,11 +247,15 @@ struct Translator<'t, 'a> {
     states: States,
     root: &'static str,
     request: Option<String>,
+    owner: Option<Value>,
+    chosen: Option<(Span, Value)>,
     is_entry: bool,
+    owns_file: bool,
     names: HashSet<String>,
     lent: HashSet<String>,
     given: HashMap<String, Given>,
     variables: HashSet<String>,
+    copies: HashSet<String>,
     reassigned: HashSet<String>,
     changed: HashSet<String>,
     captures: Option<Captures>,
@@ -265,6 +276,7 @@ struct Translator<'t, 'a> {
 struct Jumps {
     can_break: bool,
     can_continue: bool,
+    skips: Option<String>,
     collects: Option<String>,
     labels: Vec<(String, String)>,
 }
@@ -274,6 +286,7 @@ impl Jumps {
         Self {
             can_break: true,
             can_continue: true,
+            skips: None,
             ..self.clone()
         }
     }
@@ -432,6 +445,7 @@ pub fn translate(
                 environment,
                 request: request_in(&parameters),
                 is_entry: true,
+                owns_file: signature.args == "BeforeOperationArgs",
                 ..Translator::new(
                     project,
                     graph,
@@ -550,6 +564,7 @@ fn attempts(
     mut attempt: impl FnMut(Mode) -> Result<Translation>,
 ) -> std::result::Result<Translation, String> {
     let mut mode = Mode::default();
+    let mut first = None;
     loop {
         match attempt(mode.clone()) {
             Ok(translation) if translation.waits && !(mode.throws && can_wait) => match can_wait {
@@ -574,13 +589,14 @@ fn attempts(
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
             Err(Stop::Inlines(key)) if !mode.is_inline && mode.inlined.insert(key) => {}
-            Err(_) if !mode.is_inline => {
+            Err(stop) if !mode.is_inline => {
+                first = Some(stop.reason());
                 mode = Mode {
                     is_inline: true,
                     ..Mode::default()
                 }
             }
-            Err(stop) => return Err(stop.reason()),
+            Err(stop) => return Err(first.unwrap_or_else(|| stop.reason())),
         }
     }
 }
@@ -610,7 +626,16 @@ fn changed_later(code: &str) -> Option<String> {
     code.match_indices("let ").find_map(|(at, _)| {
         let (line, rest) = code[at + 4..].split_once('\n')?;
         let (name, value) = line.split_once(" = ")?;
-        let (root, path) = value.strip_suffix(';')?.split_once(".prop(")?;
+        let value = value.strip_suffix(';')?;
+        let is_of_file = value.starts_with(FILE_PART) && value.ends_with(".as_str())");
+        if is_of_file {
+            let last = places(rest, name).last()?;
+            let is_changed = ["args.change_file(", "args.set_file("]
+                .iter()
+                .any(|change| rest[..last].contains(change));
+            return is_changed.then(|| name.to_string());
+        }
+        let (root, path) = value.split_once(".prop(")?;
         let is_place = path.split(").prop(").all(|key| !key.contains(['(', ' ']))
             && !name.contains([':', ' ']);
         let last = places(rest, name).last()?;
@@ -738,6 +763,40 @@ fn statement_end(code: &str) -> usize {
     end.unwrap_or(code.len())
 }
 
+fn scope_of(code: &str, name: &str) -> String {
+    let again = [
+        format!("let mut {name} = "),
+        format!("let mut {name}: "),
+        format!("let {name} = "),
+    ];
+    let mut text = String::new();
+    let mut depth = 0;
+    let mut hidden: Option<(usize, i32)> = None;
+    for (at, letter) in code.char_indices() {
+        if hidden.is_none() && again.iter().any(|start| code[at..].starts_with(start)) {
+            hidden = Some((at + statement_end(&code[at..]), depth));
+        }
+        let is_hidden = hidden.is_some_and(|(start, _)| at >= start);
+        if is_hidden && hidden.is_some_and(|(_, outer)| outer == 0) {
+            break;
+        }
+        depth += match letter {
+            '(' | '{' | '[' => 1,
+            ')' | '}' | ']' => -1,
+            _ => 0,
+        };
+        if depth < 0 {
+            break;
+        }
+        if is_hidden && hidden.is_some_and(|(_, outer)| depth < outer) {
+            hidden = None;
+        } else if !is_hidden {
+            text.push(letter);
+        }
+    }
+    text
+}
+
 fn without_changes(code: &str, name: &str) -> String {
     let declaration = format!("let mut {name} = ");
     if code.matches(&declaration).count() + code.matches(&format!("let mut {name}: ")).count() < 2 {
@@ -748,7 +807,7 @@ fn without_changes(code: &str, name: &str) -> String {
     let rest: Vec<&str> = parts.collect();
     for at in 0..rest.len() {
         let after = rest[at..].concat();
-        let after = &after[statement_end(&after)..];
+        let after = &scope_of(&after[statement_end(&after)..], name);
         if !loops::is_changed_in(after, name) && !after.contains(&format!("&mut {name}")) {
             let kept = code.len() - declaration.len();
             code.replace_range(kept.., &format!("let {name} = "));
@@ -881,11 +940,15 @@ impl<'t, 'a> Translator<'t, 'a> {
             states: States::default(),
             root,
             request: None,
+            owner: None,
+            chosen: None,
             is_entry: false,
+            owns_file: false,
             names: mode.names(root),
             lent: HashSet::new(),
             given: HashMap::new(),
             variables: HashSet::new(),
+            copies: HashSet::new(),
             reassigned: HashSet::new(),
             changed: HashSet::new(),
             captures: None,
@@ -979,6 +1042,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 .replace(
                     &format!("for mut {name} in &mut "),
                     &format!("for {name} in &mut "),
+                )
+                .replace(
+                    &format!("for mut {name} in args.result.docs_mut()"),
+                    &format!("for {name} in args.result.docs_mut()"),
                 )
                 .replace(
                     &format!("for mut {name} in objects_mut("),
@@ -1148,11 +1215,15 @@ impl<'t, 'a> Translator<'t, 'a> {
             states: self.states.clone(),
             root: self.root,
             request: self.request.clone(),
+            owner: self.owner.clone(),
+            chosen: None,
             is_entry: self.is_entry,
+            owns_file: self.owns_file,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
             variables: self.variables.clone(),
+            copies: self.copies.clone(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: self.captures.clone(),
@@ -1220,6 +1291,8 @@ impl<'t, 'a> Translator<'t, 'a> {
         let Some(symbol) = self.symbol(identifier) else {
             return match name {
                 "undefined" => Ok(Term::undefined()),
+                "Infinity" => Ok(Term::new(INFINITY, Kind::Number)),
+                "NaN" => Ok(Term::new("f64::NAN", Kind::Number)),
                 _ => stop(format!("uses `{name}`")),
             };
         };
@@ -1241,12 +1314,17 @@ impl<'t, 'a> Translator<'t, 'a> {
             Some(Local::Unavailable(reason)) => return stop(reason.clone()),
             None => {}
         }
-        let unknown = || stop(format!("uses `{name}`"));
         let is_at_top = scoping.symbol_scope_id(symbol) == scoping.root_scope_id();
         if scoping.symbol_is_mutated(symbol) && !is_at_top {
             return stop(format!("uses the variable `{name}`, which changes"));
         }
         let place = self.project.resolve(self.file, symbol);
+        let value = self.known(name);
+        self.outer_value(name, place, value)
+    }
+
+    fn outer_value(&mut self, name: &str, place: Resolved, value: Option<&Value>) -> Result<Term> {
+        let unknown = || stop(format!("uses `{name}`"));
         if let Resolved::Local(file, symbol) = place {
             if (self.project.is_changed(&place) || self.project.is_set_later(file, symbol))
                 && let Some(term) = self.state(file, symbol, name)?
@@ -1281,7 +1359,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 }
             }
         }
-        let Some(value) = self.known(name) else {
+        let Some(value) = value else {
             return unknown();
         };
         match self.graph.item(value) {
@@ -1315,6 +1393,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                         known,
                         ..Term::place(call, Kind::Item)
                     },
+                    _ if !is_fixed => return unknown(),
                     _ => Term {
                         constant: value.clone(),
                         ..Term::new(name, Kind::Data)
@@ -1413,6 +1492,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                 Some(value) => Term::constant(value.clone()),
             });
         }
+        if let Some(part) = self.operation_part(term, key) {
+            return Ok(part);
+        }
         let find = |table: &'static [Member]| match table.iter().find(|(name, ..)| *name == key) {
             Some((_, code, kind)) => Ok(Term {
                 is_place: term.is_place && !code.contains('('),
@@ -1428,6 +1510,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 Kind::Scalar,
             )),
             Kind::Collections => self.computed(term, &Term::constant(key.into())),
+            Kind::Fields(COLLECTION_IN) if key == "config" => Ok(term.clone()),
             Kind::Fields(table) => find(table),
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
@@ -1436,9 +1519,24 @@ impl<'t, 'a> Translator<'t, 'a> {
                 Ok(Term::constant(true.into()))
             }
             Kind::Request => find(REQUEST),
+            Kind::Cms if key == "secret" => Ok(Term::new(
+                format!("payload_secret(&{})", term.code),
+                Kind::Text,
+            )),
             Kind::Cms => find(CMS),
+            Kind::Upload => find(UPLOAD),
             Kind::Error if key == "message" => {
                 Ok(Term::place(format!("{}.message", term.code), Kind::Text))
+            }
+            Kind::Failure if matches!(key, "message" | "name") => {
+                let part = match key {
+                    "name" => "&*error.name",
+                    _ => "error.message.as_str()",
+                };
+                Ok(Term::new(
+                    format!("{}.as_ref().map(|error| {part})", term.code),
+                    Kind::Scalar,
+                ))
             }
             Kind::Error if key == "name" => Ok(Term::new(
                 format!("{}.name.to_string()", term.code),
@@ -1509,26 +1607,25 @@ impl<'t, 'a> Translator<'t, 'a> {
                 is_place: term.is_place,
                 ..Term::new(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
             }),
-            Kind::Constant => Ok(match term.constant.get(key) {
-                Some(value) => Term::constant(value.clone()),
-                None => Term::undefined(),
+            Kind::Constant => Ok(match (&term.constant, term.constant.get(key)) {
+                (_, Some(value)) => Term::constant(value.clone()),
+                (Value::Array(items), None) if key == "length" => {
+                    Term::constant(items.len().into())
+                }
+                _ => Term::undefined(),
             }),
+            Kind::Data if self.project.is_changed_part(key) => {
+                stop(format!("reads `{}.{key}`, which changes", term.code))
+            }
             Kind::Data => {
-                let found = self.graph.get(&term.constant, key).cloned();
+                let found = self.graph.member(&term.constant, key).cloned();
                 match found {
-                    Some(value) if value.is_string() || value.is_number() => {
-                        if self.graph.holds_environment(&value) {
-                            return stop(format!("reads `{key}` of `{}`", term.code));
-                        }
-                        Ok(Term::constant(value))
-                    }
-                    Some(value) if self.graph.object(&value).is_some() => Ok(Term {
-                        constant: value,
-                        ..Term::new(format!("{}.{key}", term.code), Kind::Data)
-                    }),
-                    _ => stop(format!("reads `{key}` of `{}`", term.code)),
+                    Some(value) => self.known_part(value, format!("{}.{key}", term.code)),
+                    None if self.lacks(&term.constant, key) => Ok(Term::undefined()),
+                    None => stop(format!("reads `{key}` of `{}`", term.code)),
                 }
             }
+            Kind::Choice => self.choice_member(term, key),
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Found => stop(format!("reads `{key}` of a match")),
             _ => stop(format!("reads `{key}`")),

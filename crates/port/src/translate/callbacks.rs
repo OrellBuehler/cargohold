@@ -123,13 +123,10 @@ impl<'a> Translator<'_, 'a> {
             self.bind_given(&source, given)?;
             return work(self, &source);
         }
-        let Expression::Identifier(name) = callback.get_inner_expression() else {
-            return unknown(self);
-        };
         if self.is_global(callback) || self.package_function(callback).is_some() {
             return unknown(self);
         }
-        let (mut inner, source) = self.helper_named(name.name.as_str())?;
+        let (mut inner, source) = self.helper_at(callback)?;
         inner.bind_given(&source, given)?;
         let result = work(&mut inner, &source)?;
         self.absorb(inner);
@@ -256,14 +253,17 @@ impl<'a> Translator<'_, 'a> {
         callback: &Expression<'a>,
         is_all: bool,
     ) -> Result<Condition> {
-        if let Value::Array(items) = &object.constant {
+        let items = match &object.constant {
+            Value::Array(items) => Some(items.iter().cloned().map(Term::constant).collect()),
+            _ => match self.known_items(object) {
+                Some(items) => Some(items.into_iter().collect::<Result<Vec<_>>>()?),
+                None => None,
+            },
+        };
+        if let Some(items) = items {
             let mut all = Condition::constant(is_all);
-            for (at, item) in items.iter().enumerate() {
-                let given = [
-                    Term::constant(item.clone()),
-                    Term::constant(at.into()),
-                    object.clone(),
-                ];
+            for (at, item) in items.into_iter().enumerate() {
+                let given = [item, Term::constant(at.into()), object.clone()];
                 let own = self.test(callback, &given)?;
                 all = match is_all {
                     true => all.and(own),
@@ -391,6 +391,18 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn all_converted(&mut self, object: &Term, callback: &Expression<'a>) -> Result<Term> {
+        if let Some(items) = self.known_items(object) {
+            let mut all = Vec::new();
+            for (at, item) in items.into_iter().enumerate() {
+                let given = [item?, Term::constant(at.into()), object.clone()];
+                let term = self.converted(callback, &given)?;
+                all.push(self.json(&term, false)?);
+            }
+            return Ok(Term::new(
+                format!("json!([{}])", all.join(", ")),
+                Kind::Owned,
+            ));
+        }
         let is_documents = object.kind == Kind::Documents;
         let (kind, all) = match is_documents {
             true => (Kind::Object, object.clone()),

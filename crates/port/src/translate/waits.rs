@@ -525,7 +525,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn rescued(&mut self, work: &Expression<'a>, handler: &Expression<'a>) -> Result<Term> {
         let term = self.awaited(work)?;
-        let Some(source) = self.function_at(handler).filter(|_| waits(&term.code)) else {
+        let Some(source) = self.function_at(handler) else {
             return stop("handles an error in an unusual way");
         };
         let name = self.bind_error(&source)?;
@@ -550,10 +550,14 @@ impl<'a> Translator<'_, 'a> {
             return stop("waits while it handles an error");
         }
         let name = if mentions(&other, &name) { &name } else { "_" };
+        let failing = value.strip_suffix(")?").map(|call| format!("{call})"));
+        let work = match (waits(&value), failing) {
+            (true, _) => format!("run_async(async {{ Ok({value}) }}).await"),
+            (false, Some(call)) if !call.contains([' ', '?']) => call,
+            (false, _) => format!("run(|| -> Result<_> {{ Ok({value}) }})"),
+        };
         Ok(Term::new(
-            format!(
-                "(match run_async(async {{ Ok({value}) }}).await {{\nOk(value) => value,\nErr({name}) => {other},\n}})"
-            ),
+            format!("(match {work} {{\nOk(value) => value,\nErr({name}) => {other},\n}})"),
             Kind::Owned,
         ))
     }
@@ -643,6 +647,33 @@ impl<'a> Translator<'_, 'a> {
                 _ => self.statements(statements, None, None),
             },
         }
+    }
+
+    pub fn continued(&mut self, work: &Expression<'a>, next: &Expression<'a>) -> Result<Term> {
+        let term = self.awaited(work)?;
+        let Some((source, value)) = self
+            .function_at(next)
+            .and_then(|own| Some((own, single(own.body)?)))
+        else {
+            return stop("waits in an unusual way");
+        };
+        let Some(parameter) = source.parameters.items.first() else {
+            return stop("waits in an unusual way");
+        };
+        let mut lines = Vec::new();
+        let term = self.declare(&parameter.pattern, Ok(term), &mut lines);
+        self.bind_here(&parameter.pattern, term, &mut lines);
+        let value = self.awaited(value)?;
+        if matches!(value.kind, Kind::Json) {
+            let value = self.json_option(&value, true)?;
+            let code = format!("{{\n{}\n{value}\n}}", lines.join("\n"));
+            return Ok(Term::new(code, Kind::Owned));
+        }
+        Ok(Term {
+            code: format!("{{\n{}\n{}\n}}", lines.join("\n"), value.code),
+            is_place: false,
+            ..value
+        })
     }
 
     pub fn followed(&mut self, work: &Expression<'a>, next: &Expression<'a>) -> Result<String> {

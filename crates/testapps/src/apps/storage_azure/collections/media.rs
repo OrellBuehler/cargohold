@@ -1,5 +1,8 @@
-use cargohold::{Collection, Upload, text};
-use http::{HeaderMap, HeaderValue};
+use cargohold::{
+    Collection, Upload,
+    http::{HeaderMap, HeaderValue},
+    text,
+};
 
 pub fn media() -> Collection {
     Collection::new("media")
