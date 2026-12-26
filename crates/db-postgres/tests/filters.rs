@@ -200,6 +200,8 @@ fn compares_with_words_that_are_no_numbers_or_dates() {
             ("score", "equals", "null", "unset"),
             ("score", "equals", "word", "unset"),
             ("score", "not_equals", "null", "set"),
+            ("score", "not_in", "word", "set"),
+            ("score", "in", "1,", "set"),
             ("day", "equals", "null", "unset"),
             ("day", "not_equals", "null", "set"),
             ("day", "not_equals", "word", "unset"),
@@ -212,5 +214,150 @@ fn compares_with_words_that_are_no_numbers_or_dates() {
                 .await
                 .is_empty()
         );
+    });
+}
+
+#[test]
+fn asks_every_type_of_block() {
+    with_database("every_block", async |db| {
+        let quote = || Block::new("quote").field(text("heading"));
+        let grid = Block::new("grid")
+            .field(text("heading"))
+            .field(blocks("cells").block(Block::new("plain").field(text("note"))));
+        let grid = grid.field(blocks("rows").block(quote()));
+        let items = Collection::new("items")
+            .versions(false)
+            .field(text("title"))
+            .field(blocks("layout").block(quote()).block(grid))
+            .field(blocks("footer").block(quote()));
+        let config = Config::new("secret", db).collection(items);
+        let cms = start_app(config).await.unwrap();
+        for item in [
+            document! { "title": "quote", "layout": [{ "blockType": "quote", "heading": "a" }] },
+            document! {
+                "title": "grid",
+                "layout": [{
+                    "blockType": "grid",
+                    "heading": "a",
+                    "rows": [{ "blockType": "quote", "heading": "b" }],
+                }],
+            },
+            document! {
+                "title": "both",
+                "layout": [
+                    { "blockType": "quote", "heading": "b" },
+                    { "blockType": "grid", "cells": [{ "blockType": "plain", "note": "a" }] },
+                ],
+            },
+            document! { "title": "footer", "footer": [{ "blockType": "quote", "heading": "a" }] },
+        ] {
+            let args = Create::new("items", item).override_access(true);
+            cms.create(args).await.unwrap();
+        }
+        for (path, operator, value, expected) in [
+            ("heading", "equals", json!("a"), &["quote", "grid"][..]),
+            ("heading", "not_equals", json!("a"), &["both", "footer"]),
+            (
+                "heading",
+                "not_equals",
+                json!(null),
+                &["quote", "grid", "both"],
+            ),
+            ("heading", "in", json!("a,b"), &["quote", "grid", "both"]),
+            (
+                "heading",
+                "not_in",
+                json!(["b"]),
+                &["quote", "grid", "footer"],
+            ),
+            (
+                "heading",
+                "not_like",
+                json!("B"),
+                &["quote", "grid", "footer"],
+            ),
+            (
+                "heading",
+                "exists",
+                json!("true"),
+                &["quote", "grid", "both"],
+            ),
+            ("heading", "exists", json!("false"), &["footer"]),
+            ("id", "exists", json!(true), &["quote", "grid", "both"]),
+            ("id", "exists", json!(false), &["footer"]),
+            ("rows.heading", "equals", json!("b"), &["grid"]),
+            ("cells.note", "equals", json!("a"), &["both"]),
+        ] {
+            let filter = json!({ format!("layout.{path}"): { operator: value } });
+            let found = titles(&cms, filter.clone()).await;
+            assert_eq!(found, expected, "{filter}");
+        }
+    });
+}
+
+#[test]
+fn refuses_places_inside_json() {
+    with_database("places_in_json", async |db| {
+        let items = Collection::new("items").versions(false).field(json("data"));
+        let config = Config::new("secret", db).collection(items);
+        let cms = start_app(config).await.unwrap();
+        for operator in ["near", "within", "intersects"] {
+            let filter = json!({ "data.place": { operator: "1,2,3" } });
+            let filter: Where = serde_json::from_value(filter).unwrap();
+            let args = Find::new("items").filter(filter).override_access(true);
+            let message = cms.find(args).await.unwrap_err().to_string();
+            assert!(message.contains("data.place"), "{message}");
+        }
+    });
+}
+
+#[test]
+fn takes_no_id_of_a_group_for_the_id_of_the_document() {
+    with_database("id_of_a_group", async |db| {
+        let cms = cms(
+            db,
+            [
+                document! { "title": "first" },
+                document! { "title": "last" },
+            ],
+        )
+        .await;
+        let found = |path: &str| {
+            let args = Find::new("items").filter(field(path).exists(true));
+            cms.find(args.override_access(true))
+        };
+        assert_eq!(found("id").await.unwrap().docs.len(), 2);
+        assert!(found("group.id").await.is_err());
+        let args = Find::new("items")
+            .sort("-group.id,id")
+            .override_access(true);
+        assert_eq!(cms.find(args).await.unwrap().docs[0]["title"], "first");
+    });
+}
+
+#[test]
+fn numbers_pages_like_payload() {
+    with_database("page_numbers", async |db| {
+        let items = (0..5).map(|_| document! {});
+        let cms = cms(db, items).await;
+        let joined = || field("words").exists(false);
+        for (limit, page, filter, found, numbers) in [
+            (2, 9, Where::default(), 0, [5, 3, 9, 17]),
+            (2, 9, joined(), 0, [0, 0, 1, 0]),
+            (-1, 1, Where::default(), 5, [5, -5, 1, 1]),
+            (-1, -1, Where::default(), 3, [5, -5, -1, 3]),
+            (-1, 1, joined(), 5, [5, 1, 1, 1]),
+        ] {
+            let args = Find::new("items").filter(filter).limit(limit).page(page);
+            let page = cms.find(args.override_access(true)).await.unwrap();
+            let info = &page.info;
+            let actual = [
+                info.total_docs,
+                info.total_pages,
+                info.page,
+                info.paging_counter,
+            ];
+            assert_eq!((page.docs.len(), actual), (found, numbers), "{limit}");
+        }
     });
 }

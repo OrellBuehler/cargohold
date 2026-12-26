@@ -1,0 +1,560 @@
+import path from 'node:path'
+
+import { payloadDir } from './checkout.ts'
+import {
+  type Collection,
+  compareAnswers,
+  type Difference,
+  documentFor,
+  generator,
+  hasFailed,
+  type Purpose,
+  purposeOf,
+  type Random,
+  withServers,
+} from './random.ts'
+import type { Answer } from './server.ts'
+
+type Data = Record<string, unknown>
+
+type Place = (number | string)[]
+
+type Kind = 'create' | 'delete' | 'duplicate' | 'read' | 'restore' | 'update' | 'update many'
+
+type Upload = { file: string; name: string }
+
+type Step = { data?: Data; kind: Kind; query: string[]; upload?: Upload }
+
+type Case = { collection: Collection; steps: Step[] }
+
+const wrong = [null, '', 'x', '0', 0, -1, 1.5, true, false, [], [null], ['x'], {}, { x: 1 }, 'x'.repeat(300), '2020-13-01']
+
+const files = ['image.png', 'test-image.jpg', 'small.png', 'non-animated.webp', 'image.svg', 'corrupt.svg', 'audio.mp3', 'fake-pdf.pdf', 'image-as-pdf.pdf', 'test.html']
+
+const uploadOf = (random: Random): Upload => {
+  const file = random.pick([...files.slice(0, 3), ...files])
+  return { file, name: random.pick([file, file, file, 'ünï file (1).PNG', '../up.png', 'no-ending', 'a.b.jpg', '.png']) }
+}
+
+const cropOf = (random: Random) => ({
+  height: random.pick([10, 50, 100, 1000]),
+  width: random.pick([10, 50, 100, 33.3]),
+  x: random.pick([0, 0, 10, 90, -5]),
+  y: random.pick([0, 0, 20, 'x']),
+})
+
+const pointOf = (random: Random) => ({ x: random.pick([0, 10, 50, 100, 120]), y: random.pick([0, 33.3, 50, 90]) })
+
+const editOf = (random: Random) => {
+  const part = (name: string, value: object) =>
+    Object.entries(value)
+      .map(([key, one]) => `uploadEdits[${name}][${key}]=${one}`)
+      .join('&')
+  return random.pick([
+    () => `${part('crop', cropOf(random))}&uploadEdits[crop][unit]=%25`,
+    () => part('focalPoint', pointOf(random)),
+    () => 'uploadEdits[widthInPixels]=20&uploadEdits[heightInPixels]=30',
+  ])()
+}
+
+const transformsOf = (random: Random) =>
+  random.pick([
+    () => ({ _transforms: { crop: { ...cropOf(random), unit: random.pick(['px', '%', undefined]) } } }),
+    () => ({ _transforms: { focalPoint: pointOf(random) } }),
+    () => ({ _transforms: random.pick(wrong) }),
+    () => ({ focalX: random.pick([0, 10, 50, '20', null]), focalY: random.pick([0, 33.3, 50]) }),
+  ])()
+
+const describedByFile = /^(_transforms|filename|filesize|focal[XY]|height|mimeType|sizes|thumbnailURL|url|width)$/
+
+export const richText = (random: Random, ids: Map<string, unknown[]>) => {
+  const text = () => ({
+    detail: 0,
+    format: random.pick([0, 0, 1, 2, 3, 16]),
+    mode: 'normal',
+    style: '',
+    text: random.pick(['alpha', 'Beta ', ' <b>', 'ünï', '']),
+    type: 'text',
+    version: 1,
+  })
+  const element = (type: string, children: object[], more: object = {}) => ({
+    children,
+    direction: random.pick(['ltr', null]),
+    format: '',
+    indent: 0,
+    type,
+    version: 1,
+    ...more,
+  })
+  const reference = () => {
+    const relationTo = random.pick([...ids.keys(), 'nope'])
+    return { relationTo, value: random.pick(ids.get(relationTo) ?? [null]) }
+  }
+  const link = () => {
+    const isInternal = random.chance(0.5)
+    const fields = {
+      doc: isInternal ? reference() : null,
+      linkType: isInternal ? 'internal' : 'custom',
+      newTab: random.chance(0.5),
+      url: random.pick(['https://example.com', '/a b', 'example.com', '', 'javascript:x']),
+    }
+    return element('link', [text()], { fields, id: `link-${random.below(1e6)}`, version: 3 })
+  }
+  const inline = () =>
+    Array.from({ length: random.below(4) }, () =>
+      random.pick([text, text, text, link, () => ({ type: 'linebreak', version: 1 })])(),
+    )
+  const blocks = [
+    () => element('paragraph', inline(), { textFormat: 0, textStyle: '' }),
+    () => element('heading', inline(), { tag: random.pick(['h1', 'h2', 'h4', 'h9']) }),
+    () => element('quote', inline()),
+    () => {
+      const listType = random.pick(['bullet', 'number', 'check'])
+      const items = Array.from({ length: 1 + random.below(2) }, (_, index) =>
+        element('listitem', inline(), { value: index + 1, ...(listType === 'check' ? { checked: random.chance(0.5) } : {}) }),
+      )
+      return element('list', items, { listType, start: 1, tag: listType === 'number' ? 'ol' : 'ul' })
+    },
+    () => ({ type: 'horizontalrule', version: 1 }),
+    () => ({ ...reference(), format: '', type: 'relationship', version: 2 }),
+    () => ({ ...reference(), fields: null, format: '', id: `upload-${random.below(1e6)}`, type: 'upload', version: 3 }),
+  ]
+  return { root: element('root', Array.from({ length: random.below(4) }, () => random.pick(blocks)())) }
+}
+
+const placesOf = (value: unknown, at: Place = []): Place[] =>
+  value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([key, inner]) => {
+        const place = [...at, Array.isArray(value) ? Number(key) : key]
+        return [place, ...placesOf(inner, place)]
+      })
+    : []
+
+const change = (data: Data, place: Place, value?: { with: unknown }) => {
+  const copy = structuredClone(data)
+  const parent = place.slice(0, -1).reduce((inner: any, key) => inner[key], copy)
+  const key = place.at(-1)!
+  if (value) {
+    parent[key] = value.with
+  } else if (Array.isArray(parent)) {
+    parent.splice(Number(key), 1)
+  } else {
+    delete parent[key]
+  }
+  return copy
+}
+
+const fieldsOf = ({ fields = [], upload }: Collection) =>
+  upload ? fields.filter(({ name }) => !describedByFile.test(name ?? '')) : fields
+
+export const caseFor = (
+  random: Random,
+  collections: Collection[],
+  ids: Map<string, unknown[]>,
+  locales: string[],
+): Case => {
+  const collection = random.pick(collections)
+  const dataFor = () => {
+    const data = {
+      ...documentFor(random, fieldsOf(collection), ids),
+      ...(collection.upload && random.chance(0.15) ? transformsOf(random) : {}),
+    } as Data
+    const places = placesOf(data)
+    return places.length && random.chance(0.2) ? change(data, random.pick(places), { with: random.pick(wrong) }) : data
+  }
+  const step = (kind: Kind): Step => {
+    const query: string[] = []
+    const add = (probability: number, key: string, values: string[]) => {
+      if (random.chance(probability)) {
+        query.push(`${key && `${key}=`}${random.pick(values)}`)
+      }
+    }
+    add(0.4, 'depth', ['0', '1', '2'])
+    add(collection.versions ? 0.4 : 0.03, 'draft', ['true', 'true', 'false'])
+    if (locales.length) {
+      add(0.3, 'locale', [...locales, ...locales, 'all'])
+      add(0.05, 'fallback-locale', ['none', locales[0]!])
+    }
+    if (kind.startsWith('update')) {
+      add(collection.versions ? 0.1 : 0, 'autosave', ['true'])
+    }
+    if (kind === 'read' || kind === 'delete') {
+      add(collection.trash ? 0.5 : 0, 'trash', ['true'])
+    }
+    if (!['create', 'update', 'update many'].includes(kind)) {
+      return { kind, query }
+    }
+    if (collection.upload) {
+      add(0.15, '', [editOf(random)])
+    }
+    const withFile = collection.upload && random.chance(kind === 'create' ? 0.95 : 0.4)
+    return { data: dataFor(), kind, query, ...(withFile ? { upload: uploadOf(random) } : {}) }
+  }
+  const later = Array.from({ length: random.below(4) }, () =>
+    step(
+      random.pick([
+        'update',
+        'update',
+        'update',
+        'update many',
+        'duplicate',
+        'read',
+        'delete',
+        ...(collection.versions ? (['restore'] as const) : []),
+      ]),
+    ),
+  )
+  return { collection, steps: [step('create'), ...later] }
+}
+
+const smaller = function* ({ collection, steps }: Case): Generator<Case> {
+  for (let index = steps.length - 1; index > 0; index--) {
+    yield { collection, steps: steps.toSpliced(index, 1) }
+  }
+  for (const [index, step] of steps.entries()) {
+    if (step.upload) {
+      yield { collection, steps: steps.with(index, { ...step, upload: undefined }) }
+      if (step.upload.name !== step.upload.file) {
+        const upload = { ...step.upload, name: step.upload.file }
+        yield { collection, steps: steps.with(index, { ...step, upload }) }
+      }
+    }
+    for (const part of step.query) {
+      yield { collection, steps: steps.with(index, { ...step, query: step.query.filter((one) => one !== part) }) }
+    }
+    for (const place of placesOf(step.data ?? {}).sort((a, b) => a.length - b.length)) {
+      yield { collection, steps: steps.with(index, { ...step, data: change(step.data!, place) }) }
+    }
+  }
+}
+
+const show = ({ collection, steps }: Case) =>
+  steps
+    .map(({ data, kind, query, upload }) =>
+      [
+        kind,
+        query.length ? `${collection.slug}?${query.join('&')}` : collection.slug,
+        upload ? `with ${upload.file}${upload.name === upload.file ? '' : ` as "${upload.name}"`}` : '',
+        data ? JSON.stringify(data) : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+    .join('\n    ')
+
+export const readCase = (lines: string[], collections: Collection[]): Case => {
+  const steps = lines.map((line) => {
+    const parts = line.trim().match(/^(update many|\w+) ([\w-]+)(?:\?(\S+))?(?: with (\S+)(?: as "(.*?)")?)?(?: ([[{].*))?$/)
+    if (!parts) {
+      throw new Error(`Not a write as the report shows it: ${line}`)
+    }
+    const [, kind, slug, query, file, name = file, data] = parts
+    return {
+      slug,
+      step: {
+        kind: kind as Kind,
+        query: query?.split('&') ?? [],
+        ...(data ? { data: JSON.parse(data) } : {}),
+        ...(file ? { upload: { file, name: name! } } : {}),
+      },
+    }
+  })
+  const collection = collections.find(({ slug }) => slug === steps[0]!.slug)
+  if (!collection) {
+    throw new Error(`No collection ${steps[0]!.slug} to write to`)
+  }
+  return { collection, steps: steps.map(({ step }) => step) }
+}
+
+const envelope = ['', 'data', 'doc', 'docs', 'errors', 'version']
+
+export const normalize = (value: any, names: Map<unknown, string>, at: string[] = ['']): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((item) => normalize(item, names, at))
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((name) => [name, normalize(value[name], names, [...at, name])]),
+    )
+  }
+  const key = at.at(-1)!
+  const isOwn = ['id', 'parent'].includes(key) && at.slice(0, -1).every((name) => envelope.includes(name))
+  const isJoined = key === 'docs' || (key === 'value' && at.at(-2) === 'docs')
+  if (names.has(value) && (typeof value === 'string' || isOwn || isJoined)) {
+    return names.get(value)
+  }
+  if (typeof value !== 'string') {
+    return value
+  }
+  if (/^\d{4}-\d\d-\d\dT(?!00:00:00.000Z)/.test(value) && Math.abs(Date.now() - Date.parse(value)) < 30 * 86_400_000) {
+    return 'now'
+  }
+  if (/^([\da-f]{24}|[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12})$/.test(value)) {
+    names.set(value, `new id ${names.size + 1}`)
+    return names.get(value)
+  }
+  return value
+    .replace(/\d{4}-\d\d-\d\dT\d{6}\.\d{3}Z/, 'now')
+    .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
+    .replace(/(?<=-)([\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{32})(?=(-\d+)?\.\w+)/, 'random')
+    .replace(/(?<=boundary=)[-\w]+/, 'random')
+    .replace(/(?<=\w)-\d{2,}(?=(-random(-\d+)?)?\.\w+(\?|$))/g, '-version')
+}
+
+type Asked = { answers: [Answer, Answer]; differences: string[]; step: string }
+
+const withCases = <T>(
+  { app, database, seed }: { app: string; database: string; seed: number },
+  use: (both: {
+    collections: Collection[]
+    documents: number
+    loggedIn: boolean
+    next: (random: Random) => Case
+    run: (tried: Case, isOnPurpose?: (difference: string) => boolean) => Promise<Asked[]>
+  }) => Promise<T>,
+) =>
+  withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, send }) => {
+    const ids = new Map<string, unknown[]>()
+    const real: Map<string, unknown>[] = [new Map(), new Map()]
+    const withRichText = (random: Random): Random => ({ ...random, richText: () => richText(random, ids) })
+    const locales = (config.localization?.locales ?? []).map((locale: string | { code: string }) =>
+      typeof locale === 'string' ? locale : locale.code,
+    )
+    const started = Date.now().toString(36)
+    let files = 0
+
+    const resolve = (data: unknown, side: number) =>
+      JSON.stringify(data).replace(/"document \d+ of [\w-]+"/g, (name) =>
+        JSON.stringify(real[side]!.get(JSON.parse(name))),
+      )
+    const bodyOf = async (side: number, data?: Data, upload?: Upload): Promise<RequestInit> => {
+      if (!upload) {
+        return data ? { body: resolve(data, side), headers: { 'Content-Type': 'application/json' } } : {}
+      }
+      const form = new FormData()
+      const file = Bun.file(path.join(payloadDir, 'test/uploads', upload.file))
+      const name = upload.name.replace(/(?<=^|\/)(?=[^./])/, `${started}-${files}-`)
+      form.set('_payload', resolve(data, side))
+      form.set('file', new Blob([await file.bytes()], { type: file.type }), name)
+      return { body: form }
+    }
+    const remove = (slug: string, idOf: (side: number) => unknown) =>
+      call('delete', (side) => ({ collection: slug, id: idOf(side) ?? 0, overrideAccess: true, trash: true }))
+
+    const base = withRichText(generator(seed))
+    for (let round = 0; round < 5; round++) {
+      for (const collection of collections) {
+        const { slug, upload } = collection
+        const data = documentFor(base, fieldsOf(collection), ids) as Data
+        const create = async (side: number) => ({
+          ...(await bodyOf(side, data, { file: 'small.png', name: `base-${round}.png` })),
+          method: 'POST',
+          path: `${api}/${slug}?depth=0`,
+        })
+        const [one, other] = upload
+          ? (await send(create)).map(({ body }) => (body as any)?.doc?.id)
+          : (
+              await call('create', (side) => ({
+                collection: slug,
+                data: JSON.parse(resolve(data, side)),
+                depth: 0,
+                overrideAccess: true,
+              }))
+            ).map(({ ok, result }) => (ok ? result.id : undefined))
+        if (one === undefined || other === undefined || (one !== other && typeof one === 'number')) {
+          continue
+        }
+        const name = one === other ? one : `document ${real[0]!.size + 1} of ${slug}`
+        ids.set(slug, [...(ids.get(slug) ?? []), name])
+        if (one !== other) {
+          real[0]!.set(name, one)
+          real[1]!.set(name, other)
+        }
+      }
+    }
+
+    const run = async ({ collection, steps }: Case, isOnPurpose = (_: string) => false) => {
+      files++
+      const { slug, trash, versions } = collection
+      const names = real.map((side) => new Map([...side].map(([name, id]) => [id, name] as [unknown, string])))
+      const own: unknown[] = [undefined, undefined]
+      const made: unknown[][] = []
+      const asked: Asked[] = []
+      const everyLocale = locales.length ? '&locale=all' : ''
+
+      const ask = (method: string, at: (id: unknown, side: number) => string, data?: Data, upload?: Upload) =>
+        send(async (side) => ({
+          ...(await bodyOf(side, data, upload)),
+          method,
+          path: `${api}/${slug}${at(own[side], side)}`,
+        }))
+      const versionsOf = async (more: string) => {
+        const answers = await ask('GET', (id) => `/versions?where[parent][equals]=${id}&depth=0${more}`)
+        const found = answers.map(({ body }) => (body as { docs?: { id: unknown }[] })?.docs ?? [])
+        const oldest = found.map((docs) => docs[0]?.id ?? 0)
+        for (const version of found.flat()) {
+          version.id = 'a version'
+        }
+        return { answers, oldest }
+      }
+      const isSame = (step: string, answers: [Answer, Answer]) => {
+        const [a, b] = answers.map(({ body, status }, side) => ({ body: normalize(body, names[side]!), status }))
+        const differences = compareAnswers(a!, b!).map((difference) => `${step}: ${difference}`)
+        asked.push({ answers, differences, step })
+        return differences.every(isOnPurpose)
+      }
+      const remember = (answers: Answer[], name: string) => {
+        const created = answers.map(({ body }) => (body as any)?.doc?.id)
+        made.push(created)
+        for (const [side, id] of created.entries()) {
+          id === undefined || names[side]!.set(id, name)
+        }
+        return created
+      }
+
+      try {
+        for (const { data, kind, query, upload } of steps) {
+          const restored = kind === 'restore' ? (await versionsOf('&limit=1&sort=createdAt')).oldest : []
+          const parameters = (...more: string[]) => ([...query, ...more].length ? `?${[...query, ...more].join('&')}` : '')
+          const answers = await {
+            create: () => ask('POST', () => parameters(), data, upload),
+            delete: () => ask('DELETE', (id) => `/${id}${parameters()}`),
+            duplicate: () => ask('POST', (id) => `/${id}/duplicate${parameters()}`),
+            read: () => ask('GET', (id) => `/${id}${parameters()}`),
+            restore: () => ask('POST', (_, side) => `/versions/${restored[side]}${parameters()}`),
+            update: () => ask('PATCH', (id) => `/${id}${parameters()}`, data, upload),
+            'update many': () => ask('PATCH', (id) => parameters(`where[id][equals]=${id}`), data, upload),
+          }[kind]()
+          if (kind === 'create') {
+            ;[own[0], own[1]] = remember(answers, 'this document')
+          } else if (kind === 'duplicate') {
+            remember(answers, 'its copy')
+          }
+          if (!isSame(kind, answers) || own.includes(undefined) || answers[0].status === 0 || hasFailed(answers[0])) {
+            return asked
+          }
+          const again = `?depth=0&draft=true${trash ? '&trash=true' : ''}${everyLocale}`
+          if (kind !== 'read' && !isSame(`read after ${kind}`, await ask('GET', (id) => `/${id}${again}`))) {
+            return asked
+          }
+        }
+        if (versions) {
+          isSame('versions', (await versionsOf(`&limit=0${everyLocale}`)).answers)
+        }
+        return asked
+      } finally {
+        for (const created of made) {
+          await remove(slug, (side) => created[side])
+        }
+      }
+    }
+
+    try {
+      return await use({
+        collections,
+        documents: [...ids.values()].flat().length,
+        loggedIn,
+        next: (random) => caseFor(withRichText(random), collections, ids, locales),
+        run,
+      })
+    } finally {
+      for (const { slug } of collections.filter(({ upload }) => upload)) {
+        for (const id of ids.get(slug) ?? []) {
+          await remove(slug, (side) => real[side]!.get(id as string) ?? id)
+        }
+      }
+    }
+  })
+
+export const writeToBoth = (app: string, database: string, seed: number, lines: string[]) =>
+  withCases({ app, database, seed }, async ({ collections, run }) =>
+    (await run(readCase(lines, collections), () => true)).map(({ answers: [payload, cargohold], differences, step }) => ({
+      cargohold,
+      differences,
+      payload,
+      step,
+    })),
+  )
+
+export const compareRandomWrites = ({
+  app,
+  database,
+  purposes,
+  seconds,
+  seed,
+}: {
+  app: string
+  database: string
+  purposes: Purpose[]
+  seconds: number
+  seed: number
+}) =>
+  withCases({ app, database, seed }, async ({ documents, loggedIn, next, run }) => {
+    let accepted = 0
+    let requests = 0
+    const onPurpose = new Map<Purpose, number>()
+
+    const check = async (tried: Case) => {
+      const text = show(tried)
+      const used = new Set<Purpose>()
+      const asked = await run(tried, (difference) => {
+        const purpose = purposeOf(purposes, text, difference)
+        purpose && used.add(purpose)
+        return Boolean(purpose)
+      })
+      requests += asked.length
+      return {
+        isAccepted: asked[0]!.answers[0].status === 201,
+        unexplained: asked.at(-1)!.differences.find((difference) => !purposeOf(purposes, text, difference)),
+        used,
+      }
+    }
+
+    const found = new Map<string, Difference>()
+    const end = Date.now() + seconds * 1000
+    let cases = 0
+    while (Date.now() < end) {
+      let tried = next(generator(seed + ++cases))
+      const { isAccepted, unexplained, used } = await check(tried)
+      accepted += Number(isAccepted)
+      for (const purpose of unexplained ? [] : used) {
+        onPurpose.set(purpose, (onPurpose.get(purpose) ?? 0) + 1)
+      }
+      let text = unexplained && (await check(tried)).unexplained
+      if (!text) {
+        continue
+      }
+      for (let isSmaller = true, left = 200; isSmaller; ) {
+        isSmaller = false
+        for (const candidate of smaller(tried)) {
+          if (left-- <= 0 || Date.now() > end + 30_000) {
+            break
+          }
+          const still = (await check(candidate)).unexplained
+          if (still) {
+            tried = candidate
+            text = still
+            isSmaller = true
+            break
+          }
+        }
+      }
+      const shape = [
+        ...tried.steps.map(({ kind, query }) => [kind, ...query].join(' ').replace(/(?<=uploadEdits\S*)=[^&]*/g, '')),
+        text.replace(/\d+/g, 'N').replace(/: Payload .*/, ''),
+      ].join(' ')
+      const known = found.get(shape)
+      known ? known.count++ : found.set(shape, { asked: show(tried), count: 1, difference: text })
+    }
+    return {
+      accepted,
+      cases,
+      differences: [...found.values()].sort((a, b) => b.count - a.count),
+      documents,
+      loggedIn,
+      onPurpose,
+      requests,
+    }
+  })

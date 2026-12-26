@@ -53,6 +53,11 @@ const config: SanitizedConfig = await (await import(pathToFileURL(configPath).hr
 const payload: any = await getPayload({ config, cron: true })
 const handle = createTestRequestHandler({ config })
 
+// drizzle-kit, which only creates the tables, adds functions to every string that `for in` then finds
+for (const name of Object.keys(String.prototype)) {
+  Object.defineProperty(String.prototype, name, { enumerable: false })
+}
+
 const errorToWire = (error: any) => ({
   name: error?.name ?? 'Error',
   data: toWire(error?.data),
