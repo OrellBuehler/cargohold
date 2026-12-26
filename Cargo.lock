@@ -502,9 +502,22 @@ dependencies = [
 name = "cargohold-db-mongodb"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "cargohold",
+ "cargohold-contracts",
+ "cargohold-fields",
+ "cargohold-query",
+ "futures-core",
+ "http",
+ "indexmap",
+ "jiff",
  "mongodb",
+ "regress",
  "rustls",
  "rustls-graviola",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

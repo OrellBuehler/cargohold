@@ -12,6 +12,21 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+cargohold-contracts.workspace = true
+cargohold-fields.workspace = true
+cargohold-query.workspace = true
+futures-core.workspace = true
+http.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
 mongodb.workspace = true
+regress.workspace = true
 rustls.workspace = true
 rustls-graviola.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+cargohold.workspace = true
