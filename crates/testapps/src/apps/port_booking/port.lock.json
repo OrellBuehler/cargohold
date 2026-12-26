@@ -5,13 +5,13 @@
     "comments": "fb1ea478",
     "rooms": "32a47f02",
     "users": "53305c96",
-    "users_after_login": "69b70973",
+    "users_after_login": "9bbcbc29",
     "users_before_login": "80d54d3e"
   },
   "endpoints/mod.rs": {},
   "endpoints/rooms.rs": {
-    "export_bookings": "6bae93c1",
-    "free": "0f569191"
+    "export_bookings": "d436239f",
+    "free": "40f79303"
   },
   "fields/link.rs": {
     "url_validate": "380a8b89"
@@ -25,16 +25,19 @@
   },
   "hooks/booking.rs": {
     "add_duration": "1e333ded",
-    "clean_up": "f658f71e",
+    "clean_up": "040da7eb",
     "durations": "eaced83e",
-    "plan_booking": "713178c6",
-    "protect_past": "76763474",
+    "plan_booking": "72bf5434",
+    "protect_past": "d7b26814",
     "tell_booking": "af7030fe"
   },
   "hooks/mod.rs": {},
+  "lib/csv.rs": {
+    "escape": "253f8723"
+  },
   "lib/mod.rs": {},
   "lib/notify.rs": {
-    "notify": "ec8c3354"
+    "notify": "fe103585"
   },
   "lib/time.rs": {
     "parse_time": "4d325617",

@@ -75,7 +75,8 @@ pub fn port(port: &Port) -> Result<Ported> {
         true => std::env::current_dir()?,
         false => root.clone(),
     };
-    let graph = Graph::read(&root, &configs, files, &start)?;
+    let mut graph = Graph::read(&root, &configs, files, &start)?;
+    crate::literals::add(&mut graph, &project);
     for config in &graph.configs {
         if let Some(error) = &config.error {
             eprintln!("{} could not be read: {error}", config.entry.display());

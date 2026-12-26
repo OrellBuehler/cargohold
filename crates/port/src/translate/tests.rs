@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use super::{replaced, translate};
 use crate::{
     graph::{Graph, Node, NodeKind},
+    literals,
     project::{Project, SiteKind},
     rust::snake,
     shapes::{
@@ -70,7 +71,7 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         call: None,
         result: None,
     });
-    let graph = Graph {
+    let mut graph = Graph {
         choices: Default::default(),
         decisions: Default::default(),
         environment: Vec::new(),
@@ -78,8 +79,11 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         configs: Vec::new(),
         used: nodes.len(),
         nodes,
+        captured: Default::default(),
+        literals: Default::default(),
         references: Vec::new(),
     };
+    literals::add(&mut graph, &project);
     let rule = functions
         .iter()
         .position(|(_, name)| name == "rule")
@@ -2404,5 +2408,30 @@ fn a_list_inside_of_a_copied_object_is_still_shared() {
          let mut items: Option<Value> = copy.prop(\"items\").truthy_or(json!([]));\n\
          items.append(\"new\");\n\
          Some(args.data.with(\"count\", items.length()))"
+    );
+}
+
+#[test]
+fn lists_of_functions_are_gone_through_while_porting() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const steps = [(text) => text.trim(), (text) => `${text} ${data.unit}`]
+                let label = data.label
+                for (const step of steps) label = step(label)
+                data.label = label
+                data.cells = [{ key: 'a' }, { key: 'b', format: (value) => value * 2 }]
+                    .map(({ key, format }) => (format ? format(data[key]) : data[key]))
+                return data
+            }"
+        ),
+        "let mut label: Option<Value> = args.data.prop(\"label\").cloned();\n\
+         label = label.trimmed().to_json();\n\
+         label = Some(Value::from(format!(\"{} {}\", label.to_text(), args.data.prop(\"unit\").to_text())));\n\
+         args.data.assign(\"label\", &label);\n\
+         let value = json!([args.data.prop(\"a\").cloned(), (args.data.prop(\"b\").to_number() * 2.0)]);\n\
+         args.data.assign(\"cells\", value);\n\
+         Some(args.data)"
     );
 }

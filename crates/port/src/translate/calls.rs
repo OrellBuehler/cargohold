@@ -280,7 +280,16 @@ impl<'a> Translator<'_, 'a> {
             .is_none()
     }
 
+    pub fn is_skipped(&mut self, call: &CallExpression<'a>) -> bool {
+        call.optional
+            && matches!(self.try_out(|own| own.value(&call.callee)),
+                Ok(term) if term.kind == Kind::Undefined && term.code == Term::undefined().code)
+    }
+
     pub fn call(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        if self.is_skipped(call) {
+            return Ok(Term::undefined());
+        }
         let term = self.call_result(call)?;
         let Some(Part::Static(callee)) = part(&call.callee) else {
             return Ok(term);
@@ -500,6 +509,7 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Cms, "sendEmail", Some(message)) => self.send_email(&object, message),
             (Kind::Cms | Kind::Jobs, _, _) => self.local_api(&object, method, call),
             (Kind::Tasks, slug, _) => self.run_task(&object, slug, call),
+            (Kind::Data, "flatMap" | "map", Some(callback)) => self.list(&object, method, callback),
             (
                 Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
                 "filter" | "find" | "findIndex" | "findLast" | "flatMap" | "map",
@@ -543,12 +553,14 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Constant, "toString", None) => {
                 Ok(Term::constant(constant_text(&object.constant).into()))
             }
-            (Kind::Documents | Kind::Json | Kind::Owned | Kind::Item, "reduce", Some(callback)) => {
-                match call.arguments.get(1).and_then(Argument::as_expression) {
-                    Some(start) => self.reduced(&object, callback, start),
-                    None => unknown(self),
-                }
-            }
+            (
+                Kind::Data | Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
+                "reduce",
+                Some(callback),
+            ) => match call.arguments.get(1).and_then(Argument::as_expression) {
+                Some(start) => self.reduced(&object, callback, start),
+                None => unknown(self),
+            },
             (
                 Kind::Entry
                 | Kind::Header
@@ -709,7 +721,26 @@ impl<'a> Translator<'_, 'a> {
                 Err(_) => {}
             }
         }
+        if self.gives_text(call) {
+            match self.own_steps(call, Output::String) {
+                Ok(term) => {
+                    return Ok(Term {
+                        kind: Kind::Text,
+                        ..term
+                    });
+                }
+                Err(Stop::Throws) => return Err(Stop::Throws),
+                Err(_) => {}
+            }
+        }
         self.own_steps(call, Output::FieldValue)
+    }
+
+    fn gives_text(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| {
+            matches!(own.helper(call), Ok((inner, source))
+                if own.shared_outputs(inner.file, &source).contains(&Output::String))
+        })
     }
 
     fn mentions_dates(&mut self, call: &CallExpression<'a>) -> bool {
@@ -749,12 +780,17 @@ impl<'a> Translator<'_, 'a> {
         let code = inner.with_first(code);
         self.absorb(inner);
         if waits || super::waits(&code) {
+            if output == Output::String {
+                return stop("waits for a text");
+            }
             return self.wait(&format!("run_async(async {{\n{code}\n}})"), Kind::Owned);
         }
         Ok(Term::new(
-            match can_fail {
-                true => format!("run(|| -> Result<_> {{\n{code}\n}})?"),
-                false => format!("run(|| {{\n{code}\n}})"),
+            match (can_fail, output) {
+                (true, Output::String) => format!("run(|| -> Result<String> {{\n{code}\n}})?"),
+                (true, _) => format!("run(|| -> Result<_> {{\n{code}\n}})?"),
+                (false, Output::String) => format!("run(|| -> String {{\n{code}\n}})"),
+                (false, _) => format!("run(|| {{\n{code}\n}})"),
             },
             Kind::Owned,
         ))
@@ -798,6 +834,7 @@ impl<'a> Translator<'_, 'a> {
             if let BindingPattern::ObjectPattern(pattern) = &parameter.pattern
                 && let Some(Expression::ObjectExpression(object)) =
                     argument.map(Expression::get_inner_expression)
+                && self.literal(object.span).is_none()
                 && self.bind_properties(&mut inner, pattern, object)
             {
                 continue;
@@ -882,6 +919,14 @@ impl<'a> Translator<'_, 'a> {
                 Property::Value(own, value) if Some(own) == key.as_ref() => Some(*value),
                 _ => None,
             });
+            if inner.is_nested
+                && let Some(source) = value.and_then(|value| self.function_at(value))
+                && let Some(name) = property.value.get_binding_identifier()
+            {
+                let function = Local::Function(source);
+                inner.locals.insert(name.symbol_id(), function);
+                continue;
+            }
             let term = match value {
                 Some(value) => self.value(value),
                 None => Ok(Term::undefined()),

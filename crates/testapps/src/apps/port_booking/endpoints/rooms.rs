@@ -1,17 +1,24 @@
 use cargohold::{
     Document, Error, Find, FindById, LocalApi, Req, Response, Result, Value, field,
     http::StatusCode,
-    js::{Assign, Js, Prop, Query, Set, field_error, pattern, run_async, time_of, valid_iso_date},
-    json_response,
+    js::{
+        Append, Assign, Js, Prop, Query, Set, WithHeader, add, field_error, join_lists, pattern,
+        run, run_async, text_response, time_of, valid_iso_date,
+    },
+    json, json_response, now_iso,
 };
 
-use crate::apps::port_booking::lib::time;
+use crate::apps::port_booking::lib::{csv, time};
 
 pub async fn free(req: Req) -> Result<Response> {
     let room = match run_async(async {
         Ok(req
             .cms
-            .find_by_id(FindById::new("rooms", req.route_params.prop("id").to_id()).req(&req))
+            .find_by_id(
+                FindById::new("rooms", req.route_params.prop("id").to_id())
+                    .req(&req)
+                    .override_access(true),
+            )
             .await?
             .to_json())
     })
@@ -44,7 +51,8 @@ pub async fn free(req: Req) -> Result<Response> {
                         .and(field("start").less_than(valid_iso_date(time_of(date + 86400000.0))?)),
                 )
                 .pagination(false)
-                .sort("start"),
+                .sort("start")
+                .override_access(true),
         )
         .await?;
     let starts = Set::new(
@@ -75,51 +83,86 @@ pub async fn free(req: Req) -> Result<Response> {
     )
 }
 
-// Not ported yet: src/endpoints/rooms.ts:38
-//
-// async (req) => {
-//   if (!req.user || !req.user.roles?.includes('admin')) throw new Forbidden(req.t)
-//   const rows: Record<string, unknown>[] = []
-//   let page = 1
-//   for (;;) {
-//     const result = await req.payload.find({
-//       collection: 'bookings',
-//       limit: 500,
-//       page,
-//       depth: 1,
-//       req,
-//     })
-//     rows.push(
-//       ...result.docs.map(({ id, start, end, room, user }) => ({
-//         id,
-//         start,
-//         end,
-//         room: (room as any)?.name,
-//         user: (user as any)?.email,
-//       })),
-//     )
-//     if (!result.hasNextPage) break
-//     page += 1
-//   }
-//   const csv = toCSV(rows, [
-//     { key: 'id', title: 'ID' },
-//     {
-//       key: 'start',
-//       title: 'Start',
-//       format: (value) => String(value).slice(0, 16).replace('T', ' '),
-//     },
-//     { key: 'end', title: 'End' },
-//     { key: 'room', title: 'Room' },
-//     { key: 'user', title: 'User' },
-//   ])
-//   const name = `bookings-${new Date().toISOString().slice(0, 10)}.csv`
-//   return new Response(csv, {
-//     headers: {
-//       'Content-Type': 'text/csv; charset=utf-8',
-//       'Content-Disposition': `attachment; filename="${name}"`,
-//     },
-//   })
-// }
-pub fn export_bookings(_: Req) -> Result<Response> {
-    Err(Error::not_implemented("src/endpoints/rooms.ts:38"))
+pub async fn export_bookings(req: Req) -> Result<Response> {
+    if req.user.is_none() || !req.user.prop("roles").includes("admin") {
+        return Err(Error::forbidden(&req.i18n));
+    }
+    let mut rows: Option<Value> = Some(json!([]));
+    let mut page: Option<Value> = Some(json!(1));
+    loop {
+        let result = req
+            .cms
+            .find(
+                Find::new("bookings")
+                    .limit(500)
+                    .page(page.to_number() as i64)
+                    .depth(1)
+                    .req(&req)
+                    .override_access(true),
+            )
+            .await?;
+        rows.append_all(
+            result
+                .docs
+                .iter()
+                .map(|item| {
+                    Some(Value::from(
+                        Document::new()
+                            .with("id", item.prop("id"))
+                            .with("start", item.prop("start"))
+                            .with("end", item.prop("end"))
+                            .with("room", item.prop("room").prop("name"))
+                            .with("user", item.prop("user").prop("email")),
+                    ))
+                })
+                .collect::<Value>(),
+        );
+        if !result.info.has_next_page {
+            break;
+        }
+        page = Some(add(&page, 1));
+    }
+    let csv = run(|| -> String {
+        let header = json!([
+            csv::escape(Some(&Value::from("ID"))),
+            csv::escape(Some(&Value::from("Start"))),
+            csv::escape(Some(&Value::from("End"))),
+            csv::escape(Some(&Value::from("Room"))),
+            csv::escape(Some(&Value::from("User")))
+        ])
+        .join(",");
+        let lines = rows.list().map(|items| {
+            items
+                .iter()
+                .map(|row| {
+                    json!([
+                        csv::escape(row.prop("id")),
+                        csv::escape(
+                            row.prop("start")
+                                .to_text()
+                                .slice(0, 16)
+                                .replaced("T", " ")
+                                .to_json()
+                                .as_ref()
+                        ),
+                        csv::escape(row.prop("end")),
+                        csv::escape(row.prop("room")),
+                        csv::escape(row.prop("user"))
+                    ])
+                    .join(",")
+                    .to_json()
+                })
+                .collect::<Value>()
+        });
+        join_lists([Some(json!([header.to_json()])), lines.clone()])
+            .join("\n")
+            .to_text()
+    });
+    let name = format!("bookings-{}.csv", now_iso().slice(0, 10).to_text());
+    text_response(StatusCode::OK, &csv)
+        .with_header("Content-Type", "text/csv; charset=utf-8")
+        .with_header(
+            "Content-Disposition",
+            format!("attachment; filename=\"{}\"", name),
+        )
 }

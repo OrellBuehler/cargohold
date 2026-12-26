@@ -1,7 +1,10 @@
-use oxc::ast::ast::{
-    ArrayExpression, ArrayExpressionElement, BinaryExpression, BinaryOperator,
-    ConditionalExpression, Expression, LogicalExpression, LogicalOperator, ObjectExpression,
-    ObjectPropertyKind, TemplateLiteral, UnaryOperator,
+use oxc::{
+    ast::ast::{
+        ArrayExpression, ArrayExpressionElement, BinaryExpression, BinaryOperator,
+        ConditionalExpression, Expression, LogicalExpression, LogicalOperator, ObjectExpression,
+        ObjectPropertyKind, TemplateLiteral, UnaryOperator,
+    },
+    span::GetSpan,
 };
 use serde_json::Value;
 
@@ -127,6 +130,11 @@ impl<'a> Translator<'_, 'a> {
                 }
                 _ => stop(format!("uses {}", self.snippet(expression))),
             },
+            inner @ (Expression::ArrayExpression(_) | Expression::ObjectExpression(_))
+                if let Some(value) = self.literal(inner.span()) =>
+            {
+                self.known_part(value, self.snippet(expression))
+            }
             Expression::ObjectExpression(object) => self.object(object),
             Expression::ArrayExpression(array) => self.array(array),
             Expression::NewExpression(new) => {

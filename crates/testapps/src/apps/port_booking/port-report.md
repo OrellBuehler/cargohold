@@ -10,17 +10,13 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 0 |
 | Fields | 37 |
 | Endpoints | 2 |
-| Functions | 24 of 25 |
+| Functions | 25 of 25 |
 | Others that are written by hand | 0 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 18 of 18 |
 
 ## Left to do
 
-- 1 times: needs to be written by hand
-
-### endpoints/rooms
-
-- `export_bookings` needs to be written by hand because it calls `toCSV`, which contains a function, `src/endpoints/rooms.ts:38`
+Nothing.
 
 ## Plugins
 

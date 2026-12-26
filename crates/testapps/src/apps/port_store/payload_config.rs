@@ -15,16 +15,19 @@ use cargohold::{
 use crate::apps::port_store::{collections, endpoints, endpoints::rates, jobs, utilities::limit};
 
 async fn on_init(cms: Cms) -> Result<()> {
-    let source = cms.count(Count::new("users")).await?;
+    let source = cms.count(Count::new("users").override_access(true)).await?;
     if source.total_docs == 0 {
-        cms.create(Create::new(
-            "users",
-            document! {
-                "email": "admin@example.com",
-                "password": "change-me",
-                "role": "admin",
-            },
-        ))
+        cms.create(
+            Create::new(
+                "users",
+                document! {
+                    "email": "admin@example.com",
+                    "password": "change-me",
+                    "role": "admin",
+                },
+            )
+            .override_access(true),
+        )
         .await?;
         log::info("Created the first user");
     }

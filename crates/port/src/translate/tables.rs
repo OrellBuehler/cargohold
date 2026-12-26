@@ -3,7 +3,7 @@ use oxc::{
         AstKind,
         ast::{BindingIdentifier, CallExpression, Expression, StaticMemberExpression},
     },
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 use serde_json::{Map, Value};
 
@@ -19,6 +19,16 @@ use crate::{
 };
 
 const OTHERWISE: &str = "_";
+
+const OBJECT_KEYS: &[&str] = &[
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toLocaleString",
+    "toString",
+    "valueOf",
+];
 
 impl<'a> Translator<'_, 'a> {
     pub fn graph_value(&self, expression: &Expression<'a>) -> Option<Value> {
@@ -38,6 +48,8 @@ impl<'a> Translator<'_, 'a> {
             ),
             _ => match expression.get_inner_expression() {
                 Expression::ThisExpression(_) => return self.owner.clone(),
+                Expression::ArrayExpression(array) => return self.literal(array.span),
+                Expression::ObjectExpression(object) => return self.literal(object.span),
                 Expression::Identifier(name) => {
                     return match self.locals.get(&self.symbol(name)?) {
                         Some(Local::Term(term)) if term.kind == Kind::Data => {
@@ -51,6 +63,28 @@ impl<'a> Translator<'_, 'a> {
             },
         };
         self.graph.member(&object, &key).cloned()
+    }
+
+    pub fn literal(&self, span: Span) -> Option<Value> {
+        let site = self.project.site_of(self.file, span)?;
+        self.graph.literals.get(&site).cloned()
+    }
+
+    pub fn is_table(&self, expression: &Expression<'a>) -> bool {
+        self.graph_value(expression).is_some_and(|value| {
+            self.graph.plain(&value, 0).is_none()
+                && (self.graph.array(&value).is_some() || self.graph.object(&value).is_some())
+        })
+    }
+
+    pub fn known_items(&self, list: &Term) -> Option<Vec<Result<Term>>> {
+        let items = self.graph.array(&list.constant)?;
+        (list.kind == Kind::Data).then(|| {
+            let items = items.iter().enumerate();
+            items
+                .map(|(at, item)| self.known_part(item.clone(), format!("{}[{at}]", list.code)))
+                .collect()
+        })
     }
 
     pub fn module_part(&mut self, member: &StaticMemberExpression<'a>) -> Result<Option<Term>> {
@@ -95,7 +129,19 @@ impl<'a> Translator<'_, 'a> {
         if self.depth >= MAX_DEPTH {
             return unknown();
         }
-        let mut inner = self.outside(self.project.sites[site].file, environment);
+        let file = self.project.sites[site].file;
+        let mut inner = match self.graph.captured.get(&index) {
+            None => self.outside(file, environment),
+            Some(captured)
+                if file == self.file
+                    && captured
+                        .iter()
+                        .all(|symbol| self.locals.contains_key(symbol)) =>
+            {
+                self.nested()
+            }
+            Some(_) => return unknown(),
+        };
         inner.owner = match part(callee) {
             Some(Part::Static(member)) => self.graph_value(&member.object),
             Some(Part::Computed(member)) => self.graph_value(&member.object),
@@ -362,6 +408,12 @@ impl<'a> Translator<'_, 'a> {
         }
         let code = self.chosen(&choice, &arms);
         Ok(Some(Term::new(code, Kind::Owned)))
+    }
+
+    pub fn lacks(&self, value: &Value, key: &str) -> bool {
+        matches!(self.graph.item(value), Item::Node(_, node)
+            if node.site.is_some() && matches!(node.kind, NodeKind::Object { .. }))
+            && !OBJECT_KEYS.contains(&key)
     }
 
     pub fn known_part(&self, value: Value, name: String) -> Result<Term> {

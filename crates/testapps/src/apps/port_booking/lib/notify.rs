@@ -7,7 +7,12 @@ use cargohold::{
 pub async fn notify(req: &Req, event: Option<&Value>, data: Option<&Value>) -> Result<()> {
     let settings = req
         .cms
-        .find_global(FindGlobal::new("settings").depth(0).req(req))
+        .find_global(
+            FindGlobal::new("settings")
+                .depth(0)
+                .req(req)
+                .override_access(true),
+        )
         .await?;
     let hooks = settings
         .prop("webhooks")

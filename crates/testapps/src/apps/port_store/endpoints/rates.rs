@@ -107,16 +107,23 @@ async fn save_views(cms: &Cms) -> Result<()> {
     drop(views);
     for item in entries(&views_now).each().iter() {
         let product = cms
-            .find_by_id(FindById::new("products", item.prop(0).to_id()).depth(0))
+            .find_by_id(
+                FindById::new("products", item.prop(0).to_id())
+                    .depth(0)
+                    .override_access(true),
+            )
             .await?;
-        cms.update_by_id(UpdateById::new(
-            "products",
-            item.prop(0).to_id(),
-            Document::new().with(
-                "views",
-                add(product.prop("views").defined_or(0), item.prop(1)),
-            ),
-        ))
+        cms.update_by_id(
+            UpdateById::new(
+                "products",
+                item.prop(0).to_id(),
+                Document::new().with(
+                    "views",
+                    add(product.prop("views").defined_or(0), item.prop(1)),
+                ),
+            )
+            .override_access(true),
+        )
         .await?;
         let mut views = lock_views();
         views.assign_at(&[&item.prop(0).to_text()], None::<Value>);
@@ -173,7 +180,10 @@ async fn view_handler(req: Req) -> Result<Response> {
     let value = match product_count_now {
         value if !value.is_nullish() => value,
         _ => Some(Value::from(
-            req.cms.count(Count::new("products")).await?.total_docs,
+            req.cms
+                .count(Count::new("products").override_access(true))
+                .await?
+                .total_docs,
         )),
     };
     let mut product_count = lock_product_count();

@@ -25,7 +25,8 @@ pub async fn remind_handler(args: TaskArgs) -> Result<TaskOutput> {
                         field("status")
                             .equals("open")
                             .and(field("createdAt").less_than(valid_iso_date(limit)?)),
-                    ),
+                    )
+                    .override_access(true),
             )
             .await?;
         for order in &result.docs {

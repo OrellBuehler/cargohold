@@ -378,6 +378,19 @@ impl<'a> Translator<'_, 'a> {
                 let object = self.value(&binary.left)?;
                 match (self.snippet(&binary.right).as_str(), object.kind) {
                     ("`Error`", Kind::Error) | ("`Date`", Kind::Date) => Condition::constant(true),
+                    (
+                        "`Date`",
+                        Kind::Bool
+                        | Kind::Constant
+                        | Kind::Integer
+                        | Kind::Item
+                        | Kind::Json
+                        | Kind::Number
+                        | Kind::Owned
+                        | Kind::Scalar
+                        | Kind::Text
+                        | Kind::Undefined,
+                    ) => Condition::constant(false),
                     ("`Blob`" | "`File`", Kind::Entry) => {
                         Condition::new(format!("{}.is_file()", object.code))
                     }

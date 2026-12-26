@@ -5,6 +5,7 @@ use std::{
     process::Command,
 };
 
+use oxc::semantic::SymbolId;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
@@ -30,6 +31,10 @@ pub struct Graph {
     pub used: usize,
     #[serde(default)]
     pub files: Vec<(FileId, Vec<(String, Value)>)>,
+    #[serde(skip)]
+    pub captured: HashMap<NodeIndex, Vec<SymbolId>>,
+    #[serde(skip)]
+    pub literals: HashMap<SiteId, Value>,
     #[serde(skip)]
     pub references: Vec<Value>,
 }

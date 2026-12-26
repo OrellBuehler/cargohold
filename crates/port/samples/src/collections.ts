@@ -8,6 +8,7 @@ import { everyday } from './everyday'
 import { given } from './given'
 import { kept } from './kept'
 import { later } from './later'
+import { lists } from './lists'
 import { order } from './order'
 import { packages } from './packages'
 import { recursion } from './recursion'
@@ -26,6 +27,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'given', fields: [], hooks: { beforeChange: given } },
   { slug: 'kept', fields: [], hooks: { beforeChange: kept } },
   { slug: 'later', fields: [], hooks: { beforeChange: later } },
+  { slug: 'lists', fields: [], hooks: { beforeChange: lists } },
   { slug: 'order', fields: [], hooks: { beforeChange: order } },
   { slug: 'packages', fields: [], hooks: { beforeChange: packages } },
   { slug: 'recursion', fields: [], hooks: { beforeChange: recursion } },

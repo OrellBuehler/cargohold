@@ -26,7 +26,8 @@ pub async fn assign_number(args: BeforeValidateArgs) -> Result<Option<Document>>
                 .limit(1)
                 .sort("-number")
                 .filter(field("number").like(format!("{}-", year.to_text())))
-                .req(&args.req),
+                .req(&args.req)
+                .override_access(true),
         )
         .await?;
     let previous = last.docs.first().prop("number").cloned();
@@ -67,7 +68,8 @@ pub async fn price_order(args: BeforeChangeArgs) -> Result<Option<Document>> {
                 .find_by_id(
                     FindById::new("products", id.to_id())
                         .depth(0)
-                        .req(&args.req),
+                        .req(&args.req)
+                        .override_access(true),
                 )
                 .await?;
             if product.prop("stock").is_below(line.prop("quantity")) {
@@ -120,7 +122,11 @@ pub async fn reduce_stock(args: AfterChangeArgs) -> Result<Option<Document>> {
             let source = args
                 .req
                 .cms
-                .find_by_id(FindById::new("products", id.to_id()).req(&args.req))
+                .find_by_id(
+                    FindById::new("products", id.to_id())
+                        .req(&args.req)
+                        .override_access(true),
+                )
                 .await?;
             args.req
                 .cms
@@ -138,7 +144,8 @@ pub async fn reduce_stock(args: AfterChangeArgs) -> Result<Option<Document>> {
                         ),
                     )
                     .context(document! { "skipStock": true })
-                    .req(&args.req),
+                    .req(&args.req)
+                    .override_access(true),
                 )
                 .await?;
         }

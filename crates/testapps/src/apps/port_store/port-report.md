@@ -50,4 +50,4 @@ The Rust code reads the same variables as the app:
 
 The app reads these variables too, but the Rust code does not:
 
-- `GCS_PROJECT`, `src/payload.config.ts:55`
+- `GCS_PROJECT`, `src/payload.config.ts:56`

@@ -273,6 +273,7 @@ struct Translator<'t, 'a> {
 struct Jumps {
     can_break: bool,
     can_continue: bool,
+    skips: Option<String>,
     collects: Option<String>,
     labels: Vec<(String, String)>,
 }
@@ -282,6 +283,7 @@ impl Jumps {
         Self {
             can_break: true,
             can_continue: true,
+            skips: None,
             ..self.clone()
         }
     }
@@ -748,6 +750,40 @@ fn statement_end(code: &str) -> usize {
     end.unwrap_or(code.len())
 }
 
+fn scope_of(code: &str, name: &str) -> String {
+    let again = [
+        format!("let mut {name} = "),
+        format!("let mut {name}: "),
+        format!("let {name} = "),
+    ];
+    let mut text = String::new();
+    let mut depth = 0;
+    let mut hidden: Option<(usize, i32)> = None;
+    for (at, letter) in code.char_indices() {
+        if hidden.is_none() && again.iter().any(|start| code[at..].starts_with(start)) {
+            hidden = Some((at + statement_end(&code[at..]), depth));
+        }
+        let is_hidden = hidden.is_some_and(|(start, _)| at >= start);
+        if is_hidden && hidden.is_some_and(|(_, outer)| outer == 0) {
+            break;
+        }
+        depth += match letter {
+            '(' | '{' | '[' => 1,
+            ')' | '}' | ']' => -1,
+            _ => 0,
+        };
+        if depth < 0 {
+            break;
+        }
+        if is_hidden && hidden.is_some_and(|(_, outer)| depth < outer) {
+            hidden = None;
+        } else if !is_hidden {
+            text.push(letter);
+        }
+    }
+    text
+}
+
 fn without_changes(code: &str, name: &str) -> String {
     let declaration = format!("let mut {name} = ");
     if code.matches(&declaration).count() + code.matches(&format!("let mut {name}: ")).count() < 2 {
@@ -758,7 +794,7 @@ fn without_changes(code: &str, name: &str) -> String {
     let rest: Vec<&str> = parts.collect();
     for at in 0..rest.len() {
         let after = rest[at..].concat();
-        let after = &after[statement_end(&after)..];
+        let after = &scope_of(&after[statement_end(&after)..], name);
         if !loops::is_changed_in(after, name) && !after.contains(&format!("&mut {name}")) {
             let kept = code.len() - declaration.len();
             code.replace_range(kept.., &format!("let {name} = "));
@@ -1563,6 +1599,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 let found = self.graph.member(&term.constant, key).cloned();
                 match found {
                     Some(value) => self.known_part(value, format!("{}.{key}", term.code)),
+                    None if self.lacks(&term.constant, key) => Ok(Term::undefined()),
                     None => stop(format!("reads `{key}` of `{}`", term.code)),
                 }
             }

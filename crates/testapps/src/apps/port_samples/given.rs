@@ -282,9 +282,7 @@ pub fn given_before_change_10(mut args: BeforeChangeArgs) -> Option<Document> {
 }
 
 pub fn given_before_change_11(mut args: BeforeChangeArgs) -> Result<Option<Document>> {
-    let value = match run(|| -> Result<_> {
-        Ok(check(args.data.prop("items").length().to_json().as_ref())?)
-    }) {
+    let value = match check(args.data.prop("items").length().to_json().as_ref()) {
         Ok(value) => value,
         Err(_) => Some(Value::from("many")),
     };

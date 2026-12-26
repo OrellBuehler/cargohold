@@ -174,7 +174,8 @@ async fn users_after_login(args: LoginHookArgs) -> Result<Option<Document>> {
                     .with("lastLogin", now_iso())
                     .with("logins", add(args.user.prop("logins").truthy_or(0), 1)),
             )
-            .req(&args.req),
+            .req(&args.req)
+            .override_access(true),
         )
         .await?;
     Ok(None)

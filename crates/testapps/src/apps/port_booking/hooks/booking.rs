@@ -57,7 +57,8 @@ pub async fn plan_booking(mut args: BeforeChangeArgs) -> Result<Option<Document>
                             iso_date(time_of(now_ms() - (7.0 * 86400000.0))).to_json(),
                         ),
                     ))
-                    .req(&args.req),
+                    .req(&args.req)
+                    .override_access(true),
             )
             .await?;
         if (source.total_docs as f64)
@@ -130,7 +131,8 @@ pub async fn plan_booking(mut args: BeforeChangeArgs) -> Result<Option<Document>
                     ]),
                 )))
                 .limit(200)
-                .req(&args.req),
+                .req(&args.req)
+                .override_access(true),
         )
         .await?;
     let own = Document::new()
@@ -201,7 +203,8 @@ pub async fn protect_past(args: BeforeDeleteArgs) -> Result<()> {
         .find_by_id(
             FindById::new("bookings", args.id.to_id())
                 .depth(0)
-                .disable_errors(true),
+                .disable_errors(true)
+                .override_access(true),
         )
         .await?;
     if booking.is_some() && time_of(booking.prop("end")) < now_ms() {
@@ -216,7 +219,8 @@ pub async fn clean_up(args: AfterDeleteArgs) -> Result<Option<Document>> {
         .delete(
             Delete::new("comments")
                 .filter(field("booking").equals(args.id.to_json()))
-                .req(&args.req),
+                .req(&args.req)
+                .override_access(true),
         )
         .await?;
     Ok(None)

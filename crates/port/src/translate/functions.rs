@@ -238,8 +238,11 @@ impl<'a> Translator<'_, 'a> {
     pub fn is_own_call(&mut self, call: &CallExpression<'a>) -> bool {
         match self.function_called(&call.callee) {
             Some((file, source)) => {
+                let mut given = call.arguments.iter().filter_map(Argument::as_expression);
                 self.calls_itself(file, &source)
-                    || self.is_shared(file, &source) && !self.is_condition(call)
+                    || self.is_shared(file, &source)
+                        && !given.any(|argument| self.is_table(argument))
+                        && !self.is_condition(call)
             }
             None => false,
         }
@@ -647,7 +650,7 @@ impl<'a> Translator<'_, 'a> {
         Err(last)
     }
 
-    fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
+    pub fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
         if source.gives() == Output::Unit {
             return vec![Output::Unit];
         }

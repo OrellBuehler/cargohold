@@ -51,9 +51,10 @@ impl<'a> Translator<'_, 'a> {
                         let code = self.collected(statement.argument.as_ref())?;
                         lines.extend(Some(code).filter(|code| !code.is_empty()));
                         if tail.is_none() {
-                            lines.push(match self.jumps.can_continue {
-                                true => CONTINUE_EACH.into(),
-                                false => "continue;".into(),
+                            lines.push(match (&self.jumps.skips, self.jumps.can_continue) {
+                                (Some(label), _) => format!("break '{label};"),
+                                (None, true) => CONTINUE_EACH.into(),
+                                (None, false) => "continue;".into(),
                             });
                         }
                         return Ok(lines.join("\n"));
@@ -584,6 +585,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn call_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        if self.is_skipped(call) {
+            return Ok(None);
+        }
         if let Some(code) = self.log(call)? {
             return Ok(Some(code));
         }

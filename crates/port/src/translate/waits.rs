@@ -550,9 +550,11 @@ impl<'a> Translator<'_, 'a> {
             return stop("waits while it handles an error");
         }
         let name = if mentions(&other, &name) { &name } else { "_" };
-        let work = match waits(&value) {
-            true => format!("run_async(async {{ Ok({value}) }}).await"),
-            false => format!("run(|| -> Result<_> {{ Ok({value}) }})"),
+        let failing = value.strip_suffix(")?").map(|call| format!("{call})"));
+        let work = match (waits(&value), failing) {
+            (true, _) => format!("run_async(async {{ Ok({value}) }}).await"),
+            (false, Some(call)) if !call.contains([' ', '?']) => call,
+            (false, _) => format!("run(|| -> Result<_> {{ Ok({value}) }})"),
         };
         Ok(Term::new(
             format!("(match {work} {{\nOk(value) => value,\nErr({name}) => {other},\n}})"),

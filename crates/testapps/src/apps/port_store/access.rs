@@ -57,7 +57,8 @@ pub async fn by_organization(args: AccessArgs) -> Result<Access> {
                 ]))
                 .pagination(false)
                 .depth(0)
-                .select(Select(document! { "organization": true })),
+                .select(Select(document! { "organization": true }))
+                .override_access(true),
         )
         .await?;
     let ids = memberships

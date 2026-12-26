@@ -32,7 +32,8 @@ async fn stats_handler(req: Req) -> Result<Response> {
         .find(
             Find::new("orders")
                 .limit(0)
-                .filter(field("createdAt").greater_than(valid_iso_date(from)?)),
+                .filter(field("createdAt").greater_than(valid_iso_date(from)?))
+                .override_access(true),
         )
         .await?;
     let by_status = run(|| {
@@ -147,7 +148,8 @@ async fn cancel_handler(req: Req) -> Result<Response> {
                     .with("status", "cancelled")
                     .with("cancelledBy", req.user.prop("id")),
             )
-            .req(&req),
+            .req(&req)
+            .override_access(true),
         )
         .await?;
     json_response(StatusCode::OK, &updated)

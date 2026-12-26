@@ -487,6 +487,20 @@ impl<'a> Project<'a> {
         self.aliases.resolve(&folder.join("index.ts"), specifier)
     }
 
+    pub fn functions_around(&self, site: SiteId) -> impl Iterator<Item = SiteId> {
+        let Site { file, node, .. } = self.sites[site];
+        let nodes = self.files[file].semantic.nodes();
+        nodes
+            .ancestor_kinds(node)
+            .filter(|kind| {
+                matches!(
+                    kind,
+                    AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+                )
+            })
+            .filter_map(move |kind| self.site_of(file, kind.span()))
+    }
+
     pub fn kind(&self, site: SiteId) -> AstKind<'a> {
         let site = self.sites[site];
         self.files[site.file].semantic.nodes().kind(site.node)

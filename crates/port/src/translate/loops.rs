@@ -92,6 +92,9 @@ impl<'a> Translator<'_, 'a> {
                     None => stop("leaves a loop from an unusual place"),
                 };
             }
+            (None, "continue") if let Some(label) = &self.jumps.skips => {
+                return Ok(format!("break '{label};"));
+            }
             (None, "break") => self.jumps.can_break,
             (None, _) => self.jumps.can_continue,
         };
@@ -123,7 +126,10 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn visit(&mut self, body: Body<'a>, collects: Option<&str>) -> Result<String> {
-        self.jumps = Jumps::in_callback(collects.map(Into::into));
+        self.jumps = Jumps {
+            skips: self.jumps.skips.take(),
+            ..Jumps::in_callback(collects.map(Into::into))
+        };
         match body {
             Body::Value(value) => self.collected(Some(value)),
             Body::Statements(statements) => {
@@ -164,7 +170,7 @@ impl<'a> Translator<'_, 'a> {
         &mut self,
         list: &Term,
         parameters: &[&BindingPattern<'a>],
-        body: impl FnOnce(&mut Self, &str) -> Result<String>,
+        body: impl FnMut(&mut Self, &str) -> Result<String>,
     ) -> Result<String> {
         self.each_part(list, parameters, false, body)
     }
@@ -174,8 +180,11 @@ impl<'a> Translator<'_, 'a> {
         list: &Term,
         parameters: &[&BindingPattern<'a>],
         with_letters: bool,
-        body: impl FnOnce(&mut Self, &str) -> Result<String>,
+        mut body: impl FnMut(&mut Self, &str) -> Result<String>,
     ) -> Result<String> {
+        if let Some(items) = self.known_items(list) {
+            return self.each_known(list, items, parameters, body);
+        }
         let list = &self.listed(list);
         let (item, rest) = match parameters {
             [] => (None, parameters),
@@ -260,6 +269,46 @@ impl<'a> Translator<'_, 'a> {
             true => format!("{label}for ({name}, {index}) in {list}.zip(0i64..) {{\n{body}\n}}"),
             false => format!("{label}for {name} in {list} {{\n{body}\n}}"),
         })
+    }
+
+    fn each_known(
+        &mut self,
+        list: &Term,
+        items: Vec<Result<Term>>,
+        parameters: &[&BindingPattern<'a>],
+        mut body: impl FnMut(&mut Self, &str) -> Result<String>,
+    ) -> Result<String> {
+        let label = self.name("each");
+        let mut steps = Vec::new();
+        for (at, item) in items.into_iter().enumerate() {
+            let item = item?;
+            let name = item.code.clone();
+            let first = std::mem::take(&mut self.first);
+            let given = [item, Term::constant(at.into()), list.clone()];
+            for (pattern, term) in parameters.iter().zip(given) {
+                self.bind(pattern, Ok(term));
+            }
+            let own = std::mem::replace(&mut self.first, first);
+            let code = self.inside_loop(|inner| {
+                inner.jumps.can_break = false;
+                inner.jumps.skips = Some(label.clone());
+                body(inner, &name)
+            })?;
+            let leaves = format!("break '{label};");
+            let code = [own, vec![code.replace(CONTINUE_EACH, &leaves)]].concat();
+            let code = code.join("\n");
+            let code = code.strip_suffix(&leaves).unwrap_or(&code).trim_end();
+            if code.is_empty() {
+                continue;
+            }
+            steps.push(match (code.contains(&leaves), code.contains("let ")) {
+                (true, _) => format!("'{label}: {{\n{code}\n}}"),
+                (_, true) => format!("{{\n{code}\n}}"),
+                _ => code.into(),
+            });
+        }
+        self.names.remove(&label);
+        Ok(steps.join("\n"))
     }
 
     fn each_changed(
