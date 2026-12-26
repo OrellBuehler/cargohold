@@ -1,3 +1,41 @@
+plugin-cloud-storage/e2e.spec.ts > Cloud Storage Plugin > should create file upload
+plugin-cloud-storage/e2e.spec.ts > Cloud Storage Plugin > should not cause infinite loop after cropping image
+plugin-cloud-storage/e2e.spec.ts > Cloud Storage Plugin > should update an existing upload
+storage-azure/client-uploads/e2e.spec.ts > storage-azure client uploads E2E > should contain prefix.defaultValue beneath the collection prefix via clientUploads
+storage-azure/client-uploads/e2e.spec.ts > storage-azure client uploads E2E > should show upload progress while the file is sent to Azure
+storage-azure/upload-sessions/e2e.spec.ts > storage-azure upload sessions E2E > should resume after a reload once the file is selected again
+storage-azure/upload-sessions/e2e.spec.ts > storage-azure upload sessions E2E > should upload a large file to Azure in blocks and save the document
+storage-r2/e2e.spec.ts > storage-r2 client uploads E2E > should complete a single client upload via the admin UI
+storage-s3/client-uploads/e2e.spec.ts > storage-s3 client uploads E2E > should bulk upload files from the list view directly to S3, not through Payload
+storage-s3/client-uploads/e2e.spec.ts > storage-s3 client uploads E2E > should bulk upload multiple files directly to S3, not through Payload
+storage-s3/client-uploads/e2e.spec.ts > storage-s3 client uploads E2E > should complete a single client upload via the admin UI
+storage-s3/client-uploads/e2e.spec.ts > storage-s3 client uploads E2E > should show upload progress while the file is sent to S3
+storage-s3/client-uploads/e2e.spec.ts > storage-s3 client uploads E2E > should upload file directly to S3, not through the Payload server
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should cancel a session that was still being created when the file was removed
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should cancel the session when the file is removed
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should check the published status on Publish without waiting for the upload
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should finish saving from the link again after leaving it once
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should finish the save in the background after navigating away
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should keep a file picked while an attached upload is still loading
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should lock the file name while the file uploads through a session
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should not offer to recover an upload another tab is still sending
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should offer to finish saving after a failed save instead of saving it on its own later
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should offer to finish saving an upload that was never saved
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should report invalid fields on Save without waiting for the upload
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should resume a failed upload on Save instead of starting another session
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should resume after a reload once the file is selected again
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should save a background-finished upload in the locale it was edited in
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should save a document after the upload finished
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should show progress as the parts of a picked file are sent
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should start uploading when the file is picked
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should still warn about unsaved changes elsewhere while a save continues in the background
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should stop the other parts and keep offering to select the file when a resumed upload fails
+storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should wait for a running upload when saving, then save through the form
+storage-vercel-blob/client-uploads/e2e.spec.ts > storage-vercel-blob client uploads E2E > should bulk upload files from the list view directly to Vercel Blob, not through Payload
+storage-vercel-blob/client-uploads/e2e.spec.ts > storage-vercel-blob client uploads E2E > should bulk upload multiple files directly to Vercel Blob, not through Payload
+storage-vercel-blob/client-uploads/e2e.spec.ts > storage-vercel-blob client uploads E2E > should complete a single client upload via the admin UI
+storage-vercel-blob/client-uploads/e2e.spec.ts > storage-vercel-blob client uploads E2E > should show upload progress while the file is sent to Vercel Blob
+storage-vercel-blob/client-uploads/e2e.spec.ts > storage-vercel-blob client uploads E2E > should upload file directly to Vercel Blob, not through the Payload server
 upload-transformers/e2e.spec.ts > Resize preview component > should generate a resize preview for the uploaded image
 upload-transformers/e2e.spec.ts > Resize preview component > should show an error and no preview when the resize request is rejected
 uploads/e2e.spec.ts > Uploads > built-in file previews > should fall back to the thumbnail for image uploads
