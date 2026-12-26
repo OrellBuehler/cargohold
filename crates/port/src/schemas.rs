@@ -318,6 +318,17 @@ pub fn part_of<'g>(graph: &'g Graph, schema: &'g Value, key: &str) -> Option<&'g
     }
 }
 
+pub fn keys<'g>(graph: &'g Graph, schema: &'g Value) -> Vec<&'g str> {
+    let inner = ["inner", "left", "next", "right"].iter();
+    let inner = inner.filter_map(|key| graph.get(schema, key));
+    let mut found: Vec<&str> = inner.flat_map(|part| keys(graph, part)).collect();
+    let parts = graph.get(schema, "parts");
+    let parts = parts.and_then(|parts| graph.array(parts));
+    let parts = parts.unwrap_or_default().iter();
+    found.extend(parts.filter_map(|part| graph.array(part)?.first()?.as_str()));
+    found
+}
+
 pub fn index_of(graph: &Graph, value: &Value) -> Option<NodeIndex> {
     match graph.item(value) {
         Item::Node(index, _) => Some(index),

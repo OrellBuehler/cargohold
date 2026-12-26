@@ -81,6 +81,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "empty_response",
     "encode_uri_component",
     "entries",
+    "environment",
     "escaped_html",
     "every",
     "expired_payload_cookie",

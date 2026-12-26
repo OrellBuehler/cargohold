@@ -14,7 +14,6 @@ use crate::{
         COLLATION, MONGODB, MONGODB_CLIENT, POOL, POSTGRES, REDIS_KV, RESEND, SMTP, SMTP_EMAIL,
         SQLITE,
     },
-    translate::Output,
 };
 
 const OWN_ADAPTER: &str = "needs an adapter of your own";
@@ -133,8 +132,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let name = call.callee.get_member_expr()?.static_property_name()?;
         let url = call.arguments.first()?.as_expression()?;
         match name.as_str() == Some("createTransport") {
-            true => closure::variable_text(self.project, file, url)
-                .or_else(|| self.configured(file, url, Output::String)),
+            true => self.text_at(file, url),
             false => None,
         }
     }
@@ -234,7 +232,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
         };
         let pool = self.graph.get(options, "pool").unwrap_or(item);
         let url = match self.property(pool, "connectionString") {
-            Some((file, _, expression)) => closure::address(self.project, file, expression),
+            Some((file, _, expression)) => closure::address(self.project, file, expression)
+                .or_else(|| self.text_at(file, expression)),
             None => Some(closure::variable_or_empty(environment)),
         };
         let Some(url) = url else {

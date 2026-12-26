@@ -431,7 +431,7 @@ impl<'a> Project<'a> {
                 && !schemas
                     .iter()
                     .any(|(_, span)| span.contains_inclusive(call.span))
-                && is_in_function(nodes, node.id())
+                && (is_in_function(nodes, node.id()) || is_used_at_once(nodes, node.id()))
                 && self.makes_schema(id, call)
                 && self.can_run_first(id, call.span)
             {
@@ -790,6 +790,11 @@ fn binding_name(nodes: &AstNodes<'_>, node: NodeId) -> Option<String> {
     }
 }
 
+fn is_used_at_once(nodes: &AstNodes<'_>, node: NodeId) -> bool {
+    matches!(nodes.parent_kind(node), AstKind::StaticMemberExpression(member)
+        if matches!(&*member.property.name, "parse" | "safeParse"))
+}
+
 fn is_in_function(nodes: &AstNodes<'_>, node: NodeId) -> bool {
     nodes.ancestors(node).any(|parent| {
         matches!(
@@ -1022,8 +1027,7 @@ impl<'a> File<'a> {
     }
 
     fn variables(&self) -> Vec<(String, u32)> {
-        let is_environment =
-            |own: &Expression<'_>| own.span().source_text(self.source) == ENVIRONMENT;
+        let is_environment = |own: &Expression<'_>| self.is_environment(own);
         let mut found = Vec::new();
         for node in self.semantic.nodes().iter() {
             let at = node.kind().span().start;
@@ -1054,7 +1058,7 @@ impl<'a> File<'a> {
         let BindingPattern::ObjectPattern(pattern) = &declarator.id else {
             return None;
         };
-        if declarator.init.as_ref()?.span().source_text(self.source) != ENVIRONMENT {
+        if !self.is_environment(declarator.init.as_ref()?) {
             return None;
         }
         pattern.properties.iter().find_map(|property| {
@@ -1066,6 +1070,10 @@ impl<'a> File<'a> {
             let is_own = name.symbol_id() == symbol;
             is_own.then_some((json::key(&property.key)?, default))
         })
+    }
+
+    pub fn is_environment(&self, expression: &Expression<'_>) -> bool {
+        expression.span().source_text(self.source) == ENVIRONMENT
     }
 
     pub fn initializer(&self, symbol: SymbolId) -> Option<&'a Expression<'a>> {

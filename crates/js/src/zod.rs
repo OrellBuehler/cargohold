@@ -4,7 +4,7 @@ mod formats;
 mod forms;
 mod issue;
 
-use std::sync::Arc;
+use std::{process, sync::Arc};
 
 use cargohold_contracts::{Error, Result, Value};
 
@@ -468,6 +468,16 @@ impl Schema {
             None => self.parsed(value),
         };
         self.checked(outcome)
+    }
+
+    pub fn parse_or_exit(&self, value: impl Js) -> Value {
+        match self.parse(value) {
+            Ok(value) => value.unwrap_or_default(),
+            Err(error) => {
+                eprintln!("{error}");
+                process::exit(1);
+            }
+        }
     }
 
     fn with_issues<T>(

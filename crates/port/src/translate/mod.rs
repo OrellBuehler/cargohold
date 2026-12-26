@@ -66,7 +66,7 @@ use members::{
 use operations::FILE_PART;
 pub use outputs::Output;
 pub use packages::is_known_package;
-pub use schemas::is_zod;
+pub use schemas::{checked_environment, environment_guards, is_zod, variables};
 pub use states::State;
 use states::States;
 pub use texts::pattern_code;
@@ -1343,6 +1343,9 @@ impl<'t, 'a> Translator<'t, 'a> {
             if (self.project.is_changed(&place) || self.project.is_set_later(file, symbol))
                 && let Some(term) = self.state(file, symbol, name)?
             {
+                return Ok(term);
+            }
+            if let Some(term) = self.environment_place(file, symbol) {
                 return Ok(term);
             }
             let own = &self.project.files[file];

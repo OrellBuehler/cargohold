@@ -29,7 +29,10 @@ use crate::{
         Prop, SHARP, SHARP_COLLECTION, STARTED, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
         WITH_METADATA,
     },
-    translate::{Constant, Helper, State, constants, mentions, replaced, translate},
+    translate::{
+        Constant, Helper, State, checked_environment, constants, environment_guards, mentions,
+        replaced, translate, variables,
+    },
 };
 
 const LONG_FIELD: usize = 1500;
@@ -183,6 +186,7 @@ pub struct Emitted {
     pub packages: Packages,
     pub plugins: Vec<(String, Plugin)>,
     pub migrations: BTreeMap<PathBuf, Migrations>,
+    pub variables: BTreeMap<String, String>,
 }
 
 pub struct Emitter<'e, 'a> {
@@ -214,7 +218,7 @@ pub struct Emitter<'e, 'a> {
     reason: Option<String>,
     chosen: Vec<(SiteId, bool)>,
     settled: HashSet<SiteId>,
-    variables: HashSet<String>,
+    variables: BTreeMap<String, String>,
 }
 
 struct Shared {
@@ -294,11 +298,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             reason: None,
             chosen: Vec::new(),
             settled: HashSet::new(),
-            variables: project
-                .variables()
-                .into_keys()
-                .filter(|name| name != closure::NODE_ENV)
-                .collect(),
+            variables: variables(project, graph),
         }
     }
 
@@ -340,6 +340,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             packages: packages(self.project),
             plugins,
             migrations: self.migrations,
+            variables: self.variables,
         }
     }
 
@@ -2503,7 +2504,20 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let module = self.module_of(file);
         let name = self.modules[module].name(&[snake(&name)]);
         let own = (module, name.clone());
+        let checked = constant.symbol.and_then(|symbol| {
+            checked_environment(self.project, self.graph, constant.file, symbol)
+        });
         let (kind, code) = match (schema, self.graph.collection(&value)) {
+            _ if checked.is_some() => {
+                let mut used = Vec::new();
+                let (code, _) = checked.unwrap_or_default();
+                for guard in environment_guards(self.project, constant.file) {
+                    self.settle(constant.file, guard);
+                }
+                let code = self.with_constants(&code, &mut used);
+                self.keep_constants(&used, None);
+                ("Value", code)
+            }
             (Some(schema), _) => {
                 self.constants.insert(constant, own);
                 ("Schema", self.schema(module, at, &name, schema))

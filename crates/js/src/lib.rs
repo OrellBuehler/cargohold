@@ -47,7 +47,7 @@ pub use crypto::{
 };
 pub use date::*;
 pub use email::{addresses, emails_of};
-pub use environment::node_env;
+pub use environment::{environment, node_env};
 pub use error::{Class, field_error, field_errors, status_code, validity};
 pub use fetch::{Fetch, Fetched, fetch};
 pub use fields::{OfKind, change_field};
