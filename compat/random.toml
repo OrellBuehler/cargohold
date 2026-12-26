@@ -13,14 +13,20 @@ reason = "Its tables only come from migrations"
 apps = ["database/migrate-to-blocks-as-json", "database/migrate-to-blocks-as-json/GENERATED_after_migration.config"]
 
 [[excluded]]
-databases = ["mongodb"]
-reason = "It always uses a SQL database"
+databases = ["mongodb", "sqlite"]
+reason = "It always uses Postgres"
 apps = [
   "access-control/config.postgreslogs",
   "database/config.postgreslogs",
-  "database/postgres-relationships-v2-v3-migration/config.textIDs",
   "queues/config.postgreslogs",
   "select/config.postgreslogs",
+]
+
+[[excluded]]
+databases = ["mongodb"]
+reason = "It always uses a SQL database"
+apps = [
+  "database/postgres-relationships-v2-v3-migration/config.textIDs",
   "storage-vercel-blob/client-uploads/config.compositePrefixes",
 ]
 
