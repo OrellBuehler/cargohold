@@ -111,6 +111,35 @@ async fn development_changes_existing_tables() {
     assert!(!columns(&cms).await.contains(&"teaser".into()));
 }
 
+async fn development_continues_a_large_change_that_failed() {
+    let url = database("large").await;
+    let cms = develop(&url, posts(), None).await.unwrap();
+    let large = || {
+        let fields = (0..120).map(|number| text(format!("f{number}")).index());
+        fields.fold(posts(), Collection::field)
+    };
+    let indexes = async || {
+        let indexes = "select indexname as name from pg_indexes
+            where schemaname = current_schema() and indexname like 'posts_f%'";
+        let indexes = rows(&cms, indexes).await.into_iter();
+        let indexes = indexes.map(|row| row["name"].as_str().unwrap().to_owned());
+        indexes.collect::<Vec<_>>()
+    };
+
+    run(&cms, "create type posts_f110_idx as (taken int)").await;
+    let error = develop(&url, large(), None).await.unwrap_err().to_string();
+    assert!(error.contains("already exists"), "{error}");
+    assert!(columns(&cms).await.contains(&"f119".into()));
+    let created = indexes().await;
+    assert!(created.contains(&"posts_f0_idx".into()));
+    assert!(!created.contains(&"posts_f109_idx".into()));
+
+    run(&cms, "drop type posts_f110_idx").await;
+    let large = develop(&url, large(), None).await.unwrap();
+    assert_eq!(indexes().await.len(), 120);
+    assert_eq!(push(&large).await, Vec::<String>::new());
+}
+
 async fn development_asks_before_it_renames() {
     let url = database("rename").await;
     let cms = develop(&url, posts().field(text("teaser")), None)
@@ -336,6 +365,11 @@ mod in_each_schema {
     #[tokio::test]
     async fn development_changes_existing_tables() {
         in_each_schema(super::development_changes_existing_tables).await;
+    }
+
+    #[tokio::test]
+    async fn development_continues_a_large_change_that_failed() {
+        in_each_schema(super::development_continues_a_large_change_that_failed).await;
     }
 
     #[tokio::test]
