@@ -227,6 +227,9 @@ pub fn join_scope(path: &str, value: Option<&Value>) -> Option<Where> {
         let relation = field(format!("{path}.relationTo")).equals(relation.clone());
         return Some(relation.and(field(format!("{path}.value")).equals(value.clone())));
     }
+    if value.is_object() {
+        return None;
+    }
     Some(field(path).equals(value.clone()))
 }
 
@@ -270,6 +273,8 @@ async fn add_order(fields: &OrderFields, args: BeforeChangeArgs) -> Result<Docum
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -280,5 +285,12 @@ mod tests {
         assert_eq!(keys(None, Some("a0"), 1), "9z");
         assert_eq!(keys(None, Some("90"), 3), "8zx 8zy 8zz");
         assert_eq!(keys(Some("aA"), None, 1), "a0");
+    }
+
+    #[test]
+    fn a_relationship_in_all_languages_has_no_scope() {
+        let scope = |value| join_scope("list", Some(&value));
+        assert_eq!(scope(json!({ "en": 1 })), None);
+        assert_eq!(scope(json!([2, 3])), Some(field("list").equals(2)));
     }
 }
