@@ -69,6 +69,7 @@ Writing:
 
 - Every relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the same transaction invalid.
 - An empty object in a block is kept. Mongoose leaves it out.
+- A translated field without a value stays without one when a version is restored. Payload stores it as an object without languages.
 - A document without the id that it needs is refused, Payload stores it with the id `null`. A document whose id has a comma can be read, Payload takes the id for a list.
 - Whether a value that has to be unique is taken is not asked for text that is no id. Payload finds any document then.
 - A field named `id` inside a group or a tab is stored. Payload loses it.

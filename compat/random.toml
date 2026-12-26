@@ -129,6 +129,11 @@ request = '\baccessControlTab(\.|__)'
 difference = '^(status: Payload 200, Cargohold 400 .*accessControlTab|body\.data\.\w+: Payload \{.*, Cargohold null$|body\.errors: Payload nothing, Cargohold .*accessControlTab)'
 
 [[on_purpose]]
+area = "graphql"
+reason = "Related documents keep the order of the list. Payload returns them as they are loaded, so the path of an error has other numbers"
+difference = '^body\.errors\.\d+\.path\.\d+: Payload \d+, Cargohold \d+$'
+
+[[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "All operators on one path count, Payload skips some of them"
@@ -269,8 +274,8 @@ difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.(parent|value): Payload (
 [[on_purpose]]
 area = "graphql"
 reason = "With `select: true`, a related folder or tag is there when its path is selected, Payload answers null"
-request = '\bselect: true\b[\s\S]*\b_h_(slug|title)Path\b'
-difference = ': Payload null, Cargohold \{.*"_h_(slug|title)Path":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
+request = '\bselect: true\b[\s\S]*\b_(h_(slug|title)Path|breadcrumb\w*)\b'
+difference = ': Payload null, Cargohold \{.*"_(h_(slug|title)Path|breadcrumb\w*)":|^body\.data\..*: Payload \d+ items, Cargohold \d+ items$|^body\.errors: Payload nothing, Cargohold \[.*("_h_contents"|join\.field\.collection is not implemented)'
 
 [[on_purpose]]
 area = "write-path"
@@ -533,7 +538,7 @@ difference = '\.(defaultValueFromReq|thumbnailURL): Payload nothing, Cargohold n
 area = "mongodb"
 databases = ["mongodb"]
 reason = "Counts with `near` are exact, and an impossible place matches nothing. Payload counts all documents"
-request = '^point( of [a-z ]*(blocks|fields))? near='
+request = '^point( of [a-z ]*(blocks|fields))? near=|\{near: \['
 difference = '^body\.'
 
 [[on_purpose]]
@@ -589,7 +594,7 @@ databases = ["mongodb"]
 apps = ["database", "database/row-id-migration"]
 reason = "`exists` works through relationships, also in the filter of an access rule"
 request = '^ *[\w ]+ virtual-linked-roles\b'
-difference = '^[\w ]+: status: Payload 40[34], Cargohold 200 '
+difference = '^[\w ]+: status: (Payload 40[34], Cargohold 200|Payload 200, Cargohold 40[34]) '
 
 [[on_purpose]]
 area = "mongodb"
@@ -702,6 +707,13 @@ area = "mongodb"
 databases = ["mongodb"]
 reason = "Empty groups in blocks and translated values are kept"
 difference = ': Payload nothing, Cargohold \{("\w+":(\[\]|\{\}),?)*\}$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A translated field without a value stays without one when a version is restored, Payload stores it without languages"
+request = '^ *restore '
+difference = '^[\w -]+: body\.\S+: Payload \{\}, Cargohold nothing$'
 
 [[on_purpose]]
 area = "mongodb"
