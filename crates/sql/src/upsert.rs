@@ -212,8 +212,13 @@ impl Store {
         };
         let is_update = target.is_some();
         let own_id = data.get("id").filter(|_| self.allow_id_on_create).cloned();
-        if !is_update && !data.get("createdAt").is_some_and(is_truthy) {
+        let table = self.table(&entity.rows.table)?;
+        let is_missing = |data: &Document| !data.get("createdAt").is_some_and(is_truthy);
+        let created_at = table.columns.get("createdAt");
+        if !is_update && is_missing(&data) {
             data.insert("createdAt".into(), now_iso().into());
+        } else if created_at.is_some_and(|column| column.not_null) && is_missing(&data) {
+            data.shift_remove("createdAt");
         }
         let mode = Mode {
             atomic: is_update && !restoring && is_main_row_only(&entity.rows.fields, &data),
@@ -228,7 +233,6 @@ impl Store {
         if !is_update && let Some(id) = custom_id.map(Value::from).or(own_id) {
             writes.main.row.insert("id", Cell::Value(id));
         }
-        let table = self.table(&entity.rows.table)?;
         let plan = match returning {
             true => Some(Plan::new(self, entity, Reading::new(select))?),
             false => None,

@@ -39,7 +39,9 @@ The work below is written. Migrations and changes to existing tables are an area
 - Updating a document that does not exist returns nothing. Payload inserts it.
 - All operators on one path count. Payload skips the later ones in some cases.
 - A value that cannot be stored in the column, such as an unknown option of a select field or a list of two dates for one date, matches nothing. Payload answers with a database error.
-- `not_in` with `null` or an empty date in the list matches the documents that have another value. Payload finds none.
+- `not_in` with `null` or an empty date in the list matches the documents that have another value. Payload finds none. So a `filterOptions` that leaves out the document itself with `id: { not_in: [id] }`, as in the website template, also works while the document is new and has no ID. Payload refuses every related document then.
+- An update with an empty `createdAt` keeps the time that is stored. Payload answers with a database error, except when nothing else in the row changes.
+- The error for an ID that is taken names the field `id`, also when the ID is an empty text. Payload names no field then.
 - `exists` works on point fields. Payload ignores it.
 - `like` finds nothing on point fields. Payload looks at the stored bytes as hexadecimal digits, so `a` or `1` finds some points by chance.
 - `within` and `intersects` refuse a value that is no GeoJSON geometry with status 400. Payload answers with a database error.
@@ -68,7 +70,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
 - A link to a collection that does not exist is left out, as in Payload, but without the empty row that Payload stores for it.
 - `updatedAt` changes with every update, also when only rows of arrays, blocks or relationships change. Payload keeps the old time when the row of the document itself has nothing new. Only `$push` and `$remove` on relationships leave the time alone in both.
-- A text for a date is stored as Node reads it. Payload gives the text to Postgres, which refuses some that Payload's validation accepts, such as `2024-02` or the text of a JavaScript date, `Tue Mar 01 2022 10:00:00 GMT+0100 (CET)`. A few others it reads differently: it rounds the fourth digit of a second, and `25 December 2026 10:00 GMT+0100` becomes the 29th.
+- A text for a date is stored as Node reads it. An empty text empties the field. Payload gives the text to Postgres, which refuses some that Payload's validation accepts, such as `2024-02` or the text of a JavaScript date, `Tue Mar 01 2022 10:00:00 GMT+0100 (CET)`. A few others it reads differently: it rounds the fourth digit of a second, and `25 December 2026 10:00 GMT+0100` becomes the 29th.
 - A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position. In both, a condition on it looks at the position.
 - `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
 - `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.

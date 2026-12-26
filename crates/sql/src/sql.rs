@@ -300,6 +300,7 @@ pub(crate) fn bind_column(sql: &mut Sql, column: &Column, value: &Value) {
         }
         (ColumnKind::Timestamp, Value::String(date)) => {
             let [mut postgres, mut sqlite] = [Sql::default(), Sql::default()];
+            let text = text.filter(|text| !text.is_empty());
             postgres.bind(parse_date(date).map(js_date_string).or(text.clone()));
             sqlite.bind(text);
             sql.either(postgres, sqlite);
