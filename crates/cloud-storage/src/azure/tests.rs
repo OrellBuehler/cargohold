@@ -25,6 +25,7 @@ type Headers = Vec<(String, String)>;
 struct State {
     blobs: BTreeMap<String, (Bytes, Headers)>,
     blocks: BTreeMap<String, Bytes>,
+    access: Option<String>,
     is_created: bool,
     shows_wrong_size: bool,
 }
@@ -106,7 +107,7 @@ impl State {
         let authorization = asked.header("authorization").unwrap();
         assert!(authorization.starts_with("SharedKey files:"));
         if asked.query.contains_key("restype") {
-            assert_eq!(asked.header("x-ms-blob-public-access"), Some("blob"));
+            self.access = asked.header("x-ms-blob-public-access").map(Into::into);
             return match std::mem::replace(&mut self.is_created, true) {
                 true => refuse(409, "ContainerAlreadyExists"),
                 false => reply(201, &[], ""),
@@ -274,10 +275,17 @@ fn a_copy_keeps_its_source_and_overwrites_nothing() {
 #[test]
 fn a_container_is_created_once() {
     run(async {
-        let service = Service::default();
-        let (container, _) = service.start().await;
-        container.create(ContainerAccess::Blob).await.unwrap();
-        container.create(ContainerAccess::Blob).await.unwrap();
-        assert!(service.0.lock().unwrap().is_created);
+        for (access, expected) in [
+            (ContainerAccess::Private, None),
+            (ContainerAccess::Blob, Some("blob")),
+        ] {
+            let service = Service::default();
+            let (container, _) = service.start().await;
+            container.create(access).await.unwrap();
+            container.create(access).await.unwrap();
+            let state = service.0.lock().unwrap();
+            assert!(state.is_created);
+            assert_eq!(state.access.as_deref(), expected);
+        }
     });
 }
