@@ -1,7 +1,10 @@
 use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperator, UnaryOperator};
 use serde_json::Value;
 
-use super::{Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop, values::bare};
+use super::{
+    COLLECTION_IN, Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop,
+    values::bare,
+};
 use crate::rust::quote;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -262,13 +265,15 @@ impl<'a> Translator<'_, 'a> {
                 Value::Array(_) | Value::Object(_) => true,
             }),
             Kind::Undefined => Condition::constant(false),
-            Kind::Optional | Kind::Flag | Kind::Localization | Kind::Enumeration(_, true) => {
-                Condition::pair(
-                    format!("{code}.is_some()"),
-                    format!("{code}.is_none()"),
-                    Level::Unary,
-                )
-            }
+            Kind::Optional
+            | Kind::Flag
+            | Kind::Localization
+            | Kind::Enumeration(_, true)
+            | Kind::Fields(COLLECTION_IN) => Condition::pair(
+                format!("{code}.is_some()"),
+                format!("{code}.is_none()"),
+                Level::Unary,
+            ),
             Kind::Address
             | Kind::Bytes
             | Kind::Cms
@@ -282,6 +287,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Enumeration(_, false)
             | Kind::Environment
             | Kind::Collator
+            | Kind::Collections
             | Kind::Error
             | Kind::Fetched
             | Kind::Fields(_)
@@ -303,8 +309,10 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Set
+            | Kind::Stripe
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
+            Kind::Access => Condition::new(format!("{code}.is_denied()")).negate(),
             Kind::Integer if code.ends_with(".len()") => {
                 compared(code, BinaryOperator::GreaterThan, 0)
             }

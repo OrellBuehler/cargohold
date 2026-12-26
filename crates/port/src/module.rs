@@ -119,6 +119,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "letters_of",
     "list_of",
     "local_time",
+    "locales_of",
     "nanoid",
     "node_env",
     "now_ms",

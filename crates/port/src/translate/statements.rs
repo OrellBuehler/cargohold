@@ -418,6 +418,9 @@ impl<'a> Translator<'_, 'a> {
                 self.effect(&unary.argument)
             }
             Expression::AwaitExpression(awaited) => self.awaited_effect(&awaited.argument),
+            Expression::NewExpression(_) if self.try_out(|own| own.error(expression)).is_ok() => {
+                Ok(Some(String::new()))
+            }
             Expression::NewExpression(_) => match self.value(expression)? {
                 term if term.code.ends_with('?') => Ok(Some(format!("{};", term.code))),
                 _ => stop(format!("uses {}", self.snippet(expression))),

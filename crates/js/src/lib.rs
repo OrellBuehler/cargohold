@@ -57,7 +57,7 @@ pub use intl::{
     DateFormat, NumberFormat, has_known_dates, is_known_currency, is_known_locale,
     is_known_time_zone,
 };
-pub use listed::{Entities, Listed, list_of};
+pub use listed::{Entities, Listed, list_of, locales_of};
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
     hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,

@@ -478,20 +478,6 @@ const WHOLE_CHANGES = ['@payloadcms/plugin-ecommerce', '@payloadcms/plugin-impor
 const FORM_FIELDS =
   'checkbox country email message number payment select state text textarea upload'.split(' ')
 
-const copied = (value) =>
-  Array.isArray(value) ? value.map(copied) : isPlain(value) ? { ...value } : value
-
-const runWith = async (plugin, options, config) => {
-  const own = plugin.options
-  plugin.options = options
-  try {
-    await plugin(Object.fromEntries(Object.entries(config).map(([key, value]) => [key, copied(value)])))
-  } catch {
-  } finally {
-    plugin.options = own
-  }
-}
-
 const deepCopy = (value, depth = 0) => {
   if (depth > 20) {
     return value
@@ -504,8 +490,19 @@ const deepCopy = (value, depth = 0) => {
     : value
 }
 
+const runWith = async (plugin, options, config) => {
+  const own = plugin.options
+  plugin.options = options
+  try {
+    await plugin(deepCopy(config))
+  } catch {
+  } finally {
+    plugin.options = own
+  }
+}
+
 const watchedChange = (choose) => (args) => {
-  const collection = args.defaultCollection ?? args.collection
+  const collection = args.defaultJobsCollection ?? args.defaultCollection ?? args.collection
   const fields = args.defaultFields ?? collection.fields ?? []
   const before = deepCopy(collection ?? fields)
   fields.forEach((field, at) => defaultFields.set(field, [at, fields.length]))
@@ -591,6 +588,37 @@ const compareWithDefaults = async (plugin, config) => {
   }
 }
 
+const JOB_FIELDS = {
+  input: 'json',
+  completedAt: 'date',
+  totalTried: 'number',
+  hasError: 'checkbox',
+  error: 'json',
+  log: 'array',
+  workflowSlug: 'select',
+  taskSlug: 'select',
+  queue: 'text',
+  waitUntil: 'date',
+  processingUntil: 'date',
+  processingToken: 'text',
+  concurrencyKey: 'text',
+}
+
+const compareJobsCollection = async (choose) => {
+  const defaultJobsCollection = {
+    slug: 'payload-jobs',
+    admin: { group: 'System', hidden: true },
+    endpoints: [],
+    fields: Object.entries(JOB_FIELDS).map(([name, type]) => ({ name, type })),
+    hooks: {},
+    lockDocuments: false,
+    versions: false,
+  }
+  try {
+    await watchedChange(choose)({ defaultJobsCollection })
+  } catch {}
+}
+
 const isOfficial = (plugin) => plugin.slug?.startsWith('@payloadcms/')
 
 const isChosen = (plugin) =>
@@ -667,6 +695,9 @@ for (const entry of entries) {
     const own = isPlain(config?.config) ? config.config : config
     for (const plugin of (own?.plugins ?? []).filter(isOfficial)) {
       await compareWithDefaults(plugin, own)
+    }
+    if (typeof own?.jobs?.jobsCollectionOverrides === 'function') {
+      await compareJobsCollection(own.jobs.jobsCollectionOverrides)
     }
     configs.push({ config: dump(config), entry, plugins, timers: startedTimers() })
   } catch (error) {

@@ -1347,7 +1347,7 @@ static JOBS: Shape = Shape {
         prop(
             "jobsCollectionOverrides",
             "jobs_collection_overrides",
-            Function(&OVERRIDE_COLLECTION),
+            Kind::Changes(Change::Override("payload-jobs")),
         ),
         prop("processingLease", "processing_lease", Kind::Struct(&LEASE)),
         prop("processingOrder", "processing_order", Kind::ProcessingOrder),

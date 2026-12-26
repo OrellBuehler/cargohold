@@ -1,3 +1,4 @@
+mod answers;
 mod blocks;
 mod callbacks;
 mod calls;
@@ -52,7 +53,10 @@ use crate::{
 use changes::Target;
 use functions::{Function, Given};
 pub use functions::{HELPER, Helper};
-use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
+use members::{
+    ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, Parameters, REQUEST, TOOL_RESPONSE,
+    parameters,
+};
 pub use outputs::Output;
 pub use packages::is_known_package;
 pub use states::State;
@@ -451,6 +455,12 @@ pub fn translate(
         match attempt {
             Ok(mut translation) => {
                 translation.body = finished(&translation.body);
+                if signature.args == "FieldTransformArgs" {
+                    translation.parameter = translation.parameter.replace("mut ", "");
+                    for place in ["args.data", "args.sibling_doc", "args.value"] {
+                        translation.body = passed(&translation.body, place);
+                    }
+                }
                 let block = translation.body.strip_prefix("{\n");
                 if let Some(block) = block.and_then(|block| block.strip_suffix("\n}"))
                     && is_whole(block)
@@ -1162,7 +1172,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                     Expression::NewExpression(new) => Some(&new.callee),
                     _ => None,
                 };
-                if callee.is_some_and(|callee| intl::intl_name(callee).is_some()) {
+                if callee.is_some_and(|callee| {
+                    intl::intl_name(callee).is_some() || self.is_stripe(file, callee)
+                }) {
                     return self.outside_value(file, initializer);
                 }
                 match self.environment_value(file, initializer) {
@@ -1319,6 +1331,7 @@ impl<'t, 'a> Translator<'t, 'a> {
                 format!("env::var({}).ok()", quote(key)),
                 Kind::Scalar,
             )),
+            Kind::Collections => self.computed(term, &Term::constant(key.into())),
             Kind::Fields(table) => find(table),
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),

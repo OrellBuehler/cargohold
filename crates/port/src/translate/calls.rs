@@ -273,6 +273,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(term) = self.web_call(call)? {
             return Ok(term);
         }
+        if let Some(term) = self.stripe_call(call)? {
+            return Ok(term);
+        }
         let first = call.arguments.first().and_then(Argument::as_expression);
         let unknown = |own: &Self| stop(format!("calls {}", own.snippet(&call.callee)));
         if let Expression::Identifier(name) = &call.callee {

@@ -168,7 +168,13 @@ impl<'a> Translator<'_, 'a> {
                         continue;
                     }
                     AstKind::VariableDeclarator(declarator) => {
-                        changes.extend(self.changes_in(&declarator.id, is_copy, steps));
+                        let own = self.changes_in(&declarator.id, is_copy, steps);
+                        let init = declarator.init.as_ref();
+                        let is_own = !own.is_empty()
+                            && init.is_some_and(|own| self.is_only_copy(own, own.span().end, 0));
+                        if !is_own {
+                            changes.extend(own);
+                        }
                         break false;
                     }
                     AstKind::ForOfStatement(statement) => {
@@ -366,7 +372,8 @@ impl<'a> Translator<'_, 'a> {
                 self.aliases.insert(symbol, target);
                 return Ok(());
             }
-            if is_reassigned || !self.is_stored_back(symbol, init) {
+            let is_own = self.is_only_copy(init, init.span().end, 0);
+            if is_reassigned || !is_own && !self.is_stored_back(symbol, init) {
                 return stop("changes a value that is also kept elsewhere");
             }
             term.is_place = false;
@@ -572,6 +579,88 @@ impl<'a> Translator<'_, 'a> {
         (is_kept && !stores.is_empty()).then_some(twins)
     }
 
+    fn is_only_copy(&self, init: &Expression<'a>, end: u32, steps: usize) -> bool {
+        let semantic = &self.project.files[self.file].semantic;
+        let nodes = semantic.nodes();
+        let mut place = init.get_inner_expression();
+        if let Expression::LogicalExpression(logical) = place
+            && logical.operator != LogicalOperator::And
+            && self.is_new(&logical.right)
+        {
+            place = logical.left.get_inner_expression();
+        }
+        let mut first = None;
+        loop {
+            place = match part(place) {
+                Some(Part::Static(member)) => {
+                    first = Some(member.property.name.as_str());
+                    &member.object
+                }
+                Some(Part::Computed(member)) => {
+                    first = None;
+                    &member.object
+                }
+                _ => break,
+            };
+        }
+        let is_answer = |value: &Expression<'a>| {
+            matches!(value.get_inner_expression(), Expression::AwaitExpression(awaited)
+                if matches!(part(&awaited.argument), Some(Part::Call(_))))
+        };
+        let Expression::Identifier(name) = place.get_inner_expression() else {
+            return is_answer(place) || steps > 0 && self.is_new(place);
+        };
+        let Some(owner) = self.symbol(name).filter(|_| steps < MAX_STEPS) else {
+            return false;
+        };
+        let is_read_later = semantic.symbol_references(owner).any(|reference| {
+            let node = reference.node_id();
+            let is_other = matches!(nodes.parent_kind(node), AstKind::StaticMemberExpression(member)
+                if first.is_some_and(|first| member.property.name != first));
+            nodes.kind(node).span().start >= end && !is_other
+        });
+        let declaration = nodes.ancestor_kinds(semantic.scoping().symbol_declaration(owner));
+        let mut declaration = declaration.take_while(|kind| {
+            matches!(
+                kind,
+                AstKind::VariableDeclaration(_) | AstKind::ForOfStatement(_)
+            )
+        });
+        let AstKind::VariableDeclarator(declarator) = semantic.symbol_declaration(owner).kind()
+        else {
+            return false;
+        };
+        let looped = declaration.find_map(|kind| match kind {
+            AstKind::ForOfStatement(statement) => Some(&statement.right),
+            _ => None,
+        });
+        let is_in_loop = |own: Span| {
+            let ancestors = nodes.ancestor_kinds(name.node_id());
+            ancestors.into_iter().any(|kind| match kind {
+                AstKind::ForOfStatement(statement) => {
+                    let is_list = statement.right.span().contains_inclusive(name.span);
+                    !is_list && !kind.span().contains_inclusive(own)
+                }
+                AstKind::ForInStatement(_)
+                | AstKind::ForStatement(_)
+                | AstKind::WhileStatement(_)
+                | AstKind::DoWhileStatement(_)
+                | AstKind::ArrowFunctionExpression(_)
+                | AstKind::Function(_) => !kind.span().contains_inclusive(own),
+                _ => false,
+            })
+        };
+        !is_read_later
+            && !semantic.scoping().symbol_is_mutated(owner)
+            && !is_in_loop(declarator.span)
+            && looped.or(declarator.init.as_ref()).is_some_and(|value| {
+                match declarator.id.is_binding_identifier() {
+                    true => self.is_only_copy(value, end, steps + 1),
+                    false => looped.is_none() && is_answer(value),
+                }
+            })
+    }
+
     fn is_stored_back(&self, symbol: SymbolId, init: &Expression<'a>) -> bool {
         let Expression::LogicalExpression(logical) = init.get_inner_expression() else {
             return false;
@@ -736,7 +825,10 @@ impl<'a> Translator<'_, 'a> {
             if is_field_data(term) && !path.is_empty() {
                 return Ok(Target::Field(term.clone(), path));
             }
+            let is_item = term.kind == Kind::Item
+                && (term.code.starts_with("args.event") || term.code == "args.response.content");
             if term.kind == Kind::Document
+                || is_item
                 || (term.kind == Kind::Owned && self.variables.contains(&term.code))
                 || (term.kind == Kind::Context && !path.is_empty())
             {
@@ -838,9 +930,7 @@ impl<'a> Translator<'_, 'a> {
             Target::Property(object, _) if object.kind != Kind::Context => {
                 self.change(&object.code)?;
             }
-            Target::Variable(name) => {
-                self.changed.insert(name.clone());
-            }
+            Target::Variable(name) => self.change(name)?,
             Target::Field(..) => return stop("changes a list of the document in its place"),
             Target::Property(..) => {}
         }

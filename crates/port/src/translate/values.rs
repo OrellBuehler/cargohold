@@ -6,8 +6,9 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    HELPER, Kind, Part, Result, Term, Translator, changes::is_field_data, intl::intl_name,
-    is_empty_object, is_whole, members::is_answer, part, states::is_state, stop, texts, waits,
+    COLLECTION_IN, HELPER, Kind, Part, Result, Term, Translator, changes::is_field_data,
+    intl::intl_name, is_empty_object, is_whole, members::is_answer, part, states::is_state, stop,
+    texts, waits,
 };
 use crate::{
     json,
@@ -116,6 +117,9 @@ impl<'a> Translator<'_, 'a> {
                 if let Some(name) = intl_name(&new.callee) {
                     return self.intl(name, &new.arguments);
                 }
+                if self.is_stripe(self.file, &new.callee) {
+                    return self.new_stripe(new);
+                }
                 let name = self.snippet(&new.callee);
                 if let Some(term) = self.new_collection(&name, first)? {
                     return Ok(term);
@@ -215,6 +219,17 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn computed(&mut self, object: &Term, key: &Term) -> Result<Term> {
         match (key.kind, &key.constant) {
+            _ if object.kind == Kind::Collections => {
+                let slug = self.by_reference(key)?;
+                let slug = match key.kind {
+                    Kind::Constant | Kind::Text => slug,
+                    _ => format!("&{}", self.text(key)?),
+                };
+                Ok(Term::new(
+                    format!("{}.collection({slug})", object.code),
+                    Kind::Fields(COLLECTION_IN),
+                ))
+            }
             (Kind::Constant, Value::Number(index))
                 if index.is_u64() && object.kind == Kind::Documents =>
             {
@@ -411,6 +426,16 @@ impl<'a> Translator<'_, 'a> {
             None => {}
         }
         let right = self.value(&logical.right)?;
+        if let (Kind::Enumeration(left_name, true), Kind::Enumeration(name, false)) =
+            (left.kind, right.kind)
+            && left_name == name
+            && logical.operator != LogicalOperator::And
+        {
+            return Ok(Term::new(
+                format!("{}.unwrap_or_else(|| {})", left.code, right.code),
+                right.kind,
+            ));
+        }
         if is_only_for_need(&right.code) {
             return self.when_needed(logical.operator, &left, &right);
         }
@@ -724,6 +749,7 @@ impl<'a> Translator<'_, 'a> {
             Kind::Address
             | Kind::Bytes
             | Kind::Cms
+            | Kind::Collections
             | Kind::Context
             | Kind::Cookies
             | Kind::Error
@@ -743,8 +769,10 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Set
+            | Kind::Stripe
             | Kind::Tasks
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
+            Kind::Access => stop("uses an access result as a value"),
             _ => Ok(term.code.clone()),
         }
     }

@@ -1,8 +1,8 @@
 use std::{borrow::Cow, cmp::Ordering, sync::Arc};
 
 use cargohold_contracts::{
-    Api, Document, DocumentRef, FieldOperation, HookOperation, Id, Locale, Operation, PathSegment,
-    User, Value, js_number, js_number_to_string, json,
+    Api, Document, DocumentRef, FieldOperation, HookOperation, Id, IdType, Locale, Operation,
+    PathSegment, User, Value, js_number, js_number_to_string, json,
 };
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
@@ -682,4 +682,4 @@ macro_rules! names {
     };
 }
 
-names!(Api FieldOperation HookOperation Operation);
+names!(Api FieldOperation HookOperation IdType Operation);

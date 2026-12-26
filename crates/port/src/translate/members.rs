@@ -2,11 +2,13 @@
 pub enum Kind {
     Constant,
     Undefined,
+    Access,
     Address,
     Bool,
     Bytes,
     Cms,
     Collator,
+    Collections,
     Context,
     Cookies,
     Data,
@@ -49,6 +51,7 @@ pub enum Kind {
     ResponseHeaders,
     Scalar,
     Set,
+    Stripe,
     Tasks,
     Text,
     Translate,
@@ -118,11 +121,24 @@ pub const FETCHED: &[Member] = &[
 ];
 
 pub const CMS: &[Member] = &[
+    ("collections", ".config", Kind::Collections),
     ("config", ".config", Fields(CONFIG)),
-    ("db", ".db", Kind::Unknown("payload.db")),
+    ("db", ".db", Fields(DATABASE)),
     ("jobs", "", Kind::Jobs),
     ("logger", "", Kind::Logger),
 ];
+
+pub const COLLECTION_IN: &[Member] = &[(
+    "customIDType",
+    ".and_then(|own| own.custom_id_type)",
+    Enumeration("IdType", true),
+)];
+
+const DATABASE: &[Member] = &[(
+    "defaultIDType",
+    ".default_id_type()",
+    Enumeration("IdType", false),
+)];
 
 pub const CONFIG: &[Member] = &[
     ("localization", ".localization", Kind::Localization),
@@ -173,7 +189,12 @@ pub const LOGIN: &[Member] = &[
 pub const VARIANTS: &[(&str, &[(&str, &str)])] = &[
     (
         "Api",
-        &[("GraphQL", "GraphQL"), ("REST", "Rest"), ("local", "Local")],
+        &[
+            ("GraphQL", "GraphQL"),
+            ("MCP", "Mcp"),
+            ("REST", "Rest"),
+            ("local", "Local"),
+        ],
     ),
     (
         "Operation",
@@ -221,6 +242,7 @@ pub const VARIANTS: &[(&str, &[(&str, &str)])] = &[
             ("validate", "Validate"),
         ],
     ),
+    ("IdType", &[("number", "Number"), ("text", "Text")]),
     (
         "ValidateEvent",
         &[("onChange", "Change"), ("submit", "Submit")],
@@ -328,6 +350,60 @@ const URL: &[Member] = &[
     ("token", ".token", Scalar),
 ];
 
+const FORMAT: Member = ("format", ".format.as_str()", Text);
+const INPUT: Member = ("input", ".input", Document);
+const PAYLOAD: Member = ("payload", ".req.cms", Cms);
+const STRIPE: Member = ("stripe", ".stripe", Kind::Stripe);
+const EVENT: Member = ("event", ".event", Kind::Item);
+const BATCH: [Member; 5] = [
+    REQ,
+    FORMAT,
+    ("batchNumber", ".batch_number", Integer),
+    ("originalData", ".original_data", Documents),
+    ("totalBatches", ".total_batches", Integer),
+];
+const BATCH_DATA: Member = ("data", ".data", Documents);
+const EXPORT_DOC: Member = ("exportDoc", ".export_doc", Object);
+const IMPORT_DOC: Member = ("importDoc", ".import_doc", Object);
+const EXPORT_BATCH: &[Member] = &[
+    BATCH[0], BATCH[1], BATCH[2], BATCH[3], BATCH[4], BATCH_DATA, EXPORT_DOC,
+];
+const IMPORT_BATCH: &[Member] = &[
+    BATCH[0], BATCH[1], BATCH[2], BATCH[3], BATCH[4], BATCH_DATA, IMPORT_DOC,
+];
+const IMPORTED_BATCH: &[Member] = &[
+    BATCH[0],
+    BATCH[1],
+    BATCH[2],
+    BATCH[3],
+    BATCH[4],
+    IMPORT_DOC,
+    ("result", ".result", Fields(IMPORT_RESULT)),
+];
+const IMPORT_RESULT: &[Member] = &[
+    ("errors", ".errors", Kind::Raw),
+    ("imported", ".imported", Integer),
+    ("total", ".total", Integer),
+    ("updated", ".updated", Integer),
+];
+pub const TOOL_RESPONSE: &[Member] = &[
+    ("content", ".content", Kind::Item),
+    ("doc", ".doc", Optional),
+    ("isError", ".is_error", Scalar),
+    ("structuredContent", ".structured_content", Owned),
+];
+const AFTER_ERROR: &[Member] = &[
+    REQ,
+    CONTEXT,
+    ("error", ".error", Kind::Error),
+    ("result", ".result", Optional),
+];
+const MCP: Member = (
+    "authorizedMCP",
+    ".mcp",
+    Fields(&[OVERRIDE_ACCESS, ("user", ".user", Optional)]),
+);
+
 pub struct Parameters {
     pub name: &'static str,
     pub places: &'static [(&'static str, Kind)],
@@ -357,13 +433,48 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         "AfterChangeArgs" => table(&[("", Fields(AFTER_CHANGE))]),
         "GlobalAfterChangeArgs" => table(&[("", Fields(GLOBAL_AFTER_CHANGE))]),
         "AfterDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION, ID, DOC]))]),
-        "AfterErrorArgs" => table(&[(
+        "AfterErrorArgs" => table(&[("", Fields(AFTER_ERROR))]),
+        "AfterToolCallArgs" => table(&[(
             "",
             Fields(&[
                 REQ,
-                CONTEXT,
-                ("error", ".error", Kind::Error),
-                ("result", ".result", Optional),
+                INPUT,
+                ("response", ".response", Fields(TOOL_RESPONSE)),
+                ("toolName", ".tool_name", Text),
+            ]),
+        )]),
+        "AccessResultArgs" => table(&[(
+            "",
+            Fields(&[
+                ("req", ".args.req", Request),
+                ("accessKey", ".access_key", Text),
+                ("accessResult", ".access_result", Kind::Access),
+                ("data", ".args.data", Optional),
+                ("id", ".args.id", Scalar),
+                ("slug", ".args.slug", Text),
+            ]),
+        )]),
+        "CartItemMatcherArgs" => table(&[(
+            "",
+            Fields(&[
+                ("existingItem", ".existing_item", Document),
+                ("newItem", ".new_item", Document),
+            ]),
+        )]),
+        "ConfirmOrderArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                OWN_DATA,
+                ("cartsSlug", ".carts_slug", Text),
+                ("customersSlug", ".customers_slug", Text),
+                (
+                    "finalizeOrder",
+                    ".finalize_order",
+                    Kind::Unknown("finalizeOrder"),
+                ),
+                ("ordersSlug", ".orders_slug", Text),
+                ("transactionsSlug", ".transactions_slug", Text),
             ]),
         )]),
         "AfterLogoutArgs" | "AfterMeArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION]))]),
@@ -380,7 +491,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             Fields(&[
                 ("canSetHeaders", ".can_set_headers", Bool),
                 ("headers", ".headers", Headers),
-                ("payload", ".req.cms", Cms),
+                PAYLOAD,
                 ("strategyName", ".strategy_name", Text),
             ]),
         )]),
@@ -406,7 +517,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 REQ,
                 COLLECTION_SLUG,
                 ("originalDoc", ".original_doc", Object),
-                ("payload", ".req.cms", Cms),
+                PAYLOAD,
                 ("searchDoc", ".search_doc", Document),
             ]),
         )]),
@@ -482,6 +593,22 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ]),
             ),
         ]),
+        "ExportBatchArgs" => table(&[("", Fields(EXPORT_BATCH))]),
+        "FieldTransformArgs" => table(&[(
+            "",
+            Fields(&[
+                FORMAT,
+                OWN_DATA,
+                ("columnName", ".column_name", Text),
+                ("siblingData", ".sibling_data", Document),
+                ("siblingDoc", ".sibling_doc", Document),
+                ("value", ".value", Kind::Item),
+            ]),
+        )]),
+        "FilterLocalesArgs" => table(&[(
+            "",
+            Fields(&[REQ, ("locales", ".locales.listed()", Kind::Item)]),
+        )]),
         "FieldAccessArgs" => table(&[(
             "",
             Fields(&[
@@ -602,6 +729,82 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("title", ".data.prop(\"title\")", Kind::Json),
             ]),
         )]),
+        "ImportBatchArgs" => table(&[("", Fields(IMPORT_BATCH))]),
+        "ImportedBatchArgs" => table(&[("", Fields(IMPORTED_BATCH))]),
+        "InitiatePaymentArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                (
+                    "data",
+                    "",
+                    Fields(&[
+                        ("billingAddress", ".billing_address", Owned),
+                        ("cart", ".cart", Document),
+                        ("currency", ".currency", Text),
+                        ("customerEmail", ".customer_email", Text),
+                        ("shippingAddress", ".shipping_address", Owned),
+                    ]),
+                ),
+                ("customersSlug", ".customers_slug", Text),
+                ("transactionsSlug", ".transactions_slug", Text),
+            ]),
+        )]),
+        "LimitArgs" => table(&[("", Fields(&[REQ]))]),
+        "McpAccessArgs" => table(&[("", Fields(&[REQ, SLUG]))]),
+        "OauthTokenArgs" => table(&[("", Fields(&[REQ, ("token", ".token", Text)]))]),
+        "OverrideResponseArgs" => table(&[
+            (".response", Fields(TOOL_RESPONSE)),
+            (".doc", Document),
+            (".req", Request),
+        ]),
+        "ProductsValidationArgs" => table(&[(
+            "",
+            Fields(&[
+                (
+                    "currenciesConfig",
+                    ".currencies",
+                    Kind::Unknown("currenciesConfig"),
+                ),
+                ("currency", ".currency", Text),
+                ("product", ".product", Document),
+                ("quantity", ".quantity", Kind::Number),
+                ("variant", ".variant", Optional),
+            ]),
+        )]),
+        "PromptArgs" => table(&[("", Fields(&[REQ, INPUT]))]),
+        "ResourceArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("params", ".params", Document),
+                ("uri", ".uri", Fields(&[("href", "", Text)])),
+            ]),
+        )]),
+        "SentryContextArgs" => table(&[(
+            "",
+            Fields(&[
+                ("args", ".args", Fields(AFTER_ERROR)),
+                ("defaultContext", ".default_context", Document),
+            ]),
+        )]),
+        "StripeEventArgs" => table(&[("", Fields(&[REQ, EVENT, STRIPE]))]),
+        "StripeWebhookArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                EVENT,
+                PAYLOAD,
+                STRIPE,
+                ("config", ".req.cms.config", Fields(CONFIG)),
+                ("pluginConfig", ".options", Kind::Unknown("pluginConfig")),
+            ]),
+        )]),
+        "ToolArgs" => table(&[("", Fields(&[REQ, INPUT, MCP, SLUG]))]),
+        "User" => Parameters {
+            name: "user",
+            places: &[("", Object)],
+        },
         "HiddenArgs" => table(&[("", Fields(&[("user", ".user", Optional)]))]),
         "I18n" => Parameters {
             name: "i18n",
@@ -678,5 +881,15 @@ const FIELD_OPERATION_ALWAYS: Member = (
 );
 
 pub fn is_answer(members: &[Member]) -> bool {
-    [AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
+    [
+        AUTHENTICATED,
+        BULK,
+        COUNT,
+        DISTINCT,
+        IMPORT_RESULT,
+        LOGIN,
+        PAGE,
+        TOOL_RESPONSE,
+    ]
+    .contains(&members)
 }
