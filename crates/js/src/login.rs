@@ -48,7 +48,7 @@ pub async fn create_auth_token(
         req,
         known(collection)?,
         &mut options.prop("user").to_object(),
-        text("email").as_deref(),
+        options.prop("email").cloned(),
         session,
         options.prop("shouldCreateRefreshToken").is_truthy(),
     )
@@ -67,7 +67,7 @@ pub fn fields_to_sign(collection: Collection<'_>, options: Document) -> Result<D
     Ok(cargohold_auth::fields_to_sign(
         known(collection)?,
         &options.prop("user").to_object(),
-        text("email").as_deref(),
+        options.prop("email").cloned(),
         text("sid").filter(|sid| !sid.is_empty()).as_deref(),
     ))
 }
