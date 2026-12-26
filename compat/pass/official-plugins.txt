@@ -1,3 +1,49 @@
+llm-instructions/access.int.spec.ts > LLM instruction target access > should not grant access to another entity type with the same slug
+llm-instructions/access.int.spec.ts > LLM instruction target access > should return configured instructions without logging an error when all target reads are denied
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should include configured and saved collection instructions alongside the CLI JSON schema
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should include instructions in the normal CLI schema output
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should include saved global instructions alongside the CLI schema
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit CLI instructions when none are configured or saved
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from countDocuments responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from createDocuments responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from findGlobal responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should omit instructions from updateGlobal responses
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should return the schema for non-target hidden-pages
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should return the schema for non-target hidden-settings
+llm-instructions/cli.int.spec.ts > CLI LLM instructions > should return the schema for non-target payload-llm-instructions
+llm-instructions/int.spec.ts > LLM instructions > should allow querying an entity slug outside the configured targets
+llm-instructions/int.spec.ts > LLM instructions > should combine configured and saved collection instructions as Markdown
+llm-instructions/int.spec.ts > LLM instructions > should combine configured and saved global instructions as Markdown
+llm-instructions/int.spec.ts > LLM instructions > should initialize one instruction document per collection and global without duplicates
+llm-instructions/int.spec.ts > LLM instructions > should keep initialized instructions when a caller rolls back its transaction
+llm-instructions/int.spec.ts > LLM instructions > should keep system instructions read-only through the API
+llm-instructions/int.spec.ts > LLM instructions > should leave system instructions empty when none are configured
+llm-instructions/int.spec.ts > LLM instructions > should preserve the target on a partial update for {"entitySlug":"pages","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should preserve the target on a partial update for {"entitySlug":"site-settings","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should prevent changing a configuration-owned target
+llm-instructions/int.spec.ts > LLM instructions > should prevent users from creating and deleting configuration-owned entries
+llm-instructions/int.spec.ts > LLM instructions > should reject anonymous reads and edits
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"hidden-pages","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"hidden-settings","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"payload-llm-instructions","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"unknown-collection","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject creating instructions for non-target {"entitySlug":"unknown-global","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should reject duplicate instructions for {"entitySlug":"pages","entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should reject duplicate instructions for {"entitySlug":"site-settings","entityType":"global"}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when creating instructions with {"entityType":"collection"}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when creating instructions with {}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when updating instructions with {"entitySlug":""}
+llm-instructions/int.spec.ts > LLM instructions > should require entitySlug when updating instructions with {"entitySlug":null}
+llm-instructions/int.spec.ts > LLM instructions > should require entityType when creating instructions with {"entitySlug":"pages"}
+llm-instructions/int.spec.ts > LLM instructions > should require entityType when updating instructions with {"entityType":null}
+llm-instructions/int.spec.ts > LLM instructions > should resolve target metadata when only list columns are selected
+llm-instructions/int.spec.ts > LLM instructions > should respect configured access when an authenticated user edits instructions
+llm-instructions/int.spec.ts > LLM instructions > should return configured instructions when no saved document exists
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should include instruction menus for users who can manage the target
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should omit empty list and global menus for users who cannot manage instructions
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should only include instruction menus for records matching conditional update access
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should preserve custom menu items when the instructions item is denied
+llm-instructions/slots.int.spec.ts > LLM instructions menu slots > should preserve the request query when checking instruction menu access
 plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should allow authenticated users to access their cart without secret
 plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should allow authenticated users to add items without secret
 plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should not generate secret for authenticated user carts
@@ -63,6 +109,15 @@ plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload field
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > submissionUploads population > should populate submissionUploads when pre-uploaded file ID is provided
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > upload fields > uploadCollection allowlist guard > should reject uploads when uploadCollection is not in plugin config
 plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit MCP schema instructions when none are configured or saved
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP countDocuments responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP createDocuments responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP findGlobal responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should omit instructions from MCP updateGlobal responses
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return collection schemas with create access and no target read access
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return collection schemas with update access and no target read access
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return global schemas with update access and no target read access
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return the same instructions alongside the getCollectionSchema schema through MCP and CLI
+plugin-mcp/instructions.int.spec.ts > Shared LLM instructions > should return the same instructions alongside the getGlobalSchema schema through MCP and CLI
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not accept Bearer API keys for default API-key auth
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not allow GET /api/mcp
 plugin-mcp/int.spec.ts > @payloadcms/plugin-mcp > 2025 legacy > API Keyed Access > should not allow POST /api/mcp with unauthorized API key

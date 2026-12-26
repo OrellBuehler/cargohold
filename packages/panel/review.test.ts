@@ -38,6 +38,13 @@ test('a client component needs no check', async () => {
   expect(await reviewOne('client.tsx')).toBeUndefined()
 })
 
+test('a component of a plugin that the build replaces needs no mark', async () => {
+  const file = 'plugin-mcp/dist/views/Authorize/index.js'
+  await write(file, `export const Test = () => process.env.KEY`)
+  await write('replaced.js', `export { Test } from './${file}'`)
+  expect(await reviewOne('replaced.js')).toBeUndefined()
+})
+
 test('a harmless server component still needs a mark', async () => {
   await write('plain.tsx', `export const Test = () => process.env.NEXT_PUBLIC_NAME`)
   const result = { files: ['plain.tsx'], findings: [] }

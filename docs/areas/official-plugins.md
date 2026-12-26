@@ -16,6 +16,7 @@ Provides Rust versions of Payload's official plugins.
 | --- | --- |
 | Ecommerce | `ecommerce` |
 | Form builder | `form_builder` |
+| MCP | `mcp` |
 | Multi-tenant | `multi_tenant` |
 | Nested docs | `nested_docs` |
 | Redirects | `redirects` |
@@ -24,7 +25,7 @@ Provides Rust versions of Payload's official plugins.
 | SEO | `seo` |
 | Stripe | `stripe` |
 
-Missing: import and export, and MCP.
+Missing: import and export, and uploads in two steps through MCP (`uploadReference` and `getUploadInstructions`).
 
 ```rust
 use cargohold::plugins::redirects::{RedirectsOptions, redirects_plugin};
@@ -40,9 +41,11 @@ config.plugin(redirects_plugin(
 - **Overrides** of a collection, such as `overrides`, `searchOverrides` and `formOverrides`, are one function. It gets the plugin's collection and returns the changed one.
 - **Fields** that a plugin exports, such as `MetaTitleField` and `parentField`, are functions that return a `FieldBuilder`. The blocks of the form builder are functions that return a `Block`.
 - **Texts:** `bun crates/plugins/update.ts` copies them from Payload's packages to `crates/plugins/translations`. `--check` only compares.
-- **Components** are those of Payload's packages, by their name. The panel's build takes them from the app's `node_modules`. A component that Payload renders on its server, such as the tenant selector's provider, gets its data through [`load_component_data`](../contracts.md#data-for-components) and has a replacement in `packages/panel/build.ts`.
+- **Components** are those of Payload's packages, by their name. The panel's build takes them from the app's `node_modules`. A component that Payload renders on its server, such as the tenant selector's provider, gets its data through [`load_component_data`](../contracts.md#data-for-components) and has a replacement in `packages/panel/plugins.ts`.
 - **Stripe's client** is our own. `Stripe::call("prices.retrieve", ["price_1".into()])` takes the names and arguments of Stripe's Node.js library. `update.ts` reads the methods and their addresses from that library and writes `crates/plugins/src/stripe/methods.json`.
 - **Sentry's client** is our own too. `SentryOptions::dsn` sends errors to Sentry. An app that has its own client gives it to `capture_exception`.
+- **MCP's server** is our own as well, with JSON answers and without sessions. It speaks all versions of the protocol that Payload's library does. `crates/plugins/src/mcp/tools.json` holds the tools with their texts and schemas, written by `update.ts`. The tools share the reading of arguments with the command line, `DataCall` in `crates/app/src/data.rs`.
+- **MCP over stdin and stdout** is a command of the app itself: `app payload-mcp`, with `PAYLOAD_MCP_AUTHORIZATION` for the login. `PAYLOAD_MCP_OVERRIDE_ACCESS=true` skips access rules.
 
 ## Differences from Payload
 
@@ -55,6 +58,9 @@ config.plugin(redirects_plugin(
 - Ecommerce takes the slug of the customers as `customers_slug` and the payment methods as `payment_methods`. `inventory` only switches it on or off, since Payload does not use its `fieldName`. Overrides cannot be asynchronous.
 - Ecommerce checks at the start that the app gives all required access functions. Payload fails when the first one is called.
 - Ecommerce's Stripe adapter has no `publishableKey` and no `appInfo`: only the browser needs the first, and the second only names the app to Stripe.
+- An MCP tool, prompt or resource without a handler or description stops the start with an error.
+- MCP takes input and output schemas as JSON Schema. A custom resource has no `list` and no `complete` function, and a handler gets no `serverContext`.
+- The addresses that MCP's sign-in sends the browser to include the app's base path.
 - `beforeEmail` gets the emails as `EmailMessage`, the type that `send_email` takes.
 
 ## Tests that cannot pass as they are
@@ -64,6 +70,8 @@ config.plugin(redirects_plugin(
 | `plugin-ecommerce`, 4 tests of authors, languages and settled payments | They read or replace parts of the running JavaScript. `crates/plugins/tests/ecommerce.rs` and `crates/plugins/src/ecommerce/payments/stripe/settlement.rs` |
 | `plugin-form-builder`, 24 tests that call functions of the package directly | The tests in `crates/plugins/src/form_builder/html.rs` |
 | `plugin-form-builder`, should link internal links in sent emails when defaultDepth is 0 | It replaces `sendEmail` in the running JavaScript. `crates/plugins/tests/form_builder.rs` |
+| `llm-instructions`, 14 tests that replace access rules, hooks or labels, or ask for a language | They change parts of the running JavaScript. `crates/plugins/tests/llm_instructions.rs` |
+| `plugin-mcp`, 39 tests of sign-in, plugin access, `overrideAccess` and passed arguments | They change the plugin's options, watch functions or set `NODE_ENV` in the running JavaScript. `crates/plugins/tests/mcp.rs` |
 | `plugin-multi-tenant`, should use update access for validation when an access result callback is configured | It replaces a function in the running JavaScript. `crates/plugins/tests/multi_tenant.rs` |
 | `plugin-multi-tenant`, 12 browser tests | They need text ids, or delete tenants that users still have. Real Payload fails them on Postgres too. See `packages/panel/excluded.toml` |
 | `plugin-stripe`, 2 tests with a replaced Stripe library | `crates/plugins/tests/stripe.rs`, with a server that answers like Stripe |

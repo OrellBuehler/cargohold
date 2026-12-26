@@ -3,6 +3,7 @@ import path from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 
+import { replaced } from './plugins.ts'
 import { type Component, describe, directiveOf, review, split } from './review.ts'
 
 if (!process.execArgv.includes('--no-install')) {
@@ -131,71 +132,9 @@ const replacements: Bun.BunPlugin = {
 const pluginComponents: Bun.BunPlugin = {
   name: 'components of plugins that load data on the server, which is Rust here',
   setup(build) {
-    build.onLoad({ filter: /\/plugin-multi-tenant\/(dist|src)\/providers\/TenantSelectionProvider\/index\.(js|tsx)$/ }, () => ({
-      contents: `
-import { TenantSelectionProviderClient } from './index.client.js'
-
-export const TenantSelectionProvider = (props) => (
-  <TenantSelectionProviderClient
-    initialHasAccessToAllTenants={props.initialHasAccessToAllTenants}
-    initialTenantOptions={props.initialTenantOptions}
-    initialValue={props.initialValue}
-    tenantsCollectionSlug={props.tenantsCollectionSlug}
-  >
-    {props.children}
-  </TenantSelectionProviderClient>
-)
-`,
-      loader: 'tsx',
-    }))
-    build.onLoad({ filter: /\/plugin-multi-tenant\/(dist|src)\/components\/GlobalViewRedirect\/index\.(js|ts)$/ }, () => ({
-      contents: 'export const GlobalViewRedirect = () => null',
-      loader: 'js',
-    }))
-    build.onLoad({ filter: /\/plugin-mcp\/(dist|src)\/views\/Authorize\/index\.(js|tsx)$/ }, () => ({
-      contents: `
-import { FormHeader, Logo, MinimalTemplate } from '@payloadcms/ui/rsc'
-
-import { AllowButtons } from './AllowButtons/index.js'
-import './index.css'
-
-const restartSignIn = 'Start the sign-in again from your MCP client.'
-
-const errors = {
-  expired: { description: restartSignIn, heading: 'This sign-in request expired' },
-  forbidden: {
-    description: 'Ask an admin of this app if you need access.',
-    heading: "Your account can't use MCP clients",
-  },
-  'invalid-link': { description: restartSignIn, heading: 'This sign-in link is invalid' },
-}
-
-export const MCPAuthorizeView = ({ consent, error }) => (
-  <MinimalTemplate className="mcp-authorize">
-    <div className="mcp-authorize__brand">
-      <Logo />
-    </div>
-    <div lang="en">
-      {consent ? (
-        <>
-          <FormHeader
-            description={\`It will be able to use this app's MCP tools as \${consent.account}, and you will return to \${consent.returnHost}.\`}
-            heading={\`Allow \${consent.clientName} to use your account?\`}
-          />
-          <form action={consent.action} method="post">
-            <input name="consent" type="hidden" value={consent.value} />
-            <AllowButtons />
-          </form>
-        </>
-      ) : (
-        <FormHeader {...errors[error]} />
-      )}
-    </div>
-  </MinimalTemplate>
-)
-`,
-      loader: 'tsx',
-    }))
+    for (const { contents, file } of replaced) {
+      build.onLoad({ filter: file }, () => ({ contents, loader: 'tsx' }))
+    }
   },
 }
 

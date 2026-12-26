@@ -467,7 +467,7 @@ impl Page<'_> {
             ),
         ]));
         if let Some(logo) = logo(&self.context.req) {
-            props.insert("CustomLogo".into(), logo.into());
+            props.insert("CustomLogo".into(), logo);
         }
         component::node(component, &props)
     }
