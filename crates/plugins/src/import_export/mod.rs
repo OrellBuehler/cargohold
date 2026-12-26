@@ -7,6 +7,8 @@ mod fields;
 mod flatten;
 mod import;
 mod imports;
+#[cfg(test)]
+mod tests;
 mod unflatten;
 
 use std::{collections::HashSet, sync::Arc};
