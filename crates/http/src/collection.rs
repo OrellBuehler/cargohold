@@ -4,8 +4,9 @@ use cargohold_contracts::{
     BulkResult, Count, Create, Delete, DeleteById, Document, DocumentPermission, Duplicate,
     Endpoint, Error, Find, FindById, FindVersionById, FindVersions, Id, IdType, RenameFile, Req,
     Response, RestoreVersion, Result, SanitizedCollection, Update, UpdateById, Validate, Value,
-    document, json, json_response,
+    document, js_number, js_number_to_string, json, json_response,
 };
+use cargohold_fields::js::parse_float;
 use http::StatusCode;
 
 use crate::{
@@ -65,30 +66,21 @@ fn id(req: &Req) -> Result<Option<Id>> {
     let Some(id) = req.route_params.get("id").and_then(Value::as_str) else {
         return Ok(None);
     };
+    Ok(Some(if has_number_ids(req)? {
+        leading_number(id)
+    } else {
+        id.into()
+    }))
+}
+
+fn has_number_ids(req: &Req) -> Result<bool> {
     let id_type = collection(req)?.custom_id_type;
-    if req.cms.db.default_id_type() == IdType::Text || id_type == Some(IdType::Text) {
-        return Ok(Some(id.into()));
-    }
-    Ok(Some(leading_number(id)))
+    Ok(req.cms.db.default_id_type() == IdType::Number && id_type != Some(IdType::Text))
 }
 
 fn leading_number(text: &str) -> Id {
-    let text = text.trim_start();
-    let digits = text.trim_start_matches(['+', '-']);
-    let sign = text.len() - digits.len();
-    let whole = digits
-        .find(|character: char| !character.is_ascii_digit())
-        .unwrap_or(digits.len());
-    let fraction = digits[whole..]
-        .strip_prefix('.')
-        .map(|rest| rest.bytes().take_while(u8::is_ascii_digit).count())
-        .filter(|length| *length > 0);
-    let end = sign + whole + fraction.map_or(0, |length| length + 1);
-    let number = &text[..end];
-    number.parse::<i64>().map_or_else(
-        |_| if number.is_empty() { "NaN" } else { number }.into(),
-        Id::Number,
-    )
+    let number = parse_float(text);
+    Id::from_value(&js_number(number)).unwrap_or_else(|| js_number_to_string(number).into())
 }
 
 pub(crate) fn body(req: &Req) -> Document {
@@ -217,8 +209,10 @@ fn bulk_response(req: &Req, result: BulkResult, success: &str, failure: &str) ->
 }
 
 async fn access(req: Req) -> Result<Response> {
+    let id = id(&req)?;
+    let is_missing = has_number_ids(&req)? && [Some(0.into()), Some("NaN".into())].contains(&id);
     let args = DocumentPermission {
-        id: id(&req)?,
+        id: id.filter(|_| !is_missing),
         data: req.data.is_some().then(|| body(&req)),
         ..DocumentPermission::new(collection(&req)?.slug.as_str())
     };
@@ -439,7 +433,13 @@ mod tests {
             ("1.x", Id::Number(1)),
             ("abc", "NaN".into()),
             ("../users/me", "NaN".into()),
-            ("99999999999999999999", "99999999999999999999".into()),
+            ("99999999999999999999", "100000000000000000000".into()),
+            ("1e3", Id::Number(1000)),
+            ("2.0", Id::Number(2)),
+            (".5", "0.5".into()),
+            ("-0", Id::Number(0)),
+            ("--1", "NaN".into()),
+            ("Infinity", "Infinity".into()),
         ] {
             assert_eq!(leading_number(text), expected, "{text}");
         }

@@ -91,7 +91,11 @@ pub fn hidden_access_count_read_access(args: AccessArgs) -> Access {
 fn has_id(args: &AccessArgs) -> bool {
     match args.id {
         Some(Id::Number(id)) => id != 0,
-        Some(Id::Text(_)) => args.req.cms.db.default_id_type() == IdType::Text,
+        Some(Id::Text(ref id)) => {
+            let number = id.parse::<f64>();
+            args.req.cms.db.default_id_type() == IdType::Text
+                || number.is_ok_and(|number| !number.is_nan() && number != 0.0)
+        }
         None => false,
     }
 }

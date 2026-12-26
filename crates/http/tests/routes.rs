@@ -103,6 +103,20 @@ impl GlobalOperations for Echo {
     }
 }
 
+#[async_trait]
+impl AuthOperations for Echo {
+    async fn document_permissions(
+        &self,
+        _: Req,
+        args: DocumentPermission,
+    ) -> Result<CollectionPermissions> {
+        Ok(CollectionPermissions {
+            update: args.id.is_some().into(),
+            ..CollectionPermissions::default()
+        })
+    }
+}
+
 async fn cms(change: impl FnOnce(&mut Settings)) -> Cms {
     let mut settings = Settings {
         localization: Some(Localization::new(vec!["en".into(), "de".into()], "en")),
@@ -138,6 +152,7 @@ async fn cms(change: impl FnOnce(&mut Settings)) -> Cms {
             read: Arc::new(Echo),
             write: Arc::new(Echo),
             globals: Arc::new(Echo),
+            auth: Arc::new(Echo),
             ..Operations::default()
         },
     })
@@ -173,6 +188,25 @@ fn run(test: impl Future<Output = ()>) {
         .enable_all()
         .build();
     runtime.unwrap().block_on(test);
+}
+
+#[test]
+fn permissions_without_a_real_id_are_those_of_a_new_document() {
+    run(async {
+        let cms = cms(|_| {}).await;
+        for (id, expected) in [
+            ("1e3", json!({ "update": true })),
+            ("-1", json!({ "update": true })),
+            ("0", json!({})),
+            ("0.0", json!({})),
+            ("abc", json!({})),
+            ("", json!({})),
+        ] {
+            let path = format!("/api/posts/access/{id}");
+            let (_, permissions) = call(&cms, Method::POST, &path, None).await;
+            assert_eq!(permissions, expected, "{id}");
+        }
+    });
 }
 
 #[test]

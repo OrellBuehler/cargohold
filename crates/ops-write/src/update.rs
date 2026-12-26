@@ -3,7 +3,8 @@ use std::sync::Arc;
 use cargohold_auth::{change_password, ensure_username_or_email};
 use cargohold_contracts::{
     AfterReadFields, BulkResult, Document, DocumentExt, EntityConfig, Error, HookOperation, Id,
-    OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field, js_date_string,
+    IdType, OperationArgs, Req, Result, Update, UpdateById, Value, Where, db, field,
+    js_date_string,
 };
 use cargohold_files::{
     Downloads, FileChange, FileOperation, Generate, Generated, change_files, generate,
@@ -109,7 +110,10 @@ pub(crate) async fn update_by_id(
         args.unpublish_all_locales,
     );
     let UpdateById { id, mut data, .. } = args;
-    if matches!(&id, Id::Text(id) if id.is_empty()) || id == Id::Number(0) {
+    let id_type = collection.custom_id_type;
+    let is_number = id_type.unwrap_or(req.cms.db.default_id_type()) == IdType::Number;
+    let is_missing = matches!(&id, Id::Text(id) if id.is_empty() || is_number && id == "NaN");
+    if is_missing || id == Id::Number(0) {
         return Err(Error::api(
             "Missing ID of document to update.",
             StatusCode::BAD_REQUEST,
