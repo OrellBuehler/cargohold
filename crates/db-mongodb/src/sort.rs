@@ -15,7 +15,7 @@ pub(crate) struct Sorting<'b> {
     pub locale: Option<&'b str>,
     pub has_timestamps: bool,
     pub is_version: bool,
-    pub is_shared: bool,
+    pub is_join: bool,
 }
 
 fn is_unique(fields: &[FlattenedField], path: &str) -> bool {
@@ -152,7 +152,7 @@ impl Access<'_> {
             locale,
             has_timestamps,
             is_version,
-            is_shared,
+            is_join,
         } = sorting;
         let fallback = SortKey {
             path: if has_timestamps { "createdAt" } else { "id" },
@@ -165,7 +165,7 @@ impl Access<'_> {
         };
         let mut keys: Vec<SortKey<'_>> = given.filter(is_path).collect();
         let is_total =
-            is_shared || !is_version && keys.iter().any(|key| is_unique(fields.list, key.path));
+            is_join || !is_version && keys.iter().any(|key| is_unique(fields.list, key.path));
         let has_fallback = keys.iter().any(|key| key.path == fallback.path);
         let needs_fallback = !self.storage.behavior.disables_fallback_sort && !is_total;
         if keys.is_empty() || (needs_fallback && !has_fallback) {

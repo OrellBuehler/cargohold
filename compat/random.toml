@@ -242,8 +242,8 @@ difference = '^status: Payload 200, Cargohold 400 '
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "A default value that a function does not know is `null`, JavaScript has `undefined`"
-difference = '\.defaultValueFromReq: Payload nothing, Cargohold null$'
+reason = "What a function does not know is `null`, JavaScript has `undefined`"
+difference = '\.(defaultValueFromReq|thumbnailURL): Payload nothing, Cargohold null$'
 
 [[on_purpose]]
 area = "mongodb"
@@ -312,3 +312,22 @@ databases = ["mongodb"]
 reason = "Sorting works for the names of blocks and for translated fields inside groups, arrays and blocks"
 request = '[?&]sort=-?\w+\.'
 difference = '^body\.docs\.\d+\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A join field that is read in all languages has its documents"
+difference = '^[\w ]+: body\.[\w.]+: Payload nothing, Cargohold \{.*"docs":\['
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Empty groups in blocks and translated values are kept"
+difference = ': Payload nothing, Cargohold \{("\w+":(\[\]|\{\}),?)*\}$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "An empty list in place of a group leaves the group as it is"
+request = '"\w+":\[\]'
+difference = ': body\.[\w.]+: Payload nothing, Cargohold '

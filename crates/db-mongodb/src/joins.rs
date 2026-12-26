@@ -340,7 +340,7 @@ impl<'a> Access<'a> {
             locale,
             has_timestamps: true,
             is_version: false,
-            is_shared: is_polymorphic && !self.storage.behavior.joins_by_queries,
+            is_join: !self.storage.behavior.joins_by_queries,
         };
         let shared = Fields {
             list: &all,

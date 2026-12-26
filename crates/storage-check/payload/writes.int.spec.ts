@@ -156,8 +156,9 @@ const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 1
 
 const difference = (a: any, b: any, at: string, locales: string[] = []): string | undefined => {
   const isLostGroup = a === undefined && b && !Array.isArray(b) && locales.includes(at.split('.').pop()!)
-  // Mongoose drops the empty objects of blocks and translated values
-  const isDropped = process.env.PAYLOAD_DATABASE === 'mongodb' && a === undefined && isEmpty(b)
+  // Mongoose drops the empty objects of blocks and translated values, Cargohold those of points in arrays
+  const isDropped =
+    process.env.PAYLOAD_DATABASE === 'mongodb' && ((a === undefined && isEmpty(b)) || (b === undefined && isEmpty(a)))
   // Payload cuts numbers of rows to 15 digits on SQLite
   const isCut = typeof a === 'number' && typeof b === 'number' && Number(b.toPrecision(15)) === a
   if (Object.is(a, b) || isLostGroup || isDropped || isCut) {

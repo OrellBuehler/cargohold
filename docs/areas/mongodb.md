@@ -67,7 +67,7 @@ Writing:
 
 - An empty object in a block or a translated field is kept. Mongoose leaves it out.
 - A field named `id` inside a group or a tab is stored. Payload loses it.
-- Point fields always get their index.
+- Point fields always get their index. A row or block without its point is stored without one, because MongoDB cannot index a list in which some points are empty. Payload stores an empty point there and can fail with a server error.
 - The collection `globals` gets no indexes. It has one document per global, and Payload creates indexes for one global that get in the way of another one.
 - `update_many` with `returning` answers with the documents that were changed. In Payload they can be missing when the change makes them leave the filter.
 - `update_global` creates the global when it does not exist yet.

@@ -1,7 +1,7 @@
 mod common;
 
 use cargohold::{
-    Cms, Collection, CompoundIndex, Config, Error, Join, Joins, Localization, Sort, Value,
+    Cms, Collection, CompoundIndex, Config, Error, Join, Joins, Localization, Sort, Value, array,
     checkbox,
     db::{
         Create, DbContext, DeleteMany, DropDatabase, Execute, ExecuteScript, Find, FindOne, Reset,
@@ -384,16 +384,21 @@ async fn unique_indexes_skip_documents_without_a_required_field() {
 
 #[tokio::test]
 async fn places_are_only_searched_in_points() {
-    with_database("points", async |db, _| {
+    with_database("points", async |db, database| {
         let posts = Collection::new("posts")
             .versions(false)
             .field(text("title"))
-            .field(point("place"));
+            .field(point("place"))
+            .field(array("stops").field(point("place")));
         let cms = start(Config::new("secret", db).collection(posts)).await;
         let ctx = DbContext::default();
         let place = json!({ "type": "Point", "coordinates": [8.5, 47.4] });
-        let post = document! { "title": "One", "place": place };
+        let stops = json!([{ "place": place }, {}, { "place": null }]);
+        let post = document! { "title": "One", "place": place, "stops": stops };
         create(&cms, &ctx, "posts", post).await;
+        let stored = stored(&database, "posts").await.remove(0);
+        let stops = stored.get_array("stops").unwrap();
+        assert!(stops[1..].iter().all(|stop| *stop == doc! {}.into()));
         let square = json!({
             "type": "Polygon",
             "coordinates": [[[8, 47], [9, 47], [9, 48], [8, 48], [8, 47]]],

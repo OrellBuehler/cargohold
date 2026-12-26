@@ -20,6 +20,7 @@ struct Writer<'a> {
     locales: &'a [String],
     operators: Option<Operators>,
     is_new: bool,
+    is_in_row: bool,
     problems: Vec<(String, String)>,
 }
 
@@ -108,6 +109,7 @@ impl<'a> Writer<'a> {
             locales,
             operators: None,
             is_new,
+            is_in_row: false,
             problems: Vec::new(),
         }
     }
@@ -151,8 +153,18 @@ impl<'a> Writer<'a> {
     fn missing(&mut self, node: &Node, path: &str) -> Result<Option<Bson>> {
         match &node.default {
             Some(value) => self.plain(node, value.clone(), path),
-            None => Ok(matches!(node.kind, Kind::Point).then(|| Document::new().into())),
+            None => {
+                let has_empty = matches!(node.kind, Kind::Point) && !self.is_in_row;
+                Ok(has_empty.then(|| Document::new().into()))
+            }
         }
+    }
+
+    fn row(&mut self, level: &Level, row: Data, path: &str, base: Document) -> Result<Document> {
+        let is_in_row = std::mem::replace(&mut self.is_in_row, true);
+        let stored = self.level(level, row, path, base);
+        self.is_in_row = is_in_row;
+        stored
     }
 
     fn entries(
@@ -190,12 +202,13 @@ impl<'a> Writer<'a> {
     }
 
     fn node(&mut self, node: &Node, value: Value, path: &str) -> Result<Option<Bson>> {
-        if !node.is_localized {
+        if !node.is_localized || matches!(node.kind, Kind::Join) {
             return self.plain(node, value, path);
         }
         let mut values = match value {
             Value::Null => return Ok(Some(Bson::Null)),
             Value::Object(values) => values,
+            Value::Array(items) if items.is_empty() => Data::new(),
             value => {
                 self.fail("Object", &value, path);
                 return Ok(None);
@@ -286,7 +299,8 @@ impl<'a> Writer<'a> {
 
     fn item(&mut self, kind: &Kind, value: Value, path: &str) -> Result<Option<Bson>> {
         if value.is_null() {
-            return Ok(Some(Bson::Null));
+            let is_left_out = matches!(kind, Kind::Point) && self.is_in_row;
+            return Ok((!is_left_out).then_some(Bson::Null));
         }
         let mut object = |value: Value| match value {
             Value::Object(object) => Some(object),
@@ -308,7 +322,7 @@ impl<'a> Writer<'a> {
             }
             Kind::Rows(level) => match object(value) {
                 Some(row) => {
-                    let stored = self.level(level, row, path, Document::new())?;
+                    let stored = self.row(level, row, path, Document::new())?;
                     Ok(Some(Bson::Document(stored)))
                 }
                 None => Ok(None),
@@ -324,7 +338,7 @@ impl<'a> Writer<'a> {
                     return Ok(Some(Bson::Document(doc! { "blockType": slug })));
                 };
                 let base = doc! { "blockType": slug };
-                let stored = self.level(level, row, path, base)?;
+                let stored = self.row(level, row, path, base)?;
                 Ok(Some(Bson::Document(stored)))
             }
             Kind::Point => {

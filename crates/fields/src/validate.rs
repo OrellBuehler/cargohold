@@ -433,10 +433,11 @@ fn related<'a>(
 ) -> (Option<&'a str>, Option<&'a Value>) {
     match relation_to {
         Relation::One(collection) => (Some(collection), Some(value)),
-        Relation::Many(_) => (
-            value.get("relationTo").and_then(Value::as_str),
-            value.get("value"),
-        ),
+        Relation::Many(_) => {
+            let collection = value.get("relationTo").filter(|slug| is_truthy(Some(slug)));
+            let id = collection.and_then(|_| value.get("value"));
+            (collection.and_then(Value::as_str), id)
+        }
     }
 }
 
