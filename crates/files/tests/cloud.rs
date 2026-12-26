@@ -6,13 +6,15 @@ use std::{
 
 use bytes::Bytes;
 use cargohold::{
-    AccessArgs, Body, CloudAdapter, CloudCollection, CloudFile, CloudFolder, CloudStorage,
-    CloudUpload, Cms, Collection, CollectionVersions, Config, Create, DeleteById, Document,
-    DocumentExt, Error, File, FindById, GenerateInstructions, Id, ImageSize, LocalApi, Memory,
-    RenameFile, Req, Response, RestoreVersion, Result, Select, SharpCollection, Start, UpdateById,
-    UploadHandlerArgs, UploadInstructions, Value,
+    AccessArgs, Body, ByteRange, CanTransformArgs, CloudAdapter, CloudCollection, CloudFile,
+    CloudFolder, CloudStorage, CloudUpload, Cms, Collection, CollectionVersions, Config, Create,
+    DeleteById, Document, DocumentExt, Error, File, FindById, GenerateInstructions, Id, ImageSize,
+    LocalApi, Memory, RenameFile, Req, Response, RestoreVersion, Result, Select, SharpCollection,
+    Start, TransformOperation, TransformPlan, TransformRequestArgs, TransformVariantArgs,
+    TransformedRequest, TransformedVariant, UpdateById, UploadHandlerArgs, UploadInstructions,
+    UploadTransformer, Value,
     db::{DbContext, Find, FindOne, UpdateOne, UpdateVersion},
-    document, field, handle, json, sharp_transformer, start_with, text,
+    document, field, handle, json, register_upload_variants, sharp_transformer, start_with, text,
 };
 use http::{Method, Request, StatusCode};
 
@@ -22,6 +24,7 @@ struct State {
     fails_copy: Option<StatusCode>,
     fails_upload: Option<usize>,
     files: BTreeMap<String, Bytes>,
+    ranges: Vec<Option<String>>,
     uploads: usize,
 }
 
@@ -102,8 +105,21 @@ impl CloudAdapter for Cloud {
     async fn serve(&self, folder: &CloudFolder, args: UploadHandlerArgs) -> Result<Response> {
         let key = folder.key_of(&args).await?;
         let mut response = Response::default();
+        let range = args.req.headers.get("range");
+        let range = range.map(|range| range.to_str().unwrap().to_owned());
+        self.state.lock().unwrap().ranges.push(range.clone());
         match self.read(&key) {
-            Some(data) => {
+            Some(mut data) => {
+                if let Some(range) = range {
+                    let (start, end) = range["bytes=".len()..].split_once('-').unwrap();
+                    let start: usize = start.parse().unwrap();
+                    let end = end.parse().unwrap_or(usize::MAX).min(data.len() - 1);
+                    let range = format!("bytes {start}-{end}/{}", data.len());
+                    let headers = response.headers_mut();
+                    headers.insert("content-range", range.parse().unwrap());
+                    *response.status_mut() = StatusCode::PARTIAL_CONTENT;
+                    data = data.slice(start..=end);
+                }
                 let size = data.len().into();
                 response.headers_mut().insert("content-length", size);
                 *response.body_mut() = data.into();
@@ -124,12 +140,14 @@ impl CloudAdapter for Cloud {
         _folder: &CloudFolder,
     ) -> Option<UploadInstructions> {
         let generate = |args: GenerateInstructions| json!({ "file": { "filename": args.upload.filename, "uploadReference": {} } });
-        (collection.slug == "referenced").then(|| UploadInstructions {
-            generate: cargohold::Function::new(generate),
-            requires_receipt: false,
-            segments: None,
-            use_in_admin: false,
-        })
+        ["referenced", "filmed"]
+            .contains(&&*collection.slug)
+            .then(|| UploadInstructions {
+                generate: cargohold::Function::new(generate),
+                requires_receipt: false,
+                segments: None,
+                use_in_admin: false,
+            })
     }
 }
 
@@ -192,6 +210,16 @@ impl Site {
         change: impl FnOnce(&Cloud, CloudStorage) -> CloudStorage,
         collections: impl IntoIterator<Item = Collection>,
     ) -> Self {
+        let sized = SharpCollection::new().variants([ImageSize::new("small").width(10)]);
+        let sharp = sharp_transformer().collection("sized", sized);
+        Self::with_transformer(change, collections, sharp).await
+    }
+
+    async fn with_transformer(
+        change: impl FnOnce(&Cloud, CloudStorage) -> CloudStorage,
+        collections: impl IntoIterator<Item = Collection>,
+        transformer: impl Into<UploadTransformer>,
+    ) -> Self {
         let cloud = Cloud::default();
         let options = || CloudCollection::new().adapter(cloud.clone());
         let plugin = CloudStorage::new()
@@ -205,9 +233,7 @@ impl Site {
             .collection(media("sized", false))
             .collections(collections);
         config.settings.storage.push(change(&cloud, plugin).into());
-        let sized = SharpCollection::new().variants([ImageSize::new("small").width(10)]);
-        let sharp = sharp_transformer().collection("sized", sized);
-        config.settings.upload.transformers.push(sharp.into());
+        config.settings.upload.transformers.push(transformer.into());
         let cms = start_with(config, Start::Command).await.unwrap();
         Self { cloud, cms }
     }
@@ -262,6 +288,24 @@ impl Site {
         let response = handle(&self.cms, request.unwrap()).await;
         let (head, body) = response.into_parts();
         (head.status, body.collect(usize::MAX).await.unwrap())
+    }
+
+    async fn refer(&self, method: Method, path: &str, name: &str, mime_type: &str) -> Response {
+        let file = json!({
+            "filename": name,
+            "mimeType": mime_type,
+            "size": self.cloud.read(name).unwrap().len(),
+            "uploadReference": {},
+        });
+        let part = "--b\r\ncontent-disposition: form-data; name=";
+        let body =
+            format!("{part}\"_payload\"\r\n\r\n{{}}\r\n{part}\"file\"\r\n\r\n{file}\r\n--b--\r\n");
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "multipart/form-data; boundary=b")
+            .body(Body::from(Bytes::from(body)));
+        handle(&self.cms, request.unwrap()).await
     }
 
     async fn edit(&self, slug: &str, id: &Id, percent: u32, pixels: u32) -> Value {
@@ -561,22 +605,9 @@ async fn a_reference_without_a_receipt_names_the_file_of_the_provider() {
         (Method::PATCH, "b.png", Some(1)),
     ] {
         site.cloud.put(name, png(20));
-        let file = json!({
-            "filename": name,
-            "mimeType": "image/png",
-            "size": png(20).len(),
-            "uploadReference": {},
-        });
-        let part = "--b\r\ncontent-disposition: form-data; name=";
-        let body =
-            format!("{part}\"_payload\"\r\n\r\n{{}}\r\n{part}\"file\"\r\n\r\n{file}\r\n--b--\r\n");
         let id = id.map(|id| format!("/{id}")).unwrap_or_default();
-        let request = Request::builder()
-            .method(method)
-            .uri(format!("/api/referenced{id}"))
-            .header("content-type", "multipart/form-data; boundary=b")
-            .body(Body::from(Bytes::from(body)));
-        let response = handle(&site.cms, request.unwrap()).await;
+        let path = format!("/api/referenced{id}");
+        let response = site.refer(method, &path, name, "image/png").await;
         assert!(response.status().is_success(), "{response:?}");
         site.settle().await;
         let stored = site.stored("referenced", &Id::Number(1)).await;
@@ -584,6 +615,118 @@ async fn a_reference_without_a_receipt_names_the_file_of_the_provider() {
         assert_eq!(stored.at("original.filename").and_then(Value::as_str), None);
         assert_eq!(site.cloud.keys(), [name]);
         assert_eq!(site.cloud.read(name).unwrap(), png(20));
+    }
+}
+
+#[tokio::test]
+async fn only_the_needed_parts_of_a_film_are_read() {
+    let part = |name: &str, size: usize| {
+        let head = [&(size as u32).to_be_bytes()[..], name.as_bytes()].concat();
+        [head, vec![7; size - 8]].concat()
+    };
+    let start = b"\0\0\0\x18ftypisom\0\0\0\0isomiso2".to_vec();
+    let index = part("moov", 100);
+    let film: Bytes = [start.clone(), part("mdat", 200_000), index.clone()]
+        .concat()
+        .into();
+    let place = (film.len() - index.len()) as u64;
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let seen = read.clone();
+    let poster = UploadTransformer::new("poster")
+        .mime_types(["video/mp4"])
+        .init(|config: Config| {
+            let sizes = [("filmed", vec![ImageSize::new("poster")])];
+            register_upload_variants(config, "poster", sizes)
+        })
+        .transform_variant(move |args: TransformVariantArgs| {
+            let seen = seen.clone();
+            async move {
+                let range = ByteRange {
+                    start: place,
+                    end: None,
+                };
+                let bytes = args.source.read(Some(range)).await?;
+                seen.lock().unwrap().push(bytes);
+                Ok::<_, Error>(TransformedVariant::from(file("poster.png", png(20))))
+            }
+        });
+    let change = |cloud: &Cloud, plugin: CloudStorage| {
+        plugin.collection("filmed", CloudCollection::new().adapter(cloud.clone()))
+    };
+    let site = Site::with_transformer(change, [media("filmed", false)], poster).await;
+    site.cloud.put("film.mp4", film.clone());
+    let response = site
+        .refer(Method::POST, "/api/filmed", "film.mp4", "video/mp4")
+        .await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    assert_eq!(*read.lock().unwrap(), [Bytes::from(index)]);
+    let ranges = std::mem::take(&mut site.cloud.state.lock().unwrap().ranges);
+    let size = |range: Option<String>| {
+        let range = range.expect("the whole film is never read");
+        let (start, end) = range["bytes=".len()..].split_once('-').unwrap();
+        let end = end.parse().unwrap_or(film.len() - 1);
+        end - start.parse::<usize>().unwrap() + 1
+    };
+    let total: usize = ranges.into_iter().map(size).sum();
+    assert!(total < 8 * 1024, "{total}");
+    let doc = site.stored("filmed", &Id::Number(1)).await;
+    assert_eq!(doc.get("filesize"), Some(&film.len().into()));
+    let poster = doc.at("variants.poster.filename").and_then(Value::as_str);
+    let path = format!("/api/filmed/file/{}", poster.unwrap());
+    assert_eq!(
+        site.send(Method::GET, &path).await,
+        (StatusCode::OK, png(20))
+    );
+
+    site.cloud
+        .put("broken.mp4", [start, vec![0xff; 64]].concat());
+    let response = site
+        .refer(Method::POST, "/api/filmed", "broken.mp4", "video/mp4")
+        .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(read.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_file_built_on_request_is_found_by_its_folder() {
+    let crop = UploadTransformer::new("crop")
+        .mime_types(["image/png"])
+        .can_transform(|args: CanTransformArgs| TransformPlan {
+            can_transform: args.operation == TransformOperation::Request,
+            handled_transform_keys: vec!["crop".into()],
+            options: None,
+        })
+        .handle_request(async |args: TransformRequestArgs| {
+            Ok::<_, Error>(TransformedRequest {
+                is_complete: true,
+                response: Some(args.original_file.call(()).await?),
+            })
+        });
+    let change = |cloud: &Cloud, plugin: CloudStorage| {
+        plugin.collection("built", CloudCollection::new().adapter(cloud.clone()))
+    };
+    let site = Site::with_transformer(change, [media("built", false)], crop).await;
+    let mut docs = Vec::new();
+    let side = json!({ "x": 0, "y": 0, "width": 9, "height": 9 });
+    for (prefix, width) in [("a", 20), ("b", 30)] {
+        let data = document! { "prefix": prefix, "_transforms": { "crop": side } };
+        let create = Create::new("built", data).file(file("a.png", png(width)));
+        let doc = site.cms.create(create.override_access(true)).await.unwrap();
+        assert_eq!(doc.get("_stored"), Some(&false.into()));
+        docs.push((doc, width));
+    }
+    for (doc, width) in docs {
+        assert_eq!(doc.text("filename"), Some("a.png"));
+        let find = FindById::new("built", doc.id().unwrap())
+            .override_access(true)
+            .select(Select::include(["url"]));
+        let selected = site.cms.find_by_id(find).await.unwrap().unwrap();
+        assert_eq!(selected.get("url"), doc.get("url"));
+        let url = doc.text("url").unwrap();
+        assert_eq!(
+            site.send(Method::GET, url).await,
+            (StatusCode::OK, png(width))
+        );
     }
 }
 
