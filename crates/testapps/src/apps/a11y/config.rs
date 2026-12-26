@@ -8,11 +8,13 @@ use cargohold::{
     text,
 };
 
-use crate::apps::a11y::{
-    collections::{media, posts, users},
-    globals::menu,
+use crate::apps::{
+    a11y::{
+        collections::{media, posts, users},
+        globals::menu,
+    },
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
 };
-use crate::apps::helpers::shared::media_sharp_transformer::media_sharp_transformer;
 
 fn folder_collection() -> Collection {
     Collection::new("payload-folders")

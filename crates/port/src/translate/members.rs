@@ -11,13 +11,17 @@ pub enum Kind {
     Cookies,
     Data,
     Date,
+    DateFormat,
     Document,
     Documents,
+    Entry,
     Enumeration(&'static str, bool),
+    Environment,
     Error,
     Fetched,
     Fields(&'static [Member]),
     Flag,
+    Form,
     Found,
     Header,
     Headers,
@@ -33,12 +37,14 @@ pub enum Kind {
     Logger,
     Map,
     Number,
+    NumberFormat,
     Object,
     Optional,
     Owned,
     Params,
     Pattern,
     Query,
+    Raw,
     Request,
     ResponseHeaders,
     Scalar,
@@ -60,6 +66,7 @@ pub const REQUEST: &[Member] = &[
     ("context", ".context", Context),
     ("data", ".data", Optional),
     ("file", ".file", Flag),
+    ("fileTransform", ".is_file_transform", Bool),
     ("headers", ".headers", Headers),
     ("i18n", ".i18n", I18n),
     ("locale", ".locale", Scalar),
@@ -106,6 +113,7 @@ pub const FETCHED: &[Member] = &[
     ("headers", ".headers", Headers),
     ("ok", ".is_ok()", Bool),
     ("status", ".status", Integer),
+    ("statusText", ".status_text", Text),
     ("url", ".url", Text),
 ];
 
@@ -148,6 +156,12 @@ pub const DISTINCT: &[Member] = &[
 ];
 
 pub const COUNT: &[Member] = &[("totalDocs", ".total_docs", Integer)];
+
+pub const AUTHENTICATED: &[Member] = &[
+    ("permissions", ".permissions", Kind::Unknown("permissions")),
+    ("responseHeaders", ".response_headers", Headers),
+    ("user", ".user", Optional),
+];
 
 pub const LOGIN: &[Member] = &[
     ("exp", ".exp", Scalar),
@@ -480,6 +494,23 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("depth", ".depth", Scalar),
             ]),
         )]),
+        "CanTransformArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collectionSlug", ".collection_slug", Text),
+                ("doc", ".doc", Object),
+                ("documentID", ".document_id", Optional),
+                ("mimeType", ".mime_type", Text),
+                (
+                    "operation",
+                    ".operation",
+                    Enumeration("TransformOperation", false),
+                ),
+                ("originalDoc", ".original_doc", Object),
+                ("variantName", ".variant_name", Scalar),
+            ]),
+        )]),
         "DocUrlArgs" => table(&[(
             "",
             Fields(&[
@@ -577,5 +608,5 @@ const FIELD_OPERATION_ALWAYS: Member = (
 );
 
 pub fn is_answer(members: &[Member]) -> bool {
-    [BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
+    [AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
 }

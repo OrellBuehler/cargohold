@@ -1,9 +1,9 @@
 use cargohold::{Config, TypescriptConfig, UploadConfig, richtext::lexical};
 
-use crate::apps::group_by::collections::{
-    categories, media, no_groupable, pages, posts, relationships,
+use crate::apps::{
+    group_by::collections::{categories, media, no_groupable, pages, posts, relationships},
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
 };
-use crate::apps::helpers::shared::media_sharp_transformer::media_sharp_transformer;
 
 pub fn config(config: Config) -> Config {
     config

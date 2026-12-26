@@ -41,6 +41,16 @@ impl Edits {
         });
     }
 
+    fn surround(&mut self, start: u32, end: u32, before: String) {
+        self.insert(start, before);
+        self.0.push(Edit {
+            at: end,
+            until: end,
+            order: (0, i64::MAX),
+            text: ")".into(),
+        });
+    }
+
     fn replace(&mut self, start: u32, end: u32, text: &str) {
         self.0.push(Edit {
             at: start,
@@ -114,9 +124,46 @@ fn instrument_file(project: &Project<'_>, id: FileId, captures: &Captures) -> St
             }
             SiteKind::Function => instrument_function(project, id, site, &mut edits),
             SiteKind::Call => instrument_call(project, id, site, captures, &mut edits),
+            SiteKind::Choice => instrument_choice(project, site, &mut edits),
+            SiteKind::Decision => {
+                edits.surround(
+                    span.start,
+                    span.end,
+                    format!("__cargohold.decided({site}, "),
+                );
+            }
         }
     }
-    edits.apply(file.source)
+    let source = edits.apply(file.source);
+    if !project.reads_environment(id, file.program.span) {
+        return source;
+    }
+    let names = project.known_names(id);
+    let getters = names
+        .iter()
+        .map(|name| format!("get {name}() {{ return {name} }}"));
+    let getters: Vec<String> = getters.collect();
+    format!(
+        "{source}\n;__cargohold.file({id}, () => ({{{}}}));\n",
+        getters.join(", ")
+    )
+}
+
+fn instrument_choice(project: &Project<'_>, site: SiteId, edits: &mut Edits) {
+    let span = project.sites[site].span;
+    let start = format!("__cargohold.choice({site}, ");
+    edits.wrap(span.start, span.end, start, "))".into());
+    let (test, yes, no) = match project.kind(site) {
+        AstKind::ConditionalExpression(choice) => {
+            (&choice.test, &choice.consequent, Some(&choice.alternate))
+        }
+        AstKind::LogicalExpression(choice) => (&choice.left, &choice.right, None),
+        _ => return,
+    };
+    edits.replace(test.span().end, yes.span().start, ", () => (");
+    if let Some(no) = no {
+        edits.replace(yes.span().end, no.span().start, "), () => (");
+    }
 }
 
 fn environment(project: &Project<'_>, id: FileId, site: SiteId) -> String {

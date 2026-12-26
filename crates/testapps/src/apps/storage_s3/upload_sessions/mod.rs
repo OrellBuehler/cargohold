@@ -1,3 +1,3 @@
 pub mod collections;
 pub mod config;
-mod fail_initiation;
+pub mod fail_initiation;

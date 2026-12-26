@@ -17,6 +17,12 @@ pub fn text_response(status: StatusCode, text: impl Js) -> Result<Response> {
     Ok(response)
 }
 
+pub fn bytes_response(status: StatusCode, bytes: impl Into<Body>) -> Result<Response> {
+    let mut response = empty_response(status)?;
+    *response.body_mut() = bytes.into();
+    Ok(response)
+}
+
 pub trait WithHeader {
     fn with_header(self, name: impl Js, value: impl Js) -> Self;
     fn with_headers(self, headers: &HeaderMap) -> Self;

@@ -221,6 +221,7 @@ fn request(cms: &Cms, json: &Value) -> Req {
             .config
             .i18n
             .language(word("language").unwrap_or(&cms.config.i18n.fallback_language));
+        parts.is_file_transform = json.get("fileTransform") == Some(&Value::Bool(true));
         parts.operation = operation(word("operation"));
         parts.transaction = word("transaction").map(Into::into);
         parts

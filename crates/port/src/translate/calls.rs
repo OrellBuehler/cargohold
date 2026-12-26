@@ -9,6 +9,7 @@ use super::{
     Translator,
     callbacks::only_expressions,
     conditions::{Condition, variant},
+    intl::intl_name,
     part, source,
     statements::branch,
     stop,
@@ -23,7 +24,22 @@ use crate::{
 
 pub const MAX_DEPTH: usize = 5;
 
+fn is_optional(callee: &Expression<'_>) -> bool {
+    match part(callee) {
+        Some(Part::Static(member)) => member.optional || is_optional(&member.object),
+        _ => false,
+    }
+}
+
 impl<'t, 'a> Translator<'t, 'a> {
+    pub fn known(&self, name: &str) -> Option<&'t Value> {
+        let own = self.environment.iter().find(|(own, _)| own == name);
+        match own {
+            Some((_, value)) => Some(value),
+            None => self.graph.known(self.file, name),
+        }
+    }
+
     pub fn outside(&self, file: FileId, environment: &'t [(String, Value)]) -> Self {
         Self {
             project: self.project,
@@ -34,6 +50,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             aliases: HashMap::new(),
             functions: self.functions.clone(),
             root: self.root,
+            request: self.request.clone(),
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
@@ -60,6 +77,12 @@ impl<'t, 'a> Translator<'t, 'a> {
 
 impl<'a> Translator<'_, 'a> {
     pub fn call_condition(&mut self, call: &CallExpression<'a>) -> Result<Option<Condition>> {
+        if let Some(condition) = self.package_condition(call)? {
+            return Ok(Some(condition));
+        }
+        if let Some(code) = self.is_same_secret(call)? {
+            return Ok(Some(Condition::new(code)));
+        }
         let first = call.arguments.first().and_then(Argument::as_expression);
         match (&call.callee, first) {
             (Expression::Identifier(name), Some(first))
@@ -152,7 +175,7 @@ impl<'a> Translator<'_, 'a> {
                     quote(&name.to_ascii_lowercase())
                 ))));
             }
-            ("has", Kind::Cookies | Kind::LinkParams | Kind::Query) => {
+            ("has", Kind::Cookies | Kind::LinkParams | Kind::Params | Kind::Query) => {
                 let term = self.web_value(&object, "get", first)?;
                 return Ok(term.map(|term| Condition::new(format!("{}.is_some()", term.code))));
             }
@@ -240,6 +263,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
+        if let Some(term) = self.package_call(call)? {
+            return Ok(term);
+        }
         if let Some(term) = self.web_call(call)? {
             return Ok(term);
         }
@@ -309,6 +335,9 @@ impl<'a> Translator<'_, 'a> {
             return unknown(self);
         };
         let method = callee.property.name.as_str();
+        if let Some(name) = intl_name(&call.callee) {
+            return self.intl(name, &call.arguments);
+        }
         if self.is_global(&callee.object) {
             let name = self.snippet(&callee.object);
             let name = format!("{}.{method}", name.trim_matches('`'));
@@ -325,6 +354,24 @@ impl<'a> Translator<'_, 'a> {
                     let term = self.value(first)?;
                     let code = self.by_reference(&term)?;
                     Ok(Term::new(format!("stringify({code})"), Kind::Text))
+                }
+                ("`JSON`", "stringify", Some(first)) => {
+                    let arguments = only_expressions(&call.arguments).unwrap_or_default();
+                    let [_, rules, indent] = arguments.as_slice() else {
+                        return unknown(self);
+                    };
+                    let rules = self.value(rules)?;
+                    if !rules.constant.is_null()
+                        || !matches!(rules.kind, Kind::Constant | Kind::Undefined)
+                    {
+                        return stop("chooses what `JSON.stringify` writes");
+                    }
+                    let (term, indent) = (self.value(first)?, self.value(indent)?);
+                    let (code, indent) = (self.by_reference(&term)?, self.by_reference(&indent)?);
+                    Ok(Term::new(
+                        format!("stringify_with({code}, {indent})"),
+                        Kind::Text,
+                    ))
                 }
                 ("`JSON`", "parse", Some(first)) if call.arguments.len() == 1 => {
                     self.must_throw()?;
@@ -365,7 +412,19 @@ impl<'a> Translator<'_, 'a> {
             return Ok(term);
         }
         match (object.kind, method, first) {
-            (Kind::Fetched, "json" | "text", None) => self.fetched(&object, method),
+            (Kind::Fetched, "arrayBuffer" | "bytes" | "json" | "text", None) => {
+                self.fetched(&object, method)
+            }
+            (Kind::Entry, "arrayBuffer" | "bytes" | "text", None) => {
+                self.must_throw()?;
+                Ok(match method {
+                    "text" => Term::new(format!("{}.text()?", object.code), Kind::Text),
+                    _ => Term::new(format!("{}.bytes()?", object.code), Kind::Raw),
+                })
+            }
+            (Kind::Request, "formData", None) => {
+                self.wait(&format!("read_form(&{})", object.code), Kind::Form)
+            }
             (Kind::Request, "json", None) => {
                 self.wait(&format!("read_json(&{})", object.code), Kind::Item)
             }
@@ -379,7 +438,20 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
                 "filter" | "find" | "findIndex" | "findLast" | "flatMap" | "map",
                 Some(callback),
-            ) => self.list(&object, method, callback),
+            ) => {
+                let term = self.list(&object, method, callback)?;
+                if term.kind != Kind::Item || !object.is_place || !is_optional(&call.callee) {
+                    return Ok(term);
+                }
+                let list = self.reference(&object)?;
+                Ok(Term::new(
+                    format!(
+                        "if {list}.is_nullish() {{ None }} else {{ Some({}) }}",
+                        term.code
+                    ),
+                    Kind::Owned,
+                ))
+            }
             (Kind::Integer, "toString", None) => Ok(Term::new(
                 format!("{}.to_string()", object.code),
                 Kind::Text,
@@ -412,7 +484,8 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             (
-                Kind::Header
+                Kind::Entry
+                | Kind::Header
                 | Kind::Item
                 | Kind::Json
                 | Kind::Number
@@ -420,7 +493,7 @@ impl<'a> Translator<'_, 'a> {
                 | Kind::Scalar
                 | Kind::Text,
                 "toLocaleLowerCase" | "toLocaleUpperCase" | "toLowerCase" | "toString"
-                | "toUpperCase" | "trim",
+                | "toUpperCase" | "trim" | "trimEnd" | "trimStart",
                 None,
             ) => {
                 let code = self.reference(&object)?;
@@ -432,6 +505,8 @@ impl<'a> Translator<'_, 'a> {
                         Term::new(format!("{code}.lower_case()"), Kind::Scalar)
                     }
                     "trim" => Term::new(format!("{code}.trimmed()"), Kind::Scalar),
+                    "trimEnd" => Term::new(format!("{code}.trimmed_end()"), Kind::Scalar),
+                    "trimStart" => Term::new(format!("{code}.trimmed_start()"), Kind::Scalar),
                     _ => Term::new(format!("{code}.to_text()"), Kind::Text),
                 })
             }
@@ -479,6 +554,7 @@ impl<'a> Translator<'_, 'a> {
         if is_given
             || self.is_global(&call.callee)
             || self.package_function(&call.callee).is_some()
+            || self.package_of(&call.callee).is_some()
             || self.is_own_call(call)
         {
             return Ok(None);
@@ -606,7 +682,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn helper_named(&mut self, name: &str) -> Result<(Self, Source<'a>)> {
         let unknown = || stop(format!("calls `{name}`"));
-        let Some((_, value)) = self.environment.iter().find(|(own, _)| own == name) else {
+        let Some(value) = self.known(name) else {
             return unknown();
         };
         let Item::Node(_, node) = self.graph.item(value) else {

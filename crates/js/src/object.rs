@@ -1,8 +1,9 @@
-use std::cmp::Ordering;
-
 use cargohold_contracts::{Document, Result, Value, js_number, json};
 
-use crate::{Js, View};
+use serde::Serialize;
+use serde_json::{Serializer, ser::PrettyFormatter};
+
+use crate::{Js, View, sort::sort};
 
 fn joined(left: &impl Js, right: &impl Js) -> Option<String> {
     let is_text = |view: View| matches!(view, View::Text(_) | View::Array(_) | View::Object(_));
@@ -32,6 +33,24 @@ pub fn stringify(value: impl Js) -> String {
     value
         .to_json()
         .map_or_else(|| "undefined".into(), |value| in_order(value).to_string())
+}
+
+pub fn stringify_with(value: impl Js, indent: impl Js) -> String {
+    let indent = match indent.view() {
+        View::Number(count) => " ".repeat(count.clamp(0.0, 10.0) as usize),
+        View::Text(text) => text.chars().take(10).collect(),
+        _ => String::new(),
+    };
+    let Some(value) = value.to_json().filter(|_| !indent.is_empty()) else {
+        return stringify(value);
+    };
+    let mut text = Vec::new();
+    let formatter = PrettyFormatter::with_indent(indent.as_bytes());
+    let mut writer = Serializer::with_formatter(&mut text, formatter);
+    match in_order(value).serialize(&mut writer) {
+        Ok(()) => String::from_utf8_lossy(&text).into_owned(),
+        Err(error) => error.to_string(),
+    }
 }
 
 fn place_of(key: &str) -> u32 {
@@ -116,6 +135,6 @@ pub fn objects_mut(list: Option<&mut Value>) -> impl Iterator<Item = &mut Docume
     items.into_iter().flatten().filter_map(Value::as_object_mut)
 }
 
-pub fn sort_documents(list: &mut [Document], order: impl Fn(&Document, &Document) -> f64) {
-    list.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+pub fn sort_documents(list: &mut Vec<Document>, order: impl Fn(&Document, &Document) -> f64) {
+    sort(list, &order);
 }

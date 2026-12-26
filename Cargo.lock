@@ -487,6 +487,7 @@ dependencies = [
  "cargohold-fields",
  "cargohold-files",
  "cargohold-local-api",
+ "cargohold-port",
  "cargohold-services",
  "getrandom 0.4.4",
  "indexmap",

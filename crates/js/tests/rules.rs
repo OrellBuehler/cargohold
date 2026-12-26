@@ -5,7 +5,7 @@ use cargohold_contracts::{
 };
 use cargohold_js::{
     Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Query, Set,
-    Take, Url, add, date_text, entries, field_errors, from_entries, get_date, get_day,
+    Take, Url, When, add, date_text, entries, field_errors, from_entries, get_date, get_day,
     get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date, join_lists,
     keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random,
     random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
@@ -650,4 +650,56 @@ fn errors_and_statuses_are_made_from_values() {
     assert!(failed.prop("reason").prop("message").is("No"));
     let options: Vec<SelectOption> = list_of(json!(["a", { "label": "B", "value": "b" }, 1]));
     assert_eq!(options.len(), 2);
+}
+
+#[test]
+fn lists_are_sorted_like_in_node_even_without_a_real_order() {
+    let list = json!([
+        5, 12, 33, 25, 31, 8, 42, 4, 23, 13, 17, 35, 24, 27, 1, 32, 34, 7, 37, 38, 10, 39, 39, 10,
+        38, 37, 7, 34, 32, 1, 27, 24, 35, 17, 13, 23, 4, 42, 8, 31
+    ]);
+    let sorted = |order: &dyn Fn(f64, f64) -> f64| {
+        list.sorted(|a, b| order(a.to_number(), b.to_number()))
+            .unwrap()
+    };
+    assert_eq!(
+        sorted(&|a, b| (a * 7.0 + b * 12.0) % 5.0 - 2.0),
+        json!([
+            25, 1, 17, 27, 32, 7, 10, 37, 32, 42, 33, 8, 5, 37, 39, 39, 7, 17, 31, 23, 13, 1, 38,
+            38, 13, 12, 42, 4, 8, 10, 35, 31, 4, 24, 34, 34, 24, 23, 27, 35
+        ])
+    );
+    assert_eq!(
+        sorted(&|a, b| f64::from(u8::from(a % 4.0 > b % 4.0))),
+        json!([
+            5, 12, 33, 25, 31, 8, 42, 4, 23, 13, 17, 35, 24, 27, 1, 32, 34, 7, 37, 38, 10, 39, 39,
+            10, 38, 37, 7, 34, 32, 1, 27, 24, 35, 17, 13, 23, 4, 42, 8, 31
+        ])
+    );
+    assert_eq!(
+        sorted(&|a, _| if a % 3.0 == 0.0 { -1.0 } else { f64::NAN }),
+        json!([
+            42, 24, 27, 39, 39, 27, 24, 42, 33, 12, 5, 25, 31, 8, 4, 23, 13, 17, 35, 1, 32, 34, 7,
+            37, 38, 10, 10, 38, 37, 7, 34, 32, 1, 35, 17, 13, 23, 4, 8, 31
+        ])
+    );
+    let long: Value = (0..500).map(|at| json!([at * 7919 % 13, at])).collect();
+    let sorted = long.sorted(|a, b| a.prop(0).to_number() - b.prop(0).to_number());
+    let mut known = long.as_array().unwrap().clone();
+    known.sort_by_key(|pair| pair[0].as_i64());
+    assert_eq!(sorted, Some(known.into()));
+}
+
+#[test]
+fn settings_are_added_when_a_condition_holds() {
+    let names = |is_on: bool, title: Option<&'static str>| {
+        Vec::from(["users"])
+            .when(is_on, |own| [own, vec!["notes"]].concat())
+            .when_some(title, |mut own, title| {
+                own.push(title);
+                own
+            })
+    };
+    assert_eq!(names(true, Some("posts")), ["users", "notes", "posts"]);
+    assert_eq!(names(false, None), ["users"]);
 }

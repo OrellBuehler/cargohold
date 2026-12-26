@@ -1,7 +1,9 @@
 use cargohold::{Config, SharpCollection, TypescriptConfig, UploadConfig, sharp_transformer};
 
-use crate::apps::helpers::shared::storage_media_sharp_options::storage_media_sharp_options;
-use crate::apps::payload_cloud::collections::{documents, media, users};
+use crate::apps::{
+    helpers::shared::storage_media_sharp_options::storage_media_sharp_options,
+    payload_cloud::collections::{documents, media, users},
+};
 
 // Not ported yet: plugins (payloadCloudPlugin), payload-cloud/config.ts:30
 pub fn config(config: Config) -> Config {

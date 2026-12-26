@@ -33,7 +33,7 @@ impl<'a> Translator<'_, 'a> {
         ))
     }
 
-    fn numbers(&mut self, values: &[&Expression<'a>]) -> Result<String> {
+    pub fn numbers(&mut self, values: &[&Expression<'a>]) -> Result<String> {
         let mut numbers = Vec::new();
         for value in values {
             let term = self.value(value)?;
@@ -64,7 +64,7 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(Term::new(code, Kind::Scalar)));
         }
         if method.starts_with("toLocale") {
-            return stop("writes a date in a language");
+            return self.intl_method(date, method, arguments);
         }
         if date.is_place || arguments.is_empty() {
             return Ok(None);

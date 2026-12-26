@@ -10,6 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::{
     Collator,
     pattern::{self, Found, Pattern, Search},
+    sort::sort,
 };
 
 #[derive(Clone, Debug)]
@@ -187,6 +188,16 @@ pub trait Js {
             .map(|text| text.trim_matches(is_space).into())
     }
 
+    fn trimmed_start(&self) -> Option<String> {
+        self.as_text()
+            .map(|text| text.trim_start_matches(is_space).into())
+    }
+
+    fn trimmed_end(&self) -> Option<String> {
+        self.as_text()
+            .map(|text| text.trim_end_matches(is_space).into())
+    }
+
     fn string(&self) -> Option<String> {
         self.as_text().map(Cow::into_owned)
     }
@@ -274,6 +285,23 @@ pub trait Js {
         self.substring(place, place + 1.0)
     }
 
+    fn char_code_at(&self, place: impl Js) -> f64 {
+        let place = whole(place.to_number());
+        let text = self.as_text().filter(|_| place >= 0.0);
+        let unit = text.and_then(|text| text.encode_utf16().nth(place as usize));
+        unit.map_or(f64::NAN, f64::from)
+    }
+
+    fn code_point_at(&self, place: impl Js) -> Option<u32> {
+        let place = whole(place.to_number());
+        let text = self.as_text().filter(|_| place >= 0.0)?;
+        let units: Vec<u16> = text.encode_utf16().skip(place as usize).take(2).collect();
+        match char::decode_utf16(units.iter().copied()).next()? {
+            Ok(letter) => Some(letter.into()),
+            Err(half) => Some(half.unpaired_surrogate().into()),
+        }
+    }
+
     fn locale_compare(&self, other: impl Js) -> f64 {
         Collator::default().compare(self, other)
     }
@@ -343,6 +371,13 @@ pub trait Js {
     fn order(&self, other: impl Js) -> Option<Ordering> {
         match (self.view(), other.view()) {
             (View::Text(one), View::Text(two)) => Some(one.encode_utf16().cmp(two.encode_utf16())),
+            (
+                View::Text(_) | View::Array(_) | View::Object(_),
+                View::Text(_) | View::Array(_) | View::Object(_),
+            ) => {
+                let (one, two) = (self.to_text(), other.to_text());
+                Some(one.encode_utf16().cmp(two.encode_utf16()))
+            }
             _ => self.to_number().partial_cmp(&other.to_number()),
         }
     }
@@ -366,7 +401,7 @@ pub trait Js {
     fn sorted(&self, order: impl Fn(&Value, &Value) -> f64) -> Option<Value> {
         self.list().map(|items| {
             let mut items = items.clone();
-            items.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+            sort(&mut items, &order);
             items.into()
         })
     }

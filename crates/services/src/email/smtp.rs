@@ -19,6 +19,9 @@ use lettre::{
     },
 };
 
+use percent_encoding::percent_decode_str;
+use url::Url;
+
 use super::redirect;
 
 type Transport = AsyncSmtpTransport<Tokio1Executor>;
@@ -57,7 +60,9 @@ pub fn smtp_email(
 
 impl SmtpEmail {
     pub fn credentials(mut self, user: impl Into<String>, password: impl Into<String>) -> Self {
-        self.credentials = Some(Credentials::new(user.into(), password.into()));
+        let (user, password) = (user.into(), password.into());
+        let is_empty = user.is_empty() && password.is_empty();
+        self.credentials = (!is_empty).then(|| Credentials::new(user, password));
         self
     }
 
@@ -77,7 +82,7 @@ impl SmtpEmail {
     }
 
     pub fn port(mut self, port: u16) -> Self {
-        self.port = Some(port);
+        self.port = Some(port).filter(|port| *port > 0);
         self
     }
 
@@ -89,6 +94,20 @@ impl SmtpEmail {
     pub fn skip_verify(mut self, skip_verify: bool) -> Self {
         self.skip_verify = skip_verify;
         self
+    }
+
+    pub fn url(self, url: impl Into<String>) -> Self {
+        let url = url.into();
+        let Ok(address) = Url::parse(&url) else {
+            return if url.is_empty() { self } else { self.host(url) };
+        };
+        let text = |text: &str| percent_decode_str(text).decode_utf8_lossy().into_owned();
+        let user = text(address.username());
+        let password = text(address.password().unwrap_or_default());
+        self.host(address.host_str().unwrap_or("localhost"))
+            .port(address.port().unwrap_or_default())
+            .secure(address.scheme() == "smtps")
+            .credentials(user, password)
     }
 
     fn is_local(&self) -> bool {
@@ -282,6 +301,21 @@ impl EmailAdapter for SmtpEmail {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_address_holds_the_server_and_the_login() {
+        let email = || smtp_email("test@example.com", "Test");
+        let own = email().url("smtps://shop%40example.com:a%2Fb@mail.example.com");
+        assert_eq!((own.host.as_str(), own.port), ("mail.example.com", None));
+        let login = Credentials::new("shop@example.com".into(), "a/b".into());
+        assert_eq!((own.credentials, own.secure), (Some(login), Some(true)));
+        let own = email().url("smtp://localhost:1025");
+        assert_eq!((own.port, own.secure), (Some(1025), Some(false)));
+        assert_eq!(own.credentials, None);
+        let own = email().url("").port(0).credentials("", "");
+        assert_eq!((own.host.as_str(), own.port), ("localhost", None));
+        assert_eq!(own.credentials, None);
+    }
 
     #[test]
     fn passwords_are_only_sent_encrypted_to_other_machines() {

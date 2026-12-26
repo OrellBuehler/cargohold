@@ -1,8 +1,10 @@
+use std::env;
+
 use cargohold::{
     Access, AccessArgs, AdminConfig, Auth, AuthCookies, AutoLogin, Collection, CollectionAdmin,
     Config, DisabledLocalStrategy, FieldAccessArgs, FieldAdmin, FieldComponents,
     ForgotPasswordOptions, Labels, SameSite, TypescriptConfig, ValidateArgs, Value, array,
-    document, field, group, json, relationship, rich_text, select, tab, tabs, text, ui,
+    document, field, group, js::Js, json, relationship, rich_text, select, tab, tabs, text, ui,
     unnamed_tab,
 };
 
@@ -265,7 +267,24 @@ pub fn config(config: Config) -> Config {
                             "path": "/create-first-user",
                         },
                         "serverFunctions": {
-                            "Component": "./server-functions/view/next.js#NextServerFunctionsView",
+                            "Component": Value::from(format!(
+                                "./server-functions/view/{}.js#{}ServerFunctionsView",
+                                (if env::var("PAYLOAD_FRAMEWORK").ok().is("tanstack-start") {
+                                    "tanstack"
+                                } else {
+                                    "next"
+                                }),
+                                (if (if env::var("PAYLOAD_FRAMEWORK").ok().is("tanstack-start") {
+                                    "tanstack"
+                                } else {
+                                    "next"
+                                }) == "tanstack"
+                                {
+                                    "TanStack"
+                                } else {
+                                    "Next"
+                                })
+                            )),
                             "path": "/server-functions",
                         },
                     },
