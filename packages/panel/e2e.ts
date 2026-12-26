@@ -233,7 +233,10 @@ const targets = included.flatMap((target) => {
     ? Array.from({ length: Number(shards) }, (_, index) => `${suite}:${index + 1}/${shards}`)
     : [target]
 })
-const queue = [...targets.entries()]
+const groupOf = (target: string) => (target.includes(':') ? target : target.split(/[/#]/)[0])
+const queue = [...Map.groupBy(targets.entries(), ([, target]) => groupOf(target)).values()].sort(
+  (a, b) => b.length - a.length,
+)
 const count = (results: Result[], state: Result['state']) =>
   results.filter((result) => result.state === state).length
 
@@ -241,7 +244,9 @@ const passed = new Set<string>()
 let failed = false
 await Promise.all(
   Array.from({ length: Number(options.jobs) }, async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) {
+    let group: [number, string][] = []
+    const following = () => group.shift() ?? (group = queue.shift() ?? []).shift()
+    for (let next = following(); next; next = following()) {
       const [index, target] = next
       const started = Date.now()
       try {

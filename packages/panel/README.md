@@ -108,4 +108,4 @@ bun packages/panel/e2e.ts --server cargohold --pass compat/pass/browser/panel-br
 
 `excluded.toml` names the tests that are left out, with a reason. An entry can count for one database or one server only.
 
-Payload runs these tests on MongoDB, and so does the command with the stand-in unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout.
+Payload runs these tests on MongoDB, and so does the command with the stand-in unless `--database` says otherwise. The parts of `versions` share a folder for uploads and must not run at the same time in one checkout. Suites of the same test app, such as those of `fields`, share one too and run one after the other.
