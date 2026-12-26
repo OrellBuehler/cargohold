@@ -3,9 +3,9 @@ mod refusing;
 
 use cargohold::{
     AccessArgs, AfterChangeArgs, AfterOperationArgs, Auth, BeforeChangeArgs, BeforeOperationArgs,
-    BeforeValidateArgs, Cms, Collection, Config, Document, Error, HookOperation, LocalApi, Login,
-    Operation, Update, UpdateById, User, Value, array, date, db, db::DbContext, document, field,
-    group, json, relationship, start, text,
+    BeforeValidateArgs, Cms, Collection, Config, Document, Error, HookOperation, Id, LocalApi,
+    Login, Operation, Update, UpdateById, User, Value, array, date, db, db::DbContext, document,
+    field, group, json, relationship, start, text,
 };
 use common::{cms, create, run};
 use refusing::{Log, refusing};
@@ -23,7 +23,7 @@ async fn stored(cms: &Cms) -> Vec<Document> {
     cms.db.find(&DbContext::default(), args).await.unwrap().docs
 }
 
-fn by_id(id: i64, data: Document) -> UpdateById {
+fn by_id(id: impl Into<Id>, data: Document) -> UpdateById {
     UpdateById::new("posts", id, data).override_access(true)
 }
 
@@ -48,8 +48,10 @@ fn one_document_is_updated_by_id() {
         assert!(error.is("Forbidden"));
         let error = cms.update_by_id(by_id(3, data.clone())).await.unwrap_err();
         assert!(error.is("NotFound"));
-        let error = cms.update_by_id(by_id(0, data.clone())).await.unwrap_err();
-        assert_eq!(error.message, "Missing ID of document to update.");
+        for id in [Id::Number(0), "".into(), "NaN".into()] {
+            let error = cms.update_by_id(by_id(id, data.clone())).await.unwrap_err();
+            assert_eq!(error.message, "Missing ID of document to update.");
+        }
 
         let updated = cms.update_by_id(update(1)).await.unwrap();
         let after = stored(&cms).await;
