@@ -1665,14 +1665,14 @@
     "relations": "058f87fa"
   },
   "hooks/collections/transform.rs": {
-    "localized_transform_after_change": "b6c7d712",
-    "localized_transform_after_read": "56dd80c1",
-    "localized_transform_before_change": "8b03df65",
-    "localized_transform_before_validate": "50bae4f5",
-    "transform_after_change": "226346af",
-    "transform_after_read": "367f29a9",
-    "transform_before_change": "f787d50e",
-    "transform_before_validate": "8bceb8ca",
+    "localized_transform_after_change": "04ea68aa",
+    "localized_transform_after_read": "e51ebf9c",
+    "localized_transform_before_change": "ea157cc2",
+    "localized_transform_before_validate": "8997f430",
+    "transform_after_change": "bfd395c0",
+    "transform_after_read": "fde05ba7",
+    "transform_before_change": "37c05f0d",
+    "transform_before_validate": "ddeea299",
     "transform_hooks": "6ab92a30",
     "transforms_after_change": "f413436a",
     "transforms_after_delete": "96de98ba",
@@ -1835,6 +1835,7 @@
     "array_fields": "af295b3a"
   },
   "lexical/collections/lexical/blocks.rs": {
+    "async_function": "92419e12",
     "async_hooks_block": "45bff1ba",
     "code_block": "6b0e410f",
     "conditional_layout_block": "1d6ff1a7",
@@ -1852,7 +1853,7 @@
     "select_field_block": "4262391a",
     "sub_block_block": "9237d244",
     "tab_block": "d36443c3",
-    "test2_after_read": "0cd81336",
+    "test2_after_read": "cd48e438",
     "text_area": "710da182",
     "text_block": "f8041d6b",
     "text_depends_on_block_data_validate": "5ad46bbb",
@@ -2655,7 +2656,8 @@
     "pages": "6011cfdc"
   },
   "plugin_nested_docs/collections/populate_full_title.rs": {
-    "populate_full_title": "8db0566f"
+    "generate_full_title": "59efc601",
+    "populate_full_title": "0d4e1643"
   },
   "plugin_nested_docs/collections/users.rs": {
     "users": "e1b6970c"

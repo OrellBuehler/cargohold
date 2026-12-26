@@ -36,6 +36,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             root: self.root,
             names: self.names.clone(),
             lent: self.names.clone(),
+            given: self.given.clone(),
             variables: HashSet::new(),
             reassigned: HashSet::new(),
             changed: HashSet::new(),
@@ -478,7 +479,7 @@ impl<'a> Translator<'_, 'a> {
         if is_given
             || self.is_global(&call.callee)
             || self.package_function(&call.callee).is_some()
-            || self.is_own_function(&call.callee)
+            || self.is_own_call(call)
         {
             return Ok(None);
         }
@@ -507,9 +508,9 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    pub fn has_steps(&mut self, call: &CallExpression<'a>) -> bool {
+    pub fn has_steps(&mut self, call: &CallExpression<'a>, output: Output) -> bool {
         matches!(&call.callee, Expression::Identifier(_))
-            && !self.is_own_function(&call.callee)
+            && (!self.is_own_call(call) || !output.is_plain() && self.is_shared_call(call))
             && self.try_out(|own| matches!(own.inline(call), Ok(None)) && own.helper(call).is_ok())
     }
 

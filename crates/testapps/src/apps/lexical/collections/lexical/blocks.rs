@@ -1,12 +1,16 @@
 use cargohold::{
-    Access, Block, BlockAdmin, ConditionArgs, Error, FieldAdmin, FieldHookArgs, FieldHookOutput,
-    FilterOptions, FilterOptionsArgs, Result, ValidateArgs, Validity, array, blocks, code, field,
-    group,
-    js::{Js, Prop},
+    Access, Block, BlockAdmin, ConditionArgs, FieldAdmin, FieldHookArgs, FilterOptions,
+    FilterOptionsArgs, Result, ValidateArgs, Validity, Value, array, blocks, code, field, group,
+    js::{Js, Prop, sleep},
     radio, relationship, rich_text,
     richtext::{blocks_feature, fixed_toolbar_feature, lexical},
     select, tab, tabs, text, textarea, upload,
 };
+
+async fn async_function(param: Option<&Value>) -> Result<Option<Value>> {
+    sleep(1000).await;
+    Ok(param.upper_case().to_json())
+}
 
 pub fn filter_options_block() -> Block {
     Block::new("filterOptionsBlock").field(text("text")).field(
@@ -91,16 +95,9 @@ pub fn async_hooks_block() -> Block {
         .field(text("test2").label("Text").after_read(test2_after_read))
 }
 
-// Not ported yet: lexical/collections/Lexical/blocks.ts:152
-//
-// async ({ value }) => {
-//   const valuenew = await asyncFunction(value)
-//   return valuenew
-// }
-fn test2_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/Lexical/blocks.ts:152",
-    ))
+async fn test2_after_read(args: FieldHookArgs) -> Result<Option<Value>> {
+    let valuenew = async_function(args.value.as_ref()).await?;
+    Ok(valuenew)
 }
 
 pub fn conditional_layout_block() -> Block {

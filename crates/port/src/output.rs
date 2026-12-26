@@ -115,6 +115,7 @@ fn write_all(
     let mut names: Vec<String> = files.keys().cloned().collect();
     names.sort_by_key(|name| Reverse(module_of(name).matches('/').count()));
     let mut unused: BTreeSet<String> = BTreeSet::new();
+    let mut by_hand: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for name in &names {
         let module = module_of(name);
         let mut text = align(&fs::read_to_string(temporary.join(name))?);
@@ -143,6 +144,7 @@ fn write_all(
         }
         write(&path, &merged.text)?;
         new_lock.insert(name.clone(), merged.hashes);
+        by_hand.insert(name, merged.kept);
     }
     for (name, hashes) in lock {
         if files.contains_key(&name) {
@@ -163,6 +165,15 @@ fn write_all(
         &root_module(emitted, target, top),
     )?;
     format(&target.folder.join("mod.rs"))?;
+    for (name, hashes) in &mut new_lock {
+        for item in read(&fs::read_to_string(target.folder.join(name))?).items {
+            if !by_hand[name.as_str()].contains(&item.name)
+                && let Some(known) = hashes.get_mut(&item.name)
+            {
+                *known = hash(&item.text);
+            }
+        }
+    }
     write(
         &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),

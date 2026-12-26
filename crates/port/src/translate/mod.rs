@@ -45,7 +45,8 @@ use crate::{
     shapes::Signature,
 };
 use changes::Target;
-use functions::Function;
+use functions::{Function, Given};
+pub use functions::{HELPER, Helper};
 use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
 
@@ -61,6 +62,7 @@ type Result<T> = std::result::Result<T, Stop>;
 #[derive(Debug)]
 pub enum Stop {
     Fills(String),
+    Inlines(functions::Key),
     Keeps(String),
     OwnsJob,
     Reason(String),
@@ -71,6 +73,7 @@ impl Stop {
     fn reason(self) -> String {
         match self {
             Self::Fills(place) => format!("sets a property of `{place}`"),
+            Self::Inlines(_) => "calls a function in an unusual way".into(),
             Self::Keeps(place) => format!("changes `{place}`"),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
@@ -85,6 +88,7 @@ pub struct Translation {
     pub body: String,
     pub is_expression: bool,
     pub waits: bool,
+    pub helpers: Vec<Helper>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -131,7 +135,11 @@ pub fn constants(code: &str) -> Vec<(String, Constant)> {
 
 impl Translation {
     pub fn closure(&self, args: &str) -> Option<String> {
-        if !self.is_expression || self.waits || self.body.len() >= MAX_CLOSURE_LENGTH {
+        if !self.is_expression
+            || self.waits
+            || self.body.contains(")?")
+            || self.body.len() >= MAX_CLOSURE_LENGTH
+        {
             return None;
         }
         Some(match self.parameter.as_str() {
@@ -188,6 +196,8 @@ struct Mode {
     kept: Option<String>,
     copied: HashSet<String>,
     reserved: HashSet<String>,
+    inlined: HashSet<functions::Key>,
+    is_inline: bool,
 }
 
 impl Mode {
@@ -216,6 +226,7 @@ struct Translator<'t, 'a> {
     root: &'static str,
     names: HashSet<String>,
     lent: HashSet<String>,
+    given: HashMap<String, Given>,
     variables: HashSet<String>,
     reassigned: HashSet<String>,
     changed: HashSet<String>,
@@ -311,6 +322,7 @@ struct Source<'a> {
     parameters: &'a FormalParameters<'a>,
     body: Body<'a>,
     span: Span,
+    returns: Option<Span>,
 }
 
 impl<'a> Source<'a> {
@@ -344,6 +356,10 @@ fn source_of(node: AstKind<'_>) -> Option<Source<'_>> {
     match node {
         AstKind::ArrowFunctionExpression(arrow) => Some(Source {
             span: arrow.span,
+            returns: arrow
+                .return_type
+                .as_ref()
+                .map(|own| own.type_annotation.span()),
             is_async: arrow.r#async,
             parameters: &arrow.params,
             body: match &arrow.body {
@@ -353,6 +369,10 @@ fn source_of(node: AstKind<'_>) -> Option<Source<'_>> {
         }),
         AstKind::Function(function) if !function.generator => Some(Source {
             span: function.span,
+            returns: function
+                .return_type
+                .as_ref()
+                .map(|own| own.type_annotation.span()),
             is_async: function.r#async,
             parameters: &function.params,
             body: Body::Statements(&function.body.as_ref()?.statements),
@@ -400,6 +420,7 @@ pub fn translate(
                 root: parameters.name,
                 names: mode.names(parameters.name),
                 lent: HashSet::new(),
+                given: HashMap::new(),
                 variables: HashSet::new(),
                 reassigned: HashSet::new(),
                 changed: HashSet::new(),
@@ -417,6 +438,7 @@ pub fn translate(
             };
             let (body, is_expression) = translator.function(&source, &parameters, *output)?;
             Ok(Translation {
+                helpers: translator.helpers(&body),
                 parameter: translator.parameter(&parameters, &body),
                 output: output_type,
                 waits: waits(&body),
@@ -426,9 +448,9 @@ pub fn translate(
         });
         match attempt {
             Ok(mut translation) => {
-                translation.body = translation.body.replace(LATER_WAIT, WAIT);
-                for (call, _) in constants(&translation.body) {
-                    translation.body = passed(&translation.body, &call);
+                translation.body = finished(&translation.body);
+                for helper in &mut translation.helpers {
+                    helper.body = finished(&helper.body);
                 }
                 return Ok(translation);
             }
@@ -436,6 +458,14 @@ pub fn translate(
         }
     }
     Err(last)
+}
+
+fn finished(body: &str) -> String {
+    let mut body = body.replace(LATER_WAIT, WAIT);
+    for (call, _) in constants(&body) {
+        body = passed(&body, &call);
+    }
+    body
 }
 
 fn attempts(
@@ -464,6 +494,13 @@ fn attempts(
             Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
+            Err(Stop::Inlines(key)) if !mode.is_inline && mode.inlined.insert(key) => {}
+            Err(_) if !mode.is_inline => {
+                mode = Mode {
+                    is_inline: true,
+                    ..Mode::default()
+                }
+            }
             Err(stop) => return Err(stop.reason()),
         }
     }
@@ -605,8 +642,19 @@ fn places(code: &str, name: &str) -> impl Iterator<Item = usize> {
         })
 }
 
-fn mentions(code: &str, name: &str) -> bool {
+pub fn mentions(code: &str, name: &str) -> bool {
     places(code, name).next().is_some()
+}
+
+pub fn replaced(code: &str, name: &str, new: &str) -> String {
+    let mut text = String::new();
+    let mut end = 0;
+    for at in places(code, name) {
+        text.push_str(&code[end..at]);
+        text.push_str(new);
+        end = at + name.len();
+    }
+    text + &code[end..]
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -648,7 +696,7 @@ impl<'a> Translator<'_, 'a> {
             Body::Value(expression) => {
                 let code = self.output(expression, output)?;
                 let code = self.with_functions(self.with_changes(self.with_first(code)));
-                if !self.functions.is_empty() {
+                if self.functions.values().any(|function| !function.is_shared) {
                     return Ok((code, false));
                 }
                 Ok(match inside(&code) {
@@ -845,6 +893,7 @@ impl<'a> Translator<'_, 'a> {
             root: self.root,
             names: self.names.clone(),
             lent: self.names.clone(),
+            given: self.given.clone(),
             variables: self.variables.clone(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
@@ -867,7 +916,9 @@ impl<'a> Translator<'_, 'a> {
         self.changed.extend(inner.changed);
         self.filled.extend(inner.filled);
         for (key, function) in inner.functions {
-            self.names.insert(function.name.clone());
+            if !function.is_shared {
+                self.names.insert(function.name.clone());
+            }
             self.functions.insert(key, function);
         }
         if inner.is_nested {

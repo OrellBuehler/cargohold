@@ -1,12 +1,11 @@
 use cargohold::{
     Document, Error, Find, FindById, LocalApi, Req, Response, Result, Value, field,
-    js::{
-        Append, Assign, Js, Prop, Query, Set, field_error, get_minutes, iso_date, pattern, run,
-        run_async, set_hours, set_minutes, time_of,
-    },
-    json, json_response,
+    js::{Assign, Js, Prop, Query, Set, field_error, iso_date, pattern, run_async, time_of},
+    json_response,
 };
 use http::StatusCode;
+
+use crate::apps::port_booking::src::lib::time;
 
 pub async fn free(req: Req) -> Result<Response> {
     let room = match run_async(async {
@@ -58,63 +57,12 @@ pub async fn free(req: Req) -> Result<Response> {
             .map(|doc| doc.prop("start").cloned())
             .collect::<Value>(),
     );
-    let slots = run(|| {
-        let mut slots: Option<Value> = Some(json!([]));
-        let source = run(|| {
-            let source = room
-                .prop("open")
-                .truthy_or("08:00")
-                .split(":")
-                .list()
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|item| item.to_number().to_json())
-                        .collect::<Value>()
-                });
-            Some(json!([source.prop(0).cloned(), source.prop(1).cloned()]))
-        });
-        let source_2 = run(|| {
-            let source_2 = room
-                .prop("close")
-                .truthy_or("18:00")
-                .split(":")
-                .list()
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|item| item.to_number().to_json())
-                        .collect::<Value>()
-                });
-            Some(json!([
-                source_2.prop(0).cloned(),
-                source_2.prop(1).cloned()
-            ]))
-        });
-        let mut current = run(|| {
-            let mut copy = date;
-            copy = set_hours(copy, [0.0, 0.0, 0.0, 0.0]);
-            copy
-        });
-        current = set_hours(
-            current,
-            [source.prop(0).to_number(), source.prop(1).to_number()],
-        );
-        let mut end = run(|| {
-            let mut copy = date;
-            copy = set_hours(copy, [0.0, 0.0, 0.0, 0.0]);
-            copy
-        });
-        end = set_hours(
-            end,
-            [source_2.prop(0).to_number(), source_2.prop(1).to_number()],
-        );
-        while current < end {
-            slots.append(iso_date(current));
-            current = set_minutes(current, [get_minutes(current) + 30.0]);
-        }
-        slots
-    });
+    let slots = time::slots_of(
+        date,
+        room.prop("open").truthy_or("08:00").as_ref(),
+        room.prop("close").truthy_or("18:00").as_ref(),
+        None,
+    );
     json_response(
         StatusCode::OK,
         &Document::new().with("room", room.prop("name")).with(

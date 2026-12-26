@@ -3,10 +3,11 @@ use std::fs;
 use oxc::allocator::Allocator;
 use serde_json::{Value, json};
 
-use super::translate;
+use super::{replaced, translate};
 use crate::{
     graph::{Graph, Node, NodeKind},
     project::{Project, SiteKind},
+    rust::snake,
     shapes::{
         ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_OPERATION, CONDITION, DEFAULT_VALUE, ENDPOINT,
         FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
@@ -71,8 +72,21 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         .iter()
         .position(|(_, name)| name == "rule")
         .unwrap();
-    translate(&project, &graph, &graph.nodes[rule], signature, false)
-        .map(|function| (function.output, function.body))
+    translate(&project, &graph, &graph.nodes[rule], signature, false).map(|function| {
+        let mut body = String::new();
+        for helper in &function.helpers {
+            let is_async = if helper.is_async { "async " } else { "" };
+            body.push_str(&format!(
+                "{is_async}fn {}{} {{\n{}\n}}\n",
+                helper.token, helper.signature, helper.body
+            ));
+        }
+        body.push_str(&function.body);
+        for helper in &function.helpers {
+            body = replaced(&body, &helper.token, &snake(&helper.name));
+        }
+        (function.output, body)
+    })
 }
 
 fn body(signature: &Signature, source: &str) -> String {
@@ -149,7 +163,7 @@ fn own_functions_and_constants_are_written_out() {
 }
 
 #[test]
-fn functions_with_several_steps_are_written_out_where_their_answer_is_returned() {
+fn functions_with_several_steps_become_functions_of_their_file() {
     assert_eq!(
         body(
             &URL,
@@ -161,11 +175,78 @@ fn functions_with_several_steps_are_written_out_where_their_answer_is_returned()
             }
             const rule = ({ data, req }) => preview({ slug: data?.slug, req })"
         ),
-        "if args.data.prop(\"slug\").is_undefined() {\nreturn None;\n}\n\
-         let path = encode_uri_component(args.data.prop(\"slug\"));\n\
+        "fn preview(slug: Option<&Value>) -> Option<Value> {\n\
+         if slug.is_undefined() {\nreturn Some(Value::Null);\n}\n\
+         let path = encode_uri_component(slug);\n\
          let search = search_params(Document::new().with(\"path\", &path)\
          .with(\"key\", env::var(\"KEY\").ok().truthy_or(\"\")));\n\
-         Some(format!(\"/preview?{}\", search))"
+         Some(Value::from(format!(\"/preview?{}\", search)))\n}\n\
+         preview(args.data.prop(\"slug\")).string()"
+    );
+}
+
+#[test]
+fn functions_of_a_file_take_and_return_what_their_types_say() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const hasRole = (user, role: string): boolean => {
+                if (!user) return false
+                const roles = user.roles ?? []
+                return roles.includes(role)
+            }
+            const rule = ({ data, req }) => {
+                if (!hasRole(req.user, 'admin')) data.status = 'draft'
+                return data
+            }"
+        ),
+        "fn has_role(user: Option<&User>, role: Option<&Value>) -> bool {\n\
+         if user.is_none() {\nreturn false;\n}\n\
+         let roles = user.prop(\"roles\").defined_or(json!([]));\nroles.includes(role)\n}\n\
+         if !has_role(args.req.user.as_ref(), Some(&Value::from(\"admin\"))) {\n\
+         args.data.assign(\"status\", \"draft\");\n}\nSome(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const nameOf = async (id: number, day: Date, req) => {
+                const page = await req.payload.findByID({ collection: 'pages', id, req })
+                const year = day.getFullYear()
+                return `${page.title} ${year}`
+            }
+            const rule = async ({ data, req }) => {
+                data.name = await nameOf(data.page, new Date(data.day), req)
+                return data
+            }"
+        ),
+        "async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<Option<Value>> {\n\
+         let page = req.cms.find_by_id(FindById::new(\"pages\", id.to_id()).req(req)).await?;\n\
+         let year = get_full_year(day);\n\
+         Ok(Some(Value::from(format!(\"{} {}\", page.prop(\"title\").to_text(), year.to_text()))))\n}\n\
+         let value = name_of(args.data.prop(\"page\"), time_of(args.data.prop(\"day\")), &args.req)\
+         .await?;\nargs.data.assign(\"name\", value);\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn functions_that_change_what_they_get_are_written_out() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const fill = (data) => {
+                const title = data.title
+                data.slug = title
+                data.name = title
+            }
+            const rule = ({ data }) => {
+                fill(data)
+                return data
+            }"
+        ),
+        "{\nlet value = args.data.prop(\"title\").cloned();\n\
+         args.data.assign(\"slug\", value);\n\
+         let value = args.data.prop(\"title\").cloned();\n\
+         args.data.assign(\"name\", value);\n}\nSome(args.data)"
     );
 }
 

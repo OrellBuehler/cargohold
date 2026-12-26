@@ -60,6 +60,18 @@ impl Output {
         }
     }
 
+    pub fn is_plain(self) -> bool {
+        matches!(
+            self,
+            Self::Condition
+                | Self::Date
+                | Self::Document
+                | Self::FieldValue
+                | Self::OptionalString
+                | Self::Value
+        )
+    }
+
     pub fn rust(self) -> &'static str {
         match self {
             Self::Access => "Access",
@@ -163,7 +175,7 @@ impl<'a> Translator<'_, 'a> {
             return Ok(format!("{{\n{time};\n{value}\n}}"));
         }
         match part(expression) {
-            Some(Part::Call(call)) if self.has_steps(call) => self.delegated(call, output),
+            Some(Part::Call(call)) if self.has_steps(call, output) => self.delegated(call, output),
             _ => self.direct(expression, output),
         }
     }

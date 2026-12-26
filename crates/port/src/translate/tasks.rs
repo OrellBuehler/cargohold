@@ -170,6 +170,7 @@ impl<'a> Translator<'_, 'a> {
             root: self.root,
             names: HashSet::new(),
             lent: HashSet::new(),
+            given: self.given.clone(),
             variables: self.variables.clone(),
             reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
@@ -306,6 +307,7 @@ impl<'a> Translator<'_, 'a> {
             taken = inner.captures;
             changed = inner.changed;
             Ok(Translation {
+                helpers: Vec::new(),
                 parameter,
                 output: String::new(),
                 waits: waits(&body),

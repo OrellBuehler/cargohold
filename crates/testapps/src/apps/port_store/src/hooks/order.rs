@@ -4,8 +4,8 @@ use cargohold::{
     AfterChangeArgs, BeforeChangeArgs, BeforeValidateArgs, Document, EmailMessage, Entity, Error,
     Find, FindById, I18n, LocalApi, Operation, Result, UpdateById, Value, document, field,
     js::{
-        Append, Assign, Js, Prop, add, addresses, field_errors, get_full_year, largest, log,
-        now_ms, run, run_async, smallest, time_of, to_fixed,
+        Append, Assign, Js, Prop, addresses, field_errors, get_full_year, largest, log, now_ms,
+        run_async, time_of,
     },
     json,
 };
@@ -85,48 +85,11 @@ pub async fn price_order(args: BeforeChangeArgs) -> Result<Option<Document>> {
         }
         Value::Array(items)
     };
-    let totals = run(|| {
-        let rate = price::tax_rates()
-            .prop(&args.data.prop("country").defined_or("CH").to_text())
-            .defined_or(8.1);
-        let subtotal = run(|| {
-            let mut sum: Option<Value> = Some(json!(0));
-            for item in lines.list().into_iter().flatten() {
-                sum = run(|| {
-                    Some(add(
-                        &sum,
-                        item.prop("quantity").to_number()
-                            * item.prop("unitPrice").defined_or(0).to_number(),
-                    ))
-                });
-            }
-            sum
-        });
-        let mut reduction: Option<Value> = Some(json!(0));
-        if args.data.prop("discount").is_truthy() {
-            reduction = if args.data.prop("discount").prop("type").is("percent") {
-                ((subtotal.to_number() * args.data.prop("discount").prop("value").to_number())
-                    / 100.0)
-                    .to_json()
-            } else {
-                smallest([
-                    args.data.prop("discount").prop("value").to_number(),
-                    subtotal.to_number(),
-                ])
-                .to_json()
-            };
-        }
-        let net = subtotal.to_number() - reduction.to_number();
-        let tax = (net * rate.to_number()) / 100.0;
-        Some(Value::from(
-            Document::new()
-                .with("subtotal", &subtotal)
-                .with("reduction", &reduction)
-                .with("net", net)
-                .with("tax", to_fixed(tax, 2).to_number())
-                .with("total", (((net + tax) * 20.0) + 0.5).floor() / 20.0),
-        ))
-    });
+    let totals = price::calculate_totals(
+        Some(&lines),
+        args.data.prop("country"),
+        args.data.prop("discount"),
+    );
     if totals.prop("total").to_number() < 0.0 {
         return Err(
             Error::api("A total cannot be negative", StatusCode::BAD_REQUEST)

@@ -2,17 +2,16 @@ use std::{env, sync::LazyLock};
 
 use cargohold::{
     AfterChangeArgs, AfterDeleteArgs, BeforeChangeArgs, BeforeDeleteArgs, Count, Delete, Document,
-    Error, Find, FindById, FindGlobal, LocalApi, Operation, ReadHookArgs, Result, Value, Where,
-    field,
+    Error, Find, FindById, LocalApi, Operation, ReadHookArgs, Result, Value, Where, field,
     js::{
-        Assign, Fetch, Js, Map, Prop, fetch, get_day, hmac_sha256_hex, in_background, in_radix,
-        iso_date, join_lists, log, now_ms, random, run_async, settled, stringify, time_of,
+        Assign, Js, Map, Prop, get_day, in_background, in_radix, iso_date, join_lists, now_ms,
+        random, stringify, time_of,
     },
-    json, now_iso,
+    json,
 };
 use http::StatusCode;
 
-use crate::apps::port_booking::src::lib::time;
+use crate::apps::port_booking::src::lib::{notify, time};
 
 fn durations() -> &'static Map {
     static DURATIONS: LazyLock<Map> =
@@ -172,81 +171,15 @@ pub fn tell_booking(args: AfterChangeArgs) -> Option<Document> {
             let operation = args.operation;
             let req = args.req.clone();
             in_background(async move {
-                run_async(async {
-                    let settings = req
-                        .cms
-                        .find_global(FindGlobal::new("settings").depth(0).req(&req))
-                        .await?;
-                    let hooks =
-                        settings
-                            .prop("webhooks")
-                            .defined_or(json!([]))
-                            .list()
-                            .map(|items| {
-                                items
-                                    .iter()
-                                    .filter(|hook| {
-                                        hook.prop("events")
-                                            .includes(format!("booking.{}d", operation.to_text()))
-                                            && hook.prop("enabled").is_truthy()
-                                    })
-                                    .cloned()
-                                    .collect::<Value>()
-                            });
-                    if !hooks.length().is_truthy() {
-                        return Ok(());
-                    }
-                    let body = stringify(
+                notify::notify(
+                    &req,
+                    Some(&Value::from(format!("booking.{}d", operation.to_text()))),
+                    Some(&Value::from(
                         Document::new()
-                            .with("event", format!("booking.{}d", operation.to_text()))
-                            .with(
-                                "data",
-                                Document::new()
-                                    .with("id", doc.prop("id"))
-                                    .with("changes", &changes),
-                            )
-                            .with("at", now_iso()),
-                    );
-                    let results = {
-                        let mut items = Vec::new();
-                        for item in hooks.list().into_iter().flatten() {
-                            items.push(settled(
-                                run_async(async {
-                                    let signature = hmac_sha256_hex(item.prop("secret"), &body);
-                                    let response = fetch(
-                                        Fetch::new(item.prop("url"))
-                                            .method("POST")
-                                            .set("Content-Type", "application/json")
-                                            .set("X-Signature", &signature)
-                                            .body(&body),
-                                    )
-                                    .await?;
-                                    if !response.is_ok() {
-                                        return Err(Error::internal(format!(
-                                            "{} answered with {}",
-                                            item.prop("url").to_text(),
-                                            response.status
-                                        ))
-                                        .with_name("Error"));
-                                    }
-                                    Ok(Some(Value::from(response.status)))
-                                })
-                                .await,
-                            ));
-                        }
-                        Value::Array(items)
-                    };
-                    for (result, index_2) in results.list().into_iter().flatten().zip(0i64..) {
-                        if result.prop("status").is("rejected") {
-                            log::error(format!(
-                                "Webhook {} failed: {}",
-                                hooks.prop(index_2).prop("url").to_text(),
-                                result.prop("reason").prop("message").to_text()
-                            ));
-                        }
-                    }
-                    Ok(())
-                })
+                            .with("id", doc.prop("id"))
+                            .with("changes", &changes),
+                    )),
+                )
                 .await?;
                 Ok(())
             });

@@ -88,10 +88,12 @@
   },
   "src/hooks/mod.rs": {},
   "src/hooks/outline.rs": {
-    "outline": "3706c7b1"
+    "outline": "f159682d",
+    "text_of": "b9bfad22"
   },
   "src/hooks/page_path.rs": {
-    "page_path": "6a82cc4b"
+    "page_path": "924f338a",
+    "path_of": "c35319b6"
   },
   "src/hooks/plan_project.rs": {
     "plan_project": "6f4f1f2d"
@@ -106,7 +108,8 @@
     "remember_tenant": "d355ad2a"
   },
   "src/hooks/slug_from_title.rs": {
-    "slug_from_title": "2cc02fa2"
+    "format": "00e231db",
+    "slug_from_title": "5b1a9bcd"
   },
   "src/hooks/sync_members.rs": {
     "sync_members": "9fff7149"
@@ -124,7 +127,8 @@
     "welcome": "96059b85"
   },
   "src/hooks/welcome_members.rs": {
-    "welcome_members": "0824e381"
+    "welcome": "26cfac4c",
+    "welcome_members": "53b5ec59"
   },
   "src/mod.rs": {},
   "src/payload_config.rs": {

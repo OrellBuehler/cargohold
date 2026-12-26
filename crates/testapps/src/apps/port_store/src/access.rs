@@ -1,9 +1,11 @@
 use cargohold::{
     Access, AccessArgs, Document, FieldAccessArgs, Find, LocalApi, Result, Select, Value, Where,
     document, field,
-    js::{Assign, Js, Prop, run},
+    js::{Assign, Js, Prop},
     json, now_iso,
 };
+
+use crate::apps::port_store::src::utilities::roles;
 
 pub fn is_admin(args: AccessArgs) -> bool {
     if args.req.user.is_some() {
@@ -34,20 +36,7 @@ pub fn is_admin_or_self(args: AccessArgs) -> Access {
     if args.req.user.is_none() {
         return Access::Deny;
     }
-    if run(|| {
-        if args.req.user.is_some() {
-            if args.req.user.prop("roles").list().is_some_and(|items| {
-                items
-                    .iter()
-                    .any(|individual_role| individual_role.is("admin"))
-            }) {
-                return Some(Value::from(true));
-            }
-        }
-        Some(Value::from(false))
-    })
-    .is_truthy()
-    {
+    if roles::check_role(Some(&json!(["admin"])), args.req.user.as_ref()) {
         return Access::Allow;
     }
     Access::Where(field("id").equals(args.req.user.prop("id").cloned()))

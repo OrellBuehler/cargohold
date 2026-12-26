@@ -20,6 +20,25 @@ fn known() -> &'static Set {
     &KNOWN
 }
 
+fn check(count: Option<&Value>) -> Result<Option<Value>> {
+    if count.to_number() > 2.0 {
+        return Err(Error::api(
+            "At most 2",
+            status_code(
+                (if count.to_number() > 4.0 {
+                    Some(json!({ "status": 413 }))
+                } else {
+                    None
+                })
+                .prop("status")
+                .defined_or(409),
+            )?,
+        )
+        .with_name("TooMuch"));
+    }
+    Ok(count.cloned())
+}
+
 pub fn later_before_change(args: BeforeChangeArgs) -> Option<Document> {
     Some(
         Document::new()
@@ -57,47 +76,13 @@ pub fn later_before_change(args: BeforeChangeArgs) -> Option<Document> {
 pub fn later_before_change_2(args: BeforeChangeArgs) -> Result<Option<Document>> {
     Ok(Some(Document::new().with(
         "count",
-        run(|| -> Result<_> {
-            if args.data.prop("items").length().to_number() > 2.0 {
-                return Err(Error::api(
-                    "At most 2",
-                    status_code(
-                        (if args.data.prop("items").length().to_number() > 4.0 {
-                            Some(json!({ "status": 413 }))
-                        } else {
-                            None
-                        })
-                        .prop("status")
-                        .defined_or(409),
-                    )?,
-                )
-                .with_name("TooMuch"));
-            }
-            Ok(args.data.prop("items").length().to_json())
-        })?,
+        check(args.data.prop("items").length().to_json().as_ref())?,
     )))
 }
 
 pub fn later_before_change_3(args: BeforeChangeArgs) -> Option<Document> {
     if let Err(error) = run(|| -> Result<_> {
-        {
-            if args.data.prop("items").length().to_number() > 2.0 {
-                return Err(Error::api(
-                    "At most 2",
-                    status_code(
-                        (if args.data.prop("items").length().to_number() > 4.0 {
-                            Some(json!({ "status": 413 }))
-                        } else {
-                            None
-                        })
-                        .prop("status")
-                        .defined_or(409),
-                    )?,
-                )
-                .with_name("TooMuch"));
-            }
-            let _ = args.data.prop("items").length();
-        }
+        check(args.data.prop("items").length().to_json().as_ref())?;
         Ok(())
     }) {
         return Some(

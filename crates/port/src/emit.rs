@@ -28,7 +28,7 @@ use crate::{
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
         PLUGIN, POOL, POSTGRES, Prop, Shape, Signature, TIMEZONE,
     },
-    translate::{Constant, constants, translate},
+    translate::{Constant, Helper, constants, mentions, replaced, translate},
 };
 
 const LONG_FIELD: usize = 1500;
@@ -198,9 +198,19 @@ pub struct Emitter<'e, 'a> {
     edited: Edited,
     constants: HashMap<Constant, (ModuleId, String)>,
     pending: Vec<((ModuleId, String), Definition)>,
+    helpers: Vec<Shared>,
+}
+
+struct Shared {
+    key: (FileId, u32, String),
+    module: ModuleId,
+    name: String,
+    definition: Definition,
+    constants: Vec<(ModuleId, String)>,
 }
 
 const SHORT_LINES: usize = 15;
+const SHARED: &str = "shared_function_";
 
 pub type Edited = HashMap<String, HashMap<String, String>>;
 
@@ -257,6 +267,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             edited,
             constants: HashMap::new(),
             pending: Vec::new(),
+            helpers: Vec::new(),
         }
     }
 
@@ -287,6 +298,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             apps.push(self.app(&loaded.config, file));
         }
         self.counts.apps = apps.len();
+        self.add_helpers();
         Emitted {
             modules: self.modules,
             apps,
@@ -2090,12 +2102,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let mut translated = translate(self.project, self.graph, node, signature, is_positional);
         let mut used = Vec::new();
         if let Ok(function) = &mut translated {
-            for (call, constant) in constants(&function.body) {
-                let (module, name) = self.constant(constant);
-                let own = format!("{}()", reference(module, &name));
-                function.body = function.body.replace(&call, &own);
-                used.push((module, name));
-            }
+            function.body = self.with_constants(&function.body, &mut used);
+            function.body = self.with_helpers(&function.body, &function.helpers);
         }
         let body = translated
             .as_ref()
@@ -2191,6 +2199,120 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let call = reference(module, &name);
         self.functions.insert(id, (module, name));
         call
+    }
+
+    fn with_constants(&mut self, body: &str, used: &mut Vec<(ModuleId, String)>) -> String {
+        let mut body = body.to_string();
+        for (call, constant) in constants(&body) {
+            let (module, name) = self.constant(constant);
+            body = body.replace(&call, &format!("{}()", reference(module, &name)));
+            used.push((module, name));
+        }
+        body
+    }
+
+    fn with_helpers(&mut self, body: &str, helpers: &[Helper]) -> String {
+        let mut body = body.to_string();
+        for helper in helpers {
+            if mentions(&body, &helper.token) {
+                let token = self.helper(helper, helpers);
+                body = replaced(&body, &helper.token, &token);
+            }
+        }
+        body
+    }
+
+    fn helper(&mut self, helper: &Helper, helpers: &[Helper]) -> String {
+        let others: Vec<Helper> = helpers
+            .iter()
+            .filter(|other| other.token != helper.token)
+            .cloned()
+            .collect();
+        let mut constants = Vec::new();
+        let body = self.with_constants(&helper.body, &mut constants);
+        let body = self.with_helpers(&body, &others);
+        let module = self.module_of(helper.file);
+        let key = (
+            helper.file,
+            helper.at,
+            format!("{}\n{body}", helper.signature),
+        );
+        let known = self.helpers.iter().position(|own| own.key == key);
+        let at = known.unwrap_or(self.helpers.len());
+        let token = reference(module, &format!("{SHARED}{at}"));
+        if known.is_none() {
+            self.helpers.push(Shared {
+                key,
+                module,
+                name: snake(&helper.name),
+                definition: Definition {
+                    name: format!("{SHARED}{at}"),
+                    at: helper.at,
+                    notes: Vec::new(),
+                    original: None,
+                    signature: helper.signature.clone(),
+                    body: replaced(&body, &helper.token, &token),
+                    is_async: helper.is_async,
+                    is_public: false,
+                },
+                constants,
+            });
+        }
+        token
+    }
+
+    fn add_helpers(&mut self) {
+        let mut names = Vec::new();
+        for at in 0..self.helpers.len() {
+            let shared = &self.helpers[at];
+            let (module, name) = (shared.module, shared.name.clone());
+            names.push(self.modules[module].name(&[name]));
+        }
+        let mut needed = vec![false; names.len()];
+        let mut texts: Vec<(String, bool)> = Vec::new();
+        for (id, module) in self.modules.iter().enumerate() {
+            for definition in &module.definitions {
+                texts.push(match self.edited_text(id, &definition.name) {
+                    Some(text) => (text.into(), true),
+                    None => (definition.body.clone(), false),
+                });
+            }
+        }
+        while let Some((text, is_edited)) = texts.pop() {
+            for (at, shared) in self.helpers.iter().enumerate() {
+                let is_used = match is_edited {
+                    true => mentions(&text, &names[at]),
+                    false => mentions(&text, &format!("{SHARED}{at}")),
+                };
+                if !needed[at] && is_used {
+                    needed[at] = true;
+                    texts.push(match self.edited_text(shared.module, &names[at]) {
+                        Some(text) => (text.into(), true),
+                        None => (shared.definition.body.clone(), false),
+                    });
+                }
+            }
+        }
+        for (at, shared) in std::mem::take(&mut self.helpers).into_iter().enumerate() {
+            if needed[at] {
+                let text = self
+                    .edited_text(shared.module, &names[at])
+                    .map(String::from);
+                self.keep_constants(&shared.constants, text.as_deref());
+                self.modules[shared.module].add(shared.definition);
+            }
+        }
+        for module in &mut self.modules {
+            for definition in &mut module.definitions {
+                for text in [&mut definition.name, &mut definition.body] {
+                    if text.contains(SHARED) {
+                        for (at, name) in names.iter().enumerate() {
+                            *text = replaced(text, &format!("{SHARED}{at}"), name);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fn is_edited(&self, module: ModuleId, name: &str) -> bool {

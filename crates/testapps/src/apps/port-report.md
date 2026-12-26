@@ -10,7 +10,7 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1186 of 1376 |
+| Functions | 1187 of 1376 |
 | Others that are written by hand | 134 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1126 of 1243 |
 
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 61 times: needs to be written by hand
+- 60 times: needs to be written by hand
 
 ### a11y/config
 
@@ -143,10 +143,6 @@ Written by `cargohold-port`, do not edit.
 ### lexical/collections/lexical
 
 - `lexical_with_blocks_markdown_after_read` needs to be written by hand because it calls `createHeadlessEditor`, `lexical/collections/Lexical/index.ts:411`
-
-### lexical/collections/lexical/blocks
-
-- `test2_after_read` needs to be written by hand because it calls `asyncFunction`, which creates `new Promise((resolve) => {`, `lexical/collections/Lexical/blocks.ts:152`
 
 ### lexical/collections/lexical_autosave
 
@@ -539,8 +535,8 @@ Written by `cargohold-port`, do not edit.
 - `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
 - `created_by_label` needs to be written by hand because it comes from a package, `label of a package`
 - `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-- `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `context` as a value, `validate/collections.ts:51`
-- `value_validate` needs to be written by hand because it calls `recordHook`, which uses `req.context` as a value, `validate/collections.ts:62`
+- `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
+- `value_validate` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:62`
 
 ### versions/config
 

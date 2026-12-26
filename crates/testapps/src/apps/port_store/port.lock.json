@@ -3,7 +3,7 @@
     "by_organization": "df092c45",
     "is_admin": "d07485c9",
     "is_admin_field": "aa831601",
-    "is_admin_or_self": "fc280c1e",
+    "is_admin_or_self": "aeb4f0dc",
     "is_editor": "146610aa",
     "published_only": "5916fe6b"
   },
@@ -28,7 +28,7 @@
   "src/hooks/order.rs": {
     "assign_number": "302ff311",
     "check_dates": "72f38aa0",
-    "price_order": "1783800e",
+    "price_order": "55fde284",
     "reduce_stock": "f10bdb84"
   },
   "src/jobs.rs": {
@@ -43,10 +43,15 @@
   },
   "src/utilities/mod.rs": {},
   "src/utilities/price.rs": {
-    "tax_rates": "301f6d44"
+    "calculate_totals": "61de1b41",
+    "tax_rates": "a185ebd7"
+  },
+  "src/utilities/roles.rs": {
+    "check_role": "aeec69d2"
   },
   "src/utilities/slug.rs": {
     "replacements": "a364a38c",
-    "slug_before_validate": "e5729164"
+    "slug_before_validate": "694711f3",
+    "slugify": "41e50498"
   }
 }

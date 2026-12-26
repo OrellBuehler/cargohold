@@ -4,23 +4,24 @@ use cargohold::{
     json,
 };
 
-pub fn outline(mut args: BeforeChangeArgs) -> Option<Document> {
-    fn text_of(node: Option<&Value>) -> Option<Value> {
-        if node.prop("text").is_truthy() {
-            return node.prop("text").cloned();
-        }
-        node.prop("children")
-            .defined_or(json!([]))
-            .list()
-            .map(|items| {
-                items
-                    .iter()
-                    .map(|item| text_of(Some(item)))
-                    .collect::<Value>()
-            })
-            .join("")
-            .to_json()
+fn text_of(node: Option<&Value>) -> Option<Value> {
+    if node.prop("text").is_truthy() {
+        return node.prop("text").cloned();
     }
+    node.prop("children")
+        .defined_or(json!([]))
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| text_of(Some(item)))
+                .collect::<Value>()
+        })
+        .join("")
+        .to_json()
+}
+
+pub fn outline(mut args: BeforeChangeArgs) -> Option<Document> {
     fn visit(headings: &mut Option<Value>, nodes: Option<&Value>, level: Option<&Value>) {
         let level = level.defined_or(0);
         for node in nodes.defined_or(json!([])).list().into_iter().flatten() {

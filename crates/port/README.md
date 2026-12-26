@@ -30,7 +30,7 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. Small functions of the app that a rule calls are written out in place, and constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`. A constant that comes from `process.env` is read from the environment where it is used, so its value does not end up in the code.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`. A constant that comes from `process.env` is read from the environment where it is used, so its value does not end up in the code.
 
 Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
 
@@ -80,7 +80,8 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
 | `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(data.place_at(&["items"])).zip(0i64..)` |
 | `data.items.splice(at, 1)`, `queue.shift()`, `delete data.draft` | `data.splice_at(&["items"], at, 1, …)`, `queue.take_first()`, `data.assign("draft", None::<Value>)` |
-| `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` inside of the function that uses it |
+| `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` |
+| `const nameOf = async (id, day: Date, req): Promise<string> => { … }`, `await nameOf(data.page, new Date(), req)` | `async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<String>`, `name_of(args.data.prop("page"), now_ms(), &args.req).await?` |
 | `rows: while (…) { continue rows }`, `for (let at = 0; at < 10; at += 2)` | `'rows: while … { continue 'rows; }`, `for at in (0..10).step_by(2)` |
 | `try { … } finally { await unlock() }` | the last steps run after an error too, then it goes on |
 

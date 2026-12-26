@@ -4,6 +4,74 @@ use cargohold::{
     json,
 };
 
+fn extract_text(node: Option<&Value>) -> Option<Value> {
+    if !node.is_truthy() {
+        return Some(Value::from(""));
+    }
+    if node.prop("text").is_truthy() {
+        return node.prop("text").cloned();
+    }
+    if node.prop("children").is_array() {
+        return node
+            .prop("children")
+            .list()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| extract_text(Some(item)))
+                    .collect::<Value>()
+            })
+            .join(" ")
+            .to_json();
+    }
+    Some(Value::from(""))
+}
+
+fn flatten(nodes: Option<&Value>, level: Option<&Value>) -> Option<Value> {
+    let level = level.defined_or(0);
+    nodes
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|node| {
+                    Some(join_lists([
+                        Some(json!([Some(Value::from(
+                            Document::new()
+                                .with("type", node.prop("type"))
+                                .with("level", &level)
+                        ))])),
+                        flatten(
+                            node.prop("children").defined_or(json!([])).as_ref(),
+                            Some(&add(&level, 1)),
+                        ),
+                    ]))
+                })
+                .collect::<Value>()
+        })
+        .flat()
+}
+
+fn factorial(n: Option<&Value>) -> Option<Value> {
+    if n.to_number() <= 1.0 {
+        return Some(json!(1));
+    }
+    (n.to_number() * factorial((n.to_number() - 1.0).to_json().as_ref()).to_number()).to_json()
+}
+
+fn find_block(nodes: Option<&Value>, type_: Option<&Value>) -> Option<Value> {
+    for node in nodes.list().into_iter().flatten() {
+        if node.prop("type").is(type_) {
+            return node.to_json();
+        }
+        let found = find_block(node.prop("children").truthy_or(json!([])).as_ref(), type_);
+        if found.is_truthy() {
+            return found;
+        }
+    }
+    Some(Value::Null)
+}
+
 pub fn recursion_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
     fn depth(n: Option<&Value>) -> Option<Value> {
         if n.to_number() <= 0.0 {
@@ -17,28 +85,6 @@ pub fn recursion_before_change(mut args: BeforeChangeArgs) -> Option<Document> {
 }
 
 pub fn recursion_before_change_2(mut args: BeforeChangeArgs) -> Option<Document> {
-    fn extract_text(node: Option<&Value>) -> Option<Value> {
-        if !node.is_truthy() {
-            return Some(Value::from(""));
-        }
-        if node.prop("text").is_truthy() {
-            return node.prop("text").cloned();
-        }
-        if node.prop("children").is_array() {
-            return node
-                .prop("children")
-                .list()
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|item| extract_text(Some(item)))
-                        .collect::<Value>()
-                })
-                .join(" ")
-                .to_json();
-        }
-        Some(Value::from(""))
-    }
     let value = extract_text(args.data.prop("content").prop("root")).slice(0, 200);
     args.data.assign("excerpt", value);
     let value = extract_text(args.data.prop("content").prop("root"))
@@ -88,30 +134,6 @@ pub fn recursion_before_change_4(mut args: BeforeChangeArgs) -> Option<Document>
 }
 
 pub fn recursion_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
-    fn flatten(nodes: Option<&Value>, level: Option<&Value>) -> Option<Value> {
-        let level = level.defined_or(0);
-        nodes
-            .list()
-            .map(|items| {
-                items
-                    .iter()
-                    .map(|node| {
-                        Some(join_lists([
-                            Some(json!([Some(Value::from(
-                                Document::new()
-                                    .with("type", node.prop("type"))
-                                    .with("level", &level)
-                            ))])),
-                            flatten(
-                                node.prop("children").defined_or(json!([])).as_ref(),
-                                Some(&add(&level, 1)),
-                            ),
-                        ]))
-                    })
-                    .collect::<Value>()
-            })
-            .flat()
-    }
     let value = flatten(
         args.data.prop("content").prop("root").prop("children"),
         None,
@@ -168,12 +190,6 @@ pub fn recursion_before_change_7(mut args: BeforeChangeArgs) -> Option<Document>
 }
 
 pub fn recursion_before_change_8(mut args: BeforeChangeArgs) -> Option<Document> {
-    fn factorial(n: Option<&Value>) -> Option<Value> {
-        if n.to_number() <= 1.0 {
-            return Some(json!(1));
-        }
-        (n.to_number() * factorial((n.to_number() - 1.0).to_json().as_ref()).to_number()).to_json()
-    }
     let value = args.data.prop("items").list().map(|items| {
         items
             .iter()
@@ -190,18 +206,6 @@ pub fn recursion_before_change_8(mut args: BeforeChangeArgs) -> Option<Document>
 }
 
 pub fn recursion_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
-    fn find_block(nodes: Option<&Value>, type_: Option<&Value>) -> Option<Value> {
-        for node in nodes.list().into_iter().flatten() {
-            if node.prop("type").is(type_) {
-                return node.to_json();
-            }
-            let found = find_block(node.prop("children").truthy_or(json!([])).as_ref(), type_);
-            if found.is_truthy() {
-                return found;
-            }
-        }
-        Some(Value::Null)
-    }
     let value = find_block(
         args.data.prop("content").prop("root").prop("children"),
         Some(&Value::from("item")),

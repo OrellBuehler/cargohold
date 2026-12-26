@@ -6,8 +6,8 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, changes::is_field_data, is_empty_object, is_whole,
-    members::is_answer, part, stop, texts,
+    HELPER, Kind, Part, Result, Term, Translator, changes::is_field_data, is_empty_object,
+    is_whole, members::is_answer, part, stop, texts,
 };
 use crate::{
     json,
@@ -724,7 +724,10 @@ impl<'a> Translator<'_, 'a> {
 }
 
 fn is_owned_text(code: &str) -> bool {
-    code.starts_with("format!") || code.ends_with(".to_text()") || code.ends_with(".to_string()")
+    code.starts_with("format!")
+        || code.starts_with(HELPER)
+        || code.ends_with(".to_text()")
+        || code.ends_with(".to_string()")
 }
 
 pub fn boolean(code: String) -> Term {

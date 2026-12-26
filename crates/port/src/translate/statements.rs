@@ -497,7 +497,10 @@ impl<'a> Translator<'_, 'a> {
         {
             return Ok(None);
         }
-        if let Some(term) = self.call_own(call)? {
+        let is_waited_for = is_awaited || !self.is_shared_call(call);
+        if (is_waited_for || !matches!(self.helper(call), Ok((_, source)) if source.is_async))
+            && let Some(term) = self.call_own(call)?
+        {
             return Ok(Some(format!("{};", term.code)));
         }
         let Ok((mut inner, source)) = self.helper(call) else {

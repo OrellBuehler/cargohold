@@ -60,10 +60,8 @@
   },
   "src/collections/pages/mod.rs": {
     "meta": "1dcdd7bb",
-    "pages": "538053dd",
+    "pages": "67831fa6",
     "pages_frontend_url": "104f2e42",
-    "pages_preview": "540a3e9c",
-    "pages_url": "a3a5d076",
     "published_on_before_change": "1a6e5421"
   },
   "src/collections/users/hooks/ensure_first_user_is_admin.rs": {
@@ -87,5 +85,10 @@
   "src/mod.rs": {},
   "src/payload_config.rs": {
     "config": "6b35772b"
-  }
+  },
+  "src/utilities/generate_preview_path.rs": {
+    "collection_prefix_map": "ebb7b819",
+    "generate_preview_path": "f0486ba5"
+  },
+  "src/utilities/mod.rs": {}
 }

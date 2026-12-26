@@ -10,7 +10,7 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,186 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,126 convert. Of all that the tool leaves, 134 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,187 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,126 convert. Of all that the tool leaves, 134 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
@@ -66,7 +66,8 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - `revalidatePath` and `revalidateTag` become a line in the log. They clear a cache of Next.js that the server does not have any more, and a stub would stop every save of the document.
 - Dates are read and changed in the time zone of the server, like in Node. A function that writes a date or a number as text for a language (`toLocaleDateString`, `Intl.NumberFormat`) is not converted.
 - `localeCompare` and `Intl.Collator` sort with the same tables from Unicode as Node, from the crate `icu_collator`. Without a language they sort like English, whatever the language of the server is.
-- A function that calls itself becomes a function inside of the one that uses it, and gets the variables around it as parameters. It cannot change its own parameters in place, such a function stays a stub.
+- A function of the app that others call becomes a Rust function in the file of its original when it has several steps or calls itself. A small one, or one that changes what it gets, is written out where it is called, because Rust passes a borrowed value.
+- A function that stands inside of another one and calls itself stays there, and gets the variables around it as parameters. If it calls itself and changes its own parameters, it is not converted.
 - Work that the original starts without waiting for it goes on in the background with `in_background`. An error in it is written to the log, because nobody else would see it.
 - Functions that threads of other areas wrote by hand for their suites stay as they are, also where the tool could convert them now.
 - `fetch` in `cargohold::js` is a small client on `hyper` and `rustls`, which the server uses anyway. It reads the whole answer at once, up to 64 MB, and does not ask for compressed answers.
