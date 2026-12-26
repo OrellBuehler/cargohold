@@ -520,6 +520,7 @@ outputs! {
     Vec<SelectOption> => Vec<SelectOption>: |options| options;
     ComponentData => ComponentData: |data| data;
     Document => ComponentData: |props| ComponentData::Props(props);
+    Vec<String> => Vec<String>: |texts| texts;
     Vec<String> => Option<Vec<String>>: |slugs| Some(slugs);
     Option<Vec<String>> => Option<Vec<String>>: |slugs| slugs;
 }
