@@ -102,6 +102,7 @@ tests = ["admin/e2e/general/e2e.spec.ts > General > metadata > og meta > should 
 database = "postgres"
 reason = "Compares an id with a text, or types it into a field for numbers. Works only with ids that are text, as in MongoDB. Real Payload fails here on Postgres too."
 tests = [
+  "uploads/e2e.spec.ts > Uploads > should preserve collection when bulk selecting polymorphic uploads",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should highlight existing relationship",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show id on relation in list view",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should update relationship values on page change in list view",
@@ -178,4 +179,14 @@ reason = "Looks for the number of the document in the whole address. Whether tha
 tests = [
   "localization/e2e.spec.ts > Localization > localized duplicate > should duplicate data for all locales",
   "localization/e2e.spec.ts > Localization > duplicate selected locales > should duplicate document with data from selected locales",
+]
+
+[[excluded]]
+server = "cargohold"
+reason = "Expects the number of bytes that the encoder of sharp gives. Cargohold's own encoder gives other bytes for the same size and format."
+tests = [
+  "uploads/e2e.spec.ts > Uploads > should upload image with metadata",
+  "uploads/e2e.spec.ts > Uploads > should upload image without metadata",
+  "uploads/e2e.spec.ts > Uploads > should only upload image with metadata if jpeg mimetype",
+  "uploads/e2e.spec.ts > Uploads > image manipulation > should update image alignment based on focal point",
 ]

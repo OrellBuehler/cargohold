@@ -13,8 +13,8 @@ Answers the admin panel's requests with data, where Payload renders components o
 ## State
 
 - **There:** the start data, form state with conditions, validation and filter options, the pages for documents, versions, lists, trash, folders with their tree in the sidebar, dashboard, account, login and the first user, all 15 server functions, and the features, blocks and views of [rich text](rich-text.md) editors. The preferences of Payload's own endpoints are in `crates/app`.
-- **Browser tests:** `compat/pass/browser/panel-server.txt` and `rich-text.txt` list the ones that pass. `bun packages/panel/e2e.ts --server cargohold --pass <file>` runs them.
-- **Not finished:** scheduled publishing and query presets ([Jobs and services](jobs-and-services.md)) and cropping of images ([Files](files.md)).
+- **Browser tests:** `compat/pass/browser/panel-server.txt`, `rich-text.txt` and `files.txt` list the ones that pass. `bun packages/panel/e2e.ts --server cargohold --pass <file>` runs them.
+- **Not finished:** scheduled publishing and query presets ([Jobs and services](jobs-and-services.md)).
 
 What other areas and apps use:
 
