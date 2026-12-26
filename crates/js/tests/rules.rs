@@ -692,10 +692,10 @@ fn lists_are_sorted_like_in_node_even_without_a_real_order() {
 
 #[test]
 fn settings_are_added_when_a_condition_holds() {
-    let names = |is_on: bool, title: Option<&str>| {
+    let names = |is_on: bool, title: Option<&'static str>| {
         Vec::from(["users"])
             .when(is_on, |own| [own, vec!["notes"]].concat())
-            .when_some(title, move |mut own, title| {
+            .when_some(title, |mut own, title| {
                 own.push(title);
                 own
             })

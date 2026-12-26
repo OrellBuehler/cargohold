@@ -20,7 +20,7 @@ use crate::{
     closure,
     graph::{Graph, Item, Node, NodeIndex},
     json::{key, literal},
-    project::{Project, Resolved, Site},
+    project::{Project, Site},
     rust::quote,
     translate::{Output, configured, holds_environment},
 };
