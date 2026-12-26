@@ -53,12 +53,13 @@ croner = { version = "5", default-features = false, features = ["jiff", "std"] }
 ctr = { version = "0.10", default-features = false }
 fast_image_resize = "6"
 futures-core = "0.3"
-gamut-avif = "3"
-gamut-core = "4"
-gamut-webp = "1"
 getrandom = "0.4"
 hkdf = { version = "0.13", default-features = false }
 graviola = "0.4.6"
+heifer = { version = "1", default-features = false, features = ["avif"] }
+heifer-av1-enc = "1"
+heifer-isobmff = "1"
+heifer-webp-enc = "1"
 hmac = { version = "0.13", default-features = false }
 http = "1"
 http-body-util = "0.1"
@@ -115,14 +116,14 @@ digest.opt-level = 3
 fast_image_resize.opt-level = 3
 fdeflate.opt-level = 3
 flate2.opt-level = 3
-gamut-av1 = { debug-assertions = false, opt-level = 3, overflow-checks = false }
-gamut-avif.opt-level = 3
-gamut-bitstream.opt-level = 3
-gamut-color.opt-level = 3
-gamut-core.opt-level = 3
-gamut-dsp.opt-level = 3
-gamut-webp.opt-level = 3
 gif.opt-level = 3
+heifer.opt-level = 3
+heifer-av1-dec.opt-level = 3
+heifer-av1-enc = { debug-assertions = false, opt-level = 3, overflow-checks = false }
+heifer-core.opt-level = 3
+heifer-isobmff.opt-level = 3
+heifer-webp-dec.opt-level = 3
+heifer-webp-enc.opt-level = 3
 hmac.opt-level = 3
 image-webp.opt-level = 3
 image.opt-level = 3

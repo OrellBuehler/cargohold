@@ -27,7 +27,7 @@ What it does differently from Payload:
 - An SVG in an encoding of several bytes per character that is not Unicode, such as Shift_JIS, cannot be read and is refused as unsafe.
 - A file fetched from a URL whose server does not say its length is stored with its real size. Payload saves the size 0 and stores no file.
 - Fetches ask for uncompressed content. A server that compresses anyway gets its bytes stored as they came.
-- Images have the same size and format as in Payload, not the same bytes. A large lossless or transparent WebP file is bigger, and AVIF takes several times as long, although it uses all processors: about 2 seconds for 800 x 800 pixels. Most of that is a filter of the encoder that cannot be turned off.
+- Images have the same size and format as in Payload, not the same bytes. For the same `quality`, WebP files have the size and quality of Payload's, and AVIF files have the size with slightly less detail. The `preset` of WebP is checked but changes nothing.
 - The kernels `mks2013` and `mks2021` of sharp are refused with 501. PNG files are not interlaced and palettes are not dithered. TIFF files are packed with deflate and carry no colour profile.
 - An animated AVIF file becomes a still image. Colour profiles of grey and CMYK images are ignored.
 - A transformer returns the new value of `_transforms` instead of changing the document in place, so it cannot change other fields.
@@ -86,9 +86,10 @@ Browser tests: `compat/pass/browser/files.txt` lists 173 that pass. Ten do not, 
 - The storage suites empty the buckets they share, so never run two of them at once.
 - `graviola` signs with RSA for Google Cloud Storage. It was there before, as part of HTTPS.
 - Payload 4 never resizes SVG files, so `resvg` with its abandoned font crates is not needed.
-- Images are read and written by `image` (GIF, JPEG, PNG, TIFF, and reading WebP), `jpeg-encoder`, `gamut-webp` and `gamut-avif`, resized by `fast_image_resize`, and `moxcms` converts colour profiles. None of them needs C. `ravif` depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
+- Images are read and written by `image` (GIF, JPEG, PNG, TIFF, and reading WebP), `jpeg-encoder`, and the crates of the `heifer` project (WebP and AVIF), resized by `fast_image_resize`, and `moxcms` converts colour profiles. None of them needs C. The `gamut` crates were used before: they needed 4 times as long for WebP and 40 times as long for AVIF. `ravif` depends on the abandoned crate `paste`. `zenwebp` and `zenavif` are under the AGPL, which does not fit the MIT licence.
 - `jpeg-encoder` is based in part on the work of the Independent JPEG Group. Their licence asks for this sentence in the documentation of every program that contains it.
-- `gamut-webp` 1.0.0 stops with a panic on lossless images and transparency of more than about a million pixels, so the encoder of `image` writes those.
+- `heifer` is used without its features `heic` and `encoder`, because they bring a decoder and an encoder for HEVC, which is patented. Its encoders for AVIF and WebP are used directly, and `crates/images/src/avif.rs` puts the AVIF file together.
+- The deflate levels of PNG are about half of what the app asks for. That gives files as large as Payload's in the same time.
 
 ### Tests that cannot pass as they are
 
