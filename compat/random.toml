@@ -146,7 +146,7 @@ difference = '^body\.'
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "A condition on a field in a block looks only at the blocks of that field, Payload also finds them in other fields"
-request = '\[(tab1\.layout\.[\w.]+|blocksWithSimilarConfigs\.items\.[\w.]+|readOnlyBlockRefs\.id|blocksWithIDs\.blockName|layout\.(blockName|id))\]\['
+request = '^\S+( of several blocks)? of a block in several fields '
 difference = '^body\.'
 
 [[on_purpose]]
