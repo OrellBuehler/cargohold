@@ -380,7 +380,7 @@ difference = '^versions: body\.(docs|limit|totalDocs): Payload \d+( items)?(, so
 area = "files"
 reason = "A draft with a file for a provider stays a draft with `locale=all`, the second update of Payload publishes it"
 request = '^\s*(create|update) \S*cloud\S*\?(\S*&)?locale=all'
-difference = '\._status\.\w+: Payload "published", Cargohold "draft"$'
+difference = '\._status(\.\w+)?: Payload "published", Cargohold "draft"$'
 
 [[on_purpose]]
 area = "files"
