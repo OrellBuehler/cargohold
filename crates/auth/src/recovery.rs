@@ -17,7 +17,7 @@ use crate::{
     extract::header,
     login::{LoginOptions, ReadBack, enter, forget_failures, normalized},
     mail::{AuthEmail, admin_url, send},
-    password::hash_password,
+    password::new_password,
     session::{NewSession, create_auth_token, revoke_session, user_agent_label},
     user::{Collection, LOCAL_STRATEGY, auth_of, context, id_of, invalid, mark, without_trash},
 };
@@ -248,8 +248,7 @@ async fn reset(
     })?;
     let password = args.data.text("password").unwrap_or_default();
     check_password(req, collection, &user, password, override_access).await?;
-    let iterations = req.cms.config.auth.password_hash_iterations;
-    let password = hash_password(password, iterations).await?;
+    let password = new_password(req, collection, password).await?;
 
     let mut data = user.clone();
     data.insert("salt".into(), password.salt.into());
