@@ -315,7 +315,7 @@ async fn read_file(
     for handler in &upload.handlers {
         let args = UploadHandlerArgs {
             req: req.clone(),
-            doc: doc.clone(),
+            doc: Some(doc.clone()),
             collection: slug.clone(),
             filename: name.clone(),
             prefix: doc.prop("prefix").and_then(Value::as_str).map(Into::into),

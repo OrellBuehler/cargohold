@@ -1,6 +1,6 @@
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use bytes::Bytes;
-use cargohold_contracts::{Error, File, Result, Value};
+use cargohold_contracts::{Error, File, Result, UploadedFile, Value};
 use cargohold_files::{base_name, file_from_url};
 use http::StatusCode;
 
@@ -30,16 +30,24 @@ pub(super) async fn read_file(call: &Call, file: &Value) -> Result<Option<File>>
         let file = file_from_url(req, slug, url, text("name"), true).await?;
         return Ok(Some(file));
     }
-    if source != "base64" {
-        return Err(refused(
-            "Direct uploads are not implemented yet. Use externalURL or base64.",
-        ));
-    }
     let collection = req.cms.config.collection(slug);
-    if collection.is_none_or(|collection| collection.upload.get().is_none()) {
+    let Some(collection) = collection.filter(|collection| collection.upload.is_enabled()) else {
         return Err(refused(format!(
             "Collection \"{slug}\" does not support file uploads."
         )));
+    };
+    if source == "uploadReference" {
+        let args = UploadedFile {
+            collection: collection.clone(),
+            file: file["file"].clone(),
+        };
+        let file = req.cms.operations.files.uploaded_file(req.clone(), args);
+        return match file.await {
+            Err(error) if error.message == "Staged upload was not found." => Err(refused(
+                "Staged upload not found. Complete the upload action first, or use base64 for small local files.",
+            )),
+            file => file.map(Some),
+        };
     }
     let data = decoded(text("data").unwrap_or_default())?;
     let limit = req.cms.config.upload.limits.get("fileSize");
@@ -56,8 +64,7 @@ pub(super) async fn read_file(call: &Call, file: &Value) -> Result<Option<File>>
         name: base_name(text("name").unwrap_or_default())?,
         size: data.len() as u64,
         data,
-        temp_file_path: None,
-        upload_reference: None,
+        ..File::default()
     }))
 }
 
