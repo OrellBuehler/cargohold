@@ -16,6 +16,7 @@ pub enum Kind {
     Cookies,
     Data,
     Date,
+    Dated,
     DateFormat,
     Document,
     Documents,
@@ -52,9 +53,12 @@ pub enum Kind {
     Pattern,
     Query,
     Raw,
+    Refinement,
     Request,
     ResponseHeaders,
     Scalar,
+    Schema,
+    SchemaError,
     Set,
     Stripe,
     Tasks,
@@ -426,6 +430,11 @@ const IMPORT_RESULT: &[Member] = &[
     ("imported", ".imported", Integer),
     ("total", ".total", Integer),
     ("updated", ".updated", Integer),
+];
+pub const PARSED: &[Member] = &[
+    ("data", ".data", Owned),
+    ("error", ".error", Kind::SchemaError),
+    ("success", ".success", Bool),
 ];
 pub const TOOL_RESPONSE: &[Member] = &[
     ("content", ".content", Kind::Item),
@@ -850,6 +859,16 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             places: &[("", Object)],
         },
         "HiddenArgs" => table(&[("", Fields(&[("user", ".user", Optional)]))]),
+        "&mut Refinement" if is_positional => table(&[("", Fields(REFINEMENT))]),
+        "&mut Refinement" => table(&[(".value", Kind::Json), ("", Fields(REFINEMENT))]),
+        "&Value" => Parameters {
+            name: "issue",
+            places: &[("", Kind::Item)],
+        },
+        "Option<&Value>" => Parameters {
+            name: "value",
+            places: &[("", Kind::Json)],
+        },
         "I18n" => Parameters {
             name: "i18n",
             places: &[("", Fields(&[("i18n", "", I18n), ("t", "", Translate)]))],
@@ -917,6 +936,11 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         _ => return None,
     })
 }
+
+pub const REFINEMENT: &[Member] = &[
+    ("issues", "", Kind::Refinement),
+    ("value", ".value", Kind::Json),
+];
 
 const FIELD_OPERATION_ALWAYS: Member = (
     "operation",

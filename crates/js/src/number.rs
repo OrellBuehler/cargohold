@@ -2,6 +2,10 @@ use cargohold_contracts::js_number_to_string;
 
 use crate::{Js, View, view::is_space};
 
+pub fn count_of(value: impl Js) -> Option<i64> {
+    (!value.is_nullish()).then(|| value.to_number() as i64)
+}
+
 pub fn parse_float(text: impl Js) -> f64 {
     let text = text.to_text();
     let text = text.trim_start_matches(is_space);

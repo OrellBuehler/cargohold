@@ -4,6 +4,8 @@ import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { buildConfig } from 'payload'
 import type { Config, Plugin } from 'payload'
 import { Bookings, Comments, Photos, Rooms, Users } from './collections'
+import { requestEndpoints } from './endpoints/requests'
+import { env } from './env'
 import { Settings } from './globals/settings'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -34,10 +36,11 @@ const timestamps =
 export default buildConfig({
   admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
   collections: [Rooms, Bookings, Users, Comments, Photos],
-  db: sqliteAdapter({ client: { url: process.env.DATABASE_URL || 'file:./app.db' } }),
+  db: sqliteAdapter({ client: { url: env.DATABASE_URL } }),
+  endpoints: requestEndpoints,
   globals: [Settings],
   localization: { locales: ['de', 'en'], defaultLocale: 'de', fallback: true },
   plugins: [timestamps(['comments'])],
-  secret: process.env.PAYLOAD_SECRET || '',
+  secret: env.PAYLOAD_SECRET,
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
 })

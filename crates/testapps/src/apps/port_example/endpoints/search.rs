@@ -1,7 +1,7 @@
 use cargohold::{
     Endpoint, Find, LocalApi, Req, Response, Result, Where, field,
     http::StatusCode,
-    js::{Js, Query, WithHeader, parse_int},
+    js::{Js, Query, When, WithHeader, count_of, parse_int},
     json, json_response,
 };
 
@@ -23,7 +23,7 @@ async fn search_handler(req: Req) -> Result<Response> {
         .find(
             Find::new("posts")
                 .limit(parse_int(req.uri.query_param("limit").defined_or("10"), 10) as i64)
-                .page(page.to_number() as i64)
+                .when_some(count_of(&page), |query, own| query.page(own))
                 .user(req.user.clone())
                 .filter(Where::any_of([
                     field("title").like(text.to_json()),

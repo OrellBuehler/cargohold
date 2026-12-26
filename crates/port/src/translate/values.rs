@@ -16,7 +16,7 @@ use super::{
     is_empty_object, is_whole,
     members::{OPERATION_RESULT, is_answer},
     operations::{DATA, DOC},
-    part,
+    part, schemas,
     states::is_state,
     stop, texts, waits,
 };
@@ -88,6 +88,9 @@ impl<'a> Translator<'_, 'a> {
                     && let Some(code) = known_number(&self.snippet(expression))
                 {
                     return Ok(Term::new(code, Kind::Number));
+                }
+                if let Some(term) = self.zod_constant(member) {
+                    return Ok(term);
                 }
                 if let Some(term) = self.environment_part(member)? {
                     return Ok(term);
@@ -249,7 +252,10 @@ impl<'a> Translator<'_, 'a> {
                         return stop("has an unknown list item");
                     };
                     let term = self.value(element)?;
-                    items.push(self.json(&term, false)?);
+                    items.push(match term.kind {
+                        Kind::Undefined => "null".into(),
+                        _ => self.json(&term, false)?,
+                    });
                 }
             }
         }
@@ -399,7 +405,7 @@ impl<'a> Translator<'_, 'a> {
         let mut format = String::new();
         let mut arguments = Vec::new();
         for part in parts {
-            if part.kind == Kind::Date {
+            if matches!(part.kind, Kind::Date | Kind::Dated) {
                 return stop("writes a date as a text");
             }
             if part.kind == Kind::Constant {
@@ -416,6 +422,7 @@ impl<'a> Translator<'_, 'a> {
             arguments.push(match part.kind {
                 Kind::Text => part.code.trim_end_matches(".to_string()").into(),
                 Kind::Error | Kind::Integer | Kind::Link | Kind::Params => part.code.clone(),
+                Kind::SchemaError => self.text(part)?,
                 _ => format!("{}.to_text()", self.reference(part)?),
             });
         }
@@ -785,6 +792,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn number(&mut self, term: &Term) -> Result<String> {
+        if self.is_optional_date(term) {
+            return Ok(self.date_of(term).code);
+        }
         match (term.kind, &term.constant) {
             (Kind::Constant, Value::Number(number)) => {
                 let number = number.as_f64().unwrap_or_default();
@@ -806,7 +816,11 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn text(&mut self, term: &Term) -> Result<String> {
         Ok(match (term.kind, &term.constant) {
-            (Kind::Date, _) => return stop("writes a date as a text"),
+            (Kind::Date | Kind::Dated, _) => return stop("writes a date as a text"),
+            (Kind::SchemaError, _) => {
+                let message = self.member(term, "message")?;
+                return self.text(&message);
+            }
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if is_owned_text(&term.code) => term.code.clone(),
             (Kind::Integer | Kind::Link | Kind::Params, _) => format!("{}.to_string()", term.code),
@@ -872,13 +886,16 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Map
             | Kind::Query
             | Kind::Raw
+            | Kind::Refinement
             | Kind::Request
             | Kind::ResponseHeaders
+            | Kind::Schema
             | Kind::Set
             | Kind::Stripe
             | Kind::Tasks
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
             Kind::Access => Ok(format!("access_value(&{})", term.code)),
+            Kind::SchemaError => Ok(schemas::error_value(term).code),
             _ => Ok(term.code.clone()),
         }
     }
@@ -886,6 +903,10 @@ impl<'a> Translator<'_, 'a> {
     pub fn by_reference(&mut self, term: &Term) -> Result<String> {
         match term.kind {
             Kind::Date => self.by_reference(&texts::date_value(term)),
+            Kind::Dated if term.code.ends_with(')') || self.is_checked(term) => {
+                self.reference(term)
+            }
+            Kind::SchemaError => self.by_reference(&schemas::error_value(term)),
             Kind::Constant => Ok(match &term.constant {
                 Value::Null => "Value::Null".into(),
                 value => constant_code(value),
@@ -907,6 +928,7 @@ impl<'a> Translator<'_, 'a> {
     pub fn json(&mut self, term: &Term, can_move: bool) -> Result<String> {
         Ok(match term.kind {
             Kind::Date => texts::date_value(term).code,
+            Kind::SchemaError => schemas::error_value(term).code,
             Kind::Constant => constant_json(&term.constant),
             Kind::Bool | Kind::Integer | Kind::Number | Kind::Text => term.code.clone(),
             Kind::Documents | Kind::Fields(_) => self.reference(term)?,
@@ -915,11 +937,17 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    pub fn is_lent(&self, code: &str) -> bool {
+        let root = code.split('.').next().unwrap_or_default();
+        self.lent.contains(code) || root != self.root && self.lent.contains(root)
+    }
+
     pub fn json_option(&mut self, term: &Term, can_move: bool) -> Result<String> {
-        let is_lent = self.lent.contains(&term.code) || is_state(&term.code);
+        let is_lent = self.is_lent(&term.code) || is_state(&term.code);
         let can_move = can_move && !(term.is_place && is_lent);
         Ok(match term.kind {
             Kind::Date => self.json_option(&texts::date_value(term), can_move)?,
+            Kind::SchemaError => schemas::error_value(term).code,
             Kind::Constant => format!("Some({})", constant_value(&term.constant)),
             Kind::Undefined => "None".into(),
             Kind::Owned if can_move || !term.is_place => term.code.clone(),

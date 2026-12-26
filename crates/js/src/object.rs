@@ -3,7 +3,7 @@ use cargohold_contracts::{Document, Result, Value, js_number, json};
 use serde::Serialize;
 use serde_json::{Serializer, ser::PrettyFormatter};
 
-use crate::{Js, View, sort::sort};
+use crate::{Js, View, sort::sort, syntax::json_of};
 
 fn joined(left: &impl Js, right: &impl Js) -> Option<String> {
     let is_text = |view: View| matches!(view, View::Text(_) | View::Array(_) | View::Object(_));
@@ -26,7 +26,7 @@ pub fn sum_of(left: impl Js, right: impl Js) -> f64 {
 }
 
 pub fn parse_json(text: impl Js) -> Result<Value> {
-    Ok(serde_json::from_str(&text.to_text())?)
+    json_of(text.to_text().as_bytes())
 }
 
 pub fn stringify(value: impl Js) -> String {

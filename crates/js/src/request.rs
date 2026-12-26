@@ -1,10 +1,12 @@
 use bytes::Bytes;
 use cargohold_contracts::{Req, Result, Value};
 
+use crate::syntax::json_of;
+
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 
 pub async fn read_json(req: &Req) -> Result<Value> {
-    Ok(serde_json::from_slice(&read(req).await?)?)
+    json_of(&read(req).await?)
 }
 
 pub async fn read_text(req: &Req) -> Result<String> {

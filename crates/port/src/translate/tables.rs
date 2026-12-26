@@ -417,6 +417,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn known_part(&self, value: Value, name: String) -> Result<Term> {
+        if let Some(term) = self.known_schema(&value)? {
+            return Ok(term);
+        }
         if let Some(plain) = self.graph.plain(&value, 0) {
             return match self.graph.holds_environment(&plain) {
                 true => stop(format!("reads `{name}`")),

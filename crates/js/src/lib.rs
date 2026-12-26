@@ -31,11 +31,13 @@ mod set;
 mod shared;
 mod slug;
 mod sort;
+mod syntax;
 mod timers;
 mod transaction;
 mod uri;
 mod view;
 mod when;
+pub mod zod;
 
 pub use address::Url;
 pub use assign::{Append, Assign, AssignShared, Take};
@@ -46,8 +48,8 @@ pub use crypto::{
 };
 pub use date::*;
 pub use email::{addresses, emails_of};
-pub use environment::node_env;
-pub use error::{field_error, field_errors, status_code};
+pub use environment::{environment, node_env};
+pub use error::{Class, field_error, field_errors, status_code, validity};
 pub use fetch::{Fetch, Fetched, fetch};
 pub use fields::{OfKind, change_field};
 pub use form::{FormData, FormEntry, read_form};
@@ -66,8 +68,8 @@ pub use login::{
 };
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
-    hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,
-    random_int, random_uuid, sign, smallest, to_fixed, to_int32,
+    count_of, hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int,
+    random, random_int, random_uuid, sign, smallest, to_fixed, to_int32,
 };
 pub use object::{
     add, empty_list, entries, join_lists, keys, objects_mut, parse_json, sort_documents, stringify,
@@ -89,3 +91,4 @@ pub use transaction::{commit_transaction, init_transaction, kill_transaction};
 pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
 pub use view::{Js, View, is_space};
 pub use when::When;
+pub use zod::{Parsed, Refinement, Schema, ZodError};

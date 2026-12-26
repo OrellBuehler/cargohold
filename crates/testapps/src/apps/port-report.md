@@ -332,4 +332,4 @@ Written by `cargohold-port`, do not edit.
 | `qs-esm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/clearAndSeed/reInitializeDB.ts`, `field-error-states/collections/PrevValue/index.ts` |
 | `sharp` | look for a crate, or write the part you need | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 6 other files |
 | `uuid` | the most used functions are in `cargohold::js`, others are listed as left to do | `auth/seed.ts` |
-| `zod` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |
+| `zod` | schemas are in `cargohold::js`, the few that are not are listed as left to do | `plugin-mcp/config.ts` |

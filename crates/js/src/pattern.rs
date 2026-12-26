@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::{fmt, ops::Range};
 
 use cargohold_contracts::{Value, json};
 use regress::{Match, Regex};
@@ -8,7 +8,8 @@ use crate::Js;
 #[derive(Debug)]
 pub struct Pattern {
     regex: Regex,
-    is_global: bool,
+    source: String,
+    flags: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,7 +44,8 @@ impl Pattern {
         let regex = Regex::with_flags(source, flags).map_err(|error| error.to_string())?;
         Ok(Self {
             regex,
-            is_global: flags.contains('g'),
+            source: source.into(),
+            flags: flags.into(),
         })
     }
 
@@ -54,8 +56,18 @@ impl Pattern {
         }
     }
 
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
     pub fn test(&self, text: impl Js) -> bool {
         self.regex.find(&text.to_text()).is_some()
+    }
+}
+
+impl fmt::Display for Pattern {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "/{}/{}", self.source, self.flags)
     }
 }
 
@@ -121,7 +133,7 @@ impl Search for Pattern {
     }
 
     fn is_global(&self) -> bool {
-        self.is_global
+        self.flags.contains('g')
     }
 }
 
@@ -172,7 +184,7 @@ pub(crate) fn all(text: &str, search: &impl Search) -> Vec<Found> {
 }
 
 pub fn found(text: &str, pattern: &Pattern) -> Value {
-    let found = match pattern.is_global {
+    let found = match pattern.is_global() {
         true => all(text, pattern)
             .into_iter()
             .filter_map(|mut found| found.groups.swap_remove(0))

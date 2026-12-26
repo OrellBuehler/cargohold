@@ -50,7 +50,7 @@
   },
   "endpoints/search.rs": {
     "search": "b310d54b",
-    "search_handler": "37c3707f"
+    "search_handler": "ff9e4acb"
   },
   "endpoints/small.rs": {
     "contact": "e0ac2ae5",

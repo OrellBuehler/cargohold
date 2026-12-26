@@ -26,6 +26,8 @@ const classes = new WeakSet()
 const modules = new WeakSet()
 const choices = new Map()
 const decisions = new Set()
+const schemas = new Map()
+const start = Date.now()
 const timers = []
 const loadedFiles = []
 const captured = Symbol('captured')
@@ -115,6 +117,11 @@ globalThis.__cargohold = {
     modules.add(value)
     return value
   },
+  schema(site, build) {
+    try {
+      schemas.set(site, build())
+    } catch {}
+  },
   value(site, value, ownMethods) {
     origins.set(value, site)
     this.methods(value, ownMethods ?? {})
@@ -130,6 +137,9 @@ const getTestMessageUrl = () => false
 export { createTestAccount, createTransport, getTestMessageUrl }
 export default { createTestAccount, createTransport, getTestMessageUrl }
 `
+
+const REFINES = /(function _superRefine\((\w+)[^)]*\) \{[^]*?)return ch;/
+const KEEPS_REFINES = '$1ch._zod.refines = $2; return ch;'
 
 const isModule = (url) => {
   const source = url?.startsWith('file:') && files[fileURLToPath(url)]
@@ -154,6 +164,9 @@ module.registerHooks({
       return { format: 'module', shortCircuit: true, source: 'export default {}' }
     }
     const loaded = next(url, context)
+    if (/\/zod\/v4\/core\/api\.c?js$/.test(file) && loaded.source) {
+      return { ...loaded, source: String(loaded.source).replace(REFINES, KEEPS_REFINES) }
+    }
     return file in files ? { ...loaded, source: files[file] } : loaded
   },
 })
@@ -237,6 +250,187 @@ const textOf = (value) => {
     return value.toISOString()
   }
   return value instanceof RegExp ? String(value) : String(value.uriTemplate ?? '')
+}
+
+const isZod = (value) => Boolean(value._zod?.def ?? value._def?.typeName)
+
+const HOUR = 3_600_000
+
+const inAnHour = (work) => {
+  const { Date: Own } = globalThis
+  globalThis.Date = class extends Own {
+    constructor(...args) {
+      super(...(args.length > 0 ? args : [Own.now() + HOUR]))
+    }
+    static now() {
+      return Own.now() + HOUR
+    }
+  }
+  try {
+    return work()
+  } finally {
+    globalThis.Date = Own
+  }
+}
+
+const fixed = (read) => {
+  const value = read()
+  if (value === undefined) {
+    return { missing: true }
+  }
+  return JSON.stringify(value) === JSON.stringify(inAnHour(read)) ? { value } : { changes: true }
+}
+
+const messageOf = ({ error }) => {
+  if (typeof error !== 'function') {
+    return {}
+  }
+  return { message: origins.has(error) ? error : (error({}) ?? { changes: true }) }
+}
+
+const CHANGES = [
+  ['trim', 'aB'],
+  ['to_lower_case', ' ab '],
+  ['to_upper_case', ' AB '],
+]
+
+const checkOf = (check) => {
+  const { def } = check._zod
+  const own = { rule: def.check, aborts: Boolean(def.abort), ...messageOf(def) }
+  switch (def.check) {
+    case 'custom':
+      return {
+        ...own,
+        params: def.params,
+        path: def.path,
+        pushes: origins.has(check._zod.check) ? check._zod.check : undefined,
+        refines: check._zod.refines,
+        test: def.fn,
+        when: def.when,
+      }
+    case 'describe':
+    case 'meta':
+      return []
+    case 'greater_than':
+    case 'less_than':
+      if (def.value instanceof Date) {
+        const limit = def.value.getTime()
+        return { ...own, includes: def.inclusive, limit, changes: limit >= start - HOUR }
+      }
+      return { ...own, includes: def.inclusive, limit: def.value }
+    case 'length_equals':
+      return { ...own, limit: def.length }
+    case 'max_length':
+      return { ...own, limit: def.maximum }
+    case 'min_length':
+      return { ...own, limit: def.minimum }
+    case 'multiple_of':
+      return { ...own, limit: def.value }
+    case 'number_format':
+      return { ...own, format: def.format }
+    case 'overwrite': {
+      const text = origins.has(def.tx) ? undefined : def.tx(' aB ')
+      return { ...own, change: CHANGES.find(([, changed]) => changed === text)?.[0] }
+    }
+    case 'string_format':
+      return {
+        ...own,
+        format: def.format,
+        hostname: def.hostname,
+        normalizes: def.normalize,
+        part: def.position === undefined ? (def.prefix ?? def.suffix ?? def.includes) : undefined,
+        pattern: def.pattern,
+        protocol: def.protocol,
+        test: def.fn,
+      }
+    default:
+      return own
+  }
+}
+
+const REFUSED = ['Codec', 'ExactOptional', 'InstanceOf', 'Xor']
+
+const open = []
+
+const zodOf = (schema) => {
+  const { def, traits } = schema._zod ?? {}
+  if (!def) {
+    return { form: 'zod 3' }
+  }
+  const refused = REFUSED.find((name) => traits.has(`$Zod${name}`) || traits.has(`Zod${name}`))
+  if (refused) {
+    return { form: refused }
+  }
+  if (open.includes(schema)) {
+    return { form: 'recursive', to: schema }
+  }
+  open.push(schema)
+  const checks = traits.has('$ZodCheck') ? [schema, ...(def.checks ?? [])] : (def.checks ?? [])
+  const own = { form: def.type, checks: checks.flatMap(checkOf), ...messageOf(def) }
+  if (def.coerce) {
+    own.coerced = true
+  }
+  switch (def.type) {
+    case 'array':
+      own.item = zodOf(def.element)
+      break
+    case 'catch':
+      own.inner = zodOf(def.innerType)
+      own.other = origins.has(def.catchValue) ? { changes: true } : fixed(() => def.catchValue({}))
+      break
+    case 'default':
+    case 'prefault':
+      own.inner = zodOf(def.innerType)
+      own.other = fixed(() => def.defaultValue)
+      break
+    case 'enum':
+      own.values = [...schema._zod.values]
+      break
+    case 'intersection':
+      own.left = zodOf(def.left)
+      own.right = zodOf(def.right)
+      break
+    case 'literal':
+      own.values = def.values
+      break
+    case 'lazy':
+      own.inner = zodOf(def.getter())
+      break
+    case 'nonoptional':
+    case 'nullable':
+    case 'optional':
+    case 'readonly':
+      own.inner = zodOf(def.innerType)
+      break
+    case 'object':
+      own.others = def.catchall && zodOf(def.catchall)
+      own.parts = Object.entries(def.shape).map(([key, part]) => [key, zodOf(part)])
+      break
+    case 'pipe':
+      own.inner = zodOf(def.in)
+      own.next = zodOf(def.out)
+      break
+    case 'record':
+      own.key = zodOf(def.keyType)
+      own.partial = Boolean(def.partial)
+      own.value = zodOf(def.valueType)
+      own.mode = def.mode
+      break
+    case 'transform':
+      own.change = def.transform
+      break
+    case 'tuple':
+      own.items = def.items.map(zodOf)
+      own.rest = def.rest && zodOf(def.rest)
+      break
+    case 'union':
+      own.discriminator = def.discriminator
+      own.fallback = def.unionFallback
+      own.options = def.options.map(zodOf)
+      break
+  }
+  open.pop()
+  return own
 }
 
 const nodes = []
@@ -341,10 +535,25 @@ const describe = (value, node) => {
     Object.assign(node, { kind: 'other', name: 'Module', text: '' })
     return
   }
-  const schema = schemaOf(value)
-  if (schema) {
-    node.kind = 'object'
-    node.properties = entriesOf(schema)
+  if (isZod(value)) {
+    try {
+      node.schema = dump(zodOf(value))
+    } catch {
+      open.length = 0
+    }
+  }
+  try {
+    const schema = schemaOf(value)
+    if (schema) {
+      node.kind = 'object'
+      node.properties = entriesOf(schema)
+      return
+    }
+  } catch (error) {
+    if (!node.schema) {
+      throw error
+    }
+    Object.assign(node, { kind: 'other', name: 'Schema', text: String(error) })
     return
   }
   if (calls.has(value)) {
@@ -758,6 +967,9 @@ for (const [site, choice] of choices) {
 }
 
 const used = nodes.length
+const inline = [...schemas]
+  .filter(([, schema]) => isObject(schema) && isZod(schema))
+  .map(([site, schema]) => [site, dump(schema)])
 const known = loadedFiles.map(([id, environment]) => [id, entriesOf(environment())])
 const graph = {
   choices: chosen,
@@ -766,6 +978,7 @@ const graph = {
   environment,
   files: known,
   nodes,
+  schemas: inline,
   used,
 }
 

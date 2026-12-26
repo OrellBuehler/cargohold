@@ -29,7 +29,10 @@ use crate::{
         Prop, SHARP, SHARP_COLLECTION, STARTED, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
         WITH_METADATA,
     },
-    translate::{Constant, Helper, State, constants, mentions, replaced, translate},
+    translate::{
+        Constant, Helper, State, checked_environment, constants, environment_guards, mentions,
+        replaced, translate, variables,
+    },
 };
 
 const LONG_FIELD: usize = 1500;
@@ -163,6 +166,7 @@ mod adapters;
 mod editor;
 mod environment;
 mod plugins;
+mod schemas;
 mod storage;
 
 use environment::{Given, Step};
@@ -182,6 +186,7 @@ pub struct Emitted {
     pub packages: Packages,
     pub plugins: Vec<(String, Plugin)>,
     pub migrations: BTreeMap<PathBuf, Migrations>,
+    pub variables: BTreeMap<String, String>,
 }
 
 pub struct Emitter<'e, 'a> {
@@ -203,6 +208,7 @@ pub struct Emitter<'e, 'a> {
     base: &'e str,
     folder: PathBuf,
     edited: Edited,
+    checked: Option<&'e Value>,
     constants: HashMap<Constant, (ModuleId, String)>,
     states: BTreeMap<String, State>,
     locks: HashMap<String, (ModuleId, String)>,
@@ -212,7 +218,7 @@ pub struct Emitter<'e, 'a> {
     reason: Option<String>,
     chosen: Vec<(SiteId, bool)>,
     settled: HashSet<SiteId>,
-    variables: HashSet<String>,
+    variables: BTreeMap<String, String>,
 }
 
 struct Shared {
@@ -282,6 +288,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             base,
             folder: project.root.clone(),
             edited,
+            checked: None,
             constants: HashMap::new(),
             states: BTreeMap::new(),
             locks: HashMap::new(),
@@ -291,11 +298,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             reason: None,
             chosen: Vec::new(),
             settled: HashSet::new(),
-            variables: project
-                .variables()
-                .into_keys()
-                .filter(|name| name != closure::NODE_ENV)
-                .collect(),
+            variables: variables(project, graph),
         }
     }
 
@@ -337,6 +340,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             packages: packages(self.project),
             plugins,
             migrations: self.migrations,
+            variables: self.variables,
         }
     }
 
@@ -2194,12 +2198,20 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .and_then(|site| self.project.binding(site))
             .filter(|binding| binding.name != "default")
             .map(|binding| snake(&binding.name));
-        let is_positional = name == "preview";
+        let is_positional = name == "preview" || name.ends_with("_pushes");
         if let Some(site) = node.site {
             let Site { file, span, .. } = self.project.sites[site];
             self.settle(file, span);
         }
-        let mut translated = translate(self.project, self.graph, node, signature, is_positional);
+        let checked = self.checked.take();
+        let mut translated = translate(
+            self.project,
+            self.graph,
+            node,
+            signature,
+            is_positional,
+            checked,
+        );
         let mut used = Vec::new();
         if let Ok(function) = &mut translated {
             self.add_states(&function.states);
@@ -2485,15 +2497,40 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 (path.split('.').next().unwrap_or_default().into(), 0)
             }
         };
-        let module = self.module_of(constant.file);
-        let name = self.modules[module].name(&[snake(&name)]);
         let value = serde_json::json!({ "$": constant.index });
-        let (kind, code) = match self.graph.collection(&value) {
-            Some((kind, items)) => (kind, format!("{kind}::new({})", value_code(&items))),
-            None => {
+        let schema = self.graph.nodes[constant.index].schema.as_ref();
+        let own = schema.and_then(|_| self.schema_name(&constant, &value));
+        let (name, at, file) = own.unwrap_or((name, at, constant.file));
+        let module = self.module_of(file);
+        let name = self.modules[module].name(&[snake(&name)]);
+        let own = (module, name.clone());
+        let checked = constant.symbol.and_then(|symbol| {
+            checked_environment(self.project, self.graph, constant.file, symbol)
+        });
+        let (kind, code) = match (schema, self.graph.collection(&value)) {
+            _ if checked.is_some() => {
+                let mut used = Vec::new();
+                let (code, _) = checked.unwrap_or_default();
+                for guard in environment_guards(self.project, constant.file) {
+                    self.settle(constant.file, guard);
+                }
+                let code = self.with_constants(&code, &mut used);
+                self.keep_constants(&used, None);
+                ("Value", code)
+            }
+            (Some(schema), _) => {
+                self.constants.insert(constant, own);
+                ("Schema", self.schema(module, at, &name, schema))
+            }
+            (None, Some((kind, items))) => (kind, format!("{kind}::new({})", value_code(&items))),
+            (None, None) => {
                 let value = self.graph.plain(&value, 0).unwrap_or_default();
                 ("Value", value_code(&value))
             }
+        };
+        let build = match code.strip_suffix("()").filter(|own| is_path(own)) {
+            Some(function) => function.into(),
+            None => format!("|| {code}"),
         };
         self.pending.push((
             (module, name.clone()),
@@ -2504,7 +2541,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 original: None,
                 signature: format!("() -> &'static {kind}"),
                 body: format!(
-                    "static {0}: LazyLock<{kind}> = LazyLock::new(|| {code});\n&{0}",
+                    "static {0}: LazyLock<{kind}> = LazyLock::new({build});\n&{0}",
                     name.to_uppercase()
                 ),
                 is_async: false,
@@ -2567,6 +2604,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             let node = Node {
                 changes: None,
                 place: None,
+                schema: None,
                 kind: NodeKind::Function {
                     name: export.into(),
                     source: None,
@@ -2826,6 +2864,11 @@ fn call(module: ModuleId, name: &str) -> String {
 
 fn reference(module: ModuleId, name: &str) -> String {
     format!("\u{e000}{module}\u{e001}{name}")
+}
+
+fn is_path(code: &str) -> bool {
+    code.chars()
+        .all(|own| own.is_ascii_alphanumeric() || matches!(own, '_' | ':'))
 }
 
 fn takes_null(kind: &Kind) -> bool {

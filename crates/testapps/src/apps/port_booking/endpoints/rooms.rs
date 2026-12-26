@@ -2,8 +2,8 @@ use cargohold::{
     Document, Error, Find, FindById, LocalApi, Req, Response, Result, Value, field,
     http::StatusCode,
     js::{
-        Append, Assign, Js, Prop, Query, Set, WithHeader, add, field_error, join_lists, pattern,
-        run, run_async, text_response, time_of, valid_iso_date,
+        Append, Assign, Js, Prop, Query, Set, When, WithHeader, add, count_of, field_error,
+        join_lists, pattern, run, run_async, text_response, time_of, valid_iso_date,
     },
     json, json_response, now_iso,
 };
@@ -95,7 +95,7 @@ pub async fn export_bookings(req: Req) -> Result<Response> {
             .find(
                 Find::new("bookings")
                     .limit(500)
-                    .page(page.to_number() as i64)
+                    .when_some(count_of(&page), |query, own| query.page(own))
                     .depth(1)
                     .req(&req)
                     .override_access(true),

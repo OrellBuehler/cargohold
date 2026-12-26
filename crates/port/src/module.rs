@@ -73,6 +73,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "change_field",
     "clear_timer",
     "commit_transaction",
+    "count_of",
     "create_auth_token",
     "date_text",
     "emails_of",
@@ -80,6 +81,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "empty_response",
     "encode_uri_component",
     "entries",
+    "environment",
     "escaped_html",
     "every",
     "expired_payload_cookie",
@@ -191,6 +193,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "to_int32",
     "utc_text",
     "valid_iso_date",
+    "validity",
     "utc_time",
     "values",
     "without",
@@ -227,6 +230,7 @@ const LOCAL_API: &[&str] = &[
 ];
 
 const TRAITS: &[(&str, &[&str])] = &[
+    ("Class", &["is_api_error"]),
     (
         "Append",
         &["append", "append_all", "append_all_at", "append_at"],
@@ -341,6 +345,17 @@ const TRAITS: &[(&str, &[&str])] = &[
     ),
     ("When", &["when", "when_some"]),
     ("WithHeader", &["with_header", "with_headers"]),
+    (
+        "ZodError",
+        &[
+            "error_json",
+            "flatten_error",
+            "format_error",
+            "issues",
+            "prettify_error",
+            "treeify_error",
+        ],
+    ),
 ];
 
 const SHARED: &[&str] = &[
@@ -482,6 +497,7 @@ impl Module {
             };
             let alias = (1..=path.len())
                 .map(|length| path[path.len() - length..].join("_"))
+                .chain([format!("app_{own}")])
                 .find(|name| !is_taken(name))
                 .unwrap_or_else(|| format!("module_{target}"));
             let full = format!("{base}::{}", path.join("::"));
@@ -597,7 +613,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "Duration" => uses_duration = true,
             _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
-            Some(':') if matches!(name, "date_fns" | "lodash" | "log") => {
+            Some(':') if matches!(name, "date_fns" | "lodash" | "log" | "zod") => {
                 traits.insert(name);
             }
             Some(':') if matches!(name, "images" | "languages") => {
@@ -614,6 +630,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                     | "NumberFormat"
                     | "SearchParams"
                     | "Set"
+                    | "Parsed"
+                    | "Refinement"
+                    | "Schema"
                     | "Shared"
                     | "Slug"
                     | "Url"

@@ -6,6 +6,7 @@
 
 pub mod collections;
 pub mod endpoints;
+pub mod env;
 pub mod fields;
 pub mod globals;
 pub mod hooks;

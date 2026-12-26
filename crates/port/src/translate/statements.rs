@@ -41,9 +41,10 @@ impl<'a> Translator<'_, 'a> {
     ) -> Result<String> {
         let mut lines = Vec::new();
         self.declare_functions(statements);
+        let end = tail;
         for (at, statement) in statements.iter().enumerate() {
             let is_last = at + 1 == statements.len();
-            let tail = tail.filter(|_| is_last);
+            let tail = end.filter(|_| is_last);
             match statement {
                 Statement::ReturnStatement(statement) => {
                     let Some(output) = output else {
@@ -95,6 +96,7 @@ impl<'a> Translator<'_, 'a> {
                         let Some(taken) = taken else {
                             continue;
                         };
+                        let tail = if ends(taken) { end } else { tail };
                         lines.push(self.statements(taken, output, tail)?);
                         if ends(taken) || tail.is_some() {
                             return Ok(lines.join("\n"));
@@ -398,7 +400,7 @@ impl<'a> Translator<'_, 'a> {
         lines.push(format!("let {name} = {};", bare(&code)));
         match kind {
             Kind::Bool => boolean(name),
-            Kind::Choice => Term {
+            Kind::Choice | Kind::Dated | Kind::Fields(_) => Term {
                 constant: term.constant,
                 ..Term::place(name, kind)
             },
@@ -614,6 +616,7 @@ impl<'a> Translator<'_, 'a> {
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "push"
+            && !self.holds_issues(&callee.object)
         {
             let mut lines = Vec::new();
             let list = match callee.object.get_inner_expression() {
@@ -647,6 +650,9 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(code));
         }
         if let Some(code) = self.params_change(call)? {
+            return Ok(Some(code));
+        }
+        if let Some(code) = self.schema_effect(call)? {
             return Ok(Some(code));
         }
         if let Some(code) = self.response_header_change(call)? {
