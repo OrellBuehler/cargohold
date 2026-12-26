@@ -311,7 +311,7 @@ impl<'a> Translator<'_, 'a> {
         }
         if is_reassigned && term.kind == Kind::Date {
             let name = self.name(identifier.name.as_str());
-            lines.push(format!("let {name} = {};", term.code));
+            lines.push(format!("let {name} = {};", bare(&term.code)));
             let term = Term::place(name, Kind::Date);
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
@@ -343,7 +343,7 @@ impl<'a> Translator<'_, 'a> {
         let is_document = term.kind == Kind::Document || term.constant.is_object();
         let term = if is_document && !is_reassigned {
             let code = self.document(&term)?;
-            lines.push(format!("let {name} = {code};"));
+            lines.push(format!("let {name} = {};", bare(&code)));
             Term::place(name, Kind::Document)
         } else {
             let code = match term.kind {
@@ -663,7 +663,7 @@ impl<'a> Translator<'_, 'a> {
         };
         let name = self.name("value");
         self.names.remove(&name);
-        Ok((format!("let {name} = {code};\n"), name))
+        Ok((format!("let {name} = {};\n", bare(&code)), name))
     }
 
     fn changed_target(&mut self, target: &Target) -> Result<()> {
@@ -1006,7 +1006,7 @@ impl<'a> Translator<'_, 'a> {
             let term = self.value(value)?;
             let code = self.json_option(&term, false)?;
             let name = self.name("value");
-            lines.push(format!("let {name} = {code};"));
+            lines.push(format!("let {name} = {};", bare(&code)));
             names.push(name);
         }
         for (target, name) in targets.elements.iter().zip(names) {
@@ -1145,7 +1145,7 @@ impl<'a> Translator<'_, 'a> {
                         *local = Local::Unavailable(format!("reads `{name}` after it changed"));
                     }
                 }
-                return Ok(format!("{name} = {code};"));
+                return Ok(format!("{name} = {};", bare(&code)));
             }
             Target::Entry(entry, path) => {
                 let (first, value) = self.apart(&value, &entry.map)?;

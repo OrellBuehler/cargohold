@@ -14,9 +14,48 @@ use super::{
     stop,
     values::{Property, constant_code, constant_text},
 };
-use crate::{graph::Item, json, project::Resolved, rust::quote};
+use crate::{
+    graph::Item,
+    json,
+    project::{FileId, Resolved},
+    rust::quote,
+};
 
-const MAX_DEPTH: usize = 5;
+pub const MAX_DEPTH: usize = 5;
+
+impl<'t, 'a> Translator<'t, 'a> {
+    pub fn outside(&self, file: FileId, environment: &'t [(String, Value)]) -> Self {
+        Self {
+            project: self.project,
+            graph: self.graph,
+            file,
+            environment,
+            locals: HashMap::new(),
+            aliases: HashMap::new(),
+            functions: self.functions.clone(),
+            root: self.root,
+            names: self.names.clone(),
+            lent: self.names.clone(),
+            variables: HashSet::new(),
+            reassigned: HashSet::new(),
+            changed: HashSet::new(),
+            captures: None,
+            filled: self.filled.clone(),
+            first: Vec::new(),
+            mode: Mode {
+                owns_job: false,
+                ..self.mode.clone()
+            },
+            changes: self.changes,
+            ran_task: false,
+            is_in_loop: self.is_in_loop,
+            is_in_callback: self.is_in_callback,
+            is_nested: false,
+            jumps: Jumps::default(),
+            depth: self.depth + 1,
+        }
+    }
+}
 
 impl<'a> Translator<'_, 'a> {
     pub fn call_condition(&mut self, call: &CallExpression<'a>) -> Result<Option<Condition>> {
@@ -551,35 +590,7 @@ impl<'a> Translator<'_, 'a> {
         if self.depth >= MAX_DEPTH {
             return unknown();
         }
-        let inner = Translator {
-            project: self.project,
-            graph: self.graph,
-            file: self.project.sites[site].file,
-            environment,
-            locals: HashMap::new(),
-            aliases: HashMap::new(),
-            functions: self.functions.clone(),
-            root: self.root,
-            names: self.names.clone(),
-            lent: self.names.clone(),
-            variables: HashSet::new(),
-            reassigned: HashSet::new(),
-            changed: HashSet::new(),
-            captures: None,
-            filled: self.filled.clone(),
-            first: Vec::new(),
-            mode: Mode {
-                owns_job: false,
-                ..self.mode.clone()
-            },
-            changes: self.changes,
-            ran_task: false,
-            is_in_loop: self.is_in_loop,
-            is_in_callback: self.is_in_callback,
-            is_nested: false,
-            jumps: Jumps::default(),
-            depth: self.depth + 1,
-        };
+        let inner = self.outside(self.project.sites[site].file, environment);
         Ok((inner, source))
     }
 

@@ -1,7 +1,7 @@
 use oxc::{
     ast::ast::{
-        Argument, ArrayExpression, BindingPattern, CallExpression, Expression, NewExpression,
-        Statement, UnaryOperator, VariableDeclaration, VariableDeclarationKind,
+        Argument, ArrayExpression, BindingPattern, CallExpression, Expression, Statement,
+        UnaryOperator, VariableDeclaration, VariableDeclarationKind,
     },
     span::GetSpan,
     syntax::operator::UpdateOperator,
@@ -12,7 +12,7 @@ use super::{
     Body, Kind, Local, Output, Part, Result, Stop, Term, Translator, ends, inside,
     loops::CONTINUE_EACH,
     mentions, part, source_of, stop,
-    values::{Property, bare, boolean},
+    values::{bare, boolean},
 };
 use crate::rust::{quote, snake};
 
@@ -642,208 +642,6 @@ impl<'a> Translator<'_, 'a> {
             _ => stop("sets a header to a computed value"),
         }
     }
-
-    pub fn error(&mut self, expression: &Expression<'a>) -> Result<String> {
-        if let Expression::Identifier(_) = expression.get_inner_expression() {
-            let term = self.value(expression)?;
-            return match term.kind {
-                Kind::Error => Ok(term.code),
-                _ => stop("throws an unknown error"),
-            };
-        }
-        let Expression::NewExpression(new) = expression.get_inner_expression() else {
-            return stop("throws an unknown error");
-        };
-        let Expression::Identifier(name) = &new.callee else {
-            return stop("throws an unknown error");
-        };
-        if name.name == "ValidationError" {
-            return self.validation_error(new);
-        }
-        if matches!(
-            name.name.as_str(),
-            "Forbidden" | "NotFound" | "UnauthorizedError"
-        ) {
-            let method = snake(name.name.trim_end_matches("Error"));
-            let i18n = self.language(new.arguments.first())?;
-            return Ok(format!("Error::{method}({i18n})"));
-        }
-        let message = match new
-            .arguments
-            .first()
-            .and_then(|first| first.as_expression())
-        {
-            Some(message) => self.value(message)?,
-            None => Term::constant("".into()),
-        };
-        let message = match (&message.constant, message.kind) {
-            (Value::String(message), _) => quote(message),
-            (_, Kind::Text) if message.is_place => format!("{}.clone()", message.code),
-            (_, Kind::Text) => message.code,
-            _ => self.text(&message)?,
-        };
-        match name.name.as_str() {
-            "Error" => Ok(format!("Error::internal({message}).with_name(\"Error\")")),
-            "APIError" => self.api_error(new, message),
-            "JobCancelledError" => Ok(format!("Error::job_cancelled({message})")),
-            name => stop(format!("throws `{name}`")),
-        }
-    }
-
-    fn language(&mut self, translate: Option<&Argument<'a>>) -> Result<String> {
-        match translate.and_then(Argument::as_expression) {
-            Some(translate) => match self.value(translate)? {
-                term if term.kind == Kind::Translate => Ok(format!("&{}", term.code)),
-                _ => stop("throws an error in a computed language"),
-            },
-            None => Ok("&I18n::default()".into()),
-        }
-    }
-
-    fn validation_error(&mut self, new: &NewExpression<'a>) -> Result<String> {
-        let Some(Expression::ObjectExpression(options)) = new
-            .arguments
-            .first()
-            .and_then(|options| options.as_expression())
-            .map(Expression::get_inner_expression)
-        else {
-            return stop("throws an error with computed options");
-        };
-        let i18n = self.language(new.arguments.get(1))?;
-        let (mut entity, mut id, mut errors) = ("None".into(), "None".into(), None);
-        for property in self.properties(options)? {
-            let Property::Value(key, value) = property else {
-                return stop("throws an error with computed options");
-            };
-            match key.as_str() {
-                "collection" | "global" => {
-                    let term = self.value(value)?;
-                    let Some(slug) = term.constant.as_str() else {
-                        return stop("throws an error with computed options");
-                    };
-                    let kind = if key == "global" {
-                        "Global"
-                    } else {
-                        "Collection"
-                    };
-                    entity = format!("Some(Entity::{kind}({}))", quote(slug));
-                }
-                "errors" => errors = Some(value),
-                "id" => {
-                    let term = self.value(value)?;
-                    id = match term.kind == Kind::Scalar && term.is_place {
-                        true => format!("{}.as_ref()", term.code),
-                        false => return stop("throws an error with computed options"),
-                    };
-                }
-                "req" => {}
-                _ => return stop("throws an error with computed options"),
-            }
-        }
-        let Some(Expression::ArrayExpression(errors)) =
-            errors.map(Expression::get_inner_expression)
-        else {
-            return stop("throws an error with computed options");
-        };
-        let mut fields = Vec::new();
-        for error in &errors.elements {
-            let Some(Expression::ObjectExpression(error)) =
-                error.as_expression().map(Expression::get_inner_expression)
-            else {
-                return stop("throws an error with computed options");
-            };
-            let (mut path, mut message) = (None, None);
-            for property in self.properties(error)? {
-                match property {
-                    Property::Value(key, value) if key == "message" => message = Some(value),
-                    Property::Value(key, value) if key == "path" => path = Some(value),
-                    _ => return stop("throws an error with computed options"),
-                }
-            }
-            let (Some(path), Some(message)) = (path, message) else {
-                return stop("throws an error with computed options");
-            };
-            let (path, message) = (self.value(path)?, self.value(message)?);
-            let (path, message) = (self.by_reference(&path)?, self.by_reference(&message)?);
-            fields.push(format!("field_error({path}, {message})"));
-        }
-        Ok(format!(
-            "Error::validation({i18n}, {entity}, {id}, vec![{}])",
-            fields.join(", ")
-        ))
-    }
-
-    fn api_error(&mut self, new: &NewExpression<'a>, message: String) -> Result<String> {
-        let mut options = Vec::new();
-        for argument in new.arguments.iter().skip(1) {
-            let Some(argument) = argument.as_expression() else {
-                return stop("throws an error with computed options");
-            };
-            let term = self.value(argument)?;
-            if !matches!(term.kind, Kind::Constant | Kind::Undefined) {
-                return stop("throws an error with computed options");
-            }
-            options.push(term.constant);
-        }
-        let status = options.first().and_then(Value::as_u64).unwrap_or(500);
-        let mut code = match status {
-            500 => format!("Error::internal({message})"),
-            _ => format!(
-                "Error::api({message}, StatusCode::{})",
-                status_name(status)?
-            ),
-        };
-        let has_data = options
-            .get(1)
-            .is_some_and(|data| data.as_object().is_some_and(|data| !data.is_empty()));
-        if has_data {
-            code.push_str(&format!(
-                ".with_data(json!({}))",
-                crate::rust::json(&options[1])
-            ));
-        }
-        match options.get(2).and_then(Value::as_bool) {
-            Some(is_public) if is_public != (status != 500) => {
-                code.push_str(&format!(".public({is_public})"));
-            }
-            _ => {}
-        }
-        Ok(code)
-    }
-}
-
-pub fn status_name(status: u64) -> Result<&'static str> {
-    Ok(match status {
-        200 => "OK",
-        201 => "CREATED",
-        202 => "ACCEPTED",
-        204 => "NO_CONTENT",
-        301 => "MOVED_PERMANENTLY",
-        302 => "FOUND",
-        303 => "SEE_OTHER",
-        304 => "NOT_MODIFIED",
-        307 => "TEMPORARY_REDIRECT",
-        308 => "PERMANENT_REDIRECT",
-        400 => "BAD_REQUEST",
-        401 => "UNAUTHORIZED",
-        403 => "FORBIDDEN",
-        402 => "PAYMENT_REQUIRED",
-        404 => "NOT_FOUND",
-        405 => "METHOD_NOT_ALLOWED",
-        409 => "CONFLICT",
-        410 => "GONE",
-        413 => "PAYLOAD_TOO_LARGE",
-        415 => "UNSUPPORTED_MEDIA_TYPE",
-        418 => "IM_A_TEAPOT",
-        422 => "UNPROCESSABLE_ENTITY",
-        429 => "TOO_MANY_REQUESTS",
-        500 => "INTERNAL_SERVER_ERROR",
-        501 => "NOT_IMPLEMENTED",
-        502 => "BAD_GATEWAY",
-        503 => "SERVICE_UNAVAILABLE",
-        504 => "GATEWAY_TIMEOUT",
-        _ => return stop(format!("uses the unusual status {status}")),
-    })
 }
 
 pub fn branch<'a>(statement: &'a Statement<'a>) -> &'a [Statement<'a>] {

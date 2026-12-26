@@ -23,6 +23,16 @@ pub struct Loaded {
     #[serde(default)]
     pub config: Value,
     pub error: Option<String>,
+    #[serde(default)]
+    pub plugins: Vec<Plugin>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Plugin {
+    pub name: String,
+    #[serde(default)]
+    pub after: Vec<String>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

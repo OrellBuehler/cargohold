@@ -394,7 +394,9 @@ impl<'a> Translator<'_, 'a> {
         let yes = self.value(&conditional.consequent)?;
         let no = self.value(&conditional.alternate)?;
         let is_text = |term: &Term| term.kind == Kind::Text || term.constant.is_string();
-        let (yes, no, kind) = if yes.constant.is_string() && no.constant.is_string() {
+        let (yes, no, kind) = if yes.kind == Kind::Date && no.kind == Kind::Date {
+            (yes.code, no.code, Kind::Date)
+        } else if yes.constant.is_string() && no.constant.is_string() {
             (
                 constant_code(&yes.constant),
                 constant_code(&no.constant),

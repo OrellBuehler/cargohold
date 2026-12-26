@@ -4,6 +4,7 @@ mod changes;
 mod collections;
 mod conditions;
 mod dates;
+mod errors;
 mod functions;
 mod local_api;
 mod loops;
@@ -1025,6 +1026,18 @@ impl<'a> Translator<'_, 'a> {
             Kind::Error if key == "message" => {
                 Ok(Term::place(format!("{}.message", term.code), Kind::Text))
             }
+            Kind::Error if key == "name" => Ok(Term::new(
+                format!("{}.name.to_string()", term.code),
+                Kind::Text,
+            )),
+            Kind::Error if key == "status" => Ok(Term::new(
+                format!("{}.status.as_u16()", term.code),
+                Kind::Integer,
+            )),
+            Kind::Error if key == "data" => Ok(Term::new(
+                format!("{}.data.as_ref()", term.code),
+                Kind::Json,
+            )),
             Kind::Documents if key == "length" => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
             }

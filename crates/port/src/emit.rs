@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::{
     closure::{self, Environment},
     components::relative,
-    graph::{Graph, Item, Node, NodeIndex, NodeKind},
+    graph::{Graph, Item, Node, NodeIndex, NodeKind, Plugin},
     json::key,
     migrations::{self, Migrations},
     module::{Definition, Module},
@@ -173,6 +173,7 @@ pub struct Emitted {
     pub left: Vec<Left>,
     pub counts: Counts,
     pub packages: Packages,
+    pub plugins: Vec<(String, Plugin)>,
     pub migrations: BTreeMap<PathBuf, Migrations>,
 }
 
@@ -273,8 +274,17 @@ impl<'e, 'a> Emitter<'e, 'a> {
             let module = self.module_of(*file);
             self.modules[module].reserve("config");
         }
+        let mut plugins = Vec::new();
         for (index, file) in entries {
-            apps.push(self.app(&self.graph.configs[index].config, file));
+            let loaded = &self.graph.configs[index];
+            let name = &self.project.files[file].name;
+            plugins.extend(
+                loaded
+                    .plugins
+                    .iter()
+                    .map(|plugin| (name.clone(), plugin.clone())),
+            );
+            apps.push(self.app(&loaded.config, file));
         }
         self.counts.apps = apps.len();
         Emitted {
@@ -283,6 +293,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             left: self.left,
             counts: self.counts,
             packages: packages(self.project),
+            plugins,
             migrations: self.migrations,
         }
     }

@@ -305,6 +305,8 @@ impl<'a> Translator<'_, 'a> {
             (Output::DefaultResult, _) if code == "args.result" => "None".into(),
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
+            (Output::Access, Kind::Document) => format!("Access::Where({code}.into())"),
+            (Output::OptionalWhere, Kind::Document) => format!("Some({code}.into())"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),
             (Output::FieldValue, _) => {
                 let value = self.json_option(term, true)?;

@@ -3,10 +3,9 @@ use serde_json::Value;
 
 use super::{
     Kind, Part, Result, Stop, Term, Translator,
+    errors::status_name,
     outputs::constant_json,
-    part, snake,
-    statements::status_name,
-    stop,
+    part, snake, stop,
     values::{Property, constant_code},
 };
 use crate::{project::Resolved, rust::quote};
@@ -297,6 +296,7 @@ impl<'a> Translator<'_, 'a> {
             return stop("computes an email");
         };
         let mut code = String::from("EmailMessage::default()");
+        let mut parts = Vec::new();
         for option in self.properties(message)? {
             let Property::Value(key, value) = option else {
                 return stop("computes an email");
@@ -314,10 +314,22 @@ impl<'a> Translator<'_, 'a> {
                     }
                     _ => format!("addresses({})", self.by_reference(&term)?),
                 },
-                "from" | "html" | "replyTo" | "subject" | "text" => self.slug(&term)?,
+                "from" | "html" | "replyTo" | "subject" | "text"
+                    if matches!(term.kind, Kind::Constant | Kind::Text) =>
+                {
+                    self.slug(&term)?
+                }
+                "from" | "html" | "replyTo" | "subject" | "text" => {
+                    let value = self.reference(&term)?;
+                    parts.push(format!("{}: {value}.string()", snake(&key)));
+                    continue;
+                }
                 _ => return stop(format!("sends an email with `{key}`")),
             };
             code.push_str(&format!(".{}({value})", snake(&key)));
+        }
+        if !parts.is_empty() {
+            code = format!("EmailMessage {{ {}, ..{code} }}", parts.join(", "));
         }
         self.wait(&format!("{}.send_email({code})", object.code), Kind::Item)
     }
@@ -430,16 +442,12 @@ impl<'a> Translator<'_, 'a> {
                 let address = self.value(address)?;
                 let address = self.by_reference(&address)?;
                 let status = match second {
-                    Some(status) => self.value(status)?.constant.as_u64(),
-                    None if name.starts_with("`Next") => Some(307),
-                    None => Some(302),
-                };
-                let Some(status) = status else {
-                    return stop("computes the status of a response");
+                    Some(status) => self.status(status)?,
+                    None if name.starts_with("`Next") => "StatusCode::TEMPORARY_REDIRECT".into(),
+                    None => "StatusCode::FOUND".into(),
                 };
                 Ok(format!(
-                    "empty_response(StatusCode::{}).with_header(\"Location\", {address})",
-                    status_name(status)?
+                    "empty_response({status}).with_header(\"Location\", {address})"
                 ))
             }
             ("`Response`" | "`NextResponse`", _) => {
@@ -464,7 +472,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn response_options(&mut self, options: Option<&Expression<'a>>) -> Result<(String, String)> {
-        let mut status = 200;
+        let mut status = "StatusCode::OK".to_string();
         let mut headers = String::new();
         let options = match options.map(Expression::get_inner_expression) {
             None => return Ok(("StatusCode::OK".into(), headers)),
@@ -474,10 +482,7 @@ impl<'a> Translator<'_, 'a> {
         for option in options {
             match option {
                 Property::Value(key, value) if key == "status" => {
-                    let Some(own) = self.value(value)?.constant.as_u64() else {
-                        return stop("computes the status of a response");
-                    };
-                    status = own;
+                    status = self.status(value)?;
                 }
                 Property::Value(key, value) if key == "headers" => {
                     headers = self.own_headers(value)?;
@@ -486,7 +491,16 @@ impl<'a> Translator<'_, 'a> {
                 _ => return stop("computes the options of a response"),
             }
         }
-        Ok((format!("StatusCode::{}", status_name(status)?), headers))
+        Ok((status, headers))
+    }
+
+    fn status(&mut self, status: &Expression<'a>) -> Result<String> {
+        let status = self.value(status)?;
+        match (status.kind, status.constant.as_u64()) {
+            (Kind::Undefined, _) => Ok("StatusCode::OK".into()),
+            (_, Some(status)) => Ok(format!("StatusCode::{}", status_name(status)?)),
+            _ => Ok(format!("status_code({})?", self.by_reference(&status)?)),
+        }
     }
 
     fn own_headers(&mut self, value: &Expression<'a>) -> Result<String> {

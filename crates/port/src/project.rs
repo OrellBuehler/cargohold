@@ -581,6 +581,11 @@ impl<'a> File<'a> {
                             exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));
                         }
                     }
+                    Declaration::ClassDeclaration(class) => {
+                        if let Some(id) = &class.id {
+                            exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));
+                        }
+                    }
                     Declaration::TSEnumDeclaration(own) => {
                         let id = &own.id;
                         exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));

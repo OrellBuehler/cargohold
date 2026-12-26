@@ -27,7 +27,7 @@ pub use collator::Collator;
 pub use crypto::{hmac_sha256_hex, random_hex, sha256_hex};
 pub use date::*;
 pub use email::addresses;
-pub use error::field_error;
+pub use error::{field_error, field_errors, status_code};
 pub use fetch::{Fetch, Fetched, fetch};
 pub use header::{
     Header, add_response_header, add_response_headers, generate_cookie, headers,

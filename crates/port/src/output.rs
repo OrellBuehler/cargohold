@@ -301,6 +301,24 @@ fn report(emitted: &Emitted) -> String {
             .collect();
         text.extend(lines);
     }
+    if !emitted.plugins.is_empty() {
+        text.push_str("\n## Plugins\n\n");
+    }
+    for (file, plugin) in &emitted.plugins {
+        let name = &plugin.name;
+        text.push_str(&match (&plugin.error, plugin.after.is_empty()) {
+            (Some(error), _) => {
+                format!("- `{name}` in `{file}` could not run while porting: {error}\n")
+            }
+            (None, true) => format!(
+                "- `{name}` in `{file}` ran while porting, what it adds is part of the config\n"
+            ),
+            (None, false) => format!(
+                "- `{name}` in `{file}` ran while porting, what it adds is part of the config, but it did not see what `{}` adds\n",
+                plugin.after.join("`, `")
+            ),
+        });
+    }
     if !emitted.packages.is_empty() {
         text.push_str("\n## Packages\n\n| Package | What to do | Used in |\n| --- | --- | --- |\n");
     }
