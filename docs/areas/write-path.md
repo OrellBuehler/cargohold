@@ -29,6 +29,10 @@ What a duplicate does differently from Payload:
 - With `selectedLocales`, a named tab that is localized keeps its values. Payload loses them.
 - The copy is made in the language of the request. If the document has a virtual field that reads a related document, Payload goes on in all languages halfway through, and loses the new value of a translated field.
 
+What storing does differently from Payload:
+
+- When a document without translations is written again in all languages, such as a duplicate or an update with `locale=all`, Payload stores an empty row for every language on SQL databases. A translated field without a value then reads `{"en": null}` with `locale=all`. Cargohold stores no empty rows and gives `{}`.
+
 What moving documents does differently from Payload:
 
 - A request without a target is refused with 400. Payload fails with 500.
@@ -44,6 +48,7 @@ What validation does differently from Payload:
 - JSON schemas are checked by `crates/fields/src/json_schema`, which gives the same answers as zod for the cases in `crates/fields/tests/schemas.json`. The formats `credit_card`, `iban` and `jwt` and schemas that are only given as an address are refused with 501 instead of being ignored.
 - A related document that cannot be checked because a part of Cargohold is missing is answered with 501. Payload logs every error of that check and calls the value invalid.
 - A `_status` other than `draft` and `published` is an error of that field. Payload does not check it and fails with 500 if nothing else is wrong.
+- A `createdAt` that is no date is an error of that field, and so is such an `updatedAt` of a new document. Payload does not check them and fails with 500.
 - A document whose collection has IDs of its own needs one that fits. Without one, the answer is 400 instead of 500. For a text as the ID of a collection with numbers, Payload stores a document with the ID `NaN`, which no request finds again.
 
 ### Tests that cannot pass as they are

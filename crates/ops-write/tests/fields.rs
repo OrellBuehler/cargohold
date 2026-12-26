@@ -60,6 +60,28 @@ fn texts_that_are_no_numbers_leave_a_point_empty() {
 }
 
 #[test]
+fn an_update_replaces_any_time_of_the_last_change() {
+    run(async {
+        let cms = cms([Collection::new("posts").field(text("title"))]).await;
+        create(&cms, "posts", document! { "title": "a" }).await;
+        for time in [json!("x"), json!([]), json!("2020-01-01T00:00:00.000Z")] {
+            let data = document! { "updatedAt": time.clone() };
+            let args = UpdateById::new("posts", 1, data).override_access(true);
+            let doc = cms.update_by_id(args).await.unwrap();
+            assert_ne!(doc["updatedAt"], time);
+        }
+        for data in [
+            document! { "updatedAt": "x" },
+            document! { "createdAt": "x" },
+        ] {
+            let args = Create::new("posts", data).override_access(true);
+            let error = cms.create(args).await.unwrap_err();
+            assert!(error.is("ValidationError"));
+        }
+    });
+}
+
+#[test]
 fn documents_know_who_wrote_them() {
     run(async {
         let users = Collection::new("users").auth(Auth::default());
