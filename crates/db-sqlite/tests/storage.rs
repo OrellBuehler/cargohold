@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, Error, IdColumn, LocalApi, Localization,
-    Req, RequestOptions, Sqlite, Start, UpdateById, Value, Where, array, blocks, date,
+    Req, RequestOptions, Sqlite, Start, UpdateById, Value, Where, array, blocks, checkbox, date,
     db::{Create, DbContext, DeleteMany, Execute, Find, PushSchema, Reset, UpdateJobs, UpdateMany},
     document, field, json, number, relationship, select, sqlite, start_with, text,
 };
@@ -424,6 +424,42 @@ async fn stores_true_as_the_first_document() {
     assert_eq!(page["parent"], 1);
     assert_eq!(page["related"], json!([1]));
     assert_eq!(page["count"], json!(null));
+}
+
+#[tokio::test]
+async fn stores_checkboxes_like_javascript() {
+    let file = File::new("checkboxes");
+    let pages = Collection::new("pages")
+        .versions(false)
+        .field(checkbox("on"));
+    let cms = start(Config::new("secret", file.sqlite()).collection(pages)).await;
+    let ctx = DbContext::default();
+    for (value, stored) in [
+        (json!("xxx"), json!(true)),
+        (json!("0"), json!(true)),
+        (json!(2), json!(true)),
+        (json!([]), json!(true)),
+        (json!({}), json!(true)),
+        (json!(""), json!(false)),
+        (json!(0), json!(false)),
+        (json!(null), json!(null)),
+    ] {
+        let data = document! { "on": value.clone() };
+        let created = cms.db.create(&ctx, Create::new("pages", data)).await;
+        assert_eq!(created.unwrap()["on"], stored, "{value}");
+        let on = Where::from(json!({ "on": { "equals": true } }));
+        let found = cms.db.find(&ctx, Find::new("pages").filter(on)).await;
+        assert_eq!(
+            found.unwrap().docs.len(),
+            usize::from(stored == true),
+            "{value}"
+        );
+        let all = DeleteMany::new("pages");
+        cms.db.delete_many(&ctx, all).await.unwrap();
+    }
+    let sql = "insert into pages (\"on\") values ('xxx')";
+    cms.db.execute(&ctx, Execute::new(sql)).await.unwrap();
+    assert_eq!(all(&cms, "pages").await[0]["on"], false);
 }
 
 #[tokio::test]
