@@ -93,7 +93,8 @@ async fn check(args: &BeforeChangeArgs) -> Result<()> {
     }
     let has_next_number =
         collection.custom_id_type.is_none() && args.req.cms.db.default_id_type() == IdType::Number;
-    if args.operation == Operation::Create && has_next_number {
+    let names_number = matches!(parent, Id::Number(_));
+    if args.operation == Operation::Create && has_next_number && names_number {
         let query = db::FindOne {
             select: Some(Select::include([names.parent])),
             filter: field("id").equals(parent.clone()),
