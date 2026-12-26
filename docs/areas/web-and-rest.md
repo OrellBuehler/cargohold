@@ -15,7 +15,7 @@ Serves Payload's REST API with the same paths, status codes, headers and bodies.
 - **There:** the server with HTTPS, time limits, graceful stop and logs, the router with own and built-in endpoints, all routes of collections and globals, query strings as in `qs`, route patterns as in `path-to-regexp`, JSON and multipart bodies with their limits and temporary files, a long query sent as a POST, language and locale of a request, CORS, error bodies with `afterError` hooks, the panel's start page, files and data, the Open Graph image.
 - **Missing:** files that the browser sent straight to a storage provider (the `file` field with JSON in it, for [Files](files.md)).
 - The login routes and `GET /access` are written in [Login and access](login-and-access.md). They reach the router through `endpoints` of the collection and the app.
-- A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes, and with a reason the 18 tests that cannot. Only the test of `sdk` that renames a file is left, it waits for [Files](files.md).
+- A route whose operation is missing answers 501. `compat/pass/web-and-rest.txt` lists what passes, and with a reason the 18 tests that cannot.
 
 ### The server
 

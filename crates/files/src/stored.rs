@@ -1,5 +1,6 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Result, SanitizedCollection, Value, document,
+    Document, DocumentExt, Error, Function, Hook, ReadHookArgs, Result, SanitizedCollection, Value,
+    document,
 };
 
 use crate::names::encode;
@@ -41,7 +42,7 @@ pub fn file_url(api: &str, collection: &str, filename: &str, is_original: bool) 
     )
 }
 
-fn has_separate_original(doc: &Document) -> bool {
+pub fn has_separate_original(doc: &Document) -> bool {
     let key = |path: &str| doc.at(path).filter(|key| !key.is_null());
     let name = doc.at("original.filename").and_then(Value::as_str);
     name.is_some_and(|name| !name.is_empty())
@@ -94,6 +95,13 @@ pub fn with_original(api: &str, collection: &SanitizedCollection, mut doc: Docum
     }
     doc.insert("original".into(), original.into());
     doc
+}
+
+pub fn before_read() -> Hook<ReadHookArgs> {
+    Function::new(|args: ReadHookArgs| {
+        let api = &args.req.cms.config.routes.api;
+        with_original(api, &args.collection, args.doc)
+    })
 }
 
 pub fn entries(doc: &Document) -> impl Iterator<Item = (Role, &Document)> {

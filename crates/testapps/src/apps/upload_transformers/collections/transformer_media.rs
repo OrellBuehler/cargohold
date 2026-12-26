@@ -1,6 +1,6 @@
 use cargohold::{
-    Access, AccessArgs, AfterChangeArgs, BeforeChangeArgs, BeforeDeleteArgs, Collection, Document,
-    Error, Result, Upload, text,
+    AccessArgs, AfterChangeArgs, BeforeChangeArgs, BeforeDeleteArgs, Collection, Document, Upload,
+    text,
 };
 
 pub fn transformer_media() -> Collection {
@@ -14,55 +14,24 @@ pub fn transformer_media() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: upload-transformers/collections/TransformerMedia/index.ts:17
-//
-// ({ req }) => {
-//   const accessMode = req.fileTransform ? 'transform' : 'plain'
-//
-//   fileRequestEvents.push(`access:${accessMode}`)
-//
-//   if (req.headers.get(`x-deny-${accessMode}-read`)) {
-//     return false
-//   }
-//
-//   return req.fileTransform ? Boolean(req.user) : true
-// }
-fn transformer_media_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "upload-transformers/collections/TransformerMedia/index.ts:17",
-    ))
+fn transformer_media_read_access(args: AccessArgs) -> bool {
+    let is_transform = args.req.is_file_transform;
+    let header = match is_transform {
+        true => "x-deny-transform-read",
+        false => "x-deny-plain-read",
+    };
+    if args.req.headers.contains_key(header) {
+        return false;
+    }
+    !is_transform || args.req.user.is_some()
 }
 
-// Not ported yet: upload-transformers/collections/TransformerMedia/index.ts:37
-//
-// () => {
-//   transformerMediaHookCallCounts.afterChange += 1
-// }
-fn transformer_media_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "upload-transformers/collections/TransformerMedia/index.ts:37",
-    ))
+fn transformer_media_after_change(_: AfterChangeArgs) -> Option<Document> {
+    None
 }
 
-// Not ported yet: upload-transformers/collections/TransformerMedia/index.ts:42
-//
-// ({ data }) => {
-//   transformerMediaHookCallCounts.beforeChange += 1
-//   return data
-// }
-fn transformer_media_before_change(_: BeforeChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "upload-transformers/collections/TransformerMedia/index.ts:42",
-    ))
+fn transformer_media_before_change(args: BeforeChangeArgs) -> Option<Document> {
+    Some(args.data)
 }
 
-// Not ported yet: upload-transformers/collections/TransformerMedia/index.ts:48
-//
-// () => {
-//   transformerMediaHookCallCounts.beforeDelete += 1
-// }
-fn transformer_media_before_delete(_: BeforeDeleteArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "upload-transformers/collections/TransformerMedia/index.ts:48",
-    ))
-}
+fn transformer_media_before_delete(_: BeforeDeleteArgs) {}
