@@ -13,11 +13,12 @@ Proves the goal on whole apps, measures it, and publishes the first release.
 ## State
 
 - **Website template:** ported in [`examples/website`](../../examples/website), with a list of what was done by hand. Compared with the original in 2,827 requests as a visitor and as an admin. What differs is explained in `compare.json`. The template's five browser tests pass, and seven more that go through the website and the panel.
+- **Ecommerce template:** ported in [`examples/ecommerce`](../../examples/ecommerce). Compared with the original in 4,871 requests as a visitor, as a customer and as an admin. The same template tests pass as with the original. Payments with Stripe were not tested here.
 - **Comparing:** every app has the command `compare`. It is in `crates/compare` and sends the same requests to the original and to the port. [The guide](../porting.md#6-compare-with-the-original) explains it.
 - **Speed:** [`bench`](../../bench) has the numbers and the script that measures them again.
 - **Guide for porting an app:** [`docs/porting.md`](../porting.md).
 - **Release:** [`docs/release.md`](../release.md). A tag builds the tool, the panel and the list of dependencies, signs them and leaves a draft.
-- **Missing:** the ecommerce template, which waits for its plugin. The libraries on crates.io, which wait for the makers of the MongoDB driver.
+- **Missing:** the libraries on crates.io, which wait for the makers of the MongoDB driver.
 
 Choices:
 
@@ -31,6 +32,9 @@ Differences from Payload that the comparison found:
 - A wrong `createdAt` or `updatedAt` answers 400 and names the field. Payload fails with 500.
 - `exists` works on `<field>.relationTo` and `<field>.value` of a relationship to several collections.
 - A filter on a field inside of blocks looks in all block types that have it. Payload takes the first.
+- `like` on a rich text field works on Postgres. Payload fails with a database error.
+- GraphQL gives related documents in the order in which they are stored. Payload gives them in the order in which they finished loading, so `compare` ignores the order there.
+- The slug of a new document is free in the drafts and in the collection. Payload looks only at the drafts, so after a draft got another slug, creating a document in the panel fails.
 
 ## Work, in this order
 

@@ -1,0 +1,40 @@
+{
+  "users": {
+    "admin": {
+      "email": "dev@example.com",
+      "password": "test"
+    },
+    "customer": {
+      "email": "customer@example.com",
+      "password": "password"
+    }
+  },
+  "requests": [
+    {
+      "path": "/api/pages?where[slug][equals]=home&depth=2&limit=1"
+    },
+    {
+      "path": "/api/products?where[slug][equals]=tshirt&depth=3&limit=1&populate[variants][title]=true&populate[variants][priceInUSD]=true&populate[variants][inventory]=true&populate[variants][options]=true"
+    },
+    {
+      "path": "/api/products?where[or][0][title][like]=shirt&where[or][1][description][like]=shirt&sort=-priceInUSD&select[title]=true&select[slug]=true&select[gallery]=true&select[categories]=true&select[priceInUSD]=true"
+    },
+    {
+      "path": "/api/orders?where[customer][equals]=2&limit=5&pagination=false&depth=2"
+    },
+    {
+      "path": "/api/carts?depth=2&populate[products][slug]=true&populate[products][title]=true&populate[products][gallery]=true&populate[products][inventory]=true&populate[variants][title]=true&populate[variants][inventory]=true"
+    }
+  ],
+  "ignore": {
+    "?where[layout.": "Cargohold asks all block types that have the field, Payload only the first one",
+    "?where[fields.": "Cargohold asks all block types that have the field, Payload only the first one",
+    "By.value][exists]": "Payload also finds the documents without a user",
+    "filesize": "Images have the same size and format, but other bytes",
+    "payload-llm-instructions: docs": "Each app writes them at its start",
+    "LlmInstructions: data.": "Each app writes them at its start",
+    "POST /api/carts: doc.secret": "Each guest cart gets a random secret",
+    "POST /api/variants: errors": "Payload does not check deletedAt, so the database refuses a wrong one",
+    "POST /api/variantOptions: errors": "Payload does not check deletedAt, so the database refuses a wrong one"
+  }
+}

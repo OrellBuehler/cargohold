@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from dependencies import LIST, TARGETS, compiled, package_has_unsafe, read_list, shipped
 
-NOT_RELEASED = {"cargohold-storage-check", "cargohold-testapps", "website"}
+NOT_RELEASED = {"cargohold-storage-check", "cargohold-testapps", "ecommerce", "website"}
 PANEL = Path("packages/panel/node_modules")
 TEXTS = ("licen", "copying", "notice", "unlicense")
 

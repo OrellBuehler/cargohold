@@ -9,7 +9,7 @@ A headless CMS in Rust, aiming for compatibility with apps built on [Payload](ht
 
 Status: before the first release. Collections, globals, versions, uploads, login, access rules, hooks, jobs, REST, GraphQL and the admin panel work on Postgres, SQLite and MongoDB, in the same tables and collections as Payload. The [area pages](docs/areas/README.md) list what is missing or different.
 
-- **Same answers.** [Payload's website template](examples/website) runs on Cargohold and answers 2,827 requests like the original.
+- **Same answers.** Payload's [website](examples/website) and [ecommerce](examples/ecommerce) templates run on Cargohold and answer 7,698 requests like the originals.
 - **Same admin panel.** Payload's React panel runs in the browser, on data from Rust.
 - **Your functions in Rust.** [A tool](docs/porting.md) converts the config, hooks and access rules of an app. What it cannot convert is listed.
 - **No C, no `unsafe`.** Nothing in a program is compiled from C or C++, and Cargohold's own code has no `unsafe`. [Each dependency that has some](.github/unsafe-dependencies.txt) is listed with a reason.

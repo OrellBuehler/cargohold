@@ -1,6 +1,6 @@
 # Port an app
 
-How to move a Payload 4 app to Cargohold. [examples/website](../examples/website) is Payload's website template after these steps, with a list of what was done by hand.
+How to move a Payload 4 app to Cargohold. [examples/website](../examples/website) and [examples/ecommerce](../examples/ecommerce) are Payload's templates after these steps, each with a list of what was done by hand.
 
 The database, uploaded files, `PAYLOAD_SECRET` and passwords stay as they are. Users stay logged in. The original can run until the last step, because it is only read.
 
@@ -89,7 +89,7 @@ import { PayloadSDK } from '@payloadcms/sdk'
 export const payload = new PayloadSDK<Config>({ baseURL: `${process.env.CARGOHOLD_URL}/api` })
 ```
 
-- **Rights.** The Local API skips the access rules, REST does not. `payload.find` now asks as a visitor. For previews, send the user's cookie along. When the website needs more, give it an API key, and only on the server.
+- **Rights.** The Local API skips the access rules, REST does not. `payload.find` now asks as a visitor. For previews, send the user's cookie along. When the website needs more, write an endpoint that checks the request itself, [like the shop does](../examples/ecommerce/src/guest_orders.rs) for orders of guests.
 - **Addresses.** Send `/admin` and `/api` to Cargohold with `rewrites` in `next.config.ts`, so logins and links keep working on one domain.
 - **Cached pages.** Hooks cannot call `revalidatePath` any more, because the cache is in another program. In the port they call a route of the website instead, once `REVALIDATE_URL` and `REVALIDATE_SECRET` are set. [This route](<../examples/website/web/src/app/(frontend)/next/revalidate/route.ts>) can be copied.
 - **Types.** `cargohold generate:types` writes the same `payload-types.ts` as before.
