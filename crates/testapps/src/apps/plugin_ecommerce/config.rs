@@ -1,5 +1,5 @@
 use cargohold::{
-    AccessArgs, Collection, Config, FieldAccessArgs, TypescriptConfig, Where, field,
+    AccessArgs, Collection, Config, FieldAccessArgs, TypescriptConfig, field,
     js::log,
     plugins::ecommerce::{
         CartsOptions, Currencies, Currency, EcommerceAccess, EcommerceOptions, ProductsOptions,
