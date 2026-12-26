@@ -1,6 +1,6 @@
 use cargohold::{
     BeforeOperationArgs, Collection, FieldHookArgs, FieldHookOutput, GraphqlCollection,
-    OperationArgs, group, json, number, relationship, text,
+    OperationArgs, group, js::Js, json, number, relationship, text,
 };
 
 use crate::apps::field_access_context::shared;
@@ -43,8 +43,8 @@ fn save_instruction_before_change(args: FieldHookArgs) -> FieldHookOutput {
         return FieldHookOutput::default();
     };
     let output = FieldHookOutput::value(value.clone());
-    match value.as_str() {
-        None | Some("") => output,
-        Some(_) => output.set_sibling("title", value),
+    match value.is_truthy() {
+        true => output.set_sibling("title", value),
+        false => output,
     }
 }

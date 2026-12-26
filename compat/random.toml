@@ -146,6 +146,30 @@ request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
 difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
 
 [[on_purpose]]
+area = "write-path"
+reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
+request = '"_status":(?!"(draft|published)"|null)'
+difference = '^[\w ]+: body\.errors\.0\.'
+
+[[on_purpose]]
+area = "write-path"
+reason = "An ID that is no number is refused, Payload stores the document with the ID NaN"
+request = '^create .*"id":'
+difference = '^create: status: Payload 2\d\d, Cargohold 400 .*"message":"This field is required\.","path":"id"'
+
+[[on_purpose]]
+area = "postgres"
+reason = "The filter of related posts is `not_in` with `null` in the list, which finds the documents with another ID"
+request = '^ *(create|update( many)?) posts\S* .*"relatedPosts":'
+difference = '^[\w ]+: (body\.errors\.0\.|status: Payload 400, Cargohold 20\d )'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "The ID 0 in a field for several folders or tags is not found, Payload ignores it"
+request = '"\w+":(0|\[.*\b0\b.*\])'
+difference = 'Hierarchy item with ID 0 not found'
+
+[[on_purpose]]
 area = "files"
 reason = "Images have the size and format that Payload gives them, but not the same bytes"
 request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)'

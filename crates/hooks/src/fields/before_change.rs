@@ -6,7 +6,7 @@ use cargohold_contracts::{
     LocaleConfig, Localization, NodeHookArgs, NodeStage, Req, Result, RichTextArgs, ValidateArgs,
     ValidateEvent, Validity, Value, document, json,
 };
-use cargohold_fields::{invalid_blocks, validate};
+use cargohold_fields::{invalid_blocks, js::to_text, validate};
 
 use super::{
     before_validate::{block_type, entity_name, invalid_block},
@@ -322,19 +322,18 @@ impl Walk<'_> {
             }
             (FieldKind::Point(_), Some(name)) => {
                 let point = level.data.with(name, |value| {
-                    let coordinate = |value: &Value| match value {
-                        Value::Null => None,
-                        Value::String(text) => Some(float(text)),
-                        value => Some(value.clone()),
+                    let coordinate = |value: Option<&Value>| match value {
+                        None => Some(Value::Null),
+                        Some(Value::Null) => None,
+                        Some(value) if value.is_number() => Some(value.clone()),
+                        Some(value) => Some(float(&to_text(value))),
                     };
-                    match value?.as_array()?.as_slice() {
-                        [Value::Null, Value::Null] => Some(Value::Null),
-                        [x, y, ..] => {
-                            let coordinates = [coordinate(x)?, coordinate(y)?];
-                            Some(json!({ "type": "Point", "coordinates": coordinates }))
-                        }
-                        _ => None,
+                    let list = value?.as_array()?;
+                    if let [Value::Null, Value::Null] = list.as_slice() {
+                        return Some(Value::Null);
                     }
+                    let coordinates = [coordinate(list.first())?, coordinate(list.get(1))?];
+                    Some(json!({ "type": "Point", "coordinates": coordinates }))
                 });
                 if let Some(point) = point {
                     level.data.set(name, point);

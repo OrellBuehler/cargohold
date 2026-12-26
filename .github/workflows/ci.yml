@@ -23,15 +23,12 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    outputs:
-      harness: ${{ steps.contents.outputs.harness }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
-      - id: contents
-        run: .github/scripts/contents.sh >> "$GITHUB_OUTPUT"
+      - run: .github/scripts/contents.sh
       - run: .github/scripts/pinned.sh
       - run: .github/scripts/test_dependencies.py
       - run: .github/scripts/test_pass_lists.py
@@ -56,6 +53,9 @@ jobs:
       - name: JavaScript with frozen lockfiles, no install scripts, 7 day delay, audit, types, tests, build
         if: ${{ !cancelled() }}
         run: .github/scripts/javascript.sh
+      - name: tests of the harness itself
+        if: ${{ !cancelled() }}
+        run: bun test compat/src
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ !cancelled() }}
         with:
@@ -152,10 +152,3 @@ jobs:
           path: compat/.results
           include-hidden-files: true
           retention-days: 7
-
-  reference:
-    needs: checks
-    if: needs.checks.outputs.harness == 'true'
-    uses: ./.github/workflows/reference.yml
-    with:
-      database: postgres
