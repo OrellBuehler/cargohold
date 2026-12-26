@@ -85,6 +85,57 @@ plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > supports pre-uploaded file IDs for backwards compatibility via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates MIME type restrictions via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates required upload field via REST API
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should export exactly 7 documents with dynamic user limit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should show dynamic maxLimit of 7 in export preview when user limit is 7
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should show limit capped to 7 when user limit exceeds dynamic maxLimit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should still show import limit of 5 despite user limit of 7
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > custom export collection should only show its target collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > should show correct collections after exporting via dropdown then navigating to create page
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > should show only collections without custom export collections in base exports selector
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > should show same collections after page refresh
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Custom ID Exports > should export documents with custom IDs through UI
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Custom ID Exports > should not show duplicate columns in export preview for custom ID collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should access export from list menu in pages collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should download directly in the browser
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should enforce format restriction for collection without overrideCollection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should enforce format restriction in UI and API when format is configured
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should inherit limit from list view URL
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should inherit locale from list view URL
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should navigate to exports collection and create a CSV export
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should navigate to exports collection and create a JSON export
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should show export in list view after creation
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply export.hooks.before in CSV export preview (secret field masked)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply export.hooks.before in JSON export preview (secret field masked)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply import.hooks.before in CSV import preview (title gets _imported suffix)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply import.hooks.before in JSON import preview (title gets _imported suffix)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — custom fields on the preview forms > should send a custom export field to the preview endpoint for the before hook to read
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — custom fields on the preview forms > should send a custom import field to the preview endpoint for the before hook to read
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Custom ID Imports > should import documents with custom IDs through UI
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Custom ID Imports > should not show duplicate columns in import preview for custom ID collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Custom ID Imports > should show custom IDs in import preview
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should group polymorphic relationship values by collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should not cap monomorphic relationship values
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should preserve plain rendering for monomorphic relationship values
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should show the document title for populated relationship values
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should access import from list menu in pages collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should handle import with update mode
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should import a CSV file successfully
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should import a JSON file successfully
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should import documents as published by default
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should navigate to imports collection and see upload interface
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should respect explicit _status column values in CSV
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should show import in list view after creation
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should enforce maxLimit when creating export
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should show limit capped warning when user limit exceeds maxLimit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should show maxLimit in export preview and cap document count
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should show warning in import preview when file exceeds maxLimit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > S3 Storage > should export to S3 via jobs queue and download file
+plugin-import-export/e2e.spec.ts > Import Export Plugin > S3 Storage > should import CSV file stored in S3 via jobs queue
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Streaming and Preview > should download large export via streaming without truncation
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Streaming and Preview > should show export preview with pagination limited to 10 rows
+plugin-import-export/e2e.spec.ts > Import Export Plugin > beforeExport Preview Customizations > should show derived columns instead of original columns in export preview
+plugin-import-export/e2e.spec.ts > Import Export Plugin > column mapping e2e > should export CSV with renamed column headers via admin save
+plugin-import-export/e2e.spec.ts > Import Export Plugin > column mapping e2e > should import a CSV with foreign column headers through the admin UI
 plugin-mcp/e2e.spec.ts > MCP Plugin > should not poison the Next.js runtime after MCP requests
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk Upload > should render the tenant field inline in the Edit all drawer for bulk uploads
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to all selected documents with tenant and URL filters
