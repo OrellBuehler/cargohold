@@ -221,7 +221,9 @@ async fn run_app(mut program: Program, config: Config, arguments: &[String]) -> 
         async move { serve(&app, args).await }
     });
     program.commands.insert("start".into(), start);
+    let compare = cargohold_compare::command(app.db.default_id_type(), app.db.allow_id_on_create());
     for (name, command) in [
+        ("compare", compare),
         ("generate:graphQLSchema", graphql_command(app.db.clone())),
         (
             "generate:rust-types",

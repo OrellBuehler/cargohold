@@ -289,8 +289,7 @@ async fn reset(
         label: header(&req.headers, USER_AGENT.as_str()).and_then(user_agent_label),
         metadata: None,
     };
-    let email = user.text("email").map(str::to_owned);
-    let email = email.as_deref();
+    let email = user.get("email").cloned();
     let token = create_auth_token(req, collection, &mut user, email, session, false).await?;
     *started = token.sid.map(|sid| (user.clone(), sid));
 

@@ -7,8 +7,8 @@ use std::sync::{
 
 use cargohold::{
     Access, AccessArgs, AdminAccessArgs, Block, Cms, Collection, Config, Create, DocumentExt,
-    DocumentPermission, FieldAccessArgs, Global, GlobalPermission, LocalApi, Memory, Permission,
-    User, Value, array, blocks, document, field, group, json, start, text,
+    DocumentPermission, FieldAccessArgs, Global, GlobalPermission, LocalApi, Memory, Operation,
+    Permission, User, Value, array, blocks, document, field, group, json, start, text,
 };
 use cargohold_auth::{can_access_admin, read_collection_version};
 
@@ -338,5 +338,38 @@ fn globals_have_permissions() {
         assert_eq!(permissions["read"], true);
         assert_eq!(permissions["fields"]["title"], title);
         assert_eq!(permissions.get("update"), None);
+    });
+}
+
+#[test]
+fn rules_know_the_operation_they_are_asked_for() {
+    let is_asked = |operation| move |args: AccessArgs| args.req.operation == Some(operation);
+    let posts = plain("posts")
+        .create_access(is_asked(Operation::Create))
+        .read_access(is_asked(Operation::Read))
+        .update_access(is_asked(Operation::Update))
+        .delete_access(is_asked(Operation::Delete))
+        .validate_access(is_asked(Operation::Validate))
+        .field(
+            text("title")
+                .update_access(|args: FieldAccessArgs| {
+                    args.req.operation == Some(Operation::Update)
+                })
+                .validate_access(|args: FieldAccessArgs| {
+                    args.req.operation == Some(Operation::Validate)
+                }),
+        );
+    run(config().collection(posts), async |cms| {
+        assert_eq!(
+            of_collection(&cms, "posts").await,
+            json!({
+                "fields": true,
+                "create": true,
+                "read": true,
+                "update": true,
+                "delete": true,
+                "validate": true,
+            })
+        );
     });
 }

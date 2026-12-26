@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/*"]
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"
@@ -16,6 +16,7 @@ cargohold = { path = "crates/cargohold" }
 cargohold-app = { path = "crates/app" }
 cargohold-auth = { path = "crates/auth" }
 cargohold-cloud-storage = { path = "crates/cloud-storage" }
+cargohold-compare = { path = "crates/compare" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-mongodb = { path = "crates/db-mongodb" }
 cargohold-db-postgres = { path = "crates/db-postgres" }

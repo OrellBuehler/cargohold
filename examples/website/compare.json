@@ -1,0 +1,43 @@
+{
+  "users": {
+    "admin": {
+      "email": "dev@example.com",
+      "password": "test"
+    }
+  },
+  "requests": [
+    {
+      "path": "/api/pages?where[slug][equals]=home&depth=2&limit=1"
+    },
+    {
+      "path": "/api/posts?where[title][like]=digital&depth=1&select[title]=true&select[slug]=true"
+    },
+    {
+      "path": "/api/search?depth=1&limit=12&where[or][0][title][like]=global"
+    },
+    {
+      "path": "/api/redirects?depth=1&limit=0&pagination=false"
+    },
+    {
+      "method": "POST",
+      "path": "/api/form-submissions",
+      "body": {
+        "form": 1,
+        "submissionData": [
+          {
+            "field": "full-name",
+            "value": "Ada"
+          }
+        ]
+      }
+    }
+  ],
+  "ignore": {
+    "?where[layout.": "Cargohold asks all block types that have the field, Payload only the first one",
+    "?where[fields.": "Cargohold asks all block types that have the field, Payload only the first one",
+    ".relationTo][not_equals]": "Payload also finds the documents that point to this collection",
+    ".relationTo][exists]": "Payload refuses the operator on this path",
+    "By.value][exists]": "Payload also finds the documents without a user",
+    "filesize": "Images have the same size and format, but other bytes"
+  }
+}
