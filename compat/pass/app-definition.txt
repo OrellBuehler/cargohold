@@ -67,6 +67,7 @@ cli/int.spec.ts > CLI > info --help
 cli/int.spec.ts > CLI > info --help --json
 cli/int.spec.ts > CLI > info --help --no-json
 cli/int.spec.ts > CLI > info --no-json
+cli/int.spec.ts > CLI > jobs:handle-schedules --all-queues --json
 cli/int.spec.ts > CLI > jobs:handle-schedules --help
 cli/int.spec.ts > CLI > migrate:create --help
 cli/int.spec.ts > CLI > payload

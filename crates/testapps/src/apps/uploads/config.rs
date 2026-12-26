@@ -7,14 +7,16 @@ use cargohold::{
     group, json, now_iso, number, relationship, select, tabs, text, textarea, unnamed_tab, upload,
 };
 
-use crate::apps::uploads::collections::{
-    admin_thumbnail_function, admin_thumbnail_size, admin_thumbnail_with_search_queries,
-    admin_upload_control, admin_upload_file_preview, any_image_type, bulk_uploads,
-    bulk_uploads_hook_error, client_upload_temp_file, custom_upload_field, file_mime_type,
-    file_preview, no_files_required, relation_to_no_files_required, simple_relationship, upload1,
-    upload2,
+use crate::apps::uploads::{
+    collections::{
+        admin_thumbnail_function, admin_thumbnail_size, admin_thumbnail_with_search_queries,
+        admin_upload_control, admin_upload_file_preview, any_image_type, bulk_uploads,
+        bulk_uploads_hook_error, client_upload_temp_file, custom_upload_field, file_mime_type,
+        file_preview, no_files_required, relation_to_no_files_required, simple_relationship,
+        upload1, upload2,
+    },
+    sharp,
 };
-use crate::apps::uploads::sharp;
 
 fn relation() -> Collection {
     Collection::new("relation")

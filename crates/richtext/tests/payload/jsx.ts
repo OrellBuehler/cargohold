@@ -52,6 +52,7 @@ const texts = [
   '---\ntitle: One\ntags: [a, "b", \'c\']\n---\n\n# Hello\n\nText',
   '---\ntitle: "One: two"\ndraft: true\norder: 3\n---\nText',
   '---\ntitle: One\n---',
+  '---\nb: 1\n10: ten\n01: text\n2: two\n---\nText',
   '# No frontmatter\n---\na: b\n---',
   '---\n\nempty: \n key: x \n---\n\nText\n',
   '',

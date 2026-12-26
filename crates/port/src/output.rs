@@ -1,4 +1,5 @@
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
@@ -111,8 +112,20 @@ fn write_all(
 
     let lock = read_lock(target)?;
     let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
-    for name in files.keys() {
-        let text = align(&fs::read_to_string(temporary.join(name))?);
+    let mut names: Vec<String> = files.keys().cloned().collect();
+    names.sort_by_key(|name| Reverse(module_of(name).matches('/').count()));
+    let mut unused: BTreeSet<String> = BTreeSet::new();
+    let mut by_hand: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for name in &names {
+        let module = module_of(name);
+        let mut text = align(&fs::read_to_string(temporary.join(name))?);
+        for child in &unused {
+            if let Some((parent, child)) = child.rsplit_once('/')
+                && parent == module
+            {
+                text = text.replacen(&format!("pub mod {child};\n"), "", 1);
+            }
+        }
         let path = target.folder.join(name);
         let old = fs::read_to_string(&path).ok();
         let own = own_modules(old.as_deref(), &path, &target.folder, &lock);
@@ -124,8 +137,14 @@ fn write_all(
             &own,
         );
         kept.extend(merged.kept.iter().map(|item| format!("{name}: {item}")));
+        if merged.text.trim().is_empty() && module.contains('/') {
+            unused.insert(module.into());
+            files.remove(name);
+            continue;
+        }
         write(&path, &merged.text)?;
         new_lock.insert(name.clone(), merged.hashes);
+        by_hand.insert(name, merged.kept);
     }
     for (name, hashes) in lock {
         if files.contains_key(&name) {
@@ -146,6 +165,15 @@ fn write_all(
         &root_module(emitted, target, top),
     )?;
     format(&target.folder.join("mod.rs"))?;
+    for (name, hashes) in &mut new_lock {
+        for item in read(&fs::read_to_string(target.folder.join(name))?).items {
+            if !by_hand[name.as_str()].contains(&item.name)
+                && let Some(known) = hashes.get_mut(&item.name)
+            {
+                *known = hash(&item.text);
+            }
+        }
+    }
     write(
         &target.folder.join(LOCK),
         &format!("{}\n", serde_json::to_string_pretty(&new_lock)?),
@@ -181,12 +209,15 @@ pub fn edited(target: &Target) -> Result<Edited> {
             .items
             .into_iter()
             .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
-            .map(|item| item.name)
+            .map(|item| (item.name, item.text))
             .collect();
-        let module = file.trim_end_matches(".rs").trim_end_matches("/mod");
-        edited.insert(module.into(), names);
+        edited.insert(module_of(&file).into(), names);
     }
     Ok(edited)
+}
+
+fn module_of(file: &str) -> &str {
+    file.trim_end_matches(".rs").trim_end_matches("/mod")
 }
 
 fn own_modules(
@@ -277,6 +308,9 @@ fn report(emitted: &Emitted) -> String {
         text.push_str(&format!("| Migrations | {migrations} |\n"));
     }
     text.push_str("\n## Left to do\n\n");
+    if emitted.left.is_empty() {
+        text.push_str("Nothing.\n");
+    }
     for (reason, count) in group_left(&emitted.left) {
         text.push_str(&format!("- {count} times: {reason}\n"));
     }
@@ -300,6 +334,24 @@ fn report(emitted: &Emitted) -> String {
             })
             .collect();
         text.extend(lines);
+    }
+    if !emitted.plugins.is_empty() {
+        text.push_str("\n## Plugins\n\n");
+    }
+    for (file, plugin) in &emitted.plugins {
+        let name = &plugin.name;
+        text.push_str(&match (&plugin.error, plugin.after.is_empty()) {
+            (Some(error), _) => {
+                format!("- `{name}` in `{file}` could not run while porting: {error}\n")
+            }
+            (None, true) => format!(
+                "- `{name}` in `{file}` ran while porting, what it adds is part of the config\n"
+            ),
+            (None, false) => format!(
+                "- `{name}` in `{file}` ran while porting, what it adds is part of the config, but it did not see what `{}` adds\n",
+                plugin.after.join("`, `")
+            ),
+        });
     }
     if !emitted.packages.is_empty() {
         text.push_str("\n## Packages\n\n| Package | What to do | Used in |\n| --- | --- | --- |\n");

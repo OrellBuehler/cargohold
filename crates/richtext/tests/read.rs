@@ -113,6 +113,48 @@ fn nodes_of_collections_that_are_not_enabled_keep_their_id() {
 }
 
 #[test]
+fn text_that_is_no_tree_is_refused() {
+    run(async {
+        let link = link_feature().enabled_collections(["pages"]);
+        let posts =
+            Collection::new("posts").field(rich_text("body").editor(lexical().feature(link)));
+        let config = Config::new("secret", Memory)
+            .editor(lexical())
+            .collection(Collection::new("pages").field(text("title")))
+            .collection(posts);
+        let cms = start(config).await.unwrap();
+        let page = page(&cms).await;
+        let link = |id: &Value| {
+            json!({ "type": "link", "children": [], "version": 2, "fields": {
+                "doc": { "relationTo": "pages", "value": id }, "linkType": "internal",
+            } })
+        };
+        let cases = [
+            (json!({ "root": { "children": [["a"]] } }), 201),
+            (body(json!({ "type": "paragraph", "children": [[]] })), 201),
+            (body(json!({ "type": "paragraph", "children": "" })), 201),
+            (body(link(&page)), 201),
+            (body(link(&json!("missing"))), 400),
+            (json!({ "root": { "children": "text" } }), 500),
+            (body(json!("text")), 500),
+            (
+                body(json!({ "type": "paragraph", "children": "text" })),
+                500,
+            ),
+            (body(json!({ "type": "paragraph", "children": [1] })), 500),
+        ];
+        for (body, status) in cases {
+            let post = Create::new("posts", document! { "body": body }).override_access(true);
+            let own = cms
+                .create(post)
+                .await
+                .map_or_else(|error| error.status.as_u16(), |_| 201);
+            assert_eq!(own, status, "{body}");
+        }
+    });
+}
+
+#[test]
 fn an_html_field_converts_on_each_read() {
     run(async {
         let posts = Collection::new("posts")

@@ -16,19 +16,19 @@ use serde_json::{Map, Value};
 use crate::{
     closure::{self, Environment},
     components::relative,
-    graph::{Graph, Item, Node, NodeIndex, NodeKind},
+    graph::{Graph, Item, Node, NodeIndex, NodeKind, Plugin},
     json::key,
     migrations::{self, Migrations},
     module::{Definition, Module},
     packages::{Packages, packages},
     project::{FileId, Project, Resolved, SiteId},
-    rust::{is_keyword, json, quote, snake},
+    rust::{is_keyword, json, quote, snake, value_code},
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
         PLUGIN, POOL, POSTGRES, Prop, Shape, Signature, TIMEZONE,
     },
-    translate::translate,
+    translate::{Constant, Helper, constants, mentions, replaced, translate},
 };
 
 const LONG_FIELD: usize = 1500;
@@ -173,6 +173,7 @@ pub struct Emitted {
     pub left: Vec<Left>,
     pub counts: Counts,
     pub packages: Packages,
+    pub plugins: Vec<(String, Plugin)>,
     pub migrations: BTreeMap<PathBuf, Migrations>,
 }
 
@@ -195,11 +196,23 @@ pub struct Emitter<'e, 'a> {
     base: &'e str,
     folder: PathBuf,
     edited: Edited,
+    constants: HashMap<Constant, (ModuleId, String)>,
+    pending: Vec<((ModuleId, String), Definition)>,
+    helpers: Vec<Shared>,
+}
+
+struct Shared {
+    key: (FileId, u32, String),
+    module: ModuleId,
+    name: String,
+    definition: Definition,
+    constants: Vec<(ModuleId, String)>,
 }
 
 const SHORT_LINES: usize = 15;
+const SHARED: &str = "shared_function_";
 
-pub type Edited = HashMap<String, HashSet<String>>;
+pub type Edited = HashMap<String, HashMap<String, String>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum FunctionKey {
@@ -252,6 +265,9 @@ impl<'e, 'a> Emitter<'e, 'a> {
             base,
             folder: project.root.clone(),
             edited,
+            constants: HashMap::new(),
+            pending: Vec::new(),
+            helpers: Vec::new(),
         }
     }
 
@@ -269,16 +285,27 @@ impl<'e, 'a> Emitter<'e, 'a> {
             let module = self.module_of(*file);
             self.modules[module].reserve("config");
         }
+        let mut plugins = Vec::new();
         for (index, file) in entries {
-            apps.push(self.app(&self.graph.configs[index].config, file));
+            let loaded = &self.graph.configs[index];
+            let name = &self.project.files[file].name;
+            plugins.extend(
+                loaded
+                    .plugins
+                    .iter()
+                    .map(|plugin| (name.clone(), plugin.clone())),
+            );
+            apps.push(self.app(&loaded.config, file));
         }
         self.counts.apps = apps.len();
+        self.add_helpers();
         Emitted {
             modules: self.modules,
             apps,
             left: self.left,
             counts: self.counts,
             packages: packages(self.project),
+            plugins,
             migrations: self.migrations,
         }
     }
@@ -2072,7 +2099,12 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .filter(|binding| binding.name != "default")
             .map(|binding| snake(&binding.name));
         let is_positional = name == "preview";
-        let translated = translate(self.project, self.graph, node, signature, is_positional);
+        let mut translated = translate(self.project, self.graph, node, signature, is_positional);
+        let mut used = Vec::new();
+        if let Ok(function) = &mut translated {
+            function.body = self.with_constants(&function.body, &mut used);
+            function.body = self.with_helpers(&function.body, &function.helpers);
+        }
         let body = translated
             .as_ref()
             .map_or(String::new(), |function| function.body.clone());
@@ -2132,11 +2164,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
         if let Some(closure) = closure
             && !self.is_edited(module, &name)
         {
+            self.keep_constants(&used, None);
             self.functions.insert(id, (module, name));
             return closure;
         }
         match translated {
             Ok(function) => {
+                let text = self.edited_text(module, &name).map(String::from);
+                self.keep_constants(&used, text.as_deref());
                 self.modules[module].add(Definition {
                     name: name.clone(),
                     at,
@@ -2166,11 +2201,187 @@ impl<'e, 'a> Emitter<'e, 'a> {
         call
     }
 
+    fn with_constants(&mut self, body: &str, used: &mut Vec<(ModuleId, String)>) -> String {
+        let mut body = body.to_string();
+        for (call, constant) in constants(&body) {
+            let (module, name) = self.constant(constant);
+            body = body.replace(&call, &format!("{}()", reference(module, &name)));
+            used.push((module, name));
+        }
+        body
+    }
+
+    fn with_helpers(&mut self, body: &str, helpers: &[Helper]) -> String {
+        let mut body = body.to_string();
+        for helper in helpers {
+            if mentions(&body, &helper.token) {
+                let token = self.helper(helper, helpers);
+                body = replaced(&body, &helper.token, &token);
+            }
+        }
+        body
+    }
+
+    fn helper(&mut self, helper: &Helper, helpers: &[Helper]) -> String {
+        let others: Vec<Helper> = helpers
+            .iter()
+            .filter(|other| other.token != helper.token)
+            .cloned()
+            .collect();
+        let mut constants = Vec::new();
+        let body = self.with_constants(&helper.body, &mut constants);
+        let body = self.with_helpers(&body, &others);
+        let module = self.module_of(helper.file);
+        let key = (
+            helper.file,
+            helper.at,
+            format!("{}\n{body}", helper.signature),
+        );
+        let known = self.helpers.iter().position(|own| own.key == key);
+        let at = known.unwrap_or(self.helpers.len());
+        let token = reference(module, &format!("{SHARED}{at}"));
+        if known.is_none() {
+            self.helpers.push(Shared {
+                key,
+                module,
+                name: snake(&helper.name),
+                definition: Definition {
+                    name: format!("{SHARED}{at}"),
+                    at: helper.at,
+                    notes: Vec::new(),
+                    original: None,
+                    signature: helper.signature.clone(),
+                    body: replaced(&body, &helper.token, &token),
+                    is_async: helper.is_async,
+                    is_public: false,
+                },
+                constants,
+            });
+        }
+        token
+    }
+
+    fn add_helpers(&mut self) {
+        let mut names = Vec::new();
+        for at in 0..self.helpers.len() {
+            let shared = &self.helpers[at];
+            let (module, name) = (shared.module, shared.name.clone());
+            names.push(self.modules[module].name(&[name]));
+        }
+        let mut needed = vec![false; names.len()];
+        let mut texts: Vec<(String, bool)> = Vec::new();
+        for (id, module) in self.modules.iter().enumerate() {
+            for definition in &module.definitions {
+                texts.push(match self.edited_text(id, &definition.name) {
+                    Some(text) => (text.into(), true),
+                    None => (definition.body.clone(), false),
+                });
+            }
+        }
+        while let Some((text, is_edited)) = texts.pop() {
+            for (at, shared) in self.helpers.iter().enumerate() {
+                let is_used = match is_edited {
+                    true => mentions(&text, &names[at]),
+                    false => mentions(&text, &format!("{SHARED}{at}")),
+                };
+                if !needed[at] && is_used {
+                    needed[at] = true;
+                    texts.push(match self.edited_text(shared.module, &names[at]) {
+                        Some(text) => (text.into(), true),
+                        None => (shared.definition.body.clone(), false),
+                    });
+                }
+            }
+        }
+        for (at, shared) in std::mem::take(&mut self.helpers).into_iter().enumerate() {
+            if needed[at] {
+                let text = self
+                    .edited_text(shared.module, &names[at])
+                    .map(String::from);
+                self.keep_constants(&shared.constants, text.as_deref());
+                self.modules[shared.module].add(shared.definition);
+            }
+        }
+        for module in &mut self.modules {
+            for definition in &mut module.definitions {
+                for text in [&mut definition.name, &mut definition.body] {
+                    if text.contains(SHARED) {
+                        for (at, name) in names.iter().enumerate() {
+                            *text = replaced(text, &format!("{SHARED}{at}"), name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn is_edited(&self, module: ModuleId, name: &str) -> bool {
+        self.edited_text(module, name).is_some()
+    }
+
+    fn edited_text(&self, module: ModuleId, name: &str) -> Option<&str> {
         let path = self.modules[module].path.join("/");
-        self.edited
-            .get(&path)
-            .is_some_and(|names| names.contains(name))
+        self.edited.get(&path)?.get(name).map(String::as_str)
+    }
+
+    fn constant(&mut self, constant: Constant) -> (ModuleId, String) {
+        if let Some(found) = self.constants.get(&constant) {
+            return found.clone();
+        }
+        let file = &self.project.files[constant.file];
+        let scoping = file.semantic.scoping();
+        let (name, at) = match constant.symbol {
+            Some(symbol) => (
+                scoping.symbol_name(symbol).to_string(),
+                scoping.symbol_span(symbol).start,
+            ),
+            None => {
+                let path = file.name.rsplit('/').next().unwrap_or_default();
+                (path.split('.').next().unwrap_or_default().into(), 0)
+            }
+        };
+        let module = self.module_of(constant.file);
+        let name = self.modules[module].name(&[snake(&name)]);
+        let value = serde_json::json!({ "$": constant.index });
+        let (kind, code) = match self.graph.collection(&value) {
+            Some((kind, items)) => (kind, format!("{kind}::new({})", value_code(&items))),
+            None => {
+                let value = self.graph.plain(&value, 0).unwrap_or_default();
+                ("Value", value_code(&value))
+            }
+        };
+        self.pending.push((
+            (module, name.clone()),
+            Definition {
+                name: name.clone(),
+                at,
+                notes: Vec::new(),
+                original: None,
+                signature: format!("() -> &'static {kind}"),
+                body: format!(
+                    "static {0}: LazyLock<{kind}> = LazyLock::new(|| {code});\n&{0}",
+                    name.to_uppercase()
+                ),
+                is_async: false,
+                is_public: false,
+            },
+        ));
+        self.constants.insert(constant, (module, name.clone()));
+        (module, name)
+    }
+
+    fn keep_constants(&mut self, used: &[(ModuleId, String)], text: Option<&str>) {
+        for (module, name) in used {
+            if text.is_none_or(|text| text.contains(&format!("{name}()")))
+                && let Some(at) = self
+                    .pending
+                    .iter()
+                    .position(|(own, _)| own == &(*module, name.clone()))
+            {
+                let (_, definition) = self.pending.remove(at);
+                self.modules[*module].add(definition);
+            }
+        }
     }
 
     fn count(&mut self, node: &Node, is_converted: bool) {
