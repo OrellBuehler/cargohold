@@ -3,22 +3,22 @@ use http::{HeaderMap, HeaderName, HeaderValue, header::COOKIE};
 use jiff::Timestamp;
 use percent_encoding::percent_decode_str;
 
-use crate::{Js, Prop, time_of};
+use crate::{Js, OrNull, Prop, time_of};
 
 pub trait Header {
-    fn header(&self, name: &str) -> Option<&str>;
+    fn header(&self, name: &str) -> OrNull<&str>;
     fn cookie(&self, name: &str) -> Option<String>;
     fn set_header(&mut self, name: impl Js, value: impl Js) -> Result<()>;
     fn add_header(&mut self, name: impl Js, value: impl Js) -> Result<()>;
 }
 
 impl Header for HeaderMap {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.get(name)?.to_str().ok()
+    fn header(&self, name: &str) -> OrNull<&str> {
+        OrNull(self.get(name).and_then(|value| value.to_str().ok()))
     }
 
     fn cookie(&self, name: &str) -> Option<String> {
-        let pairs = self.header(COOKIE.as_str())?.split(';');
+        let pairs = self.get(COOKIE)?.to_str().ok()?.split(';');
         let mut values = pairs.filter_map(|pair| {
             let pair = pair.trim_start_matches(' ');
             let (key, value) = pair.split_once('=').unwrap_or((pair, "true"));
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn headers_are_read_and_changed() {
         let mut headers = headers(json!({ "Cookie": "a=1; b=x%20y; c", "X-Count": 2 })).unwrap();
-        assert_eq!(headers.header("x-count"), Some("2"));
+        assert_eq!(headers.header("x-count"), OrNull(Some("2")));
         assert_eq!(headers.cookie("b").as_deref(), Some("x y"));
         assert_eq!(headers.cookie("c").as_deref(), Some("true"));
         assert_eq!(headers.cookie("d"), None);

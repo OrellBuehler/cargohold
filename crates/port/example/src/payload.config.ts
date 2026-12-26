@@ -1,23 +1,48 @@
-import { postgresAdapter } from '@payloadcms/db-postgres'
+import { postgresAdapter, postgresUnaccent } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
 
 import { Customers } from './collections/Customers'
 import { Orders } from './collections/Orders'
 import { Posts } from './collections/Posts'
+import { Projects } from './collections/Projects'
 import { Users } from './collections/Users'
 import { downloadOrders } from './endpoints/downloadOrders'
 import { importOrders } from './endpoints/importOrders'
+import { inviteMember, showMember } from './endpoints/members'
 import { paid } from './endpoints/paid'
+import { revenue } from './endpoints/revenue'
 import { search } from './endpoints/search'
 import { contact, echo, home, latest } from './endpoints/small'
 import { subscribe } from './endpoints/subscribe'
 
 export default buildConfig({
-  collections: [Users, Customers, Orders, Posts],
-  db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL } }),
+  collections: [Users, Customers, Orders, Posts, Projects],
+  db: postgresAdapter({
+    disableCreateDatabase: true,
+    extensions: ['unaccent'],
+    pool: { connectionString: process.env.DATABASE_URL, idleTimeoutMillis: 30000, max: 20 },
+    query: { operatorHandlers: [postgresUnaccent()] },
+    readReplicas: [process.env.DATABASE_REPLICA_URL || ''],
+    readReplicasAfterWriteInterval: 5000,
+    schemaName: 'shop',
+    transactionOptions: false,
+  }),
   editor: lexicalEditor(),
-  endpoints: [contact, downloadOrders, echo, home, importOrders, latest, paid, search, subscribe],
+  endpoints: [
+    contact,
+    downloadOrders,
+    echo,
+    home,
+    importOrders,
+    inviteMember,
+    latest,
+    paid,
+    revenue,
+    search,
+    showMember,
+    subscribe,
+  ],
   globals: [
     {
       slug: 'settings',
