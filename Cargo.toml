@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.0.0"
@@ -15,6 +16,7 @@ cargohold = { path = "crates/cargohold" }
 cargohold-app = { path = "crates/app" }
 cargohold-auth = { path = "crates/auth" }
 cargohold-contracts = { path = "crates/contracts" }
+cargohold-db-mongodb = { path = "crates/db-mongodb" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
 cargohold-cli = { path = "crates/cli" }
 cargohold-fields = { path = "crates/fields" }
@@ -30,6 +32,7 @@ cargohold-migrate = { path = "crates/migrate" }
 cargohold-ops-read = { path = "crates/ops-read" }
 cargohold-ops-write = { path = "crates/ops-write" }
 cargohold-panel = { path = "crates/panel" }
+cargohold-plugins = { path = "crates/plugins" }
 cargohold-query = { path = "crates/query" }
 cargohold-richtext = { path = "crates/richtext" }
 cargohold-services = { path = "crates/services" }
@@ -62,6 +65,7 @@ jiff = { version = "1", default-features = false, features = ["std", "tz-system"
 jpeg-encoder = "0.7"
 lettre = { version = "0.11", default-features = false, features = ["builder", "pool", "rustls-no-provider", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+mongodb = { path = "vendor/mongodb", default-features = false, features = ["bson-3", "compat-3-3-0", "dns-resolver", "rustls-tls", "zlib-compression"] }
 moxcms = "0.8"
 oxc = { version = "0.164", default-features = false, features = ["ast_visit", "semantic"] }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }

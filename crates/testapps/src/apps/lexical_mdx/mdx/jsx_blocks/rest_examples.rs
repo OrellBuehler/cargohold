@@ -1,6 +1,7 @@
 use cargohold::{Block, array, group, json, text, textarea};
 
-// Not ported yet: jsx, lexical-mdx/mdx/jsxBlocks/restExamples/index.ts:52
+use super::props_jsx;
+
 pub fn rest_examples_block() -> Block {
     Block::new("restExamples")
         .field(
@@ -18,4 +19,5 @@ pub fn rest_examples_block() -> Block {
                 ),
         )
         .interface_name("RestExamplesBlock")
+        .jsx(props_jsx(&["data"]))
 }

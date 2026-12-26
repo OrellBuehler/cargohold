@@ -1,6 +1,7 @@
 use cargohold::{Block, FieldAdmin, checkbox, code, json, text, textarea};
 
-// Not ported yet: jsx, lexical-mdx/mdx/jsxBlocks/packageInstallOptions.ts:5
+use super::props_jsx;
+
 pub fn package_install_options() -> Block {
     Block::new("PackageInstallOptions")
         .field(textarea("packageId"))
@@ -9,4 +10,12 @@ pub fn package_install_options() -> Block {
         .field(checkbox("update"))
         .field(text("uniqueId"))
         .field(code("someNestedObject").admin(FieldAdmin::new().hidden(true)))
+        .jsx(props_jsx(&[
+            "global",
+            "packageId",
+            "someNestedObject",
+            "uniqueId",
+            "update",
+            "someObject",
+        ]))
 }

@@ -1,16 +1,18 @@
 use std::{collections::HashSet, sync::Arc};
 
-use cargohold_contracts::{Document, DocumentExt, Error, Id, Req, Result, SanitizedCollection};
+use cargohold_contracts::{
+    Document, DocumentExt, Error, FileContent, FileRole, Id, Req, Result, SanitizedCollection,
+};
 use cargohold_versions::{SaveVersion, save_version};
 use http::StatusCode;
 
 use crate::{
     cleanup::{NewFiles, remove_unless_saved, remove_when_unused},
     content::blocking,
-    local::{Source, create, directory, path_in},
+    local::{create, directory, path_in},
     output::{Names, filename_of},
     replace::{is_taken, local_upload, rename, versions_of},
-    stored::{Role, StoredFile, entries, entry, is_built_on_request, stored_files, with_original},
+    stored::{StoredFile, entries, entry, is_built_on_request, stored_files, with_original},
 };
 
 pub struct RenamedFiles {
@@ -113,11 +115,11 @@ fn with_stem(name: &str, stem: &str, old_stem: &str) -> String {
 }
 
 fn new_names(files: &[StoredFile], stem: &str, old_stem: &str) -> Vec<String> {
-    let is_main = |file: &StoredFile| file.roles.contains(&Role::Default);
+    let is_main = |file: &StoredFile| file.roles.contains(&FileRole::Default);
     let new_name = |file: &StoredFile| {
         let name = base(&file.key);
         let folder = file.key.strip_suffix(name).unwrap_or_default();
-        match !is_main(file) && file.roles.contains(&Role::Original) {
+        match !is_main(file) && file.roles.contains(&FileRole::Original) {
             true => format!("{folder}{stem}{}", parts(name).1),
             false => format!("{folder}{}", with_stem(name, stem, old_stem)),
         }
@@ -161,7 +163,7 @@ async fn rename_unstored(
             .text("filename")
             .filter(|_| is_built_on_request(entry));
         let prefix = entry.text("prefix").map(str::to_owned);
-        matches!(role, Role::Variant(_)).then_some((role, name?.to_owned(), prefix))
+        matches!(role, FileRole::Variant(_)).then_some((role, name?.to_owned(), prefix))
     });
     for (role, name, prefix) in unstored.collect::<Vec<_>>() {
         let names = Names {
@@ -202,7 +204,7 @@ async fn copy_files(
             are_kept: false,
         };
         for (key, name) in keys.iter().zip(names) {
-            let source = Source::Path(path_in(&copies.directory, key)?);
+            let source = FileContent::Path(path_in(&copies.directory, key)?);
             create(&copies.directory, &name, &source).map_err(|error| match is_taken(&error) {
                 true => Error::api(
                     format!("A file named {} already exists.", base(&name)),
@@ -222,7 +224,7 @@ async fn copy_files(
 mod tests {
     use super::*;
 
-    fn file(key: &str, roles: impl Into<Vec<Role>>) -> StoredFile {
+    fn file(key: &str, roles: impl Into<Vec<FileRole>>) -> StoredFile {
         StoredFile {
             key: key.into(),
             roles: roles.into(),
@@ -231,10 +233,10 @@ mod tests {
 
     #[test]
     fn all_files_get_the_new_name() {
-        let small = Role::Variant("small".into());
+        let small = FileRole::Variant("small".into());
         let files = [
-            file("a/old.jpg", [Role::Default]),
-            file("a/old-original.png", [Role::Original]),
+            file("a/old.jpg", [FileRole::Default]),
+            file("a/old-original.png", [FileRole::Original]),
             file("a/old-10x10.jpg", [small.clone()]),
             file("a/other.jpg", [small]),
         ];
@@ -248,8 +250,8 @@ mod tests {
             ]
         );
         let files = [
-            file("old.png", [Role::Default]),
-            file("old-1.png", [Role::Original]),
+            file("old.png", [FileRole::Default]),
+            file("old-1.png", [FileRole::Original]),
         ];
         assert_eq!(new_names(&files, "new", "old"), ["new.png", "new-1.png"]);
     }

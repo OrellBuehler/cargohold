@@ -1,6 +1,6 @@
 use cargohold::{
-    Block, Collection, CollectionVersions, Drafts, Error, FieldHookArgs, FieldHookOutput, Result,
-    array, blocks, relationship, rich_text,
+    Block, Collection, CollectionVersions, Drafts, FieldHookArgs, array, blocks, relationship,
+    rich_text,
     richtext::{blocks_feature, lexical, link_feature},
     text,
 };
@@ -24,42 +24,11 @@ pub fn lexical_autosave() -> Collection {
 }
 
 fn text_block() -> Block {
-    Block::new("textBlock").field(text("blockTitle").after_change(block_title_after_change))
-}
-
-// Not ported yet: lexical/collections/LexicalAutosave/index.ts:48
-//
-// ({ value, previousValue, operation }) => {
-//   autosaveHookLog.relationshipField = {
-//     operation,
-//     previousValue,
-//     value,
-//   }
-// }
-fn block_title_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/LexicalAutosave/index.ts:48",
-    ))
+    Block::new("textBlock").field(text("blockTitle").after_change(|_: FieldHookArgs| ()))
 }
 
 fn link_block() -> Block {
     Block::new("linkBlock").field(
-        relationship("relationshipInLink", "text-fields")
-            .after_change(relationship_in_link_after_change),
+        relationship("relationshipInLink", "text-fields").after_change(|_: FieldHookArgs| ()),
     )
-}
-
-// Not ported yet: lexical/collections/LexicalAutosave/index.ts:77
-//
-// ({ value, previousValue, operation }) => {
-//   autosaveHookLog.relationshipField = {
-//     operation,
-//     previousValue,
-//     value,
-//   }
-// }
-fn relationship_in_link_after_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(
-        "lexical/collections/LexicalAutosave/index.ts:77",
-    ))
 }

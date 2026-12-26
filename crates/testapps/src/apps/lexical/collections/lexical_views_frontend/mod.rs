@@ -6,6 +6,8 @@ use cargohold::{
     select, text,
 };
 
+use crate::apps::lexical::collections::lexical_views::debug_views_jsx_converter_feature;
+
 fn banner() -> Block {
     Block::new("banner")
         .field(
@@ -20,7 +22,6 @@ fn banner() -> Block {
         .interface_name("BannerBlock")
 }
 
-// Not ported yet: custom_frontend_views: editor.features, lexical/collections/LexicalViewsFrontend/index.ts:25
 pub fn lexical_views_frontend() -> Collection {
     Collection::new("lexical-views-frontend")
         .field(
@@ -31,6 +32,7 @@ pub fn lexical_views_frontend() -> Collection {
                         features.extend([
                             fixed_toolbar_feature().into(),
                             blocks_feature().block(banner()).into(),
+                            debug_views_jsx_converter_feature("frontend"),
                         ]);
                         features
                     })

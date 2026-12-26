@@ -31,7 +31,6 @@ fn lexical_fields_fields() -> Vec<Field> {
     vec![rich_text("caption").editor(lexical()).into()]
 }
 
-// Not ported yet: lexical_with_blocks: editor.features, lexical/collections/Lexical/index.ts:389
 fn lexical_fields() -> Collection {
     Collection::new("lexical-fields")
         .read_access(|_| true)
@@ -108,6 +107,7 @@ fn lexical_fields() -> Collection {
                                 upload_feature()
                                     .collection("uploads", lexical_fields_fields())
                                     .into(),
+                                lexical::modify_inline_block_feature(),
                                 blocks_feature()
                                     .block("validationBlock")
                                     .block("filterOptionsBlock")

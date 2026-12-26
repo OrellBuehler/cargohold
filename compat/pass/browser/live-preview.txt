@@ -1,0 +1,37 @@
+live-preview/e2e.spec.ts > Live Preview > URL validation > should omit preview controls for unsupported URLs
+live-preview/e2e.spec.ts > Live Preview > can open a custom live-preview
+live-preview/e2e.spec.ts > Live Preview > collection - does not enable live preview in collections that are not configured
+live-preview/e2e.spec.ts > Live Preview > collection - respect collection-level live preview config
+live-preview/e2e.spec.ts > Live Preview > collection csr — iframe reflects form state on change
+live-preview/e2e.spec.ts > Live Preview > collection csr — retains live preview connection after iframe src has changed
+live-preview/e2e.spec.ts > Live Preview > collection csr — retains live preview connection after toggling off and on
+live-preview/e2e.spec.ts > Live Preview > collection ssr — iframe reflects form state on autosave
+live-preview/e2e.spec.ts > Live Preview > collection ssr — iframe reflects form state on save
+live-preview/e2e.spec.ts > Live Preview > collection ssr — retains live preview connection after iframe src has changed
+live-preview/e2e.spec.ts > Live Preview > collection ssr — retains live preview connection after toggling off and on
+live-preview/e2e.spec.ts > Live Preview > collection — cmd/ctrl + click opens the preview URL in a new tab
+live-preview/e2e.spec.ts > Live Preview > collection — defers iframe render until toggled and keeps it mounted after toggling off
+live-preview/e2e.spec.ts > Live Preview > collection — does not render live preview when creating a new doc
+live-preview/e2e.spec.ts > Live Preview > collection — does not render live preview when url is null
+live-preview/e2e.spec.ts > Live Preview > collection — does not render preview button when url is null
+live-preview/e2e.spec.ts > Live Preview > collection — opens live preview by default on first visit when openByDefault is set
+live-preview/e2e.spec.ts > Live Preview > collection — preview button copies the preview URL to the clipboard
+live-preview/e2e.spec.ts > Live Preview > collection — renders iframe
+live-preview/e2e.spec.ts > Live Preview > collection — renders toggler
+live-preview/e2e.spec.ts > Live Preview > collection — retains static URL across edits
+live-preview/e2e.spec.ts > Live Preview > device — centers device when smaller than frame despite zoom
+live-preview/e2e.spec.ts > Live Preview > device — left-aligns device when larger than frame despite zoom
+live-preview/e2e.spec.ts > Live Preview > device — properly measures size
+live-preview/e2e.spec.ts > Live Preview > device — resizes to specified breakpoint
+live-preview/e2e.spec.ts > Live Preview > global — can edit fields
+live-preview/e2e.spec.ts > Live Preview > global — renders iframe
+live-preview/e2e.spec.ts > Live Preview > global — renders toggler
+live-preview/e2e.spec.ts > Live Preview > saves live preview state to preferences and loads it on next visit
+live-preview/e2e.spec.ts > Live Preview > should hide collection fields while live preview is expanded
+live-preview/e2e.spec.ts > Live Preview > should hide collection fields while live previewing at narrow viewport widths
+live-preview/e2e.spec.ts > Live Preview > should keep collection live preview controls in the viewport while expanded
+live-preview/e2e.spec.ts > Live Preview > should keep initial collection live preview controls in a narrow viewport
+live-preview/e2e.spec.ts > Live Preview > should not load Payload admin assets on the TanStack frontend
+live-preview/e2e.spec.ts > Live Preview > trash - fields should stay read-only
+live-preview/e2e.spec.ts > Live Preview > trash - renders iframe
+live-preview/e2e.spec.ts > Live Preview > trash — has live-preview toggle

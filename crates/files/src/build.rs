@@ -166,7 +166,7 @@ impl Request {
             };
             let served = Served {
                 is_original,
-                ..self.served(&doc)
+                ..self.served(Some(&doc))
             };
             return self.respond(upload, served).await;
         }
@@ -246,7 +246,7 @@ impl Request {
             Ok(Some(response)) => finish(upload, response),
             Ok(None) => {
                 let served = Served {
-                    doc: &doc,
+                    doc: Some(&doc),
                     filename: stored,
                     is_original,
                     is_source: false,
@@ -276,7 +276,7 @@ impl Request {
                 is_first?;
                 let upload = request.collection.upload.get().cloned().unwrap_or_default();
                 let served = Served {
-                    doc: &doc,
+                    doc: Some(&doc),
                     filename: &filename,
                     is_original,
                     is_source: true,
