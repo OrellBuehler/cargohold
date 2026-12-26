@@ -1,22 +1,25 @@
 use cargohold::{
-    Config, Localization, TypescriptConfig, Value,
+    Config, Localization, TypescriptConfig,
     js::{Js, Prop},
     plugins::nested_docs::{BreadcrumbArgs, NestedDocsOptions, nested_docs_plugin},
 };
 
 use crate::apps::plugin_nested_docs::collections::{categories, pages, users};
 
-fn label(args: &BreadcrumbArgs, name: &str) -> Option<String> {
-    match args.doc.get(name)? {
-        Value::Null => None,
-        Value::String(label) => Some(label.clone()),
-        label => Some(label.to_string()),
+fn generate_url(args: BreadcrumbArgs) -> String {
+    let mut url = String::new();
+    for doc in &args.docs {
+        url = format!("{}/{}", url, doc.prop("slug").to_text());
     }
+    url
 }
 
-fn url(args: &BreadcrumbArgs, name: &str) -> String {
-    let parts = args.docs.iter().map(|doc| doc.prop(name).to_text());
-    parts.map(|part| format!("/{part}")).collect()
+fn generate_url_2(args: BreadcrumbArgs) -> String {
+    let mut url = String::new();
+    for doc in &args.docs {
+        url = format!("{}/{}", url, doc.prop("name").to_text());
+    }
+    url
 }
 
 pub fn config(config: Config) -> Config {
@@ -30,15 +33,15 @@ pub fn config(config: Config) -> Config {
         .plugin(nested_docs_plugin(
             NestedDocsOptions::new()
                 .collections(["pages"])
-                .generate_label(|args| label(&args, "title"))
-                .generate_url(|args| url(&args, "slug")),
+                .generate_label(|args: BreadcrumbArgs| args.doc.prop("title").cloned())
+                .generate_url(generate_url),
         ))
         .plugin(nested_docs_plugin(
             NestedDocsOptions::new()
                 .breadcrumbs_field_slug("categorization")
                 .collections(["categories"])
-                .generate_label(|args| label(&args, "name"))
-                .generate_url(|args| url(&args, "name"))
+                .generate_label(|args: BreadcrumbArgs| args.doc.prop("name").cloned())
+                .generate_url(generate_url_2)
                 .parent_field_slug("owner"),
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
