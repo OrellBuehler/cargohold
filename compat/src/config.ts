@@ -139,6 +139,11 @@ const portedOnly: typeof dataOnly = [
     path: /^\.collections\[uploads\]\.upload\.staticDir$/,
     reason: 'the app takes the folder where the tests start',
   },
+  {
+    app: /^plugin-mcp\//,
+    path: /^line \d+ of the GraphQL schema/,
+    reason: 'a helper of the app gives every field a rule for reading, in Payload only when the app starts',
+  },
 ]
 
 const withoutTypes: { app: RegExp; reason: string }[] = [
