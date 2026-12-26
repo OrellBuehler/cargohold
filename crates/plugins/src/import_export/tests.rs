@@ -462,7 +462,7 @@ fn exported_references_are_ids() {
 #[test]
 fn columns_follow_the_fields() {
     let hidden = text("hidden").disable_import_export();
-    let hero = Block::new("hero").field(text("title"));
+    let hero = Block::new("hero").field(text("id")).field(text("title"));
     let fields = fields([
         text("title").localized().into(),
         hidden.into(),

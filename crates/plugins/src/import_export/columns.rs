@@ -14,9 +14,10 @@ pub(super) struct SchemaColumns<'a> {
 
 impl SchemaColumns<'_> {
     pub(super) fn names(&self) -> Vec<String> {
-        let mut names = Vec::new();
+        let mut names = IndexSet::new();
         let fields: Vec<_> = self.fields.iter().map(|field| &field.field).collect();
         collect_names(&fields, "", self.locales, &mut names);
+        let mut names = Vec::from_iter(names);
         if !names.iter().any(|name| name == "id") {
             names.insert(0, "id".into());
         }
@@ -45,7 +46,12 @@ pub(super) fn join(parent: &str, name: &str) -> String {
     }
 }
 
-fn collect_names(fields: &[&Field], parent: &str, locales: &[String], names: &mut Vec<String>) {
+fn collect_names(
+    fields: &[&Field],
+    parent: &str,
+    locales: &[String],
+    names: &mut IndexSet<String>,
+) {
     for field in fields.iter().filter(|field| !is_disabled(field)) {
         let path = match field.name() {
             Some(name) => join(parent, name),
@@ -89,11 +95,15 @@ fn collect_names(fields: &[&Field], parent: &str, locales: &[String], names: &mu
                 names.extend([format!("{path}_relationTo"), format!("{path}_id")]);
             }
             _ if field.name().is_none() => {}
-            _ if field.has_many() => names.push(format!("{path}_0")),
+            _ if field.has_many() => {
+                names.insert(format!("{path}_0"));
+            }
             _ if field.base.localized && !locales.is_empty() => {
                 names.extend(locales.iter().map(|locale| format!("{path}_{locale}")));
             }
-            _ => names.push(path),
+            _ => {
+                names.insert(path);
+            }
         }
     }
 }

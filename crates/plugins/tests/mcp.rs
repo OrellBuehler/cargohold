@@ -368,7 +368,7 @@ fn strategies_run_once_and_know_the_resource() {
     let seen = Arc::<Mutex<Vec<Value>>>::default();
     let strategy = counted_strategy(&seen);
     let oauth = external(&["https://auth.example.com"])
-        .resource(|_: Req| "https://mcp.example.com/api/mcp".into());
+        .resource(|_: Req| "https://mcp.example.com/api/mcp");
     run(async {
         let options = McpOptions::new().oauth(oauth);
         let site = Site::with(options, |mut config| {

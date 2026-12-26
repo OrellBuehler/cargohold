@@ -44,7 +44,7 @@ fn errors_are_captured_with_their_context() {
             .capture_exception(move |args: CaptureExceptionArgs| {
                 let message = args.error.message.clone();
                 own.lock().unwrap().push((message, args.context));
-                "id".into()
+                "id"
             })
             .context(|args: SentryContextArgs| {
                 let mut context = args.default_context;

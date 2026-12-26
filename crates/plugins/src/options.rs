@@ -41,8 +41,12 @@ macro_rules! options {
         $crate::options::options! { @field [$($meta)*] $name
             [$($fields)* pub $field: Option<::cargohold_contracts::SyncFunction<$args, $out>>,]
             [$($setters)*
-                pub fn $field(mut self, $field: impl Fn($args) -> $out + Send + Sync + 'static) -> Self {
-                    self.$field = Some(::cargohold_contracts::SyncFunction::new($field));
+                pub fn $field<R: Into<$out>>(
+                    mut self,
+                    $field: impl Fn($args) -> R + Send + Sync + 'static,
+                ) -> Self {
+                    let function = move |args: $args| $field(args).into();
+                    self.$field = Some(::cargohold_contracts::SyncFunction::new(function));
                     self
                 }]
             $($rest)*
