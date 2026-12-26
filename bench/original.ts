@@ -43,7 +43,7 @@ export const setUp = async (template: string, folder: string, databaseURL: strin
       `import { postgresAdapter } from '@payloadcms/db-postgres'`,
     )
     .replace(
-      /mongooseAdapter\(\{\s*url: process\.env\.DATABASE_URL,?\s*\}\)/,
+      /mongooseAdapter\(\{\s*url: process\.env\.DATABASE_URL[^}]*\}\)/,
       'postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL } })',
     )
   if (!config.includes('postgresAdapter({')) throw new Error(`${configFile} looks different`)
