@@ -23,7 +23,7 @@ Nothing.
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/payload.config.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/payload.config.ts` |
 
 ## Types for the website
 

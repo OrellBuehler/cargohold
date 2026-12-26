@@ -154,7 +154,53 @@ A call of another package, or with a function or option that is not in the list,
 
 ## Plugins
 
-A plugin changes the config. The tool runs the app's own plugins while it reads the config, so their fields, hooks and endpoints are part of the Rust config like everything else, and the plugin itself is gone. The report names each plugin that ran. Payload's official plugins do not run, because Cargohold has its own version of them. A plugin of the app that builds on what an official one added has to be checked by hand.
+A plugin changes the config. The tool runs the app's own plugins while it reads the config, so their fields, hooks and endpoints are part of the Rust config like everything else, and the plugin itself is gone. The report names each plugin that ran. A plugin of the app that builds on what an official one added has to be checked by hand.
+
+Payload's official plugins do not run in the config, because Cargohold has its own version of them. The options of these are converted: `form-builder`, `nested-docs`, `redirects`, `search` and `seo`. The other ones are listed as left to do.
+
+```ts
+redirectsPlugin({
+  collections: ['pages'],
+  overrides: {
+    fields: ({ defaultFields }) =>
+      defaultFields.map((field) =>
+        field.name === 'from' ? { ...field, admin: { description: 'The old address' } } : field,
+      ),
+    hooks: { afterChange: [rebuild] },
+  },
+}),
+seoPlugin({ generateTitle: ({ doc }) => `${doc.title} | Shop` }),
+```
+
+```rust
+.plugin(redirects_plugin(
+    RedirectsOptions::new()
+        .collections(["pages"])
+        .overrides(redirects_overrides),
+))
+.plugin(seo_plugin(SeoOptions::new().generate_title(|args| {
+    format!("{} | Shop", args.doc.prop("title").to_text())
+})))
+
+pub fn redirects_overrides(mut collection: Collection) -> Collection {
+    change_field(&mut collection.fields, "from", |field: FieldBuilder<TextField>| {
+        field.admin(FieldAdmin::new().description("The old address"))
+    });
+    collection.after_change(rebuild)
+}
+```
+
+A function that changes the plugin's own fields is run once by the tool with these fields. So the Rust code holds what it changed, not the loop over all of them.
+
+## Database
+
+| Payload | Cargohold |
+| --- | --- |
+| `postgresAdapter`, `vercelPostgresAdapter` | `postgres(…)` |
+| `sqliteAdapter` | `sqlite(…)` |
+| `mongooseAdapter` | `mongodb(…)` |
+
+Their options are methods, such as `.push(false)` or `.auto_pluralization(false)`, and the migrations come along. `connectOptions` of MongoDB become `client_options(|options| …)`. `cargohold port` puts the matching database into `docker-compose.yml` and an address for it into `.env`.
 
 ## Rich text
 

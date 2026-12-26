@@ -28,9 +28,9 @@ Written by `cargohold-port`, do not edit.
 | --- | --- | --- |
 | `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
 | `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
+| `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
 | `next` | belongs to the browser or the website, not to the server | `src/app/(app)/next/preview/route.ts`, `src/collections/Pages/hooks/revalidatePage.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |

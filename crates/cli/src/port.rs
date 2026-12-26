@@ -17,6 +17,7 @@ Run it again after a change of the Payload app. What you changed in src/app stay
   --capture <name>    another function that takes the config, like buildConfig
   --panel <folder>    packages/panel of Cargohold, to check the app's admin components with Bun";
 const MAIN: &str = include_str!("../template/port/main.rs");
+const MONGODB: &str = include_str!("../template/port/mongodb.yml");
 const COLLECTIONS: &str =
     "Collections are in `src/collections`, the rest of the settings in `src/config.rs`.";
 const COMPOSE: &str = "docker compose up -d\n";
@@ -35,7 +36,12 @@ pub(crate) fn ported_files(name: &str, checkout: Option<&Path>, ported: &Ported)
     files.retain(|(path, _)| !path.starts_with("src/"));
     let config = format!("app::{}", ported.config);
     files.push(("src/main.rs", MAIN.replace("app::config", &config)));
-    let is_sqlite = ported.database.as_deref() == Some("sqlite");
+    let kind = match ported.database.as_deref() {
+        Some("mongoose") => "mongodb",
+        Some(name) if name.contains("sqlite") => "sqlite",
+        _ => "postgres",
+    };
+    let is_sqlite = kind == "sqlite";
     if is_sqlite {
         files.retain(|(path, _)| *path != "docker-compose.yml");
     }
@@ -50,9 +56,14 @@ pub(crate) fn ported_files(name: &str, checkout: Option<&Path>, ported: &Ported)
     for (path, content) in &mut files {
         match *path {
             ".env.example" => {
-                if is_sqlite {
-                    let url = content.lines().next().unwrap_or_default();
-                    *content = content.replace(url, &format!("DATABASE_URL=file:./{name}.db"));
+                let address = match kind {
+                    "mongodb" => Some(format!("mongodb://127.0.0.1:27017/{name}")),
+                    "sqlite" => Some(format!("file:./{name}.db")),
+                    _ => None,
+                };
+                if let Some(address) = address {
+                    let line = content.lines().next().unwrap_or_default();
+                    *content = content.replace(line, &format!("DATABASE_URL={address}"));
                 }
                 content.push_str(&others);
             }
@@ -66,7 +77,8 @@ pub(crate) fn ported_files(name: &str, checkout: Option<&Path>, ported: &Ported)
                     *content = content.replace(COMPOSE, "");
                 }
             }
-            "src/main.rs" if is_sqlite => *content = content.replace("postgres", "sqlite"),
+            "docker-compose.yml" if kind == "mongodb" => *content = MONGODB.into(),
+            "src/main.rs" => *content = content.replace("postgres", kind),
             _ => {}
         }
         if matches!(*path, ".env.example" | "src/main.rs") {
@@ -204,6 +216,16 @@ mod tests {
         assert!(!file(&files, "docker-compose.yml").is_empty());
         let sources = files.iter().filter(|(path, _)| path.starts_with("src/"));
         assert_eq!(sources.count(), 1);
+    }
+
+    #[test]
+    fn an_app_with_mongodb_starts_it_in_docker() {
+        let files = files("mongoose", &["DATABASE_URL"]);
+        let settings = file(&files, ".env.example");
+        assert!(settings.starts_with("DATABASE_URL=mongodb://127.0.0.1:27017/shop\n"));
+        assert!(file(&files, "src/main.rs").contains("Config::new(secret, mongodb(url))"));
+        assert!(file(&files, "docker-compose.yml").contains("image: mongo:8"));
+        assert!(file(&files, "README.md").contains("docker compose up -d"));
     }
 
     #[test]

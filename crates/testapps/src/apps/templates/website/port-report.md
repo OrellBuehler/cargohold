@@ -23,12 +23,12 @@ Nothing.
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Posts/index.ts`, `src/plugins/index.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
+| `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-nested-docs` | done, the config uses `cargohold::plugins::nested_docs` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-redirects` | done, the config uses `cargohold::plugins::redirects` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-search` | done, the config uses `cargohold::plugins::search` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `src/collections/Pages/index.ts`, `src/collections/Posts/index.ts`, `src/plugins/index.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `next` | belongs to the browser or the website, not to the server | `src/Footer/hooks/revalidateFooter.ts`, `src/Header/hooks/revalidateHeader.ts`, `src/app/(frontend)/next/preview/route.ts`, 3 other files |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |

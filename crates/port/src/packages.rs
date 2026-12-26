@@ -101,6 +101,30 @@ const ADAPTERS: &[(&str, &str)] = &[
         "@payloadcms/transformer-sharp",
         "done, the config uses `cargohold::sharp_transformer`",
     ),
+    (
+        "@payloadcms/plugin-form-builder",
+        "done, the config uses `cargohold::plugins::form_builder`",
+    ),
+    (
+        "@payloadcms/plugin-nested-docs",
+        "done, the config uses `cargohold::plugins::nested_docs`",
+    ),
+    (
+        "@payloadcms/plugin-redirects",
+        "done, the config uses `cargohold::plugins::redirects`",
+    ),
+    (
+        "@payloadcms/plugin-search",
+        "done, the config uses `cargohold::plugins::search`",
+    ),
+    (
+        "@payloadcms/plugin-seo",
+        "done, the config uses `cargohold::plugins::seo`",
+    ),
+    (
+        "@payloadcms/richtext-lexical",
+        "done, the editors use `cargohold::richtext`",
+    ),
     ("nodemailer", "`cargohold::smtp_email` sends the emails"),
 ];
 

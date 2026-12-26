@@ -409,17 +409,17 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/payload-cloud` | use Cargohold's version | `payload-cloud/config.ts` |
 | `@payloadcms/plugin-cloud-storage` | use Cargohold's version of the plugin | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `upload-dynamic/config.ts`, `versions/config.ts` |
 | `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `plugin-ecommerce/config.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `plugin-form-builder/config.ts` |
+| `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `plugin-form-builder/config.ts` |
 | `@payloadcms/plugin-import-export` | use Cargohold's version of the plugin | `plugin-import-export/config.ts` |
 | `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `buildConfigWithDefaults.ts`, `plugin-mcp/config.ts` |
 | `@payloadcms/plugin-multi-tenant` | use Cargohold's version of the plugin | `plugin-multi-tenant/collections/MenuItems.ts`, `plugin-multi-tenant/config.base.ts` |
-| `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `plugin-nested-docs/collections/Categories.ts`, `plugin-nested-docs/config.ts` |
-| `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `plugin-redirects/config.ts` |
-| `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `plugin-search/config.ts`, `storage-s3/searchBeforeS3.config.ts` |
+| `@payloadcms/plugin-nested-docs` | done, the config uses `cargohold::plugins::nested_docs` | `plugin-nested-docs/collections/Categories.ts`, `plugin-nested-docs/config.ts` |
+| `@payloadcms/plugin-redirects` | done, the config uses `cargohold::plugins::redirects` | `plugin-redirects/config.ts` |
+| `@payloadcms/plugin-search` | done, the config uses `cargohold::plugins::search` | `plugin-search/config.ts`, `storage-s3/searchBeforeS3.config.ts` |
 | `@payloadcms/plugin-sentry` | use Cargohold's version of the plugin | `plugin-sentry/config.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
+| `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `a11y/collections/Posts/index.ts`, `a11y/config.ts`, `plugin-seo/collections/PagesWithImportedFields.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/plugin-stripe` | use Cargohold's version of the plugin | `plugin-stripe/config.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `_community/collections/Posts/index.ts`, `_community/config.ts`, `a11y/collections/Posts/index.ts`, 84 other files |
 | `@payloadcms/storage-azure` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-azure/client-uploads/config.ts`, `storage-azure/config.ts`, 3 other files |
 | `@payloadcms/storage-gcs` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `storage-gcs/config.ts`, `storage-gcs/upload-sessions/config.ts` |
 | `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
