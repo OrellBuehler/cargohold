@@ -72,6 +72,9 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
         config = plugin.apply.call(config).await?;
     }
     config = init_transformers(config).await?;
+    for storage in config.settings.storage.clone() {
+        config = storage.init(config)?;
+    }
     let Config {
         mut settings,
         db,
@@ -255,21 +258,19 @@ fn add_system_entities(
 
 fn add_transfer_options(settings: &Settings, collections: &mut [Collection]) -> bool {
     let mut has_segments = false;
-    for storage in settings.storage.iter().filter(|one| one.accepts_segments()) {
-        for collection in collections.iter_mut() {
-            if !storage.collections().contains(&collection.slug) {
-                continue;
-            }
-            if let Toggle::Enabled(upload) = &mut collection.upload {
-                for (name, value) in &settings.upload.transfer {
-                    upload
-                        .transfer
-                        .entry(name.clone())
-                        .or_insert_with(|| value.clone());
-                }
-                has_segments = true;
-            }
+    for collection in collections {
+        let Toggle::Enabled(upload) = &mut collection.upload else {
+            continue;
+        };
+        let instructions = upload.upload_instructions.as_ref();
+        if instructions.is_none_or(|instructions| instructions.segments.is_none()) {
+            continue;
         }
+        for (name, value) in &settings.upload.transfer {
+            let own = upload.transfer.entry(name.clone());
+            own.or_insert_with(|| value.clone());
+        }
+        has_segments = true;
     }
     has_segments
 }

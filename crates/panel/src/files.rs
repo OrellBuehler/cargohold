@@ -73,7 +73,6 @@ fn file(name: String, data: Bytes) -> File {
         size: data.len() as u64,
         data,
         name,
-        temp_file_path: None,
-        upload_reference: None,
+        ..File::default()
     }
 }

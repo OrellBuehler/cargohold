@@ -1,21 +1,14 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Function, Hook, ReadHookArgs, Result, SanitizedCollection, Value,
-    document,
+    Document, DocumentExt, Error, FileRole, Function, Hook, ReadHookArgs, Result,
+    SanitizedCollection, Value, document,
 };
 
 use crate::names::encode;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Role {
-    Default,
-    Original,
-    Variant(String),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredFile {
     pub key: String,
-    pub roles: Vec<Role>,
+    pub roles: Vec<FileRole>,
 }
 
 pub fn is_built_on_request(entry: &Document) -> bool {
@@ -50,17 +43,17 @@ pub fn has_separate_original(doc: &Document) -> bool {
         && (is_built_on_request(doc) || key("original._objectKey") != key("_objectKey"))
 }
 
-pub fn entry_at<'a>(doc: &'a Document, role: &Role) -> Option<&'a Document> {
+pub fn entry_at<'a>(doc: &'a Document, role: &FileRole) -> Option<&'a Document> {
     entries(doc)
         .find(|(own, _)| own == role)
         .map(|(_, entry)| entry)
 }
 
-pub fn entry<'a>(doc: &'a mut Document, role: &Role) -> Option<&'a mut Document> {
+pub fn entry<'a>(doc: &'a mut Document, role: &FileRole) -> Option<&'a mut Document> {
     match role {
-        Role::Default => Some(doc),
-        Role::Original => doc.get_mut("original")?.as_object_mut(),
-        Role::Variant(name) => doc.get_mut("variants")?.get_mut(name)?.as_object_mut(),
+        FileRole::Default => Some(doc),
+        FileRole::Original => doc.get_mut("original")?.as_object_mut(),
+        FileRole::Variant(name) => doc.get_mut("variants")?.get_mut(name)?.as_object_mut(),
     }
 }
 
@@ -104,26 +97,29 @@ pub fn before_read() -> Hook<ReadHookArgs> {
     })
 }
 
-pub fn entries(doc: &Document) -> impl Iterator<Item = (Role, &Document)> {
+pub fn entries(doc: &Document) -> impl Iterator<Item = (FileRole, &Document)> {
     let original = doc.get("original").and_then(Value::as_object);
     let variants = doc.get("variants").and_then(Value::as_object);
     let variants = variants
         .into_iter()
         .flatten()
-        .filter_map(|(name, entry)| Some((Role::Variant(name.clone()), entry.as_object()?)));
-    [(Role::Default, Some(doc)), (Role::Original, original)]
-        .into_iter()
-        .filter_map(|(role, entry)| Some((role, entry?)))
-        .chain(variants)
+        .filter_map(|(name, entry)| Some((FileRole::Variant(name.clone()), entry.as_object()?)));
+    [
+        (FileRole::Default, Some(doc)),
+        (FileRole::Original, original),
+    ]
+    .into_iter()
+    .filter_map(|(role, entry)| Some((role, entry?)))
+    .chain(variants)
 }
 
 pub fn requested<'a>(
     doc: &'a Document,
     filename: &str,
     wants_original: bool,
-) -> Option<(Role, &'a Document)> {
+) -> Option<(FileRole, &'a Document)> {
     let has_name = |entry: &Document| entry.text("filename") == Some(filename);
-    let is_original = |role: &Role| *role == Role::Original;
+    let is_original = |role: &FileRole| *role == FileRole::Original;
     let mut original = entries(doc).filter(|(role, entry)| is_original(role) && has_name(entry));
     if let Some(original) = original.next()
         && (wants_original || !has_name(doc))
@@ -144,14 +140,14 @@ pub fn status<'a>(
     api: &str,
     collection: &SanitizedCollection,
     doc: &Document,
-    role: &Role,
+    role: &FileRole,
     entry: &'a Document,
     is_generated: bool,
 ) -> Result<Option<Status<'a>>> {
     let Some(filename) = entry.text("filename") else {
         return Ok(None);
     };
-    let is_original = *role == Role::Original;
+    let is_original = *role == FileRole::Original;
     if is_built_on_request(entry) {
         return Ok(Some(match is_original {
             true => Status::Unmanaged,
@@ -219,13 +215,13 @@ mod tests {
         assert_eq!(stored_files("/api", &collection, &doc, false).unwrap(), []);
         let doc = with_original("/api", &collection, doc);
         let files = stored_files("/api", &collection, &doc, false).unwrap();
-        let variant = |name: &str| Role::Variant(name.into());
+        let variant = |name: &str| FileRole::Variant(name.into());
         assert_eq!(
             files,
             [
                 StoredFile {
                     key: "a b.png".into(),
-                    roles: vec![Role::Default, Role::Original],
+                    roles: vec![FileRole::Default, FileRole::Original],
                 },
                 StoredFile {
                     key: "small.png".into(),
@@ -245,9 +241,9 @@ mod tests {
         };
         let role =
             |name: &str, is_original| requested(&doc, name, is_original).map(|(role, _)| role);
-        assert_eq!(role("a.png", false), Some(Role::Default));
-        assert_eq!(role("a.png", true), Some(Role::Original));
-        assert_eq!(role("b.png", true), Some(Role::Variant("small".into())));
+        assert_eq!(role("a.png", false), Some(FileRole::Default));
+        assert_eq!(role("a.png", true), Some(FileRole::Original));
+        assert_eq!(role("b.png", true), Some(FileRole::Variant("small".into())));
         assert_eq!(role("c.png", false), None);
     }
 

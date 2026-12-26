@@ -4,19 +4,13 @@ use std::{
 };
 
 use bytes::Bytes;
-use cargohold_contracts::{Error, File, Result, Upload};
+use cargohold_contracts::{Error, File, FileContent, Result, Upload};
 use http::StatusCode;
 
 use crate::{
     content::{Content, blocking},
     detect::detect,
 };
-
-#[derive(Clone, Debug)]
-pub enum Source {
-    Bytes(Bytes),
-    Path(PathBuf),
-}
 
 pub fn directory(upload: &Upload) -> Result<PathBuf> {
     let directory = upload.static_dir.as_deref().filter(|path| !path.is_empty());
@@ -48,13 +42,13 @@ fn check_parent(directory: &Path, path: &Path) -> Result<()> {
     Err(Error::api("Invalid filename.", StatusCode::BAD_REQUEST))
 }
 
-pub fn create(directory: &Path, key: &str, source: &Source) -> Result<()> {
+pub fn create(directory: &Path, key: &str, source: &FileContent) -> Result<()> {
     let path = path_in(directory, key)?;
     check_parent(directory, &path)?;
     let mut file = fs::File::create_new(&path)?;
     let copied = match source {
-        Source::Bytes(bytes) => io::copy(&mut &bytes[..], &mut file),
-        Source::Path(from) => {
+        FileContent::Bytes(bytes) => io::copy(&mut &bytes[..], &mut file),
+        FileContent::Path(from) => {
             fs::File::open(from).and_then(|mut from| io::copy(&mut from, &mut file))
         }
     };
