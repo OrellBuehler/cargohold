@@ -30,5 +30,7 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-cargohold.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros"] }
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["server"] }
+hyper-util.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread"] }

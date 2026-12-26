@@ -4,6 +4,8 @@ mod copy;
 mod credentials;
 mod sign;
 mod storage;
+#[cfg(test)]
+mod tests;
 mod upload;
 
 use cargohold_contracts::{Function, IntoFunction, Req};

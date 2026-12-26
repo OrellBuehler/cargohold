@@ -68,21 +68,31 @@ impl Source<'_> {
     }
 }
 
+async fn find<'a>(bucket: &Bucket, key: &'a str) -> Result<Source<'a>> {
+    let head = bucket.head(key).await?;
+    let head = head.ok_or_else(|| Error::internal(format!("{key} is missing in S3")))?;
+    let size = size_of(&head);
+    Ok(Source {
+        address: format!("{}/{}", encode(bucket.name()), encode_path(key)),
+        head,
+        key,
+        size: size.ok_or_else(|| Error::internal("Storage source has no known length"))?,
+    })
+}
+
+#[cfg(test)]
+pub async fn copy_all_parts(bucket: &Bucket, from: &str, to: &str) -> Result<()> {
+    let source = find(bucket, from).await?;
+    copy_in_parts(bucket, &source, to, None).await.map(drop)
+}
+
 pub async fn copy(bucket: &Bucket, from: &str, to: &str, own_acl: Option<Acl>) -> Result<()> {
     if from == to {
         return Err(Error::internal(
             "Storage copy requires different source and destination keys",
         ));
     }
-    let head = bucket.head(from).await?;
-    let head = head.ok_or_else(|| Error::internal(format!("{from} is missing in S3")))?;
-    let size = size_of(&head);
-    let source = Source {
-        address: format!("{}/{}", encode(bucket.name()), encode_path(from)),
-        head,
-        key: from,
-        size: size.ok_or_else(|| Error::internal("Storage source has no known length"))?,
-    };
+    let source = find(bucket, from).await?;
     let copied = match source.size <= LIMIT {
         true => copy_at_once(bucket, &source, to, own_acl).await?,
         false => copy_in_parts(bucket, &source, to, own_acl).await?,
