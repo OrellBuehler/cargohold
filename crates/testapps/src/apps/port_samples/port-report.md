@@ -27,7 +27,7 @@ Nothing.
 | `escape-html` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `lodash` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts`, `src/given.ts` |
-| `zod` | look for a crate, or write the part you need | `src/schemas.ts` |
+| `zod` | schemas are in `cargohold::js`, the few that are not are listed as left to do | `src/schemas.ts` |
 
 ## Types for the website
 

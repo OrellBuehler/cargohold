@@ -179,6 +179,9 @@ pub fn advice(name: &str) -> &'static str {
     if name.starts_with("node:") {
         return "part of Node, use Rust's standard library";
     }
+    if name == "zod" {
+        return "schemas are in `cargohold::js`, the few that are not are listed as left to do";
+    }
     if translate::is_known_package(name) {
         return "the most used functions are in `cargohold::js`, others are listed as left to do";
     }

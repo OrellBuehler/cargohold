@@ -10,9 +10,20 @@
     "users_before_login": "80d54d3e"
   },
   "endpoints/mod.rs": {},
+  "endpoints/requests.rs": {
+    "get_find_handler": "01f6218b",
+    "post_code_handler": "06323507",
+    "post_menu_handler": "c33f064d",
+    "post_request_handler": "9e523b1f",
+    "post_stay_handler": "03f2d209"
+  },
   "endpoints/rooms.rs": {
     "export_bookings": "22539590",
     "free": "40f79303"
+  },
+  "env.rs": {
+    "env": "553d1467",
+    "schema": "d50f591a"
   },
   "fields/link.rs": {
     "url_validate": "380a8b89"
@@ -47,6 +58,14 @@
   "lib/notify.rs": {
     "notify": "fe103585"
   },
+  "lib/schemas.rs": {
+    "code_schema": "6915c32c",
+    "code_schema_refines": "4c74c86c",
+    "item_schema": "71bf6668",
+    "request_schema": "8347d1c7",
+    "search_schema": "d835a242",
+    "stay_schema": "0cbad698"
+  },
   "lib/time.rs": {
     "parse_time": "4d325617",
     "slots_of": "5da15985",
@@ -54,6 +73,6 @@
     "weekday_names": "2b7db09d"
   },
   "payload_config.rs": {
-    "config": "2d1e0097"
+    "config": "1ba1710c"
   }
 }

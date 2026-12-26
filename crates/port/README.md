@@ -181,6 +181,7 @@ Calls of these packages are converted to `cargohold::js`, which answers like the
 | `lodash`, `lodash-es`, `lodash.get` and so on | `get`, `isEqual`, `isEmpty`, `pick`, `omit`, `cloneDeep`, `compact`, `chunk`, `uniq`, `uniqBy`, `groupBy`, `keyBy`, `sumBy`, `sortBy`, `orderBy`, `truncate`, `words`, the ones that change the case, and checks of a type |
 | `slugify` | with all options and languages, but not `slugify.extend` |
 | `nanoid`, `uuid`, `escape-html` | `nanoid()`, `v4()`, `escapeHtml()` |
+| `zod` 4, and `z` of `payload` | schemas, their checks and all forms of their errors, [see below](#zod) |
 
 ```ts
 const until = addDays(parseISO(data.start), 14)
@@ -196,6 +197,58 @@ args.data.assign("slug", value);
 ```
 
 A call of another package, or with a function or option that is not in the list, leaves a stub that names it.
+
+### zod
+
+A schema stays a schema in Rust, with the same messages, the same order of the issues and the same types as in `zod` 4.6:
+
+```ts
+export const requestSchema = z.object({
+  email: z.string().email('Please enter a valid email'),
+  message: z.string().trim().min(10).max(1000),
+  topic: z.enum(['rooms', 'prices', 'other']).default('other'),
+})
+
+const parsed = requestSchema.safeParse(await req.json())
+if (!parsed.success) {
+  return Response.json({ errors: parsed.error.flatten().fieldErrors }, { status: 400 })
+}
+```
+
+```rust
+pub fn request_schema() -> &'static Schema {
+    static REQUEST_SCHEMA: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            ("email", zod::string().email().message("Please enter a valid email")),
+            ("message", zod::string().trim().min(10).max(1000)),
+            ("topic", zod::one_of(["rooms", "prices", "other"]).default("other")),
+        ])
+    });
+    &REQUEST_SCHEMA
+}
+
+let parsed = schemas::request_schema().safe_parse(read_json(&req).await?);
+if !parsed.success {
+    return json_response(
+        StatusCode::BAD_REQUEST,
+        &Document::new().with("errors", parsed.error.flatten_error().prop("fieldErrors")),
+    );
+}
+```
+
+The tool reads the finished schemas, so `extend`, `pick`, `partial`, a schema from a helper and the like need no counterpart. The functions in `refine`, `superRefine`, `transform` and `preprocess` are converted like others, and so are schemas that hold themselves. `error instanceof ZodError`, `issues`, `flatten`, `format`, `z.treeifyError` and `z.prettifyError` work too.
+
+Settings that `zod` checks when the app starts, `export const env = schema.parse(process.env)`, become `schema().parse_or_exit(environment())`. The port checks them when it reads the first one, writes the issues to the terminal and ends with status 1.
+
+These leave a stub:
+
+- functions that wait, such as `refine(async …)`, and messages that a function makes
+- schemas that are put together inside of a function
+- `base64`, `jwt`, `ipv6`, credit card numbers and other formats that `zod` checks with code instead of a pattern
+- codecs, a `transform` that makes a date, and dates in a schema that holds itself
+- `zod` 3 and `createEnv` of `@t3-oss/env`
+
+In a parsed value, `NaN` and an `undefined` inside of a list become `null`, because a document cannot hold them. An intersection whose two sides give different values has an issue, where `zod` throws an error.
 
 ## Plugins
 
@@ -455,7 +508,7 @@ The report ends with the packages that the app's server code uses and what to do
 `crates/port/check.sh` converts one of the small apps, builds it, and starts the original in Node and the port next to each other, each with an empty database. The app's `check.ts` sends both the same requests and compares every answer, with its status and headers, and the emails that they would send:
 
 ```sh
-crates/port/check.sh booking                              # SQLite, 75 comparisons
+crates/port/check.sh booking                              # SQLite, 105 comparisons
 crates/port/check.sh store                                # MongoDB, 117 comparisons, needs Docker
 crates/port/check.sh club postgres://user:password@host   # Postgres, 138 comparisons
 ```
@@ -466,7 +519,7 @@ All are the same. With `SHOW=1` it prints what it compares, and `KEEP=<folder>` 
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 252 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 284 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

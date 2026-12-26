@@ -497,6 +497,7 @@ impl Module {
             };
             let alias = (1..=path.len())
                 .map(|length| path[path.len() - length..].join("_"))
+                .chain([format!("app_{own}")])
                 .find(|name| !is_taken(name))
                 .unwrap_or_else(|| format!("module_{target}"));
             let full = format!("{base}::{}", path.join("::"));

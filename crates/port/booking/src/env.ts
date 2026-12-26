@@ -3,7 +3,7 @@ import { z } from 'zod'
 const schema = z.object({
   DATABASE_URL: z.string().min(1).default('file:./app.db'),
   MAX_GUESTS: z.coerce.number().int().positive().default(4),
-  PAYLOAD_SECRET: z.string().min(8),
+  PAYLOAD_SECRET: z.string().min(8).default('secret-of-the-booking-app'),
   SUPPORT_EMAIL: z.string().email().optional(),
   TOPICS: z
     .string()
