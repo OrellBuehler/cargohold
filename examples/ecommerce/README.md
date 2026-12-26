@@ -53,11 +53,11 @@ Last result, on 2026-12-26: 4,871 requests as a visitor, as a customer and as an
 
 ## What was done by hand
 
-`cargohold port` converted all 37 functions, 99 fields and the migration. [Its report](src/app/port-report.md) lists what it left. The rest took these steps:
+`cargohold port` converted the config with all 48 functions, 118 fields, the options of the three official plugins and the migration in 2 seconds. [Its report](src/app/port-report.md) lists nothing that is left. The rest took these steps:
 
 | Step | Size |
 | --- | --- |
-| Set the options of the ecommerce plugin: its access rules, the products and the access token of orders | 240 lines |
+| Set the folders for uploads and for the generated types | 2 lines |
 | Write the endpoint that seeds the demo content in Rust. The content itself is the original's, saved as JSON | 300 lines |
 | Write the two endpoints for orders of guests. The website of the original does this with the Local API, past the access rules | 100 lines |
 | Check the components of the panel. Point the seed button at the new endpoint | 10 lines |

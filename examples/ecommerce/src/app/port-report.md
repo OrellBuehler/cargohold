@@ -8,27 +8,23 @@ Written by `cargohold-port`, do not edit.
 | Collections | 4 |
 | Globals | 2 |
 | Blocks | 8 |
-| Fields | 99 |
+| Fields | 118 |
 | Endpoints | 0 |
-| Functions | 37 of 37 |
+| Functions | 48 of 48 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 34 of 34 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 40 of 40 |
 | Migrations | 1 |
 
 ## Left to do
 
-- 1 times: is not ported
-
-### payload_config
-
-- `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
+Nothing.
 
 ## Packages
 
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
-| `@payloadcms/plugin-ecommerce` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
+| `@payloadcms/plugin-ecommerce` | done, the config uses `cargohold::plugins::ecommerce` | `src/plugins/index.ts` |
 | `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `src/plugins/index.ts` |
 | `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `src/collections/Pages/index.ts`, `src/collections/Products/index.ts`, `src/plugins/index.ts` |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
@@ -39,6 +35,14 @@ Written by `cargohold-port`, do not edit.
 ## Components of the admin panel
 
 `components.json` lists 10 components for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.
+
+### Server components to check before they go to the browser
+
+Payload runs these on the server. Here they run in the browser, where anyone can read their code, also without a login. Look at each file, then change its entry in `components.json` to `{ "component": "…", "browserSafe": true }`.
+
+- `@/components/BeforeLogin#BeforeLogin`: `src/components/BeforeLogin/index.tsx`
+  - `src/components/BeforeLogin/index.tsx:9` reads environment variables
+- `@/components/GettingStarted#GettingStarted`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`
 
 ## Types for the website
 
@@ -52,10 +56,10 @@ The Rust code reads the same variables as the app:
 - `NEXT_PUBLIC_SERVER_URL`
 - `PAYLOAD_SECRET`
 - `PREVIEW_SECRET`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOKS_SIGNING_SECRET`
 - `VERCEL_PROJECT_PRODUCTION_URL`
 
 The app reads these variables too, but the Rust code does not:
 
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `src/plugins/index.ts:114`
-- `STRIPE_SECRET_KEY`, `src/plugins/index.ts:113`
-- `STRIPE_WEBHOOKS_SIGNING_SECRET`, `src/plugins/index.ts:115`

@@ -52,11 +52,11 @@ It logs in every user of `compare.json`, sends the same requests to both and lis
 
 ## What was done by hand
 
-`cargohold port` converted all 37 functions, 111 fields and the migration in 2 seconds. [Its report](src/app/port-report.md) lists what it left. The rest took these steps:
+`cargohold port` converted the config with all 44 functions, 120 fields, the options of the five official plugins and the migration in 2 seconds. [Its report](src/app/port-report.md) lists nothing that is left. The rest took these steps:
 
 | Step | Size |
 | --- | --- |
-| Set the options of the five official plugins in `src/app/plugins` | 90 lines |
+| Set the folders for uploads and for the generated types | 2 lines |
 | Write the endpoint that seeds the demo content in Rust. The content itself is the original's, saved as JSON | 210 lines |
 | Check two components of the panel and mark them as safe for the browser. Point the seed button at the new endpoint | 10 lines |
 | Replace the Local API in the website with `@payloadcms/sdk`, which `web/src/utilities/payload.ts` sets up | 16 new lines, 21 changed lines in 12 files |
