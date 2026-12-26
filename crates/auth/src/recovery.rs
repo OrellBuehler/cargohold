@@ -285,7 +285,7 @@ async fn reset(
     mark(&mut user, collection, LOCAL_STRATEGY);
 
     let session = NewSession {
-        kind: "login".into(),
+        kind: Some("login".into()),
         label: header(&req.headers, USER_AGENT.as_str()).and_then(user_agent_label),
         metadata: None,
     };

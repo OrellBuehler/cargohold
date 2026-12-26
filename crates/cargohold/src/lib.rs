@@ -41,6 +41,7 @@ pub use cargohold_services::{
 pub use cargohold_translations as languages;
 pub use command::{run, run_command};
 pub use frontend::{frontend_url, global_frontend_url};
+pub use http;
 pub use serde;
 pub use typed::{Related, from_document, to_document};
 

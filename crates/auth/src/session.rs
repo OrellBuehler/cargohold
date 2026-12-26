@@ -14,7 +14,7 @@ const REFRESH_EXPIRATION: i64 = 30 * 24 * 60 * 60;
 
 #[derive(Clone, Debug, Default)]
 pub struct NewSession {
-    pub kind: String,
+    pub kind: Option<String>,
     pub label: Option<String>,
     pub metadata: Option<Value>,
 }

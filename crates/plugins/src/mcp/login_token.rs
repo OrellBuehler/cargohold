@@ -55,7 +55,7 @@ pub(super) async fn issue(args: IssueTokenArgs) -> Result<OauthTokens> {
     let mut user = user.ok_or_else(|| Error::unauthorized(&req.i18n))?;
     let email = user.get("email").cloned();
     let session = NewSession {
-        kind: "mcp".into(),
+        kind: Some("mcp".into()),
         label: Some(args.client_name),
         metadata: Some(json!({ "redirectHost": host_of(&args.redirect_uri) })),
     };

@@ -15,6 +15,7 @@ mod intl;
 mod listed;
 pub mod lodash;
 pub mod log;
+mod login;
 mod next;
 mod number;
 mod object;
@@ -39,8 +40,8 @@ pub use address::Url;
 pub use assign::{Append, Assign, AssignShared, Take};
 pub use collator::Collator;
 pub use crypto::{
-    Content, hmac_sha256, hmac_sha256_hex, hmac_sha512, is_same_secret, random_bytes, random_hex,
-    sha256, sha256_hex, sha512,
+    Content, hmac_sha1, hmac_sha256, hmac_sha256_hex, hmac_sha512, is_same_secret, md5,
+    random_bytes, random_hex, sha1, sha256, sha256_hex, sha512,
 };
 pub use date::*;
 pub use email::{addresses, emails_of};
@@ -58,6 +59,10 @@ pub use intl::{
     is_known_time_zone,
 };
 pub use listed::{Entities, Listed, access_value, list_of, locales_of};
+pub use login::{
+    create_auth_token, expired_payload_cookie, extract_jwt, fields_to_sign, jwt_sign,
+    payload_cookie, payload_secret,
+};
 pub use next::{revalidate_path, revalidate_path_as, revalidate_tag, revalidate_tag_as};
 pub use number::{
     hypot, in_radix, largest, letters_of, nanoid, numbers, parse_float, parse_int, random,
