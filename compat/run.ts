@@ -392,7 +392,7 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
       seed: Number(options.seed),
     })
     if (!result) {
-      return report(`- not run, ${app}: all its collections have logins or uploads`)
+      return report(`- not run, ${app}: all its collections have uploads`)
     }
     const { accepted, differences, documents, loggedIn, requests } = result
     if (!accepted) {
