@@ -1,14 +1,14 @@
-use cargohold::{Config, TypescriptConfig};
+use cargohold::{Config, TypescriptConfig, console_email};
 
 use crate::apps::email::{
     collections::{media, posts},
     globals::menu,
 };
 
-// Not ported yet: email (nodemailerAdapter), email/config.ts:25
 // Not ported yet: upload.transformers, email/config.ts:31
 pub fn config(config: Config) -> Config {
     config
+        .email(console_email())
         .collection(posts::posts_collection())
         .collection(media::media_collection())
         .global(menu::menu_global())

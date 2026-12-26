@@ -320,6 +320,27 @@ fn rows_get_an_id_of_their_own_in_each_document() {
 }
 
 #[test]
+fn lists_become_rows_and_groups_when_many_documents_are_updated() {
+    run(async {
+        let posts = posts().field(array("rows").field(text("title")));
+        let cms = cms([posts]).await;
+        let seo = json!({ "slug": "old", "robots": "none" });
+        create(&cms, "posts", document! { "seo": seo.clone() }).await;
+        let data = document! { "rows": [[], ["x"], "x", null], "seo": [] };
+        cms.update_by_id(by_id(1, data.clone())).await.unwrap();
+        assert_eq!(stored(&cms).await[0]["rows"], json!([]));
+
+        let args = Update::new("posts", data)
+            .override_access(true)
+            .filter(field("id").equals(1));
+        cms.update(args).await.unwrap();
+        let docs = stored(&cms).await;
+        assert_eq!(docs[0]["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(docs[0]["seo"], seo);
+    });
+}
+
+#[test]
 fn a_user_gets_a_new_password() {
     run(async {
         let users = Collection::new("users").auth(Auth::default());

@@ -16,7 +16,7 @@ use cargohold::{
     db::{self, Count, Database, DbContext, DeleteMany, Find, TransactionId, UpdateJobs},
     document, field, js_date_string, json, start,
 };
-use cargohold_services::{JobQueue, Step, Tick, auto_run, job_endpoints, steps};
+use cargohold_services::{JobQueue, Step, Tick, auto_run, job_endpoints, on_schedule, steps};
 use tokio::task::JoinSet;
 
 const START: i64 = 1_767_225_600_000;
@@ -908,7 +908,7 @@ fn a_run_needs_few_database_calls() {
             let (cms, calls, _) = watched(&server, JobQueue::default());
             let run = RunJobs::new().override_access(true);
             cms.run(run).await.unwrap();
-            assert_eq!(calls.load(Ordering::SeqCst), 7);
+            assert_eq!(calls.load(Ordering::SeqCst), 8);
         },
     );
 }
@@ -945,6 +945,23 @@ fn crons_schedule_and_run_jobs() {
         tokio::time::sleep(std::time::Duration::from_millis(3200)).await;
         let runs = calls.lock().unwrap().len();
         assert!((1..=3).contains(&runs), "{runs}");
+    });
+}
+
+#[test]
+fn anything_can_run_on_a_schedule() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async {
+        assert!(on_schedule("every day", || async {}).await.is_err());
+        let runs = AtomicUsize::new(0);
+        let slow_run = || async {
+            runs.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+        };
+        let time = std::time::Duration::from_millis(3500);
+        let stopped = tokio::time::timeout(time, on_schedule("* * * * * *", slow_run)).await;
+        assert!(stopped.is_err());
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
     });
 }
 

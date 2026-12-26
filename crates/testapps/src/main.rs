@@ -17,8 +17,8 @@ use std::{
 };
 
 use cargohold::{
-    Config, Db, Error, Program, Result, SanitizedConfig, Start, Value, db::PushSchema, json,
-    log_to_stderr, postgres, run_command, serve, start_with,
+    Config, Db, Error, Program, Result, SanitizedConfig, Start, Value, auto_run, db::PushSchema,
+    json, log_to_stderr, postgres, run_command, serve, start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -191,7 +191,14 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         false => Start::Production,
     };
     let config = app(Config::new("TEST_SECRET", postgres(url)));
-    let cms = start_with(with_defaults(&options.app, config), mode).await?;
+    let mut config = with_defaults(&options.app, config);
+    let crons = config.settings.jobs.auto_run.take();
+    let cms = start_with(config, mode).await?;
+    let running = Arc::new(Running::new(&cms));
+    if let Some(crons) = &crons {
+        let running = running.clone();
+        auto_run(&cms, crons, move || running.tick()).await?;
+    }
 
     let listener = TcpListener::bind(("127.0.0.1", options.port)).await?;
     let ready = json!({
@@ -213,12 +220,9 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
     } else {
         keep_running = Some(stop);
     }
-    let handler = {
-        let running = Arc::new(Running::new(cms.clone()));
-        move |request| {
-            let running = running.clone();
-            async move { control(&running, request).await }
-        }
+    let handler = move |request| {
+        let running = running.clone();
+        async move { control(&running, request).await }
     };
     serve(listener, handler, async {
         let _ = stopped.await;

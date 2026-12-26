@@ -1,7 +1,7 @@
 services:
   postgres:
     image: ghcr.io/payloadcms/postgis-vector@sha256:af6300d930faa8ae13505b0d48fe567a853347ab1c0e9a9f829df0cd22bfc232
-    command: [postgres, -c, wal_level=replica, -c, fsync=off, -c, full_page_writes=off, -c, synchronous_commit=off]
+    command: [postgres, -c, wal_level=replica, -c, fsync=off, -c, full_page_writes=off, -c, synchronous_commit=off, -c, max_locks_per_transaction=512]
   redis:
     image: ghcr.io/payloadcms/redis@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
   localstack:

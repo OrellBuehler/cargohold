@@ -1,0 +1,135 @@
+upload-transformers/e2e.spec.ts > Resize preview component > should generate a resize preview for the uploaded image
+upload-transformers/e2e.spec.ts > Resize preview component > should show an error and no preview when the resize request is rejected
+uploads/e2e.spec.ts > Uploads > built-in file previews > should fall back to the thumbnail for image uploads
+uploads/e2e.spec.ts > Uploads > built-in file previews > should render a browser iframe for PDF uploads
+uploads/e2e.spec.ts > Uploads > built-in file previews > should render the native audio player for audio uploads
+uploads/e2e.spec.ts > Uploads > built-in file previews > should render the native video player for video uploads
+uploads/e2e.spec.ts > Uploads > bulk upload modal file drop > should add files dropped on the bulk upload modal
+uploads/e2e.spec.ts > Uploads > bulk upload modal file drop > should keep paste working in the bulk upload form fields
+uploads/e2e.spec.ts > Uploads > bulk upload modal file drop > should let an upload field in the bulk upload form take files dragged over it
+uploads/e2e.spec.ts > Uploads > bulk upload modal file drop > should let drags that are not files reach the page inside the bulk upload modal
+uploads/e2e.spec.ts > Uploads > bulk upload modal file drop > should outline the bulk upload modal while files are dragged over it
+uploads/e2e.spec.ts > Uploads > bulk upload modal file drop > should remove the modal outline when a field in the form stops the drop
+uploads/e2e.spec.ts > Uploads > bulk uploads > should apply field value to all bulk upload files after edit many
+uploads/e2e.spec.ts > Uploads > bulk uploads > should bulk upload multiple files
+uploads/e2e.spec.ts > Uploads > bulk uploads > should bulk upload non-image files without page errors
+uploads/e2e.spec.ts > Uploads > bulk uploads > should hide the drag and drop text based on the field container width, not the viewport
+uploads/e2e.spec.ts > Uploads > bulk uploads > should maintain correct error counts when cycling through forms after submit with errors
+uploads/e2e.spec.ts > Uploads > bulk uploads > should not redirect to created relationship document inside the bulk upload drawer
+uploads/e2e.spec.ts > Uploads > bulk uploads > should preserve state when adding additional files to an existing bulk upload
+uploads/e2e.spec.ts > Uploads > bulk uploads > should remove validation errors from bulk upload files after correction in edit many drawer
+uploads/e2e.spec.ts > Uploads > bulk uploads > should render the file manager preview for files in the bulk upload drawer
+uploads/e2e.spec.ts > Uploads > bulk uploads > should report failure when beforeChange hook throws non-field error
+uploads/e2e.spec.ts > Uploads > bulk uploads > should reset state once all files are saved successfully from field bulk upload
+uploads/e2e.spec.ts > Uploads > bulk uploads > should show correct error count when bulk uploading files that exceed size limit
+uploads/e2e.spec.ts > Uploads > bulk uploads > should show correct error count when bulk uploading files with validation errors
+uploads/e2e.spec.ts > Uploads > bulk uploads > should show error when bulk uploading files with missing filenames and allow retry after fixing
+uploads/e2e.spec.ts > Uploads > bulk uploads > should show the drag and drop text when a field has enough room outside the bulk upload drawer
+uploads/e2e.spec.ts > Uploads > bulk uploads > should show the position and progress of each file in one toast
+uploads/e2e.spec.ts > Uploads > bulk uploads > should show validation error when bulk uploading files and then soft removing one of the files
+uploads/e2e.spec.ts > Uploads > filePreview custom components > should fall back to default Thumbnail when no filePreview matches
+uploads/e2e.spec.ts > Uploads > filePreview custom components > should pass mimeType as clientProp to filePreview component
+uploads/e2e.spec.ts > Uploads > filePreview custom components > should render filePreview matched by category wildcard
+uploads/e2e.spec.ts > Uploads > filePreview custom components > should render filePreview matched by exact MIME type
+uploads/e2e.spec.ts > Uploads > filePreview custom components > should render filePreview matched by video category wildcard
+uploads/e2e.spec.ts > Uploads > filePreview custom components > should render single custom filePreview for any file type
+uploads/e2e.spec.ts > Uploads > filePreview switch-case component > should render audio branch for audio uploads
+uploads/e2e.spec.ts > Uploads > filePreview switch-case component > should render image branch for image uploads
+uploads/e2e.spec.ts > Uploads > filterOptions > should restrict mimetype based on filterOptions
+uploads/e2e.spec.ts > Uploads > filterOptions > should restrict uploads in drawer based on filterOptions
+uploads/e2e.spec.ts > Uploads > image manipulation > should allow incrementing crop dimensions back to original maximum size
+uploads/e2e.spec.ts > Uploads > image manipulation > should resize image after crop if resizeOptions defined
+uploads/e2e.spec.ts > Uploads > image manipulation > should save the admin crop and clear it when the file is replaced
+uploads/e2e.spec.ts > Uploads > imageSizes best fit > should select adminThumbnail if one exists
+uploads/e2e.spec.ts > Uploads > imageSizes best fit > should select an image within target range
+uploads/e2e.spec.ts > Uploads > imageSizes best fit > should select next smallest image outside of range but smaller than original
+uploads/e2e.spec.ts > Uploads > imageSizes best fit > should select original if smaller than next available size
+uploads/e2e.spec.ts > Uploads > list view file drop > should keep the drag state while a real file drag moves over the list
+uploads/e2e.spec.ts > Uploads > list view file drop > should not accept dropped files when bulk upload is hidden on the list view
+uploads/e2e.spec.ts > Uploads > list view file drop > should not show the drag state when content that is not a file is dragged
+uploads/e2e.spec.ts > Uploads > list view file drop > should open bulk upload with the dropped files
+uploads/e2e.spec.ts > Uploads > list view file drop > should show an error and keep bulk upload closed when no dropped file is accepted
+uploads/e2e.spec.ts > Uploads > list view file drop > should show the drag state while files are dragged over the list view
+uploads/e2e.spec.ts > Uploads > list view file drop > should show the new document in the list after saving dropped files
+uploads/e2e.spec.ts > Uploads > list view file drop > should surround only the list items and not the list controls
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should auto-fetch a real external image URL on a collection without mime type restrictions
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should open the paste-from-URL modal when clipboard access is blocked and pasteURL is enabled
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should open the paste-from-URL modal when the clipboard text is not a valid link
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should open the paste-from-URL modal with the URL prefilled when a valid link cannot be fetched directly
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should paste an image file from the clipboard
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should reject a fetched URL whose content does not match the accepted mime types
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should show an error rather than open the paste-from-URL modal for an unexpected clipboard error
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should show an error when clipboard access is blocked
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should show an error when the clipboard has no file
+uploads/e2e.spec.ts > Uploads > paste from clipboard > should show an invalid file type error when the clipboard file does not match the accepted mime types
+uploads/e2e.spec.ts > Uploads > remote url fetching > should auto-fetch a URL detected on the clipboard server-side if pasteURL.allowList is defined
+uploads/e2e.spec.ts > Uploads > remote url fetching > should open the paste-from-URL modal when the clipboard has no file or URL, then fail server-side if the pasteURL.allowList domains do not match
+uploads/e2e.spec.ts > Uploads > remote url fetching > should open the paste-from-URL modal with the URL prefilled when the auto-fetch fails
+uploads/e2e.spec.ts > Uploads > should add uploads to a hasMany field after the bulk upload drawer was closed without uploading
+uploads/e2e.spec.ts > Uploads > should allow cancelling a replace before selecting a new file
+uploads/e2e.spec.ts > Uploads > should allow saving other fields after changing file
+uploads/e2e.spec.ts > Uploads > should be able to replace the file even if the user doesnt have delete access
+uploads/e2e.spec.ts > Uploads > should copy the file url field to the clipboard
+uploads/e2e.spec.ts > Uploads > should create animated file upload
+uploads/e2e.spec.ts > Uploads > should create file upload
+uploads/e2e.spec.ts > Uploads > should detect correct mimeType
+uploads/e2e.spec.ts > Uploads > should have custom file name for image size
+uploads/e2e.spec.ts > Uploads > should hide bulk upload from list view when disableCreateFileInput is true
+uploads/e2e.spec.ts > Uploads > should hide file input when disableCreateFileInput is true on collection create
+uploads/e2e.spec.ts > Uploads > should hide remove button in file input when hideRemove is true
+uploads/e2e.spec.ts > Uploads > should load a file using a URL reference from custom controls
+uploads/e2e.spec.ts > Uploads > should load a file using a file reference from custom controls
+uploads/e2e.spec.ts > Uploads > should not fetch a URL found on the clipboard if pasteURL is false
+uploads/e2e.spec.ts > Uploads > should not rewrite file when updating collection fields
+uploads/e2e.spec.ts > Uploads > should not show image size in where filter drodown in list view if imageSize has admin.disableListFilter true
+uploads/e2e.spec.ts > Uploads > should not show image sizes in column selector in list view if imageSize has admin.disableListColumn true
+uploads/e2e.spec.ts > Uploads > should open the current asset in a new tab from the upload toolbar
+uploads/e2e.spec.ts > Uploads > should prevent invalid mimetype disguised as valid mimetype
+uploads/e2e.spec.ts > Uploads > should properly create IOS file upload
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail when using a function
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail when using a specific size
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail with the cache tag by default
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail with the cache tag in relation list by default
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail with the cache tag in upload collection list by default
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail with the cache tag in upload field by default
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail without the additional cache tag
+uploads/e2e.spec.ts > Uploads > should render adminThumbnail without the additional cache tag in upload collection list
+uploads/e2e.spec.ts > Uploads > should render adminUploadControls
+uploads/e2e.spec.ts > Uploads > should render sidebar-positioned fields inline for upload collections
+uploads/e2e.spec.ts > Uploads > should render the many-fields side panel alongside the upload preview for media-with-fields
+uploads/e2e.spec.ts > Uploads > should render toolbarActions in the file toolbar of a saved file
+uploads/e2e.spec.ts > Uploads > should resize and show tiff images
+uploads/e2e.spec.ts > Uploads > should respect Sharp constructorOptions
+uploads/e2e.spec.ts > Uploads > should see upload filename in relation list
+uploads/e2e.spec.ts > Uploads > should see upload previews in relation list if allowed in config
+uploads/e2e.spec.ts > Uploads > should see upload versioned filename in relation list
+uploads/e2e.spec.ts > Uploads > should show a readable file size in the upload collection list
+uploads/e2e.spec.ts > Uploads > should show a tooltip for the remove button on an unsaved selected file
+uploads/e2e.spec.ts > Uploads > should show an invalid file type error when the selected file does not match the accepted mime types
+uploads/e2e.spec.ts > Uploads > should show correct image preview or placeholder after paginating
+uploads/e2e.spec.ts > Uploads > should show custom upload component
+uploads/e2e.spec.ts > Uploads > should show data in drawer when editing relationship to upload collection with filesRequiredOnCreate: false
+uploads/e2e.spec.ts > Uploads > should show draft uploads in the relation list
+uploads/e2e.spec.ts > Uploads > should show image size in column selector in list view if imageSize has admin.disableListColumn false
+uploads/e2e.spec.ts > Uploads > should show image size in where filter drodown in list view if imageSize has admin.disableListFilter false
+uploads/e2e.spec.ts > Uploads > should show original image url on a hasMany upload card for an upload with adminThumbnail defined
+uploads/e2e.spec.ts > Uploads > should show original image url on a single upload card for an upload with adminThumbnail defined
+uploads/e2e.spec.ts > Uploads > should show preview button if image sizes are defined but crop and focal point are not
+uploads/e2e.spec.ts > Uploads > should show proper file names for resized animated file
+uploads/e2e.spec.ts > Uploads > should show proper mimetype for glb file
+uploads/e2e.spec.ts > Uploads > should show proper mimetype for svg+xml file
+uploads/e2e.spec.ts > Uploads > should show resized images
+uploads/e2e.spec.ts > Uploads > should show side-by-side layout for upload collection document with file
+uploads/e2e.spec.ts > Uploads > should show the file preview for the new file after saving a replaced file
+uploads/e2e.spec.ts > Uploads > should show the link icon and "Copy link to file" tooltip on the copy link button
+uploads/e2e.spec.ts > Uploads > should show the native audio player when selecting an audio file to upload
+uploads/e2e.spec.ts > Uploads > should show the native video player when selecting a video to upload
+uploads/e2e.spec.ts > Uploads > should show upload dropzone in right panel for new upload collection document
+uploads/e2e.spec.ts > Uploads > should show upload filename in upload collection list
+uploads/e2e.spec.ts > Uploads > should show upload progress, then processing, then the result when saving a file
+uploads/e2e.spec.ts > Uploads > should skip applying resizeOptions after updating an image if resizeOptions.withoutEnlargement is true and the original image size is smaller than the dimensions defined in resizeOptions
+uploads/e2e.spec.ts > Uploads > should switch active thumbnail when clicking mini carousel item
+uploads/e2e.spec.ts > Uploads > should throw error when file is larger than the limit and abortOnLimit is true
+uploads/e2e.spec.ts > Uploads > should update upload field after editing relationship in document drawer
+uploads/e2e.spec.ts > Uploads > should upload and serve file with # and % in filename
+uploads/e2e.spec.ts > Uploads > should upload edge case media when an image size contains an undefined height

@@ -13,6 +13,7 @@ use crate::apps::templates::website::src::{
     fields::default_lexical,
     footer::config as footer_config,
     header::config,
+    plugins::plugins,
 };
 
 fn folders() -> Collection {
@@ -35,13 +36,9 @@ fn run_2(req: Req) -> bool {
 }
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:76
-// Not ported yet: plugins (redirectsPlugin), src/plugins/index.ts:20
-// Not ported yet: plugins (nestedDocsPlugin), src/plugins/index.ts:42
-// Not ported yet: plugins (seoPlugin), src/plugins/index.ts:46
-// Not ported yet: plugins (formBuilderPlugin), src/plugins/index.ts:49
-// Not ported yet: plugins (searchPlugin), src/plugins/index.ts:75
 // Not ported yet: upload.transformers, src/payload.config.ts:109
 pub fn config(config: Config) -> Config {
+    let config = plugins().into_iter().fold(config, Config::plugin);
     config
         .admin(
             AdminConfig::new()
