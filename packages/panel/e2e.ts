@@ -1,4 +1,5 @@
 import { $ } from 'bun'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -111,9 +112,15 @@ const waitUntilReady = async (server: Bun.Subprocess, log: string) => {
   throw new Error(`The server did not start, see ${log}`)
 }
 
+const ownConfig = (suite: string) => {
+  const file = path.join(suite, 'config.ts')
+  const isNested = suite.includes('/') && existsSync(path.join(checkout, 'test', file))
+  return isNested ? file.slice(file.indexOf('/') + 1) : undefined
+}
+
 const run = async (target: string, index: number): Promise<Result[]> => {
   const [app, shard] = target.split(':') as [string, string?]
-  const [suite, configFile] = app.split('#') as [string, string?]
+  const [suite, configFile = ownConfig(app)] = app.split('#') as [string, string?]
   const folder = suite.split('/')[0]!
   const port = String(Number(options.port) + index)
   const name = target.replace(/\W+/g, '_')
