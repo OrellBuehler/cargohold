@@ -13,7 +13,7 @@ use cargohold_query::{append_version, exclude_trashed};
 use cargohold_versions::has_drafts;
 use http::StatusCode;
 
-use crate::{Collection, access_filter, db_context, delete::locale, unique::check_unique};
+use crate::{Collection, access_filter, db_context, delete::locale, unique::taken_values};
 
 #[derive(Clone, Default)]
 pub(crate) struct Stored {
@@ -106,14 +106,11 @@ async fn validate_one(
             return Validated::new(&args.original_doc, &args.data).fail(req, error);
         }
     }
-    let validated = validate_document(req, args).await?;
-    if !validated.errors.is_empty() {
-        return Ok(validated);
+    let mut validated = validate_document(req, args).await?;
+    if validated.errors.is_empty() {
+        validated.errors = taken_values(req, collection, id.as_ref(), &validated).await?;
     }
-    match check_unique(req, collection, id.as_ref(), &validated).await {
-        Ok(()) => Ok(validated),
-        Err(error) => validated.fail(req, error),
-    }
+    Ok(validated)
 }
 
 pub(crate) async fn validate(

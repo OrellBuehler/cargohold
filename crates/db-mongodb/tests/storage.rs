@@ -632,3 +632,41 @@ async fn join_fields_are_put_where_a_translated_group_has_its_values() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn taken_values_are_named_by_their_field() {
+    with_database("taken", async |db, _| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("id"))
+            .field(text("short_name").unique())
+            .field(group("meta").field(text("tag_name").unique()));
+        let cms = start(Config::new("secret", db).collection(posts)).await;
+        let ctx = DbContext::default();
+        let post = document! { "id": "a", "short_name": "a", "meta": { "tag_name": "a" } };
+        create(&cms, &ctx, "posts", post).await;
+        create(&cms, &ctx, "posts", document! { "id": "b" }).await;
+        for (data, path) in [
+            (document! { "id": "a" }, "_id"),
+            (document! { "id": "c", "short_name": "a" }, "short_name"),
+            (
+                document! { "id": "c", "meta": { "tag_name": "a" } },
+                "meta.tag_name",
+            ),
+        ] {
+            let error = cms
+                .db
+                .create(&ctx, Create::new("posts", data.clone()))
+                .await;
+            let error = error.unwrap_err();
+            assert_eq!(error.data.as_ref().unwrap()["errors"][0]["path"], path);
+            if path == "_id" {
+                continue;
+            }
+            let update = UpdateOne::new("posts", data).filter(field("id").equals("b"));
+            let error = cms.db.update_one(&ctx, update).await.unwrap_err();
+            assert_eq!(error.data.as_ref().unwrap()["errors"][0]["path"], path);
+        }
+    })
+    .await;
+}

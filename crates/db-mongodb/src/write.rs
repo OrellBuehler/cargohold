@@ -341,12 +341,15 @@ impl<'a> Writer<'a> {
                 let stored = self.row(level, row, path, base)?;
                 Ok(Some(Bson::Document(stored)))
             }
-            Kind::Point => {
-                let Some(point) = object(value) else {
-                    return Ok(None);
-                };
-                Ok(Some(Bson::Document(self.point(point, path))))
-            }
+            Kind::Point => match value {
+                Value::Object(point) => Ok(Some(Bson::Document(self.point(point, path)))),
+                value => {
+                    if !self.is_new && !self.is_in_row {
+                        self.fail("Object", &value, path);
+                    }
+                    Ok(None)
+                }
+            },
             Kind::Related(related) => self.relation(related, value, path),
             Kind::Join => Ok(None),
             kind => {

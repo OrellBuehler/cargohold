@@ -8,7 +8,7 @@ use std::{
 use cargohold::{
     Access, AccessArgs, Auth, BeforeChangeArgs, BeforeValidateArgs, Cms, Collection,
     CollectionVersions, Config, Create, Delete, DeleteById, Document, DocumentExt, Drafts, Error,
-    FieldError, FieldHookArgs, FilterLocalesArgs, Find, Id, LocalApi, Locale, Locales,
+    FieldError, FieldHookArgs, FilterLocalesArgs, Find, Id, Label, LocalApi, Locale, Locales,
     Localization, LoginWithUsername, Memory, Operation, Req, RequestOptions, Result, Update,
     UpdateById, Validate, ValidationResult, Value, array, document, field, json, start, text,
 };
@@ -124,6 +124,29 @@ fn unique_values_are_checked() {
         assert!(cms.validate(stored("posts", 1)).await.is_err());
         let trashed = stored("posts", 1).trash(true);
         assert!(cms.validate(trashed).await.unwrap().valid);
+    });
+}
+
+#[test]
+fn taken_values_are_named_by_a_label_that_is_a_function() {
+    run(async {
+        let code = text("code")
+            .unique()
+            .label(Label::new(|_| "The code".into()));
+        let posts = Collection::new("posts").field(code).versions(drafts());
+        let cms = localized(posts).await;
+        let data = document! { "code": "x", "_status": "published" };
+        create(&cms, "posts", data.clone()).await;
+
+        let args = Create::new("posts", data.clone())
+            .publish_all_locales(true)
+            .override_access(true);
+        let error = cms.create(args).await.unwrap_err();
+        assert_eq!(error.message, "The following field is invalid: The code");
+        let result = cms.validate(new("posts", data)).await.unwrap();
+        let expected =
+            json!([{ "locale": "en", "message": "Value must be unique", "path": "code" }]);
+        assert_eq!(json!(result.errors), expected);
     });
 }
 

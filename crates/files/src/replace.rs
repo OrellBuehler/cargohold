@@ -7,7 +7,7 @@ use cargohold_contracts::{
     Document, DocumentExt, FileRole, FileToSave, Id, Req, Result, SanitizedCollection, Upload,
     Value,
     db::{Find, UpdateVersion},
-    document, field,
+    field,
 };
 use cargohold_hooks::reject_write_in_validation;
 use cargohold_versions::{SaveVersion, save_version};
@@ -253,14 +253,16 @@ async fn update_version(
     row: &Document,
     version: Document,
 ) -> Result<()> {
-    let data = document! {
-        "createdAt": row.get("createdAt"),
-        "latest": row.get("latest"),
-        "parent": row.get("parent"),
-        "publishedLocale": row.get("publishedLocale"),
-        "updatedAt": row.get("updatedAt"),
-        "version": version,
-    };
+    let names = [
+        "createdAt",
+        "latest",
+        "parent",
+        "publishedLocale",
+        "updatedAt",
+    ];
+    let kept = names.map(|name| Some((name.into(), row.get(name)?.clone())));
+    let mut data: Document = kept.into_iter().flatten().collect();
+    data.insert("version".into(), version.into());
     let update = UpdateVersion {
         id: row.id(),
         ..UpdateVersion::new(collection.slug.as_str(), data)

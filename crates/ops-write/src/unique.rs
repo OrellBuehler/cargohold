@@ -1,6 +1,6 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Entity, EntityConfig, Error, Field, FieldError, FieldKind, Find, Id,
-    Label, Req, Result, SanitizedConfig, SanitizedIndex, Value, Where, db, field,
+    Document, DocumentExt, EntityConfig, Field, FieldError, FieldKind, Find, Id, Label, Req,
+    Result, SanitizedConfig, SanitizedIndex, Value, Where, db, field,
 };
 use cargohold_fields::find_block;
 use cargohold_hooks::{Validated, flatten_locale};
@@ -193,12 +193,12 @@ async fn is_index_taken(
     Ok(false)
 }
 
-pub(crate) async fn check_unique(
+pub(crate) async fn taken_values(
     req: &Req,
     collection: &Collection,
     id: Option<&Id>,
     validated: &Validated,
-) -> Result<()> {
+) -> Result<Vec<FieldError>> {
     let mut walk = Walk {
         config: &req.cms.config,
         found: Vec::new(),
@@ -230,7 +230,7 @@ pub(crate) async fn check_unique(
     for (label, path) in taken {
         let error = FieldError {
             label,
-            locale: None,
+            locale: req.locale.as_ref().map(|locale| locale.as_str().into()),
             message: req.t("error:valueMustBeUnique"),
             path,
             table_name: None,
@@ -240,9 +240,5 @@ pub(crate) async fn check_unique(
             None => errors.push(error),
         }
     }
-    if errors.is_empty() {
-        return Ok(());
-    }
-    let entity = Entity::Collection(&collection.slug);
-    Err(Error::validation(&req.i18n, Some(entity), id, errors))
+    Ok(errors)
 }

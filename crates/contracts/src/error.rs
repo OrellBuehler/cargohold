@@ -58,7 +58,7 @@ impl<E: StdError + Send + Sync + 'static> From<E> for Error {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FieldError {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "has_no_text")]
     pub label: Option<Label>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
@@ -66,6 +66,10 @@ pub struct FieldError {
     pub path: String,
     #[serde(rename = "tableName", skip_serializing_if = "Option::is_none")]
     pub table_name: Option<String>,
+}
+
+fn has_no_text(label: &Option<Label>) -> bool {
+    !matches!(label, Some(Label::Text(_) | Label::Languages(_)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
