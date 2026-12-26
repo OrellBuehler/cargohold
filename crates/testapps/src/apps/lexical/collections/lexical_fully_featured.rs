@@ -1,47 +1,39 @@
 use cargohold::{
-    Block, BlockAdmin, Collection, Component, Document, Error, FieldAdmin, FieldComponents, Labels,
-    ReadHookArgs, Result, array, code, document, json, relationship, rich_text,
+    Block, BlockAdmin, Collection, Component, Document, FieldAdmin, FieldComponents, Labels,
+    ReadHookArgs, Result, Value, array, code, document, json, relationship, rich_text,
     richtext::{
-        blocks_feature, fixed_toolbar_feature, lexical, table_feature, text_state_feature,
-        tree_view_feature,
+        blocks_feature, code_converter, fixed_toolbar_feature, lexical, table_feature,
+        text_state_feature, tree_view_feature,
     },
     select, text,
 };
 
-// Not ported yet: lexical/collections/_LexicalFullyFeatured/index.ts:21
-//
-// ({ doc }) => {
-//   const setNullItems = (nodes: RegressionBlockNode[]) => {
-//     for (const node of nodes) {
-//       if (
-//         node.fields?.id === 'regular-block' ||
-//         node.fields?.id === 'empty-array-block' ||
-//         node.fields?.id === 'localized-empty-array-block' ||
-//         node.fields?.id === 'inline-block'
-//       ) {
-//         node.fields.items = null
-//       }
-//
-//       if (node.children) {
-//         setNullItems(node.children)
-//       }
-//     }
-//   }
-//
-//   const nodes = doc.richText?.root?.children as RegressionBlockNode[] | undefined
-//   if (nodes) {
-//     setNullItems(nodes)
-//   }
-//
-//   return doc
-// }
-fn return_null_items_for_block_state_regression(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "lexical/collections/_LexicalFullyFeatured/index.ts:21",
-    ))
+fn return_null_items_for_block_state_regression(args: ReadHookArgs) -> Result<Option<Document>> {
+    let mut doc = args.doc;
+    if let Some(nodes) = doc.get_mut("richText") {
+        set_null_items(&mut nodes["root"]["children"]);
+    }
+    Ok(Some(doc))
 }
 
-// Not ported yet: jsx, lexical/collections/_LexicalFullyFeatured/index.ts:75
+fn set_null_items(nodes: &mut Value) {
+    const BLOCKS: [&str; 4] = [
+        "regular-block",
+        "empty-array-block",
+        "localized-empty-array-block",
+        "inline-block",
+    ];
+    for node in nodes.as_array_mut().into_iter().flatten() {
+        let id = node["fields"]["id"].as_str();
+        if id.is_some_and(|id| BLOCKS.contains(&id)) {
+            node["fields"]["items"] = Value::Null;
+        }
+        if let Some(children) = node.get_mut("children") {
+            set_null_items(children);
+        }
+    }
+}
+
 fn code_block() -> Block {
     Block::new("Code")
         .admin(
@@ -55,6 +47,7 @@ fn code_block() -> Block {
                 )])
                 .jsx("@payloadcms/richtext-lexical/client#codeConverterClient"),
         )
+        .jsx(code_converter())
         .field(
             select(
                 "language",
@@ -159,7 +152,6 @@ fn code_block() -> Block {
         )
 }
 
-// Not ported yet: jsx, lexical/collections/_LexicalFullyFeatured/index.ts:76
 fn payload_code() -> Block {
     Block::new("PayloadCode")
         .admin(
@@ -180,6 +172,7 @@ fn payload_code() -> Block {
                 )])
                 .jsx("@payloadcms/richtext-lexical/client#codeConverterClient"),
         )
+        .jsx(code_converter())
         .field(
             select(
                 "language",

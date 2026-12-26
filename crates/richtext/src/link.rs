@@ -11,6 +11,8 @@ use crate::{
     feature::{Check, Feature, Node, NodeFields, OwnHook},
     features::{Slugs, built_in},
     filter::with_base_filter,
+    markdown::Transformer,
+    panel::SubFields,
     tree::each_node_mut,
     url::{encode_component, validate_url, validate_url_minimal},
 };
@@ -257,7 +259,7 @@ fn default_text(fields: &[Field], name: &str, missing: &str) -> Option<Value> {
 
 impl From<LinkFeature> for Feature {
     fn from(options: LinkFeature) -> Self {
-        let mut own = built_in("link", "LinkFeature");
+        let mut own = built_in("link", "LinkFeature").markdown([Transformer::Link]);
         own.hooks
             .before_change
             .push(OwnHook::Change(strip_frontend_urls));
@@ -283,7 +285,9 @@ impl From<LinkFeature> for Feature {
                 }
             }
             props.extend(options.client_props());
-            let mut feature = feature.client_props(props).sub_fields("fields", fields);
+            let mut feature = feature
+                .client_props(props)
+                .sub_fields(SubFields::Named("fields".into(), fields));
             if options.disable_auto_links != Some(DisableAutoLinks::Always) {
                 let check = Check::Fields(stored.clone());
                 feature = feature.node(Node::new("autolink").check(check));

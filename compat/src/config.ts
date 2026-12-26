@@ -163,6 +163,7 @@ const isEmpty = (value: unknown): boolean =>
 const adapterName = (value: Record<string, unknown>) => value.$adapter ?? value.slug ?? value.name
 
 const nameOf = (item: any) =>
+  (typeof item === 'string' ? item : undefined) ??
   item?.slug ??
   item?.name ??
   item?.$adapter ??
@@ -428,7 +429,7 @@ export const compareApps = async (
     if (!isSaved || !existsSync(output)) {
       await runNode('config.ts', path.join(payloadDir, 'test', file), output)
     }
-    const { finished, input, schema, schemaError, types } = JSON.parse(await readFile(output, 'utf8'))
+    const { editors, finished, input, schema, schemaError, types } = JSON.parse(await readFile(output, 'utf8'))
     const hasTypes = !checkPorted && !withoutTypes.some((one) => one.app.test(file))
     const data = {
       config: withoutOverrides({ ...input, plugins: [] }, hasTypes),
@@ -441,6 +442,9 @@ export const compareApps = async (
       return [answer.error]
     }
     const differences = compareConfigs(checkPorted ? inFolder(finished, app) : finished, answer.finished, file)
+    if (checkPorted) {
+      differences.unshift(...compareConfigs(editors, answer.editors, file, '.editors'))
+    }
     if (hasTypes) {
       differences.push(...compareTypes(types, answer.types))
     }

@@ -7,7 +7,6 @@ use cargohold::{
     text, upload,
 };
 
-// Not ported yet: rich_text: editor.link.fields, lexical/collections/LexicalLinkFeature/index.ts:33
 pub fn lexical_link_feature() -> Collection {
     Collection::new("lexical-link-feature")
         .labels(Labels::new("Lexical Link Feature", "Lexical Link Feature"))
@@ -19,7 +18,11 @@ pub fn lexical_link_feature() -> Collection {
                     link_feature()
                         .fields(|args| {
                             let mut fields = args.default_fields;
-                            fields.retain(|field| field.name() != Some("newTab"));
+                            for field in &mut fields {
+                                if field.name() == Some("newTab") {
+                                    field.default_value = Some(true.into());
+                                }
+                            }
                             fields.extend([
                                 text("someText")
                                     .read_access(|args: FieldAccessArgs| {
@@ -42,7 +45,6 @@ pub fn lexical_link_feature() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: rich_text: editor.link.fields, lexical/collections/LexicalLinkFeature/index.ts:33
 pub fn lexical_link_feature_autosave() -> Collection {
     Collection::new("lexical-link-feature-autosave")
         .labels(Labels::new("Lexical Link Feature", "Lexical Link Feature"))
@@ -54,7 +56,11 @@ pub fn lexical_link_feature_autosave() -> Collection {
                     link_feature()
                         .fields(|args| {
                             let mut fields = args.default_fields;
-                            fields.retain(|field| field.name() != Some("newTab"));
+                            for field in &mut fields {
+                                if field.name() == Some("newTab") {
+                                    field.default_value = Some(true.into());
+                                }
+                            }
                             fields.extend([
                                 text("someText")
                                     .read_access(|args: FieldAccessArgs| {

@@ -3,6 +3,8 @@ mod calls;
 mod control;
 mod database;
 mod defaults;
+mod editors;
+mod markdown;
 mod recorded;
 mod wire;
 
@@ -27,6 +29,8 @@ use crate::{
     apps::App,
     control::{Running, control},
     defaults::with_defaults,
+    editors::describe_editors,
+    markdown::convert_markdown,
     recorded::finish_recorded,
 };
 
@@ -38,6 +42,7 @@ struct Options {
     command: Option<Vec<String>>,
     port: u16,
     is_definition: bool,
+    is_markdown: bool,
     print_config: bool,
     recordings: Option<PathBuf>,
     stop_with_stdin: bool,
@@ -76,6 +81,7 @@ fn run() -> Result<ExitCode> {
                 options.command = Some(arguments.by_ref().skip(1).collect());
             }
             "--definition" => options.is_definition = true,
+            "--markdown" => options.is_markdown = true,
             "--replay" => options.recordings = Some(value()?.into()),
             "--port" => options.port = value()?.parse()?,
             "--dir" => env::set_current_dir(value()?)?,
@@ -101,6 +107,11 @@ fn run() -> Result<ExitCode> {
     };
     if options.is_definition {
         println!("{}", json!(app(Config::new("TEST_SECRET", postgres("")))));
+        return Ok(ExitCode::SUCCESS);
+    }
+    if options.is_markdown {
+        let config = app(Config::new("TEST_SECRET", postgres("")));
+        println!("{}", convert_markdown(with_defaults(&options.app, config))?);
         return Ok(ExitCode::SUCCESS);
     }
     if options.print_config {
@@ -155,7 +166,11 @@ fn finish(config: Config) -> Result<Value> {
         .build()?
         .block_on(cargohold::sanitize(config));
     Ok(match finished {
-        Ok((config, db)) => describe(&config, &db),
+        Ok((config, db)) => {
+            let mut answer = describe(&config, &db);
+            answer["editors"] = describe_editors(&config).into();
+            answer
+        }
         Err(error) => json!({ "error": error.to_string() }),
     })
 }
