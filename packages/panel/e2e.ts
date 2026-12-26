@@ -42,7 +42,9 @@ const leftOut = [
   '@visual',
   ...patterns
     .filter((pattern) => pattern.includes(' > '))
-    .map((pattern) => pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' > ', ' ')),
+    .map((pattern) =>
+      pattern.replace(/[.*+?^{}()|[\]\\]|\$(?!$)/g, '\\$&').replaceAll(' > ', ' '),
+    ),
 ].join('|')
 
 const passFile = options.pass && path.resolve(options.pass)
