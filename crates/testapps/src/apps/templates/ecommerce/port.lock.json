@@ -84,11 +84,14 @@
   "src/globals/mod.rs": {},
   "src/mod.rs": {},
   "src/payload_config.rs": {
-    "config": "6b35772b"
+    "config": "5c896d95"
   },
   "src/utilities/generate_preview_path.rs": {
     "collection_prefix_map": "ebb7b819",
     "generate_preview_path": "f0486ba5"
+  },
+  "src/utilities/get_url.rs": {
+    "get_server_side_url": "850a5f38"
   },
   "src/utilities/mod.rs": {}
 }

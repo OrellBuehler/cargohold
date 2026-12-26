@@ -1,6 +1,6 @@
 use std::env;
 
-use cargohold::{AdminConfig, Config};
+use cargohold::{AdminConfig, Config, js::Js};
 
 use crate::apps::trailing_slash::{collections::posts, seed};
 
@@ -11,6 +11,6 @@ pub fn config(config: Config) -> Config {
         .on_init(seed::seed)
         .server_url(format!(
             "http://localhost:{}",
-            env::var("PORT").unwrap_or_else(|_| "3000".into())
+            env::var("PORT").ok().truthy_or("3000").to_text()
         ))
 }

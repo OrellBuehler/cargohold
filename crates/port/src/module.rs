@@ -37,19 +37,28 @@ const BUILDERS: &[&str] = &[
     "upload",
 ];
 
-const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres", "read_data"];
+const FUNCTIONS: &[&str] = &[
+    "json_response",
+    "now_iso",
+    "postgres",
+    "read_data",
+    "sharp_transformer",
+];
 
 pub const JS_FUNCTIONS: &[&str] = &[
     "add",
     "add_response_header",
     "add_response_headers",
     "addresses",
+    "bytes_of",
+    "bytes_response",
     "commit_transaction",
     "date_text",
     "empty_list",
     "empty_response",
     "encode_uri_component",
     "entries",
+    "escaped_html",
     "fetch",
     "field_error",
     "field_errors",
@@ -73,17 +82,24 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "get_utc_month",
     "get_utc_seconds",
     "headers",
+    "hmac_sha256",
     "hmac_sha256_hex",
+    "hmac_sha512",
+    "hypot",
     "in_background",
+    "in_radix",
     "init_transaction",
+    "is_same_secret",
     "iso_date",
     "join_lists",
     "keys",
     "kill_transaction",
-    "in_radix",
     "largest",
+    "letters_of",
     "list_of",
     "local_time",
+    "nanoid",
+    "node_env",
     "now_ms",
     "numbers",
     "objects_mut",
@@ -91,8 +107,11 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "parse_int",
     "parse_json",
     "random",
+    "random_bytes",
     "random_hex",
+    "random_int",
     "random_uuid",
+    "read_form",
     "read_json",
     "read_text",
     "recode",
@@ -116,14 +135,19 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_utc_minutes",
     "set_utc_month",
     "set_utc_seconds",
-    "sha256_hex",
     "settled",
+    "sha256",
+    "sha256_hex",
+    "sha512",
+    "sign",
     "sleep",
     "smallest",
     "sort_documents",
     "status_code",
     "stringify",
+    "stringify_with",
     "sum_of",
+    "text_of",
     "text_response",
     "time_of",
     "to_fixed",
@@ -134,6 +158,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
 ];
 
 const LOCAL_API: &[&str] = &[
+    "auth",
     "count",
     "count_global_versions",
     "count_versions",
@@ -175,6 +200,8 @@ const TRAITS: &[(&str, &[&str])] = &[
         &[
             "at",
             "char_at",
+            "char_code_at",
+            "code_point_at",
             "concat",
             "defined_or",
             "ends_with",
@@ -225,6 +252,8 @@ const TRAITS: &[(&str, &[&str])] = &[
             "to_object",
             "to_text",
             "trimmed",
+            "trimmed_end",
+            "trimmed_start",
             "truthy_and",
             "truthy_or",
             "type_of",
@@ -233,7 +262,7 @@ const TRAITS: &[(&str, &[&str])] = &[
     ),
     ("Listed", &["listed"]),
     ("Prop", &["has", "prop"]),
-    ("Query", &["query_param"]),
+    ("Query", &["params", "query_param"]),
     (
         "Take",
         &[
@@ -249,6 +278,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "take_last_at",
         ],
     ),
+    ("When", &["when", "when_some"]),
     ("WithHeader", &["with_header", "with_headers"]),
 ];
 
@@ -457,6 +487,9 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some('(') if JS_FUNCTIONS.contains(&name) => {
                 traits.insert(name);
             }
+            Some(':') if name == "list_of" => {
+                traits.insert(name);
+            }
             Some('(') if BUILDERS.contains(&name) && !own.contains(name) => {
                 library.insert(name);
             }
@@ -470,15 +503,24 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "Duration" => uses_duration = true,
             _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
-            Some(':') if name == "log" => {
+            Some(':') if matches!(name, "date_fns" | "lodash" | "log") => {
                 traits.insert(name);
             }
-            Some(':') if name == "languages" => {
+            Some(':') if matches!(name, "images" | "languages") => {
                 library.insert(name);
             }
             _ if matches!(
                 name,
-                "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set" | "Url"
+                "Collator"
+                    | "DateFormat"
+                    | "Fetch"
+                    | "Js"
+                    | "Map"
+                    | "NumberFormat"
+                    | "SearchParams"
+                    | "Set"
+                    | "Slug"
+                    | "Url"
             ) =>
             {
                 traits.insert(name);

@@ -39,7 +39,7 @@ impl Output {
         match signature.output {
             "Access" => &[Self::AccessCondition, Self::Access],
             "AuthStrategyResult" => &[Self::Strategy],
-            "bool" => &[Self::Condition],
+            "bool" | "TransformPlan" => &[Self::Condition],
             "Validity" => &[Self::Validity],
             "FieldHookOutput" => &[Self::FieldValue],
             "HeaderMap" => &[Self::Headers],
@@ -180,7 +180,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
+    pub fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
         if output == Output::Condition {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));
@@ -383,7 +383,7 @@ impl<'a> Translator<'_, 'a> {
             (Output::OptionalString, Kind::Text) => format!("Some({})", self.string(term)?),
             (
                 Output::OptionalString,
-                Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
+                Kind::Entry | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
             ) => format!("{code}.string()"),
             (Output::String, Kind::Text) => self.string(term)?,
             (Output::Headers, Kind::Headers) => code.clone(),

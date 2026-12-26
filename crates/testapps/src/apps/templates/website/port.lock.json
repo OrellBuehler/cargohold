@@ -101,13 +101,16 @@
   },
   "src/mod.rs": {},
   "src/payload_config.rs": {
-    "config": "bc300c01",
+    "config": "60c01ddc",
     "folders": "5201a7e7",
     "run_2": "64f8cdfd"
   },
   "src/utilities/generate_preview_path.rs": {
     "collection_prefix_map": "f39bdf47",
     "generate_preview_path": "f0486ba5"
+  },
+  "src/utilities/get_url.rs": {
+    "get_server_side_url": "22ecfc6d"
   },
   "src/utilities/mod.rs": {}
 }

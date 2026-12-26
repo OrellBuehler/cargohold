@@ -16,9 +16,9 @@ pub struct Collator {
 }
 
 impl Collator {
-    pub fn new(locale: &str) -> Self {
+    pub fn new(locale: impl Js) -> Self {
         Self {
-            preferences: Locale::try_from_str(locale)
+            preferences: Locale::try_from_str(&locale.to_text())
                 .map(|locale| (&locale).into())
                 .unwrap_or_default(),
             options: CollatorOptions::default(),

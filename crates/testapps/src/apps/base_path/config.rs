@@ -1,6 +1,6 @@
 use std::env;
 
-use cargohold::{AdminConfig, Collection, Config, Endpoint, Req, Response};
+use cargohold::{AdminConfig, Collection, Config, Endpoint, Req, Response, js::Js};
 
 use crate::apps::base_path::collections::posts;
 
@@ -23,6 +23,6 @@ pub fn config(config: Config) -> Config {
         ))
         .server_url(format!(
             "http://localhost:{}",
-            env::var("PORT").unwrap_or_else(|_| "3000".into())
+            env::var("PORT").ok().truthy_or("3000").to_text()
         ))
 }

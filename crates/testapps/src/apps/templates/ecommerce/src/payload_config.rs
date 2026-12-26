@@ -1,8 +1,8 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, ConditionArgs, Config, Dashboard, DashboardLayout, FieldAdmin, I18n, Label,
-    TypescriptConfig, Widget, WidgetInstance, WidgetWidth, document,
+    AdminConfig, ConditionArgs, Config, Cors, Dashboard, DashboardLayout, FieldAdmin, I18n, Label,
+    Origins, TypescriptConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
     richtext::{
         bold_feature, indent_feature, italic_feature, lexical, link_feature, ordered_list_feature,
@@ -14,6 +14,7 @@ use cargohold::{
 use crate::apps::templates::ecommerce::src::{
     collections::{categories, media, pages, users},
     globals::{footer, header},
+    utilities::get_url,
 };
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:60
@@ -62,7 +63,16 @@ pub fn config(config: Config) -> Config {
         .collection(pages::pages())
         .collection(categories::categories())
         .collection(media::media())
-        .cors(["http://localhost:3000"])
+        .cors(Cors {
+            origins: Origins::List(
+                [get_url::get_server_side_url().string()]
+                    .into_iter()
+                    .flatten()
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<String>>(),
+            ),
+            headers: Vec::new(),
+        })
         .editor(
             lexical()
                 .feature(underline_feature())

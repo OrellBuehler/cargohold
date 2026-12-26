@@ -1,4 +1,4 @@
-use cargohold::{Collection, FieldHookArgs, FieldHookOutput, Value, text};
+use cargohold::{Collection, FieldHookArgs, FieldHookOutput, js::Js, text};
 
 pub fn value_collection() -> Collection {
     Collection::new("value-hooks")
@@ -13,22 +13,19 @@ pub fn value_collection() -> Collection {
 }
 
 fn slug_before_validate(args: FieldHookArgs) -> FieldHookOutput {
-    with_text(args.value, "beforeValidate_value")
-}
-
-fn with_text(value: Option<Value>, name: &str) -> FieldHookOutput {
-    let text = match &value {
-        None => "undefined".into(),
-        Some(Value::String(text)) => text.clone(),
-        Some(value) => value.to_string(),
-    };
+    let mut output = FieldHookOutput::default();
+    output = output.set_sibling("beforeValidate_value", args.value.to_text());
     FieldHookOutput {
-        value,
-        ..FieldHookOutput::default()
+        value: args.value,
+        ..output
     }
-    .set_sibling(name, text)
 }
 
 fn slug_before_change(args: FieldHookArgs) -> FieldHookOutput {
-    with_text(args.value, "beforeChange_value")
+    let mut output = FieldHookOutput::default();
+    output = output.set_sibling("beforeChange_value", args.value.to_text());
+    FieldHookOutput {
+        value: args.value,
+        ..output
+    }
 }

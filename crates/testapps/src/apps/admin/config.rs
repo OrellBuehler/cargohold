@@ -1,8 +1,9 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, AdminMeta, AdminRoutes, Config, I18nOptions, Label, LivePreview, LocaleConfig,
-    Localization, PreviewUrl, TypescriptConfig, document,
+    AdminConfig, AdminMeta, AdminRoutes, Config, I18nOptions, ImageSize, Label, LivePreview,
+    LocaleConfig, Localization, PreviewUrl, SharpCollection, TypescriptConfig, UploadConfig,
+    document, js::Js, sharp_transformer,
 };
 
 use crate::apps::admin::{
@@ -22,7 +23,6 @@ use crate::apps::admin::{
     },
 };
 
-// Not ported yet: upload.transformers, admin/config.ts:321
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -157,7 +157,7 @@ pub fn config(config: Config) -> Config {
                         .collections(["reorder-tabs", "edit-menu-items"])
                         .url(PreviewUrl::Url(format!(
                             "http://localhost:{}",
-                            env::var("PORT").unwrap_or_else(|_| "3000".into())
+                            env::var("PORT").ok().truthy_or("3000").to_text()
                         ))),
                 )
                 .meta(
@@ -257,4 +257,10 @@ pub fn config(config: Config) -> Config {
             "en",
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(
+            UploadConfig::new().transformers([sharp_transformer().collection(
+                "uploads",
+                SharpCollection::new().variants([ImageSize::new("thumbnail").height(100).width(100)]),
+            )]),
+        )
 }

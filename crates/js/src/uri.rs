@@ -1,15 +1,27 @@
 use std::fmt;
 
+use cargohold_contracts::{Value, json};
+
 use http::Uri;
 use url::form_urlencoded;
 
-use crate::{Js, OrNull};
+use crate::{Js, OrNull, Prop, View};
 
 #[derive(Clone, Debug, Default)]
 pub struct SearchParams(Vec<(String, String)>);
 
 impl SearchParams {
-    pub fn append(&mut self, name: impl Js, value: impl Js) {
+    pub fn all(&self, name: impl Js) -> Value {
+        let name = name.to_text();
+        let pairs = self.0.iter().filter(|(own, _)| *own == name);
+        pairs.map(|(_, value)| value.as_str()).collect()
+    }
+
+    pub fn entries(&self) -> Value {
+        self.0.iter().map(|pair| json!(pair)).collect()
+    }
+
+    pub fn append_param(&mut self, name: impl Js, value: impl Js) {
         self.0.push((name.to_text(), value.to_text()));
     }
 
@@ -54,22 +66,35 @@ fn encode(text: &str, is_kept: impl Fn(u8) -> bool, space: &str) -> String {
 }
 
 pub trait Query {
-    fn query_param(&self, name: &str) -> OrNull<String>;
+    fn params(&self) -> SearchParams;
+
+    fn query_param(&self, name: &str) -> OrNull<String> {
+        let mut pairs = self.params().0.into_iter();
+        let found = pairs.find(|(own, _)| own == name);
+        OrNull(found.map(|(_, value)| value))
+    }
 }
 
 impl Query for Uri {
-    fn query_param(&self, name: &str) -> OrNull<String> {
-        let query = self.query().unwrap_or_default();
-        let mut pairs = form_urlencoded::parse(query.as_bytes());
-        let found = pairs.find(|(own, _)| own == name);
-        OrNull(found.map(|(_, value)| value.into_owned()))
+    fn params(&self) -> SearchParams {
+        self.query().unwrap_or_default().into()
     }
 }
 
 impl Query for SearchParams {
-    fn query_param(&self, name: &str) -> OrNull<String> {
-        let found = self.0.iter().find(|(own, _)| own == name);
-        OrNull(found.map(|(_, value)| value.clone()))
+    fn params(&self) -> SearchParams {
+        self.clone()
+    }
+}
+
+impl From<&str> for SearchParams {
+    fn from(query: &str) -> Self {
+        let pairs = form_urlencoded::parse(query.as_bytes());
+        Self(
+            pairs
+                .map(|(name, value)| (name.into_owned(), value.into_owned()))
+                .collect(),
+        )
     }
 }
 
@@ -78,17 +103,33 @@ pub fn encode_uri_component(value: impl Js) -> String {
 }
 
 pub fn search_params(values: impl Js) -> SearchParams {
+    if let View::Text(text) = values.view() {
+        return text.strip_prefix('?').unwrap_or(&text).into();
+    }
     let mut params = SearchParams::default();
-    for (name, value) in values
-        .to_json()
-        .unwrap_or_default()
-        .as_object()
-        .into_iter()
-        .flatten()
-    {
-        params.append(name, value);
+    let values = values.to_json().unwrap_or_default();
+    for (name, value) in values.as_object().into_iter().flatten() {
+        params.append_param(name, value);
+    }
+    for pair in values.list().into_iter().flatten() {
+        params.append_param(pair.prop(0), pair.prop(1));
     }
     params
+}
+
+pub fn escaped_html(text: impl Js) -> String {
+    let mut safe = String::new();
+    for letter in text.to_text().chars() {
+        match letter {
+            '"' => safe.push_str("&quot;"),
+            '&' => safe.push_str("&amp;"),
+            '\'' => safe.push_str("&#39;"),
+            '<' => safe.push_str("&lt;"),
+            '>' => safe.push_str("&gt;"),
+            letter => safe.push(letter),
+        }
+    }
+    safe
 }
 
 #[cfg(test)]
@@ -109,9 +150,9 @@ mod tests {
             "path=%2Fa+b%7E&id=1&none=null"
         );
         let mut params = SearchParams::default();
-        params.append("a", 1);
-        params.append("b", "x y");
-        params.append("a", 2);
+        params.append_param("a", 1);
+        params.append_param("b", "x y");
+        params.append_param("a", 2);
         assert_eq!(params.to_string(), "a=1&b=x+y&a=2");
         params.set("a", 3);
         params.set("c", true);

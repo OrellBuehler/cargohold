@@ -284,7 +284,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn function_called(&mut self, callee: &Expression<'a>) -> Option<(FileId, Source<'a>)> {
+    pub fn function_called(&mut self, callee: &Expression<'a>) -> Option<(FileId, Source<'a>)> {
         if let Some(source) = self.local_function(callee) {
             return Some((self.file, source));
         }

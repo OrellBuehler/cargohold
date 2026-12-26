@@ -1,6 +1,8 @@
+use std::env;
+
 use cargohold::{
-    Block, Collection, Config, Global, Localization, TypescriptConfig, Upload, blocks, number,
-    relationship, richtext::lexical, text, upload,
+    Block, Collection, Config, Cors, Global, Localization, Origins, TypescriptConfig, Upload,
+    blocks, js::Js, number, relationship, richtext::lexical, text, upload,
 };
 
 use crate::apps::select::{
@@ -78,7 +80,16 @@ pub fn config(config: Config) -> Config {
         .collection(select_documents())
         .collection(custom_id::custom_id())
         .collection(users::users_collection())
-        .cors(["http://localhost:3000", "http://localhost:3001"])
+        .cors(Cors {
+            origins: Origins::List(vec![
+                format!(
+                    "http://localhost:{}",
+                    env::var("PORT").ok().truthy_or("3000").to_text()
+                ),
+                "http://localhost:3001".to_string(),
+            ]),
+            headers: Vec::new(),
+        })
         .editor(lexical())
         .global(global_post())
         .global(force_select_global())

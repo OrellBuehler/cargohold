@@ -17,11 +17,7 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: has no counterpart yet
-
-### src/payload_config
-
-- `upload.transformers` has no counterpart yet, `src/payload.config.ts:34`
+Nothing.
 
 ## Packages
 
@@ -32,3 +28,10 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
 | `node:url` | part of Node, use Rust's standard library | `src/payload.config.ts` |
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `DATABASE_URL`
+- `PAYLOAD_SECRET`

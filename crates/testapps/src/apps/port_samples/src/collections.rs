@@ -1,14 +1,19 @@
 use cargohold::Collection;
 
-use crate::apps::port_samples::src::{changes, everyday, later, order, recursion, shared, values};
+use crate::apps::port_samples::src::{
+    changes, codes, country, everyday, later, order, packages, recursion, shared, values,
+};
 
 pub fn collections() -> Vec<Collection> {
     vec![
         values_collection(),
         changes(),
+        codes(),
+        country(),
         everyday(),
         later(),
         order(),
+        packages(),
         recursion(),
         shared(),
     ]
@@ -89,6 +94,28 @@ fn changes() -> Collection {
         .before_change(changes::changes_before_change_8)
         .before_change(changes::changes_before_change_9)
         .before_change(changes::changes_before_change_10)
+}
+
+fn codes() -> Collection {
+    Collection::new("codes")
+        .before_change(codes::codes_before_change)
+        .before_change(codes::codes_before_change_2)
+        .before_change(codes::codes_before_change_3)
+        .before_change(codes::codes_before_change_4)
+        .before_change(codes::codes_before_change_5)
+        .before_change(codes::codes_before_change_6)
+}
+
+fn country() -> Collection {
+    Collection::new("country")
+        .before_change(country::country_before_change)
+        .before_change(country::country_before_change_2)
+        .before_change(country::country_before_change_3)
+        .before_change(country::country_before_change_4)
+        .before_change(country::country_before_change_5)
+        .before_change(country::country_before_change_6)
+        .before_change(country::country_before_change_7)
+        .before_change(country::country_before_change_8)
 }
 
 fn everyday() -> Collection {
@@ -178,6 +205,20 @@ fn order() -> Collection {
         .before_change(order::order_before_change_2)
         .before_change(order::order_before_change_3)
         .before_change(order::order_before_change_4)
+}
+
+fn packages() -> Collection {
+    Collection::new("packages")
+        .before_change(packages::packages_before_change)
+        .before_change(packages::packages_before_change_2)
+        .before_change(packages::packages_before_change_3)
+        .before_change(packages::packages_before_change_4)
+        .before_change(packages::packages_before_change_5)
+        .before_change(packages::packages_before_change_6)
+        .before_change(packages::packages_before_change_7)
+        .before_change(packages::packages_before_change_8)
+        .before_change(packages::packages_before_change_9)
+        .before_change(packages::packages_before_change_10)
 }
 
 fn recursion() -> Collection {

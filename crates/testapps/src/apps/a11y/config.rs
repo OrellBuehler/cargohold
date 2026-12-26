@@ -1,11 +1,11 @@
 use cargohold::{
     AdminConfig, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout, Global,
-    GlobalAdmin, Hidden, HiddenArgs, LocaleConfig, Localization, SyncFunction, TypescriptConfig,
-    WidgetInstance, WidgetWidth, document,
+    GlobalAdmin, Hidden, HiddenArgs, ImageSize, LocaleConfig, Localization, SharpCollection,
+    SyncFunction, TypescriptConfig, UploadConfig, WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
     plugins::seo::{SeoOptions, seo_plugin},
     richtext::lexical,
-    text,
+    sharp_transformer, text,
 };
 
 use crate::apps::a11y::{
@@ -36,9 +36,21 @@ fn workflow_menu() -> Global {
         )
 }
 
-// Not ported yet: upload.transformers, a11y/config.ts:44
 pub fn config(config: Config) -> Config {
     config
+        .upload(
+            UploadConfig::new().transformers([sharp_transformer().collection(
+                "media",
+                SharpCollection::new()
+                    .crop(true)
+                    .focal_point(true)
+                    .variants([
+                        ImageSize::new("thumbnail").height(200).width(200),
+                        ImageSize::new("medium").height(800).width(800),
+                        ImageSize::new("large").height(1200).width(1200),
+                    ]),
+            )]),
+        )
         .admin(
             AdminConfig::new()
                 .components(document! {

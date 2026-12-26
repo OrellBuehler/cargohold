@@ -1,11 +1,11 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout,
-    JobAccess, Jobs, LivePreview, Req, TypescriptConfig, Widget, WidgetInstance, WidgetWidth,
-    document,
+    AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Cors, Dashboard, DashboardLayout,
+    ImageSize, JobAccess, Jobs, LivePreview, Origins, Req, SharpCollection, TypescriptConfig,
+    UploadConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Header, Js},
-    json, text,
+    json, sharp_transformer, text,
 };
 
 use crate::apps::templates::website::src::{
@@ -14,6 +14,7 @@ use crate::apps::templates::website::src::{
     footer::config as footer_config,
     header::config,
     plugins::plugins,
+    utilities::get_url,
 };
 
 fn folders() -> Collection {
@@ -36,7 +37,6 @@ fn run_2(req: Req) -> bool {
 }
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:76
-// Not ported yet: upload.transformers, src/payload.config.ts:109
 pub fn config(config: Config) -> Config {
     let config = plugins().into_iter().fold(config, Config::plugin);
     config
@@ -102,10 +102,33 @@ pub fn config(config: Config) -> Config {
         .collection(media::media())
         .collection(categories::categories())
         .collection(users::users())
-        .cors(["http://localhost:3000"])
+        .cors(Cors {
+            origins: Origins::List(
+                [get_url::get_server_side_url().string()]
+                    .into_iter()
+                    .flatten()
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<String>>(),
+            ),
+            headers: Vec::new(),
+        })
         .global(config::header())
         .global(footer_config::footer())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(
+            UploadConfig::new().transformers([sharp_transformer().collection(
+                "media",
+                SharpCollection::new().focal_point(true).variants([
+                    ImageSize::new("thumbnail").width(300),
+                    ImageSize::new("square").width(500).height(500),
+                    ImageSize::new("small").width(600),
+                    ImageSize::new("medium").width(900),
+                    ImageSize::new("large").width(1400),
+                    ImageSize::new("xlarge").width(1920),
+                    ImageSize::new("og").width(1200).height(630).crop("center"),
+                ]),
+            )]),
+        )
         .jobs(Jobs::new().access(JobAccess::new().run(run_2)))
 }

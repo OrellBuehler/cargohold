@@ -30,7 +30,7 @@ read: ({ req: { user } }) => {
 })
 ```
 
-`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`. A constant that comes from `process.env` is read from the environment where it is used, so its value does not end up in the code.
+`prop`, `includes` and the like come from [`cargohold::js`](../js/README.md), which keeps JavaScript's rules for missing values, truthiness and comparisons. A function of the app with several steps becomes a function in the Rust file of its original, and small ones are written out where they are called. Constants get their value. A list, an object, a `Map` or a `Set` at the top of a file becomes a function that gives it, such as `labels()`.
 
 Hooks, endpoints, tasks and workflows that wait are converted too, with the Local API, loops, variables, `try` and `switch`:
 
@@ -71,6 +71,10 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `error instanceof QuotaError` | `error.is("QuotaError")` |
 | `errors.push({ path, message })`, `throw new ValidationError({ errors })` | `errors.append(…)`, `Err(Error::validation(…, field_errors(&errors)))` |
 | `await Promise.allSettled(hooks.map(send))` | a list of `settled(run_async(async { … }).await)` |
+| `const form = await req.formData()`, `payload.create({ …, file: { data, name, … } })` | `read_form(&req).await?`, `Create::new(…).file(File { … })` |
+| `await req.payload.auth({ headers: req.headers })` | `req.cms.auth(None, Authenticate { headers, … }).await?` |
+| `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, equal to Node's for 470 languages and countries |
+| `new Date(doc.date).toLocaleDateString('fr', { month: 'long', timeZone: 'Europe/Paris' })` | `DateFormat::new("fr").month("long").time_zone("Europe/Paris").format(…)` |
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
@@ -89,7 +93,54 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+
+## Settings from the environment
+
+Settings that depend on `process.env` still do after the port, also through constants and functions of the app:
+
+```ts
+cors: [getServerSideURL(), process.env.SHOP_URL || ''].filter(Boolean),
+debug: process.env.NODE_ENV !== 'production',
+collections: [Users, ...(process.env.WITH_NOTES ? [Notes] : [])],
+```
+
+```rust
+.cors(Cors { origins: Origins::List([get_url::get_server_side_url().string(), …]…), … })
+.debug(node_env() != "production")
+.collection(users::users())
+.when(env::var("WITH_NOTES").ok().is_truthy(), |config| config.collection(notes::notes()))
+```
+
+The tool reads both sides of a choice such as `test ? a : b` or `...(test && { … })` in a config, so it writes the same Rust whatever is set on the machine that runs it. No value of a variable ends up in the code. A setting that it cannot convert keeps the value from the port when that holds nothing of the environment, and is left out otherwise. The report lists both, every `if` or `switch` that a variable decided while the config was read, and the variables that the app reads but the Rust code does not.
+
+`next dev` and `next start` set `NODE_ENV` themselves. `node_env()` does the same: `production` in a release build, `development` in a debug build, unless the variable is set.
+
+## npm packages
+
+Calls of these packages are converted to `cargohold::js`, which answers like the originals:
+
+| Package | Converted |
+| --- | --- |
+| `date-fns` | `format` and `startOfWeek` with every language of the package, `formatISO`, `parseISO`, `add…`, `sub…`, `differenceIn…`, `startOf…`, `endOf…`, `is…`, `set…`, `get…`, `max`, `min` and `compareAsc` |
+| `lodash`, `lodash-es`, `lodash.get` and so on | `get`, `isEqual`, `isEmpty`, `pick`, `omit`, `cloneDeep`, `compact`, `chunk`, `uniq`, `uniqBy`, `groupBy`, `keyBy`, `sumBy`, `sortBy`, `orderBy`, `truncate`, `words`, the ones that change the case, and checks of a type |
+| `slugify` | with all options and languages, but not `slugify.extend` |
+| `nanoid`, `uuid`, `escape-html` | `nanoid()`, `v4()`, `escapeHtml()` |
+
+```ts
+const until = addDays(parseISO(data.start), 14)
+data.label = `until ${format(until, 'd. MMMM yyyy', { locale: de })}`
+data.slug = slugify(data.title, { lower: true, strict: true })
+```
+
+```rust
+let until = date_fns::add_days(date_fns::parse_iso(args.data.prop("start")), 14.0);
+args.data.assign("label", format!("until {}", date_fns::format_in(until, "d. MMMM yyyy", "de")?));
+let value = Slug::new().lower().strict().of(args.data.prop("title"))?;
+args.data.assign("slug", value);
+```
+
+A call of another package, or with a function or option that is not in the list, leaves a stub that names it.
 
 ## Plugins
 
@@ -122,6 +173,22 @@ editor: lexicalEditor({
 
 Features that the app made with `createServerFeature` have to be written by hand, the report names them.
 
+## Images and uploads
+
+`sharpTransformer({ … })` with its collections, image sizes and limits becomes `sharp_transformer()`, which Cargohold computes without the sharp library:
+
+```rust
+.upload(UploadConfig::new().transformers([sharp_transformer().collection(
+    "media",
+    SharpCollection::new().focal_point(true).variants([
+        ImageSize::new("thumbnail").width(300),
+        ImageSize::new("og").width(1200).height(630).crop("center"),
+    ]),
+)]))
+```
+
+A transformer that the app made itself becomes an `UploadTransformer`. Simple rules in `canTransform` are converted, the functions that work on files are stubs.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
@@ -130,7 +197,7 @@ Look for `Not ported yet` in the code, or go through the report. A function that
 // Not ported yet: src/hooks/setPrefix.ts:4
 //
 // ({ data }) => {
-//   data.prefix = nanoid()
+//   data.prefix = shortHash.unique(data.title)
 //   return data
 // }
 fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
@@ -138,7 +205,7 @@ fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
 }
 ```
 
-Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others.
+Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others. A function that you deleted stays away.
 
 ## Database and migrations
 
@@ -193,9 +260,9 @@ The report ends with the packages that the app's server code uses and what to do
 
 ## Payload's test configs
 
-`crates/port/testapps.sh` converts the configs in `testapps.txt`, the three small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
+`crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 161 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 185 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

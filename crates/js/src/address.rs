@@ -1,9 +1,8 @@
 use std::fmt;
 
 use cargohold_contracts::{Error, Result};
-use url::form_urlencoded;
 
-use crate::{Js, OrNull, Query, SearchParams};
+use crate::{Js, Query, SearchParams};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Url(url::Url);
@@ -93,15 +92,6 @@ impl Url {
         self.0.set_query((!search.is_empty()).then_some(search));
     }
 
-    pub fn params(&self) -> SearchParams {
-        let query = self.0.query().unwrap_or_default();
-        let mut params = SearchParams::default();
-        for (name, value) in form_urlencoded::parse(query.as_bytes()) {
-            params.append(&*name, &*value);
-        }
-        params
-    }
-
     fn change(&mut self, change: impl FnOnce(&mut SearchParams)) {
         let mut params = self.params();
         change(&mut params);
@@ -109,7 +99,7 @@ impl Url {
     }
 
     pub fn append_param(&mut self, name: impl Js, value: impl Js) {
-        self.change(|params| params.append(name, value));
+        self.change(|params| params.append_param(name, value));
     }
 
     pub fn delete_param(&mut self, name: impl Js) {
@@ -135,7 +125,7 @@ impl fmt::Display for Url {
 }
 
 impl Query for Url {
-    fn query_param(&self, name: &str) -> OrNull<String> {
-        self.params().query_param(name)
+    fn params(&self) -> SearchParams {
+        self.0.query().unwrap_or_default().into()
     }
 }

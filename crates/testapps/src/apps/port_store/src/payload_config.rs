@@ -1,8 +1,12 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, AutoRun, AutoRunCron, Cms, Collection, Config, Count, Create, Jobs, LocalApi,
-    Result, Schedule, Task, document, js::log, number, postgres, richtext::lexical, text,
+    AdminConfig, AutoRun, AutoRunCron, Cms, Collection, Config, Cors, Count, Create, Jobs,
+    LocalApi, Origins, Result, Schedule, Task, document,
+    js::{Js, log},
+    number, postgres,
+    richtext::lexical,
+    text,
 };
 
 use crate::apps::port_store::src::{collections, endpoints, jobs};
@@ -41,7 +45,16 @@ pub fn config(config: Config) -> Config {
         .collection(collections::memberships())
         .collection(organizations())
         .collection(messages())
-        .cors([])
+        .cors(Cors {
+            origins: Origins::List(
+                [env::var("WEBSITE_URL").ok().truthy_or("").string()]
+                    .into_iter()
+                    .flatten()
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<String>>(),
+            ),
+            headers: Vec::new(),
+        })
         .db(postgres(env::var("DATABASE_URL").unwrap_or_default()))
         .editor(lexical())
         .endpoint(endpoints::contact())

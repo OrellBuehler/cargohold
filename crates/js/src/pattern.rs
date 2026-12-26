@@ -156,7 +156,7 @@ fn after(text: &str, at: usize) -> usize {
     at + text[at..].chars().next().map_or(1, char::len_utf8)
 }
 
-fn all(text: &str, search: &impl Search) -> Vec<Found> {
+pub(crate) fn all(text: &str, search: &impl Search) -> Vec<Found> {
     let mut all = Vec::new();
     let mut from = 0;
     while from <= text.len()
