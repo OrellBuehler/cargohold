@@ -80,6 +80,16 @@ fn failed(answer: &Answer) -> Error {
     answer.error("GCS", code, message)
 }
 
+fn stored(answer: Answer, is_stored: bool) -> Result<Answer> {
+    if is_stored {
+        return Ok(answer);
+    }
+    let status = answer.status;
+    error!("Failed to upload to GCS: {}", failed(&answer).message);
+    let message = format!("Request failed with status code {}", status.as_u16());
+    Err(Error::api(message, status))
+}
+
 fn read(answer: &Answer) -> Result<Value> {
     Ok(serde_json::from_slice(&answer.body)?)
 }
@@ -153,6 +163,12 @@ impl Bucket {
         }
     }
 
+    async fn store(&self, call: Call<'_>) -> Result<Answer> {
+        let answer = Answer::read(self.request(call).await?).await?;
+        let is_stored = answer.status.is_success();
+        stored(answer, is_stored)
+    }
+
     pub async fn upload(&self, key: &str, content: FileContent, mime_type: &str) -> Result<()> {
         let size = size_of(&content).await?;
         let path = format!("/upload/storage/v1/b/{}/o", encode(&self.name));
@@ -162,12 +178,12 @@ impl Bucket {
                 .header(CONTENT_TYPE, mime_type)
                 .query("uploadType", "media");
             call.payload = part(&content, 0, size);
-            return self.call(call).await.map(drop);
+            return self.store(call).await.map(drop);
         }
         let call = call
             .header(HeaderName::from_static("x-upload-content-type"), mime_type)
             .query("uploadType", "resumable");
-        let started = self.call(call).await?;
+        let started = self.store(call).await?;
         let place = started.header(LOCATION);
         let place = place.ok_or_else(|| Error::internal("GCS did not name the upload"))?;
         let place = Url::parse(place)?;
@@ -183,9 +199,7 @@ impl Bucket {
                 true => answer.status.is_success(),
                 false => answer.status == StatusCode::PERMANENT_REDIRECT,
             };
-            if !is_stored {
-                return Err(failed(&answer));
-            }
+            stored(answer, is_stored)?;
         }
         Ok(())
     }

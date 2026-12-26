@@ -9,7 +9,7 @@ use indexmap::IndexMap;
 use super::{
     CloudAdapter, CloudCollection, CloudFolder, Location,
     fields::cloud_fields,
-    hooks::{normalize_prefix, public_original_url, select_locations},
+    hooks::{normalize_prefix, prefixed_urls, public_original_url, select_locations},
 };
 
 #[derive(Clone)]
@@ -186,6 +186,8 @@ fn extend(collection: &mut Collection, options: &CloudCollection, location: Loca
         .push(normalize_prefix(location.folder.clone()));
     if location.is_public {
         hooks.after_read.push(public_original_url(location.clone()));
+    } else if location.folder.is_composite && location.file_url.is_none() {
+        hooks.after_change.push(prefixed_urls());
     }
     collection.select = Some(select_locations(collection.select.take()));
 

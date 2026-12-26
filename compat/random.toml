@@ -238,6 +238,30 @@ request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S
 difference = '\.filesize: Payload \d+, Cargohold \d+$'
 
 [[on_purpose]]
+area = "files"
+reason = "A copy keeps the size and variants of its file when the provider names no length, Payload saves the size 0 and no variants"
+request = '^\s*duplicate media-with-direct-access'
+difference = '^duplicate: body\.doc\.(\S+\.)?filesize: Payload 0, Cargohold \d+$|^duplicate: body\.doc\.variants\.\S+: Payload null, Cargohold '
+
+[[on_purpose]]
+area = "files"
+reason = "What a provider answers to an upload is saved together with the document, Payload saves it with a second update, which adds a version"
+request = '^\s*(create|update|duplicate) \S*cloud'
+difference = '^versions: body\.(docs|totalDocs): Payload \d+( items)?, Cargohold \d+( items)?$'
+
+[[on_purpose]]
+area = "files"
+reason = "A draft with a file for a provider stays a draft with `locale=all`, the second update of Payload publishes it"
+request = '^\s*(create|update) \S*cloud\S*\?(\S*&)?locale=all'
+difference = '\._status\.\w+: Payload "published", Cargohold "draft"$'
+
+[[on_purpose]]
+area = "files"
+reason = "The test app makes an ID from the current time"
+request = '\btest-metadata\b'
+difference = '\.customStorageId: Payload "storage-\d+", Cargohold "storage-\d+"$'
+
+[[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Payload keeps the old times when the row of the document itself has nothing else to save"

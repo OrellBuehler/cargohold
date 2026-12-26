@@ -33,21 +33,45 @@ pub struct StoredFiles {
 }
 
 impl StoredFiles {
-    pub fn depth(&self, depth: Option<i64>) -> Option<i64> {
-        answered_depth(self.files.as_ref(), depth)
-    }
-
-    pub fn keep(self) {
-        if let Some(files) = self.files {
-            remove_unless_saved(&self.req, &self.collection, files);
-        }
+    pub fn keep(self) -> Option<Managed> {
+        let files = self.files?;
+        let is_remote = matches!(files.store, Store::Remote { .. });
+        let managed = is_remote.then(|| Managed::new(&self.req, files.has_metadata));
+        remove_unless_saved(&self.req, &self.collection, files);
+        managed
     }
 }
 
-fn answered_depth(files: Option<&NewFiles>, depth: Option<i64>) -> Option<i64> {
-    match files {
-        Some(files) if files.has_metadata => Some(0),
-        _ => depth,
+pub(crate) const MANAGED: &str = "_payloadManagedCloudStorage";
+
+pub struct Managed {
+    has_metadata: bool,
+    previous: Option<Value>,
+    req: Req,
+}
+
+impl Managed {
+    fn new(req: &Req, has_metadata: bool) -> Self {
+        let previous = req.context.get(MANAGED);
+        req.context.set(MANAGED, true);
+        Self {
+            has_metadata,
+            previous,
+            req: req.clone(),
+        }
+    }
+
+    pub fn depth(&self) -> Option<i64> {
+        self.has_metadata.then_some(0)
+    }
+}
+
+impl Drop for Managed {
+    fn drop(&mut self) {
+        match self.previous.take() {
+            Some(previous) => self.req.context.set(MANAGED, previous),
+            None => drop(self.req.context.remove(MANAGED)),
+        }
     }
 }
 
@@ -115,19 +139,21 @@ async fn stage(
 
 pub struct FileChange {
     collection: Arc<SanitizedCollection>,
+    managed: Managed,
     new: Option<NewFiles>,
     old: Vec<StoredFile>,
     req: Req,
 }
 
 impl FileChange {
-    pub fn depth(&self, depth: Option<i64>) -> Option<i64> {
-        answered_depth(self.new.as_ref(), depth)
+    pub fn depth(&self) -> Option<i64> {
+        self.managed.depth()
     }
 
     pub async fn finish<T>(self, result: Result<T>) -> Result<T> {
         let Self {
             collection,
+            managed: _managed,
             new,
             old,
             req,
@@ -185,8 +211,10 @@ pub async fn change_files(
     if collection.versions.is_enabled() && !is_managed(before) && is_managed(current) {
         describe_versions(req, collection, id, current).await?;
     }
+    let has_metadata = new.as_ref().is_some_and(|new| new.has_metadata);
     Ok(Some(FileChange {
         collection: collection.clone(),
+        managed: Managed::new(req, has_metadata),
         new,
         old,
         req: req.clone(),
