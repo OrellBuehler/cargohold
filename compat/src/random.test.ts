@@ -49,6 +49,12 @@ test('names every difference', () => {
   expect(differences({ a: null }, {}, 'body')).toEqual(['body.a: Payload null, Cargohold nothing'])
   expect(differences([1], [1, 2], 'body')).toEqual(['body: Payload 1 items, Cargohold 2 items'])
   expect(differences([1, 2, 1], [1, 2], 'body')).toEqual(['body: Payload 3 items, some twice, Cargohold 2 items'])
+  expect(
+    differences({ docs: [3, 3, 2], hasNextPage: true }, { docs: [3, 2, 1], hasNextPage: false }, 'body'),
+  ).toEqual(['body.docs: Payload 3 items, some twice, Cargohold 2 items'])
+  expect(
+    differences({ docs: [3, 3, 1], hasNextPage: true }, { docs: [3, 2, 1], hasNextPage: false }, 'body'),
+  ).toEqual(['body.docs: Payload 3 items, Cargohold 2 items'])
 })
 
 test('ignores the order of invalid fields', () => {

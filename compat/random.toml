@@ -292,6 +292,12 @@ difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
 area = "versions-and-globals"
+reason = "The ID 0 is a folder that does not exist, also when a document is only validated"
+request = '^ *validate [^\n]*"(folder|tags|parent\w*|_h_\w+)":(0|\[.*\b0\b.*\])'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
+area = "versions-and-globals"
 databases = ["postgres", "sqlite"]
 reason = "The parent of a new document has to exist, which is checked before the other fields. In Payload a document can name the ID that it will get, and deleting it never ends"
 request = '^ *(create|duplicate) [^\n]*\b(parent\w*|_h_\w+)"?: ?"?-?\d'
@@ -671,7 +677,7 @@ difference = '^(login|reset-password): body\.user\.(groupSaveToJWT|saveToJWTTab)
 [[on_purpose]]
 area = "login-and-access"
 reason = "A rule with several conditions in one object is ported with `.and()`, which gives an `and` list of the same meaning"
-request = '\baccess access-join-notes\b'
+request = '\baccess access-join-(articles|notes)\b'
 difference = '^access: body\.\w+\.where\.'
 
 [[on_purpose]]
