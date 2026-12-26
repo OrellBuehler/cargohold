@@ -67,7 +67,9 @@ Reading:
 Writing:
 
 - Every relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the same transaction invalid.
-- An empty object in a block or a translated field is kept. Mongoose leaves it out.
+- An empty object in a block is kept. Mongoose leaves it out.
+- A document without the id that it needs is refused, Payload stores it with the id `null`. A document whose id has a comma can be read, Payload takes the id for a list.
+- Whether a value that has to be unique is taken is not asked for text that is no id. Payload finds any document then.
 - A field named `id` inside a group or a tab is stored. Payload loses it.
 - Point fields always get their index. A row or block without its point is stored without one, because MongoDB cannot index a list in which some points are empty. Payload stores an empty point there and can fail with a server error.
 - The collection `globals` gets no indexes. It has one document per global, and Payload creates indexes for one global that get in the way of another one.
