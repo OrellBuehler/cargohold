@@ -308,7 +308,7 @@ difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|\bbody\.errors
 area = "official-plugins"
 apps = ["plugin-mcp"]
 reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
-difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$|^create: body\.(data: Payload \{"doc":null\}, Cargohold nothing|errors: Payload 1 items, Cargohold 2 items)$'
+difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$|^access: body\.fields\.sessions\.fields: Payload true, |^create: body\.(data: Payload \{"doc":null\}, Cargohold nothing|errors: Payload 1 items, Cargohold 2 items)$'
 
 [[on_purpose]]
 area = "official-plugins"
