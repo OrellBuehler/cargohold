@@ -212,7 +212,7 @@ impl Store {
         };
         let is_update = target.is_some();
         let own_id = data.get("id").filter(|_| self.allow_id_on_create).cloned();
-        if !is_update && data.get("createdAt").is_none_or(Value::is_null) {
+        if !is_update && !data.get("createdAt").is_some_and(is_truthy) {
             data.insert("createdAt".into(), now_iso().into());
         }
         let mode = Mode {

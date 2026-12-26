@@ -4,7 +4,7 @@
 
 [[excluded]]
 reason = "Payload itself cannot load this file at the pinned commit: it imports `ensureCompilationIsDone` from a helper that no longer has it."
-tests = ["trailing-slash"]
+tests = ["authorship", "trailing-slash"]
 
 [[excluded]]
 reason = "Opens a page of the app's own front end, which the CMS does not serve."
