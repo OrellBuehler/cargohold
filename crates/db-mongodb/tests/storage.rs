@@ -6,7 +6,7 @@ use cargohold::{
         Create, DbContext, DeleteMany, DropDatabase, Execute, ExecuteScript, Find, FindOne, Reset,
         UpdateMany, UpdateOne,
     },
-    document, field, join, json, number, relationship, text,
+    document, field, join, json, number, point, relationship, text,
 };
 use cargohold_db_mongodb::{MongoDb, is_write_conflict, mongodb, options::Collation};
 use common::{create, indexes, insert, start, stored, with_database, with_url};
@@ -377,6 +377,47 @@ async fn unique_indexes_skip_documents_without_a_required_field() {
         create(&cms, &ctx, "posts", post.clone()).await;
         let again = cms.db.create(&ctx, Create::new("posts", post)).await;
         assert!(again.unwrap_err().is("ValidationError"));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn places_are_only_searched_in_points() {
+    with_database("points", async |db, _| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("title"))
+            .field(point("place"));
+        let cms = start(Config::new("secret", db).collection(posts)).await;
+        let ctx = DbContext::default();
+        let place = json!({ "type": "Point", "coordinates": [8.5, 47.4] });
+        let post = document! { "title": "One", "place": place };
+        create(&cms, &ctx, "posts", post).await;
+        let square = json!({
+            "type": "Polygon",
+            "coordinates": [[[8, 47], [9, 47], [9, 48], [8, 48], [8, 47]]],
+        });
+        let cases = [
+            ("near", json!("8.5,47.4,1000"), 1),
+            ("near", json!("8.5,47.4"), 0),
+            ("near", json!("8.5,1000,1000"), 0),
+            ("near", json!("x,47.4,1000"), 0),
+            ("within", square.clone(), 1),
+            ("intersects", square, 1),
+            ("within", json!("x"), 0),
+            ("intersects", json!({ "type": "Point" }), 0),
+        ];
+        for (operator, value, count) in cases {
+            let search = |path: &str| {
+                let filter = json!({ path: { operator: value } });
+                cms.db.find(&ctx, Find::new("posts").filter(filter))
+            };
+            let found = search("place").await.unwrap();
+            assert_eq!(found.docs.len(), count, "{operator} {value}");
+            let error = search("title").await.unwrap_err();
+            let path = format!("title.{operator}");
+            assert_eq!(error.data, Some(json!([{ "path": path }]).into()));
+        }
     })
     .await;
 }

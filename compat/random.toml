@@ -36,6 +36,7 @@ apps = ["port-example"]
 # `request` is matched against the decoded request, followed by one line for each part of it, such as
 # "point exists" or "sort text many". `difference` is matched against the line of the report.
 # A status 5xx or no answer needs a `difference` that names it.
+# With `database` it counts only for that one.
 
 [[on_purpose]]
 area = "web-and-rest"
@@ -172,3 +173,58 @@ area = "test-harness"
 reason = "The documents of this collection grow so fast with the depth that Payload does not answer in time either"
 request = '^/unrestricted\?.*depth='
 difference = 'Cargohold no answer'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "A limit that is negative or no number gives all documents, as on the other databases"
+request = '[?&]limit=(?![\d.]+(&|$))'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "`select` takes every value except `false` as `true`, as on the other databases"
+request = 'select[^=\n]*=(?!(true|false)(&|$))'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "`not_like` leaves out a date or a relationship, Payload finds only those that have it"
+request = '^(date|relationship|upload)( of several blocks)? not_like='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "Lists of dates work, Payload ignores the condition"
+request = '^date( of several blocks)? (all|in|not_in)(\[\])?='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "A relationship with an invalid id matches nothing, and everything with `not_equals`. Payload ignores the condition or finds nothing"
+request = '^(relationship|upload)( of several blocks)? \S+=odd$'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "`near`, `within` and `intersects` are an error on fields that are no points, as on the other databases"
+request = '^(?!point)\S+( of several blocks)? (intersects|near|within)='
+difference = '^status: Payload 200, Cargohold 400 '
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "A default value that a function does not know is `null`, JavaScript has `undefined`"
+difference = '\.defaultValueFromReq: Payload nothing, Cargohold null$'
+
+[[on_purpose]]
+area = "mongodb"
+database = "mongodb"
+reason = "Counts with `near` are exact, and an impossible place matches nothing. Payload counts all documents"
+request = '^point( of several blocks)? near='
+difference = '^body\.'

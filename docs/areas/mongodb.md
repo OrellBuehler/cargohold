@@ -46,7 +46,10 @@ Filters:
 - `in` and `not_in` work on `relationTo`, `exists` works on `id`, and `not_equals`, `in` and `not_in` take `{ relationTo, value }`.
 - Relationships to several collections use the language of the request when they are translated.
 - 24 letters that look like an ObjectID are searched as text in `contains` on a text field.
-- `near` without a distance matches nothing. Counts with `near` are exact, and documents found with `near` have their join fields.
+- `not_like` on a date or a relationship leaves out that value. Payload finds only the documents that have it.
+- Lists of dates work in `in`, `not_in` and `all`.
+- `near` without a distance or with an impossible place matches nothing. Counts with `near` are exact, and documents found with `near` have their join fields.
+- `near`, `within` and `intersects` are an error on fields that are no points, as on Postgres.
 - A filter of a join field to several collections can go through a relationship, such as `category.name`. Payload finds nothing then.
 
 Reading:
@@ -55,6 +58,8 @@ Reading:
 - Join fields sort by all given fields, Payload by the first one.
 - A join field that is read in all languages has the documents of all languages.
 - `skip` moves the start of `find`.
+- A limit that is negative or no number gives all documents, as on Postgres. Payload gives 10 or none on MongoDB.
+- `select` takes every value except `false` as `true`, as on Postgres.
 
 Writing:
 

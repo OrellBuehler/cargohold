@@ -69,7 +69,7 @@ test('ignores the order of invalid fields', () => {
 })
 
 test('finds a difference that is on purpose', async () => {
-  const { purposes } = await readRandomRules()
+  const { purposes } = await readRandomRules('postgres')
   const reason = (path: string, difference: string, ...shapes: string[]) =>
     purposeOf(purposes, { kind: '', pairs: shapes.map((shape) => ({ key: '', shape, value: '' })), path }, difference)?.reason
   const total = 'body.totalDocs: Payload 1, Cargohold 2'

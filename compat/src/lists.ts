@@ -89,14 +89,14 @@ export const readExclusions = async (database: string) => {
   return exclusions
 }
 
-export const readRandomRules = async () => {
+export const readRandomRules = async (database: string) => {
   const file = TOML.parse(await readFile(path.join(compatDir, 'random.toml'), 'utf8')) as {
     excluded: { apps: string[]; reason: string }[]
     on_purpose: Purpose[]
   }
   return {
     exclusions: new Map(file.excluded.flatMap(({ apps, reason }) => apps.map((app) => [app, reason]))),
-    purposes: file.on_purpose,
+    purposes: file.on_purpose.filter((purpose) => (purpose.database ?? database) === database),
   }
 }
 

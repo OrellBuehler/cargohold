@@ -177,16 +177,15 @@ fn near(path: &str, value: &Value) -> Document {
         };
         (!number.is_nan()).then_some(number)
     };
-    let (Some(longitude), Some(latitude)) = (number(0), number(1)) else {
+    let longitude = number(0).filter(|longitude| longitude.abs() <= 180.0);
+    let latitude = number(1).filter(|latitude| latitude.abs() <= 90.0);
+    let (max, min) = (number(2), number(3));
+    let (Some(longitude), Some(latitude), Some(_)) = (longitude, latitude, max.or(min)) else {
         return one_of(path, Operator::In, vec![]);
     };
     let mut search = doc! {
         "$geometry": { "type": "Point", "coordinates": [longitude, latitude] },
     };
-    let (max, min) = (number(2), number(3));
-    if max.is_none() && min.is_none() {
-        return one_of(path, Operator::In, vec![]);
-    }
     if let Some(max) = max.filter(|max| *max != 0.0) {
         search.insert("$maxDistance", max);
     }
@@ -204,10 +203,11 @@ fn numbers(value: &Value) -> Bson {
     }
 }
 
-fn geometry(value: &Value) -> Bson {
-    let Value::Object(shape) = value else {
-        return to_bson(value.clone());
-    };
+fn geometry(value: &Value) -> Option<Bson> {
+    let shape = value.as_object()?;
+    if !shape.get("type")?.is_string() || !shape.get("coordinates")?.is_array() {
+        return None;
+    }
     let entries = shape.iter().map(|(name, value)| {
         let value = match name.as_str() {
             "coordinates" => numbers(value),
@@ -215,7 +215,7 @@ fn geometry(value: &Value) -> Bson {
         };
         (name.clone(), value)
     });
-    Bson::Document(entries.collect())
+    Some(Bson::Document(entries.collect()))
 }
 
 fn cast_id(kind: IdKind, value: &Value) -> Option<Bson> {
@@ -623,8 +623,18 @@ impl<'b> Search<'b> {
             let ids = self.access.distinct(related, &on, query).await?;
             return Ok(Some(doc! { "_id": { "$in": ids } }));
         }
-        if is_nested && operator == Operator::All {
-            return Err(Error::query([format!("{}.all", self.condition.path)]));
+        let is_refused = match operator {
+            Operator::All => is_nested,
+            Operator::Intersects | Operator::Near | Operator::Within => {
+                !matches!(field.kind, FieldKind::Point(_))
+            }
+            _ => false,
+        };
+        if is_refused {
+            return Err(Error::query([format!(
+                "{}.{operator}",
+                self.condition.path
+            )]));
         }
         let has_nested = is_nested
             || value
@@ -643,10 +653,10 @@ impl<'b> Search<'b> {
         Ok(match (operator, relation) {
             (Operator::Exists, _) => Some(exists(Some(field), path, value)),
             (Operator::Near, _) => Some(near(path, value)),
-            (Operator::Within | Operator::Intersects, _) => {
-                let shape = doc! { "$geometry": geometry(value) };
-                Some(compared(path, operator, shape.into()))
-            }
+            (Operator::Within | Operator::Intersects, _) => Some(match geometry(value) {
+                Some(shape) => compared(path, operator, doc! { "$geometry": shape }.into()),
+                None => one_of(path, operator, vec![]),
+            }),
             (_, Some(relation)) => Some(self.by_relation(field, relation, path)),
             _ => by_value(field, path, operator, value),
         })
