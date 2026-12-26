@@ -5,7 +5,7 @@ use super::{
     Body, Kind, Output, Result, Source, Stop, Term, Translator,
     calls::single,
     conditions::Condition,
-    mentions, passed, stop,
+    mentions, passed, statement_end, stop,
     values::{bare, boolean},
     waits::WAITS_IN_CALLBACK,
 };
@@ -47,6 +47,33 @@ impl Items {
     }
 }
 
+const FAILS_IN_CALLBACK: &str = "calls something that can fail inside of a list callback";
+
+fn can_fail(code: &str) -> bool {
+    let mut rest = code;
+    while let Some(at) = rest.find(['"', '?', '(']) {
+        let (before, after) = rest.split_at(at);
+        rest = &after[1..];
+        let end = match after.as_bytes()[0] {
+            b'?' => return true,
+            b'"' if before.ends_with("r#") => rest.find("\"#").map(|end| end + 2),
+            b'"' => {
+                let mut is_escaped = false;
+                let end = rest.bytes().position(|letter| {
+                    let ends = letter == b'"' && !is_escaped;
+                    is_escaped = letter == b'\\' && !is_escaped;
+                    ends
+                });
+                end.map(|end| end + 1)
+            }
+            _ if before.ends_with("run") => Some(statement_end(rest)),
+            _ => Some(0),
+        };
+        rest = &rest[end.unwrap_or(rest.len())..];
+    }
+    false
+}
+
 impl<'a> Translator<'_, 'a> {
     fn visited(
         &mut self,
@@ -74,6 +101,9 @@ impl<'a> Translator<'_, 'a> {
         self.names.remove(&name);
         self.names.remove(&index);
         let code = passed(bare(&code?), &name);
+        if can_fail(&code) {
+            return stop(FAILS_IN_CALLBACK);
+        }
         let index = mentions(&code, &index).then_some(index);
         let shown = match mentions(&code, &name) {
             true => name.clone(),
@@ -154,7 +184,7 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn converted(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Term> {
+    pub fn converted(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Term> {
         if self.is_global(callback) {
             let item = &given[0];
             let name = self.snippet(callback);
@@ -214,6 +244,9 @@ impl<'a> Translator<'_, 'a> {
         self.names.remove(&one);
         self.names.remove(&two);
         let code = passed(&passed(bare(&code?), &one), &two);
+        if can_fail(&code) {
+            return stop(FAILS_IN_CALLBACK);
+        }
         Ok(format!("|{one}, {two}| {code}"))
     }
 
@@ -271,7 +304,10 @@ impl<'a> Translator<'_, 'a> {
                     let names = self.names.clone();
                     match (self.all_converted(object, callback), source) {
                         (Err(Stop::Reason(reason)), source)
-                            if reason.ends_with(WAITS_IN_CALLBACK) && !self.is_in_callback =>
+                            if [FAILS_IN_CALLBACK, WAITS_IN_CALLBACK]
+                                .iter()
+                                .any(|known| reason.ends_with(known))
+                                && !self.is_in_callback =>
                         {
                             self.names = names;
                             match source {

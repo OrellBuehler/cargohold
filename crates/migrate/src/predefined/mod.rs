@@ -14,7 +14,7 @@ use variants::Direction;
 
 use crate::{create::raw_string, snapshot::Snapshot};
 
-const NAMES: [&str; 5] = [
+pub const NAMES: [&str; 5] = [
     "blocks-as-json",
     "localize-status",
     "relationships-v2-v3",
@@ -34,9 +34,9 @@ pub struct Created {
     pub down: Code,
 }
 
-pub fn named(path: &str, is_file: bool) -> Result<Option<&'static str>> {
+pub fn named(names: &[&'static str], path: &str, is_file: bool) -> Result<Option<&'static str>> {
     let missing = |name: &str| Error::internal(format!("Canned migration {name} not found."));
-    let known = |name: &str| NAMES.into_iter().find(|known| *known == name);
+    let known = |name: &str| names.iter().copied().find(|known| *known == name);
     if path.starts_with("@payloadcms/db-") {
         let name = path.splitn(3, '/').nth(2).unwrap_or_default();
         return known(name).map(Some).ok_or_else(|| missing(name));

@@ -1,11 +1,13 @@
-use cargohold::{Config, TypescriptConfig, console_email};
+use cargohold::{Config, TypescriptConfig, UploadConfig, console_email};
 
-use crate::apps::email::{
-    collections::{media, posts},
-    globals::menu,
+use crate::apps::{
+    email::{
+        collections::{media, posts},
+        globals::menu,
+    },
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
 };
 
-// Not ported yet: upload.transformers, email/config.ts:31
 pub fn config(config: Config) -> Config {
     config
         .email(console_email())
@@ -13,4 +15,5 @@ pub fn config(config: Config) -> Config {
         .collection(media::media_collection())
         .global(menu::menu_global())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers([media_sharp_transformer("media")]))
 }

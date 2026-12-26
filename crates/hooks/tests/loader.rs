@@ -8,8 +8,8 @@ use std::{
 
 use cargohold::{
     AccessArgs, BeforeOperationArgs, BoxFuture, Cms, Collection, Config, Create, Document, Error,
-    Find, Load, LocalApi, Memory, Req, RequestOptions, Result, User, Value, document, group, json,
-    number, relationship, start, text,
+    Find, Global, Load, LocalApi, Localization, Memory, Req, RequestOptions, Result, UpdateGlobal,
+    User, Value, document, group, json, number, relationship, start, text,
 };
 use cargohold_hooks::join_all;
 
@@ -221,5 +221,27 @@ fn documents_that_wait_for_other_ones_are_loaded() {
             .unwrap();
         assert_eq!(docs[0].as_ref().unwrap()["parent"]["title"], "a");
         assert_eq!(docs[1].as_ref().unwrap()["title"], "a");
+    });
+}
+
+#[test]
+fn documents_of_an_updated_global_fall_back_to_the_default_language() {
+    run(async {
+        let global = Global::new("menu").field(relationship("page", "pages"));
+        let config = Config::new("secret", Memory)
+            .localization(Localization::new(["en", "de"].map(Into::into), "en"))
+            .collection(collection("pages").field(text("title").localized()))
+            .global(global);
+        let cms = start(config).await.unwrap();
+        let page = create(&cms, "pages", document! { "title": "Home" }).await;
+        let menu = document! { "page": page };
+        let update = |data| {
+            UpdateGlobal::new("menu", data)
+                .override_access(true)
+                .depth(1)
+        };
+        cms.update_global(update(menu)).await.unwrap();
+        let menu = cms.update_global(update(document! {}).locale("de")).await;
+        assert_eq!(menu.unwrap()["page"]["title"], "Home");
     });
 }

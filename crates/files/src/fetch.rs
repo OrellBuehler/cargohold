@@ -1,12 +1,8 @@
-use std::{
-    io,
-    net::{IpAddr, SocketAddr},
-    sync::{Arc, LazyLock},
-    time::Duration,
-};
+use std::net::{IpAddr, SocketAddr};
 
+use bytes::Bytes;
 use cargohold_contracts::{
-    Body, Error, ExternalHeadersArgs, File, Req, Result, SkipSafeFetch, Upload,
+    Body, Error, ExternalHeadersArgs, File, Req, Response, Result, SkipSafeFetch, Upload,
 };
 use http::{
     HeaderMap, HeaderName, HeaderValue, Request, StatusCode,
@@ -18,23 +14,16 @@ use http::{
 use http_body_util::{BodyExt, Empty};
 use hyper::{body::Incoming, client::conn::http1};
 use hyper_util::rt::TokioIo;
-use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
-use tokio::{
-    io::{AsyncRead, AsyncWrite},
-    net::{TcpStream, lookup_host},
-    time::timeout,
-};
-use tokio_rustls::TlsConnector;
+use tokio::{net::lookup_host, time::timeout};
 use url::{Host, Url};
 
 use crate::{
     address::{allow_list, is_allowed, is_public, origin, parse, resolve},
+    client::{ANSWER, CONNECT, connect, host_of, into_body},
     data::ExternalFile,
 };
 
 const MAX_REDIRECTS: usize = 3;
-const CONNECT: Duration = Duration::from_secs(10);
-const ANSWER: Duration = Duration::from_secs(300);
 
 pub struct Fetched {
     pub url: Url,
@@ -47,8 +36,7 @@ impl Fetched {
     }
 
     pub fn into_body(self) -> Body {
-        let body = self.response.into_body().map_err(Error::from);
-        Body::Stream(Box::pin(body.into_data_stream()))
+        into_body(self.response.into_body())
     }
 }
 
@@ -100,6 +88,12 @@ pub async fn fetch(
         }
     }
     unreachable!("the loop only ends with an answer")
+}
+
+pub async fn fetch_trusted(url: &str, headers: HeaderMap) -> Result<Response> {
+    let upload = Upload::new().skip_safe_fetch(true);
+    let fetched = fetch(&upload, parse(url, None)?, true, |_| headers.clone()).await?;
+    Ok(fetched.response.map(into_body))
 }
 
 pub async fn download(req: &Req, upload: &Upload, file: &ExternalFile) -> Result<File> {
@@ -193,10 +187,7 @@ async fn send(
     ] {
         headers.remove(name);
     }
-    headers.insert(
-        HOST,
-        HeaderValue::from_str(&url[url::Position::BeforeHost..url::Position::AfterPort])?,
-    );
+    headers.insert(HOST, HeaderValue::from_str(host_of(url))?);
     headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
     headers
         .entry(ACCEPT)
@@ -205,40 +196,13 @@ async fn send(
         .entry(USER_AGENT)
         .or_insert(HeaderValue::from_static("cargohold"));
     let target = &url[url::Position::BeforePath..url::Position::AfterQuery];
-    let mut request = Request::get(target).body(Empty::new())?;
+    let mut request = Request::get(target).body(Empty::<Bytes>::new())?;
     *request.headers_mut() = headers;
 
     let addresses = timeout(CONNECT, addresses(url, is_trusted)).await??;
-    let stream = timeout(CONNECT, TcpStream::connect(&addresses[..])).await??;
-    if url.scheme() == "http" {
-        return exchange(stream, request).await;
-    }
-    let name = match url.host() {
-        Some(Host::Domain(host)) => ServerName::try_from(host.to_owned())?,
-        _ => ServerName::IpAddress(addresses[0].ip().into()),
-    };
-    let connect = TlsConnector::from(tls()?).connect(name, stream);
-    exchange(timeout(CONNECT, connect).await??, request).await
-}
-
-async fn exchange(
-    stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static,
-    request: Request<Empty<&'static [u8]>>,
-) -> Result<http::Response<Incoming>, Failure> {
+    let stream = connect(url, &addresses).await;
+    let stream = stream.map_err(|error| Failure::Failed(error.message.clone()))?;
     let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await?;
     tokio::spawn(connection);
     Ok(timeout(ANSWER, sender.send_request(request)).await??)
-}
-
-fn tls() -> io::Result<Arc<ClientConfig>> {
-    static CONFIG: LazyLock<Result<Arc<ClientConfig>, rustls::Error>> = LazyLock::new(|| {
-        let provider = Arc::new(rustls_graviola::default_provider());
-        let roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let config = ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-        Ok(Arc::new(config))
-    });
-    CONFIG.clone().map_err(io::Error::other)
 }

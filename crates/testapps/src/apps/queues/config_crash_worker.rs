@@ -1,11 +1,14 @@
+use std::env;
+
 use cargohold::{
     AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
-    ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, Result, Step, SyncFunction,
-    Task, TaskArgs, TypescriptConfig, Workflow, WorkflowArgs, checkbox, document,
-    js::{Assign, Js, Prop},
+    ConcurrencyArgs, Config, Document, Field, IdColumn, Jobs, ProcessingOrder, Result, Step,
+    SyncFunction, Task, TaskArgs, TypescriptConfig, Value, Workflow, WorkflowArgs, checkbox,
+    document,
+    js::{Assign, Js, Prop, When},
     number, relationship, rich_text,
     richtext::lexical,
-    steps, text,
+    sqlite, steps, text,
 };
 
 use crate::apps::queues::{
@@ -66,7 +69,6 @@ pub async fn update_post_json_workflow_handler(args: WorkflowArgs) -> Result<()>
     steps([first, second]).call(args).await
 }
 
-// Not ported yet: db (sqliteAdapter), queues/config.crashWorker.ts:17
 pub fn config(config: Config) -> Config {
     config
         .admin(AdminConfig::new().auto_login(AutoLogin {
@@ -282,4 +284,49 @@ pub fn config(config: Config) -> Config {
                 ]),
         )
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .db(sqlite(
+            env::var("SQLITE_URL")
+                .ok()
+                .truthy_or(env::var("DATABASE_URL").ok())
+                .truthy_or("file:./payload.db")
+                .to_text(),
+        )
+        .when(
+            (if env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuid") {
+                Some(Value::from("uuid"))
+            } else if env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuidv7") {
+                Some(Value::from("uuidv7"))
+            } else {
+                None
+            })
+            .is_truthy(),
+            |options| {
+                options
+                    .when(
+                        env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuid"),
+                        |options| options.id_type(IdColumn::Uuid),
+                    )
+                    .when(
+                        !env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuid"),
+                        |options| {
+                            options.when(
+                                env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuidv7"),
+                                |options| options.id_type(IdColumn::UuidV7),
+                            )
+                        },
+                    )
+            },
+        )
+        .when(
+            !(if env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuid") {
+                Some(Value::from("uuid"))
+            } else if env::var("PAYLOAD_DATABASE").ok().is("sqlite-uuidv7") {
+                Some(Value::from("uuidv7"))
+            } else {
+                None
+            })
+            .is_truthy(),
+            |options| options.auto_increment(true),
+        )
+        .push(false))
 }

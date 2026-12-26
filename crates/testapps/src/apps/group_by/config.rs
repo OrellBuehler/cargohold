@@ -1,10 +1,10 @@
-use cargohold::{Config, TypescriptConfig, richtext::lexical};
+use cargohold::{Config, TypescriptConfig, UploadConfig, richtext::lexical};
 
-use crate::apps::group_by::collections::{
-    categories, media, no_groupable, pages, posts, relationships,
+use crate::apps::{
+    group_by::collections::{categories, media, no_groupable, pages, posts, relationships},
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
 };
 
-// Not ported yet: upload.transformers, group-by/config.ts:39
 pub fn config(config: Config) -> Config {
     config
         .collection(pages::pages_collection())
@@ -15,4 +15,5 @@ pub fn config(config: Config) -> Config {
         .collection(no_groupable::no_groupable_collection())
         .editor(lexical())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers([media_sharp_transformer("media")]))
 }

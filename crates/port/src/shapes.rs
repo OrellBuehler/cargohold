@@ -53,12 +53,14 @@ pub enum Kind {
     Components,
     Concurrency,
     Cors,
+    Count,
     Database,
     DbName,
     DefaultValue,
     Document,
     Each(&'static Kind),
     Editor,
+    Email,
     Endpoint,
     Endpoints,
     Enumeration(&'static str, &'static [(&'static str, &'static str)]),
@@ -73,6 +75,7 @@ pub enum Kind {
     Int,
     Json,
     JsonSchema,
+    KeyValue,
     Label,
     Labels,
     Languages,
@@ -85,20 +88,28 @@ pub enum Kind {
     Or(&'static Kind, &'static Kind),
     Path,
     Plugin,
+    Port,
+    Present,
     ProcessingOrder,
     SaveToJwt,
     Select,
     Shape(&'static Shape),
     Skip,
+    SmtpLogin,
+    SmtpOptions,
+    SmtpService,
+    SmtpTransport,
     Sort,
     Struct(&'static Shape),
     Text,
     Texts,
     Timezone,
     Toggle(&'static Kind),
+    Transformers,
     Variant(&'static str, &'static Kind),
     Virtual,
     Where,
+    WithMetadata,
 }
 
 use Kind::{
@@ -133,6 +144,14 @@ pub static EXTERNAL_HEADERS: Signature =
 pub static THUMBNAIL: Signature = synchronous("Document", "Option<String>", "None");
 pub static UPLOAD_HANDLER: Signature = asynchronous("UploadHandlerArgs", "Option<Response>");
 pub static IMAGE_NAME: Signature = synchronous("ImageNameArgs", "String", "args.original_name");
+pub static CAN_TRANSFORM: Signature = asynchronous("CanTransformArgs", "TransformPlan");
+pub static TRANSFORM_FILE: Signature = asynchronous("TransformFileArgs", "TransformedFile");
+pub static TRANSFORM_REQUEST: Signature =
+    asynchronous("TransformRequestArgs", "TransformedRequest");
+pub static TRANSFORM_VARIANT: Signature =
+    asynchronous("TransformVariantArgs", "Option<TransformedVariant>");
+pub static VALIDATE_TRANSFORM: Signature = asynchronous("TransformValidateArgs", "Validity");
+pub static WITH_METADATA: Signature = asynchronous("WithMetadataArgs", "bool");
 pub static AUTH_EMAIL: Signature = asynchronous("AuthEmailArgs", "String");
 pub static STRATEGY: Signature = asynchronous("AuthStrategyArgs", "AuthStrategyResult");
 pub static OVERRIDE_FIELD: Signature = synchronous("Field", "Field", "args");
@@ -1504,6 +1523,114 @@ static DECLARE: Shape = Shape {
     props: &[prop("ignoreTSError", "ignore_ts_error", Bool)],
 };
 
+pub static UPLOAD_TRANSFORMER: Shape = Shape {
+    name: "UploadTransformer",
+    new: &[("slug", Text)],
+    props: &[
+        prop("canTransform", "can_transform", Function(&CAN_TRANSFORM)),
+        prop(
+            "handleRequest",
+            "handle_request",
+            Function(&TRANSFORM_REQUEST),
+        ),
+        prop("init", "init", Function(&PLUGIN)),
+        prop("mimeTypes", "mime_types", List(&Text)),
+        prop(
+            "transformDefinitions",
+            "transform_definitions",
+            List(&Kind::Shape(&TRANSFORM_DEFINITION)),
+        ),
+        prop("transformFile", "transform_file", Function(&TRANSFORM_FILE)),
+        prop(
+            "transformVariant",
+            "transform_variant",
+            Function(&TRANSFORM_VARIANT),
+        ),
+    ],
+};
+
+static TRANSFORM_DEFINITION: Shape = Shape {
+    name: "TransformDefinition",
+    new: &[("key", Text), ("schema", Json)],
+    props: &[prop("validate", "validate", Function(&VALIDATE_TRANSFORM))],
+};
+
+pub static SHARP: &[Prop] = &[
+    prop("sharp", "", Skip),
+    prop("slug", "slug", Text),
+    prop("dynamic", "dynamic", Toggle(&Kind::Struct(&SHARP_DYNAMIC))),
+];
+
+pub static SHARP_COLLECTION: Shape = Shape {
+    name: "SharpCollection",
+    new: &[],
+    props: &[
+        prop("constructorOptions", "constructor_options", Document),
+        prop("crop", "crop", Bool),
+        prop("focalPoint", "focal_point", Bool),
+        prop("formatOptions", "format_options", Document),
+        prop("resizeOptions", "resize_options", Document),
+        prop("trimOptions", "trim_options", Json),
+        prop("variants", "variants", List(&Kind::Shape(&IMAGE_SIZE))),
+        prop("withMetadata", "with_metadata", Kind::WithMetadata),
+    ],
+};
+
+static SHARP_DYNAMIC: Shape = Shape {
+    name: "SharpDynamic",
+    new: &[],
+    props: &[
+        prop("collections", "collections", Maybe(&List(&Text))),
+        prop(
+            "fit",
+            "fit",
+            Kind::Enumeration(
+                "images::Fit",
+                &[
+                    ("contain", "Contain"),
+                    ("cover", "Cover"),
+                    ("fill", "Fill"),
+                    ("inside", "Inside"),
+                    ("outside", "Outside"),
+                ],
+            ),
+        ),
+        prop("maxHeight", "max_height", Int),
+        prop("maxPixels", "max_pixels", Int),
+        prop("maxWidth", "max_width", Int),
+        prop(
+            "position",
+            "position",
+            Kind::Enumeration(
+                "images::Position",
+                &[
+                    ("attention", "Attention"),
+                    ("bottom", "Bottom"),
+                    ("center", "Centre"),
+                    ("centre", "Centre"),
+                    ("east", "Right"),
+                    ("entropy", "Entropy"),
+                    ("left", "Left"),
+                    ("left bottom", "LeftBottom"),
+                    ("left top", "LeftTop"),
+                    ("north", "Top"),
+                    ("northeast", "RightTop"),
+                    ("northwest", "LeftTop"),
+                    ("right", "Right"),
+                    ("right bottom", "RightBottom"),
+                    ("right top", "RightTop"),
+                    ("south", "Bottom"),
+                    ("southeast", "RightBottom"),
+                    ("southwest", "LeftBottom"),
+                    ("top", "Top"),
+                    ("west", "Left"),
+                ],
+            ),
+        ),
+        prop("withoutEnlargement", "without_enlargement", Bool),
+    ],
+};
+
 static UPLOAD_CONFIG: Shape = Shape {
     name: "UploadConfig",
     new: &[],
@@ -1520,6 +1647,7 @@ static UPLOAD_CONFIG: Shape = Shape {
         prop("sessions", "sessions", Document),
         prop("tempFileDir", "temp_file_dir", Kind::Path),
         prop("transfer", "transfer", Document),
+        prop("transformers", "transformers", Kind::Transformers),
         prop("uploadTimeout", "upload_timeout", Int),
         prop("uriDecodeFileNames", "uri_decode_file_names", Bool),
         prop("useTempFiles", "use_temp_files", Bool),
@@ -1555,7 +1683,69 @@ pub static BLOCK_SHAPE: Shape = Shape {
 
 pub static POOL: &[Prop] = &[
     prop("idleTimeoutMillis", "idle_timeout", Kind::Milliseconds),
-    prop("max", "max_connections", Int),
+    prop("max", "max_connections", Kind::Count),
+];
+
+pub static RESEND: Shape = Shape {
+    name: "resend_email",
+    new: &[
+        ("apiKey", Text),
+        ("defaultFromAddress", Text),
+        ("defaultFromName", Text),
+    ],
+    props: &[prop("overrideRecipientAddress", "override_recipient", Text)],
+};
+
+pub static SMTP_EMAIL: Shape = Shape {
+    name: "smtp_email",
+    new: &[("defaultFromAddress", Text), ("defaultFromName", Text)],
+    props: &[
+        prop("overrideRecipientAddress", "override_recipient", Text),
+        prop("skipVerify", "skip_verify", Bool),
+        prop("transport", "", Kind::SmtpTransport),
+        prop("transportOptions", "", Kind::SmtpOptions),
+    ],
+};
+
+pub static SMTP: &[Prop] = &[
+    prop("auth", "", Kind::SmtpLogin),
+    prop("debug", "", Skip),
+    prop("host", "host", Text),
+    prop("ignoreTLS", "ignore_tls", Bool),
+    prop("logger", "", Skip),
+    prop("pool", "", Skip),
+    prop("port", "port", Kind::Port),
+    prop("secure", "secure", Bool),
+    prop("service", "", Kind::SmtpService),
+];
+
+pub static REDIS_KV: Shape = Shape {
+    name: "redis_kv",
+    new: &[],
+    props: &[
+        prop("keyPrefix", "key_prefix", Text),
+        prop("redisURL", "url", Text),
+    ],
+};
+
+pub static SQLITE: &[Prop] = &[
+    prop("allowIDOnCreate", "allow_id_on_create", Bool),
+    prop("autoIncrement", "auto_increment", Bool),
+    prop("blocksAsJSON", "blocks_as_json", Bool),
+    prop("busyTimeout", "busy_timeout", Kind::Milliseconds),
+    prop(
+        "idType",
+        "id_type",
+        Kind::Enumeration(
+            "IdColumn",
+            &[("number", "Serial"), ("uuid", "Uuid"), ("uuidv7", "UuidV7")],
+        ),
+    ),
+    prop("localesSuffix", "locales_suffix", Text),
+    prop("push", "push", Bool),
+    prop("relationshipsSuffix", "relationships_suffix", Text),
+    prop("transactionOptions", "transactions", Kind::Present),
+    prop("versionsSuffix", "versions_suffix", Text),
 ];
 
 pub static POSTGRES: &[Prop] = &[
@@ -1598,6 +1788,7 @@ pub static CONFIG: &[Prop] = &[
     prop("custom", "custom", Document),
     prop("db", "db", Kind::Database),
     prop("editor", "editor", Kind::Editor),
+    prop("email", "email", Kind::Email),
     prop("debug", "debug", Bool),
     prop("defaultDepth", "default_depth", Int),
     prop("defaultMaxTextLength", "default_max_text_length", Int),
@@ -1615,6 +1806,7 @@ pub static CONFIG: &[Prop] = &[
     prop("i18n", "i18n", Kind::Struct(&I18N)),
     prop("indexSortableFields", "index_sortable_fields", Bool),
     prop("jobs", "jobs", Kind::Shape(&JOBS)),
+    prop("kv", "kv", Kind::KeyValue),
     prop(
         "llmInstructions",
         "llm_instructions",

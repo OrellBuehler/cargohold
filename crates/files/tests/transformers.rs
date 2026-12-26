@@ -8,12 +8,12 @@ use std::{
 use bytes::Bytes;
 use cargohold::{
     AccessArgs, BeforeChangeArgs, BeforeValidateArgs, Body, CanTransformArgs, Cms, Collection,
-    Config, Count, Create, DeleteById, Document, DocumentExt, Error, File, ImageSize, LocalApi,
-    Memory, Response, Result, Start, TransformDefinition, TransformFileArgs, TransformOperation,
-    TransformPlan, TransformPurpose, TransformRequestArgs, TransformValidateArgs,
-    TransformVariantArgs, TransformedFile, TransformedRequest, TransformedVariant, Update,
-    UpdateById, Upload, UploadTransformer, Value, document, group, handle, json,
-    register_upload_variants, start_with, text,
+    Config, Count, Create, DeleteById, Document, DocumentExt, Duplicate, Error, File, ImageSize,
+    LocalApi, Memory, RequestOptions, Response, Result, Start, TransformDefinition,
+    TransformFileArgs, TransformOperation, TransformPlan, TransformPurpose, TransformRequestArgs,
+    TransformValidateArgs, TransformVariantArgs, TransformedFile, TransformedRequest,
+    TransformedVariant, Update, UpdateById, Upload, UploadTransformer, Value, document, group,
+    handle, json, register_upload_variants, start_with, text,
 };
 use http::{Request, StatusCode};
 
@@ -905,4 +905,70 @@ async fn only_the_owner_of_a_requested_variant_builds_it() {
         }
         assert_eq!(calls.take(), expected);
     }
+}
+
+#[tokio::test]
+async fn an_edit_has_to_be_a_number() {
+    let editor = UploadTransformer::new("editor")
+        .mime_types(["image/png"])
+        .can_transform(|_: CanTransformArgs| claims(&["crop"]))
+        .transform_file(|_| TransformedFile::default());
+    let media = Media::new("numbers", [editor]).await;
+    let crop = document! { "uploadEdits": {
+        "crop": { "height": "10", "unit": "%", "width": "10", "x": "0", "y": "x" },
+    } };
+    let data = document! { "details": { "caption": "A note" } };
+    let req = media.cms.request(RequestOptions::default());
+    let mut args = Create::new("media", data).file(png("a.png", 100, ""));
+    args.override_access = true;
+    args.request.req = Some(req.with(|parts| parts.query = Arc::new(crop)));
+    let error = media.cms.create(args).await.unwrap_err();
+    assert_eq!(error.message, "The following field is invalid: Transforms");
+    let message = "crop.height: Invalid input: expected number, received NaN, \
+                   crop.y: Invalid input: expected number, received NaN";
+    assert_eq!(error_paths(&error), ["_transforms"]);
+    assert_eq!(
+        error.data.as_ref().unwrap()["errors"][0]["message"],
+        message
+    );
+}
+
+#[tokio::test]
+async fn a_copy_without_a_focal_point_gets_the_centre() {
+    let media = Media::new("centre", []).await;
+    let svg = file(
+        "a.svg",
+        "image/svg+xml",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    );
+    let doc = media.create(Document::new(), svg).await.unwrap();
+    let doc = media.update(&doc, Document::new(), Some(png("b.png", 9, "")));
+    let doc = doc.await.unwrap();
+    assert!(doc.get("focalX").is_none_or(Value::is_null));
+    let copy = Duplicate::new("media", doc.id().unwrap()).override_access(true);
+    let copy = media.cms.duplicate(copy).await.unwrap();
+    assert_eq!((&copy["focalX"], &copy["focalY"]), (&50.into(), &50.into()));
+}
+
+#[tokio::test]
+async fn addresses_start_with_the_base_path() {
+    let directory = env::temp_dir().join(format!("transformers_base_{}", process::id()));
+    let upload = Upload::new().static_dir(directory.to_str().unwrap());
+    let media = Collection::new("media").read_access(|_: AccessArgs| true);
+    let mut config = Config::new("secret", Memory)
+        .collection(media.upload(upload))
+        .server_url("http://localhost:3000/ignored");
+    config.settings.base_path = "/cms/".into();
+    let cms = start_with(config, Start::Command).await.unwrap();
+    let media = Media { cms, directory };
+    let doc = media.create(Document::new(), png("a b.png", 9, "")).await;
+    let doc = doc.unwrap();
+    let url = "http://localhost:3000/cms/api/media/file/a%20b.png";
+    assert_eq!(
+        (&doc["url"], &doc["original"]["url"]),
+        (&url.into(), &url.into())
+    );
+    let request = Request::get("/cms/api/media/file/a%20b.png");
+    let response = handle(&media.cms, request.body(Body::Empty).unwrap()).await;
+    assert_eq!(response.status(), StatusCode::OK);
 }

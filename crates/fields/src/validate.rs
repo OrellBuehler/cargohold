@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use cargohold_contracts::{
-    Access, BlocksFilter, Document, EntityConfig, Error, FieldKind, FilterOptions,
-    FilterOptionsArgs, Find, Id, IdType, Relation, Req, Result, SelectFilterOptionsArgs,
-    SelectOption, Timezone, ValidateArgs, ValidateEvent, Validity, Value, document, field,
-    js_number,
+    Access, BlocksFilter, Document, EntityConfig, Error, FieldKind, FieldOperation, FilterOptions,
+    FilterOptionsArgs, Find, Id, IdType, PathSegment, Relation, Req, Result,
+    SelectFilterOptionsArgs, SelectOption, Timezone, ValidateArgs, ValidateEvent, Validity, Value,
+    document, field, js_number,
 };
 
 use crate::{
@@ -31,6 +31,7 @@ pub async fn validate_default(args: ValidateArgs) -> Result<Validity> {
         },
         FieldKind::Checkbox(_) => checkbox(&args),
         FieldKind::Code(_) => required(&args),
+        FieldKind::Date(_) if is_replaced(&args) => None,
         FieldKind::Date(kind) => date(&args, kind.timezone.as_ref()),
         FieldKind::Email(_) => email(&args),
         FieldKind::Json(kind) => match (json(&args), &kind.json_schema) {
@@ -292,6 +293,11 @@ fn checkbox(args: &ValidateArgs) -> Option<String> {
     (must_be && !is_boolean).then(|| args.req.t("validation:trueOrFalse"))
 }
 
+fn is_replaced(args: &ValidateArgs) -> bool {
+    let is_update_time = matches!(&args.path[..], [PathSegment::Key(name)] if name == "updatedAt");
+    is_update_time && args.operation == Some(FieldOperation::Update)
+}
+
 fn date(args: &ValidateArgs, timezone: Option<&Timezone>) -> Option<String> {
     let Some(value) = args.value.as_ref().filter(|value| is_truthy(Some(*value))) else {
         return required(args);
@@ -353,7 +359,7 @@ fn point(args: &ValidateArgs) -> Option<String> {
     });
     let [has_longitude, has_latitude] = coordinates
         .each_ref()
-        .map(|value| is_truthy(value.as_ref()));
+        .map(|value| is_truthy(value.as_ref()) && *value != Some("NaN".into()));
     if args.field.required && (longitude.is_nan() || latitude.is_nan() || !is_pair) {
         return message("validation:requiresTwoNumbers");
     }

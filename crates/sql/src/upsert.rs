@@ -12,7 +12,10 @@ use crate::{
     sql::{Sql, bind_column, value_text},
     sqlite,
     store::{Batch, Context, Failure, Store},
-    write::{Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, writes},
+    write::{
+        Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, is_truthy,
+        writes,
+    },
 };
 
 const MAX_BINDS: usize = 65_535;
@@ -27,6 +30,7 @@ pub(crate) struct Save<'a> {
     pub data: Document,
     pub custom_id: Option<Id>,
     pub restoring: bool,
+    pub is_version: bool,
     pub returning: bool,
     pub select: Option<&'a Select>,
 }
@@ -43,6 +47,7 @@ impl<'a> Save<'a> {
             data,
             custom_id: None,
             restoring: false,
+            is_version: false,
             returning: true,
             select: None,
         }
@@ -192,6 +197,7 @@ impl Store {
             mut data,
             custom_id,
             restoring,
+            is_version,
             returning,
             select,
             ..
@@ -206,12 +212,17 @@ impl Store {
         };
         let is_update = target.is_some();
         let own_id = data.get("id").filter(|_| self.allow_id_on_create).cloned();
-        if !is_update && data.get("createdAt").is_none_or(Value::is_null) {
+        if !is_update && !data.get("createdAt").is_some_and(is_truthy) {
             data.insert("createdAt".into(), now_iso().into());
         }
         let mode = Mode {
             atomic: is_update && !restoring && is_main_row_only(&entity.rows.fields, &data),
             restoring,
+            blank_locales: if is_version {
+                &self.schema.locales
+            } else {
+                &[]
+            },
         };
         let mut writes = writes(&entity.rows, data, mode)?;
         if !is_update && let Some(id) = custom_id.map(Value::from).or(own_id) {
@@ -504,20 +515,17 @@ impl Store {
         pushed: Vec<Related>,
         removed: Vec<Related>,
     ) -> Result<()> {
-        let column = |slug: &str| {
-            target
-                .targets
-                .get(slug)
-                .ok_or_else(|| Error::internal(format!("{} cannot point to {slug}.", target.table)))
+        let column = |relation: &Related| {
+            let column = target.targets.get(&relation.to);
+            column.filter(|_| is_truthy(&relation.id))
         };
+        let columns = &self.table(&target.table)?.columns;
         let mut values = Vec::with_capacity(relations.len());
         for relation in relations {
-            column(&relation.to)?;
-            let (key, _) = self
-                .table(&target.table)?
-                .columns
-                .get_key_value(&format!("{}ID", relation.to))
-                .ok_or_else(|| Error::internal("A relation has no column."))?;
+            let key = columns.get_key_value(&format!("{}ID", relation.to));
+            let (Some((key, _)), Some(_)) = (key, column(&relation)) else {
+                continue;
+            };
             let mut row = spot_row(relation.spot, relation.order, id);
             row.insert(key.as_str(), Cell::Value(relation.id));
             values.push(row);
@@ -535,7 +543,9 @@ impl Store {
             equals(sql, &column.name, &relation.id);
         };
         for relation in pushed {
-            let column = column(&relation.to)?;
+            let Some(column) = column(&relation) else {
+                continue;
+            };
             let mut sql = Sql::from("insert into ");
             sql.table(&target.table)
                 .push(" (\"parent_id\", \"path\", \"order\", ")
@@ -565,9 +575,12 @@ impl Store {
             batch.add(sql);
         }
         for relation in removed {
+            let Some(column) = column(&relation) else {
+                continue;
+            };
             let mut sql = Sql::from("delete from ");
             sql.table(&target.table).push(" where ");
-            matches(&mut sql, &relation, column(&relation.to)?);
+            matches(&mut sql, &relation, column);
             batch.add(sql);
         }
         Ok(())

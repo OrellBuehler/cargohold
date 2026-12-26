@@ -1,5 +1,5 @@
 {
-  "src/changes.rs": {
+  "changes.rs": {
     "changes_before_change": "96420b61",
     "changes_before_change_10": "4ec080d1",
     "changes_before_change_2": "88dd85c4",
@@ -11,23 +11,44 @@
     "changes_before_change_8": "8187f83b",
     "changes_before_change_9": "fdecc668"
   },
-  "src/collections.rs": {
+  "codes.rs": {
+    "codes_before_change": "c1603457",
+    "codes_before_change_2": "3035ef1d",
+    "codes_before_change_3": "15072aa4",
+    "codes_before_change_4": "9e7f1d6a",
+    "codes_before_change_5": "e5979801",
+    "codes_before_change_6": "7b34099a"
+  },
+  "collections.rs": {
     "changes": "5dc159d6",
-    "collections": "f96387b0",
+    "codes": "6f40913d",
+    "collections": "a22db8b1",
+    "country": "7a26b656",
     "everyday": "e68b3979",
     "later": "6433fd4c",
     "order": "faa72217",
+    "packages": "87370849",
     "recursion": "ef331f5a",
     "shared": "7ac0c55b",
     "values_collection": "e0ed41f1"
   },
-  "src/constants.rs": {
+  "constants.rs": {
     "colors": "7cdd8644",
     "order": "0123c30a",
     "rows": "7d9bc26b",
     "size": "5e52cbd0"
   },
-  "src/everyday.rs": {
+  "country.rs": {
+    "country_before_change": "336d77cc",
+    "country_before_change_2": "48a4075f",
+    "country_before_change_3": "9face213",
+    "country_before_change_4": "b4b9778d",
+    "country_before_change_5": "9a5c3e56",
+    "country_before_change_6": "bdcca118",
+    "country_before_change_7": "91238214",
+    "country_before_change_8": "af80c4ed"
+  },
+  "everyday.rs": {
     "everyday_before_change": "69a4010e",
     "everyday_before_change_10": "fc91162f",
     "everyday_before_change_11": "7b214c9b",
@@ -92,11 +113,11 @@
     "everyday_before_change_8": "17cdbbb5",
     "everyday_before_change_9": "cf80f20a"
   },
-  "src/later.rs": {
+  "later.rs": {
     "check": "a4d8d6d1",
     "known": "837f049e",
     "later_before_change": "de69eadf",
-    "later_before_change_10": "eb9c9807",
+    "later_before_change_10": "3d77721a",
     "later_before_change_2": "e033e084",
     "later_before_change_3": "11de3e9a",
     "later_before_change_4": "efffa006",
@@ -107,20 +128,31 @@
     "later_before_change_9": "bc43d614",
     "minutes": "75abdbf3"
   },
-  "src/mod.rs": {},
-  "src/order.rs": {
+  "order.rs": {
     "names": "eafc205b",
     "order_before_change": "4a0930de",
     "order_before_change_2": "29f00380",
-    "order_before_change_3": "e819edcb",
+    "order_before_change_3": "d9499777",
     "order_before_change_4": "39d261aa",
     "signs": "076b0268",
     "words": "237901c8"
   },
-  "src/payload_config.rs": {
+  "packages.rs": {
+    "packages_before_change": "d341ef3d",
+    "packages_before_change_10": "247fdd83",
+    "packages_before_change_2": "e7233301",
+    "packages_before_change_3": "92b355a2",
+    "packages_before_change_4": "0c42f494",
+    "packages_before_change_5": "898306c1",
+    "packages_before_change_6": "62af787f",
+    "packages_before_change_7": "a745b940",
+    "packages_before_change_8": "02e457f6",
+    "packages_before_change_9": "f10b0c7c"
+  },
+  "payload_config.rs": {
     "config": "286bff40"
   },
-  "src/recursion.rs": {
+  "recursion.rs": {
     "extract_text": "469ef37a",
     "factorial": "e7db5787",
     "find_block": "49258c1f",
@@ -135,7 +167,7 @@
     "recursion_before_change_8": "b3e58718",
     "recursion_before_change_9": "488b4d47"
   },
-  "src/shared.rs": {
+  "shared.rs": {
     "allowed": "4537307b",
     "allowed_2": "bf229598",
     "labels": "b7285624",
@@ -146,7 +178,7 @@
     "shared_before_change_5": "e598c625",
     "shared_before_change_6": "56c40d55"
   },
-  "src/values.rs": {
+  "values.rs": {
     "values_before_change": "4250f203",
     "values_before_change_10": "af2b3f64",
     "values_before_change_11": "da0ae5e4",
@@ -188,7 +220,7 @@
     "values_before_change_44": "9b508f85",
     "values_before_change_45": "3a5f0d36",
     "values_before_change_46": "37265b9e",
-    "values_before_change_47": "9334742b",
+    "values_before_change_47": "2215da0d",
     "values_before_change_48": "0312f8bc",
     "values_before_change_49": "21c2520f",
     "values_before_change_5": "0ce7f0ee",

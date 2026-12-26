@@ -11,7 +11,7 @@ pub async fn read_text(req: &Req) -> Result<String> {
     Ok(String::from_utf8_lossy(&read(req).await?).into_owned())
 }
 
-async fn read(req: &Req) -> Result<Bytes> {
+pub(crate) async fn read(req: &Req) -> Result<Bytes> {
     let limit = req.cms.config.upload.request_size_limit;
     let limit = limit.and_then(|limit| usize::try_from(limit).ok());
     let limit = limit.unwrap_or(0).max(BODY_LIMIT);

@@ -51,11 +51,14 @@ The work below is written. Migrations and changes to existing tables are an area
 - An `id` field inside a group is not stored, as in Payload, and a condition on it is refused. Payload answers with a database error.
 - An empty page with `limit: 0` says so. Payload leaves out `limit` when it had to look into other tables.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
+- Versions with the same creation time, as after restoring one twice, come newest first. Payload leaves their order to the database, which usually gives the same.
 - Sorting works for fields in blocks inside arrays and in translated tabs inside translated tabs. Payload ignores such a sort.
 - `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
 - A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.
 - Blocks with a slug such as `block_4` come back complete. Payload returns them empty.
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
+- A link to a collection that does not exist is left out, as in Payload, but without the empty row that Payload stores for it.
+- `updatedAt` changes with every update, also when only rows of arrays, blocks or relationships change. Payload keeps the old time when the row of the document itself has nothing new. Only `$push` and `$remove` on relationships leave the time alone in both.
 - A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position.
 - `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
 - `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.

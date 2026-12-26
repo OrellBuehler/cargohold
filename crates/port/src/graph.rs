@@ -1,9 +1,17 @@
-use std::{collections::BTreeMap, fs, path::PathBuf, process::Command};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Result, project::SiteId};
+use crate::{
+    Result,
+    project::{FileId, SiteId},
+};
 
 const READER: &str = include_str!("../reader/read.mjs");
 
@@ -11,10 +19,34 @@ pub type NodeIndex = usize;
 
 #[derive(Debug, Deserialize)]
 pub struct Graph {
+    #[serde(default, deserialize_with = "by_site")]
+    pub choices: HashMap<SiteId, Choice>,
     pub configs: Vec<Loaded>,
+    #[serde(default)]
+    pub decisions: BTreeSet<SiteId>,
+    #[serde(default)]
+    pub environment: Vec<(String, String)>,
     pub nodes: Vec<Node>,
+    pub used: usize,
+    #[serde(default)]
+    pub files: Vec<(FileId, Vec<(String, Value)>)>,
     #[serde(skip)]
     pub references: Vec<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Choice {
+    pub is: bool,
+    pub site: SiteId,
+    pub yes: Value,
+    pub no: Value,
+}
+
+fn by_site<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<HashMap<SiteId, Choice>, D::Error> {
+    let choices = Vec::<Choice>::deserialize(deserializer)?.into_iter();
+    Ok(choices.map(|choice| (choice.site, choice)).collect())
 }
 
 #[derive(Debug, Deserialize)]
@@ -76,6 +108,7 @@ pub enum NodeKind {
 struct Input<'a> {
     entries: &'a [PathBuf],
     files: BTreeMap<String, String>,
+    root: &'a Path,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -85,20 +118,46 @@ pub enum Item<'g> {
     Node(NodeIndex, &'g Node),
 }
 
+const MAX_COMMON: usize = 5;
 const MAX_DEPTH: usize = 20;
 
 impl Graph {
-    pub fn read(entries: &[PathBuf], files: BTreeMap<String, String>) -> Result<Self> {
+    pub fn holds_environment(&self, value: &Value) -> bool {
+        match value {
+            Value::Array(items) => items.iter().any(|item| self.holds_environment(item)),
+            Value::Object(object) => object.values().any(|item| self.holds_environment(item)),
+            Value::String(text) => self
+                .environment
+                .iter()
+                .any(|(_, own)| own.len() > MAX_COMMON && text.contains(own)),
+            _ => false,
+        }
+    }
+
+    pub fn read(
+        root: &Path,
+        entries: &[PathBuf],
+        files: BTreeMap<String, String>,
+        start: &Path,
+    ) -> Result<Self> {
         let folder = std::env::temp_dir().join(format!("cargohold-port-{}", std::process::id()));
         fs::create_dir_all(&folder)?;
         let reader = folder.join("read.mjs");
         let input = folder.join("input.json");
         let output = folder.join("output.json");
         fs::write(&reader, READER)?;
-        fs::write(&input, serde_json::to_vec(&Input { entries, files })?)?;
+        fs::write(
+            &input,
+            serde_json::to_vec(&Input {
+                entries,
+                files,
+                root,
+            })?,
+        )?;
         let status = Command::new("node")
             .args(["--no-deprecation", "--max-old-space-size=4096"])
             .args([&reader, &input, &output])
+            .current_dir(start)
             .status()
             .map_err(|error| format!("Node could not be started: {error}"))?;
         let graph = fs::read(&output);
@@ -111,6 +170,12 @@ impl Graph {
             .map(|index| serde_json::json!({ "$": index }))
             .collect();
         Ok(graph)
+    }
+
+    pub fn known<'g>(&'g self, file: FileId, name: &str) -> Option<&'g Value> {
+        let (_, known) = self.files.iter().find(|(id, _)| *id == file)?;
+        let (_, value) = known.iter().find(|(own, _)| own == name)?;
+        Some(value)
     }
 
     pub fn item<'g>(&'g self, value: &'g Value) -> Item<'g> {

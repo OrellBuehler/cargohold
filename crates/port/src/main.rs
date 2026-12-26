@@ -1,21 +1,18 @@
-use std::{path::PathBuf, process::ExitCode};
+use std::{collections::BTreeMap, path::PathBuf, process::ExitCode};
 
 use cargohold_port::{
     Result,
-    emit::Emitter,
-    graph::Graph,
-    instrument::{Captures, instrument},
-    output::{Target, edited, summary, write_data, write_modules},
-    project::Project,
+    output::Target,
+    tool::{Port, port},
 };
-use oxc::allocator::Allocator;
+use serde_json::json;
 
-const USAGE: &str = "cargohold-port <folder> <config>... --out <folder> [options]
+const USAGE: &str = "cargohold-port <folder> [<config>...] --out <folder> [options]
 
 Writes the config of a Payload app as Rust code.
 
-  <folder>             the folder that holds the app's source
-  <config>             the file that calls buildConfig
+  <folder>             the folder of the app
+  <config>             the file that calls buildConfig, found through tsconfig.json by default
   --out <folder>       where the Rust modules go
   --module <path>      the path of that folder as a Rust module, crate::app by default
   --capture <name>     another function that takes the config, like buildConfig
@@ -35,16 +32,10 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<()> {
-    let mut paths = Vec::new();
-    let mut data: Option<PathBuf> = None;
-    let mut captures = vec!["buildConfig".to_string()];
-    let mut target = Target {
-        folder: PathBuf::new(),
-        base: "crate::app".into(),
-        is_list: false,
-        panel: None,
-        own_apps: Vec::new(),
-    };
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let mut captures = Vec::new();
+    let mut data = None;
+    let mut target = Target::new(PathBuf::new());
     let mut arguments = std::env::args().skip(1);
     while let Some(argument) = arguments.next() {
         let mut value = || {
@@ -71,39 +62,26 @@ fn run() -> Result<()> {
             option if option.starts_with("--") => {
                 return Err(format!("Unknown option {option}\n\n{USAGE}").into());
             }
-            path => paths.push(
-                PathBuf::from(path)
-                    .canonicalize()
-                    .map_err(|error| format!("{path}: {error}"))?,
-            ),
+            path => paths.push(path.into()),
         }
     }
-    let [root, entries @ ..] = paths.as_slice() else {
+    let [root, configs @ ..] = paths.as_slice() else {
         return Err(USAGE.into());
     };
-    if entries.is_empty() || target.folder.as_os_str().is_empty() {
+    if target.folder.as_os_str().is_empty() {
         return Err(USAGE.into());
     }
-
-    let allocator = Allocator::default();
-    let project = Project::load(&allocator, root, entries)?;
-    let files = instrument(&project, &Captures(captures));
-    let graph = Graph::read(entries, files)?;
-    for config in &graph.configs {
-        if let Some(error) = &config.error {
-            eprintln!("{} could not be read: {error}", config.entry.display());
-        }
-    }
-    if graph.configs.iter().all(|config| config.error.is_some()) {
-        return Err("No config could be read. Install the app's packages, then try again.".into());
-    }
-    let mut emitted = Emitter::new(&project, &graph, edited(&target)?, &target.base).emit();
-    if let Some(folder) = data {
-        write_data(&emitted, &folder)?;
-    }
-    let written = write_modules(&mut emitted, &project, &target)?;
-    println!("{} files, {:#}", written.files, summary(&emitted));
-    for item in written.kept {
+    let ported = port(&Port {
+        root: root.clone(),
+        configs: configs.to_vec(),
+        captures,
+        data,
+        target,
+    })?;
+    let left: BTreeMap<_, _> = ported.left.into_iter().collect();
+    let summary = json!({ "counts": ported.counts, "left": left });
+    println!("{} files, {summary:#}", ported.written.files);
+    for item in ported.written.kept {
         println!("kept {item}");
     }
     Ok(())

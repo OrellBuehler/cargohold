@@ -94,7 +94,8 @@ pub async fn run_write_attempt(args: BeforeChangeArgs) -> Result<Document> {
         }
         "upload" => {
             let file = FileToSave::new("blocked.txt", "must not be uploaded");
-            store_files(req, cms.collection("validation-uploads")?, vec![file]).await?;
+            let collection = cms.collection("validation-uploads")?;
+            store_files(req, collection, &mut Document::new(), vec![file]).await?;
         }
         "verifyEmail" => {
             cms.verify_email(VerifyEmail::new("users", "any-token").req(req))

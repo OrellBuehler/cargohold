@@ -23,7 +23,7 @@ use crate::{
     names::{extension, is_xml_type, type_of_extension},
     paste::paste_url,
     source::read_file,
-    stored::{Status, entry_at, is_built_on_request, requested, status, with_original},
+    stored::{Status, api_path, entry_at, is_built_on_request, requested, status, stored_doc},
 };
 
 pub const POLICY: &str = "script-src 'none'; frame-src 'none'; object-src 'none'";
@@ -163,7 +163,7 @@ impl Request {
         let mut row = found.docs.into_iter().next().unwrap_or_default();
         let parent = row.get("parent").and_then(Id::from_value);
         let version = match row.shift_remove("version") {
-            Some(Value::Object(version)) => self.version_with_file(version),
+            Some(Value::Object(version)) => self.version_with_file(version).await,
             _ => Ok(None),
         };
         self.check_access(parent.clone()).await?;
@@ -180,12 +180,12 @@ impl Request {
         Ok(version)
     }
 
-    fn version_with_file(&self, version: Document) -> Result<Option<Document>> {
+    async fn version_with_file(&self, version: Document) -> Result<Option<Document>> {
         let Self {
             req, collection, ..
         } = self;
-        let api = &req.cms.config.routes.api;
-        let doc = with_original(api, collection, version);
+        let api = &api_path(&req.cms.config);
+        let doc = stored_doc(req, collection, version).await?;
         let Some((role, entry)) = requested(&doc, &self.filename, self.is_original) else {
             return Ok(None);
         };
@@ -245,43 +245,70 @@ impl Request {
             );
         };
 
-        let header = self.req.headers.get(RANGE).filter(|_| !is_source);
-        let range = match header.filter(|header| !header.is_empty()) {
-            None => None,
-            Some(header) => match parse_range(size, header.to_str().unwrap_or_default()) {
-                Some(range) => Some(range),
-                None => {
-                    let mut response = Response::default();
-                    *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
-                    let unsatisfied = HeaderValue::try_from(format!("bytes */{size}"))?;
-                    let headers = HeaderMap::from_iter([(CONTENT_RANGE, unsatisfied)]);
-                    *response.headers_mut() = change_headers(upload, headers);
-                    return Ok(response);
-                }
-            },
-        };
-        let mut headers = HeaderMap::new();
-        headers.insert(CONTENT_TYPE, HeaderValue::from_static(mime_type));
-        headers.insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-        if is_xml_type(mime_type) {
-            headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(POLICY));
+        let Answer {
+            mut headers,
+            range,
+            status,
+        } = Answer::to(&self.req, size, is_source)?;
+        let mut body = Body::Empty;
+        if status != StatusCode::RANGE_NOT_SATISFIABLE {
+            headers.insert(CONTENT_TYPE, HeaderValue::from_static(mime_type));
+            restrict_xml(mime_type, &mut headers);
+            let start = range.as_ref().map_or(0, |range| *range.start());
+            let length = range.map_or(size, |range| range.end() - range.start() + 1);
+            body = Body::Stream(read_file(&path, start, length).await?);
         }
-        let mut status = StatusCode::OK;
-        let (mut start, mut length) = (0, size);
-        if let Some(range) = range {
-            status = StatusCode::PARTIAL_CONTENT;
-            (start, length) = (*range.start(), range.end() - range.start() + 1);
-            let range = format!("bytes {}-{}/{size}", range.start(), range.end());
-            headers.insert(CONTENT_RANGE, range.try_into()?);
-        }
-        headers.insert(CONTENT_LENGTH, length.into());
-        let mut response = Response::new(Body::Stream(read_file(&path, start, length).await?));
+        let mut response = Response::new(body);
         *response.status_mut() = status;
         *response.headers_mut() = match is_source {
             true => headers,
             false => change_headers(upload, headers),
         };
         Ok(response)
+    }
+}
+
+pub struct Answer {
+    pub headers: HeaderMap,
+    pub range: Option<RangeInclusive<u64>>,
+    pub status: StatusCode,
+}
+
+impl Answer {
+    pub fn to(req: &Req, size: u64, is_source: bool) -> Result<Self> {
+        let header = req.headers.get(RANGE).filter(|_| !is_source);
+        let header = header.filter(|header| !header.is_empty());
+        let range = header.map(|header| parse_range(size, header.to_str().unwrap_or_default()));
+        let mut headers = HeaderMap::new();
+        if let Some(None) = range {
+            headers.insert(CONTENT_RANGE, format!("bytes */{size}").try_into()?);
+            return Ok(Self {
+                headers,
+                range: None,
+                status: StatusCode::RANGE_NOT_SATISFIABLE,
+            });
+        }
+        let range = range.flatten();
+        let (mut length, mut status) = (size, StatusCode::OK);
+        if let Some(range) = &range {
+            let (start, end) = (range.start(), range.end());
+            (length, status) = (end - start + 1, StatusCode::PARTIAL_CONTENT);
+            let range = format!("bytes {start}-{end}/{size}");
+            headers.insert(CONTENT_RANGE, range.try_into()?);
+        }
+        headers.insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+        headers.insert(CONTENT_LENGTH, length.into());
+        Ok(Self {
+            headers,
+            range,
+            status,
+        })
+    }
+}
+
+pub fn restrict_xml(mime_type: &str, headers: &mut HeaderMap) {
+    if is_xml_type(mime_type) {
+        headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(POLICY));
     }
 }
 

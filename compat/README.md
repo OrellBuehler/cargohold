@@ -13,7 +13,7 @@ bun compat/run.ts compare collections-rest         # side by side: answers, stor
 bun compat/run.ts mixed collections-rest           # both take turns on one database
 bun compat/run.ts config                           # compare the finished config and GraphQL schema of every test app
 bun compat/run.ts random collections-rest          # random requests to both, on one database
-bun compat/run.ts pass                             # what CI runs, once with --database postgres and once with sqlite
+bun compat/run.ts pass                             # what CI runs, once with each --database, postgres, sqlite and mongodb
 ```
 
 `bun compat/run.ts update` pins the newest release of Payload 4, and `lock` updates the lockfile to match.
@@ -70,7 +70,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
   bun compat/run.ts random group-by --seed 7 --ask '/pages?limit=-1' --ask '/pages/1?select[title]=false' --ask '{ Pages { totalDocs } }'
   ```
 
-- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page.
+- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page. With `databases` a difference counts only for those.
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
 - **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.

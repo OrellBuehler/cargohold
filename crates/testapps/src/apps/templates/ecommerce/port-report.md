@@ -19,7 +19,7 @@ Written by `cargohold-port`, do not edit.
 - 1 times: has no counterpart yet
 - 3 times: is not ported
 
-### src/payload_config
+### payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:60`
 - `plugins (ecommercePlugin)` is not ported, `src/plugins/index.ts:71`
@@ -50,3 +50,23 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 - `@/components/BeforeLogin#BeforeLogin`: `src/components/BeforeLogin/index.tsx`
   - `src/components/BeforeLogin/index.tsx:9` reads environment variables
 - `@/components/GettingStarted#GettingStarted`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`
+
+## Types for the website
+
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../ecommerce/src/payload-types.ts`.
+
+## Environment variables
+
+The Rust code reads the same variables as the app:
+
+- `NEXT_PUBLIC_SERVER_URL`
+- `PAYLOAD_SECRET`
+- `PREVIEW_SECRET`
+- `VERCEL_PROJECT_PRODUCTION_URL`
+
+The app reads these variables too, but the Rust code does not:
+
+- `DATABASE_URL`, `src/payload.config.ts:61`
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `src/plugins/index.ts:114`
+- `STRIPE_SECRET_KEY`, `src/plugins/index.ts:113`
+- `STRIPE_WEBHOOKS_SIGNING_SECRET`, `src/plugins/index.ts:115`

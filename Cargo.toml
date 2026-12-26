@@ -15,10 +15,11 @@ publish = false
 cargohold = { path = "crates/cargohold" }
 cargohold-app = { path = "crates/app" }
 cargohold-auth = { path = "crates/auth" }
+cargohold-cloud-storage = { path = "crates/cloud-storage" }
 cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-mongodb = { path = "crates/db-mongodb" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
-cargohold-cli = { path = "crates/cli" }
+cargohold-cli = { path = "crates/cli", default-features = false }
 cargohold-db-sqlite = { path = "crates/db-sqlite" }
 cargohold-fields = { path = "crates/fields" }
 cargohold-files = { path = "crates/files" }
@@ -27,6 +28,7 @@ cargohold-hooks = { path = "crates/hooks" }
 cargohold-http = { path = "crates/http" }
 cargohold-images = { path = "crates/images" }
 cargohold-js = { path = "crates/js" }
+cargohold-port = { path = "crates/port" }
 cargohold-replay = { path = "crates/replay" }
 cargohold-local-api = { path = "crates/local-api" }
 cargohold-migrate = { path = "crates/migrate" }
@@ -55,6 +57,7 @@ gamut-core = "4"
 gamut-webp = "1"
 getrandom = "0.4"
 hkdf = { version = "0.13", default-features = false }
+graviola = "0.4.6"
 hmac = { version = "0.13", default-features = false }
 http = "1"
 http-body-util = "0.1"
@@ -109,7 +112,7 @@ digest.opt-level = 3
 fast_image_resize.opt-level = 3
 fdeflate.opt-level = 3
 flate2.opt-level = 3
-gamut-av1.opt-level = 3
+gamut-av1 = { debug-assertions = false, opt-level = 3, overflow-checks = false }
 gamut-avif.opt-level = 3
 gamut-bitstream.opt-level = 3
 gamut-color.opt-level = 3

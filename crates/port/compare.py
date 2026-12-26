@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import os
 import subprocess
 import sys
 from collections import defaultdict
@@ -11,8 +12,7 @@ KNOWN = {
     "$adapter": "the test apps for email write their messages to the log",
     "plugins": "official plugins come with their own area",
     "storage": "storage adapters come with Files",
-    "transformers": "upload transformers come with Files",
-    "init": "an upload transformer that was written by hand",
+    "init": "the `init` of an upload transformer is not part of the data that is compared",
     "upload-dynamic.collections[1].fields": "the field of a plugin, written by hand",
     "upload-dynamic.collections[4].fields": "the field of a plugin, written by hand",
     "mutations": "a function in the source, ported by hand",
@@ -57,7 +57,7 @@ def differences(want, got, path=""):
 
 def compare(file):
     app = str(file.relative_to(DATA).with_suffix(""))
-    original = {**json.loads(file.read_text()), "db": {"$adapter": "postgres"}}
+    original = {**json.loads(file.read_text()), "db": {"$adapter": os.environ.get("DATABASE_ADAPTER", "postgres")}}
     want = run("--definition", text=json.dumps(original))
     return app, list(differences(want, run(app, "--definition")))
 

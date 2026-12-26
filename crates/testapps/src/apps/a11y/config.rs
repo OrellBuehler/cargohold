@@ -1,16 +1,19 @@
 use cargohold::{
     AdminConfig, Collection, CollectionAdmin, Config, Dashboard, DashboardLayout, Global,
     GlobalAdmin, Hidden, HiddenArgs, LocaleConfig, Localization, SyncFunction, TypescriptConfig,
-    WidgetInstance, WidgetWidth, document,
+    UploadConfig, WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
     plugins::seo::{SeoOptions, seo_plugin},
     richtext::lexical,
     text,
 };
 
-use crate::apps::a11y::{
-    collections::{media, posts, users},
-    globals::menu,
+use crate::apps::{
+    a11y::{
+        collections::{media, posts, users},
+        globals::menu,
+    },
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
 };
 
 fn folder_collection() -> Collection {
@@ -36,7 +39,6 @@ fn workflow_menu() -> Global {
         )
 }
 
-// Not ported yet: upload.transformers, a11y/config.ts:44
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -120,4 +122,5 @@ pub fn config(config: Config) -> Config {
         ))
         .plugin(seo_plugin(SeoOptions::new().globals(["menu"])))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers([media_sharp_transformer("media")]))
 }

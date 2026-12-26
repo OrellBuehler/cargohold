@@ -4,7 +4,10 @@ use cargohold_contracts::{Document, Error, Result, Value, js_date_string, now_is
 use http::StatusCode;
 use indexmap::{IndexMap, IndexSet};
 
-use crate::layout::{BlockNode, ColumnNode, Node, NodeKind, Rows, Stored};
+use crate::{
+    layout::{BlockNode, ColumnNode, Node, NodeKind, Rows, Stored},
+    sql::value_text,
+};
 
 pub(crate) type Row<'a> = IndexMap<&'a str, Cell>;
 
@@ -89,12 +92,13 @@ struct Level<'p> {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Mode {
+pub(crate) struct Mode<'p> {
     pub atomic: bool,
     pub restoring: bool,
+    pub blank_locales: &'p [String],
 }
 
-pub(crate) fn writes(rows: &Rows, data: Document, mode: Mode) -> Result<Writes<'_>> {
+pub(crate) fn writes<'a>(rows: &'a Rows, data: Document, mode: Mode<'_>) -> Result<Writes<'a>> {
     let mut writer = Writer {
         mode,
         out: Writes::default(),
@@ -105,8 +109,8 @@ pub(crate) fn writes(rows: &Rows, data: Document, mode: Mode) -> Result<Writes<'
     Ok(writer.out)
 }
 
-struct Writer<'a> {
-    mode: Mode,
+struct Writer<'a, 'p> {
+    mode: Mode<'p>,
     out: Writes<'a>,
 }
 
@@ -201,7 +205,7 @@ fn by_locale(
     }
 }
 
-impl<'a> Writer<'a> {
+impl<'a> Writer<'a, '_> {
     fn nodes(
         &mut self,
         nodes: &'a [Node],
@@ -328,6 +332,11 @@ impl<'a> Writer<'a> {
             let Some(Value::Object(values)) = value else {
                 return Ok(());
             };
+            if values.is_empty() {
+                for locale in self.mode.blank_locales {
+                    target.locales.entry(locale.clone()).or_default();
+                }
+            }
             for (locale, value) in values {
                 let row = target.locales.entry(locale).or_default();
                 if let Some(cell) = self.cell(node, column, Some(value))? {
@@ -389,11 +398,11 @@ impl<'a> Writer<'a> {
             return;
         }
         let relation = |order: Option<usize>, item: Value| {
-            let (to, id) = match (to, item) {
+            let (slug, id) = match (to, item) {
                 (Some(to), item) => (to.to_string(), item),
                 (None, Value::Object(mut item)) => {
-                    let to = item.swap_remove("relationTo")?.as_str()?.to_string();
-                    (to, item.swap_remove("value")?)
+                    let slug = value_text(&item.swap_remove("relationTo")?);
+                    (slug.unwrap_or_default(), item.swap_remove("value")?)
                 }
                 (None, _) => return None,
             };
@@ -401,10 +410,10 @@ impl<'a> Writer<'a> {
                 Value::Object(mut document) => document.swap_remove("id")?,
                 id => id,
             };
-            is_truthy(&id).then(|| Related {
+            (to.is_none() || is_truthy(&id)).then(|| Related {
                 spot: spot.clone(),
                 order,
-                to,
+                to: slug,
                 id,
             })
         };
