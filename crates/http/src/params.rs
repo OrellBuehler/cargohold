@@ -1,5 +1,5 @@
 use cargohold_contracts::{Document, Error, Result, Value, js_number};
-use cargohold_fields::js::{is_number, is_truthy, to_number};
+use cargohold_fields::js::{is_number, is_truthy, to_number, to_text};
 use http::StatusCode;
 use serde::de::DeserializeOwned;
 
@@ -40,10 +40,20 @@ pub(crate) fn pick_for_collection<T: DeserializeOwned>(
             && !value.is_null()
             && !is_number(value)
         {
-            *value = 0.into();
+            *value = match name {
+                "depth" => leading_integer(&to_text(value)).into(),
+                _ => 0.into(),
+            };
         }
     }
     pick(&query, names, fixed)
+}
+
+fn leading_integer(text: &str) -> i64 {
+    let text = text.trim_start();
+    let sign = usize::from(text.starts_with(['+', '-']));
+    let digits = text[sign..].bytes().take_while(u8::is_ascii_digit).count();
+    text[..sign + digits].parse().unwrap_or(0)
 }
 
 fn parse(name: &str, value: Value) -> Result<Option<Value>> {
@@ -261,5 +271,9 @@ mod tests {
         assert_eq!(read("limit=&depth=x"), (zero.clone(), json!({})));
         assert_eq!(read("limit=1&limit=2&depth= "), (zero, json!({})));
         same("depth=", json!({}));
+        let depth = |query| read(query).0["depth"].clone();
+        let texts = ["depth=2[", "depth= 2.5;", "depth=2&depth=3", "depth=2px"];
+        assert_eq!(texts.map(depth), [2, 2, 2, 2]);
+        assert_eq!(["depth=-1x", "depth=-", "depth=[2"].map(depth), [-1, 0, 0]);
     }
 }
