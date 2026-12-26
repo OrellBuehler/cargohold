@@ -913,7 +913,8 @@ async fn an_edit_has_to_be_a_number() {
         .mime_types(["image/png"])
         .can_transform(|_: CanTransformArgs| claims(&["crop"]))
         .transform_file(|_| TransformedFile::default());
-    let media = Media::new("numbers", [editor]).await;
+    let change = |media: Collection| media.drafts(true);
+    let media = Media::with("numbers", change, [editor]).await;
     let crop = document! { "uploadEdits": {
         "crop": { "height": "10", "unit": "%", "width": "10", "x": "-5", "y": "x" },
     } };
@@ -941,7 +942,14 @@ async fn an_edit_has_to_be_a_number() {
     let mut args = UpdateById::new("media", id.clone(), Document::new());
     args.override_access = true;
     args.request.req = Some(req);
-    check(media.cms.update_by_id(args).await.unwrap_err(), id.into());
+    let update = || media.cms.update_by_id(args.clone());
+    check(update().await.unwrap_err(), id.clone().into());
+
+    let mut draft = args.clone();
+    draft.draft = true;
+    let draft = media.cms.update_by_id(draft).await.unwrap();
+    assert_eq!(draft.at("_transforms.crop.y"), Some(&Value::Null));
+    check(update().await.unwrap_err(), id.into());
 }
 
 #[tokio::test]

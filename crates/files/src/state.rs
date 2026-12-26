@@ -6,7 +6,7 @@ use cargohold_contracts::{
 };
 use cargohold_fields::check_schema;
 
-use crate::edits::size_of;
+use crate::edits::{Edits, size_of};
 
 pub type Problem = (String, String);
 
@@ -213,12 +213,19 @@ pub fn problem(
     Ok(None)
 }
 
+fn has_new_wrong_crop(req: &Req, transforms: &Value) -> bool {
+    let crop = transforms.get("crop").and_then(Value::as_object);
+    crop.is_some_and(|crop| crop.values().any(Value::is_null)) && Edits::query_crops(&req.query)
+}
+
 pub fn validate_transforms(args: ValidateArgs) -> Result<Validity> {
-    let value = args.value.as_ref();
     let transformers = &args.req.cms.config.upload.transformers;
-    let (Some(value), false) = (value, is_same(value, args.previous_value.as_ref())) else {
+    let Some(value) = args.value.as_ref() else {
         return Ok(Validity::Valid);
     };
+    if is_same(Some(value), args.previous_value.as_ref()) && !has_new_wrong_crop(&args.req, value) {
+        return Ok(Validity::Valid);
+    }
     let original = args.data.get("original").and_then(Value::as_object);
     let problem = problem(transformers, value, original.and_then(size_of))?;
     Ok(problem.map_or(Validity::Valid, |(_, message)| {
