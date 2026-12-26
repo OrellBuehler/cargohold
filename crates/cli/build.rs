@@ -3,16 +3,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const SOURCE: [&str; 8] = [
+const SOURCE: [&str; 6] = [
     "LICENSE-payload.md",
-    "build.ts",
     "bun.lock",
     "bunfig.toml",
     "package.json",
-    "review.ts",
     "src",
     "tsconfig.json",
 ];
+
+fn is_source(name: &str) -> bool {
+    SOURCE.contains(&name) || name.ends_with(".ts") && name != "e2e.ts"
+}
 
 fn add(path: &Path, name: &str, files: &mut Vec<(String, PathBuf)>) -> io::Result<()> {
     if path.is_dir() {
@@ -44,17 +46,14 @@ fn write(list: &str, mut files: Vec<(String, PathBuf)>) -> io::Result<()> {
 fn main() -> io::Result<()> {
     println!("cargo::rerun-if-env-changed=CARGOHOLD_PANEL_DIR");
     let own = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let packaged = own.join("panel");
-    let source = match packaged.is_dir() {
-        true => packaged,
-        false => own.join("../../packages/panel"),
-    };
+    let source = own.join("../../packages/panel");
     let mut files = Vec::new();
-    for name in SOURCE {
-        let path = source.join(name);
-        println!("cargo::rerun-if-changed={}", path.display());
-        if path.exists() {
-            add(&fs::canonicalize(path)?, name, &mut files)?;
+    for entry in fs::read_dir(fs::canonicalize(source)?)? {
+        let path = entry?.path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if is_source(&name) {
+            println!("cargo::rerun-if-changed={}", path.display());
+            add(&path, &name, &mut files)?;
         }
     }
     write("source.rs", files)?;
