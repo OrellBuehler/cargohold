@@ -1,7 +1,6 @@
 use cargohold::{
-    Collection, FieldAdmin, FieldBuilder, FieldHookArgs, FieldOperation, Position, RichTextField,
-    Value,
-    js::{Js, Prop, change_field, random_uuid},
+    Collection, FieldAdmin, FieldHookArgs, FieldKind, FieldOperation, Position, Value,
+    js::{Js, Prop, random_uuid},
     plugins::seo::GenerateArgs,
     richtext::{fixed_toolbar_feature, heading_feature, lexical},
     text,
@@ -30,22 +29,23 @@ pub fn form_submissions_overrides(mut collection: Collection) -> Collection {
 
 pub fn forms_overrides(mut collection: Collection) -> Collection {
     collection.admin = collection.admin.group("Content");
-    change_field(
-        &mut collection.fields,
-        "confirmationMessage",
-        |field: FieldBuilder<RichTextField>| {
-            field.editor(lexical().features_with(|args| {
-                let mut features = args.root_features;
-                features.extend([
-                    fixed_toolbar_feature().into(),
-                    heading_feature()
-                        .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
-                        .into(),
-                ]);
-                features
-            }))
-        },
-    );
+    let editor = lexical().features_with(|args| {
+        let mut features = args.root_features;
+        features.extend([
+            fixed_toolbar_feature().into(),
+            heading_feature()
+                .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
+                .into(),
+        ]);
+        features
+    });
+    for field in &mut collection.fields {
+        if field.name() == Some("confirmationMessage")
+            && let FieldKind::RichText(rich_text) = &mut field.kind
+        {
+            rich_text.editor = Some(editor.clone().into());
+        }
+    }
     collection
         .delete_access(is_admin::is_admin)
         .read_access(is_admin::is_admin)
