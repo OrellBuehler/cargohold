@@ -5,6 +5,7 @@ mod env;
 mod failure;
 mod help;
 mod options;
+mod panel;
 #[cfg(feature = "port")]
 mod port;
 mod prompt;
@@ -26,6 +27,7 @@ use indexmap::IndexMap;
 pub use crate::{
     builtin::write_output,
     env::load_env,
+    panel::Panel,
     tool::{WATCHED, run_tool},
 };
 use crate::{

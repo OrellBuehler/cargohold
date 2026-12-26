@@ -8,7 +8,10 @@ use std::{
 
 use cargohold_contracts::{Error, Result, Value};
 
-use crate::create::create;
+use crate::{
+    create::create,
+    panel::{PANEL_DIR, Panel, own_files},
+};
 
 const HELP: &str = "Usage: cargohold <command>
 
@@ -17,7 +20,8 @@ Commands of this tool:
   port <Payload app> <folder>  Create an app from a Payload app.
   dev                          Build and start the app, and again after every change of its files.
                                Changes the tables in the database to match the config.
-  build                        Build the app for a server.
+  build                        Build the app for a server, with its admin panel.
+  panel                        Build the admin panel only, into target/cargohold-panel/dist.
 
 Every other command runs in the app of this folder:
   cargohold help                List the app's commands.
@@ -37,10 +41,11 @@ fn project() -> Result<PathBuf> {
     })
 }
 
-fn build(project: &Path, options: &[&str]) -> Result<Option<PathBuf>> {
+fn build(project: &Path, options: &[&str], panel: Option<PathBuf>) -> Result<Option<PathBuf>> {
     let output = Command::new("cargo")
         .args(["build", "--message-format=json-render-diagnostics"])
         .args(options)
+        .envs(panel.map(|panel| (PANEL_DIR, panel)))
         .current_dir(project)
         .stderr(Stdio::inherit())
         .output()
@@ -79,6 +84,12 @@ fn files(folder: &Path, found: &mut Vec<(PathBuf, SystemTime)>) {
 fn watched(project: &Path) -> Vec<(PathBuf, SystemTime)> {
     let mut found = Vec::new();
     files(&project.join("src"), &mut found);
+    let mut panel = Vec::new();
+    own_files(&project.join("panel"), &mut panel);
+    found.extend(panel.into_iter().filter_map(|path| {
+        let modified = path.metadata().and_then(|own| own.modified()).ok()?;
+        Some((path, modified))
+    }));
     let entries = fs::read_dir(project).into_iter().flatten().flatten();
     for entry in entries {
         let name = entry.file_name();
@@ -98,16 +109,21 @@ fn stop(running: Option<Child>) {
     }
 }
 
-fn dev(arguments: &[String]) -> Result<ExitCode> {
+fn dev(arguments: &[String], panel: Panel) -> Result<ExitCode> {
     let project = project()?;
     let mut running = None;
     loop {
         let before = watched(&project);
-        if let Some(program) = build(&project, &[])? {
+        let panel = panel
+            .prepare(&project)
+            .inspect_err(|error| eprintln!("{error}"))
+            .ok();
+        if let Some(program) = build(&project, &[], None)? {
             stop(running.take());
             let mut command = Command::new(program);
             command.args(["start", "--development"]).args(arguments);
             command.env(WATCHED, "true").stdin(Stdio::piped());
+            command.envs(panel.map(|panel| (PANEL_DIR, panel)));
             running = Some(command.current_dir(&project).spawn()?);
         }
         while watched(&project) == before {
@@ -129,14 +145,17 @@ fn exit_code(success: bool) -> ExitCode {
     }
 }
 
-fn run_in_app(arguments: &[String]) -> Result<ExitCode> {
+fn run_in_app(arguments: &[String], panel: Panel) -> Result<ExitCode> {
     let project = project()?;
-    let Some(program) = build(&project, &["--quiet"])? else {
+    let Some(program) = build(&project, &["--quiet"], None)? else {
         return Ok(ExitCode::FAILURE);
     };
+    let starts = arguments.first().is_some_and(|command| command == "start");
+    let panel = starts.then(|| panel.prepare(&project)).transpose()?;
     let status = Command::new(program)
         .args(arguments)
         .env("CARGOHOLD_PROGRAM", "cargohold")
+        .envs(panel.map(|panel| (PANEL_DIR, panel)))
         .status()?;
     let code = status.code().and_then(|code| u8::try_from(code).ok());
     Ok(code.map_or(ExitCode::FAILURE, ExitCode::from))
@@ -159,7 +178,7 @@ fn new(arguments: &[String]) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn run(arguments: &[String]) -> Result<ExitCode> {
+fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
     match arguments.split_first() {
         None => {
             print!("{HELP}");
@@ -172,20 +191,26 @@ fn run(arguments: &[String]) -> Result<ExitCode> {
         Some((command, rest)) if command == "new" => new(rest),
         #[cfg(feature = "port")]
         Some((command, rest)) if command == "port" => crate::port::port_app(rest),
-        Some((command, rest)) if command == "dev" => dev(rest),
+        Some((command, rest)) if command == "dev" => dev(rest, panel),
         Some((command, [])) if command == "build" => {
-            let program = build(&project()?, &["--release", "--locked"])?;
+            let project = project()?;
+            let panel = panel.prepare(&project)?;
+            let program = build(&project, &["--release", "--locked"], Some(panel))?;
             if let Some(program) = &program {
                 println!("{}", program.display());
             }
             Ok(exit_code(program.is_some()))
         }
-        Some(_) => run_in_app(arguments),
+        Some((command, [])) if command == "panel" => {
+            println!("{}", panel.prepare(&project()?)?.display());
+            Ok(ExitCode::SUCCESS)
+        }
+        Some(_) => run_in_app(arguments, panel),
     }
 }
 
-pub fn run_tool() -> ExitCode {
-    run(&env::args().skip(1).collect::<Vec<_>>()).unwrap_or_else(|error| {
+pub fn run_tool(panel: Panel) -> ExitCode {
+    run(&env::args().skip(1).collect::<Vec<_>>(), panel).unwrap_or_else(|error| {
         eprintln!("{error}");
         ExitCode::FAILURE
     })

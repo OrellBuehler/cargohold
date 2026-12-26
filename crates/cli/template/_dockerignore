@@ -1,5 +1,7 @@
 /target
+!/target/cargohold-panel/dist
 /media
+/panel
 /.git
 .env
 .env.*

@@ -51,6 +51,13 @@ const createPayload = (config: ClientConfig) =>
     logger,
   })
 
+const withDescription = (field: Props, state?: Props) => {
+  const description = state?.customComponents?.Description?.props?.description
+  return description && !field.admin?.description
+    ? { ...field, admin: { ...field.admin, description } }
+    : field
+}
+
 const useServerProps = (props: Props): Props => {
   const { page } = useNavigation().state
   const { config } = useConfig()
@@ -126,6 +133,9 @@ const useServerProps = (props: Props): Props => {
     value: () => (props.field?.name ? form.getData?.()[props.field.name] : undefined),
   }
   const all = { ...props }
+  if (props.field && props.path) {
+    all.field = withDescription(props.field, form.getField?.(props.path))
+  }
   for (const [name, get] of Object.entries(lazy)) {
     if (!(name in props)) {
       Object.defineProperty(all, name, { enumerable: true, get })

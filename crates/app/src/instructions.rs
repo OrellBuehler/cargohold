@@ -255,8 +255,9 @@ async fn allowed_targets(req: &Req, targets: &[Target], is_update: bool) -> Resu
         {
             continue;
         }
-        let entity = field("entitySlug").equals(slug);
-        allowed.push(entity.and(field("entityType").equals(target.kind())));
+        let Where(mut target_is) = field("entitySlug").equals(slug);
+        target_is.extend(field("entityType").equals(target.kind()).0);
+        allowed.push(Where(target_is));
     }
     Ok(if allowed.is_empty() {
         Access::Deny

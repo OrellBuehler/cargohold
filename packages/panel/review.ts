@@ -53,6 +53,8 @@ export const split = (component: Component, folder: string) => {
 
 const packageOf = (file: string) => file.match(/^.*\/node_modules\/(@[^/]+\/)?[^/]+\//)?.[0]
 
+const isFromPayload = (file: string) => /\/node_modules\/@payloadcms\/[^/]+\/$/.test(packageOf(file) ?? '')
+
 const onlyPassesOn = (text: string) =>
   !text
     .replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '')
@@ -114,8 +116,10 @@ export const review = async (
   const reviews = await Promise.all(
     Object.entries(components).map(async ([name, component]) => {
       const files = new Set<string>()
-      const findings = await inspect(split(component, folder).file, files, new Set())
-      const browserSafe = typeof component !== 'string' && component.browserSafe === true
+      const { file } = split(component, folder)
+      const findings = await inspect(file, files, new Set())
+      const isMarked = typeof component !== 'string' && component.browserSafe === true
+      const browserSafe = isMarked || isFromPayload(file)
       return { name, browserSafe, files: [...files], findings }
     }),
   )
