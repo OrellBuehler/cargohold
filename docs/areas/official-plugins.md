@@ -113,6 +113,7 @@ config.plugin(redirects_plugin(
 - Each plugin is independent, so this area can split into up to 11 parallel pieces.
 - `plugin-cloud-storage` belongs to [Files](files.md).
 - Redirects, Sentry and nested docs are small. Import and export, and ecommerce, are the largest.
+- The 229 tests of `plugin-import-export` that pass on Postgres pass on SQLite too, but are not on its list: a debug build needs about 17 seconds for each. With a release build (`CARGOHOLD_TESTAPP`) all of them take 8 minutes.
 
 ## Read in Payload
 
