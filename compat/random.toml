@@ -48,22 +48,26 @@ apps = ["templates/blank", "templates/ecommerce", "templates/website", "template
 reason = "Our own examples for the port tool, Payload has no test apps of these names"
 apps = ["port-booking", "port-example", "port-samples", "port-settings", "port-store"]
 
+[[excluded]]
+reason = "Its jobs add documents while the requests run"
+apps = ["queues/config.schedules-autocron"]
+
 # Differences that an area has decided on and written down on its page. The area adds them here.
 # `request` is matched against the decoded request, followed by one line for each part of it, such as
 # "point exists" or "sort text many". `difference` is matched against the line of the report.
 # A status 5xx or no answer needs a `difference` that names it.
-# With `databases` an entry counts only for those.
+# With `databases` or `apps` an entry counts only for those.
 
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A limit that is no number is answered as 0 and not repeated"
-request = '[?&]limit=(?!-?[\d.]+(&|$))'
+request = '[?&]limit(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
 
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A page that is no number is page 1"
-request = '[?&]page=(?!-?[\d.]+(&|$))'
+request = '[?&]page(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
 
 [[on_purpose]]
@@ -71,6 +75,11 @@ area = "web-and-rest"
 reason = "A condition without an operator is an error, Payload drops it in production"
 request = '[?&]where(=?&|\S*\[(?!((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\])[^\[\]=]+\]=(&|$)|[^=&\n]*(&|$)|[^=&\n]*\[[^\]=&\n]*=)'
 difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.errors\.0\.)'
+
+[[on_purpose]]
+area = "read-path"
+reason = "Of two errors in the conditions, Cargohold names the path that cannot be used first, Payload the value"
+difference = '^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON query value", Cargohold "The following path|name: Payload nothing, Cargohold "QueryError"$|data: Payload nothing, Cargohold \[)'
 
 [[on_purpose]]
 area = "read-path"
@@ -82,7 +91,7 @@ difference = ': Payload nothing, Cargohold '
 area = "read-path"
 reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
 request = 'where\S*\[(and|or)\]|\b(AND|OR): |\bwhere: \{\w+: \{[^{}]*\}, '
-difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|message: Payload "(The following paths? cannot be queried: |.* is not allowed as a JSON query value))'
+difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|data\.\d+\.path: |message: Payload "The following paths? cannot be queried: )'
 
 [[on_purpose]]
 area = "read-path"
@@ -99,8 +108,8 @@ difference = '^status: Payload 400, Cargohold 200 '
 [[on_purpose]]
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
-request = '\[localizedBlocks\.nestedArray\.|\bg1\.g2\.g2a1\.'
-difference = '^status: Payload 400, Cargohold 200 '
+request = '\blocalizedBlocks(\.|__)nestedArray(\.|__)|\bg1(\.|__)g2(\.|__)g2a1(\.|__)'
+difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$)'
 
 [[on_purpose]]
 area = "postgres"
@@ -112,7 +121,7 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b'
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|\[(created|updated)At\]\[not_in\]=[^&]*,(&|$)|not_in: \[([^\]]*, )?null\b'
 
 [[on_purpose]]
 area = "postgres"
@@ -176,14 +185,14 @@ difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
 [[on_purpose]]
 area = "versions-and-globals"
 reason = "The title of this collection is the ID. Payload cannot build a path from a number and leaves out the paths and the ID"
-request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
-difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
+request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]|^\{ Versions?\([^\n]*\bselect: true\b[^\n]*_h_(slug|title)Path'
+difference = '(\.(id|_h_\w+): Payload (nothing|null)|\.parent: Payload \d+), Cargohold '
 
 [[on_purpose]]
 area = "write-path"
 reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
 request = '"_status":(?!"(draft|published)"|null)'
-difference = '^[\w -]+: body\.errors(\.0\.|: Payload 0 items, Cargohold 1 items$)'
+difference = '^[\w -]+: body\.(errors(\.0\.|: Payload 0 items, Cargohold 1 items$)|valid: Payload true, Cargohold false$)'
 
 [[on_purpose]]
 area = "write-path"
@@ -204,6 +213,19 @@ request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
+area = "graphql"
+apps = ["joins"]
+reason = "A relationship that cannot be loaded is null alone, Payload loses the others of the same query too"
+request = '\bRestrictedPosts?\b[^\n]*\bcategory\b'
+difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|^body\.errors: Payload \d+ items, Cargohold \d+ items$'
+
+[[on_purpose]]
+area = "official-plugins"
+apps = ["plugin-mcp"]
+reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
+difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$'
+
+[[on_purpose]]
 area = "official-plugins"
 reason = "The secret of a cart is random"
 request = '\bcarts\b'
@@ -220,13 +242,19 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Payload keeps the old times when the row of the document itself has nothing else to save"
 request = '^ *(update( many| global)?) '
-difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "now", Cargohold "\d{4}-[^"]+")$'
+difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "(now|\d{4}-[^"]+)", Cargohold "\d{4}-[^"]+")$'
 
 [[on_purpose]]
 area = "write-path"
-reason = "A `createdAt` or `updatedAt` that is no date is an error of that field, Payload does not check them"
-request = '\b(created|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload "The following field.* invalid: .*, Cargohold ".*(Created|Updated) At|^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.data\.doc\.valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+reason = "A `createdAt`, `updatedAt` or `deletedAt` that is no date is an error of that field, Payload does not check them"
+request = '\b(created|deleted|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
+difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|deleted|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload .*, Cargohold "The following field.* invalid: |^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+
+[[on_purpose]]
+area = "write-path"
+reason = "An `updatedAt` in an update is not used. Payload checks it in collections that share a list of fields with others"
+request = '^ *update( many)? [^\n]*updatedAt"?: ?"(?!\d{4}-\d\d-\d\d)'
+difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)'
 
 [[on_purpose]]
 area = "hooks-and-local-api"
@@ -358,7 +386,7 @@ difference = '^body\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "A page that is no number is page 1, as on the other databases"
-request = '[?&]page=(?!-?[\d.]+(&|$))'
+request = '[?&]page(=(?!-?[\d.]+(&|$))|&|$)'
 difference = '^body\.'
 
 [[on_purpose]]

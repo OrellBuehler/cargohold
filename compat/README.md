@@ -70,9 +70,10 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
   bun compat/run.ts random group-by --seed 7 --ask '/pages?limit=-1' --ask '/pages/1?select[title]=false' --ask '{ Pages { totalDocs } }'
   ```
 
-- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page. With `databases` a difference counts only for those.
+- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page. With `databases` or `apps` a difference counts only for those.
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
+- **Too little:** the run fails when Payload accepts fewer than one in twenty requests or rounds, because the app is then hardly tested. The harness logs in again when a write ended its own login.
 - **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.
 - **GraphQL:** a third of the requests are queries made from the schema, with random arguments and fields. The order of lists inside a document is not compared, because Payload answers related documents in the order in which it has loaded them. `Access` and `docAccess…` are not asked, Cargohold answers them differently [on purpose](../docs/areas/graphql.md).
 - **Left out so far:** collections with uploads, GraphQL mutations, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
@@ -93,4 +94,5 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 - **Globals:** a round first empties the global, or fills it with the same values where it has required fields. When it differs already after that, the round before left it different: the report shows that round with `read before`.
 - **Cleaning up:** when Payload cannot delete a document again, the rounds after it could differ because of what is left. The collection is then no longer written to, and the report says `not run`. The same goes for a global that still differs after a write that failed inside Payload. Payload cannot delete the text ID `1.5`, so no round uses it.
 - **Login:** in collections with login a round also logs in, with the right or a wrong password, and uses the token for `me`, `refresh-token` and `logout`. It resets passwords, verifies addresses and logs in with API keys. The claims of a token are compared, not its text.
-- **Left out so far:** registering the first user, and the storages in the cloud, whose buckets nobody creates.
+- **Storages in the cloud:** both servers use the same bucket, so each gets files with names of its own. `services` creates the buckets.
+- **Left out so far:** registering the first user.

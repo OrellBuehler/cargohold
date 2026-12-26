@@ -31,7 +31,7 @@ On Postgres 3,725 of the 4,760 tests can pass on Cargohold unchanged. The other 
 11. Done: the browser tests listed in `compat/pass/browser` against Cargohold every night, in `nightly.yml`.
 12. Done: random reads, writes and logins on collections with login, every night, in `random.yml`.
 13. Done: random queries and mutations over GraphQL, checks of documents and of access, every night, in `random.yml`.
-14. Next: buckets for random writes to the storages in the cloud.
+14. Done: random writes to the storages in the cloud, every night, in `random.yml`.
 
 ## Done when
 
