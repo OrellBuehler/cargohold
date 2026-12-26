@@ -218,7 +218,8 @@ pub fn order_field(name: &str) -> Field {
 }
 
 pub fn join_scope(path: &str, value: Option<&Value>) -> Option<Where> {
-    let value = value?;
+    let is_empty = |value: &Value| value.as_object().is_some_and(|value| value.is_empty());
+    let value = value.filter(|value| !is_empty(value))?;
     if let Value::Array(values) = value {
         return join_scope(path, values.first());
     }

@@ -117,7 +117,8 @@ fn saved_doc(mut version: Document, id: Id) -> Result<Document> {
             "The saved version of the document with ID {id} has no content."
         )));
     };
-    doc.insert("id".into(), id.into());
+    let parent = version.shift_remove("parent");
+    doc.insert("id".into(), parent.unwrap_or_else(|| id.into()));
     Ok(doc)
 }
 

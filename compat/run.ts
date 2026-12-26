@@ -374,7 +374,7 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
   const ported = await portedApps()
   const problems: string[] = []
   await report(`## Random ${command === 'writes' ? 'writes' : 'requests'} to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
-  const { exclusions, purposes } = await readRandomRules()
+  const { exclusions, purposes } = await readRandomRules(database)
   const onPurpose = new Map<Purpose, number>(purposes.map((purpose) => [purpose, 0]))
   const queue = suites.length ? [...suites] : [...ported].sort()
   const check = async (app: string) => {

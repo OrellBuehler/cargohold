@@ -6,17 +6,19 @@ use std::{
 };
 
 use cargohold::{
-    Body, Cms, CmsParts, Document, Error, JobQueue, Operations, Response, Result, SanitizedConfig,
-    SerializedError, Tick, Value,
+    Body, Cms, CmsParts, DatabaseAdapter, Document, Error, JobQueue, MongoDb, Operations, Response,
+    Result, SanitizedConfig, SerializedError, Tick, Value,
     db::{Database, DbContext, Reset},
     handle, json, json_response,
+    mongodb_options::{Collation, CollationStrength},
 };
 use http::{Method, Request, StatusCode};
 
 use crate::{calls::call, database::ChangedDatabase, wire::from_wire};
 
 pub struct Running {
-    db: Arc<dyn Database>,
+    db: Mutex<Arc<dyn Database>>,
+    mongodb: Mutex<MongoDb>,
     now: Arc<Mutex<Option<i64>>>,
     tick: Mutex<Tick>,
 }
@@ -31,7 +33,7 @@ fn system_time() -> i64 {
 }
 
 impl Running {
-    pub fn new(cms: &Cms) -> Self {
+    pub fn new(cms: &Cms, mongodb: MongoDb) -> Self {
         let now = Arc::<Mutex<Option<i64>>>::default();
         let clock = now.clone();
         let jobs = JobQueue::with_clock(move || lock(&clock).unwrap_or_else(system_time));
@@ -46,10 +48,20 @@ impl Running {
             },
         });
         Self {
-            db: cms.db.clone(),
+            db: Mutex::new(cms.db.clone()),
+            mongodb: Mutex::new(mongodb),
             now,
             tick: Mutex::new(Tick::new(own)),
         }
+    }
+
+    async fn change_mongodb(&self, change: impl FnOnce(MongoDb) -> MongoDb) -> Result<()> {
+        let adapter = change(lock(&self.mongodb).clone());
+        let config = self.tick().cms.config.clone();
+        let db = adapter.connect(config).await?;
+        *lock(&self.mongodb) = adapter;
+        *lock(&self.db) = db;
+        Ok(())
     }
 
     pub fn tick(&self) -> Tick {
@@ -84,14 +96,30 @@ async fn change_config(running: &Running, body: Body) -> Result<Response> {
     } = running.tick();
     let mut config = SanitizedConfig::clone(&cms.config);
     let mut db = ChangedDatabase {
-        inner: running.db.clone(),
+        inner: lock(&running.db).clone(),
         allow_id_on_create: cms.db.allow_id_on_create(),
         bulk_operations_single_transaction: cms.db.bulk_operations_single_transaction(),
     };
     let body = body.collect(usize::MAX).await?;
     for (name, value) in serde_json::from_slice::<Document>(&body)? {
         let settings = &mut config.settings;
-        let Some(value) = from_wire(value) else {
+        let value = from_wire(value);
+        let is_mongodb = db.inner.name() == "mongoose";
+        if let Some(option) = name.strip_prefix("db.").filter(|_| is_mongodb)
+            && let "allowAdditionalKeys" | "collation" | "useJoinAggregations" = option
+        {
+            let value = value.unwrap_or_default();
+            let is_on = value == true;
+            let change = |adapter: MongoDb| match option {
+                "allowAdditionalKeys" => adapter.allow_additional_keys(is_on),
+                "collation" => adapter.collation(collation(&value)),
+                _ => adapter.join_aggregations(is_on),
+            };
+            running.change_mongodb(change).await?;
+            db.inner = lock(&running.db).clone();
+            continue;
+        }
+        let Some(value) = value else {
             if name == "graphQL.disable" {
                 settings.graphql.disable = false;
             }
@@ -146,6 +174,12 @@ async fn change_config(running: &Running, body: Body) -> Result<Response> {
         schedule,
     };
     json_response(StatusCode::OK, &json!({ "ok": true }))
+}
+
+fn collation(options: &Value) -> Option<Collation> {
+    let strength = options["strength"].as_u64()?;
+    let strength = CollationStrength::try_from(strength as u32).ok();
+    Some(Collation::builder().locale("en").strength(strength).build())
 }
 
 fn error(status: StatusCode, error: &Error) -> Result<Response> {
