@@ -138,6 +138,7 @@ async fn take_file(args: &mut Value) -> Result<Option<File>> {
         temp_file_path: file.text("tempFilePath").map(Into::into),
         upload_reference: file.get("uploadReference").cloned(),
         data: data.into(),
+        ..File::default()
     }))
 }
 

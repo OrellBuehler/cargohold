@@ -499,6 +499,7 @@ versions/e2e.spec.ts > Versions > Restore historical content > should restore a 
 versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical published scalar collection as a draft
 versions/e2e.spec.ts > Versions > Restore historical content > should restore a historical published scalar global as a draft
 versions/e2e.spec.ts > Versions > Scheduled publish > can still schedule publish once autosave is triggered
+versions/e2e.spec.ts > Versions > Scheduled publish > correctly sets a UTC date for the chosen timezone
 versions/e2e.spec.ts > Versions > Scheduled publish > greys out past times in the date picker
 versions/e2e.spec.ts > Versions > Scheduled publish > schedule publish config is respected
 versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should reopen the calendar at the selected scheduling month
@@ -507,7 +508,9 @@ versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in 
 versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should use Paris at 2030-01-15T12:02:00Z for empty and selected-date time bounds
 versions/e2e.spec.ts > Versions > Scheduled publish > scheduling time bounds in the selected timezone > should use Tokyo at 2030-01-15T20:02:00Z for empty and selected-date time bounds
 versions/e2e.spec.ts > Versions > Scheduled publish > should default to publish when scheduling a published document
+versions/e2e.spec.ts > Versions > Scheduled publish > should keep a duplicate scheduled event as an error without clearing the date
 versions/e2e.spec.ts > Versions > Scheduled publish > should not clip the calendar popup inside the schedule publish drawer
+versions/e2e.spec.ts > Versions > Scheduled publish > should schedule publish
 versions/e2e.spec.ts > Versions > Versions diff view > correctly renders JSON fields containing HTML special characters
 versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for array fields
 versions/e2e.spec.ts > Versions > Versions diff view > correctly renders diff for block fields

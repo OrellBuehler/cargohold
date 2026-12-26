@@ -20,7 +20,7 @@ const { positionals, values: options } = parseArgs({
 const testDir = path.resolve(import.meta.dirname, '..')
 export const [app = '_community'] = positionals
 const [suite, configFile = 'config.ts'] = app.split('#') as [string, string?]
-const suiteDir = path.join(testDir, suite)
+export const suiteDir = path.join(testDir, suite)
 const workDir = path.resolve(options.work!)
 
 export const { port } = options

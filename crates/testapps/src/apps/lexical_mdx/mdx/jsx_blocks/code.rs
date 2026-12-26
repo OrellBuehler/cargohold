@@ -1,9 +1,11 @@
-use cargohold::{Block, BlockAdmin, FieldAdmin, FieldComponents, code, select};
+use cargohold::{
+    Block, BlockAdmin, FieldAdmin, FieldComponents, code, richtext::code_converter, select,
+};
 
-// Not ported yet: jsx, lexical-mdx/mdx/jsxBlocks/code/code.ts:11
 pub fn code_block() -> Block {
     Block::new("Code")
         .admin(BlockAdmin::new().jsx("./mdx/jsxBlocks/code/converterClient.js#codeConverterClient"))
+        .jsx(code_converter())
         .field(
             select(
                 "language",

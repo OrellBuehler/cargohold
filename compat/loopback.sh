@@ -4,6 +4,10 @@ set -euo pipefail
 checkout=$(realpath "${PAYLOAD_CHECKOUT:-$(dirname "$0")/.payload}")
 export NODE_OPTIONS="--no-deprecation"
 
+if [[ ${2:-} == --markdown ]]; then
+  exit 3
+fi
+
 if [[ ${2:-} == --cli ]]; then
   config=$checkout/test/$1/config.ts
   [[ -f $config ]] || config=$checkout/test/$1.ts

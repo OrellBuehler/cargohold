@@ -29,6 +29,7 @@ Every integration test in Payload starts through one helper, `test/__helpers/int
 - On SQLite the server holds the file, so SQL that a test runs itself goes through the server too.
 - REST and GraphQL requests go to the server as they are.
 - The command line tests run `cargohold-testapp <app> --cli -- <arguments>`.
+- The tests of `lexical-mdx` call two functions of their app instead of an operation. They run `cargohold-testapp lexical-mdx --markdown`.
 - Some tests change a plain value of the config, such as `jobs.deleteJobOnComplete`. Those listed in `overlay/server.ts` are sent to `POST /__test/config`.
 - The reset between tests calls `POST /__test/reset`, then runs the suite's seed through the stand-in.
 

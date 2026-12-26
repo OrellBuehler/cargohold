@@ -163,6 +163,7 @@ const isEmpty = (value: unknown): boolean =>
 const adapterName = (value: Record<string, unknown>) => value.$adapter ?? value.slug ?? value.name
 
 const nameOf = (item: any) =>
+  (typeof item === 'string' ? item : undefined) ??
   item?.slug ??
   item?.name ??
   item?.$adapter ??
@@ -388,15 +389,18 @@ export const checkRecorded = async () => {
     )
     return firstDifference(now, known, path.basename(file))
   })
-  const commands = Bun.spawn(['bun', path.join(compatDir, '../crates/cli/update.ts'), '--check'], {
-    env: { ...process.env, PAYLOAD_CHECKOUT: payloadDir },
-    stderr: 'pipe',
+  const copies = ['cli', 'plugins'].map(async (name) => {
+    const update = Bun.spawn(['bun', path.join(compatDir, `../crates/${name}/update.ts`), '--check'], {
+      env: { ...process.env, PAYLOAD_CHECKOUT: payloadDir },
+      stderr: 'pipe',
+    })
+    const message = await new Response(update.stderr).text()
+    return (await update.exited) ? [message.trim()] : []
   })
-  const message = await new Response(commands.stderr).text()
-  return [...(await Promise.all(problems)).flat(), ...((await commands.exited) ? [message.trim()] : [])]
+  return (await Promise.all([...problems, ...copies])).flat()
 }
 
-const waitsForPlugin = /^(plugin-(form-builder|multi-tenant)|templates\/(ecommerce|website))(\/|$)/
+const waitsForPlugin = /^(plugin-multi-tenant|templates\/ecommerce)(\/|$)/
 
 export const startPortedApps = async () => {
   const waiting = [...(await portedApps())].filter((app) => !waitsForPlugin.test(app))
@@ -427,7 +431,7 @@ export const compareApps = async (
     if (!isSaved || !existsSync(output)) {
       await runNode('config.ts', path.join(payloadDir, 'test', file), output)
     }
-    const { finished, input, schema, schemaError, types } = JSON.parse(await readFile(output, 'utf8'))
+    const { editors, finished, input, schema, schemaError, types } = JSON.parse(await readFile(output, 'utf8'))
     const hasTypes = !checkPorted && !withoutTypes.some((one) => one.app.test(file))
     const data = {
       config: withoutOverrides({ ...input, plugins: [] }, hasTypes),
@@ -440,6 +444,9 @@ export const compareApps = async (
       return [answer.error]
     }
     const differences = compareConfigs(checkPorted ? inFolder(finished, app) : finished, answer.finished, file)
+    if (checkPorted) {
+      differences.unshift(...compareConfigs(editors, answer.editors, file, '.editors'))
+    }
     if (hasTypes) {
       differences.push(...compareTypes(types, answer.types))
     }

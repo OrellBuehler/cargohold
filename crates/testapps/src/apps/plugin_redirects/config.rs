@@ -1,8 +1,11 @@
-use cargohold::{Config, I18nOptions, Localization, TypescriptConfig, document};
+use cargohold::{
+    Config, I18nOptions, Localization, TypescriptConfig, document,
+    plugins::redirects::{RedirectsOptions, redirects_plugin},
+    text,
+};
 
 use crate::apps::plugin_redirects::collections::{pages, users};
 
-// Not ported yet: plugins (redirectsPlugin), plugin-redirects/config.ts:53
 pub fn config(config: Config) -> Config {
     config
         .collection(users::users())
@@ -37,5 +40,12 @@ pub fn config(config: Config) -> Config {
         .localization(
             Localization::new(vec!["en".into(), "es".into(), "de".into()], "en").fallback(true),
         )
+        .plugin(redirects_plugin(
+            RedirectsOptions::new()
+                .collections(["pages"])
+                .overrides(|collection| collection.field(text("customField")))
+                .redirect_type_field_override(|field| field.label("Redirect Type (Overridden)"))
+                .redirect_types(["301", "302"]),
+        ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

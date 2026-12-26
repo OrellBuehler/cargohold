@@ -1,11 +1,18 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, fmt, sync::Arc};
 
 use cargohold_contracts::{
-    BlockRef, Document, Error, Field, Function, IntoFunction, NodeHook, NodeHookArgs, NodeHooks,
-    NodeStage, PrepareEditor, Result, RichTextArgs, SanitizedConfig, ValidateArgs, Validity, Value,
+    BlockRef, Component, Document, Error, Field, Function, IntoFunction, NodeHook, NodeHookArgs,
+    NodeHooks, NodeStage, PrepareEditor, Result, RichTextArgs, SanitizedConfig, ValidateArgs,
+    Validity, Value,
 };
 use cargohold_fields::find_block;
 use indexmap::IndexMap;
+
+use crate::{
+    markdown::{Markdown, Transformer},
+    panel::SubFields,
+    schema::NodeSchemaArgs,
+};
 
 pub type ValueHook = Function<RichTextArgs, Option<Value>>;
 
@@ -47,6 +54,7 @@ impl NodeFields {
 #[derive(Clone, Debug)]
 pub(crate) struct RelatedTo {
     pub slugs: Vec<String>,
+    pub filter: Document,
     pub max_depth: Option<i64>,
 }
 
@@ -63,6 +71,17 @@ pub(crate) enum Check {
     Upload(NodeFields),
 }
 
+type SchemaFn = dyn Fn(&mut NodeSchemaArgs<'_>) -> Result<Value> + Send + Sync;
+
+#[derive(Clone)]
+pub(crate) struct NodeSchema(pub Arc<SchemaFn>);
+
+impl fmt::Debug for NodeSchema {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("NodeSchema")
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Node {
     pub(crate) kind: String,
@@ -72,6 +91,7 @@ pub struct Node {
     pub(crate) relation: Option<RelatedTo>,
     pub(crate) checks: Vec<Check>,
     pub(crate) hooks: Vec<(NodeStage, NodeHook)>,
+    pub(crate) schema: Option<NodeSchema>,
 }
 
 impl Node {
@@ -84,7 +104,16 @@ impl Node {
             relation: None,
             checks: Vec::new(),
             hooks: Vec::new(),
+            schema: None,
         }
+    }
+
+    pub fn json_schema(
+        mut self,
+        schema: impl Fn(&mut NodeSchemaArgs<'_>) -> Result<Value> + Send + Sync + 'static,
+    ) -> Self {
+        self.schema = Some(NodeSchema(Arc::new(schema)));
+        self
     }
 
     pub fn field(mut self, field: impl Into<Field>) -> Self {
@@ -135,11 +164,13 @@ pub struct Feature {
     pub(crate) key: String,
     pub(crate) dependencies: Vec<String>,
     pub(crate) soft_dependencies: Vec<String>,
-    pub(crate) client: Option<String>,
+    pub(crate) client: Option<Component>,
     pub(crate) client_props: Value,
     pub(crate) hooks: Hooks,
     pub(crate) nodes: Vec<Node>,
-    pub(crate) sub_fields: Vec<(String, Vec<Field>)>,
+    pub(crate) imports: IndexMap<String, Component>,
+    pub(crate) sub_fields: Option<Vec<SubFields>>,
+    pub(crate) markdown: Vec<Transformer>,
     finish: Option<Arc<Finish>>,
 }
 
@@ -171,7 +202,9 @@ impl Feature {
             client_props: Value::Null,
             hooks: Hooks::default(),
             nodes: Vec::new(),
-            sub_fields: Vec::new(),
+            imports: IndexMap::new(),
+            sub_fields: None,
+            markdown: Vec::new(),
             finish: None,
         }
     }
@@ -180,8 +213,17 @@ impl Feature {
         &self.key
     }
 
-    pub fn client(mut self, path: impl Into<String>) -> Self {
-        self.client = Some(path.into());
+    pub fn client(mut self, component: impl Into<Component>) -> Self {
+        self.client = Some(component.into());
+        self
+    }
+
+    pub fn component_import(
+        mut self,
+        name: impl Into<String>,
+        component: impl Into<Component>,
+    ) -> Self {
+        self.imports.insert(name.into(), component.into());
         self
     }
 
@@ -202,8 +244,18 @@ impl Feature {
         loads_after_if_present -> soft_dependencies
     }
 
-    pub(crate) fn sub_fields(mut self, name: &str, fields: Vec<Field>) -> Self {
-        self.sub_fields.push((name.into(), fields));
+    pub(crate) fn has_sub_fields(mut self) -> Self {
+        self.sub_fields.get_or_insert_default();
+        self
+    }
+
+    pub(crate) fn sub_fields(mut self, fields: SubFields) -> Self {
+        self.sub_fields.get_or_insert_default().push(fields);
+        self
+    }
+
+    pub(crate) fn markdown(mut self, transformers: impl IntoIterator<Item = Transformer>) -> Self {
+        self.markdown.extend(transformers);
         self
     }
 
@@ -216,7 +268,7 @@ impl Feature {
     }
 }
 
-fn wrong(message: impl Into<String>) -> Error {
+pub(crate) fn wrong(message: impl Into<String>) -> Error {
     Error::configuration("Error", message)
 }
 
@@ -270,6 +322,7 @@ pub(crate) struct Loaded {
     pub hooks: Hooks,
     pub node_hooks: HashMap<NodeStage, NodeHooks>,
     pub nodes: HashMap<String, Node>,
+    pub markdown: Markdown,
 }
 
 pub(crate) fn load(features: Vec<Feature>, args: Option<&PrepareEditor<'_>>) -> Result<Loaded> {
@@ -314,5 +367,9 @@ pub(crate) fn load(features: Vec<Feature>, args: Option<&PrepareEditor<'_>>) -> 
         all.after_read.extend_from_slice(&own.after_read);
         loaded.features.push(feature);
     }
+    let has_italic = keys.iter().any(|key| key == "italic");
+    let transformers = loaded.features.iter().flat_map(|one| &one.markdown);
+    let transformers = transformers.filter(|one| has_italic || !one.is_italic());
+    loaded.markdown = Markdown::new(transformers.cloned(), loaded.nodes.keys().cloned());
     Ok(loaded)
 }

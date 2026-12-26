@@ -1,4 +1,5 @@
 # Payload's browser tests that e2e.ts leaves out. An entry names a suite, a group of tests or a test.
+# A `$` at the end names only the test with exactly this title, not others that begin with it.
 # With `database` or `server` (`payload` or `cargohold`) it counts only for runs with that one.
 
 [[excluded]]
@@ -18,6 +19,7 @@ tests = [
   "bulk-edit/e2e.spec.ts > Bulk Edit > should delete many",
   "group-by/e2e.spec.ts > Group By > describes bulk deletion when the group value contains spaces",
   "v4/e2e.spec.ts > should respect reduced motion for loading shimmers",
+  "plugin-seo/e2e.spec.ts > SEO Plugin > Core functionality > preview URL > should update the search result preview URL after saving",
 ]
 
 [[excluded]]
@@ -112,7 +114,7 @@ tests = [
   "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should allow usage of relationTo in `filterOptions`",
   "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should apply `filterOptions` of nested fields to list view filter controls",
   "fields-relationship/e2e.spec.ts > Relationship Field > filterOptions > should apply filter options within list view filter controls",
-  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=false relationship field - is in",
+  "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=false relationship field - is in$",
   "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on monomorphic hasMany=true relationship field - is in",
   "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on polymorphic hasMany=false relationship field - equals",
   "fields-relationship/e2e.spec.ts > Relationship Field > relationship field in where builder > should filter on polymorphic hasMany=true relationship field - equals",

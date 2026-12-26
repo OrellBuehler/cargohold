@@ -27,6 +27,7 @@ pub use cargohold_migrate::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
 pub use cargohold_panel::PanelFiles;
+pub use cargohold_plugins as plugins;
 pub use cargohold_richtext as richtext;
 pub use cargohold_services::{
     ConsoleEmail, DatabaseKv, JobQueue, RedisKv, ResendEmail, RunnableJobs, SmtpEmail, Step, Tick,
