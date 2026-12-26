@@ -1,3 +1,4 @@
+# database: sqlite
 # auth/int.spec.ts > Auth > REST - admin user > password hashes > should preserve a password changed after updating an existing hash: swaps a function of the JavaScript adapter while it runs
 # cli/int.spec.ts > CLI > countDocuments --slug pages --json: starts the command beside the server, but only one process at a time can open the file
 # cli/int.spec.ts > CLI > countDocuments --slug pages --override-access false --json: starts the command beside the server, but only one process at a time can open the file
@@ -30,7 +31,6 @@
 # database/schema-push-retry.int.spec.ts > development schema push > retries after a failed push with read-only database: looks into the JavaScript adapter
 # database/schema-push-retry.int.spec.ts > development schema push > retries after a failed push with v3 row IDs: looks into the JavaScript adapter, covered by crates/migrate/tests/sqlite_predefined.rs
 # database/sqlite-bound-parameters-limit.int.spec.ts > database - sqlite bound parameters limit > should not use bound parameters for where querying on ID with IN if limitedBoundParameters: true: a limit of Cloudflare D1, which Cargohold does not support
-# database: sqlite
 # file-versioning/int.spec.ts > File versioning fields > should clean persisted individual deletes despite a failed afterDelete hook: replaces a hook while it runs
 # localization/localizeStatus.int.spec.ts > localizeStatus migration > SQLite > Scenario 2: Adding to existing locales table > should add version__status column to existing locales table: runs the migration in JavaScript, covered by crates/migrate/tests/sqlite_predefined.rs
 # localization/localizeStatus.int.spec.ts > localizeStatus migration > SQLite > Scenario 3: Test publishedLocale handling > should handle publishedLocale correctly on SQLite: runs the migration in JavaScript, covered by crates/migrate/tests/sqlite_predefined.rs
