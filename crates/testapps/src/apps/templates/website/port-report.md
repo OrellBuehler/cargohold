@@ -55,6 +55,10 @@ Payload runs these on the server. Here they run in the browser, where anyone can
 - `@/components/BeforeLogin#default`: `src/components/BeforeLogin/index.tsx`
 - `@/components/GettingStarted#default`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`
 
+## Types for the website
+
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../website/src/payload-types.ts`.
+
 ## Environment variables
 
 The Rust code reads the same variables as the app:

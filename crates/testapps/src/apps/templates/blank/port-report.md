@@ -39,6 +39,10 @@ Written by `cargohold-port`, do not edit.
 
 `components.json` lists one component for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.
 
+## Types for the website
+
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../blank/src/payload-types.ts`.
+
 ## Environment variables
 
 The Rust code reads the same variables as the app:

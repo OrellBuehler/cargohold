@@ -46,8 +46,8 @@
   "collections/mod.rs": {},
   "collections/pages/hooks/mod.rs": {},
   "collections/pages/hooks/revalidate_page.rs": {
-    "revalidate_delete": "5cd4c889",
-    "revalidate_page": "d707ec88"
+    "revalidate_delete": "f63fdda0",
+    "revalidate_page": "b5bf94dd"
   },
   "collections/pages/mod.rs": {
     "meta": "1dcdd7bb",
@@ -59,8 +59,8 @@
     "populate_authors": "d406fb24"
   },
   "collections/posts/hooks/revalidate_post.rs": {
-    "revalidate_delete": "7f55ec90",
-    "revalidate_post": "bd842eed"
+    "revalidate_delete": "ff76914c",
+    "revalidate_post": "9ad8c82f"
   },
   "collections/posts/mod.rs": {
     "meta": "1dcdd7bb",
@@ -80,7 +80,7 @@
   },
   "footer/hooks/mod.rs": {},
   "footer/hooks/revalidate_footer.rs": {
-    "revalidate_footer": "5e9bb6a8"
+    "revalidate_footer": "271785fb"
   },
   "footer/mod.rs": {},
   "header/config.rs": {
@@ -88,7 +88,7 @@
   },
   "header/hooks/mod.rs": {},
   "header/hooks/revalidate_header.rs": {
-    "revalidate_header": "449dd02c"
+    "revalidate_header": "212c62de"
   },
   "header/mod.rs": {},
   "heros/config.rs": {

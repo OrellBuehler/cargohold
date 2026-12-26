@@ -48,7 +48,11 @@ pub fn port(port: &Port) -> Result<Ported> {
         .chain(port.captures.iter().cloned())
         .collect();
     let files = instrument(&project, &Captures(captures));
-    let graph = Graph::read(&root, &configs, files)?;
+    let start = match port.target.is_list {
+        true => std::env::current_dir()?,
+        false => root.clone(),
+    };
+    let graph = Graph::read(&root, &configs, files, &start)?;
     for config in &graph.configs {
         if let Some(error) = &config.error {
             eprintln!("{} could not be read: {error}", config.entry.display());

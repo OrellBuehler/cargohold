@@ -18,7 +18,7 @@ The work is split into 23 areas. Each has one owner at a time and its own folder
 | 2 Core | [Login and access](login-and-access.md) | `crates/auth` | First slice |
 | 3 Breadth | [Versions and globals](versions-and-globals.md) | `crates/versions` | Write path, Read path |
 | 3 Breadth | [GraphQL](graphql.md) | `crates/graphql` | Read path |
-| 3 Breadth | [Files](files.md) | `crates/files`, `crates/images` | Write path |
+| 3 Breadth | [Files](files.md) | `crates/files`, `crates/images`, `crates/cloud-storage` | Write path |
 | 3 Breadth | [Jobs and services](jobs-and-services.md) | `crates/services` | Write path |
 | 3 Breadth | [Panel, server side](panel-server.md) | `crates/panel` | Write path, Read path, Login and access |
 | 3 Breadth | [Panel, browser side](panel-browser.md) | `packages/panel` | Contracts |

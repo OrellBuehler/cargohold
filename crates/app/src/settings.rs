@@ -88,6 +88,10 @@ pub(crate) fn add_defaults(
     {
         i18n.fallback_language = first.clone();
     }
+    let mut collections = collections.iter();
+    if collections.any(|collection| collection.upload.is_enabled()) {
+        settings.endpoints.extend(cargohold_files::root_endpoints());
+    }
     settings.endpoints.extend(cargohold_auth::root_endpoints());
     Ok(())
 }

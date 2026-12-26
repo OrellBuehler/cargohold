@@ -277,11 +277,21 @@ pub fn column_text(kind: &ColumnKind, value: &Value) -> Option<String> {
 
 pub(crate) fn bind_column(sql: &mut Sql, column: &Column, value: &Value) {
     let text = column_text(&column.kind, value);
-    if column.kind == ColumnKind::Geometry && text.is_some() {
-        sql.either("ST_GeomFromGeoJSON(", "").bind(text);
-        sql.either(")", "");
-    } else {
-        sql.bind(text);
+    match (&column.kind, value) {
+        (ColumnKind::Geometry, _) if text.is_some() => {
+            sql.either("ST_GeomFromGeoJSON(", "").bind(text);
+            sql.either(")", "");
+        }
+        (ColumnKind::Text | ColumnKind::Varchar, Value::Array(items)) => {
+            let items: Vec<_> = items.iter().map(value_text).collect();
+            let [mut postgres, mut sqlite] = [Sql::default(), Sql::default()];
+            postgres.bind(Some(array_literal(&items)));
+            sqlite.bind(text);
+            sql.either(postgres, sqlite);
+        }
+        _ => {
+            sql.bind(text);
+        }
     }
 }
 

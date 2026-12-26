@@ -19,6 +19,7 @@ pub fn config(config: Config) -> Config {
         .editor(lexical())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers([sharp_transformer()]))
         .localization(
             Localization::new(vec![LocaleConfig::new("en", "English")], "en").fallback(true),
         )

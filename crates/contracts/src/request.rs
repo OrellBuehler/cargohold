@@ -27,6 +27,8 @@ pub enum Api {
     #[default]
     #[serde(rename = "local")]
     Local,
+    #[serde(rename = "MCP")]
+    Mcp,
 }
 
 #[derive(Clone)]
@@ -129,7 +131,10 @@ impl Req {
     where
         F: Future<Output = Result<T>>,
     {
-        let follow_ups = FollowUps::default();
+        if self.transaction.is_none() && self.follow_ups.is_open() {
+            return work(self.clone()).await;
+        }
+        let follow_ups = FollowUps::open();
         let req = self.with(|parts| parts.follow_ups = follow_ups.clone());
         let result = work(req).await;
         let outcome = match result {
@@ -177,15 +182,37 @@ pub enum Outcome {
 type FollowUp = Box<dyn FnOnce(Outcome) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>;
 
 #[derive(Clone, Default)]
-pub struct FollowUps(Arc<Mutex<HashMap<Option<TransactionId>, Vec<FollowUp>>>>);
+pub struct FollowUps(Arc<Mutex<Waiting>>);
+
+#[derive(Default)]
+struct Waiting {
+    follow_ups: HashMap<Option<TransactionId>, Vec<FollowUp>>,
+    is_open: bool,
+}
 
 impl FollowUps {
+    fn open() -> Self {
+        let waiting = Waiting {
+            is_open: true,
+            ..Waiting::default()
+        };
+        Self(Arc::new(Mutex::new(waiting)))
+    }
+
+    fn is_open(&self) -> bool {
+        lock(&self.0).is_open
+    }
+
     fn add(&self, id: Option<TransactionId>, follow_up: FollowUp) {
-        lock(&self.0).entry(id).or_default().push(follow_up);
+        let waiting = &mut lock(&self.0).follow_ups;
+        waiting.entry(id).or_default().push(follow_up);
     }
 
     fn take(&self, id: Option<&TransactionId>) -> Vec<FollowUp> {
-        lock(&self.0).remove(&id.cloned()).unwrap_or_default()
+        let mut waiting = lock(&self.0);
+        let found = waiting.follow_ups.remove(&id.cloned()).unwrap_or_default();
+        waiting.is_open &= !found.is_empty();
+        found
     }
 
     pub(crate) async fn run(&self, id: Option<&TransactionId>, outcome: Outcome) {

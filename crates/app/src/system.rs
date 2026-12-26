@@ -148,6 +148,7 @@ pub(crate) fn upload_sessions() -> Collection {
         .field(text("documentID"))
         .field(date("expiresAt").index().required())
         .field(date("lastActivityAt").required())
+        .endpoints(cargohold_files::session_endpoints())
         .graphql(false);
     for name in [
         "finalizingUntil",

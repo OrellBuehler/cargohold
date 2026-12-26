@@ -309,11 +309,40 @@ versions/int.spec.ts > Versions > Querying > should not be able to query old dra
 versions/int.spec.ts > Versions > Querying > should return more than 10 `totalDocs`
 versions/int.spec.ts > Versions > Restore - collection > should normalize localized statuses when restoring a draft
 versions/int.spec.ts > Versions > Restore - global > should normalize localized statuses when restoring a draft
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow rescheduling after a previous event has completed
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow rescheduling after a previous event has failed
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow scheduled events with a different action
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow scheduled events with a different document
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow scheduled events with a different global
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow scheduled events with a different locale
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should allow scheduled events with a different time
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should compare scheduled input values without SQL JSON query restrictions
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should create using schedule-publish
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should delete using schedule-publish
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should get upcoming scheduled publish events without reading the jobs collection
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not cancel a scheduled publish without publish permission
 versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not delete a job that is not a scheduled publish
 versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not get scheduled publish events without publish permission
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not queue a new job when deleting a scheduled publish event
 versions/int.spec.ts > Versions > Scheduled Publish > server functions > should not schedule a publish without publish permission
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should only load pending scheduled events for the requested collection
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should only load pending scheduled events for the requested global
 versions/int.spec.ts > Versions > Scheduled Publish > server functions > should recognize default publish and all-locales events as duplicates
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should reject duplicate scheduled events for a collection
+versions/int.spec.ts > Versions > Scheduled Publish > server functions > should reject duplicate scheduled events for a global
 versions/int.spec.ts > Versions > Scheduled Publish > server functions > should return a translated error when scheduling fails
+versions/int.spec.ts > Versions > Scheduled Publish > should allow collection scheduled publish
+versions/int.spec.ts > Versions > Scheduled Publish > should allow collection scheduled unpublish
+versions/int.spec.ts > Versions > Scheduled Publish > should allow global scheduled publish
+versions/int.spec.ts > Versions > Scheduled Publish > should allow global scheduled unpublish
+versions/int.spec.ts > Versions > Scheduled Publish > should delete scheduled jobs after a document is deleted
+versions/int.spec.ts > Versions > Scheduled Publish > should delete scheduled jobs after a document is deleted by ID
+versions/int.spec.ts > Versions > Scheduled Publish > should fail scheduled publish jobs that omit the user auth collection
+versions/int.spec.ts > Versions > Scheduled Publish > should not return _status field when access control denies read
+versions/int.spec.ts > Versions > Scheduled Publish > should not skip a user id of 0 when running scheduled publish jobs
+versions/int.spec.ts > Versions > Scheduled Publish > should preserve the scheduling user collection for scheduled publish jobs
+versions/int.spec.ts > Versions > Scheduled Publish > should restrict scheduled publish based on user
+versions/int.spec.ts > Versions > Scheduled Publish > should run scheduled publish as the scheduling user, not the admin collection
 versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should not delete the published file when saving a draft with a new file
 versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should not unpublish the main document when saving a draft with a new file
 versions/int.spec.ts > Versions > Upload Collections with Drafts (cloud storage) > should persist adapter metadata to the main document on a non-draft update
@@ -358,4 +387,3 @@ versions/point.int.spec.ts > Versions - point field > should save a version when
 # versions/int.spec.ts > Versions > Globals - Local > passes the effective draft mode to global field hooks and restores: swaps hooks in the running JavaScript, covered by crates/versions/tests/saving.rs
 # versions/int.spec.ts > Versions > Restore - collection > should enforce the version limit when restoring a version: changes the config in the running JavaScript, covered by crates/versions/tests/saving.rs
 # versions/int.spec.ts > Versions > Restore - global > should enforce the version limit when restoring a version: changes the config in the running JavaScript, covered by crates/versions/tests/saving.rs
-# versions/int.spec.ts > Versions > Scheduled Publish > should not return _status field when access control denies read: removes the user from a request in the running JavaScript, covered by crates/versions/tests/saving.rs

@@ -168,6 +168,12 @@ impl<R, T: IntoOutput<R>, E: Into<Error>> IntoOutput<R> for Result<T, E> {
     }
 }
 
+impl<T> IntoOutput<Self> for Option<T> {
+    fn into_output(self) -> Result<Self> {
+        Ok(self)
+    }
+}
+
 macro_rules! outputs {
     ($($from:ty => $to:ty: |$value:pat_param| $convert:expr;)+) => {
         $(impl $crate::IntoOutput<$to> for $from {
@@ -240,17 +246,17 @@ outputs! {
     Access => Access: |value| value;
     () => Option<Document>: |()| None;
     Document => Option<Document>: |value| Some(value);
-    Option<Document> => Option<Document>: |value| value;
+    Vec<Document> => Vec<Document>: |value| value;
     Validity => Validity: |value| value;
     Option<String> => Validity: |message| message.map_or(Validity::Valid, Validity::Invalid);
     Value => Value: |value| value;
     String => Value: |value| value.into();
     &'static str => Value: |value| value.into();
     bool => Value: |value| value.into();
+    i64 => i64: |value| value;
     i64 => Value: |value| value.into();
     f64 => Value: |value| crate::js_number(value);
     () => Option<Value>: |()| None;
-    Option<Value> => Option<Value>: |value| value;
     Value => Option<Value>: |value| Some(value);
     String => Option<Value>: |value| Some(value.into());
     &'static str => Option<Value>: |value| Some(value.into());
@@ -261,13 +267,10 @@ outputs! {
     &'static str => String: |value| value.into();
     String => Option<String>: |value| Some(value);
     &'static str => Option<String>: |value| Some(value.into());
-    Option<String> => Option<String>: |value| value;
     Response => Response: |value| value;
     Response => Option<Response>: |value| Some(value);
-    Option<Response> => Option<Response>: |value| value;
     () => Option<Response>: |()| None;
     Where => Option<Where>: |value| Some(value);
-    Option<Where> => Option<Where>: |value| value;
 }
 
 #[cfg(test)]

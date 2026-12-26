@@ -1,18 +1,17 @@
 use std::{collections::HashSet, sync::Arc};
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, FileContent, FileRole, Id, Req, Result, SanitizedCollection,
+    Document, DocumentExt, Error, FileRole, Id, Req, Result, SanitizedCollection,
 };
 use cargohold_versions::{SaveVersion, save_version};
 use http::StatusCode;
 
 use crate::{
-    cleanup::{NewFiles, remove_unless_saved, remove_when_unused},
-    content::blocking,
-    local::{create, directory, path_in},
+    cleanup::{remove_unless_saved, remove_when_unused},
     output::{Names, filename_of},
-    replace::{is_taken, local_upload, rename, versions_of},
-    stored::{StoredFile, entries, entry, is_built_on_request, stored_files, with_original},
+    replace::{local_upload, rename, versions_of},
+    store::{NewFiles, Store, is_taken},
+    stored::{StoredFile, api_path, entries, entry, is_built_on_request, stored_doc, stored_files},
 };
 
 pub struct RenamedFiles {
@@ -27,8 +26,8 @@ pub async fn rename_files(
     current: Document,
     filename: &str,
 ) -> Result<RenamedFiles> {
-    let api = &req.cms.config.routes.api;
-    let stored = with_original(api, collection, current);
+    let api = &api_path(&req.cms.config);
+    let stored = stored_doc(req, collection, current).await?;
     let files = stored_files(api, collection, &stored, false)?;
     let main = stored.text("filename").unwrap_or_default();
     let original = stored
@@ -56,7 +55,7 @@ pub async fn rename_files(
     for (file, name) in files.iter().zip(&names) {
         for role in &file.roles {
             if let Some(entry) = entry(&mut renamed, role) {
-                rename(entry, &file.key, name);
+                rename(entry, name);
             }
         }
     }
@@ -176,7 +175,7 @@ async fn rename_unstored(
         let name = with_stem(&name, stem, old_stem);
         let is_unused = |name: &str| !used.contains(name);
         let name = names
-            .free(name, !upload.disable_local_storage, is_unused)
+            .free(name, local_upload(collection).is_some(), is_unused)
             .await?;
         used.insert(name.clone());
         if let Some(entry) = entry(renamed, &role) {
@@ -192,31 +191,19 @@ async fn copy_files(
     files: &[StoredFile],
     names: Vec<String>,
 ) -> Result<()> {
-    let Some(upload) = local_upload(collection) else {
+    let Some(store) = Store::of(req, collection)? else {
         return bad_request("No safe copy operation is available for this upload.");
     };
-    let directory = directory(upload)?;
-    let keys: Vec<String> = files.iter().map(|file| file.key.clone()).collect();
-    let copies = blocking(move || {
-        let mut copies = NewFiles {
-            directory,
-            keys: Vec::new(),
-            are_kept: false,
-        };
-        for (key, name) in keys.iter().zip(names) {
-            let source = FileContent::Path(path_in(&copies.directory, key)?);
-            create(&copies.directory, &name, &source).map_err(|error| match is_taken(&error) {
-                true => Error::api(
-                    format!("A file named {} already exists.", base(&name)),
-                    StatusCode::CONFLICT,
-                ),
-                false => error,
-            })?;
-            copies.keys.push(name);
-        }
-        Ok(copies)
-    });
-    remove_unless_saved(req, collection, copies.await?);
+    let mut copies = NewFiles::new(store);
+    for (file, name) in files.iter().zip(names) {
+        let taken = format!("A file named {} already exists.", base(&name));
+        let copied = copies.copy(&file.key, name).await;
+        copied.map_err(|error| match is_taken(&error) {
+            true => Error::api(taken, StatusCode::CONFLICT),
+            false => error,
+        })?;
+    }
+    remove_unless_saved(req, collection, copies);
     Ok(())
 }
 

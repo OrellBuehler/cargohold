@@ -1,9 +1,8 @@
 use std::env;
 
 use cargohold::{
-    AdminConfig, AdminMeta, AdminRoutes, Config, I18nOptions, ImageSize, Label, LivePreview,
-    LocaleConfig, Localization, PreviewUrl, SharpCollection, TypescriptConfig, UploadConfig,
-    document, js::Js, sharp_transformer,
+    AdminConfig, AdminMeta, AdminRoutes, Config, I18nOptions, Label, LivePreview, LocaleConfig,
+    Localization, PreviewUrl, TypescriptConfig, UploadConfig, document, sharp_transformer,
 };
 
 use crate::apps::admin::{
@@ -157,7 +156,7 @@ pub fn config(config: Config) -> Config {
                         .collections(["reorder-tabs", "edit-menu-items"])
                         .url(PreviewUrl::Url(format!(
                             "http://localhost:{}",
-                            env::var("PORT").ok().truthy_or("3000").to_text()
+                            env::var("PORT").unwrap_or_else(|_| "3000".into())
                         ))),
                 )
                 .meta(
@@ -257,10 +256,7 @@ pub fn config(config: Config) -> Config {
             "en",
         ))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .upload(
-            UploadConfig::new().transformers([sharp_transformer().collection(
-                "uploads",
-                SharpCollection::new().variants([ImageSize::new("thumbnail").height(100).width(100)]),
-            )]),
-        )
+        .upload(UploadConfig::new().transformers([
+            sharp_transformer().collection("uploads", upload::upload_collection_sharp_options()),
+        ]))
 }

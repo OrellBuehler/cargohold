@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5617 |
 | Endpoints | 35 |
 | Functions | 1208 of 1459 |
-| Others that are written by hand | 222 |
+| Others that are written by hand | 230 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1144 of 1298 |
 
 ## Left to do
@@ -24,7 +24,7 @@ Written by `cargohold-port`, do not edit.
 - 55 times: is not ported
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
-- 34 times: needs to be written by hand
+- 26 times: needs to be written by hand
 - 10 times: was decided by an environment variable while porting
 
 ### a11y/config
@@ -96,10 +96,6 @@ Written by `cargohold-port`, do not edit.
 
 - `process.env.PAYLOAD_FRAMEWORK === 'tanstack-start' && proces…` was decided by an environment variable while porting, `__helpers/shared/getTestSuiteDir.ts:21`
 - `process.env.PAYLOAD_FRAMEWORK === 'tanstack-start'` was decided by an environment variable while porting, `__helpers/shared/getTestSuiteDir.ts:21`
-
-### helpers/shared/prove_source_hash_transformer
-
-- `handle_request` needs to be written by hand because it takes `TransformRequestArgs`, `__helpers/shared/proveSourceHashTransformer.ts:19`
 
 ### hmr/config
 
@@ -182,10 +178,6 @@ Written by `cargohold-port`, do not edit.
 - `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'gcs'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:101`
 - `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'r2'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:169`
 - `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 's3' ||…` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:119`
-
-### plugin_cloud_storage/collections/versioned_cloud_media
-
-- `versioned_cloud_media_after_change` needs to be written by hand because it sets a property of `versionedCloudCalls`, `plugin-cloud-storage/collections/VersionedCloudMedia.ts:17`
 
 ### plugin_cloud_storage/config
 
@@ -324,14 +316,6 @@ Written by `cargohold-port`, do not edit.
 
 - `db` is `LOG_LEVEL=trace` now, `select/config.postgreslogs.ts:14`
 
-### storage_azure/client_uploads/collections/media_header_only
-
-- `media_header_only_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnly.ts:18`
-
-### storage_azure/client_uploads/collections/media_header_only_with_sizes
-
-- `media_header_only_with_sizes_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnlyWithSizes.ts:21`
-
 ### storage_azure/client_uploads/config
 
 - `storage` has no counterpart yet, `storage-azure/client-uploads/config.ts:64`
@@ -373,10 +357,6 @@ Written by `cargohold-port`, do not edit.
 
 - `storage` has no counterpart yet, `storage-s3/client-uploads/config.ts:45`
 
-### storage_s3/collections/media_with_dynamic_prefix
-
-- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it reads `args`, `storage-s3/collections/MediaWithDynamicPrefix.ts:18`
-
 ### storage_s3/config
 
 - `storage` has no counterpart yet, `storage-s3/config.ts:52`
@@ -385,14 +365,6 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins (searchPlugin)` is not ported, `storage-s3/searchBeforeS3.config.ts:30`
 - `storage` has no counterpart yet, `storage-s3/searchBeforeS3.config.ts:40`
-
-### storage_s3/upload_sessions/collections/videos
-
-- `videos_before_change` needs to be written by hand because it calls `waitWhileSaveIsHeld`, which uses the variable `pausedSave`, which changes, `storage-s3/upload-sessions/collections/Videos.ts:15`
-
-### storage_s3/upload_sessions/collections/videos_with_drafts
-
-- `validate_title` needs to be written by hand because it calls `text`, `storage-s3/upload-sessions/collections/VideosWithDrafts.ts:11`
 
 ### storage_s3/upload_sessions/config
 
@@ -405,10 +377,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_vercel_blob/client_uploads/config_composite_prefixes
 
 - `storage` has no counterpart yet, `storage-vercel-blob/client-uploads/config.compositePrefixes.ts:30`
-
-### storage_vercel_blob/collections/media_with_dynamic_prefix
-
-- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it reads `args`, `storage-vercel-blob/collections/MediaWithDynamicPrefix.ts:20`
 
 ### storage_vercel_blob/config
 

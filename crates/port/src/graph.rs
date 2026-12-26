@@ -134,7 +134,12 @@ impl Graph {
         }
     }
 
-    pub fn read(root: &Path, entries: &[PathBuf], files: BTreeMap<String, String>) -> Result<Self> {
+    pub fn read(
+        root: &Path,
+        entries: &[PathBuf],
+        files: BTreeMap<String, String>,
+        start: &Path,
+    ) -> Result<Self> {
         let folder = std::env::temp_dir().join(format!("cargohold-port-{}", std::process::id()));
         fs::create_dir_all(&folder)?;
         let reader = folder.join("read.mjs");
@@ -152,7 +157,7 @@ impl Graph {
         let status = Command::new("node")
             .args(["--no-deprecation", "--max-old-space-size=4096"])
             .args([&reader, &input, &output])
-            .current_dir(root)
+            .current_dir(start)
             .status()
             .map_err(|error| format!("Node could not be started: {error}"))?;
         let graph = fs::read(&output);

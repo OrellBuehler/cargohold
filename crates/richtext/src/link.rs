@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cargohold_contracts::{
     ConditionArgs, Document, EntityConfig, Field, FieldAdmin, FieldHookArgs, FieldHookOutput,
     Hidden, Label, NodeHookArgs, NodeStage, Relation, Result, SanitizedCollection, SanitizedConfig,
-    SelectOption, UrlArgs, ValidateArgs, Validity, Value, checkbox, document, json, radio,
+    SelectOption, UrlArgs, ValidateArgs, Validity, Value, Where, checkbox, document, json, radio,
     relationship, text,
 };
 
@@ -122,9 +122,12 @@ impl LinkFeature {
                 .admin(FieldAdmin::new().condition(|args| is_internal(&args)))
                 .required();
             doc.kind.max_depth = self.max_depth;
-            if self.enabled_collections.is_none() && self.disabled_collections.is_none() {
-                doc.kind.filter_options = Some(with_base_filter(None));
-            }
+            let has_choice =
+                self.enabled_collections.is_some() || self.disabled_collections.is_some();
+            doc.kind.filter_options = Some(match has_choice {
+                true => Where::default().into(),
+                false => with_base_filter(None),
+            });
             fields.push(doc.into());
         }
         fields.push(

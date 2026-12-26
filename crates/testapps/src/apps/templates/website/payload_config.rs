@@ -2,8 +2,8 @@ use std::env;
 
 use cargohold::{
     AdminConfig, Breakpoint, Collection, CollectionAdmin, Config, Cors, Dashboard, DashboardLayout,
-    ImageSize, JobAccess, Jobs, LivePreview, Origins, Req, SharpCollection, TypescriptConfig,
-    UploadConfig, Widget, WidgetInstance, WidgetWidth, document,
+    JobAccess, Jobs, LivePreview, Origins, Req, TypescriptConfig, UploadConfig, Widget,
+    WidgetInstance, WidgetWidth, document,
     js::{Header, Js},
     json, sharp_transformer, text,
 };
@@ -117,18 +117,9 @@ pub fn config(config: Config) -> Config {
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .upload(
-            UploadConfig::new().transformers([sharp_transformer().collection(
-                "media",
-                SharpCollection::new().focal_point(true).variants([
-                    ImageSize::new("thumbnail").width(300),
-                    ImageSize::new("square").width(500).height(500),
-                    ImageSize::new("small").width(600),
-                    ImageSize::new("medium").width(900),
-                    ImageSize::new("large").width(1400),
-                    ImageSize::new("xlarge").width(1920),
-                    ImageSize::new("og").width(1200).height(630).crop("center"),
-                ]),
-            )]),
+            UploadConfig::new().transformers([
+                sharp_transformer().collection("media", media::media_sharp_options())
+            ]),
         )
         .jobs(Jobs::new().access(JobAccess::new().run(run_2)))
 }

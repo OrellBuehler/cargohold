@@ -1,20 +1,19 @@
 use cargohold::{
-    CanTransformArgs, Collection, Config, DefaultValue, Error, File, ImageSize, Result,
-    SharpCollection, SharpDynamic, TransformFileArgs, TransformedFile, TypescriptConfig, Upload,
-    UploadConfig, UploadTransformer, Value, file_at,
+    CloudCollection, Collection, Config, DefaultValue, TypescriptConfig, Upload, UploadConfig,
+    Value,
     js::{Js, in_radix, random},
-    sharp_transformer, text,
+    text,
 };
 
 use crate::apps::{
+    helpers::shared::storage_emulators::azure_storage,
     storage_azure::{
         client_uploads::{
             collections::{media_header_only, media_header_only_with_sizes},
-            ranged_poster_transformer,
+            transformers::transformers,
         },
         collections::{media, users},
     },
-    upload_transformers::transformers::renamed,
 };
 
 fn media() -> Collection {
@@ -99,38 +98,17 @@ fn media_video_allow_list() -> Collection {
         .versions(false)
 }
 
-fn transform_file(_: TransformFileArgs) -> Result<TransformedFile> {
-    Err(Error::internal("A declining transformer ran"))
-}
-
-async fn transform_file_2(args: TransformFileArgs) -> Result<TransformedFile> {
-    let data = args.source.read(None).await?;
-    let data = String::from_utf8_lossy(&data).to_uppercase();
-    let file = File {
-        name: args.source.filename.clone(),
-        mimetype: args.source.mime_type.clone(),
-        size: data.len() as u64,
-        data: data.into(),
-        ..File::default()
-    };
-    Ok(complete(file))
-}
-
-async fn transform_file_3(args: TransformFileArgs) -> Result<TransformedFile> {
-    let file = file_at("../../uploads/small.png").await?;
-    Ok(complete(renamed(&args.source.filename, file)))
-}
-
-fn complete(file: File) -> TransformedFile {
-    TransformedFile {
-        file: Some(file),
-        is_complete: true,
-        transforms: None,
-    }
-}
-
-// Not ported yet: storage, storage-azure/client-uploads/config.ts:64
 pub fn config(config: Config) -> Config {
+    let in_folder = |prefix: &str| CloudCollection::new().prefix(prefix);
+    let storage = azure_storage()
+        .client_uploads(true)
+        .collection("media-header-only", true)
+        .collection("media-header-only-video", true)
+        .collection("media-header-only-with-sizes", true)
+        .collection("media-video-allow-list", true)
+        .collection("media", true)
+        .collection("media-with-doc-prefix", in_folder("docprefix-collection"))
+        .collection("media-with-prefix", in_folder("test-prefix"));
     config
         .collection(media())
         .collection(media_with_prefix())
@@ -140,37 +118,7 @@ pub fn config(config: Config) -> Config {
         .collection(media_header_only_video())
         .collection(media_video_allow_list())
         .collection(users::users())
+        .storage([storage])
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .upload(
-            UploadConfig::new().transformers([
-                sharp_transformer()
-                    .dynamic(SharpDynamic {
-                        collections: Some(vec!["media-with-doc-prefix".into()]),
-                        ..SharpDynamic::default()
-                    })
-                    .collection(
-                        "media-header-only-with-sizes",
-                        SharpCollection::new()
-                            .variants([ImageSize::new("thumbnail").height(300).width(400)]),
-                    )
-                    .into(),
-                UploadTransformer::new("declining")
-                    .can_transform(|_| false)
-                    .mime_types(["audio/*"])
-                    .transform_file(transform_file),
-                UploadTransformer::new("uppercase-text")
-                    .mime_types(["text/plain"])
-                    .transform_file(transform_file_2),
-                UploadTransformer::new("replace-png")
-                    .can_transform(|args: CanTransformArgs| {
-                        args.collection_slug == "media-header-only"
-                    })
-                    .mime_types(["image/png"])
-                    .transform_file(transform_file_3),
-                UploadTransformer::new("ranged-poster")
-                    .mime_types(["video/mp4"])
-                    .init(ranged_poster_transformer::init)
-                    .transform_variant(ranged_poster_transformer::transform_variant),
-            ]),
-        )
+        .upload(UploadConfig::new().transformers(transformers()))
 }

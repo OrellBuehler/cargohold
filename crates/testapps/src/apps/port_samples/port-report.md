@@ -28,6 +28,10 @@ Nothing.
 | `lodash` | the most used functions are in `cargohold::js`, others are listed as left to do | `src/packages.ts` |
 | `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `src/codes.ts` |
 
+## Types for the website
+
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../samples/src/payload-types.ts`.
+
 ## Environment variables
 
 The Rust code reads the same variables as the app:

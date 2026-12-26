@@ -12,7 +12,7 @@ pub fn revalidate_page(args: AfterChangeArgs) -> Option<Document> {
                 format!("/{}", args.doc.prop("slug").to_text())
             };
             log::info(format!("Revalidating page at path: {}", path));
-            revalidate_path(&path);
+            revalidate_path(&args.req, &path);
         }
         if args.previous_doc.prop("_status").is("published")
             && !args.doc.prop("_status").is("published")
@@ -23,7 +23,7 @@ pub fn revalidate_page(args: AfterChangeArgs) -> Option<Document> {
                 format!("/{}", args.previous_doc.prop("slug").to_text())
             };
             log::info(format!("Revalidating old page at path: {}", old_path));
-            revalidate_path(&old_path);
+            revalidate_path(&args.req, &old_path);
         }
     }
     Some(args.doc)
@@ -36,7 +36,7 @@ pub fn revalidate_delete(args: AfterDeleteArgs) -> Option<Document> {
         } else {
             format!("/{}", args.doc.prop("slug").to_text())
         };
-        revalidate_path(&path);
+        revalidate_path(&args.req, &path);
     }
     Some(args.doc)
 }

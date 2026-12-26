@@ -55,8 +55,8 @@
   "collections/mod.rs": {},
   "collections/pages/hooks/mod.rs": {},
   "collections/pages/hooks/revalidate_page.rs": {
-    "revalidate_delete": "f9d188f4",
-    "revalidate_page": "ad01f203"
+    "revalidate_delete": "7fce4a6e",
+    "revalidate_page": "0aa7552e"
   },
   "collections/pages/mod.rs": {
     "meta": "1dcdd7bb",

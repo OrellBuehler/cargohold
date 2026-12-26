@@ -56,6 +56,16 @@ impl Connection for Nested<'_> {
     }
 }
 
+fn versions_order(sort: Option<&Sort>) -> Sort {
+    let mut sort = sort.cloned().unwrap_or_default();
+    for path in ["createdAt", "updatedAt"] {
+        if !sort.keys().any(|key| key.path == path) {
+            sort.0.push(format!("-{path}"));
+        }
+    }
+    sort
+}
+
 fn by_id(id: &Id) -> Where {
     field("id").equals(Value::from(id.clone()))
 }
@@ -240,8 +250,9 @@ impl Store {
             ..Reading::new(args.select.as_ref())
         };
         let entity = self.collection_versions(&args.collection)?;
+        let sort = versions_order(self.default_sort(&args.collection, args.sort.as_ref()));
         let search = Search {
-            sort: self.default_sort(&args.collection, args.sort.as_ref()),
+            sort: Some(&sort),
             limit: args.limit.unwrap_or_default(),
             page: args.page.unwrap_or(1),
             skip: args.skip.unwrap_or_default(),
@@ -260,8 +271,9 @@ impl Store {
             locale: args.locale.as_deref(),
             ..Reading::new(args.select.as_ref())
         };
+        let sort = versions_order(args.sort.as_ref());
         let search = Search {
-            sort: args.sort.as_ref(),
+            sort: Some(&sort),
             limit: args.limit.unwrap_or_default(),
             page: args.page.unwrap_or(1),
             skip: args.skip.unwrap_or_default(),
@@ -527,7 +539,7 @@ impl Store {
         let entity = self.collection(slug)?;
         let mode = Mode {
             atomic: true,
-            restoring: false,
+            ..Mode::default()
         };
         let mut writes = writes(&entity.rows, data, mode)?;
         let row = std::mem::take(&mut writes.main.row);
@@ -881,6 +893,7 @@ impl Store {
         data.insert("parent".into(), parent);
         let save = Save {
             before,
+            is_version: true,
             returning: args.returning,
             select: select.as_ref(),
             ..Save::new(entity, Owner::Collection(slug), data)
@@ -912,6 +925,7 @@ impl Store {
         };
         let save = Save {
             before,
+            is_version: true,
             returning: args.returning,
             select: args.select.as_ref(),
             ..Save::new(
@@ -955,6 +969,7 @@ impl Store {
             id: id.map(Value::from),
             matching,
             filter: own_filter,
+            is_version: true,
             returning: returning.is_some(),
             select: returning.flatten(),
             ..Save::new(entity, owner, data)

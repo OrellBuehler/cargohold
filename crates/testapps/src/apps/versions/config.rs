@@ -1,5 +1,6 @@
 use cargohold::{
-    AdminConfig, Config, Global, Label, LocaleConfig, Localization, TypescriptConfig, text,
+    AdminConfig, CloudCollection, CloudStorage, Config, Global, Label, LocaleConfig, Localization,
+    TypescriptConfig, text,
 };
 
 use crate::apps::versions::{
@@ -19,6 +20,7 @@ use crate::apps::versions::{
         draft_unlimited, draft_with_max, localized_global, max_versions, restore_access,
         simple_draft, versions_disabled as globals_versions_disabled,
     },
+    mock_cloud_storage::MockCloudStorage,
 };
 
 fn restore_access_no_versions_global() -> Global {
@@ -28,9 +30,11 @@ fn restore_access_no_versions_global() -> Global {
         .field(text("title").required())
 }
 
-// Not ported yet: plugins (cloudStoragePlugin), versions/config.ts:140
 pub fn config(config: Config) -> Config {
+    let cloud = CloudCollection::new().adapter(MockCloudStorage);
+    let cloud = CloudStorage::new().collection("draft-with-upload-cloud-storage", cloud);
     config
+        .plugin(cloud.plugin())
         .admin(AdminConfig::new().date_format("MMMM do yyyy, h:mm:ss a"))
         .collection(disable_publish::disable_publish())
         .collection(posts::posts())
