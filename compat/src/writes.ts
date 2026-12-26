@@ -6,6 +6,7 @@ import {
   compareAnswers,
   type Difference,
   documentFor,
+  type Field,
   generator,
   hasFailed,
   type Purpose,
@@ -19,7 +20,7 @@ type Data = Record<string, unknown>
 
 type Place = (number | string)[]
 
-type Kind = 'create' | 'delete' | 'duplicate' | 'read' | 'restore' | 'update' | 'update many'
+type Kind = 'create' | 'delete' | 'duplicate' | 'read' | 'restore' | 'update' | 'update global' | 'update many'
 
 type Upload = { file: string; name: string }
 
@@ -160,7 +161,12 @@ export const caseFor = (
       ...(collection.upload && random.chance(0.15) ? transformsOf(random) : {}),
     } as Data
     const places = placesOf(data)
-    return places.length && random.chance(0.2) ? change(data, random.pick(places), { with: random.pick(wrong) }) : data
+    if (!places.length || random.chance(0.8)) {
+      return data
+    }
+    const place = random.pick(places)
+    const values = place.join() === 'id' ? wrong.filter((value) => value !== 1.5) : wrong
+    return change(data, place, { with: random.pick(values) })
   }
   const step = (kind: Kind): Step => {
     const query: string[] = []
@@ -181,7 +187,7 @@ export const caseFor = (
     if (kind === 'read' || kind === 'delete') {
       add(collection.trash ? 0.5 : 0, 'trash', ['true'])
     }
-    if (!['create', 'update', 'update many'].includes(kind)) {
+    if (kind !== 'create' && !kind.startsWith('update')) {
       return { kind, query }
     }
     if (collection.upload) {
@@ -190,21 +196,14 @@ export const caseFor = (
     const withFile = collection.upload && random.chance(kind === 'create' ? 0.95 : 0.4)
     return { data: dataFor(), kind, query, ...(withFile ? { upload: uploadOf(random) } : {}) }
   }
-  const later = Array.from({ length: random.below(4) }, () =>
-    step(
-      random.pick([
-        'update',
-        'update',
-        'update',
-        'update many',
-        'duplicate',
-        'read',
-        'delete',
-        ...(collection.versions ? (['restore'] as const) : []),
-      ]),
-    ),
-  )
-  return { collection, steps: [step('create'), ...later] }
+  const kinds: Kind[] = collection.isGlobal
+    ? ['update global', 'update global', 'read']
+    : ['update', 'update', 'update', 'update many', 'duplicate', 'read', 'delete']
+  if (collection.versions) {
+    kinds.push('restore')
+  }
+  const later = Array.from({ length: random.below(4) }, () => step(random.pick(kinds)))
+  return { collection, steps: [step(collection.isGlobal ? 'update global' : 'create'), ...later] }
 }
 
 const smaller = function* ({ collection, steps }: Case): Generator<Case> {
@@ -244,7 +243,7 @@ const show = ({ collection, steps }: Case) =>
 
 export const readCase = (lines: string[], collections: Collection[]): Case => {
   const steps = lines.map((line) => {
-    const parts = line.trim().match(/^(update many|\w+) ([\w-]+)(?:\?(\S+))?(?: with (\S+)(?: as "(.*?)")?)?(?: ([[{].*))?$/)
+    const parts = line.trim().match(/^(update (?:global|many)|\w+) ([\w-]+)(?:\?(\S+))?(?: with (\S+)(?: as "(.*?)")?)?(?: ([[{].*))?$/)
     if (!parts) {
       throw new Error(`Not a write as the report shows it: ${line}`)
     }
@@ -259,14 +258,32 @@ export const readCase = (lines: string[], collections: Collection[]): Case => {
       },
     }
   })
-  const collection = collections.find(({ slug }) => slug === steps[0]!.slug)
+  const [{ slug: wanted, step }] = steps as [(typeof steps)[0]]
+  const collection = collections.find(
+    ({ isGlobal, slug }) => slug === wanted && Boolean(isGlobal) === (step.kind === 'update global'),
+  )
   if (!collection) {
-    throw new Error(`No collection ${steps[0]!.slug} to write to`)
+    throw new Error(`No collection ${wanted} to write to`)
   }
   return { collection, steps: steps.map(({ step }) => step) }
 }
 
-const envelope = ['', 'data', 'doc', 'docs', 'errors', 'version']
+const emptied = (fields: Field[] = []): Data =>
+  Object.assign(
+    {},
+    ...fields.map(({ fields, name, tabs, type }) => {
+      if (tabs) {
+        return emptied(tabs)
+      }
+      if (!name) {
+        return emptied(fields)
+      }
+      const isList = ['array', 'blocks'].includes(type)
+      return { [name]: isList ? [] : fields ? emptied(fields) : null }
+    }),
+  )
+
+const envelope = ['', 'data', 'doc', 'docs', 'errors', 'result', 'version']
 
 export const normalize = (value: any, names: Map<unknown, string>, at: string[] = ['']): unknown => {
   if (Array.isArray(value)) {
@@ -313,12 +330,14 @@ const withCases = <T>(
     loggedIn: boolean
     next: (random: Random) => Case
     run: (tried: Case, isOnPurpose?: (difference: string) => boolean) => Promise<Asked[]>
+    stuck: Set<string>
   }) => Promise<T>,
 ) =>
   withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, send }) => {
     const ids = new Map<string, unknown[]>()
     const real: Map<string, unknown>[] = [new Map(), new Map()]
     const withRichText = (random: Random): Random => ({ ...random, richText: () => richText(random, ids) })
+    const globals = ((config.globals ?? []) as Collection[]).map((global) => ({ ...global, isGlobal: true }))
     const locales = (config.localization?.locales ?? []).map((locale: string | { code: string }) =>
       typeof locale === 'string' ? locale : locale.code,
     )
@@ -340,8 +359,18 @@ const withCases = <T>(
       form.set('file', new Blob([await file.bytes()], { type: file.type }), name)
       return { body: form }
     }
-    const remove = (slug: string, idOf: (side: number) => unknown) =>
-      call('delete', (side) => ({ collection: slug, id: idOf(side) ?? 0, overrideAccess: true, trash: true }))
+    const stuck = new Set<string>()
+    const remove = async (slug: string, ids: unknown[]) => {
+      const [{ error, ok, result }] = await call('delete', (side) => ({
+        ...(ids[side] ? { id: ids[side] } : { where: { id: { equals: ids[side] ?? 0 } } }),
+        collection: slug,
+        overrideAccess: true,
+        trash: true,
+      }))
+      if (result?.errors?.length || (!ok && error.name !== 'NotFound')) {
+        stuck.add(slug)
+      }
+    }
 
     const base = withRichText(generator(seed))
     for (let round = 0; round < 5; round++) {
@@ -364,6 +393,9 @@ const withCases = <T>(
               }))
             ).map(({ ok, result }) => (ok ? result.id : undefined))
         if (one === undefined || other === undefined || (one !== other && typeof one === 'number')) {
+          if (one ?? other) {
+            await remove(slug, [one, other])
+          }
           continue
         }
         const name = one === other ? one : `document ${real[0]!.size + 1} of ${slug}`
@@ -377,7 +409,7 @@ const withCases = <T>(
 
     const run = async ({ collection, steps }: Case, isOnPurpose = (_: string) => false) => {
       files++
-      const { slug, trash, versions } = collection
+      const { fields, isGlobal, slug, trash, versions } = collection
       const names = real.map((side) => new Map([...side].map(([name, id]) => [id, name] as [unknown, string])))
       const own: unknown[] = [undefined, undefined]
       const made: unknown[][] = []
@@ -388,18 +420,31 @@ const withCases = <T>(
         send(async (side) => ({
           ...(await bodyOf(side, data, upload)),
           method,
-          path: `${api}/${slug}${at(own[side], side)}`,
+          path: `${api}/${isGlobal ? 'globals/' : ''}${slug}${at(own[side], side)}`,
         }))
+      const one = (id: unknown) => (isGlobal ? '' : `/${id}`)
       const versionsOf = async (more: string) => {
-        const answers = await ask('GET', (id) => `/versions?where[parent][equals]=${id}&depth=0${more}`)
+        const answers = await ask(
+          'GET',
+          (id) => `/versions?depth=0${more}${isGlobal ? '' : `&where[parent][equals]=${id}`}`,
+        )
         const found = answers.map(({ body }) => (body as { docs?: { id: unknown }[] })?.docs ?? [])
         const oldest = found.map((docs) => docs[0]?.id ?? 0)
         for (const version of found.flat()) {
           version.id = 'a version'
         }
+        if (isGlobal) {
+          for (const [side, answer] of answers.entries()) {
+            answer.body = { docs: found[side] }
+          }
+        }
         return { answers, oldest }
       }
       const isSame = (step: string, answers: [Answer, Answer]) => {
+        for (const [side, { body }] of answers.entries()) {
+          const id = isGlobal && ((body as any)?.id ?? (body as any)?.result?.id)
+          id && names[side]!.set(id, 'this global')
+        }
         const [a, b] = answers.map(({ body, status }, side) => ({ body: normalize(body, names[side]!), status }))
         const differences = compareAnswers(a!, b!).map((difference) => `${step}: ${difference}`)
         asked.push({ answers, differences, step })
@@ -414,17 +459,28 @@ const withCases = <T>(
         return created
       }
 
+      const again = `?depth=0&draft=true${trash ? '&trash=true' : ''}${everyLocale}`
+
+      if (isGlobal) {
+        await ask('POST', () => '', emptied(fields))
+        const answers = await ask('GET', () => again)
+        if (!isSame('read before', answers)) {
+          return asked
+        }
+      }
       try {
         for (const { data, kind, query, upload } of steps) {
-          const restored = kind === 'restore' ? (await versionsOf('&limit=1&sort=createdAt')).oldest : []
+          const sort = isGlobal ? '-createdAt' : 'createdAt'
+          const restored = kind === 'restore' ? (await versionsOf(`&limit=1&sort=${sort}`)).oldest : []
           const parameters = (...more: string[]) => ([...query, ...more].length ? `?${[...query, ...more].join('&')}` : '')
           const answers = await {
             create: () => ask('POST', () => parameters(), data, upload),
             delete: () => ask('DELETE', (id) => `/${id}${parameters()}`),
             duplicate: () => ask('POST', (id) => `/${id}/duplicate${parameters()}`),
-            read: () => ask('GET', (id) => `/${id}${parameters()}`),
+            read: () => ask('GET', (id) => `${one(id)}${parameters()}`),
             restore: () => ask('POST', (_, side) => `/versions/${restored[side]}${parameters()}`),
             update: () => ask('PATCH', (id) => `/${id}${parameters()}`, data, upload),
+            'update global': () => ask('POST', () => parameters(), data),
             'update many': () => ask('PATCH', (id) => parameters(`where[id][equals]=${id}`), data, upload),
           }[kind]()
           if (kind === 'create') {
@@ -432,37 +488,41 @@ const withCases = <T>(
           } else if (kind === 'duplicate') {
             remember(answers, 'its copy')
           }
-          if (!isSame(kind, answers) || own.includes(undefined) || answers[0].status === 0 || hasFailed(answers[0])) {
+          const isMissing = !isGlobal && own.includes(undefined)
+          if (!isSame(kind, answers) || isMissing || answers[0].status === 0 || hasFailed(answers[0])) {
             return asked
           }
-          const again = `?depth=0&draft=true${trash ? '&trash=true' : ''}${everyLocale}`
-          if (kind !== 'read' && !isSame(`read after ${kind}`, await ask('GET', (id) => `/${id}${again}`))) {
+          if (kind !== 'read' && !isSame(`read after ${kind}`, await ask('GET', (id) => `${one(id)}${again}`))) {
             return asked
           }
         }
         if (versions) {
-          isSame('versions', (await versionsOf(`&limit=0${everyLocale}`)).answers)
+          isSame('versions', (await versionsOf(`&limit=${isGlobal ? steps.length : 0}${everyLocale}`)).answers)
         }
         return asked
       } finally {
         for (const created of made) {
-          await remove(slug, (side) => created[side])
+          await remove(slug, created)
         }
       }
     }
 
     try {
       return await use({
-        collections,
+        collections: [...collections, ...globals],
         documents: [...ids.values()].flat().length,
         loggedIn,
-        next: (random) => caseFor(withRichText(random), collections, ids, locales),
+        next: (random) => {
+          const usable = collections.filter(({ slug }) => !stuck.has(slug))
+          return caseFor(withRichText(random), [...usable, ...globals], ids, locales)
+        },
         run,
+        stuck,
       })
     } finally {
       for (const { slug } of collections.filter(({ upload }) => upload)) {
         for (const id of ids.get(slug) ?? []) {
-          await remove(slug, (side) => real[side]!.get(id as string) ?? id)
+          await remove(slug, real.map((names) => names.get(id as string) ?? id))
         }
       }
     }
@@ -491,7 +551,7 @@ export const compareRandomWrites = ({
   seconds: number
   seed: number
 }) =>
-  withCases({ app, database, seed }, async ({ documents, loggedIn, next, run }) => {
+  withCases({ app, database, seed }, async ({ collections, documents, loggedIn, next, run, stuck }) => {
     let accepted = 0
     let requests = 0
     const onPurpose = new Map<Purpose, number>()
@@ -506,7 +566,7 @@ export const compareRandomWrites = ({
       })
       requests += asked.length
       return {
-        isAccepted: asked[0]!.answers[0].status === 201,
+        isAccepted: asked.some(({ answers, step }) => /^(create|update global)$/.test(step) && answers[0].status < 300),
         unexplained: asked.at(-1)!.differences.find((difference) => !purposeOf(purposes, text, difference)),
         used,
       }
@@ -515,7 +575,7 @@ export const compareRandomWrites = ({
     const found = new Map<string, Difference>()
     const end = Date.now() + seconds * 1000
     let cases = 0
-    while (Date.now() < end) {
+    while (Date.now() < end && !collections.every(({ slug }) => stuck.has(slug))) {
       let tried = next(generator(seed + ++cases))
       const { isAccepted, unexplained, used } = await check(tried)
       accepted += Number(isAccepted)
@@ -523,7 +583,7 @@ export const compareRandomWrites = ({
         onPurpose.set(purpose, (onPurpose.get(purpose) ?? 0) + 1)
       }
       let text = unexplained && (await check(tried)).unexplained
-      if (!text) {
+      if (!text || stuck.has(tried.collection.slug)) {
         continue
       }
       for (let isSmaller = true, left = 200; isSmaller; ) {
@@ -556,5 +616,6 @@ export const compareRandomWrites = ({
       loggedIn,
       onPurpose,
       requests,
+      stuck: [...stuck],
     }
   })

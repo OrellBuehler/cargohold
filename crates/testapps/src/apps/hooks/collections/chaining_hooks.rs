@@ -1,12 +1,12 @@
-use cargohold::{Collection, Document, ReadHookArgs, Value, text};
+use cargohold::{
+    Collection, Document, ReadHookArgs,
+    js::{Js, Prop},
+    text,
+};
 
 fn append_text_hook(args: ReadHookArgs) -> Document {
     let mut doc = args.doc;
-    let text = doc
-        .get("text")
-        .and_then(Value::as_str)
-        .unwrap_or("undefined");
-    let text = format!("{text}!");
+    let text = format!("{}!", doc.prop("text").to_text());
     doc.insert("text".into(), text.into());
     doc
 }
