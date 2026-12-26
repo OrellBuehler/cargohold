@@ -25,6 +25,13 @@ export class Server {
     this.child?.kill()
   }
 
+  async restart(prepare: () => Promise<void>) {
+    this.stop()
+    await this.child?.exited
+    await prepare()
+    await this.start()
+  }
+
   async send(path: string, init: RequestInit): Promise<Answer> {
     await this.starting
     const { child, url } = this

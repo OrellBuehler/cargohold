@@ -3,7 +3,7 @@ import { cp, mkdir, rm, symlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import { compatDir, payloadDir, resultsDir } from './checkout.ts'
-import { createDatabase } from './database.ts'
+import { copySQLite, createDatabase } from './database.ts'
 import { askGraphQL, type Part, print, type Schema, schemaQuery, type SchemaType, smaller as smallerParts, withoutOrder } from './graphql.ts'
 import { type Answer, Server } from './server.ts'
 
@@ -33,7 +33,7 @@ export type Collection = {
   versions?: unknown
 }
 
-type Leaf = { field: Field; many: boolean; path: string }
+type Leaf = { blocks: { at: string; slug: string }[]; field: Field; many: boolean; path: string }
 
 export type Pair = { key: string; shape: string; value: string }
 
@@ -90,20 +90,22 @@ const groups = ['collapsible', 'group', 'row', 'tab']
 const blocksOf = (field: Field, depth: number) =>
   depth < 4 ? [...(field.blocks ?? []), ...(field.blockReferences ?? [])] : []
 
-const leavesOf = (fields: Field[] = [], prefix = '', depth = 0, many = false): Leaf[] =>
+const leavesOf = (fields: Field[] = [], prefix = '', depth = 0, many = false, blocks: Leaf['blocks'] = []): Leaf[] =>
   fields.flatMap((field) => {
     const at = field.name ? `${prefix}${field.name}` : prefix.slice(0, -1)
     const inside = at ? `${at}.` : ''
     if (field.type === 'blocks') {
-      return blocksOf(field, depth).flatMap((block) => leavesOf(block.fields, inside, depth + 1, true))
+      return blocksOf(field, depth).flatMap((block) =>
+        leavesOf(block.fields, inside, depth + 1, true, [...blocks, { at, slug: block.slug }]),
+      )
     }
     if (field.type === 'tabs') {
-      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth, many)
+      return leavesOf((field.tabs ?? []).map((tab) => ({ ...tab, type: 'tab' })), prefix, depth, many, blocks)
     }
     if (field.type === 'array' || groups.includes(field.type)) {
-      return leavesOf(field.fields, inside, depth, many || field.type === 'array')
+      return leavesOf(field.fields, inside, depth, many || field.type === 'array', blocks)
     }
-    return field.name ? [{ field, many: many || Boolean(field.hasMany), path: at }] : []
+    return field.name ? [{ blocks, field, many: many || Boolean(field.hasMany), path: at }] : []
   })
 
 export const words = ['alpha', 'Beta', 'gamma delta', 'ünï', '100%', 'a_b', "it's", '"quoted"', 'back\\slash', '0', 'true']
@@ -224,7 +226,7 @@ const conditions = (
       conditions(random, leaves, ids, `${prefix}[${key}][${index}]`, depth + 1),
     ).flat()
   }
-  const { field, path: at } = random.pick(leaves)
+  const { blocks, field, path: at } = random.pick(leaves)
   const sample = () => {
     if (random.chance(0.2)) {
       return random.pick(odd)
@@ -236,7 +238,15 @@ const conditions = (
   const operator = random.chance(0.02) ? 'nope' : random.pick(operators)
   const key = `${prefix}[${name}][${operator}]`
   const isShared = leaves.filter((leaf) => leaf.path === at).length > 1
-  const shape = `${field.type}${name === at ? '' : '.nope'}${isShared ? ' of several blocks' : ''} ${operator}`
+  const isElsewhere = blocks.some(({ at, slug }) =>
+    leaves.some((leaf) => leaf.blocks.some((other) => other.slug === slug && other.at !== at)),
+  )
+  const shape = [
+    `${field.type}${name === at ? '' : '.nope'}`,
+    ...(isShared ? ['of several blocks'] : []),
+    ...(isElsewhere ? ['of a block in several fields'] : []),
+    operator,
+  ].join(' ')
   if (operator === 'exists') {
     return [pair(key, random.pick(['true', 'false', ...odd]), shape)]
   }
@@ -418,6 +428,7 @@ export const withServers = async <T>(
     post: (query: string) => Request
     schema?: Schema
     send: (request: (side: number) => Promise<Request> | Request) => Promise<[Answer, Answer]>
+    share: () => Promise<void>
     stayLoggedIn: () => Promise<void>
   }) => Promise<T>,
 ) => {
@@ -438,8 +449,9 @@ export const withServers = async <T>(
     PAYLOAD_DATABASE: database,
   })
   const basePath = app === 'base-path' ? '/cms' : ''
-  const env = await create(ownDatabases ? 'writes' : 'random')
-  const own = ownDatabases ? await create('writes_too') : env
+  const prefix = ownDatabases ? 'writes' : 'random'
+  const env = await create(prefix)
+  const own = ownDatabases || database === 'sqlite' ? await create(`${prefix}_too`) : env
   const payload = new Server(
     [path.join(compatDir, 'loopback.sh'), app, '--dir', folder],
     { ...env, PAYLOAD_DROP_DATABASE: 'true' },
@@ -515,6 +527,12 @@ export const withServers = async <T>(
       ) as Promise<[Answer, Answer]>
     const isKnown = async () =>
       (await send(() => ({ path: `${api}/${config.admin.user}/me` }))).every(({ body }) => (body as any)?.user)
+    const share = async () => {
+      if (database === 'sqlite' && !ownDatabases) {
+        await payload.send(`${api}/payload-llm-instructions`, { headers: headersOf(0) })
+        await cargohold.restart(() => copySQLite(Object.values(env)[0]!, Object.values(own)[0]!))
+      }
+    }
     const wasKnown = await isKnown()
     const stayLoggedIn = async () => {
       if (!wasKnown || (await isKnown())) {
@@ -535,6 +553,7 @@ export const withServers = async <T>(
       post,
       schema: types && new Map(types.map((type) => [type.name, type])),
       send,
+      share,
       stayLoggedIn,
     })
   } finally {
@@ -554,7 +573,7 @@ const withDocuments = async <T>(
     schema?: Schema
   }) => Promise<T>,
 ) =>
-  withServers({ app, database }, async ({ api, call, collections, loggedIn, post, schema, send }) => {
+  withServers({ app, database }, async ({ api, call, collections, loggedIn, post, schema, send, share }) => {
     const random = generator(seed)
     const ids = new Map<string, unknown[]>()
     const refused: string[] = []
@@ -574,6 +593,7 @@ const withDocuments = async <T>(
     if (!filled.length) {
       throw new Error(`Payload accepted none of the ${refused.length} random documents, ${refused[0]}`)
     }
+    await share()
 
     const get = async (asked: string) => {
       if (!asked.startsWith('{')) {
