@@ -368,15 +368,18 @@ validate/int.spec.ts > validate Local API > publish all locale enforcement > sho
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject collection publish-all when a sibling uses a null localized fallback
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish with default draft settings when another locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject global publish-all when a sibling locale is invalid
+validate/int.spec.ts > validate Local API > publish all locale enforcement > should reject scheduled publish-all when a sibling locale is invalid
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should use the publication operation when filtering final validation locales
 validate/int.spec.ts > validate Local API > publish all locale enforcement > should write a managed upload replacement once
 validate/int.spec.ts > validate Local API > write safety > should reject a collection version restore before the document is written
 validate/int.spec.ts > validate Local API > write safety > should reject a create that reuses the validation request before a row is written
 validate/int.spec.ts > validate Local API > write safety > should reject a global update that reuses the validation request before data is written
 validate/int.spec.ts > validate Local API > write safety > should reject a global version restore before the global is written
+validate/int.spec.ts > validate Local API > write safety > should reject a job queue call that reuses the validation request before a job is written
 validate/int.spec.ts > validate Local API > write safety > should reject a login that reuses the validation request before login attempts are recorded
 validate/int.spec.ts > validate Local API > write safety > should reject a version save that reuses the validation request before a version is written
 validate/int.spec.ts > validate Local API > write safety > should reject an upload that reuses the validation request before a row or file is written
 validate/int.spec.ts > validate Local API > write safety > should reject auth writes that reuse the validation request
 validate/int.spec.ts > validate Local API > write safety > should reject document writes that reuse the validation request
 validate/int.spec.ts > validate Local API > write safety > should reject forgot password before the request interval reservation is written
+validate/int.spec.ts > validate Local API > write safety > should reject schedule handling before job statistics are written
