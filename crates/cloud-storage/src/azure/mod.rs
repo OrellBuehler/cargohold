@@ -2,6 +2,7 @@ mod account;
 mod adapter;
 mod container;
 mod copy;
+mod segments;
 mod storage;
 #[cfg(test)]
 mod tests;

@@ -12,10 +12,13 @@ use jiff::Timestamp;
 
 use super::{
     overwrite::{Source, may_overwrite},
+    segments::VercelBlobSegments,
     store::{Put, Store},
     token::{Permission, client_token},
 };
 use crate::ClientUploads;
+
+const TOKEN_LIFETIME: i64 = 30_000;
 
 #[derive(Clone)]
 pub struct VercelBlobAdapter {
@@ -47,8 +50,9 @@ impl VercelBlobAdapter {
             mime_type: &upload.mime_type,
             pathname: &reserved.key,
             size: upload.filesize,
+            valid_until: Timestamp::now().as_millisecond() + TOKEN_LIFETIME,
         };
-        let token = client_token(&self.store.token, Timestamp::now(), &permission);
+        let token = client_token(&self.store.token, &permission);
         Ok(json!({
             "name": "uploadToVercelBlob",
             "type": "dispatch",
@@ -112,6 +116,10 @@ impl CloudAdapter for VercelBlobAdapter {
         if !self.client_uploads.is_enabled {
             return None;
         }
+        let segments = VercelBlobSegments {
+            adapter: self.clone(),
+            folder: folder.clone(),
+        };
         let (adapter, folder) = (self.clone(), folder.clone());
         let generate = move |args: GenerateInstructions| {
             let (adapter, folder) = (adapter.clone(), folder.clone());
@@ -120,7 +128,7 @@ impl CloudAdapter for VercelBlobAdapter {
         Some(UploadInstructions {
             generate: Function::new(generate),
             requires_receipt: true,
-            segments: None,
+            segments: Some(Arc::new(segments)),
             use_in_admin: true,
         })
     }

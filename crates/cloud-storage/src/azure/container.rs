@@ -164,6 +164,16 @@ impl Container {
         }
     }
 
+    pub async fn exists(&self) -> Result<bool> {
+        let call = Call::new(Method::HEAD, "").query("restype", "container");
+        let answer = Answer::read(self.send(call).await?).await?;
+        match answer.status {
+            StatusCode::NOT_FOUND => Ok(false),
+            status if status.is_success() => Ok(true),
+            _ => Err(failed(&answer)),
+        }
+    }
+
     pub async fn head(&self, key: &str) -> Result<Option<HeaderMap>> {
         let response = self.send(Call::new(Method::HEAD, key)).await?;
         match response.status() {
@@ -249,6 +259,32 @@ impl Container {
         self.call(call).await
     }
 
+    pub async fn blocks(&self, key: &str, kind: &str) -> Result<Option<Vec<(String, u64)>>> {
+        let call = Call::new(Method::GET, key)
+            .query("comp", "blocklist")
+            .query("blocklisttype", kind);
+        let answer = Answer::read(self.send(call).await?).await?;
+        if answer.status == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !answer.status.is_success() {
+            return Err(failed(&answer));
+        }
+        let blocks = xml::all(answer.text(), "Block").into_iter();
+        let blocks = blocks.filter_map(|block| {
+            let size = xml::text(block, "Size")?.parse().ok()?;
+            Some((xml::text(block, "Name")?, size))
+        });
+        Ok(Some(blocks.collect()))
+    }
+
+    pub async fn copy_from(&self, source: &Url, key: &str) -> Result<()> {
+        let call = Call::new(Method::PUT, key)
+            .header("if-none-match", "*")
+            .header("x-ms-copy-source", source.as_str());
+        self.call(call).await.map(drop)
+    }
+
     pub async fn delete(&self, key: &str, etag: Option<&str>) -> Result<()> {
         let mut call = Call::new(Method::DELETE, key);
         if let Some(etag) = etag {
@@ -262,15 +298,25 @@ impl Container {
     }
 
     pub fn upload_url(&self, key: &str, mime_type: &str) -> Result<Url> {
+        let from = Timestamp::now();
+        self.signed_url(key, "c", mime_type, (from, from + UPLOAD_LIFETIME))
+    }
+
+    pub fn signed_url(
+        &self,
+        key: &str,
+        permission: &str,
+        mime_type: &str,
+        times: (Timestamp, Timestamp),
+    ) -> Result<Url> {
         let account = Account::read(&self.connection)?;
         let Access::Key(shared) = &account.access else {
             return Err(Error::internal(
                 "Uploads from the browser to Azure need a connection string with an account key.",
             ));
         };
-        let from = Timestamp::now();
-        let until = from + UPLOAD_LIFETIME;
-        let signature = shared.upload_signature(&self.name, key, mime_type, from, until)?;
+        let place = format!("{}/{key}", self.name);
+        let signature = shared.blob_signature(&place, permission, mime_type, times)?;
         let mut url = self.url(&account, key)?;
         url.set_query(Some(&signature));
         Ok(url)

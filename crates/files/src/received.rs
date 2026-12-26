@@ -16,6 +16,7 @@ use crate::{
     probe::dimensions,
     provider::ProviderUpload,
     receipt::{Receipt, invalid_reference},
+    sessions::hold,
     stored::is_safe_key,
     variants::hook_owners,
 };
@@ -184,6 +185,9 @@ pub async fn received_file(
         let receipt = Receipt::read(req, signed, Some(&collection.slug), Some(&filename))?;
         provider_original = check_receipt(&receipt, &given, &filename)?;
         can_overwrite = receipt.allow_overwrite;
+        if let Some(id) = &receipt.upload_session_id {
+            hold(req, id).await?;
+        }
         set("_objectKey", receipt.object_key.map(Value::from));
         set("adapterData", receipt.adapter_data.map(Value::from));
         set("clientData", client_data(&given));

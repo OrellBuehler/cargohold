@@ -2,6 +2,7 @@ mod adapter;
 mod bucket;
 mod copy;
 mod credentials;
+mod segments;
 mod sign;
 mod storage;
 #[cfg(test)]

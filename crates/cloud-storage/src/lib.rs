@@ -11,6 +11,7 @@ mod r2;
 pub mod s3;
 #[cfg(test)]
 mod service;
+mod staging;
 pub mod vercel_blob;
 mod xml;
 

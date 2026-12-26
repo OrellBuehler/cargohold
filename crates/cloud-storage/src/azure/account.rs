@@ -132,29 +132,32 @@ impl SharedKey {
         Ok(())
     }
 
-    pub fn upload_signature(
+    pub fn blob_signature(
         &self,
-        container: &str,
-        key: &str,
+        place: &str,
+        permission: &str,
         mime_type: &str,
-        from: Timestamp,
-        until: Timestamp,
+        (from, until): (Timestamp, Timestamp),
     ) -> Result<String> {
         let time = |time: Timestamp| time.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
         let (from, until) = (time(from), time(until));
-        let place = format!("/blob/{}/{container}/{key}", self.name);
+        let place = format!("/blob/{}/{place}", self.name);
         let text = [
-            "c", &from, &until, &place, "", "", "", VERSION, "b", "", "", "", "", "", "", mime_type,
+            permission, &from, &until, &place, "", "", "", VERSION, "b", "", "", "", "", "", "",
+            mime_type,
         ];
         let signature = self.sign(&text.join("\n"))?;
-        Ok(encode_query([
+        let mut query = vec![
             ("sv".into(), VERSION.into()),
             ("st".into(), from.into()),
             ("se".into(), until.into()),
             ("sr".into(), "b".into()),
-            ("sp".into(), "c".into()),
-            ("rsct".into(), mime_type.into()),
+            ("sp".into(), permission.into()),
             ("sig".into(), signature.into()),
-        ]))
+        ];
+        if !mime_type.is_empty() {
+            query.push(("rsct".into(), mime_type.into()));
+        }
+        Ok(encode_query(query))
     }
 }

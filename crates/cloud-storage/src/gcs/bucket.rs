@@ -64,6 +64,13 @@ impl<'a> Call<'a> {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct Object {
+    pub generation: Value,
+    pub name: String,
+    pub size: u64,
+}
+
 fn failed(answer: &Answer) -> Error {
     let body: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
     let error = &body["error"];
@@ -270,6 +277,72 @@ impl Bucket {
             true => Ok(()),
             false => Err(failed(&answer)),
         }
+    }
+
+    fn list_call(&self, folder: &str) -> Call<'static> {
+        let path = format!("/storage/v1/b/{}/o", encode(&self.name));
+        Call::new(Method::GET, path).query("prefix", folder)
+    }
+
+    pub async fn check(&self, folder: &str) -> Result<()> {
+        let call = self.list_call(folder).query("maxResults", "1");
+        let answer = Answer::read(self.request(call).await?).await?;
+        match answer.status.is_success() {
+            true => Ok(()),
+            false => Err(answer.rejection(failed(&answer))),
+        }
+    }
+
+    pub async fn list(&self, folder: &str) -> Result<Vec<Object>> {
+        let mut objects = Vec::new();
+        let mut token = None;
+        loop {
+            let mut call = self.list_call(folder);
+            if let Some(token) = token {
+                call = call.query("pageToken", token);
+            }
+            let page = read(&self.call(call).await?)?;
+            for object in page["items"].as_array().into_iter().flatten() {
+                objects.push(Object {
+                    generation: object["generation"].clone(),
+                    name: object["name"].as_str().unwrap_or_default().into(),
+                    size: size_in(object).unwrap_or_default(),
+                });
+            }
+            token = page["nextPageToken"].as_str().map(str::to_owned);
+            if token.is_none() {
+                return Ok(objects);
+            }
+        }
+    }
+
+    pub async fn compose(
+        &self,
+        sources: &[Object],
+        key: &str,
+        content_type: Option<&str>,
+    ) -> Result<Object> {
+        let sources = sources.iter();
+        let sources: Vec<_> = sources
+            .map(|source| json!({ "name": source.name, "generation": source.generation }))
+            .collect();
+        let call = Call::new(Method::POST, format!("{}/compose", self.object(key)))
+            .query("ifGenerationMatch", "0")
+            .json(&json!({
+                "destination": { "contentType": content_type },
+                "sourceObjects": sources,
+            }));
+        let composed = read(&self.call(call).await?)?;
+        Ok(Object {
+            generation: composed["generation"].clone(),
+            name: key.into(),
+            size: size_in(&composed).unwrap_or_default(),
+        })
+    }
+
+    pub async fn size(&self, key: &str) -> Result<Option<u64>> {
+        let found = self.find(key).await?;
+        Ok(found.map(|found| size_in(&found).unwrap_or_default()))
     }
 
     pub async fn presign(

@@ -250,8 +250,9 @@ fn a_token_for_the_browser_names_one_file() {
         mime_type: "image/png",
         pathname: "a/b.png",
         size: 7,
+        valid_until: 30_000,
     };
-    let token = client_token(TOKEN, Timestamp::UNIX_EPOCH, &permission);
+    let token = client_token(TOKEN, &permission);
     let signed = token.strip_prefix("vercel_blob_client_Store1_").unwrap();
     let signed = String::from_utf8(BASE64_STANDARD.decode(signed).unwrap()).unwrap();
     let (signature, payload) = signed.split_once('.').unwrap();

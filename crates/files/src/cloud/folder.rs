@@ -1,9 +1,10 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Find, Req, Result, Select, UploadHandlerArgs, UploadRequest,
-    Value, document,
+    Document, DocumentExt, Error, Find, Req, ReservedObject, Result, Select, UploadHandlerArgs,
+    UploadRequest, Value, document,
 };
 
 use crate::{
+    checks::check_client_upload,
     names::{base_name, safe_name},
     output::Names,
     prefix::{join, sanitize_prefix},
@@ -26,6 +27,17 @@ pub struct Reserved {
     pub object_key: String,
     pub prefix: String,
     pub upload_reference: Value,
+}
+
+impl From<Reserved> for ReservedObject {
+    fn from(reserved: Reserved) -> Self {
+        Self {
+            object_key: reserved.object_key,
+            filename: reserved.filename,
+            prefix: reserved.prefix,
+            storage_file_path: reserved.key,
+        }
+    }
 }
 
 pub(crate) fn object_folder(object_key: Option<&str>, prefix: Option<&str>) -> String {
@@ -135,12 +147,14 @@ impl CloudFolder {
     ) -> Result<Reserved> {
         let collection = req.cms.collection(&upload.collection_slug)?;
         let config = collection.upload.get();
+        let config = config.ok_or_else(|| Error::forbidden(&req.i18n))?;
+        check_client_upload(config, &upload.filename, &upload.mime_type)?;
         let names = Names {
             collection,
             own_id: None,
             prefix: None,
             req,
-            upload: config.ok_or_else(|| Error::forbidden(&req.i18n))?,
+            upload: config,
         };
         let filename = safe_name(&upload.filename, None)?;
         let filename = names.free(filename, false, |_| true).await?;
@@ -176,6 +190,9 @@ impl CloudFolder {
     }
 
     pub fn overwrite(&self, req: &Req, upload: &UploadRequest) -> Result<Reserved> {
+        let config = req.cms.collection(&upload.collection_slug)?.upload.get();
+        let config = config.ok_or_else(|| Error::forbidden(&req.i18n))?;
+        check_client_upload(config, &upload.filename, &upload.mime_type)?;
         let filename = base_name(&upload.filename)?;
         let prefix = upload.doc_prefix.as_deref().unwrap_or_default();
         let key = self.upload_key(prefix, &filename)?;

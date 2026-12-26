@@ -1,6 +1,7 @@
 use std::io;
 
 use cargohold_contracts::{Error, FieldError, I18n, Result, Upload};
+use http::StatusCode;
 use tracing::error;
 
 use crate::{
@@ -189,6 +190,38 @@ pub fn check_name(upload: &Upload, name: &str, mime_type: &str) -> Result<()> {
     Err(invalid_file(message))
 }
 
+fn is_mime_type(mime_type: &str) -> bool {
+    let is_token = |token: &str| {
+        let is_allowed =
+            |char: char| char.is_ascii_alphanumeric() || "!#$%&'*+.^`|~_-".contains(char);
+        !token.is_empty() && token.chars().all(is_allowed)
+    };
+    let mut parts = mime_type.split(';');
+    let essence = parts.next().and_then(|essence| essence.split_once('/'));
+    mime_type.trim() == mime_type
+        && !mime_type.contains(|char: char| char.is_ascii_control())
+        && essence.is_some_and(|(kind, name)| is_token(kind) && is_token(name))
+        && parts.all(|parameter| !parameter.trim().is_empty())
+}
+
+pub(crate) fn check_client_upload(upload: &Upload, name: &str, mime_type: &str) -> Result<()> {
+    let refuse = |message: &str| Err(Error::api(message, StatusCode::BAD_REQUEST));
+    if !safe_name(name, None).is_ok_and(|name| !name.trim().is_empty()) {
+        return refuse("A valid filename is required for client uploads.");
+    }
+    let is_free = upload.allow_restricted_file_types;
+    if mime_type.is_empty() && is_free {
+        return Ok(());
+    }
+    if !is_mime_type(mime_type) {
+        return refuse("A valid MIME type is required for client uploads.");
+    }
+    if !is_free && (is_svg(name, mime_type)? || is_xml(name, mime_type)?) {
+        return refuse("SVG and XML files must be uploaded through Payload.");
+    }
+    Ok(())
+}
+
 pub fn check(
     upload: &Upload,
     content: &Content,
@@ -320,6 +353,39 @@ mod tests {
             ),
             "Invalid PDF file."
         );
+    }
+
+    #[test]
+    fn files_uploaded_from_the_browser_need_a_valid_name_and_type() {
+        let refusal = |name: &str, mime_type: &str, allow_restricted_file_types: bool| {
+            let upload = Upload {
+                allow_restricted_file_types,
+                ..Upload::default()
+            };
+            let result = check_client_upload(&upload, name, mime_type);
+            result.err().map(|error| error.message.clone())
+        };
+        let name = "A valid filename is required for client uploads.";
+        let mime_type = "A valid MIME type is required for client uploads.";
+        let svg = "SVG and XML files must be uploaded through Payload.";
+        assert_eq!(refusal("a.mp4", "video/mp4; codecs=avc1", false), None);
+        assert_eq!(refusal("..", "video/mp4", false).unwrap(), name);
+        assert_eq!(refusal(" ", "video/mp4", false).unwrap(), name);
+        for wrong in [
+            "",
+            " video/mp4",
+            "video",
+            "video/",
+            "a/b;",
+            "a/b\n",
+            "a b/c",
+        ] {
+            assert_eq!(refusal("a.mp4", wrong, false).unwrap(), mime_type);
+        }
+        assert_eq!(refusal("a.mp4", "", true), None);
+        assert_eq!(refusal("a.svg", "video/mp4", false).unwrap(), svg);
+        assert_eq!(refusal("a.txt", "text/xml", false).unwrap(), svg);
+        assert_eq!(refusal("a.svg", "image/svg+xml", true), None);
     }
 
     #[test]

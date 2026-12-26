@@ -1,10 +1,12 @@
 use std::env;
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use cargohold::storage::{
     AzureStorage, GcsStorage, R2Storage, S3Storage, VercelBlobStorage,
-    gcs::GcsConfig,
+    gcs::{GcsConfig, ServiceAccount},
     s3::{Credentials, S3Config},
 };
+use graviola::signing::rsa::{KeySize, SigningKey};
 
 const AZURE_ACCOUNT: &str = "http://localhost:10000/devstoreaccount1";
 const AZURE_CONNECTION: &str = "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;\
@@ -38,10 +40,28 @@ pub fn r2_storage() -> R2Storage {
         .endpoint(variable("S3_ENDPOINT", "http://localhost:4566"))
 }
 
+fn gcs_config() -> GcsConfig {
+    GcsConfig::new().api_endpoint(variable("GCS_ENDPOINT", "http://localhost:4443"))
+}
+
 pub fn gcs_storage() -> GcsStorage {
-    let endpoint = variable("GCS_ENDPOINT", "http://localhost:4443");
-    GcsStorage::new(variable("GCS_BUCKET", "payload-bucket"))
-        .config(GcsConfig::new().api_endpoint(endpoint))
+    GcsStorage::new(variable("GCS_BUCKET", "payload-bucket")).config(gcs_config())
+}
+
+fn private_key() -> Result<String, graviola::Error> {
+    let mut data = vec![0; 4096];
+    let data = SigningKey::generate(KeySize::Rsa2048)?.to_pkcs8_der(&mut data)?;
+    let data = BASE64_STANDARD.encode(data);
+    Ok(format!(
+        "-----BEGIN PRIVATE KEY-----\n{data}\n-----END PRIVATE KEY-----\n"
+    ))
+}
+
+pub fn signing_gcs_storage(bucket: &str) -> GcsStorage {
+    let email = "payload-test@test.iam.gserviceaccount.com";
+    let key = private_key().unwrap_or_default();
+    let account = ServiceAccount::new(email, key);
+    GcsStorage::new(bucket).config(gcs_config().credentials(account))
 }
 
 pub fn azure_storage_in(container: impl Into<String>) -> AzureStorage {

@@ -198,7 +198,7 @@ fn addresses_for_uploads_are_signed_like_by_the_library_of_azure() {
     };
     let from = "2026-01-02T03:04:05Z".parse().unwrap();
     let until = "2026-01-02T06:04:05Z".parse().unwrap();
-    let signature = key.upload_signature("media", "a folder/ü (1).png", "image/png", from, until);
+    let signature = key.blob_signature("media/a folder/ü (1).png", "c", "image/png", (from, until));
     let signature = signature.unwrap();
     let pairs: Vec<_> = signature.split('&').collect();
     let expected = [

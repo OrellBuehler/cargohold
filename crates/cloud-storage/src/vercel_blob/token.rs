@@ -1,12 +1,9 @@
 use base64::{Engine, prelude::BASE64_STANDARD};
 use cargohold_contracts::json;
 use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
 use sha2::Sha256;
 
 use crate::canonical::hex;
-
-const LIFETIME: i64 = 30_000;
 
 pub struct Permission<'a> {
     pub allow_overwrite: bool,
@@ -14,6 +11,7 @@ pub struct Permission<'a> {
     pub mime_type: &'a str,
     pub pathname: &'a str,
     pub size: u64,
+    pub valid_until: i64,
 }
 
 pub fn store_of(token: &str) -> Option<String> {
@@ -24,13 +22,13 @@ pub fn store_of(token: &str) -> Option<String> {
     (is_valid && is_part(secret)).then(|| store.to_lowercase())
 }
 
-pub fn client_token(token: &str, now: Timestamp, permission: &Permission<'_>) -> String {
+pub fn client_token(token: &str, permission: &Permission<'_>) -> String {
     let mut payload = json!({
         "addRandomSuffix": false,
         "cacheControlMaxAge": permission.max_age,
         "maximumSizeInBytes": permission.size,
         "pathname": permission.pathname,
-        "validUntil": now.as_millisecond() + LIFETIME,
+        "validUntil": permission.valid_until,
     });
     if !permission.mime_type.is_empty() {
         payload["allowedContentTypes"] = json!([permission.mime_type]);

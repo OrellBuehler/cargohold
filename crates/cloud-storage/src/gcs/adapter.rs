@@ -7,7 +7,7 @@ use cargohold_contracts::{
 };
 use cargohold_files::{CloudAdapter, CloudFile, CloudFolder, CloudUpload, serve_object};
 
-use super::{Acl, bucket::Bucket};
+use super::{Acl, bucket::Bucket, segments::GcsSegments};
 use crate::{ClientUploads, access::http_instructions};
 
 const ONLY_NEW: (&str, &str) = ("x-goog-if-generation-match", "0");
@@ -86,6 +86,10 @@ impl CloudAdapter for GcsAdapter {
         if !self.client_uploads.is_enabled {
             return None;
         }
+        let segments = GcsSegments {
+            adapter: self.clone(),
+            folder: folder.clone(),
+        };
         let (adapter, folder) = (self.clone(), folder.clone());
         let generate = move |args: GenerateInstructions| {
             let (adapter, folder) = (adapter.clone(), folder.clone());
@@ -94,7 +98,7 @@ impl CloudAdapter for GcsAdapter {
         Some(UploadInstructions {
             generate: Function::new(generate),
             requires_receipt: true,
-            segments: None,
+            segments: Some(Arc::new(segments)),
             use_in_admin: true,
         })
     }

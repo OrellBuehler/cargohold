@@ -9,7 +9,7 @@ use cargohold_files::{
     AdminHandler, CloudAdapter, CloudFile, CloudFolder, CloudUpload, serve_object,
 };
 
-use super::{ContainerAccess, container::Container, copy::copy};
+use super::{ContainerAccess, container::Container, copy::copy, segments::AzureSegments};
 use crate::ClientUploads;
 
 #[derive(Clone)]
@@ -107,6 +107,10 @@ impl CloudAdapter for AzureAdapter {
         if !self.client_uploads.is_enabled || !upload.allow_restricted_file_types {
             return None;
         }
+        let segments = AzureSegments {
+            adapter: self.clone(),
+            folder: folder.clone(),
+        };
         let (adapter, folder) = (self.clone(), folder.clone());
         let generate = move |args: GenerateInstructions| {
             let (adapter, folder) = (adapter.clone(), folder.clone());
@@ -115,7 +119,7 @@ impl CloudAdapter for AzureAdapter {
         Some(UploadInstructions {
             generate: Function::new(generate),
             requires_receipt: true,
-            segments: None,
+            segments: Some(Arc::new(segments)),
             use_in_admin: true,
         })
     }

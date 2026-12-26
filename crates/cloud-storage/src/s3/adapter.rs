@@ -12,6 +12,7 @@ use super::{
     Acl, Download, S3Config, SignedDownloads,
     bucket::{Bucket, Call},
     copy::copy,
+    segments::S3Segments,
     upload::{acl, upload},
 };
 use crate::{ClientUploads, access::http_instructions, canonical::encode_path};
@@ -139,6 +140,10 @@ impl CloudAdapter for S3Adapter {
         if !self.client_uploads.is_enabled {
             return None;
         }
+        let segments = S3Segments {
+            adapter: self.clone(),
+            folder: folder.clone(),
+        };
         let (adapter, folder) = (self.clone(), folder.clone());
         let generate = move |args: GenerateInstructions| {
             let (adapter, folder) = (adapter.clone(), folder.clone());
@@ -147,7 +152,7 @@ impl CloudAdapter for S3Adapter {
         Some(UploadInstructions {
             generate: Function::new(generate),
             requires_receipt: true,
-            segments: None,
+            segments: Some(Arc::new(segments)),
             use_in_admin: true,
         })
     }

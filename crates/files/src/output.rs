@@ -18,6 +18,7 @@ use crate::{
     received::provider_reference,
     run::{Transformed, VariantResult},
     serve::with_filename,
+    sessions::is_reserved,
     signed::uuid,
     stored::{file_url, is_built_on_request, is_managed},
     svg::inspect,
@@ -127,7 +128,9 @@ impl Names<'_> {
         can_use: impl Fn(&str) -> bool,
     ) -> Result<String> {
         loop {
-            while self.is_taken(&name, checks_folder).await? {
+            while self.is_taken(&name, checks_folder).await?
+                || is_reserved(self.req, &self.collection.slug, &name).await?
+            {
                 name = next_name(&name);
             }
             if can_use(&name) {

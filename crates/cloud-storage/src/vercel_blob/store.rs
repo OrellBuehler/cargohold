@@ -9,7 +9,7 @@ use http::{
     header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_DISPOSITION, LAST_MODIFIED, PRAGMA, RANGE},
 };
 use jiff::Timestamp;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::{
@@ -18,7 +18,7 @@ use crate::{
     content::{Piece, in_pieces, part, size_of},
 };
 
-const API_VERSION: &str = "12";
+pub const API_VERSION: &str = "12";
 const IN_PARTS_FROM: u64 = 50 * 1024 * 1024;
 const LONGEST_PATH: usize = 950;
 const PART: u64 = 16 * 1024 * 1024;
@@ -53,11 +53,47 @@ pub struct Stored {
     pub pathname: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Started {
-    key: String,
-    upload_id: String,
+pub struct Part {
+    pub etag: String,
+    pub part_number: u64,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Parts {
+    pub key: String,
+    #[serde(default)]
+    pub parts: Vec<Part>,
+    pub upload_id: String,
+}
+
+impl Parts {
+    pub fn has(&self, number: u64) -> bool {
+        self.parts.iter().any(|part| part.part_number == number)
+    }
+}
+
+#[derive(Deserialize)]
+struct Etag {
+    etag: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Listed {
+    pub pathname: String,
+    pub size: u64,
+    pub url: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    pub blobs: Vec<Listed>,
+    pub cursor: Option<String>,
+    #[serde(default)]
+    pub has_more: bool,
 }
 
 pub struct Put<'a> {
@@ -67,7 +103,7 @@ pub struct Put<'a> {
     pub pathname: &'a str,
 }
 
-struct Call {
+pub struct Call {
     headers: Vec<(&'static str, String)>,
     method: Method,
     path: &'static str,
@@ -122,6 +158,22 @@ impl Put<'_> {
             call = call.header("x-content-type", self.content_type);
         }
         call
+    }
+
+    fn parts_call(&self, action: &str) -> Call {
+        let call = self.call(Method::POST, "/mpu");
+        call.header("x-mpu-action", action)
+    }
+
+    fn call_for(&self, action: &str, parts: &Parts) -> Call {
+        self.parts_call(action)
+            .header("x-mpu-key", encode(&parts.key))
+            .header("x-mpu-upload-id", parts.upload_id.as_str())
+    }
+
+    pub fn part_call(&self, parts: &Parts, number: u64) -> Call {
+        self.call_for("upload", parts)
+            .header("x-mpu-part-number", number.to_string())
     }
 }
 
@@ -205,33 +257,73 @@ impl Store {
     }
 
     async fn put_in_parts(&self, put: &Put<'_>, content: FileContent, size: u64) -> Result<Stored> {
-        let step = |action: &str| {
-            let call = put.call(Method::POST, "/mpu");
-            call.header("x-mpu-action", action)
-        };
-        let started: Started = read(&self.call(step("create")).await?)?;
-        let step = |action: &str| {
-            step(action)
-                .header("x-mpu-key", encode(&started.key))
-                .header("x-mpu-upload-id", started.upload_id.as_str())
-        };
-        let parts = in_pieces(size, PART, |piece| {
+        let mut parts = self.start_parts(put).await?;
+        let stored = in_pieces(size, PART, |piece| {
             let Piece {
                 length,
                 number,
                 start,
             } = piece;
-            let call = step("upload")
-                .header("x-mpu-part-number", number.to_string())
-                .payload(part(&content, start, length));
-            let store = self.clone();
-            async move {
-                let answer: Value = read(&store.call(call).await?)?;
-                Ok(json!({ "etag": answer["etag"], "partNumber": number }))
-            }
+            let (call, store) = (put.part_call(&parts, number), self.clone());
+            let payload = part(&content, start, length);
+            async move { store.put_part(call, number, payload).await }
         });
-        let parts = parts.await?;
-        read(&self.call(step("complete").json(&parts.into())).await?)
+        parts.parts = stored.await?;
+        self.join_parts(put, &parts).await
+    }
+
+    pub async fn start_parts(&self, put: &Put<'_>) -> Result<Parts> {
+        read(&self.call(put.parts_call("create")).await?)
+    }
+
+    pub async fn put_part(
+        &self,
+        call: Call,
+        number: u64,
+        payload: impl Into<Payload>,
+    ) -> Result<Part> {
+        let call = call.payload(payload.into());
+        let Etag { etag } = read(&self.call(call).await?)?;
+        Ok(Part {
+            etag,
+            part_number: number,
+        })
+    }
+
+    pub async fn join_parts(&self, put: &Put<'_>, parts: &Parts) -> Result<Stored> {
+        let mut sorted = parts.parts.clone();
+        sorted.sort_by_key(|part| part.part_number);
+        let call = put.call_for("complete", parts);
+        read(&self.call(call.json(&json!(sorted))).await?)
+    }
+
+    pub async fn list(
+        &self,
+        folder: &str,
+        limit: Option<u64>,
+        cursor: Option<String>,
+    ) -> Result<Page> {
+        let mut call = Call::new(Method::GET, "").query("prefix", folder);
+        if let Some(limit) = limit {
+            call = call.query("limit", limit.to_string());
+        }
+        if let Some(cursor) = cursor {
+            call = call.query("cursor", cursor);
+        }
+        read(&self.call(call).await?)
+    }
+
+    pub async fn list_all(&self, folder: &str) -> Result<Vec<Listed>> {
+        let mut blobs = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = self.list(folder, None, cursor).await?;
+            blobs.extend(page.blobs);
+            cursor = page.cursor.filter(|_| page.has_more);
+            if cursor.is_none() {
+                return Ok(blobs);
+            }
+        }
     }
 
     pub async fn copy(&self, from: &str, put: &Put<'_>) -> Result<Stored> {
@@ -245,6 +337,11 @@ impl Store {
         if let Some(etag) = etag {
             call = call.header("x-if-match", etag);
         }
+        self.call(call).await.map(drop)
+    }
+
+    pub async fn delete_all(&self, places: &[&str]) -> Result<()> {
+        let call = Call::new(Method::POST, "/delete").json(&json!({ "urls": places }));
         self.call(call).await.map(drop)
     }
 

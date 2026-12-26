@@ -43,6 +43,18 @@ impl Answer {
             None => error,
         }
     }
+
+    pub fn rejection(&self, error: Error) -> Error {
+        let is_retried = [StatusCode::REQUEST_TIMEOUT, StatusCode::TOO_MANY_REQUESTS];
+        match self.status.is_client_error() && !is_retried.contains(&self.status) {
+            true => rejected(&error.name, self.status),
+            false => error,
+        }
+    }
+}
+
+pub fn rejected(reason: &str, status: StatusCode) -> Error {
+    Error::api(format!("Storage rejected the upload ({reason})."), status)
 }
 
 pub fn header(headers: &HeaderMap, name: impl TryInto<HeaderName>) -> Option<&str> {

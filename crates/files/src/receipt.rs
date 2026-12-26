@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::signed::{now, read_signed, sign};
 
 const DOMAIN: &str = "payload-client-upload-receipt-v1";
-const LIFETIME: u64 = 6 * 60 * 60 * 1000;
+pub const LIFETIME: u64 = 6 * 60 * 60 * 1000;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

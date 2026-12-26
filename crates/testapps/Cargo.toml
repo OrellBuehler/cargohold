@@ -25,6 +25,7 @@ cargohold-files.workspace = true
 cargohold-graphql.workspace = true
 cargohold-replay.workspace = true
 cargohold-versions.workspace = true
+graviola.workspace = true
 http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
