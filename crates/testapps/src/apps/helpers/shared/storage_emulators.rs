@@ -1,10 +1,15 @@
 use std::env;
 
 use cargohold::storage::{
-    GcsStorage, S3Storage,
+    AzureStorage, GcsStorage, S3Storage,
     gcs::GcsConfig,
     s3::{Credentials, S3Config},
 };
+
+const AZURE_ACCOUNT: &str = "http://localhost:10000/devstoreaccount1";
+const AZURE_CONNECTION: &str = "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;\
+    AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/\
+    K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://localhost:10000/devstoreaccount1";
 
 fn variable(name: &str, default: &str) -> String {
     env::var(name).unwrap_or_else(|_| default.into())
@@ -28,4 +33,15 @@ pub fn gcs_storage() -> GcsStorage {
     let endpoint = variable("GCS_ENDPOINT", "http://localhost:4443");
     GcsStorage::new(variable("GCS_BUCKET", "payload-bucket"))
         .config(GcsConfig::new().api_endpoint(endpoint))
+}
+
+pub fn azure_storage_in(container: impl Into<String>) -> AzureStorage {
+    let url = variable("AZURE_STORAGE_ACCOUNT_BASEURL", AZURE_ACCOUNT);
+    let connection = variable("AZURE_STORAGE_CONNECTION_STRING", AZURE_CONNECTION);
+    AzureStorage::new(container, url, connection)
+        .allow_container_create(variable("AZURE_STORAGE_ALLOW_CONTAINER_CREATE", "true") == "true")
+}
+
+pub fn azure_storage() -> AzureStorage {
+    azure_storage_in(variable("AZURE_STORAGE_CONTAINER_NAME", "az-media"))
 }

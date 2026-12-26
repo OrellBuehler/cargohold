@@ -55,14 +55,10 @@ impl StorageAdapter for GcsStorage {
             bucket: Arc::new(Bucket::new(self.bucket.clone(), self.config.clone())),
             client_uploads: self.client_uploads.clone(),
         });
-        let mut storage = CloudStorage::new()
+        CloudStorage::new()
             .enabled(self.is_enabled)
-            .use_composite_prefixes(self.uses_composite_prefixes);
-        for (slug, collection) in &self.collections {
-            let mut options = collection.clone();
-            options.adapter = self.is_enabled.then(|| adapter.clone() as _);
-            storage = storage.collection(slug, options);
-        }
-        storage.apply(config)
+            .use_composite_prefixes(self.uses_composite_prefixes)
+            .collections_with(&self.collections, adapter)
+            .apply(config)
     }
 }

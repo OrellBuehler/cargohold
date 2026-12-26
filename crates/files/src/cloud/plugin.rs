@@ -39,6 +39,19 @@ impl CloudStorage {
         self
     }
 
+    pub fn collections_with<'a>(
+        mut self,
+        collections: impl IntoIterator<Item = (&'a String, &'a CloudCollection)>,
+        adapter: Arc<dyn CloudAdapter>,
+    ) -> Self {
+        for (slug, collection) in collections {
+            let mut options = collection.clone();
+            options.adapter = self.is_enabled.then(|| adapter.clone());
+            self.collections.insert(slug.clone(), options);
+        }
+        self
+    }
+
     pub fn enabled(mut self, is_enabled: bool) -> Self {
         self.is_enabled = is_enabled;
         self

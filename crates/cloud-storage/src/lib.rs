@@ -3,6 +3,7 @@ mod options;
 
 mod access;
 mod answer;
+pub mod azure;
 mod canonical;
 mod content;
 pub mod gcs;
@@ -12,5 +13,6 @@ mod service;
 mod xml;
 
 pub use access::{ClientUpload, ClientUploads};
+pub use azure::AzureStorage;
 pub use gcs::GcsStorage;
 pub use s3::S3Storage;

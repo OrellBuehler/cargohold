@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use cargohold_contracts::{FileContent, Result};
 use http::{Method, header::CONTENT_TYPE};
-use tokio::task::JoinSet;
 use tracing::error;
 
 use super::{
@@ -10,12 +9,11 @@ use super::{
     bucket::{Bucket, Call},
 };
 use crate::{
-    content::{part, size_of},
+    content::{Piece, in_pieces, part, size_of},
     xml::{self, escape},
 };
 
 const PART: u64 = 50 * 1024 * 1024;
-const AT_ONCE: usize = 4;
 
 pub fn acl<'a>(acl: Option<Acl>) -> Option<(&'a str, String)> {
     acl.map(|acl| ("x-amz-acl", acl.as_str().into()))
@@ -57,31 +55,21 @@ async fn upload_parts(
     content: &FileContent,
     size: u64,
 ) -> Result<Vec<Part>> {
-    let mut running = JoinSet::new();
-    let mut parts = Vec::new();
-    for (start, number) in (0..size).step_by(PART as usize).zip(1..) {
-        if running.len() == AT_ONCE
-            && let Some(part) = running.join_next().await
-        {
-            parts.push(part??);
-        }
-        let payload = part(content, start, PART.min(size - start));
+    let store = |piece: Piece| {
+        let payload = part(content, piece.start, piece.length);
         let (bucket, id, key) = (bucket.clone(), id.to_owned(), key.to_owned());
-        running.spawn(async move {
+        async move {
+            let number = piece.number;
             let call = Call::new(Method::PUT, &key)
                 .query("partNumber", number.to_string())
                 .query("uploadId", id)
                 .payload(payload);
             let answer = bucket.call(call).await?;
             let etag = answer.header("etag").unwrap_or_default().into();
-            Ok::<_, cargohold_contracts::Error>(Part { etag, number })
-        });
-    }
-    while let Some(part) = running.join_next().await {
-        parts.push(part??);
-    }
-    parts.sort_by_key(|part| part.number);
-    Ok(parts)
+            Ok(Part { etag, number })
+        }
+    };
+    in_pieces(size, PART, store).await
 }
 
 pub struct Part {

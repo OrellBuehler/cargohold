@@ -1,10 +1,8 @@
-use cargohold::{DefaultValueArgs, Error, Result, Value};
+use std::hash::{BuildHasher, RandomState};
 
-// Not ported yet: storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14
-//
-// () => `doc-${Math.random().toString(36).slice(2, 10)}`
-pub fn prefix_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14",
-    ))
+use cargohold::{DefaultValueArgs, Value};
+
+pub fn prefix_default_value(_: DefaultValueArgs) -> Value {
+    let random = RandomState::new().hash_one(0) as u32;
+    format!("doc-{random:08x}").into()
 }
