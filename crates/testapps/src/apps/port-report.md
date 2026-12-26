@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1179 of 1376 |
-| Others that are written by hand | 139 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1123 of 1243 |
+| Functions | 1186 of 1376 |
+| Others that are written by hand | 134 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1126 of 1243 |
 
 ## Left to do
 
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 63 times: needs to be written by hand
+- 61 times: needs to be written by hand
 
 ### a11y/config
 
@@ -369,10 +369,6 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins` is not ported, `plugins/config.ts:101`
 
-### query_presets/config
-
-- `filter_constraints` needs to be written by hand because it takes `FilterConstraintsArgs`, `query-presets/config.ts:75`
-
 ### queues/config_crash_worker
 
 - `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
@@ -419,10 +415,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_azure/client_uploads/collections/media_header_only_with_sizes
 
 - `media_header_only_with_sizes_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnlyWithSizes.ts:21`
-
-### storage_azure/client_uploads/collections/media_with_doc_prefix
-
-- `prefix_default_value` needs to be written by hand because it calls `Math.random().toString`, `storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14`
 
 ### storage_azure/client_uploads/config
 
@@ -547,8 +539,8 @@ Written by `cargohold-port`, do not edit.
 - `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
 - `created_by_label` needs to be written by hand because it comes from a package, `label of a package`
 - `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-- `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
-- `value_validate` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:62`
+- `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `context` as a value, `validate/collections.ts:51`
+- `value_validate` needs to be written by hand because it calls `recordHook`, which uses `req.context` as a value, `validate/collections.ts:62`
 
 ### versions/config
 

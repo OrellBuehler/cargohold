@@ -78,7 +78,6 @@
     "default_lexical": "f862bead",
     "url_validate": "3b102763"
   },
-  "src/fields/link.rs": {},
   "src/fields/mod.rs": {},
   "src/footer/config.rs": {
     "footer": "f57a558f"

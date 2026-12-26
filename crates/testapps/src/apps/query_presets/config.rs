@@ -1,8 +1,8 @@
 use cargohold::{
-    Access, AccessArgs, Config, Error, FilterConstraintsArgs, Function, QueryPresetAccess,
-    QueryPresetConstraint, QueryPresetConstraints, QueryPresets, Result, SelectOption,
-    TypescriptConfig, field,
-    js::{Js, Prop},
+    Access, AccessArgs, Config, FilterConstraintsArgs, Function, QueryPresetAccess,
+    QueryPresetConstraint, QueryPresetConstraints, QueryPresets, SelectOption, TypescriptConfig,
+    Value, field,
+    js::{Js, Listed, Prop, list_of},
     json,
 };
 
@@ -11,19 +11,25 @@ use crate::apps::query_presets::{
     fields::roles,
 };
 
-// Not ported yet: query-presets/config.ts:75
-//
-// async ({ options, req }) => {
-//   await Promise.resolve()
-//
-//   return !req.user?.roles?.includes('admin')
-//     ? options.filter(
-//         (option) => (typeof option === 'string' ? option : option.value) !== 'onlyAdmins',
-//       )
-//     : options
-// }
-fn filter_constraints(_: FilterConstraintsArgs) -> Result<Vec<SelectOption>> {
-    Err(Error::not_implemented("query-presets/config.ts:75"))
+fn filter_constraints(args: FilterConstraintsArgs) -> Vec<SelectOption> {
+    if !args.req.user.prop("roles").includes("admin") {
+        list_of(args.options.listed().list().map(|items| {
+            items
+                .iter()
+                .filter(|option| {
+                    !(if option.type_of() == "string" {
+                        option.to_json()
+                    } else {
+                        option.prop("value").cloned()
+                    })
+                    .is("onlyAdmins")
+                })
+                .cloned()
+                .collect::<Value>()
+        }))
+    } else {
+        list_of(args.options.listed())
+    }
 }
 
 pub fn config(config: Config) -> Config {

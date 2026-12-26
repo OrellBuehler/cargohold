@@ -1,4 +1,5 @@
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
@@ -111,8 +112,19 @@ fn write_all(
 
     let lock = read_lock(target)?;
     let mut new_lock: BTreeMap<String, Hashes> = BTreeMap::new();
-    for name in files.keys() {
-        let text = align(&fs::read_to_string(temporary.join(name))?);
+    let mut names: Vec<String> = files.keys().cloned().collect();
+    names.sort_by_key(|name| Reverse(module_of(name).matches('/').count()));
+    let mut unused: BTreeSet<String> = BTreeSet::new();
+    for name in &names {
+        let module = module_of(name);
+        let mut text = align(&fs::read_to_string(temporary.join(name))?);
+        for child in &unused {
+            if let Some((parent, child)) = child.rsplit_once('/')
+                && parent == module
+            {
+                text = text.replacen(&format!("pub mod {child};\n"), "", 1);
+            }
+        }
         let path = target.folder.join(name);
         let old = fs::read_to_string(&path).ok();
         let own = own_modules(old.as_deref(), &path, &target.folder, &lock);
@@ -124,6 +136,11 @@ fn write_all(
             &own,
         );
         kept.extend(merged.kept.iter().map(|item| format!("{name}: {item}")));
+        if merged.text.trim().is_empty() && module.contains('/') {
+            unused.insert(module.into());
+            files.remove(name);
+            continue;
+        }
         write(&path, &merged.text)?;
         new_lock.insert(name.clone(), merged.hashes);
     }
@@ -183,10 +200,13 @@ pub fn edited(target: &Target) -> Result<Edited> {
             .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
             .map(|item| (item.name, item.text))
             .collect();
-        let module = file.trim_end_matches(".rs").trim_end_matches("/mod");
-        edited.insert(module.into(), names);
+        edited.insert(module_of(&file).into(), names);
     }
     Ok(edited)
+}
+
+fn module_of(file: &str) -> &str {
+    file.trim_end_matches(".rs").trim_end_matches("/mod")
 }
 
 fn own_modules(

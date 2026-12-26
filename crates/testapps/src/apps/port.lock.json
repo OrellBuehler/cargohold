@@ -431,7 +431,7 @@
   },
   "auth/custom_strategy/config.rs": {
     "config": "e3e15f6f",
-    "custom_authentication_strategy": "ceb5bf8a",
+    "custom_authentication_strategy": "7b2195e7",
     "users": "832f1453"
   },
   "auth/custom_strategy/mod.rs": {},
@@ -1084,7 +1084,7 @@
     "block_without_group": "87e7b8f4",
     "blocks_field": "9e495eaa",
     "blocks_with_dynamic_filter_options": "d724421c",
-    "blocks_with_dynamic_filter_options_filter_options": "044f8a3d",
+    "blocks_with_dynamic_filter_options_filter_options": "fbc4241c",
     "blocks_with_filter_options": "8621d372",
     "blocks_with_localized_array": "b8f208c4",
     "blocks_with_min_rows": "7922030f",
@@ -1242,9 +1242,9 @@
     "custom_jsx_label": "550f464e"
   },
   "fields/collections/select/mod.rs": {
-    "select_async_filter_options_filter_options": "f7cbe1de",
+    "select_async_filter_options_filter_options": "b786cc06",
     "select_fields": "394fb923",
-    "select_with_filtered_options_filter_options": "88f28acd"
+    "select_with_filtered_options_filter_options": "05468b59"
   },
   "fields/collections/select_versions.rs": {
     "block": "1b880924",
@@ -1472,7 +1472,7 @@
     "number_block": "807aa8a4",
     "one": "2f96c019",
     "posts_collection": "fad4cc4d",
-    "select_with_async_filter_options_filter_options": "c4e485bf",
+    "select_with_async_filter_options_filter_options": "d6ae61d9",
     "sorted_blocks_before_change": "ed2b6841",
     "text_block": "e4eba71e",
     "three": "1296201d",
@@ -1982,22 +1982,18 @@
   "lexical/collections/lexical_slug_field_name_collision.rs": {
     "lexical_slug_field_name_collision": "f902d35c"
   },
-  "lexical/collections/lexical_views/blocks.rs": {},
   "lexical/collections/lexical_views/mod.rs": {
     "lexical_views": "52135715",
     "views_test_block": "46fea323"
   },
-  "lexical/collections/lexical_views_frontend/blocks.rs": {},
   "lexical/collections/lexical_views_frontend/mod.rs": {
     "banner": "2473aa2e",
     "lexical_views_frontend": "ac78f9a4"
   },
-  "lexical/collections/lexical_views_nested/blocks.rs": {},
   "lexical/collections/lexical_views_nested/mod.rs": {
     "lexical_views_nested": "58c69dee",
     "nested_content": "6eabebed"
   },
-  "lexical/collections/lexical_views_provider/blocks.rs": {},
   "lexical/collections/lexical_views_provider/mod.rs": {
     "banner": "f60af8b1",
     "content_block": "85d74d1b",
@@ -2162,7 +2158,6 @@
   "live_preview/fields/invert_background.rs": {
     "invert_background": "bee09b67"
   },
-  "live_preview/fields/link.rs": {},
   "live_preview/fields/mod.rs": {},
   "live_preview/globals/footer.rs": {
     "footer": "695d7de5"
@@ -2768,7 +2763,7 @@
   },
   "query_presets/config.rs": {
     "config": "a34ecb9d",
-    "filter_constraints": "8da8e07f"
+    "filter_constraints": "85ccd4f2"
   },
   "query_presets/fields/mod.rs": {},
   "query_presets/fields/roles.rs": {
@@ -2829,7 +2824,6 @@
   "queues/tasks/create_simple_with_duplicate_message_task.rs": {
     "create_simple_with_duplicate_message_handler": "2e3bc43d"
   },
-  "queues/tasks/do_nothing_task.rs": {},
   "queues/tasks/every_second_max2_task.rs": {
     "every_second_max2_after_schedule": "e5c9b808",
     "every_second_max2_before_schedule": "83ba4d86",
@@ -3080,9 +3074,6 @@
   "storage_azure/client_uploads/collections/media_header_only_with_sizes.rs": {
     "media_header_only_with_sizes_before_validate": "1a7e5ba5"
   },
-  "storage_azure/client_uploads/collections/media_with_doc_prefix.rs": {
-    "prefix_default_value": "67238175"
-  },
   "storage_azure/client_uploads/collections/mod.rs": {},
   "storage_azure/client_uploads/config.rs": {
     "config": "ea937390",
@@ -3091,7 +3082,7 @@
     "media_header_only_video": "b9ac9700",
     "media_header_only_with_sizes": "89350389",
     "media_video_allow_list": "44171568",
-    "media_with_doc_prefix": "fa7c4aed",
+    "media_with_doc_prefix": "90961748",
     "media_with_prefix": "8213043d"
   },
   "storage_azure/client_uploads/mod.rs": {},
@@ -3649,7 +3640,6 @@
   },
   "v4/collections/drawers/mod.rs": {},
   "v4/collections/mod.rs": {},
-  "v4/collections/rich_text.rs": {},
   "v4/collections/talks.rs": {
     "cta_block": "b279453a",
     "hero_block": "14d947bd",
@@ -3657,8 +3647,6 @@
     "qa_block": "973f0117",
     "quote_block": "6cb83679"
   },
-  "v4/collections/users.rs": {},
-  "v4/collections/versions_diff.rs": {},
   "v4/config.rs": {
     "config": "47aa7a4e"
   },
