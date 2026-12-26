@@ -671,3 +671,45 @@ async fn taken_values_are_named_by_their_field() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn translated_values_lose_empty_objects_like_in_mongoose() {
+    with_database("empty", async |db, database| {
+        let pages = Collection::new("pages")
+            .versions(false)
+            .field(
+                group("details")
+                    .localized()
+                    .field(text("label"))
+                    .field(group("nested").field(text("label"))),
+            )
+            .field(json("data").localized())
+            .field(text("tags").has_many(true).localized())
+            .field(group("group").field(text("label").localized()));
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .collection(pages);
+        let cms = start(config).await;
+        let ctx = DbContext::default();
+        let data = document! {
+            "details": { "en": {}, "es": { "nested": {} } },
+            "data": { "en": { "a": {}, "b": [{}, { "c": {} }], "d": { "e": {}, "f": 1 } }, "es": {} },
+        };
+        let id = create(&cms, &ctx, "pages", data).await["id"].clone();
+        let page = stored(&database, "pages").await.remove(0);
+        assert_eq!(page["details"], doc! { "es": { "nested": {} } }.into());
+        let data = doc! { "en": { "b": [{}, {}], "d": { "f": 1 } } };
+        assert_eq!(page["data"], data.into());
+
+        let update = |data| UpdateOne::new("pages", data).filter(field("id").equals(id.clone()));
+        let list = document! { "tags": ["a"] };
+        cms.db.update_one(&ctx, update(list.clone())).await.unwrap();
+        let page = stored(&database, "pages").await.remove(0);
+        assert_eq!(page["tags"], doc! {}.into());
+        let nested = document! { "group": { "label": ["a"] } };
+        cms.db.update_one(&ctx, update(nested)).await.unwrap_err();
+        let create = Create::new("pages", list);
+        cms.db.create(&ctx, create).await.unwrap_err();
+    })
+    .await;
+}

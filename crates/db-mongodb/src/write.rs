@@ -96,15 +96,29 @@ fn items(value: Value) -> Vec<Value> {
     }
 }
 
+fn is_empty(value: &Bson) -> bool {
+    value.as_document().is_some_and(Document::is_empty)
+}
+
+fn without_empty(value: Bson) -> Option<Bson> {
+    match value {
+        Bson::Document(values) => {
+            let kept = |(name, value)| Some((name, without_empty(value)?));
+            let values: Document = values.into_iter().filter_map(kept).collect();
+            (!values.is_empty()).then_some(Bson::Document(values))
+        }
+        Bson::Array(items) => {
+            let kept = |item| without_empty(item).unwrap_or_else(|| Document::new().into());
+            Some(items.into_iter().map(kept).collect::<Vec<_>>().into())
+        }
+        value => Some(value),
+    }
+}
+
 impl Operators {
     fn len(&self) -> usize {
         self.add.len() + self.increase.len() + self.push.len() + self.remove.len()
     }
-}
-
-fn has_no_value(value: &Bson) -> bool {
-    let document = value.as_document();
-    document.is_some_and(|document| document.values().all(has_no_value))
 }
 
 impl<'a> Writer<'a> {
@@ -213,7 +227,7 @@ impl<'a> Writer<'a> {
         let mut values = match value {
             Value::Null => return Ok(Some(Bson::Null)),
             Value::Object(values) => values,
-            Value::Array(items) if items.is_empty() => Data::new(),
+            Value::Array(_) if !self.is_new && !path.contains('.') => Data::new(),
             value => {
                 self.fail("Object", &value, path);
                 return Ok(None);
@@ -228,8 +242,12 @@ impl<'a> Writer<'a> {
                 Some(value) => self.plain(node, value, &path)?,
                 None => self.missing(node, &path)?,
             };
-            let is_group = matches!(node.kind, Kind::Group(_));
-            if let Some(value) = value.filter(|value| !is_group || !has_no_value(value)) {
+            let value = match node.kind {
+                Kind::Group(_) => value.filter(|value| !is_empty(value)),
+                Kind::Json => value.and_then(without_empty),
+                _ => value,
+            };
+            if let Some(value) = value {
                 stored.insert(locale, value);
             }
         }

@@ -23,6 +23,7 @@ What a query does differently from Payload:
 - A filter on a join field itself, such as `comments` with an ID, only looks at joined documents that the user may read. Payload looks at all of them, so the answer tells which hidden documents belong to a document. Documents whose joined documents are all hidden count as documents without any, for `exists: false`, `equals: null` and `not_equals`.
 - `all` with IDs works on a join over a has-many relationship. Payload on SQL refuses it.
 - Virtual fields also work in access rules of related collections and in filters of joins.
+- A field inside a tab that may not be read cannot be used in a filter. Payload checks only the rule of the field itself.
 - A path with more than 100 segments is rejected, so that a long one cannot exhaust the stack.
 - `findDistinct` also works on a virtual field inside a group. Payload fails there.
 - A filter also reaches a localized field inside another localized field. Payload rejects such a path.

@@ -51,18 +51,19 @@ Filters:
 - Lists of dates work in `in`, `not_in` and `all`.
 - `near` without a distance or with an impossible place matches nothing. Counts with `near` are exact, and documents found with `near` have their join fields.
 - `near`, `within` and `intersects` are an error on fields that are no points, as on Postgres.
+- A path that ends with a dot, such as `category.`, is an error, as on Postgres.
 - A filter of a join field to several collections can go through a relationship, such as `category.name`. Payload finds nothing then.
 
 Reading:
 
 - Sorting by a translated field inside a group or an array uses the language of the request. The name of a block works too. Sorting by a field of a related document also works in versions and join fields.
-- Join fields sort by all given fields, Payload by the first one.
+- Join fields sort by all given fields and then by the id, Payload by the first field.
 - A join field that is read in all languages has the documents of all languages. One inside a translated group has its documents, and one inside a group also when `select` leaves out another field.
 - A join field to several collections finds documents by a relationship inside a translated group. Payload finds none.
 - Documents in a join field to several collections have only `relationTo` and `value`, not also `_id` and the fields they are sorted by.
 - `skip` moves the start of `find`.
-- A limit that is negative or no number gives all documents, and a page that is no number is page 1, as on Postgres. A page also counts in join fields over GraphQL and with `pagination: false`, Payload ignores it there.
-- `select` takes every value except `false` as `true`, as on Postgres.
+- A limit that is negative or no number gives all documents, and a page that is negative or no number is page 1, as on Postgres. A page also counts in join fields over GraphQL and with `pagination: false`, Payload ignores it there.
+- `select` takes every value except `false` as `true`, as on Postgres. It returns blocks inside of blocks, Payload leaves them out.
 
 Writing:
 

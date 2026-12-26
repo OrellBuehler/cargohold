@@ -83,3 +83,12 @@ test('finds a difference that is on purpose', async () => {
   expect(reason('/posts?sort=a%2Cid', total, 'sort text many')).toStartWith('Sorting')
   expect(reason('/posts?sort=a%2Cid', total, 'sort text')).toBeUndefined()
 })
+
+test('takes a condition that is given twice for one with an odd value', async () => {
+  const { purposes } = await readRandomRules('mongodb')
+  const pair = { key: 'where[a][equals]', shape: 'relationship equals=', value: 'x' }
+  const reason = (...pairs: (typeof pair)[]) =>
+    purposeOf(purposes, { kind: '', pairs, path: '/posts' }, 'body.totalDocs: Payload 1, Cargohold 0')?.reason
+  expect(reason(pair)).toBeUndefined()
+  expect(reason(pair, pair)).toStartWith('A relationship with an invalid id')
+})
