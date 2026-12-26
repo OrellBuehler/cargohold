@@ -1,0 +1,140 @@
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > block filterOptions > ensure block fields with filter options have access to block-level data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > block filterOptions > ensure block fields with filter options have access to document-level data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > block filterOptions > ensure block fields with filter options have access to sibling data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > block validation data > ensure block fields with validations have access to block-level data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > block validation data > ensure block fields with validations have access to document-level data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > block validation data > ensure block fields with validations have access to sibling data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > ensure async hooks are awaited properly
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > ensure block with custom Block RSC can be created, updates data when saving edit fields drawer, and maintains cursor position
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > ensure disableBlockName property is respected
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > inline blocks > ensure inline blocks can be created and its values can be mutated from outside their form
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > inline blocks > ensure inline blocks restore their state after undoing a removal
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > inline blocks > ensure upload fields within inline blocks store and populate correctly
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > dynamic height of code editor is correctly calculated
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > ensure creation of a lexical, lexical-field-block, which contains another lexical, lexical-and-upload-field-block, works and that the sub-upload field is properly populated
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > ensure individual inline blocks in lexical editor within a block have initial state on initial load
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > ensure nested lexical field displays field label and description
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > ensure pre-seeded uploads node is visible
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > ensure slash menu is not hidden behind other blocks
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > ensure tabs field within lexical block correctly loads and saves data
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should allow adding new blocks to a sub-blocks field, part of a parent lexical blocks field
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should allow changing values of two different radio button blocks independently
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should be able to bold text using floating select toolbar
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should be able to select text, make it an external link and receive the updated link value
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should not lose focus when writing in nested editor
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should render block with nested blocks field using blockReferences without crashing
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should respect required error state in deeply nested text field
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should respect row removal in nested array field
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should respect row removal in nested array field after navigating away from lexical document, then navigating back
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > should type and save typed text
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > wheel input away from any fixed toolbar continues to scroll the page normally
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > nested lexical editor in block > wheel input over one of several simultaneous fixed toolbars only scrolls that toolbar
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > should discard stale block validation errors when their group is hidden
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > should preserve the editor when pasting an unsupported directly defined block
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > should preserve the editor when pasting an unsupported referenced block
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > should retain server validation errors for newly accessible block fields
+lexical/collections/Lexical/e2e/blocks/e2e.spec.ts > lexicalBlocks > should submit a block drawer before its pending edit refresh
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > Make sure highly specific issue does not occur when two richText fields share the same editor prop
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > Preserve indent and text-align when converting Lexical <-> HTML
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > Relationships > UploadFeature without any configuration should show all upload collections
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > Relationships > disabledCollections should work with UploadFeature
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > Relationships > enabledCollections and disabledCollections should work with RelationshipFeature
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > Relationships > enabledCollections should work with UploadFeature
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > arrow keys
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > creating a link, then clicking in the link drawer, then saving the link, should preserve cursor position and not move cursor to beginning of richtext field
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure admin.description property is rendered
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure blocks can be created from plus button
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure blocks content is not hidden behind components outside of the editor
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure creation of new upload document within upload node works
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure custom Description component is rendered only once
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure internal links can be created
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure lexical editor within drawer within relationship within lexical field has fully-functioning inline toolbar
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure lexical fields in blocks have correct value when moving blocks
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure link drawer displays fields if document does not have `create` permission
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure link drawer displays nested block fields if document does not have `create` permission
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure links can created from clipboard and deleted
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure navigation to collection that used to cause admin panel freeze due to object references bug is possible
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure newly created upload node has fields, saves them, and loads them correctly
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > ensure saving document does not kick cursor / focus out of rich text field
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > lexical cursor / selection should be preserved when swapping upload field and clicking within with its list drawer
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > localization > ensure lexical translations from other languages do not get sent to the client
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > make relationship fields update the collection when it is changed in the drawer dropdown
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > select decoratorNodes
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should be able to bold text using floating select toolbar
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should be able to externally mutate editor state
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should be able to externally mutate editor state twice
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should not show stale data modal after saving a lexical document with blocks (race condition)
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should not warn about unsaved changes when navigating to lexical editor with blocks node and then leaving the page after making a change and saving
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should not warn about unsaved changes when navigating to lexical editor with blocks node and then leaving the page without actually changing anything
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should render custom Cell component for richText fields in list view
+lexical/collections/Lexical/e2e/main/e2e.spec.ts > lexicalMain > should type and save typed text
+lexical/collections/LexicalAutosaveBlock/e2e.spec.ts > Lexical: nested richText loses focus on parent autosave > typing in a nested richText keeps focus and retains characters across autosaves
+lexical/collections/LexicalHeadingFeature/e2e.spec.ts > Lexical Heading Feature > unallowed headings should be converted when pasting
+lexical/collections/LexicalJSXConverter/e2e.spec.ts > Lexical JSX Converter > indents should be 40px in the editor and in the jsx converter
+lexical/collections/LexicalLinkFeature/autosave.e2e.spec.ts > Lexical Link Feature Autosave > should initialize upload fields without committing drawer edits during parent autosave
+lexical/collections/LexicalLinkFeature/autosave.e2e.spec.ts > Lexical Link Feature Autosave > should preserve the media picker search and focus through parent autosave (#17676)
+lexical/collections/LexicalLinkFeature/autosave.e2e.spec.ts > Lexical Link Feature Autosave > should preserve unsaved link fields and the nested upload drawer through parent autosave
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > can add new custom fields in link feature modal
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > can set default value of newTab checkbox to checked
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > long link on left stays within editor bounds
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > long link on right stays within editor bounds
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > short link on left uses natural width
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > short link on right uses natural width
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > should preserve unsaved link fields when resizing with a nested upload drawer open
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > should remove the previous href when a link URL is omitted
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > should retain link fields omitted by drawer read access
+lexical/collections/LexicalLinkFeature/e2e.spec.ts > Lexical Link Feature > should sanitize updated link URLs while preserving supported and relative links
+lexical/collections/LexicalListsFeature/e2e.spec.ts > Lexical Lists Features > Registering only ordered list should work
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViews - only default view configured > should not show the view selector when only the default view exists
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > nested richtext editor should inherit view from parent, if both have views configured
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should display Default as the initial view label
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should hide fixed toolbar when switching to Frontend view with filterFeatures
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should preserve custom Block component from viewMap after drawer save
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should show Default and Frontend options in the view toggler popup
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should show the view selector when a non-default view is configured
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should switch back to Default view after selecting Frontend
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should switch to Frontend view when clicking the Frontend option
+lexical/collections/LexicalViewsFrontend/e2e.spec.ts > Lexical Views > LexicalViewsFrontend - view selector with frontend view > should update custom Block component formData after drawer save
+lexical/collections/LexicalViewsNested/e2e.spec.ts > Lexical Views Nested > Nested richtext with views when parent has no views > nested richtext in block should show view selector (has views, parent has none)
+lexical/collections/LexicalViewsNested/e2e.spec.ts > Lexical Views Nested > Nested richtext with views when parent has no views > nested richtext view selector should work (can switch to Frontend view)
+lexical/collections/LexicalViewsNested/e2e.spec.ts > Lexical Views Nested > Nested richtext with views when parent has no views > parent richtext should not have a view selector (no views configured)
+lexical/collections/LexicalViewsProvider/e2e.spec.ts > Lexical Views Provider > RichTextViewProvider inheritance - wrapping with currentView="frontend" > should apply the frontend view hideGutter admin config
+lexical/collections/LexicalViewsProvider/e2e.spec.ts > Lexical Views Provider > RichTextViewProvider inheritance - wrapping with currentView="frontend" > should have data-lexical-view set to frontend
+lexical/collections/LexicalViewsProvider/e2e.spec.ts > Lexical Views Provider > RichTextViewProvider inheritance - wrapping with currentView="frontend" > should inherit currentView="frontend" into nested block richtext field
+lexical/collections/LexicalViewsProvider/e2e.spec.ts > Lexical Views Provider > RichTextViewProvider inheritance - wrapping with currentView="frontend" > should not show the view selector when view is inherited from parent provider
+lexical/collections/LexicalViewsProvider/e2e.spec.ts > Lexical Views Provider > RichTextViewProvider inheritance - wrapping with currentView="frontend" > should render custom Block component from viewMap when view is inherited from parent provider
+lexical/collections/LexicalViewsProviderDefault/e2e.spec.ts > Lexical Views Provider Default > RichTextViewProvider forcing currentView="default" explicitly > should have data-lexical-view set to default
+lexical/collections/LexicalViewsProviderDefault/e2e.spec.ts > Lexical Views Provider Default > RichTextViewProvider forcing currentView="default" explicitly > should not show the view selector when currentView="default" is explicitly set with inheritable
+lexical/collections/LexicalViewsProviderFallback/e2e.spec.ts > Lexical Views Provider Fallback > field falls back to default view config when inherited view does not exist > should apply default view createDOM overrides when inherited view does not exist
+lexical/collections/LexicalViewsProviderFallback/e2e.spec.ts > Lexical Views Provider Fallback > field falls back to default view config when inherited view does not exist > should apply hideGutter from default view when inherited "frontend" view does not exist
+lexical/collections/LexicalViewsProviderFallback/e2e.spec.ts > Lexical Views Provider Fallback > field falls back to default view config when inherited view does not exist > should not show view selector when view is inherited from parent provider
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > outside form > ensure anchor richText field is hidden
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > outside form > lexical is rendered on demand outside form
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > outside form > lexical value can be controlled outside form
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > outside form > on-demand editor outside form can render nested fields
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > outside form > on-demand editor renders label
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > within form > lexical is rendered on demand within form
+lexical/collections/OnDemandForm/e2e.spec.ts > Lexical On Demand > within form > on-demand editor within form can render nested fields
+lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > auto upload > ensure auto upload by copy & pasting image works when pasting a blob
+lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > auto upload > ensure auto upload by copy & pasting image works when pasting as html
+lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > auto upload > ensure auto upload by copy & pasting image works when pasting from website
+lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > ensure inline block initial form state is applied on load for inline blocks with select fields
+lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > should keep a localized block array empty after fallback is disabled
+lexical/collections/_LexicalFullyFeatured/db/e2e.spec.ts > Lexical Fully Featured - database > should preserve null arrays when regular and inline block fields change
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ControlOrMeta+A inside input should select all the text inside the input
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > copy pasting a inline block within node selection should not duplicate the inline block id
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > copy pasting a inline block within range selection should not duplicate the inline block id
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure code block can be created using client-side markdown shortcuts
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure code block can be created using slash commands
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure copy and paste works inside a JSON field block and is not hijacked by the editor
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure copy and paste works inside a code block and is not hijacked by the editor
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure fixed toolbar items are updated when selecting word by double-clicking
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure inline toolbar items are updated when selecting word by double-clicking
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure opening relationship field with appearance: "drawer" inside rich text inline block does not close drawer
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure payload code block can be created using slash commands and it contains payload types
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > ensure upload node can be aligned
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > fixed toolbar scrolls horizontally in response to vertical mouse wheel input
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > fixed toolbar stays on a single row and scrolls horizontally on narrow viewports
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > prevent extra paragraph when inserting decorator blocks like blocks or upload node
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured > text state feature
+lexical/collections/_LexicalFullyFeatured/e2e.spec.ts > Lexical Fully Featured, admin panel in RTL > slash menu should be positioned correctly in RTL

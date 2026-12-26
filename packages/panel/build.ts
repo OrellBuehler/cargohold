@@ -86,7 +86,17 @@ const shared = {
   target: 'browser',
 } as const
 
-const packages = new Set(['react', 'react-dom', '@payloadcms/ui', '@payloadcms/translations', 'payload'])
+const packages = new Set([
+  '@payloadcms/richtext-lexical',
+  '@payloadcms/translations',
+  '@payloadcms/ui',
+  'lexical',
+  'payload',
+  'react',
+  'react-dom',
+])
+
+const isShared = (owner: string) => packages.has(owner) || owner.startsWith('@lexical/')
 
 const samePackages: Bun.BunPlugin = {
   name: 'one copy of the panel packages',
@@ -94,7 +104,7 @@ const samePackages: Bun.BunPlugin = {
     build.onResolve({ filter: /^[^./]/ }, ({ importer, path: name }) => {
       const parts = name.split('/')
       const owner = name.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!
-      if (packages.has(owner) && !importer.startsWith(import.meta.dir)) {
+      if (isShared(owner) && !importer.startsWith(import.meta.dir)) {
         return { path: Bun.resolveSync(name, import.meta.dir) }
       }
     })

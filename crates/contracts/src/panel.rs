@@ -33,6 +33,10 @@ impl Node {
         Self(json!({ "$map": Self::object(entries) }))
     }
 
+    pub fn config(value: Value) -> Self {
+        Self(escape_unless(is_component, value))
+    }
+
     pub fn as_value(&self) -> &Value {
         &self.0
     }
@@ -84,6 +88,10 @@ fn escape_unless(is_kept: fn(&Document) -> bool, value: Value) -> Value {
     }
 }
 
+fn is_component(object: &Document) -> bool {
+    object.contains_key("$component") || object.contains_key("$reference")
+}
+
 fn escape(value: Value) -> Value {
     escape_unless(|_| false, value)
 }
@@ -100,7 +108,7 @@ fn config<T: Serialize, S: Serializer>(
     serializer: S,
 ) -> std::result::Result<S::Ok, S::Error> {
     let value = serde_json::to_value(value).map_err(S::Error::custom)?;
-    escape_unless(|object| object.contains_key("$component"), value).serialize(serializer)
+    escape_unless(is_component, value).serialize(serializer)
 }
 
 model! {
