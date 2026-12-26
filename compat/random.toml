@@ -339,7 +339,7 @@ difference = '^duplicate: body\.doc\.((\S+\.)?filesize: Payload 0, Cargohold \d+
 area = "files"
 reason = "What a provider answers to an upload is saved together with the document, Payload saves it with a second update, which adds a version"
 request = '^\s*(create|update|duplicate) \S*cloud'
-difference = '^versions: body\.(docs|totalDocs): Payload \d+( items)?, Cargohold \d+( items)?$'
+difference = '^versions: body\.(docs|limit|totalDocs): Payload \d+( items)?, Cargohold \d+( items)?$'
 
 [[on_purpose]]
 area = "files"

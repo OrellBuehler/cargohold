@@ -13,7 +13,7 @@ use super::{
     hook_args, nodes,
     paths::Paths,
     rich_text_args,
-    state::{Place, Shared, child_ref, lock, rows, stored_block, stored_row},
+    state::{Place, Shared, child_ref, empty_ref, lock, rows, stored_block, stored_row},
     values::{find_block, float, label_path, label_text, merge, pick_locale},
 };
 use crate::join::{join_all, tick};
@@ -371,13 +371,17 @@ impl Walk<'_> {
                 }
             }
             (FieldKind::Group(_) | FieldKind::Tab(_), Some(name)) => {
+                let is_list = level
+                    .data
+                    .with(name, |value| value.is_some_and(Value::is_array));
                 level.data.fill_object(name);
                 let data = level.data.child(name);
                 let doc = child_ref(&level.doc, name);
+                let known = if is_list { empty_ref() } else { doc.clone() };
                 self.level(Level {
                     fields: field.fields(),
                     paths: paths.inside(field, &level.paths),
-                    merged: Arc::new(Merged::new(data.clone(), doc.clone())),
+                    merged: Arc::new(Merged::new(data.clone(), known)),
                     data,
                     doc,
                     stored: child_ref(&level.stored, name),

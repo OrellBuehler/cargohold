@@ -177,9 +177,7 @@ impl Walk<'_> {
                     .await?;
             }
             (FieldKind::Group(_) | FieldKind::Tab(_), Some(name)) => {
-                let is_list = level
-                    .data
-                    .with(name, |value| value.is_some_and(Value::is_array));
+                let list = level.data.get(name).filter(Value::is_array);
                 level.data.fill_object(name);
                 self.level(Level {
                     fields: field.fields(),
@@ -190,8 +188,8 @@ impl Walk<'_> {
                     is_localized,
                 })
                 .await?;
-                if is_list {
-                    level.data.set(name, Document::new());
+                if let Some(list) = list {
+                    level.data.set(name, list);
                 }
             }
             _ if !field.fields().is_empty() => {
