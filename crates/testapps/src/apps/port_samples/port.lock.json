@@ -29,7 +29,7 @@
     "counters": "9708d1dc",
     "country": "7a26b656",
     "everyday": "e68b3979",
-    "given": "ea9dd7e0",
+    "given": "32927560",
     "kept": "5ab6d0b7",
     "later": "6433fd4c",
     "order": "faa72217",
@@ -150,6 +150,7 @@
     "given_before_change": "ad3de052",
     "given_before_change_10": "fb86cace",
     "given_before_change_11": "1f1c67b2",
+    "given_before_change_12": "3269e620",
     "given_before_change_2": "18a56d63",
     "given_before_change_3": "6c7534c7",
     "given_before_change_4": "dd709a5f",
@@ -159,7 +160,9 @@
     "given_before_change_8": "f4048b98",
     "given_before_change_9": "b012e273",
     "group_by": "032be530",
-    "retry": "271c911a"
+    "retry": "271c911a",
+    "size_of": "96dcfa64",
+    "twice": "79147a20"
   },
   "greetings.rs": {
     "later": "40acb9c7"

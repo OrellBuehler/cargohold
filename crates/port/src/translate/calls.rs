@@ -31,6 +31,18 @@ fn is_optional(callee: &Expression<'_>) -> bool {
     }
 }
 
+fn happens_once(term: &Term) -> bool {
+    const STEPS: [&str; 5] = [
+        "Document::new()",
+        "random",
+        ".splice",
+        ".take_first(",
+        ".take_last(",
+    ];
+    !term.is_place
+        && (super::waits(&term.code) || STEPS.iter().any(|step| term.code.contains(step)))
+}
+
 impl<'t, 'a> Translator<'t, 'a> {
     pub fn known(&self, name: &str) -> Option<&'t Value> {
         let own = self.environment.iter().find(|(own, _)| own == name);
@@ -830,7 +842,7 @@ impl<'a> Translator<'_, 'a> {
             _ => false,
         };
         match term {
-            Ok(term) if !is_used_once && super::waits(&term.code) => {
+            Ok(term) if !is_used_once && happens_once(&term) => {
                 let mut first = std::mem::take(&mut self.first);
                 let term = self.declare(pattern, Ok(term), &mut first);
                 self.first = first;

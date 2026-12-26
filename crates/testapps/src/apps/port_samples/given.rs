@@ -1,8 +1,8 @@
 use cargohold::{
     BeforeChangeArgs, BoxFuture, Document, Error, Result, Value,
     js::{
-        Append, Assign, Js, Prop, Take, add, hmac_sha1, join_lists, keys, md5, run, run_async,
-        sha1, text_of, time_of, to_fixed, utc_text, valid_iso_date,
+        Append, Assign, Js, Prop, Take, add, hmac_sha1, join_lists, keys, md5, random_hex, run,
+        run_async, sha1, text_of, time_of, to_fixed, utc_text, valid_iso_date,
     },
     json,
 };
@@ -41,6 +41,23 @@ fn compute(value: Option<&Value>, work: impl Fn(Option<&Value>) -> Option<Value>
     } else {
         work(value)
     }
+}
+
+fn twice(text: Option<&Value>) -> Option<Value> {
+    Some(Value::from(format!(
+        "{}-{}",
+        text.to_text(),
+        text.to_text()
+    )))
+}
+
+fn size_of(item: Option<&Value>) -> Option<Value> {
+    Some(Value::from(format!(
+        "{}x{}x{}",
+        item.prop("zip").to_text(),
+        item.prop("height").to_text(),
+        item.prop("city").to_text()
+    )))
 }
 
 fn cells_of(line: Option<&Value>) -> Option<Value> {
@@ -283,4 +300,33 @@ pub fn given_before_change_11(mut args: BeforeChangeArgs) -> Result<Option<Docum
     )))?;
     args.data.assign("wrong", value);
     Ok(Some(args.data))
+}
+
+pub fn given_before_change_12(mut args: BeforeChangeArgs) -> Option<Document> {
+    {
+        let token = random_hex(8);
+        args.data.assign("token", &token);
+        args.data
+            .assign("link", format!("https://example.com/{}", token));
+    }
+    let value = args
+        .data
+        .prop("link")
+        .ends_with(args.data.prop("token"))
+        .truthy_and(run(|| {
+            let text = twice(Some(&Value::from(random_hex(8))));
+            Some(Value::from(
+                text.split("-").prop(0).is(text.split("-").prop(1)),
+            ))
+        }));
+    args.data.assign("isSame", value);
+    let value = size_of(Some(&Value::from(
+        Document::new()
+            .with_all(args.data.prop("address"))
+            .with("height", 5),
+    )));
+    args.data.assign("size", value);
+    args.data.shift_remove("link");
+    args.data.shift_remove("token");
+    Some(args.data)
 }

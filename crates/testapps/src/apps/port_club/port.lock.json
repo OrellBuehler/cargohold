@@ -21,7 +21,7 @@
   },
   "endpoints/login.rs": {
     "finish_o_auth": "77f831e4",
-    "finish_o_auth_handler": "961ee1d0",
+    "finish_o_auth_handler": "92ed2a21",
     "leave": "a54c3b57",
     "leave_handler": "bc8aea89",
     "request_link": "b3ac0588",
@@ -29,7 +29,7 @@
     "start_o_auth": "2cac18c6",
     "start_o_auth_handler": "60229721",
     "use_link": "a936f7e1",
-    "use_link_handler": "1377ae48"
+    "use_link_handler": "b49c4d6a"
   },
   "endpoints/members.rs": {
     "import_members": "5d403a45",

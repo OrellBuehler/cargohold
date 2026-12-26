@@ -114,6 +114,7 @@ async fn finish_o_auth_handler(req: Req) -> Result<Response> {
         .cms
         .find(
             Find::new("users")
+                .depth(0)
                 .limit(1)
                 .req(&req)
                 .filter(field("email").equals(profile.prop("email").lower_case().to_json()))
@@ -224,6 +225,7 @@ async fn use_link_handler(req: Req) -> Result<Response> {
         .cms
         .find(
             Find::new("users")
+                .depth(0)
                 .limit(1)
                 .show_hidden_fields(true)
                 .filter(Where::all_of([
@@ -253,14 +255,17 @@ async fn use_link_handler(req: Req) -> Result<Response> {
             .override_access(true),
         )
         .await?;
+    let user_2 = Document::new()
+        .with_all(user)
+        .with("linkExpires", Value::Null)
+        .with("linkHash", Value::Null);
     let collection = req.cms.config.collection("users");
     let source_2 = create_auth_token(
         &req,
         collection,
-        Document::new().with("email", user.prop("email")).with(
-            "user",
-            Document::new().with_all(user).with("collection", "users"),
-        ),
+        Document::new()
+            .with("email", user_2.prop("email"))
+            .with("user", user_2.with("collection", "users")),
     )
     .await?;
     let cookie = payload_cookie(&req.cms, collection, source_2.prop("token"))?;

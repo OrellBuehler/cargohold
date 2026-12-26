@@ -1,5 +1,5 @@
 import type { CollectionBeforeChangeHook } from 'payload'
-import { createHash, createHmac } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 
 export const groupBy = <T>(items: T[], key: (item: T) => string) => {
   const groups: Record<string, T[]> = {}
@@ -32,6 +32,14 @@ export async function retry<T>(work: (attempt: number) => Promise<T>, attempts =
 }
 
 const compute = (value, work: (value: number) => number) => (value == null ? null : work(value))
+
+const remember = (data, token: string) => {
+  data.token = token
+  data.link = `https://example.com/${token}`
+}
+const twice = (text: string) => `${text}-${text}`
+const isTwice = (text: string) => text.split('-')[0] === text.split('-')[1]
+const sizeOf = (item) => `${item.zip}x${item.height}x${item.city}`
 
 const cellsOf = (line: string) => {
   const cells: string[] = []
@@ -120,6 +128,14 @@ export const given: CollectionBeforeChangeHook[] = [
     data.key = await check(data.items.length).catch(() => 'many')
     data.day = new Date(`2026-0${data.items.length}-31T00:00:00Z`).toISOString()
     data.wrong = new Date(`2026-1${data.items.length}-01T00:00:00Z`).toISOString()
+    return data
+  },
+  ({ data }) => {
+    remember(data, randomBytes(8).toString('hex'))
+    data.isSame = data.link.endsWith(data.token) && isTwice(twice(randomBytes(8).toString('hex')))
+    data.size = sizeOf({ ...data.address, height: 5 })
+    delete data.link
+    delete data.token
     return data
   },
 ]
