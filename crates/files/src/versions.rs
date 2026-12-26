@@ -12,6 +12,7 @@ use crate::{
     received::received_file,
     replace::{archived_name, local_upload, rename, replace_files},
     restore::{AtRequest, check_transforms},
+    signed::uuid,
     store::{NewFiles, Store},
     stored::{StoredFile, api_path, entry, stored_doc, stored_files},
 };
@@ -140,8 +141,7 @@ async fn copy_files(
     };
     let mut copies = NewFiles::new(store);
     for file in files {
-        let id = format!("{:016x}{:016x}", getrandom::u64()?, getrandom::u64()?);
-        let key = archived_name(&file.key, &id.into(), 0);
+        let key = archived_name(&file.key, &uuid()?.into(), 0);
         copies.copy(&file.key, key.clone()).await?;
         for role in &file.roles {
             if let Some(entry) = entry(restored, role) {
