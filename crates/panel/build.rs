@@ -22,7 +22,10 @@ fn main() -> io::Result<()> {
     let dir = match env::var_os("CARGOHOLD_PANEL_DIR") {
         Some(dir) => {
             println!("cargo::rerun-if-changed={}", Path::new(&dir).display());
-            fs::canonicalize(dir)?
+            fs::canonicalize(&dir).map_err(|error| {
+                let dir = Path::new(&dir).display();
+                io::Error::other(format!("CARGOHOLD_PANEL_DIR is {dir}: {error}"))
+            })?
         }
         None => {
             println!("cargo::rerun-if-changed={}", own.display());

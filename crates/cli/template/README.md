@@ -34,7 +34,16 @@ cargohold build
 ./target/release/cargohold-template start
 ```
 
-The program needs no other files. `docker build .` puts it into an image.
+The program needs no other files. To put it into an image:
+
+```sh
+cargohold panel
+docker build -t cargohold-template .
+```
+
+## Change the admin panel
+
+The app's own React components go into the folder `panel`, with a list of them in `panel/components.json` and styles in `panel/custom.css`. Building them needs [Bun](https://bun.sh).
 
 ## Dependencies
 

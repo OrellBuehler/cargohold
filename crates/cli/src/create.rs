@@ -8,6 +8,7 @@ use cargohold_contracts::{Error, Result};
 
 const NAME: &str = "cargohold-template";
 const SOURCE: &str = "git = \"https://github.com/OrellBuehler/cargohold\"";
+const RELEASE: Option<&str> = option_env!("CARGOHOLD_RELEASE");
 
 macro_rules! template {
     ($($name:literal $(from $source:literal)?,)+) => {
@@ -99,6 +100,11 @@ pub(crate) fn create(folder: &Path, checkout: Option<&Path>) -> Result<String> {
                 let checkout = std::path::absolute(checkout.join("crates/cargohold"))?;
                 let source = format!("path = {:?}", checkout.to_string_lossy());
                 content = content.replace(SOURCE, &source);
+            }
+            ("Cargo.toml", None) => {
+                if let Some(tag) = RELEASE.filter(|tag| !tag.is_empty()) {
+                    content = content.replace(SOURCE, &format!("{SOURCE}, tag = {tag:?}"));
+                }
             }
             ("deny.toml", _) => {
                 let repository = SOURCE.trim_start_matches("git = ");

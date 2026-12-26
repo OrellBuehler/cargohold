@@ -14,13 +14,10 @@ Payload's [website template](https://github.com/payloadcms/payload/tree/c3bb9211
 Needs Rust, [Bun](https://bun.sh) and Docker for Postgres. Copy `.env.example` to `.env` and `web/.env.example` to `web/.env`, with the same secrets in both.
 
 ```sh
+cargo install --path ../../crates/cli
 docker compose up -d
-(cd ../../packages/panel && bun install)
-(cd panel && bun install)
-bun ../../packages/panel/build.ts --components panel/components.json --out panel/dist
-
-cargo run -- migrate
-cargo run -- start --port 3001
+cargohold migrate
+cargohold dev --port 3001
 ```
 
 In a second terminal:
@@ -40,7 +37,7 @@ For a server, `docker build -f examples/website/Dockerfile .` in the root of the
 With both running:
 
 ```sh
-cd web && bun run test
+cd web && bun run test:e2e
 ```
 
 The files `admin.e2e.spec.ts` and `frontend.e2e.spec.ts` are the template's own browser tests, unchanged. `site.e2e.spec.ts` is new. It checks that a change in the panel shows up on the website, previews of drafts, live preview, redirects, search and the contact form.
@@ -48,7 +45,7 @@ The files `admin.e2e.spec.ts` and `frontend.e2e.spec.ts` are the template's own 
 To compare the app with the original, start the original on one copy of a database and this app on another, then:
 
 ```sh
-cargo run -- compare --original http://localhost:3100 --ported http://localhost:3001 --plan compare.json --writes
+cargohold compare --original http://localhost:3100 --ported http://localhost:3001 --plan compare.json --writes
 ```
 
 It logs in every user of `compare.json`, sends the same requests to both and lists what differs. Last result, on 2026-12-26: 2,827 requests as a visitor and as an admin over REST and GraphQL, for files, for pages of the panel and for writes. The only differences are the ones that `compare.json` explains under `ignore`. The original answered 53 of them with an error of its own, such as the `Access` query of GraphQL.
