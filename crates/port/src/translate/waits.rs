@@ -138,6 +138,60 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn all_settled(&mut self, list: &Expression<'a>) -> Result<Term> {
+        if let Expression::ArrayExpression(array) = list.get_inner_expression() {
+            let mut items = Vec::new();
+            for element in &array.elements {
+                let Some(element) = element.as_expression() else {
+                    return stop("spreads a list");
+                };
+                items.push(self.settled(|own| {
+                    let term = own.awaited(element)?;
+                    let value = own.json_option(&term, false)?;
+                    Ok(format!("Ok({value})"))
+                })?);
+            }
+            return Ok(Term::new(
+                format!("json!([{}])", items.join(", ")),
+                Kind::Item,
+            ));
+        }
+        if let Some(Part::Call(call)) = part(list)
+            && let Some(Part::Static(callee)) = part(&call.callee)
+            && callee.property.name == "map"
+            && let Some(source) =
+                Self::first_argument(call).and_then(|callback| self.function_at(callback))
+        {
+            let list = self.value(&callee.object)?;
+            let name = self.name("items");
+            let code = self.each(&list, &source.patterns(), |own, _| {
+                let item = own.settled(|own| own.body(source.body, Output::FieldValue))?;
+                Ok(format!("{name}.push({item});"))
+            })?;
+            return Ok(Term::new(
+                format!("{{\nlet mut {name} = Vec::new();\n{code}\nValue::Array({name})\n}}"),
+                Kind::Item,
+            ));
+        }
+        stop(format!("waits for {}", self.snippet(list)))
+    }
+
+    fn settled(&mut self, work: impl FnOnce(&mut Self) -> Result<String>) -> Result<String> {
+        let throws = std::mem::replace(&mut self.mode.throws, true);
+        let fills_output = std::mem::replace(&mut self.mode.fills_output, false);
+        let jumps = std::mem::take(&mut self.jumps);
+        let code = work(self);
+        self.mode.throws = throws;
+        self.mode.fills_output = fills_output;
+        self.jumps = jumps;
+        let code = code?;
+        Ok(match waits(&code) {
+            true if self.is_in_callback => return stop(WAITS_IN_CALLBACK),
+            true => format!("settled(run_async(async {{\n{code}\n}}).await)"),
+            false => format!("settled(run(|| {{\n{code}\n}}))"),
+        })
+    }
+
     pub fn log(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         let Some(Part::Static(callee)) = part(&call.callee) else {
             return Ok(None);
@@ -530,6 +584,11 @@ impl<'a> Translator<'_, 'a> {
         let code = self.in_background(None, span, |own| {
             Ok(own.awaited_effect(expression)?.unwrap_or_default())
         });
+        if let (Err(Stop::Reason(reason)), Expression::Identifier(_)) = (&code, &call.callee)
+            && self.helper(call).is_ok()
+        {
+            return stop(reason.clone());
+        }
         Ok(code.ok().filter(|code| code.contains(LATER_WAIT)))
     }
 }

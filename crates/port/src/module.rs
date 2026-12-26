@@ -80,7 +80,9 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "join_lists",
     "keys",
     "kill_transaction",
+    "in_radix",
     "largest",
+    "list_of",
     "local_time",
     "now_ms",
     "numbers",
@@ -115,6 +117,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_utc_month",
     "set_utc_seconds",
     "sha256_hex",
+    "settled",
     "sleep",
     "smallest",
     "sort_documents",
@@ -165,6 +168,7 @@ const TRAITS: &[(&str, &[&str])] = &[
         &["append", "append_all", "append_all_at", "append_at"],
     ),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
+    ("Entities", &["collection_slug", "global_slug"]),
     ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
         "Js",
@@ -227,6 +231,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "upper_case",
         ],
     ),
+    ("Listed", &["listed"]),
     ("Prop", &["has", "prop"]),
     ("Query", &["query_param"]),
     (
@@ -471,11 +476,10 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
-            Some(':')
-                if matches!(
-                    name,
-                    "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set"
-                ) =>
+            _ if matches!(
+                name,
+                "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set" | "Url"
+            ) =>
             {
                 traits.insert(name);
             }

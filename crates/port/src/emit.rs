@@ -2220,9 +2220,14 @@ impl<'e, 'a> Emitter<'e, 'a> {
         };
         let module = self.module_of(constant.file);
         let name = self.modules[module].name(&[snake(&name)]);
-        let value = self
-            .graph
-            .plain(&serde_json::json!({ "$": constant.index }), 0);
+        let value = serde_json::json!({ "$": constant.index });
+        let (kind, code) = match self.graph.collection(&value) {
+            Some((kind, items)) => (kind, format!("{kind}::new({})", value_code(&items))),
+            None => {
+                let value = self.graph.plain(&value, 0).unwrap_or_default();
+                ("Value", value_code(&value))
+            }
+        };
         self.pending.push((
             (module, name.clone()),
             Definition {
@@ -2230,11 +2235,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 at,
                 notes: Vec::new(),
                 original: None,
-                signature: "() -> &'static Value".into(),
+                signature: format!("() -> &'static {kind}"),
                 body: format!(
-                    "static {0}: LazyLock<Value> = LazyLock::new(|| {1});\n&{0}",
-                    name.to_uppercase(),
-                    value_code(&value.unwrap_or_default())
+                    "static {0}: LazyLock<{kind}> = LazyLock::new(|| {code});\n&{0}",
+                    name.to_uppercase()
                 ),
                 is_async: false,
                 is_public: false,

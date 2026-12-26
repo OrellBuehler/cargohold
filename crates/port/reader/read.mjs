@@ -257,6 +257,9 @@ const describe = (value, node) => {
   }
   node.kind = 'other'
   node.name = value.constructor?.name ?? ''
+  if (value instanceof Map || value instanceof Set) {
+    node.items = dump([...value])
+  }
   node.text =
     value instanceof Date ? value.toISOString() : value instanceof RegExp ? String(value) : ''
 }

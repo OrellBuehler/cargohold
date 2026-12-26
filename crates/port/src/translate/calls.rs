@@ -128,11 +128,18 @@ impl<'a> Translator<'_, 'a> {
         }
         let (Some(first), true) = (
             first,
-            matches!(method, "endsWith" | "has" | "includes" | "startsWith")
-                && call.arguments.len() == 1,
+            matches!(
+                method,
+                "canParse" | "endsWith" | "has" | "includes" | "startsWith"
+            ) && call.arguments.len() == 1,
         ) else {
             return Ok(None);
         };
+        if method == "canParse" && self.snippet(&callee.object) == "`URL`" {
+            let address = self.value(first)?;
+            let address = self.by_reference(&address)?;
+            return Ok(Some(Condition::new(format!("Url::is_known({address})"))));
+        }
         let object = self.value(&callee.object)?;
         let item = self.value(first)?;
         let method = match (method, object.kind) {
@@ -146,7 +153,7 @@ impl<'a> Translator<'_, 'a> {
                     quote(&name.to_ascii_lowercase())
                 ))));
             }
-            ("has", Kind::Cookies | Kind::Query) => {
+            ("has", Kind::Cookies | Kind::LinkParams | Kind::Query) => {
                 let term = self.web_value(&object, "get", first)?;
                 return Ok(term.map(|term| Condition::new(format!("{}.is_some()", term.code))));
             }
@@ -313,6 +320,7 @@ impl<'a> Translator<'_, 'a> {
                 ("`Promise`", "resolve", Some(first)) => self.value(first),
                 ("`Promise`", "resolve", None) => Ok(Term::undefined()),
                 ("`Promise`", "all", Some(first)) => self.all_of(first),
+                ("`Promise`", "allSettled", Some(first)) => self.all_settled(first),
                 ("`Date`", "now", None) => Ok(Term::new("now_ms()", Kind::Number)),
                 ("`JSON`", "stringify", Some(first)) if call.arguments.len() == 1 => {
                     let term = self.value(first)?;
@@ -534,7 +542,31 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn own_value(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        if self.mentions_dates(call) {
+            match self.own_steps(call, Output::Date) {
+                Ok(term) => {
+                    return Ok(Term {
+                        kind: Kind::Date,
+                        ..term
+                    });
+                }
+                Err(Stop::Throws) => return Err(Stop::Throws),
+                Err(_) => {}
+            }
+        }
         self.own_steps(call, Output::FieldValue)
+    }
+
+    fn mentions_dates(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| match own.helper(call) {
+            Ok((inner, source)) => {
+                let text = source
+                    .span
+                    .source_text(own.project.files[inner.file].source);
+                text.contains("Date")
+            }
+            Err(_) => false,
+        })
     }
 
     pub fn own_steps(&mut self, call: &CallExpression<'a>, output: Output) -> Result<Term> {

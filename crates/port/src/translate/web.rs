@@ -179,7 +179,7 @@ impl<'a> Translator<'_, 'a> {
         let (own, kind) = match (object.kind, method) {
             (Kind::Headers, "get") => ("header", Kind::Header),
             (Kind::Cookies, "get") => ("cookie", Kind::Scalar),
-            (Kind::Query, "get") => ("query_param", Kind::Scalar),
+            (Kind::LinkParams | Kind::Query, "get") => ("query_param", Kind::Scalar),
             _ => return Ok(None),
         };
         let name = self.value(name)?;
@@ -215,8 +215,22 @@ impl<'a> Translator<'_, 'a> {
                 )))
             }
             ("`URL`", Some(address)) => match self.value(address) {
-                Ok(term) if term.kind == Kind::Address => Ok(Some(term)),
-                _ => Ok(None),
+                Ok(term) if matches!(term.kind, Kind::Address | Kind::Link) => Ok(Some(term)),
+                Err(stop @ Stop::Throws) => Err(stop),
+                Err(_) => Ok(None),
+                Ok(term) => {
+                    self.must_throw()?;
+                    let address = self.by_reference(&term)?;
+                    let base = new.arguments.get(1).and_then(Argument::as_expression);
+                    let code = match base {
+                        Some(base) => {
+                            let base = self.value(base)?;
+                            format!("Url::based({address}, {})?", self.by_reference(&base)?)
+                        }
+                        None => format!("Url::new({address})?"),
+                    };
+                    Ok(Some(Term::new(code, Kind::Link)))
+                }
             },
             _ => Ok(None),
         }
@@ -494,7 +508,7 @@ impl<'a> Translator<'_, 'a> {
         Ok((status, headers))
     }
 
-    fn status(&mut self, status: &Expression<'a>) -> Result<String> {
+    pub fn status(&mut self, status: &Expression<'a>) -> Result<String> {
         let status = self.value(status)?;
         match (status.kind, status.constant.as_u64()) {
             (Kind::Undefined, _) => Ok("StatusCode::OK".into()),

@@ -957,6 +957,17 @@ impl<'a> Translator<'_, 'a> {
         {
             return self.response_headers(&req, &assignment.right);
         }
+        if let AssignmentTarget::StaticMemberExpression(member) = &assignment.left
+            && let key @ ("hash" | "pathname" | "search") = member.property.name.as_str()
+            && assignment.operator == AssignmentOperator::Assign
+            && let Ok(link) = self.value(&member.object)
+            && link.kind == Kind::Link
+        {
+            self.changed.insert(link.code.clone());
+            let value = self.value(&assignment.right)?;
+            let value = self.by_reference(&value)?;
+            return Ok(format!("{}.set_{key}({value});", link.code));
+        }
         if let AssignmentTarget::ArrayAssignmentTarget(targets) = &assignment.left {
             return self.swapped(targets, &assignment.right);
         }

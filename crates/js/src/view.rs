@@ -616,7 +616,7 @@ macro_rules! numbers {
     };
 }
 
-numbers!(f64 i32 i64 u32 u64 usize);
+numbers!(f64 i32 i64 u16 u32 u64 usize);
 
 macro_rules! objects {
     ($($object:ty)+) => {

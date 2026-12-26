@@ -9,7 +9,9 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    Body, Kind, Local, Output, Part, Result, Stop, Term, Translator, ends, inside,
+    Body, Kind, Local, Output, Part, Result, Stop, Term, Translator,
+    callbacks::only_expressions,
+    ends, inside,
     loops::CONTINUE_EACH,
     mentions, part, source_of, stop,
     values::{bare, boolean},
@@ -394,6 +396,10 @@ impl<'a> Translator<'_, 'a> {
                 self.effect(&unary.argument)
             }
             Expression::AwaitExpression(awaited) => self.awaited_effect(&awaited.argument),
+            Expression::NewExpression(_) => match self.value(expression)? {
+                term if term.code.ends_with('?') => Ok(Some(format!("{};", term.code))),
+                _ => stop(format!("uses {}", self.snippet(expression))),
+            },
             _ => match part(expression) {
                 Some(Part::Call(call)) => match self.try_effect(call) {
                     Err(Stop::Reason(reason)) => match self.started(expression, call)? {
@@ -580,23 +586,34 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn params_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
-        let (Some(Part::Static(callee)), [name, value]) =
-            (part(&call.callee), call.arguments.as_slice())
+        let (Some(Part::Static(callee)), Some(arguments)) =
+            (part(&call.callee), only_expressions(&call.arguments))
         else {
             return Ok(None);
         };
-        let (Some(name), Some(value)) = (name.as_expression(), value.as_expression()) else {
-            return Ok(None);
-        };
         let method = callee.property.name.as_str();
-        let params = match self.value(&callee.object) {
-            Ok(term) if term.kind == Kind::Params && matches!(method, "append" | "set") => term,
+        if !matches!(
+            (method, arguments.len()),
+            ("append" | "set", 2) | ("delete", 1)
+        ) {
+            return Ok(None);
+        }
+        let (params, end) = match self.value(&callee.object) {
+            Ok(term) if term.kind == Kind::Params => (term, ""),
+            Ok(term) if term.kind == Kind::LinkParams => (term, "_param"),
             _ => return Ok(None),
         };
         self.changed.insert(params.code.clone());
-        let (name, value) = (self.value(name)?, self.value(value)?);
-        let (name, value) = (self.by_reference(&name)?, self.by_reference(&value)?);
-        Ok(Some(format!("{}.{method}({name}, {value});", params.code)))
+        let mut given = Vec::new();
+        for argument in arguments {
+            let term = self.value(argument)?;
+            given.push(self.by_reference(&term)?);
+        }
+        Ok(Some(format!(
+            "{}.{method}{end}({});",
+            params.code,
+            given.join(", ")
+        )))
     }
 
     fn header_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {

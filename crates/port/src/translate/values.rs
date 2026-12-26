@@ -32,6 +32,9 @@ impl<'a> Translator<'_, 'a> {
                     let name = quote(member.property.name.as_str());
                     return Ok(Term::new(format!("env::var({name}).ok()"), Kind::Scalar));
                 }
+                if let Some(term) = self.part_from_environment(member)? {
+                    return Ok(term);
+                }
                 let object = self.object_of(&member.object)?;
                 let term = self.member(&object, member.property.name.as_str())?;
                 return Ok(self.at_present(term));
@@ -310,7 +313,7 @@ impl<'a> Translator<'_, 'a> {
             format.push_str("{}");
             arguments.push(match part.kind {
                 Kind::Text => part.code.trim_end_matches(".to_string()").into(),
-                Kind::Error | Kind::Integer | Kind::Params => part.code.clone(),
+                Kind::Error | Kind::Integer | Kind::Link | Kind::Params => part.code.clone(),
                 _ => format!("{}.to_text()", self.reference(part)?),
             });
         }
@@ -606,7 +609,7 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Date, _) => return stop("writes a date as a text"),
             (Kind::Constant, value) => format!("{}.to_string()", quote(&constant_text(value))),
             (Kind::Text, _) if is_owned_text(&term.code) => term.code.clone(),
-            (Kind::Integer | Kind::Params, _) => format!("{}.to_string()", term.code),
+            (Kind::Integer | Kind::Link | Kind::Params, _) => format!("{}.to_string()", term.code),
             (Kind::Text, _) => format!("{}.to_string()", term.code),
             _ => format!("{}.to_text()", self.reference(term)?),
         })
@@ -625,7 +628,8 @@ impl<'a> Translator<'_, 'a> {
             Kind::Unknown(name) => stop(format!("reads `{name}`")),
             Kind::Data => stop(format!("uses `{}`", term.code)),
             Kind::Date => stop("uses a date as a value"),
-            Kind::Params => stop("uses the parameters of an address as a value"),
+            Kind::Link => Ok(format!("{}.href()", term.code)),
+            Kind::LinkParams | Kind::Params => stop("uses the parameters of an address as a value"),
             Kind::Pattern => stop("uses a pattern as a value"),
             Kind::Collator => stop("uses an order as a value"),
             Kind::Documents => Ok(match term.is_place {

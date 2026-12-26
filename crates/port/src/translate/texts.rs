@@ -332,7 +332,13 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Date, "getTime" | "valueOf", []) => {
                 return Ok(Some(Term::new(&*object.code, Kind::Number)));
             }
-            (Kind::Params, "toString", []) => {
+            (Kind::LinkParams, "toString", []) => {
+                return Ok(Some(Term::new(
+                    format!("{}.params().to_string()", object.code),
+                    Kind::Text,
+                )));
+            }
+            (Kind::Link | Kind::Params, "toString", []) => {
                 return Ok(Some(Term::new(
                     format!("{}.to_string()", object.code),
                     Kind::Text,
@@ -340,6 +346,14 @@ impl<'a> Translator<'_, 'a> {
             }
             (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
             (Kind::Date, ..) => return self.date_method(object, method, &arguments),
+            (kind, "toString", [radix]) if kind != Kind::Bytes && kind != Kind::Text => {
+                let radix = self.value(radix)?;
+                let (number, radix) = (self.by_reference(object)?, self.by_reference(&radix)?);
+                return Ok(Some(Term::new(
+                    format!("in_radix({}, {radix})", bare(&number)),
+                    Kind::Text,
+                )));
+            }
             (Kind::Bytes, "toString", [] | [_]) => {
                 return self
                     .bytes_as_text(object, arguments.first().copied())

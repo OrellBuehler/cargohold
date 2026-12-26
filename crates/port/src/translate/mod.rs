@@ -46,7 +46,7 @@ use crate::{
 };
 use changes::Target;
 use functions::Function;
-use members::{ADDRESS, CMS, FETCHED, Kind, Member, Parameters, REQUEST, parameters};
+use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
@@ -946,10 +946,11 @@ impl<'a> Translator<'_, 'a> {
                 {
                     return self.collator(&new.arguments);
                 }
-                match closure::environment(self.project, file, initializer) {
-                    Environment::Unused => {}
-                    Environment::Variable(code) => return Ok(Term::new(code, Kind::Text)),
-                    Environment::Unclear => return unknown(),
+                match self.from_environment(file, initializer) {
+                    Ok(None) => {}
+                    Ok(Some(term)) => return Ok(term),
+                    Err(Stop::Reason(_)) => return unknown(),
+                    Err(stop) => return Err(stop),
                 }
             }
         }
@@ -963,13 +964,21 @@ impl<'a> Translator<'_, 'a> {
             Item::Node(
                 _,
                 Node {
-                    kind: NodeKind::Other { name, text },
+                    kind: NodeKind::Other { name, text, .. },
                     ..
                 },
             ) if name == "RegExp" => texts::pattern_of(text),
             Item::Node(index, _) => {
                 let place = self.project.resolve(self.file, symbol);
                 let is_fixed = !self.project.is_changed(&place);
+                if let Some((name @ ("Map" | "Set"), items)) = self.graph.collection(value)
+                    && is_fixed
+                    && !holds_environment(&items)
+                    && let Some(call) = constant_call(index, &place)
+                {
+                    let kind = if name == "Map" { Kind::Map } else { Kind::Set };
+                    return Ok(Term::place(call, kind));
+                }
                 let known = self
                     .graph
                     .plain(value, 0)
@@ -986,6 +995,71 @@ impl<'a> Translator<'_, 'a> {
                     },
                 })
             }
+        }
+    }
+
+    fn from_environment(
+        &mut self,
+        file: FileId,
+        value: &'a Expression<'a>,
+    ) -> Result<Option<Term>> {
+        let environment = closure::environment(self.project, file, value);
+        if matches!(environment, Environment::Unused) {
+            return Ok(None);
+        }
+        if self.depth >= calls::MAX_DEPTH {
+            return stop("reads the environment");
+        }
+        let known = match file == self.file {
+            true => self.environment,
+            false => &[],
+        };
+        let mut inner = self.outside(file, known);
+        let term = match inner.is_boolean(value) {
+            true => values::boolean(inner.condition(value)?.into_code()),
+            false => inner.value(value)?,
+        };
+        if !inner.first.is_empty() || waits(&term.code) {
+            return stop("reads the environment");
+        }
+        self.absorb(inner);
+        Ok(Some(Term {
+            is_place: false,
+            ..term
+        }))
+    }
+
+    fn part_from_environment(
+        &mut self,
+        member: &StaticMemberExpression<'a>,
+    ) -> Result<Option<Term>> {
+        let Expression::Identifier(name) = member.object.get_inner_expression() else {
+            return Ok(None);
+        };
+        let Some(symbol) = self.symbol(name) else {
+            return Ok(None);
+        };
+        let Resolved::Local(file, symbol) = self.project.resolve(self.file, symbol) else {
+            return Ok(None);
+        };
+        let Some(Expression::ObjectExpression(object)) = self.project.files[file]
+            .initializer(symbol)
+            .map(Expression::get_inner_expression)
+        else {
+            return Ok(None);
+        };
+        let mut value = None;
+        for property in &object.properties {
+            let Some(property) = property.as_property() else {
+                return Ok(None);
+            };
+            if json::key(&property.key).as_deref() == Some(member.property.name.as_str()) {
+                value = Some(&property.value);
+            }
+        }
+        match value {
+            Some(value) => self.from_environment(file, value),
+            None => Ok(None),
         }
     }
 
@@ -1017,9 +1091,11 @@ impl<'a> Translator<'_, 'a> {
             None => stop(format!("reads `{key}`")),
         };
         match term.kind {
+            Kind::Undefined => Ok(Term::undefined()),
             Kind::Fields(table) => find(table),
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
+            Kind::Link => find(LINK),
             Kind::Request if matches!(key, "json" | "text") => Ok(Term::constant(true.into())),
             Kind::Request => find(REQUEST),
             Kind::Cms => find(CMS),

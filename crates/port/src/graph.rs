@@ -68,6 +68,7 @@ pub enum NodeKind {
     Other {
         name: String,
         text: String,
+        items: Option<Value>,
     },
 }
 
@@ -193,6 +194,19 @@ impl Graph {
                 }
                 _ => None,
             },
+        }
+    }
+
+    pub fn collection<'g>(&'g self, value: &'g Value) -> Option<(&'g str, Value)> {
+        match self.item(value) {
+            Item::Node(
+                _,
+                Node {
+                    kind: NodeKind::Other { name, items, .. },
+                    ..
+                },
+            ) => Some((name, self.plain(items.as_ref()?, 0)?)),
+            _ => None,
         }
     }
 

@@ -255,6 +255,8 @@ impl<'a> Translator<'_, 'a> {
             | Kind::I18n
             | Kind::InlineTask
             | Kind::Jobs
+            | Kind::Link
+            | Kind::LinkParams
             | Kind::Logger
             | Kind::Map
             | Kind::Object

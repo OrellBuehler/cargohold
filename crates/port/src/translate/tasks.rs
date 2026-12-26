@@ -209,7 +209,23 @@ impl<'a> Translator<'_, 'a> {
                 false => capture.code.clone(),
             };
             if !capture.is_copied || code != *name {
-                copies.push((name.clone(), code));
+                let is_plain = matches!(
+                    capture.kind,
+                    Some(
+                        Kind::Bool
+                            | Kind::Date
+                            | Kind::Enumeration(..)
+                            | Kind::Integer
+                            | Kind::Number
+                    )
+                );
+                copies.push((
+                    name.clone(),
+                    match is_plain {
+                        true => code,
+                        false => format!("{code}.clone()"),
+                    },
+                ));
             }
         }
         Ok(copies)
@@ -250,7 +266,7 @@ impl<'a> Translator<'_, 'a> {
                     true => "let mut",
                     false => "let",
                 };
-                format!("{place} {name} = {code}.clone();\n")
+                format!("{place} {name} = {code};\n")
             })
             .collect();
         self.changed.extend(inner.changed);
@@ -303,7 +319,7 @@ impl<'a> Translator<'_, 'a> {
         let mut outer = String::new();
         let mut inner = String::new();
         for (name, code) in self.copies(&taken, &translation.body)? {
-            outer.push_str(&format!("let {name} = {code}.clone();\n"));
+            outer.push_str(&format!("let {name} = {code};\n"));
             let place = match changed.contains(&name) {
                 true => format!("mut {name}"),
                 false => name.clone(),

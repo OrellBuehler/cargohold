@@ -1,6 +1,6 @@
 use cargohold_contracts::js_number_to_string;
 
-use crate::{Js, view::is_space};
+use crate::{Js, View, view::is_space};
 
 pub fn parse_float(text: impl Js) -> f64 {
     let text = text.to_text();
@@ -142,4 +142,61 @@ pub fn to_fixed(number: f64, digits: usize) -> String {
     }
     let sign = if number < 0.0 { "-" } else { "" };
     format!("{sign}{}", String::from_utf8_lossy(&text))
+}
+
+pub fn in_radix(value: impl Js, radix: impl Js) -> String {
+    let radix = radix.to_number();
+    let number = match value.view() {
+        View::Number(number) if number.is_finite() && (2.0..=36.0).contains(&radix) => number,
+        _ => return value.to_text(),
+    };
+    let digit = |digit: f64| char::from_digit(digit as u32, 36).unwrap_or('0');
+    let number_of = |digit: char| f64::from(digit.to_digit(36).unwrap_or(0));
+    let radix = radix.trunc();
+    let positive = number.abs();
+    let mut whole = positive.floor();
+    let mut fraction = positive - whole;
+    let mut delta = f64::max(0.5 * (positive.next_up() - positive), f64::from_bits(1));
+    let mut after = Vec::new();
+    while fraction >= delta {
+        fraction *= radix;
+        delta *= radix;
+        let last = fraction.trunc();
+        after.push(digit(last));
+        fraction -= last;
+        let is_up = fraction > 0.5 || (fraction == 0.5 && last % 2.0 != 0.0);
+        if is_up && fraction + delta > 1.0 {
+            loop {
+                match after.pop().map(number_of) {
+                    None => {
+                        whole += 1.0;
+                        break;
+                    }
+                    Some(last) if last + 1.0 < radix => {
+                        after.push(digit(last + 1.0));
+                        break;
+                    }
+                    Some(_) => {}
+                }
+            }
+            break;
+        }
+    }
+    let mut before = Vec::new();
+    while whole >= 2.0_f64.powi(53) {
+        whole /= radix;
+        before.push('0');
+    }
+    loop {
+        before.push(digit(whole % radix));
+        whole = ((whole - whole % radix) / radix).trunc();
+        if whole <= 0.0 {
+            break;
+        }
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    let point = if after.is_empty() { "" } else { "." };
+    let before: String = before.iter().rev().collect();
+    let after: String = after.iter().collect();
+    format!("{sign}{before}{point}{after}")
 }
