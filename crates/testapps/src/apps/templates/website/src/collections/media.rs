@@ -1,5 +1,6 @@
 use cargohold::{
-    Collection, FieldAdmin, FieldComponents, Position, Upload, document, relationship, rich_text,
+    Collection, FieldAdmin, FieldComponents, ImageSize, Position, SharpCollection, Upload,
+    document, relationship, rich_text,
     richtext::{fixed_toolbar_feature, inline_toolbar_feature, lexical},
     text,
 };
@@ -38,4 +39,17 @@ pub fn media() -> Collection {
                 .static_dir("../public/media")
                 .admin_thumbnail("thumbnail"),
         )
+}
+
+pub fn media_sharp_options() -> SharpCollection {
+    let wide = |name: &str, width| ImageSize::new(name).width(width);
+    SharpCollection::new().focal_point(true).variants([
+        wide("thumbnail", 300),
+        wide("square", 500).height(500),
+        wide("small", 600),
+        wide("medium", 900),
+        wide("large", 1400),
+        wide("xlarge", 1920),
+        wide("og", 1200).height(630).crop("center"),
+    ])
 }

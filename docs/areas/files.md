@@ -46,6 +46,7 @@ With cloud storage:
 - **Google Cloud Storage:** key files of the type `external_account` are refused. Large files go up in parts of 48 MiB.
 - **Azure:** files go up in blocks of 16 MiB. Without an account key the browser cannot upload.
 - **Vercel Blob:** a request that fails is not repeated. A file that disappears while it is read answers 404, other failures 500. Payload answers 204 to both.
+- **Google Cloud Storage:** when Google refuses a request, for example because the bucket is missing, the answer is 500. Payload passes on the status of Google, such as 404.
 - **R2:** Cargohold does not run as a Worker, so R2 is used through its S3 interface, with credentials instead of a binding. Files and segments from the browser go straight to the bucket, which needs a CORS rule.
 
 ## Work, in this order

@@ -5,9 +5,6 @@
 # storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a segment whose size differs from the plan: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
 # storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a signature with characters outside base64url: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
 # storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should resume a browser upload without resending confirmed segments: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
-# storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should create search document when uploading media: waits for the search plugin
-# storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should initialise the S3 adapter before the search plugin: waits for the search plugin
-# storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should upload all image sizes to S3 when search plugin is listed before S3 plugin: waits for the search plugin
 # upload-dynamic/history.int.spec.ts > Historical request-time files > should use historical cloud storage identity and reject another prefix: compares the bytes of a PNG file with those of sharp, covered by crates/files/tests/cloud.rs and history.rs
 # upload-dynamic/restore.int.spec.ts > Restore request-time files > should copy a replaced original on restore and build the version at request time: compares the bytes of a PNG file with those of sharp, covered by crates/files/tests/history.rs
 file-versioning/int.spec.ts > File versioning fields > should archive an outgoing original for every version that shares it
@@ -244,6 +241,9 @@ storage-s3/int.spec.ts > @payloadcms/storage-s3 > should return 304 with empty b
 storage-s3/int.spec.ts > @payloadcms/storage-s3 > should return 404 when the file is not found
 storage-s3/int.spec.ts > @payloadcms/storage-s3 > should skip signed download
 storage-s3/int.spec.ts > @payloadcms/storage-s3 > transform source on a signed-downloads collection > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should create search document when uploading media
+storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should initialise the S3 adapter before the search plugin
+storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should upload all image sizes to S3 when search plugin is listed before S3 plugin
 storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should abort the provider upload when cancelled
 storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should apply the upload edits of the original save to a background-finished upload
 storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should check access in the locale of the original save
