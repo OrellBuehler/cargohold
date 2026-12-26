@@ -10,8 +10,9 @@ use cargohold::{
 
 fn return_null_items_for_block_state_regression(args: ReadHookArgs) -> Result<Option<Document>> {
     let mut doc = args.doc;
-    if let Some(nodes) = doc.get_mut("richText") {
-        set_null_items(&mut nodes["root"]["children"]);
+    let text = doc.get_mut("richText");
+    if let Some(nodes) = text.and_then(|text| text.pointer_mut("/root/children")) {
+        set_null_items(nodes);
     }
     Ok(Some(doc))
 }

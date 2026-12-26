@@ -14,6 +14,7 @@ use crate::{
     statement::{Name, literal, quote, sql},
 };
 
+pub(crate) const NUMBER: &str = "row_number() over (order by id)";
 const UUID: &str = "gen_random_uuid()";
 const UUID_V7: &str = "encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing \
     substring(int8send((extract(epoch from clock_timestamp()) * 1000)::int8) from 3) \
@@ -22,41 +23,67 @@ const UUID_V7: &str = "encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid(
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plan {
-    create_statements: Vec<String>,
-    dialect: String,
-    id_type: String,
-    index_statements: Vec<String>,
-    tables: Vec<PlanTable>,
+    pub(crate) create_statements: Vec<String>,
+    pub(crate) dialect: String,
+    pub(crate) id_type: String,
+    pub(crate) index_statements: Vec<String>,
+    pub(crate) tables: Vec<PlanTable>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct PlanTable {
-    name: String,
-    columns: Vec<String>,
+pub(crate) struct PlanTable {
+    pub name: String,
+    pub columns: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    conversion: Option<Conversion>,
-    foreign_keys: Vec<Reference>,
-    key: String,
-    known_indexes: Vec<String>,
-    mapping: String,
+    pub conversion: Option<Conversion>,
+    pub foreign_keys: Vec<Reference>,
+    pub key: String,
+    pub known_indexes: Vec<String>,
+    pub mapping: String,
     #[serde(default)]
     schema: String,
     serial_columns: Vec<String>,
-    temporary: String,
+    pub temporary: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Conversion {
-    new_type: String,
-    old_type: String,
+pub(crate) struct Conversion {
+    pub new_type: String,
+    pub old_type: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-struct Reference {
-    column: String,
-    target: String,
+pub(crate) struct Reference {
+    pub column: String,
+    pub target: String,
+}
+
+impl Plan {
+    pub(crate) fn check_progress(&self, columns: impl Fn(&PlanTable) -> [bool; 2]) -> Result<bool> {
+        let mut converted = 0;
+        let tables = self.tables.iter().filter(|it| it.conversion.is_some());
+        let tables: Vec<_> = tables.collect();
+        for table in &tables {
+            let [has_id, has_public_id] = columns(table);
+            if !has_id {
+                return Err(Error::internal(format!(
+                    "Row ID migration cannot find table {}. Restore the expected schema before \
+                     migrating.",
+                    table.name
+                )));
+            }
+            converted += usize::from(has_public_id);
+        }
+        if converted > 0 && converted < tables.len() {
+            return Err(Error::internal(
+                "Incomplete SQL row ID conversion detected. Restore a backup or write a repair \
+                 migration before proceeding.",
+            ));
+        }
+        Ok(converted == tables.len())
+    }
 }
 
 impl PlanTable {
@@ -204,6 +231,30 @@ impl Order<'_> {
 }
 
 pub fn plan(before: &Snapshot, after: &Snapshot, id: IdColumn) -> Result<(Snapshot, Option<Plan>)> {
+    let (snapshot, tables) = convert(before, after)?;
+    if tables.is_empty() {
+        return Ok((snapshot, None));
+    }
+    let plan = Plan {
+        create_statements: create_statements(&snapshot, &tables)?,
+        dialect: "postgresql".into(),
+        id_type: id_type(id),
+        index_statements: index_statements(&snapshot, &tables)?,
+        tables,
+    };
+    Ok((snapshot, Some(plan)))
+}
+
+pub(crate) fn id_type(id: IdColumn) -> String {
+    let id = match id {
+        IdColumn::Serial => "number",
+        IdColumn::Uuid => "uuid",
+        IdColumn::UuidV7 => "uuidv7",
+    };
+    id.into()
+}
+
+pub(crate) fn convert(before: &Snapshot, after: &Snapshot) -> Result<(Snapshot, Vec<PlanTable>)> {
     let mut snapshot = before.clone();
     let previous: HashSet<_> = relation_names(before).collect();
     let mut reserved = Reserved {
@@ -236,7 +287,7 @@ pub fn plan(before: &Snapshot, after: &Snapshot, id: IdColumn) -> Result<(Snapsh
         }
     }
     if conversions.is_empty() {
-        return Ok((snapshot, None));
+        return Ok((snapshot, Vec::new()));
     }
 
     let mut rebuilt: IndexSet<String> = conversions.keys().cloned().collect();
@@ -310,20 +361,7 @@ pub fn plan(before: &Snapshot, after: &Snapshot, id: IdColumn) -> Result<(Snapsh
             key,
         });
     }
-
-    let plan = Plan {
-        create_statements: create_statements(&snapshot, &tables)?,
-        dialect: "postgresql".into(),
-        id_type: match id {
-            IdColumn::Serial => "number",
-            IdColumn::Uuid => "uuid",
-            IdColumn::UuidV7 => "uuidv7",
-        }
-        .into(),
-        index_statements: index_statements(&snapshot, &tables)?,
-        tables,
-    };
-    Ok((snapshot, Some(plan)))
+    Ok((snapshot, tables))
 }
 
 fn create_statements(snapshot: &Snapshot, tables: &[PlanTable]) -> Result<Vec<String>> {
@@ -372,7 +410,16 @@ pub async fn migrate(db: &dyn Database, ctx: &DbContext, plan: &str) -> Result<(
     }
     check_references(db, ctx, &plan).await?;
     check_custom_objects(db, ctx, &plan).await?;
-    let script = statements(&plan)?.join("\n");
+    let new_id = match plan.id_type.as_str() {
+        "number" => NUMBER,
+        "uuid" => UUID,
+        "uuidv7" => UUID_V7,
+        kind => {
+            return Err(Error::internal(format!("Unknown ID type: {kind}")));
+        }
+    };
+    let script = plan.statements(|table| numbered(table, new_id))?;
+    let script = script.join("\n");
     db.execute_script(ctx, ExecuteScript::new(script)).await
 }
 
@@ -381,10 +428,8 @@ async fn rows(db: &dyn Database, ctx: &DbContext, query: String) -> Result<Vec<D
 }
 
 async fn is_converted(db: &dyn Database, ctx: &DbContext, plan: &Plan) -> Result<bool> {
-    let mut converted = 0;
-    let tables = plan.tables.iter().filter(|it| it.conversion.is_some());
-    let tables: Vec<_> = tables.collect();
-    for table in &tables {
+    let mut found = HashMap::new();
+    for table in &plan.tables {
         let [schema, name] = table.location();
         let query = format!(
             "select column_name as name from information_schema.columns \
@@ -392,22 +437,18 @@ async fn is_converted(db: &dyn Database, ctx: &DbContext, plan: &Plan) -> Result
         );
         let columns = rows(db, ctx, query).await?;
         let has = |name| columns.iter().any(|column| column["name"] == name);
-        if !has("id") {
-            return Err(Error::internal(format!(
-                "Row ID migration cannot find table {}. Restore the expected schema before \
-                 migrating.",
-                table.name
-            )));
-        }
-        converted += usize::from(has("_uuid"));
+        found.insert(&table.key, [has("id"), has("_uuid")]);
     }
-    if converted > 0 && converted < tables.len() {
-        return Err(Error::internal(
-            "Incomplete SQL row ID conversion detected. Restore a backup or write a repair \
-             migration before proceeding.",
-        ));
-    }
-    Ok(converted == tables.len())
+    plan.check_progress(|table| found[&table.key])
+}
+
+pub(crate) fn drifted(source: &str, target: &str) -> Error {
+    Error::internal(format!(
+        "SQL row ID migration detected schema drift: table \"{source}\" references \"{target}\" \
+         but is outside the migration plan. No tables have been rebuilt. Keep the previous \
+         migration snapshot consistent with the database, or write a custom migration to preserve \
+         these references."
+    ))
 }
 
 async fn check_references(db: &dyn Database, ctx: &DbContext, plan: &Plan) -> Result<()> {
@@ -432,14 +473,8 @@ async fn check_references(db: &dyn Database, ctx: &DbContext, plan: &Plan) -> Re
         let text = |name: &str| reference[name].as_str().unwrap_or_default();
         let (schema, name) = (text("source_schema"), text("source_name"));
         if !plan.tables.iter().any(|table| table.is(schema, name)) {
-            return Err(Error::internal(format!(
-                "SQL row ID migration detected schema drift: table \"{schema}.{name}\" references \
-                 \"{}.{}\" but is outside the migration plan. No tables have been rebuilt. Keep \
-                 the previous migration snapshot consistent with the database, or write a custom \
-                 migration to preserve these references.",
-                text("target_schema"),
-                text("target_name"),
-            )));
+            let target = format!("{}.{}", text("target_schema"), text("target_name"));
+            return Err(drifted(&format!("{schema}.{name}"), &target));
         }
     }
     Ok(())
@@ -478,6 +513,7 @@ async fn check_custom_objects(db: &dyn Database, ctx: &DbContext, plan: &Plan) -
 fn storage_type(kind: &str) -> Result<&str> {
     match kind {
         "serial" => Ok("integer"),
+        "text(36)" => Ok("text"),
         "integer" | "numeric" | "text" | "uuid" | "varchar" => Ok(kind),
         _ => Err(Error::internal(format!(
             "Unsupported row ID storage type: {kind}"
@@ -485,59 +521,61 @@ fn storage_type(kind: &str) -> Result<&str> {
     }
 }
 
-fn statements(plan: &Plan) -> Result<Vec<String>> {
-    let mut statements = Vec::new();
-    let new_id = match plan.id_type.as_str() {
-        "number" => "row_number() over (order by id)",
-        "uuid" => UUID,
-        "uuidv7" => UUID_V7,
-        kind => {
-            return Err(Error::internal(format!("Unknown ID type: {kind}")));
-        }
-    };
-    for table in &plan.tables {
-        let Some(conversion) = &table.conversion else {
-            continue;
-        };
-        let (mapping, source) = (table.named(&table.mapping), table.named(&table.name));
-        let old_type = storage_type(&conversion.old_type)?;
-        let new_type = storage_type(&conversion.new_type)?;
-        statements.push(format!(
+pub(crate) fn numbered(table: &PlanTable, new_id: &str) -> Vec<String> {
+    let (mapping, source) = (table.named(&table.mapping), table.named(&table.name));
+    vec![format!(
+        "insert into {mapping} select id, {new_id} from {source};"
+    )]
+}
+
+impl Plan {
+    pub(crate) fn statements(
+        &self,
+        new_ids: impl Fn(&PlanTable) -> Vec<String>,
+    ) -> Result<Vec<String>> {
+        let mut statements = Vec::new();
+        for table in &self.tables {
+            let Some(conversion) = &table.conversion else {
+                continue;
+            };
+            let mapping = table.named(&table.mapping);
+            let old_type = storage_type(&conversion.old_type)?;
+            let new_type = storage_type(&conversion.new_type)?;
+            statements.push(format!(
             "create table {mapping} (old_id {old_type} primary key, new_id {new_type} not null unique);"
         ));
-        statements.push(format!(
-            "insert into {mapping} select id, {new_id} from {source};"
-        ));
-    }
-    statements.extend(plan.create_statements.iter().cloned());
-    for table in &plan.tables {
-        statements.push(copy(plan, table)?);
-    }
-    for table in plan.tables.iter().rev() {
-        statements.push(format!("drop table {};", table.named(&table.name)));
-    }
-    for table in &plan.tables {
-        let name = table.named(&table.name);
-        statements.push(format!(
-            "alter table {} rename to {};",
-            table.named(&table.temporary),
-            quote(&table.name)
-        ));
-        for column in &table.serial_columns {
-            statements.push(format!(
-                "select setval(pg_get_serial_sequence({}, {}), coalesce((select max({column}) \
-                 from {name}), 1), exists(select from {name}));",
-                literal(&name.to_string()),
-                literal(column),
-                column = quote(column),
-            ));
+            statements.extend(new_ids(table));
         }
+        statements.extend(self.create_statements.iter().cloned());
+        for table in &self.tables {
+            statements.push(copy(self, table)?);
+        }
+        for table in self.tables.iter().rev() {
+            statements.push(format!("drop table {};", table.named(&table.name)));
+        }
+        for table in &self.tables {
+            let name = table.named(&table.name);
+            statements.push(format!(
+                "alter table {} rename to {};",
+                table.named(&table.temporary),
+                quote(&table.name)
+            ));
+            for column in &table.serial_columns {
+                statements.push(format!(
+                    "select setval(pg_get_serial_sequence({}, {}), coalesce((select max({column}) \
+                 from {name}), 1), exists(select from {name}));",
+                    literal(&name.to_string()),
+                    literal(column),
+                    column = quote(column),
+                ));
+            }
+        }
+        statements.extend(self.index_statements.iter().cloned());
+        for table in self.tables.iter().filter(|it| it.conversion.is_some()) {
+            statements.push(format!("drop table {};", table.named(&table.mapping)));
+        }
+        Ok(statements)
     }
-    statements.extend(plan.index_statements.iter().cloned());
-    for table in plan.tables.iter().filter(|it| it.conversion.is_some()) {
-        statements.push(format!("drop table {};", table.named(&table.mapping)));
-    }
-    Ok(statements)
 }
 
 fn copy(plan: &Plan, table: &PlanTable) -> Result<String> {

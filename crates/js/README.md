@@ -27,7 +27,9 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `await new Promise((resolve) => setTimeout(resolve, 50))` | `sleep(50).await` |
 | `await req.json()` | `read_json(&req).await?` |
 | `try { … } catch (error) { … }` around calls that wait | `if let Err(error) = run_async(async { …; Ok(()) }).await { … }` |
-| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])` |
+| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])`, or `field_errors(errors)` for a computed list |
+| `new APIError(message, status)` with a computed status | `Error::api(message, status_code(status)?)` |
+| `await Promise.allSettled([…])` | a list of `settled(run_async(async { … }).await)` |
 | `encodeURIComponent(slug)`, `new URLSearchParams({ slug })` | `encode_uri_component(slug)`, `search_params(…)` |
 | `title.replace(/[^\w-]+/g, '-')`, `title.replaceAll(' ', '-')` | `title.replaced(pattern!(r"[^\w-]+", "g"), "-")`, `title.replaced_all(" ", "-")` |
 | `title.replace(/\b\w/g, (letter) => letter.toUpperCase())` | `title.replaced_with(pattern!(r"\b\w", "g"), \|found\| found.group(0).upper_case().to_text())` |
@@ -35,9 +37,11 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `title.slice(0, 10)`, `title.charAt(0)`, `code.padStart(3, '0')` | `title.slice(0, 10)`, `title.char_at(0)`, `code.pad_start(3, "0")` |
 | `title.normalize('NFD')`, `title.indexOf('a')` | `title.normalized("NFD")`, `title.index_of("a")` |
 | `parseInt(text, 10)`, `parseFloat(text)`, `price.toFixed(2)` | `parse_int(text, 10)`, `parse_float(text)`, `to_fixed(price, 2)` |
+| `Math.random().toString(36)`, `size.toString(16)` | `in_radix(random(), 36)`, `in_radix(size, 16)` |
 | `Math.max(a, b)`, `Math.random()`, `crypto.randomUUID()` | `largest([a, b])`, `random()`, `random_uuid()` |
 | `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
 | `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
+| `a.localeCompare(b)`, `new Intl.Collator('de', { numeric: true }).compare(a, b)` | `a.locale_compare(b)`, `Collator::new("de").numeric().compare(a, b)` |
 | `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
 | `date.setDate(date.getDate() + 7)`, `date.getUTCFullYear()` | `date = set_date(date, [get_date(date) + 7.0])`, `get_utc_full_year(date)` |
 | `new Date(2026, 0, 31)`, `Date.UTC(2026, 0, 31)` | `local_time([2026.0, 0.0, 31.0])`, `utc_time([2026.0, 0.0, 31.0])` |
@@ -45,10 +49,14 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` |
-| `for (const item of data.items) item.seen = true` | `for item in objects_mut(&mut items) { item.assign("seen", true); }` |
+| `for (const item of data.items) item.seen = true` | `for item in objects_mut(data.place_at(&["items"])) { item.assign("seen", true); }` |
+| `tags.push(...more)`, `tags.pop()`, `tags.shift()`, `tags.splice(1, 2, 'a')` | `tags.append_all(more)`, `tags.take_last()`, `tags.take_first()`, `tags.splice(1, 2, json!(["a"]))` |
+| `data.tags.pop()`, `data.tags.sort()` | `data.take_last_at(&["tags"])`, `data.rearrange_at(&["tags"], \|list\| list.sorted_as_texts())` |
+| `Math.max(...prices, 0)`, `flags \| 4`, `new Array(3)` | `largest(numbers(prices).into_iter().chain([0.0]))`, `to_int32(flags) \| to_int32(4)`, `empty_list(3)` |
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
 | `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
 | `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")`, also `null` when it is missing |
+| `new URL('/a', site)`, `url.hostname`, `url.searchParams.set('a', 'b')`, `URL.canParse(text)` | `Url::based("/a", site)?`, `url.hostname()`, `url.set_param("a", "b")`, `Url::is_known(text)` |
 | `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")` |
@@ -62,6 +70,7 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 ## Differences
 
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
+- A property that is set to `undefined` is not there, so `keys` leaves it out. In JavaScript the object keeps the name.
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.

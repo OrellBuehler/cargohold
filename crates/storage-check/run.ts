@@ -10,17 +10,20 @@ import { findFiles, split } from '../../compat/src/suites.ts'
 const usage = `bun crates/storage-check/run.ts <command>
 
   schema [config...]   compare the tables Payload and Cargohold build for Payload's test configs,
-                       PAYLOAD_DATABASE names another entry of test/dbAdapters.ts
+                       PAYLOAD_DATABASE can name any entry of test/dbAdapters.ts
   writes [config...]   make the same random writes with Payload's storage and with Cargohold's and
                        compare every answer and every stored row, PAYLOAD_DATABASE as above
   tests [suite...]     run Payload's suites with Payload working on Cargohold's storage
 
+PAYLOAD_DATABASE     sqlite instead of postgres
 STORAGE_CHECK_SEED   other random writes, STORAGE_CHECK_STEPS sets how many per config (80),
                      STORAGE_CHECK_BLOCKS_AS_JSON keeps the blocks in one column
 STORAGE_CHECK_TEST   only run the tests whose name matches
 STORAGE_CHECK_LOG    write every call of the storage and its answer to this file
 STORAGE_CHECK_SQL    write every SQL statement to compat/.payload/.storage-check/tests-<n>.log`
 
+const kind = process.env.PAYLOAD_DATABASE ?? 'postgres'
+const database = kind.startsWith('sqlite') ? 'sqlite' : 'postgres'
 const [command, ...names] = process.argv.slice(2)
 const testDir = path.join(payloadDir, 'test')
 const outputDir = path.join(payloadDir, '.storage-check')
@@ -68,7 +71,7 @@ const vitest = async (files: string[], name: string, environment: Record<string,
         NODE_NO_WARNINGS: '1',
         NODE_OPTIONS:
           '--no-deprecation --no-experimental-strip-types --max-old-space-size=8192',
-        PAYLOAD_DATABASE: process.env.PAYLOAD_DATABASE ?? 'postgres',
+        PAYLOAD_DATABASE: kind,
         ...environment,
       },
       stderr: Bun.file(log),
@@ -126,14 +129,14 @@ const compareWrites = async () => {
     Array.from({ length: jobs }, async (_, job) => {
       const [own, other] = await Promise.all(
         ['own', 'other'].map((name) =>
-          createDatabase('postgres', `storage_check_${name}_${job}`, outputDir),
+          createDatabase(database, `storage_check_${name}_${job}`, outputDir),
         ),
       )
       return vitest(['__storage_check/writes.int.spec.ts'], `writes-${job}`, {
         ...own,
         PAYLOAD_FORCE_DRIZZLE_PUSH: 'true',
         STORAGE_CHECK_CONFIGS: configs.filter((_, index) => index % jobs === job).join(','),
-        STORAGE_CHECK_OTHER_URL: other!.POSTGRES_URL!,
+        STORAGE_CHECK_OTHER_URL: Object.values(other!)[0]!,
         STORAGE_CHECK_OUTPUT: output,
         STORAGE_CHECK_PROGRAM: program,
       })
@@ -144,7 +147,7 @@ const compareWrites = async () => {
   for (const { error, file, id } of failed) {
     console.log(`differs  ${id?.split(' > ')[1] ?? file}\n${error}\n`)
   }
-  const reports = (await readFile(output, 'utf8'))
+  const reports = (await readFile(output, 'utf8').catch(() => ''))
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
@@ -168,15 +171,15 @@ const runTests = async () => {
   const parts = (await split(files, 4)).filter((part) => part.length)
   const lines = await Promise.all(
     parts.map(async (part, index) => {
-      const database = await createDatabase('postgres', `storage_check_${index}`, outputDir)
+      const url = await createDatabase(database, `storage_check_${index}`, outputDir)
       return vitest(part, `tests-${index}`, {
-        ...database,
+        ...url,
         PAYLOAD_DROP_DATABASE: 'true',
         STORAGE_CHECK_PROGRAM: program,
       })
     }),
   )
-  const reference = await readReference('postgres')
+  const reference = await readReference(database)
   const tests = lines.flat().filter(({ type }) => type === 'test')
   const passed = new Set(tests.filter(({ state }) => state === 'passed').map(({ id }) => id))
   const errors = new Map(lines.flat().map(({ id, error, file }) => [id ?? file, error]))

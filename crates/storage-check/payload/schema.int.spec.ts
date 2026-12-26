@@ -6,13 +6,14 @@ import { describeAdapter, describeConfig } from './describe.js'
 
 const testDir = path.resolve(import.meta.dirname, '..')
 const output = process.env.STORAGE_CHECK_OUTPUT!
+const databaseName = process.env.PAYLOAD_DATABASE!.split('-')[0]
 
 for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
   test(file, { timeout: 120_000 }, async () => {
     process.chdir(path.dirname(path.join(testDir, file)))
     const { default: exported } = await import(path.join(testDir, file))
     const config = await exported
-    if (!config?.db?.init || config.db.name !== 'postgres') {
+    if (!config?.db?.init || config.db.name !== databaseName) {
       return
     }
     const collections: Record<string, any> = {}

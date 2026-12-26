@@ -13,8 +13,8 @@ Runs app code at the right moments, and lets app code call every operation.
 ## State
 
 - **There:** `crates/hooks` runs lists of hooks, the operation hooks and all five steps for fields (`beforeValidate`, `beforeChange`, `afterChange`, `afterRead`, `beforeDuplicate`) with access rules, defaults, validation, locales, `select` and `depth`. Its loader fetches related documents of one request together. It also has the shared part of the validate operation: one run per language, each with its own request. `crates/local-api` has every method of the Local API with Payload's messages for an unknown collection, including `find_one`, `find_unique` and `auth`.
-- **Missing:** methods of the Local API answer "not implemented" until their area has them.
-- **Payload's tests:** `compat/pass/hooks-and-local-api.txt` lists what passes and which tests can't reach Cargohold, with the Rust test that covers them. "should avoid infinite loops" of `dataloader` is not listed yet, because it waits for Rich text.
+- **Missing:** nothing.
+- **Payload's tests:** `compat/pass/hooks-and-local-api.txt` lists what passes and which tests can't reach Cargohold, with the Rust test that covers them. The browser tests of `hooks` are in `compat/pass/browser/panel-server.txt`.
 
 Different from Payload, on purpose:
 

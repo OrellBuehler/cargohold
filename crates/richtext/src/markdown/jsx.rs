@@ -425,14 +425,27 @@ pub fn frontmatter_to_object(frontmatter: &str) -> Document {
             object.insert(key.into(), value.trim_matches(is_space).into());
         }
     }
-    object
+    numbers_first(&object)
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect()
+}
+
+fn numbers_first(object: &Document) -> impl Iterator<Item = (&String, &Value)> {
+    let index = |key: &str| {
+        key.parse::<u32>()
+            .ok()
+            .filter(|index| index.to_string() == key)
+    };
+    let mut entries: Vec<_> = object.iter().collect();
+    entries.sort_by_key(|(key, _)| index(key).map_or((1, 0), |index| (0, index)));
+    entries.into_iter()
 }
 
 pub fn object_to_frontmatter(object: &Document) -> Option<String> {
     if object.is_empty() {
         return None;
     }
-    let lines = object.iter().map(|(key, value)| match value {
+    let lines = numbers_first(object).map(|(key, value)| match value {
         Value::Array(items) => {
             let items = items.iter().map(|item| match item {
                 Value::Null => String::new(),

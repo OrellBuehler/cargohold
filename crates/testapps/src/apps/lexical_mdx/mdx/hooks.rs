@@ -3,14 +3,17 @@ use std::{env, fs, path::PathBuf};
 use cargohold::{
     BeforeChangeArgs, Document, Editor, Error, FieldKind, ReadHookArgs, Result,
     SanitizedCollection, Value,
-    js::Js,
+    js::{Js, log},
     json,
     richtext::{extract_frontmatter, frontmatter_to_object, object_to_frontmatter},
 };
 
+fn docs_folder() -> Result<PathBuf> {
+    Ok(env::current_dir()?.join("sampleDocs"))
+}
+
 fn doc_file(doc: &Document) -> Result<PathBuf> {
-    let folder = env::current_dir()?.join("sampleDocs");
-    Ok(folder.join(
+    Ok(docs_folder()?.join(
         doc.get("docPath")
             .and_then(Value::as_str)
             .unwrap_or_default(),
@@ -32,10 +35,16 @@ pub fn editor_json_to_mdx(
     state: &Value,
     front_matter: Option<&Value>,
 ) -> Result<String> {
-    let markdown = editor.0.write_markdown(state)?;
+    let markdown = editor.0.write_markdown(state).unwrap_or_else(|error| {
+        log::error(format!("Error parsing editor state {error}"));
+        String::new()
+    });
     let entries = front_matter.and_then(Value::as_array).into_iter().flatten();
     let front_matter = entries
-        .filter_map(|entry| Some((entry["key"].as_str()?.to_string(), entry["value"].clone())))
+        .map(|entry| {
+            let value = |name: &str| entry.get(name).cloned().unwrap_or("undefined".into());
+            (value("key").to_text(), value("value"))
+        })
         .collect();
     let front_matter = object_to_frontmatter(&front_matter).filter(|text| !text.is_empty());
     Ok(match front_matter {
@@ -60,6 +69,7 @@ pub fn save_mdx_before_change(args: BeforeChangeArgs) -> Result<Option<Document>
     let value = args.data.get("richText").cloned().unwrap_or_default();
     let markdown = editor_json_to_mdx(&editor, &value, args.data.get("frontMatter"))?;
     if !markdown.trim().is_empty() {
+        fs::create_dir_all(docs_folder()?)?;
         fs::write(doc_file(&args.data)?, markdown)?;
     }
     Ok(None)

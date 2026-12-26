@@ -11,7 +11,7 @@ use cargohold_fields::js::is_truthy;
 use cargohold_hooks::populate_rich_text;
 
 use crate::{
-    check::check_value,
+    check::{check_tree, check_value},
     feature::{Check, Feature, Loaded, OwnHook, load},
     features::{default_features, instruction_features, options},
     form::fill_defaults,
@@ -362,6 +362,7 @@ impl RichTextEditor for Lexical {
     }
 
     async fn before_change(&self, mut args: RichTextArgs) -> Result<RichTextChange> {
+        check_tree(&self.loaded, args.value.as_ref())?;
         if !args.skip_validation && args.field.validate.is_none() {
             let root = args.value.as_mut().and_then(|value| value.get_mut("root"));
             let nodes = root.and_then(|root| root.get_mut("children")?.as_array_mut());

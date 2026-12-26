@@ -68,7 +68,7 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --seed N               random, writes: repeat the requests of an earlier run
   --ask REQUEST          random: send only this request, such as '/posts?limit=1', and show both answers
                          writes: send only this write, as the report shows it, such as 'create posts {"title":"a"}'
-  --database NAME        postgres (default), sqlite or mongodb
+  --database NAME        postgres (default), sqlite or mongodb, pass runs the lists of all when it is missing
 
 config, pass, random, try and writes need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
 
@@ -78,7 +78,7 @@ const { positionals, values: options } = parseArgs({
     add: { default: false, type: 'boolean' },
     area: { type: 'string' },
     ask: { multiple: true, type: 'string' },
-    database: { default: 'postgres', type: 'string' },
+    database: { type: 'string' },
     jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
     ported: { default: false, type: 'boolean' },
     saved: { default: false, type: 'boolean' },
@@ -90,7 +90,7 @@ const { positionals, values: options } = parseArgs({
 })
 
 const [command, ...suites] = positionals
-const { area, database } = options
+const { area, database = 'postgres' } = options
 const jobs = Number(options.jobs)
 const summary: string[] = []
 
@@ -431,7 +431,9 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
 }
 
 const pass = async () => {
-  const lists = (await readPassLists()).filter((list) => !area || list.area === area)
+  const lists = (await readPassLists())
+    .filter((list) => !area || list.area === area)
+    .filter((list) => !options.database || list.database === options.database)
   const problems: string[] = []
 
   for (const list of lists) {

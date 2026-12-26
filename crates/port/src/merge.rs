@@ -155,6 +155,17 @@ impl Uses {
         self.0.retain(|_, child| child.1 || !child.0.is_empty());
     }
 
+    fn names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for (name, child) in &self.0 {
+            if child.1 {
+                names.push(name.rsplit(' ').next().unwrap_or(name).into());
+            }
+            names.extend(child.names());
+        }
+        names
+    }
+
     fn print(&self) -> Vec<String> {
         self.0
             .iter()
@@ -289,6 +300,14 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         };
         new.uses.merge(old.uses, &keep);
         new.uses.retain(&keep);
+        let near: HashSet<String> = ["self", "super"]
+            .iter()
+            .filter_map(|root| new.uses.0.get(*root))
+            .flat_map(Uses::names)
+            .collect();
+        if let Some(far) = new.uses.0.get_mut("crate") {
+            far.retain(&|name| !near.contains(name));
+        }
     }
     for module in own_modules {
         if !new.modules.contains(module) {
@@ -404,6 +423,32 @@ const LIMIT: i64 = 2;
         let merged = merge(&new, Some(&edited), &lock, &[]);
         assert_eq!(merged.text, edited);
         assert!(!merged.hashes.contains_key("is_on"));
+    }
+
+    #[test]
+    fn a_name_is_not_imported_from_two_places() {
+        let new = "use crate::app::blocks::code;
+
+fn banner() {
+    code::show()
+}
+
+fn picked() {
+    code::pick()
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use super::{code, near};
+
+fn banner() {
+    code::show()
+}
+
+fn picked() {
+    near(code::pick())
+}
+";
+        assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
     }
 
     #[test]

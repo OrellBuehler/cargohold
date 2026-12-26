@@ -23,6 +23,7 @@ The report shows the first difference of each function:
 
 - Compared are the answer, changes of the document and of the context, and the message of an error.
 - `undefined` and `null` count as equal, and so do two filters that ask the same, such as `{ and: [a] }` and `a`. A time counts as equal when both are the time of the call.
+- `NaN` and `Infinity` inside of an answer count as `null`, which is what they become in JSON.
 - Functions that are not ported yet are listed, but are no difference.
 - There is no database behind the app. A function that calls the Local API is listed as not ported.
 - Handlers of tasks and workflows, and hooks that run before or after an operation, are listed as not supported yet.
