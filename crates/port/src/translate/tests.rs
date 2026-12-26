@@ -9,8 +9,11 @@ use crate::{
     project::{Project, SiteKind},
     rust::snake,
     shapes::{
-        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_OPERATION, CONDITION, DEFAULT_VALUE, ENDPOINT,
-        FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_EXPORT, BEFORE_OPERATION, CONDITION,
+        DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        plugins::{
+            ACCESS_RESULT, CHANGE_EXPORT, LIMIT, PROMPT, RESOURCE, RESPONSE, STRIPE_WEBHOOK, TOOL,
+        },
     },
 };
 
@@ -1897,5 +1900,296 @@ fn timers_can_be_stopped() {
             }"
         ),
         "keeps a value between the runs of `setInterval`"
+    );
+}
+
+#[test]
+fn plugin_tools_prompts_and_resources_answer() {
+    assert_eq!(
+        body(
+            &TOOL,
+            "const rule = async ({ input, req }) => {
+                const found = await req.payload.findByID({ id: input.id, collection: 'posts', req })
+                return {
+                    content: [{ type: 'text', text: `Found ${found.title}` }],
+                    structuredContent: { id: found.id },
+                }
+            }"
+        ),
+        "let found = args.req.cms.find_by_id(FindById::new(\"posts\", \
+         args.input.prop(\"id\").to_id()).req(&args.req)).await?;\n\
+         Ok(ToolResponse::text(format!(\"Found {}\", \
+         found.prop(\"title\").to_text())).structured_content(Some(Value::from(Document::new().with(\"id\", found.prop(\"id\"))))))"
+    );
+    assert_eq!(
+        body(
+            &TOOL,
+            "const rule = ({ input }) => ({
+                content: input.parts.map((text) => ({ type: 'text', text })),
+                isError: true,
+            })"
+        ),
+        "ToolResponse { content: list_of(args.input.prop(\"parts\").list().map(|items| \
+         items.iter().map(|text| Some(Value::from(Document::new().with(\"type\", \
+         \"text\").with(\"text\", text)))).collect::<Value>())), \
+         ..ToolResponse::default() }.is_error(true)"
+    );
+    assert_eq!(
+        body(
+            &PROMPT,
+            "const rule = ({ input }) => ({
+                messages: [{ role: 'user', content: { type: 'text', text: `Say ${input.message}` } }],
+            })"
+        ),
+        "PromptResponse::new().user(format!(\"Say {}\", \
+         args.input.prop(\"message\").to_text()))"
+    );
+    assert_eq!(
+        body(
+            &RESOURCE,
+            "const rule = ({ uri }) => ({ contents: [{ text: 'Item', uri: uri.href }] })"
+        ),
+        "ResourceResponse::text(args.uri, \"Item\")"
+    );
+    assert_eq!(
+        body(
+            &RESPONSE,
+            "const rule = (response, doc) => {
+                response.content.push({ type: 'text', text: 'Done' })
+                response.content.push(...doc.notes)
+                return response
+            }"
+        ),
+        "args.response.content.push(json!({ \"type\": \"text\", \"text\": \"Done\" \
+         }));\n\
+         args.response.content.extend(list_of(args.doc.prop(\"notes\")));\n\
+         args.response"
+    );
+}
+
+#[test]
+fn stripe_is_called_with_the_client_of_the_plugin_or_an_own_one() {
+    assert_eq!(
+        body(
+            &STRIPE_WEBHOOK,
+            "const rule = async ({ event, payload, stripe }) => {
+                const customer = await stripe.customers.retrieve(event.data.object.customer)
+                await payload.create({ collection: 'customers', data: { email: customer.email } })
+            }"
+        ),
+        "let customer = args.stripe.call(\"customers.retrieve\", \
+         [args.event.prop(\"data\").prop(\"object\").prop(\"customer\").cloned().unwrap_or_default()]).await?;\n\
+         args.req.cms.create(Create::new(\"customers\", \
+         Document::new().with(\"email\", customer.prop(\"email\")))).await?;\n\
+         Ok(())"
+    );
+    assert_eq!(
+        body(
+            &STRIPE_WEBHOOK,
+            "import Stripe from 'stripe'
+            const client = new Stripe(process.env.STRIPE_KEY)
+            const rule = async ({ event }) => {
+                await client.subscriptions.cancel(event.data.object.id)
+            }"
+        ),
+        "Stripe::new(&env::var(\"STRIPE_KEY\").ok().to_text()).call(\"subscriptions.cancel\", [args.event.prop(\"data\").prop(\"object\").prop(\"id\").cloned().unwrap_or_default()]).await?;\n\
+         Ok(())"
+    );
+}
+
+#[test]
+fn rows_limits_and_fields_of_exports_are_changed() {
+    assert_eq!(
+        body(
+            &CHANGE_EXPORT,
+            "const rule = ({ data, exportDoc }) =>
+                data.map((row) => ({ ...row, batch: exportDoc.batch }))"
+        ),
+        "list_of(args.data.iter().map(|row| \
+         Some(Value::from(Document::new().with_all(row).with(\"batch\", \
+         args.export_doc.prop(\"batch\"))))).collect::<Value>())"
+    );
+    assert_eq!(
+        body(&LIMIT, "const rule = ({ req }) => req.user?.limit || 5"),
+        "args.req.user.prop(\"limit\").truthy_or(5).to_number() as i64"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_EXPORT,
+            "const rule = ({ columnName, siblingData, value }) => {
+                siblingData[`${columnName}_name`] = value.name
+                return undefined
+            }"
+        ),
+        "args.sibling_data.assign(&format!(\"{}_name\", args.column_name), \
+         args.value.prop(\"name\"));\n\
+         None"
+    );
+}
+
+#[test]
+fn tenants_and_their_id_types_are_found() {
+    assert_eq!(
+        body(
+            &ACCESS,
+            "import { getTenantFromCookie, getUserTenantIDs } from '@payloadcms/plugin-multi-tenant/utilities'
+            const rule = ({ req }) => {
+                const tenant = getTenantFromCookie(req.headers, req.payload.db.defaultIDType)
+                return getUserTenantIDs(req.user).includes(tenant)
+            }"
+        ),
+        "let tenant = get_tenant_from_cookie(&args.req.headers, \
+         args.req.cms.db.default_id_type());\n\
+         json!(get_user_tenant_ids(args.req.user.as_ref(), \
+         &Tenancy::new())).includes(&tenant)"
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req }) => {
+                const kind = req.payload.collections['posts']?.customIDType ?? req.payload.db.defaultIDType
+                return kind === 'number'
+            }"
+        ),
+        "let kind = args.req.cms.config.collection(\"posts\").and_then(|own| \
+         own.custom_id_type).unwrap_or_else(|| args.req.cms.db.default_id_type());\n\
+         kind == IdType::Number"
+    );
+}
+
+#[test]
+fn access_results_and_filters_are_computed() {
+    assert_eq!(
+        body(
+            &ACCESS_RESULT,
+            "const rule = ({ accessKey, accessResult }) => {
+                if (accessResult && typeof accessResult === 'object' && accessKey === 'read') {
+                    return { or: [accessResult, { isPublic: { equals: true } }] }
+                }
+                return accessResult
+            }"
+        ),
+        "if !args.access_result.is_denied() && matches!(args.access_result, \
+         Access::Where(_)) && args.access_key == \"read\" {\n\
+         return \
+         Access::Where(Where::any_of([Where::from(access_value(&args.access_result)), \
+         field(\"isPublic\").equals(true)]));\n\
+         }\n\
+         args.access_result"
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req }) => {
+                const conditions = []
+                if (req.user) conditions.push({ author: { equals: req.user.id } })
+                if (conditions.length) return { or: conditions }
+                return false
+            }"
+        ),
+        "let mut conditions: Option<Value> = Some(json!([]));\n\
+         if args.req.user.is_some() {\n\
+         conditions.append(Document::new().with(\"author\", \
+         Document::new().with(\"equals\", \
+         args.req.user.prop(\"id\").or_null())));\n\
+         }\n\
+         if conditions.length().is_truthy() {\n\
+         return Access::Where(Where::from(Document::new().with(\"or\", \
+         &conditions)));\n\
+         }\n\
+         Access::Deny"
+    );
+    assert_eq!(
+        body(
+            &ACCESS,
+            "const rule = ({ req }) => {
+                const own = { author: { equals: req.user.id } }
+                return { ...own, isPublic: { equals: true } }
+            }"
+        ),
+        "let own = Document::new().with(\"author\", Document::new().with(\"equals\", \
+         args.req.user.prop(\"id\").or_null()));\n\
+         Access::Where(Where::from(own.with(\"isPublic\", json!({ \"equals\": true \
+         }))))"
+    );
+}
+
+#[test]
+fn a_copied_document_can_be_used_again() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                const copy = { ...data, name: 'other' }
+                const parts = []
+                for (const tag of data.tags) {
+                    const part = { ...copy, tag }
+                    parts.push(part.name)
+                }
+                if (data.vat) return { ...data, parts }
+                return { ...data, parts, name: copy.name }
+            }"
+        ),
+        "let copy = args.data.clone().with(\"name\", \"other\");\n\
+         let mut parts: Option<Value> = Some(json!([]));\n\
+         for tag in args.data.prop(\"tags\").list().into_iter().flatten() {\n\
+         let part = copy.clone().with(\"tag\", tag);\n\
+         parts.append(part.prop(\"name\"));\n}\n\
+         if args.data.prop(\"vat\").is_truthy() {\n\
+         return Some(args.data.clone().with(\"parts\", &parts));\n}\n\
+         Some(args.data.clone().with(\"parts\", &parts).with(\"name\", copy.prop(\"name\")))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                new Error('never thrown')
+                const copy = { ...data, name: 'other' }
+                return { both: [{ ...copy }, { ...copy, vat: 1 }] }
+            }"
+        ),
+        "let copy = args.data.with(\"name\", \"other\");\n\
+         Some(Document::new().with(\"both\", json!([Some(Value::from(copy.clone())), \
+         Some(Value::from(copy.clone().with(\"vat\", 1)))])))"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                if (data.old) {
+                    return { ...data, isNew: false }
+                } else {
+                    return { ...data, isNew: true }
+                }
+            }"
+        ),
+        "if args.data.prop(\"old\").is_truthy() {\n\
+         Some(args.data.with(\"isNew\", false))\n} else {\n\
+         Some(args.data.with(\"isNew\", true))\n}"
+    );
+}
+
+#[test]
+fn a_list_inside_of_a_copied_object_is_still_shared() {
+    let rule = |copy: &str| {
+        format!(
+            "const rule = ({{ data }}) => {{
+                const copy = {copy}
+                const items = copy.items || []
+                items.push('new')
+                return {{ ...data, count: items.length }}
+            }}"
+        )
+    };
+    assert_eq!(
+        reason(&BEFORE_CHANGE, &rule("{ ...data }")),
+        "changes a value that is also kept elsewhere"
+    );
+    assert_eq!(
+        body(&BEFORE_CHANGE, &rule("structuredClone(data)")),
+        "let copy = args.data.clone();\n\
+         let mut items: Option<Value> = copy.prop(\"items\").truthy_or(json!([]));\n\
+         items.append(\"new\");\n\
+         Some(args.data.with(\"count\", items.length()))"
     );
 }

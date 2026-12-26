@@ -1,26 +1,11 @@
 use cargohold::{
     Block, Collection, CollectionAdmin, CollectionVersions, FieldAdmin, Label, Labels, Timezone,
-    array, blocks, checkbox, code, collapsible, date, email, group,
-    js::{Js, Prop},
+    Value, array, blocks, checkbox, code, collapsible, date, email, group,
+    js::{Assign, Js, Prop},
     json, number,
     plugins::import_export::{FieldTransformArgs, ImportExportField},
     point, radio, relationship, rich_text, select, tab, tabs, text, textarea, unnamed_tab, upload,
 };
-
-fn to_csv(args: FieldTransformArgs) -> String {
-    format!("{} toCSV", args.value.to_text())
-}
-
-fn add_columns(args: FieldTransformArgs, columns: [(&str, &str); 2]) {
-    let [first, second] = columns.map(|(name, _)| args.value.prop(name));
-    let (Some(first), Some(second)) = (first, second) else {
-        return;
-    };
-    for ((_, column), value) in columns.into_iter().zip([first, second]) {
-        let column = format!("{}_{column}", args.column_name);
-        args.sibling_data.insert(column, value.clone());
-    }
-}
 
 pub fn pages() -> Collection {
     Collection::new("pages")
@@ -43,24 +28,23 @@ pub fn pages() -> Collection {
         .field(
             text("custom")
                 .default_value("my custom csv transformer")
-                .before_export(to_csv),
+                .before_export(|args: FieldTransformArgs| {
+                    Some(Value::from(format!("{} toCSV", args.value.to_text())))
+                }),
         )
         .field(
             relationship("customRelationship", "users")
-                .before_export(|args: FieldTransformArgs| {
-                    add_columns(args, [("id", "id"), ("email", "email")])
-                })
-                .before_import(|args: FieldTransformArgs| {
-                    let id = args.data.prop(&*format!("{}_id", args.column_name));
-                    id.filter(|id| id.is_truthy()).cloned()
-                }),
+                .before_export(custom_relationship_before_export)
+                .before_import(custom_relationship_before_import),
         )
-        .field(relationship("customRelNameEmail", "users").before_export(
-            |args: FieldTransformArgs| add_columns(args, [("name", "name"), ("email", "email")]),
-        ))
-        .field(relationship("customRelIdName", "users").before_export(
-            |args: FieldTransformArgs| add_columns(args, [("id", "id"), ("name", "locationName")]),
-        ))
+        .field(
+            relationship("customRelNameEmail", "users")
+                .before_export(custom_rel_name_email_before_export),
+        )
+        .field(
+            relationship("customRelIdName", "users")
+                .before_export(custom_rel_id_name_before_export),
+        )
         .field(
             group("group")
                 .field(text("value").default_value("group value"))
@@ -69,7 +53,9 @@ pub fn pages() -> Collection {
                 .field(
                     text("custom")
                         .default_value("my custom csv transformer")
-                        .before_export(to_csv),
+                        .before_export(|args: FieldTransformArgs| {
+                            Some(Value::from(format!("{} toCSV", args.value.to_text())))
+                        }),
                 ),
         )
         .field(
@@ -78,7 +64,9 @@ pub fn pages() -> Collection {
                     unnamed_tab("No Name").field(
                         text("tabToCSV")
                             .default_value("my custom csv transformer")
-                            .before_export(to_csv),
+                            .before_export(|args: FieldTransformArgs| {
+                                Some(Value::from(format!("{} toCSV", args.value.to_text())))
+                            }),
                     ),
                 )
                 .tab(
@@ -86,7 +74,9 @@ pub fn pages() -> Collection {
                         text("tabToCSV")
                             .admin(FieldAdmin::new().description("Field inside a named tab"))
                             .default_value("my custom csv transformer")
-                            .before_export(to_csv),
+                            .before_export(|args: FieldTransformArgs| {
+                                Some(Value::from(format!("{} toCSV", args.value.to_text())))
+                            }),
                     ),
                 ),
         )
@@ -159,6 +149,64 @@ pub fn pages() -> Collection {
         .field(point("point"))
         .field(text("textHasMany").has_many(true))
         .field(upload("upload", "media"))
+}
+
+fn custom_relationship_before_export(args: FieldTransformArgs) -> Option<Value> {
+    if args.value.is_truthy()
+        && args.value.type_of() == "object"
+        && args.value.has("id")
+        && args.value.has("email")
+    {
+        args.sibling_data
+            .assign(&format!("{}_id", args.column_name), args.value.prop("id"));
+        args.sibling_data.assign(
+            &format!("{}_email", args.column_name),
+            args.value.prop("email"),
+        );
+    }
+    None
+}
+
+fn custom_relationship_before_import(args: FieldTransformArgs) -> Option<Value> {
+    let id = args.data.prop(&format!("{}_id", args.column_name)).cloned();
+    if id.is_truthy() {
+        return id;
+    }
+    None
+}
+
+fn custom_rel_name_email_before_export(args: FieldTransformArgs) -> Option<Value> {
+    if args.value.is_truthy()
+        && args.value.type_of() == "object"
+        && args.value.has("name")
+        && args.value.has("email")
+    {
+        args.sibling_data.assign(
+            &format!("{}_name", args.column_name),
+            args.value.prop("name"),
+        );
+        args.sibling_data.assign(
+            &format!("{}_email", args.column_name),
+            args.value.prop("email"),
+        );
+    }
+    None
+}
+
+fn custom_rel_id_name_before_export(args: FieldTransformArgs) -> Option<Value> {
+    if args.value.is_truthy()
+        && args.value.type_of() == "object"
+        && args.value.has("id")
+        && args.value.has("name")
+    {
+        args.sibling_data
+            .assign(&format!("{}_id", args.column_name), args.value.prop("id"));
+        args.sibling_data.assign(
+            &format!("{}_locationName", args.column_name),
+            args.value.prop("name"),
+        );
+    }
+    None
 }
 
 fn hero() -> Block {

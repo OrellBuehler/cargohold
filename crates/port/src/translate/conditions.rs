@@ -441,6 +441,13 @@ impl<'a> Translator<'_, 'a> {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
             (Kind::Text, _) => Condition::constant(name == "string"),
             (Kind::Object | Kind::Document, _) => Condition::constant(name == "object"),
+            (Kind::Access, "boolean" | "object") => {
+                let test = format!("matches!({code}, Access::Where(_))");
+                match name {
+                    "object" => Condition::new(test),
+                    _ => Condition::new(test).negate(),
+                }
+            }
             (Kind::Optional, "undefined") => Condition::pair(
                 format!("{code}.is_none()"),
                 format!("{code}.is_some()"),

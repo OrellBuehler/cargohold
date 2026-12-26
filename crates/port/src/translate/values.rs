@@ -33,6 +33,22 @@ fn known_number(name: &str) -> Option<&'static str> {
     })
 }
 
+const OPERATORS: &[&str] = &[
+    r#""all""#,
+    r#""contains""#,
+    r#""equals""#,
+    r#""exists""#,
+    r#""greater_than""#,
+    r#""greater_than_equal""#,
+    r#""in""#,
+    r#""less_than""#,
+    r#""less_than_equal""#,
+    r#""like""#,
+    r#""not_equals""#,
+    r#""not_in""#,
+    r#""not_like""#,
+];
+
 pub fn is_only_for_need(code: &str) -> bool {
     waits(code) || [")?", "&mut "].iter().any(|part| code.contains(part))
 }
@@ -665,11 +681,22 @@ impl<'a> Translator<'_, 'a> {
         if let Some(constant) = constant {
             return Ok(Term::constant(constant.into()));
         }
+        let is_constraint = terms.iter().all(|(key, _)| {
+            let key = key.as_deref();
+            key.is_some_and(|key| OPERATORS.contains(&key))
+        });
         let mut code = String::from("Document::new()");
         for (at, (key, term)) in terms.iter().enumerate() {
             match key {
                 Some(key) => {
-                    let value = self.by_reference(term)?;
+                    let can_be_missing = matches!(
+                        term.kind,
+                        Kind::Json | Kind::Optional | Kind::Owned | Kind::Scalar
+                    );
+                    let value = match can_be_missing && is_constraint {
+                        true => format!("{}.or_null()", self.reference(term)?),
+                        false => self.by_reference(term)?,
+                    };
                     code.push_str(&format!(".with({key}, {value})"));
                 }
                 None if at == 0 && term.kind == Kind::Document => {
@@ -772,7 +799,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Stripe
             | Kind::Tasks
             | Kind::Translate => stop(format!("uses `{}` as a value", term.code)),
-            Kind::Access => stop("uses an access result as a value"),
+            Kind::Access => Ok(format!("access_value(&{})", term.code)),
             _ => Ok(term.code.clone()),
         }
     }

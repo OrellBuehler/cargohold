@@ -1,0 +1,116 @@
+{
+  "access/admin_only.rs": {
+    "admin_only": "8cd6489a"
+  },
+  "access/admin_only_field_access.rs": {
+    "admin_only_field_access": "8b646f5c"
+  },
+  "access/admin_or_published_status.rs": {
+    "admin_or_published_status": "ce338406"
+  },
+  "access/admin_or_self.rs": {
+    "admin_or_self": "bdfaa7e6"
+  },
+  "access/customer_only_field_access.rs": {
+    "customer_only_field_access": "c235be2c"
+  },
+  "access/is_admin.rs": {
+    "is_admin": "ee4b320b"
+  },
+  "access/is_document_owner.rs": {
+    "is_document_owner": "2a349664"
+  },
+  "access/mod.rs": {},
+  "blocks/archive_block/config.rs": {
+    "archive": "47b6c01d"
+  },
+  "blocks/archive_block/mod.rs": {},
+  "blocks/banner/config.rs": {
+    "banner": "2b9023c1"
+  },
+  "blocks/banner/mod.rs": {},
+  "blocks/call_to_action/config.rs": {
+    "call_to_action": "671076f9"
+  },
+  "blocks/call_to_action/mod.rs": {},
+  "blocks/carousel/config.rs": {
+    "carousel": "b74dedec"
+  },
+  "blocks/carousel/mod.rs": {},
+  "blocks/content/config.rs": {
+    "column_fields": "879bd38a",
+    "content": "251a75d5"
+  },
+  "blocks/content/mod.rs": {},
+  "blocks/form/config.rs": {
+    "form_block": "2f9bbb56"
+  },
+  "blocks/form/mod.rs": {},
+  "blocks/media_block/config.rs": {
+    "media_block": "85247ab5"
+  },
+  "blocks/media_block/mod.rs": {},
+  "blocks/mod.rs": {},
+  "blocks/three_item_grid/config.rs": {
+    "three_item_grid": "acdf327c"
+  },
+  "blocks/three_item_grid/mod.rs": {},
+  "collections/categories.rs": {
+    "categories": "48ed8f4a"
+  },
+  "collections/media.rs": {
+    "media": "26a8a9a1"
+  },
+  "collections/mod.rs": {},
+  "collections/pages/hooks/mod.rs": {},
+  "collections/pages/hooks/revalidate_page.rs": {
+    "revalidate_delete": "7fce4a6e",
+    "revalidate_page": "0aa7552e"
+  },
+  "collections/pages/mod.rs": {
+    "pages": "0a0a4b0b",
+    "pages_frontend_url": "104f2e42",
+    "published_on_before_change": "1a6e5421"
+  },
+  "collections/products.rs": {
+    "products_collection": "66e1c5bf",
+    "related_products_filter_options": "9082ff90",
+    "variant_option_filter_options": "dca2d127"
+  },
+  "collections/users/hooks/ensure_first_user_is_admin.rs": {
+    "ensure_first_user_is_admin": "e715583a"
+  },
+  "collections/users/hooks/mod.rs": {},
+  "collections/users/mod.rs": {
+    "users": "83f773c5"
+  },
+  "fields/hero.rs": {
+    "hero": "b89f2bd5"
+  },
+  "fields/mod.rs": {},
+  "globals/footer.rs": {
+    "footer": "ef6d32be"
+  },
+  "globals/header.rs": {
+    "header": "2f2eb76b"
+  },
+  "globals/mod.rs": {},
+  "payload_config.rs": {
+    "config": "ce210d68"
+  },
+  "plugins.rs": {
+    "access_token_before_validate": "3339e99d",
+    "form_submissions_overrides": "5e589006",
+    "forms_overrides": "f4430cbf",
+    "generate_title": "4a115df6",
+    "orders_overrides": "194e4fef"
+  },
+  "utilities/generate_preview_path.rs": {
+    "collection_prefix_map": "ebb7b819",
+    "generate_preview_path": "f0486ba5"
+  },
+  "utilities/get_url.rs": {
+    "get_server_side_url": "850a5f38"
+  },
+  "utilities/mod.rs": {}
+}

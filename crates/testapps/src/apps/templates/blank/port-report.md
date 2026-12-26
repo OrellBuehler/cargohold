@@ -16,18 +16,14 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: is not ported
-
-### payload_config
-
-- `plugins (mcpPlugin)` is not ported, `src/payload.config.ts:38`
+Nothing.
 
 ## Packages
 
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-mongodb` | done, the config uses `cargohold::mongodb` | `src/payload.config.ts` |
-| `@payloadcms/plugin-mcp` | use Cargohold's version of the plugin | `src/payload.config.ts` |
+| `@payloadcms/plugin-mcp` | done, the config uses `cargohold::plugins::mcp` | `src/payload.config.ts` |
 | `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/payload.config.ts` |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `node:path` | part of Node, use Rust's standard library | `src/payload.config.ts` |
@@ -45,8 +41,5 @@ Written by `cargohold-port`, do not edit.
 
 The Rust code reads the same variables as the app:
 
+- `DATABASE_URL`
 - `PAYLOAD_SECRET`
-
-The app reads these variables too, but the Rust code does not:
-
-- `DATABASE_URL`, `src/payload.config.ts:31`

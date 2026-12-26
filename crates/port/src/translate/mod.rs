@@ -561,8 +561,9 @@ fn attempts(
                     mode.reserved.insert(name.into());
                     continue;
                 }
-                let copied =
-                    changed_later(&translation.body).or_else(|| moved_early(&translation.body));
+                let copied = changed_later(&translation.body)
+                    .filter(|name| !mode.copied.contains(name))
+                    .or_else(|| moved_early(&translation.body, &mode.copied));
                 match copied {
                     Some(name) if mode.copied.insert(name.clone()) => {}
                     _ => return Ok(translation),
@@ -617,15 +618,110 @@ fn changed_later(code: &str) -> Option<String> {
     })
 }
 
-fn moved_early(code: &str) -> Option<String> {
-    code.match_indices(" = args.").find_map(|(at, _)| {
-        let value = &code[at + 3..];
-        let is_name = |letter: char| letter.is_alphanumeric() || letter == '_';
-        let end = value["args.".len()..].find(|letter| !is_name(letter))? + "args.".len();
-        let (place, rest) = value.split_at(end);
-        let is_moved = rest.trim_start().starts_with(".with");
-        let later = &rest[statement_end(rest)..];
-        (is_moved && places(later, place).next().is_some()).then(|| place.to_string())
+fn moved_early(code: &str, copied: &HashSet<String>) -> Option<String> {
+    let is_name = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let moved = code.match_indices(".with").filter_map(|(at, _)| {
+        let rest = &code[at + ".with".len()..];
+        let before = code[..at].trim_end();
+        let start = before
+            .rfind(|letter| !is_name(letter))
+            .map_or(0, |end| end + 1);
+        let start = match before[..start].strip_suffix("args.") {
+            Some(before) => before.len(),
+            None => start,
+        };
+        let is_place = start < before.len() && !before[..start].ends_with(['.', ':', '"']);
+        (is_place && rest.starts_with(['(', '_'])).then(|| (&before[start..], start, at))
+    });
+    let taken = [(" = ", ';'), ("Value::from(", ')')];
+    let renamed = taken.into_iter().flat_map(|(before, after)| {
+        code.match_indices(before).filter_map(move |(at, _)| {
+            let start = at + before.len();
+            let value = code[start..].split_once(after)?.0;
+            let own = value.strip_prefix("args.").unwrap_or(value);
+            let is_place = own.chars().all(is_name);
+            is_place.then_some((value, start, start + value.len()))
+        })
+    });
+    moved.chain(renamed).find_map(|(place, start, end)| {
+        let is_moved = is_repeated(&code[..start], place) || {
+            let line = code[..start].rsplit('\n').next().unwrap_or_default();
+            let rest = &code[end..];
+            let later = match line.trim_start().starts_with("return ") {
+                true => &rest[..statement_end(rest)],
+                false => rest,
+            };
+            places(&reached(later), place).next().is_some()
+        };
+        (is_moved && !copied.contains(place)).then(|| place.to_string())
+    })
+}
+
+fn is_repeated(before: &str, place: &str) -> bool {
+    let declaration = [format!("let {place} = "), format!("let mut {place}")];
+    let declared = declaration.iter().filter_map(|line| before.rfind(line));
+    let inner = &before[declared.max().unwrap_or(0)..];
+    let mut open = Vec::new();
+    for (at, letter) in letters(inner) {
+        match letter {
+            '(' => {
+                let rest = inner[at + 1..].trim_start();
+                open.push(rest.starts_with('|') || rest.starts_with("move |"));
+            }
+            '{' => {
+                let line = inner[..at].rsplit('\n').next().unwrap_or_default();
+                let line = line.trim_start();
+                let is_loop = ["for ", "while ", "loop "]
+                    .iter()
+                    .any(|own| line.starts_with(own));
+                open.push(is_loop || line.trim_end().ends_with('|'));
+            }
+            '[' => open.push(false),
+            ')' | '}' | ']' => {
+                open.pop();
+            }
+            _ => {}
+        }
+    }
+    open.contains(&true)
+}
+
+fn reached(code: &str) -> String {
+    let mut kept = String::new();
+    let mut depth = 0;
+    let mut is_skipped = false;
+    for (at, letter) in letters(code) {
+        depth += match letter {
+            '(' | '{' | '[' => 1,
+            ')' | '}' | ']' => -1,
+            _ => 0,
+        };
+        if letter == '}' && depth == if is_skipped { 0 } else { -1 } {
+            is_skipped = code[at + 1..].trim_start().starts_with("else");
+        }
+        depth = depth.max(0);
+        if !is_skipped {
+            kept.push(letter);
+        }
+    }
+    kept
+}
+
+fn letters(code: &str) -> impl Iterator<Item = (usize, char)> {
+    let mut is_text = false;
+    let mut is_escaped = false;
+    code.char_indices().filter(move |(_, letter)| {
+        let was_text = is_text;
+        match (letter, is_escaped) {
+            ('\\', false) => {
+                is_escaped = is_text;
+                return !was_text;
+            }
+            ('"', false) => is_text = !is_text,
+            _ => {}
+        }
+        is_escaped = false;
+        !was_text && !is_text
     })
 }
 

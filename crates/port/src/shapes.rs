@@ -1,4 +1,4 @@
-mod plugins;
+pub mod plugins;
 pub mod storage;
 
 pub use plugins::{

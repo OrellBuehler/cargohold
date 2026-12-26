@@ -22,17 +22,17 @@ static INITIATE_PAYMENT: Signature = asynchronous("InitiatePaymentArgs", "Value"
 static CONFIRM_ORDER: Signature = asynchronous("ConfirmOrderArgs", "Value");
 static PRODUCTS_VALIDATION: Signature = asynchronous("ProductsValidationArgs", "()");
 static STRIPE_EVENT: Signature = asynchronous("StripeEventArgs", "()");
-static STRIPE_WEBHOOK: Signature = asynchronous("StripeWebhookArgs", "()");
+pub static STRIPE_WEBHOOK: Signature = asynchronous("StripeWebhookArgs", "()");
 static STRIPE_REST: Signature = asynchronous("Req", "bool");
 
 static AFTER_EXPORT: Signature = asynchronous("ExportBatchArgs", "()");
 static AFTER_IMPORT: Signature = asynchronous("ImportedBatchArgs", "()");
-static CHANGE_EXPORT: Signature = asynchronous("ExportBatchArgs", "Vec<Document>");
-static CHANGE_IMPORT: Signature = asynchronous("ImportBatchArgs", "Vec<Document>");
-static LIMIT: Signature = asynchronous("LimitArgs", "i64");
+pub static CHANGE_EXPORT: Signature = asynchronous("ExportBatchArgs", "Vec<Document>");
+pub static CHANGE_IMPORT: Signature = asynchronous("ImportBatchArgs", "Vec<Document>");
+pub static LIMIT: Signature = asynchronous("LimitArgs", "i64");
 
-static ACCESS_RESULT: Signature = asynchronous("AccessResultArgs", "Access");
-static ALL_TENANTS: Signature = synchronous("User", "bool", "false");
+pub static ACCESS_RESULT: Signature = asynchronous("AccessResultArgs", "Access");
+pub static ALL_TENANTS: Signature = synchronous("User", "bool", "false");
 
 static SENTRY_CONTEXT: Signature = asynchronous("SentryContextArgs", "Document");
 
@@ -44,11 +44,12 @@ static ISSUE_TOKEN: Signature = asynchronous("IssueTokenArgs", "OauthTokens");
 static MCP_ACCESS: Signature = asynchronous("McpAccessArgs", "bool");
 static OAUTH_RESOURCE: Signature = synchronous("Req", "String", "String::new()");
 static OAUTH_SERVERS: Signature = asynchronous("Req", "Vec<String>");
-static PROMPT: Signature = asynchronous("PromptArgs", "PromptResponse");
+pub static PROMPT: Signature = asynchronous("PromptArgs", "PromptResponse");
 static REFRESH_TOKEN: Signature = asynchronous("RefreshTokenArgs", "Option<OauthTokens>");
-static RESOURCE: Signature = asynchronous("ResourceArgs", "ResourceResponse");
-static RESPONSE: Signature = synchronous("OverrideResponseArgs", "ToolResponse", "args.response");
-static TOOL: Signature = asynchronous("ToolArgs", "ToolResponse");
+pub static RESOURCE: Signature = asynchronous("ResourceArgs", "ResourceResponse");
+pub static RESPONSE: Signature =
+    synchronous("OverrideResponseArgs", "ToolResponse", "args.response");
+pub static TOOL: Signature = asynchronous("ToolArgs", "ToolResponse");
 
 const fn shape(name: &'static str, props: &'static [Prop]) -> Shape {
     Shape {

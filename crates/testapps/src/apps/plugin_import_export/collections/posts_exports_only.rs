@@ -1,6 +1,7 @@
 use cargohold::{
-    AccessArgs, Collection, CollectionAdmin, CollectionVersions, Label, Labels, document,
+    AccessArgs, Collection, CollectionAdmin, CollectionVersions, Label, Labels,
     js::{Js, Prop},
+    plugins::import_export::ImportExportField,
     rich_text, text,
 };
 
@@ -32,10 +33,7 @@ pub fn posts_exports_only() -> Collection {
                 .required(),
         )
         .field(rich_text("content"))
-        .field(
-            text("disabledForImportExport")
-                .custom(document! { "plugin-import-export": { "disabled": true } }),
-        )
+        .field(text("disabledForImportExport").disable_import_export())
 }
 
 fn posts_exports_only_read_access(args: AccessArgs) -> bool {

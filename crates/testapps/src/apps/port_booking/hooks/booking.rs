@@ -98,28 +98,34 @@ pub async fn plan_booking(mut args: BeforeChangeArgs) -> Result<Option<Document>
                 .filter(Where::from(Document::new().with(
                     "and",
                     join_lists([
-                        Some(json!([Some(Value::from(Document::new().with(
-                            "room",
-                            Document::new().with(
-                                "equals",
-                                if args.data.prop("room").type_of() == "object" {
-                                    args.data.prop("room").prop("id").cloned()
-                                } else {
-                                    args.data.prop("room").cloned()
-                                }
-                            )
-                        )))])),
+                        Some(json!([Some(Value::from(
+                                    Document::new().with(
+                                        "room",
+                                        Document::new().with(
+                                            "equals",
+                                            (if args.data.prop("room").type_of() == "object" {
+                                                args.data.prop("room").prop("id").cloned()
+                                            } else {
+                                                args.data.prop("room").cloned()
+                                            })
+                                            .or_null()
+                                        )
+                                    )
+                                ))])),
                         (if args.original_doc.prop("id").is_truthy() {
-                            Some(json!([Some(Value::from(Document::new().with(
-                                "id",
-                                Document::new().with("not_equals", args.original_doc.prop("id"))
-                            )))]))
+                            Some(json!([Some(Value::from(
+                                Document::new().with(
+                                    "id",
+                                    Document::new()
+                                        .with("not_equals", args.original_doc.prop("id").or_null())
+                                )
+                            ))]))
                         } else {
                             Some(json!([]))
                         }),
                         Some(json!([Some(Value::from(Document::new().with(
                             "start",
-                            Document::new().with("less_than", iso_date(end))
+                            Document::new().with("less_than", iso_date(end).or_null())
                         )))])),
                     ]),
                 )))

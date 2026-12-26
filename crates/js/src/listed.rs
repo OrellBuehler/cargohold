@@ -1,4 +1,4 @@
-use cargohold_contracts::{EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json};
+use cargohold_contracts::{Access, EntityConfig, LocaleConfig, PathSegment, SelectOption, Value, json};
 use serde::de::DeserializeOwned;
 
 use crate::Js;
@@ -32,6 +32,14 @@ pub fn locales_of(locales: &[LocaleConfig], list: impl Js) -> Vec<LocaleConfig> 
         .filter_map(|item| locales.iter().find(|locale| item["code"].is(&locale.code)))
         .cloned()
         .collect()
+}
+
+pub fn access_value(access: &Access) -> Value {
+    match access {
+        Access::Allow => true.into(),
+        Access::Deny => false.into(),
+        Access::Where(filter) => json!(filter),
+    }
 }
 
 pub trait Entities {

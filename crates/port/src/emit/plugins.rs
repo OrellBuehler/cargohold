@@ -158,17 +158,23 @@ impl<'e> Emitter<'e, '_> {
             return None;
         }
         let body = patch.body(owner);
+        let signature = format!("({}: {kind}) -> {kind}", patch.parameter(owner));
+        let dedupe = (scope.module, format!("{signature} {body}"));
+        if let Some(name) = self.bodies.get(&dedupe) {
+            return Some(reference(scope.module, name));
+        }
         let name = self.modules[scope.module].name(&[name.into()]);
         let is_short = notes.is_empty() && patch.statements.is_empty() && body.len() < MAX_CLOSURE;
         if is_short && !self.is_edited(scope.module, &name) {
             return Some(format!("|{owner}| {body}"));
         }
+        self.bodies.insert(dedupe, name.clone());
         self.modules[scope.module].add(Definition {
             name: name.clone(),
             at: scope.at,
             notes,
             original: None,
-            signature: format!("({}: {kind}) -> {kind}", patch.parameter(owner)),
+            signature,
             body,
             is_async: false,
             is_public: false,
@@ -638,7 +644,7 @@ impl<'e> Emitter<'e, '_> {
             let mut inner = scope.clone();
             inner.field = Some(snake(key));
             let entry = match kind {
-                Kind::Document => self.exact(&inner, kind, value, setter, &path),
+                Kind::Document | Kind::Shape(_) => self.exact(&inner, kind, value, setter, &path),
                 _ => self.argument(&inner, kind, value, setter, &path),
             };
             if let Some(entry) = entry {

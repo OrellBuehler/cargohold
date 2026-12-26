@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, TOOL_RESPONSE, Term, Translator, is_whole, part, stop,
+    Kind, Part, Result, Stop, TOOL_RESPONSE, Term, Translator, is_whole, part, stop,
     values::{Property, bare, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -283,7 +283,10 @@ impl<'a> Translator<'_, 'a> {
             Expression::ObjectExpression(object)
                 if matches!(output, Output::Access | Output::OptionalWhere) =>
             {
-                let filter = self.filter(object)?;
+                let filter = match self.filter(object) {
+                    Err(Stop::Reason(_)) => format!("Where::from({})", self.object(object)?.code),
+                    filter => filter?,
+                };
                 return Ok(self.leaf(match output {
                     Output::Access => format!("Access::Where({filter})"),
                     _ => format!("Some({filter})"),
@@ -566,12 +569,20 @@ impl<'a> Translator<'_, 'a> {
                 ("and" | "or", Expression::ArrayExpression(items)) => {
                     let mut own = Vec::new();
                     for item in &items.elements {
-                        match item.as_expression().map(Expression::get_inner_expression) {
-                            Some(Expression::ObjectExpression(object)) => {
-                                own.push(self.filter(object)?);
+                        let Some(item) = item.as_expression() else {
+                            return stop("computes a filter");
+                        };
+                        own.push(match item.get_inner_expression() {
+                            Expression::ObjectExpression(object) => self.filter(object)?,
+                            _ => {
+                                let term = self.value(item)?;
+                                let code = match term.kind {
+                                    Kind::Access => self.reference(&term)?,
+                                    _ => self.document(&term)?,
+                                };
+                                format!("Where::from({code})")
                             }
-                            _ => return stop("computes a filter"),
-                        }
+                        });
                     }
                     let method = match path.as_str() {
                         "and" => "all_of",

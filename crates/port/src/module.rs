@@ -63,6 +63,7 @@ const STORAGE: &[&str] = &[
 ];
 
 pub const JS_FUNCTIONS: &[&str] = &[
+    "access_value",
     "add",
     "add_response_header",
     "add_response_headers",
@@ -258,6 +259,7 @@ const TRAITS: &[(&str, &[&str])] = &[
             "normalized",
             "numbered",
             "object",
+            "or_null",
             "pad_end",
             "pad_start",
             "repeated",
@@ -495,6 +497,19 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let code = without_std(code);
     for token in names(&code) {
         let name = token.text;
+        if token.before == Before::Dot
+            && token.after == Some('(')
+            && matches!(
+                name,
+                "before_export" | "before_import" | "disable_import_export"
+            )
+        {
+            plugins
+                .entry("cargohold::plugins::import_export".into())
+                .or_default()
+                .insert("ImportExportField");
+            continue;
+        }
         if token.before != Before::Other {
             let method = TRAITS
                 .iter()

@@ -59,7 +59,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn listed_as(&mut self, list: &Expression<'a>) -> Result<String> {
+    pub fn listed_as(&mut self, list: &Expression<'a>) -> Result<String> {
         let term = self.value(list)?;
         Ok(format!("list_of({})", self.by_reference(&term)?))
     }

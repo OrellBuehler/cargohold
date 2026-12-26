@@ -171,7 +171,9 @@ impl<'a> Translator<'_, 'a> {
                         let own = self.changes_in(&declarator.id, is_copy, steps);
                         let init = declarator.init.as_ref();
                         let is_own = !own.is_empty()
-                            && init.is_some_and(|own| self.is_only_copy(own, own.span().end, 0));
+                            && init.is_some_and(|own| {
+                                self.is_only_copy(own, own.span().end, (0, false))
+                            });
                         if !is_own {
                             changes.extend(own);
                         }
@@ -318,6 +320,12 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    fn is_all_new(&self, value: &Expression<'a>) -> bool {
+        let is_clone = matches!(part(value), Some(Part::Call(call))
+            if ["`structuredClone`", "`JSON.parse`"].contains(&self.snippet(&call.callee).as_str()));
+        is_clone || json::literal(value).is_some()
+    }
+
     pub fn declare_variable(
         &mut self,
         identifier: &BindingIdentifier<'a>,
@@ -372,7 +380,7 @@ impl<'a> Translator<'_, 'a> {
                 self.aliases.insert(symbol, target);
                 return Ok(());
             }
-            let is_own = self.is_only_copy(init, init.span().end, 0);
+            let is_own = self.is_only_copy(init, init.span().end, (0, false));
             if is_reassigned || !is_own && !self.is_stored_back(symbol, init) {
                 return stop("changes a value that is also kept elsewhere");
             }
@@ -579,7 +587,12 @@ impl<'a> Translator<'_, 'a> {
         (is_kept && !stores.is_empty()).then_some(twins)
     }
 
-    fn is_only_copy(&self, init: &Expression<'a>, end: u32, steps: usize) -> bool {
+    fn is_only_copy(
+        &self,
+        init: &Expression<'a>,
+        end: u32,
+        (steps, mut is_inner): (usize, bool),
+    ) -> bool {
         let semantic = &self.project.files[self.file].semantic;
         let nodes = semantic.nodes();
         let mut place = init.get_inner_expression();
@@ -602,13 +615,18 @@ impl<'a> Translator<'_, 'a> {
                 }
                 _ => break,
             };
+            is_inner = true;
         }
         let is_answer = |value: &Expression<'a>| {
             matches!(value.get_inner_expression(), Expression::AwaitExpression(awaited)
                 if matches!(part(&awaited.argument), Some(Part::Call(_))))
         };
         let Expression::Identifier(name) = place.get_inner_expression() else {
-            return is_answer(place) || steps > 0 && self.is_new(place);
+            return is_answer(place)
+                || match is_inner {
+                    true => self.is_all_new(place),
+                    false => steps > 0 && self.is_new(place),
+                };
         };
         let Some(owner) = self.symbol(name).filter(|_| steps < MAX_STEPS) else {
             return false;
@@ -655,8 +673,8 @@ impl<'a> Translator<'_, 'a> {
             && !is_in_loop(declarator.span)
             && looped.or(declarator.init.as_ref()).is_some_and(|value| {
                 match declarator.id.is_binding_identifier() {
-                    true => self.is_only_copy(value, end, steps + 1),
-                    false => looped.is_none() && is_answer(value),
+                    true => self.is_only_copy(value, end, (steps + 1, is_inner)),
+                    false => looped.is_none() && (is_answer(value) || self.is_all_new(value)),
                 }
             })
     }
@@ -943,9 +961,22 @@ impl<'a> Translator<'_, 'a> {
         item: &Expression<'a>,
         is_spread: bool,
     ) -> Result<String> {
+        let own = item;
         let item = self.value(item)?;
         let item = if is_spread { self.listed(&item) } else { item };
         let target = self.target(list, Vec::new())?;
+        if let Target::Variable(place) = &target
+            && place.ends_with(".response.content")
+        {
+            self.change(place)?;
+            return Ok(match (is_spread, item.kind) {
+                (true, _) => format!("{place}.extend({});", self.listed_as(own)?),
+                (_, Kind::Constant) => {
+                    format!("{place}.push({});", constant_value(&item.constant))
+                }
+                _ => format!("{place}.push({});", self.json(&item, true)?),
+            });
+        }
         let (first, item) = match &target {
             Target::Entry(entry, _) => self.apart(&item, &entry.map)?,
             _ => (String::new(), self.by_reference(&item)?),

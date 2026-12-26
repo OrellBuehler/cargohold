@@ -223,6 +223,10 @@ pub trait Js {
         }
     }
 
+    fn or_null(&self) -> Value {
+        self.to_json().unwrap_or_default()
+    }
+
     fn split(&self, separator: impl Search) -> Option<Value> {
         self.as_text().map(|text| pattern::split(&text, &separator))
     }

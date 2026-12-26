@@ -161,19 +161,6 @@ impl Append for Value {
     }
 }
 
-impl Append for Vec<Value> {
-    fn append_at(&mut self, path: &[&str], item: impl Js) {
-        match path {
-            [] => self.push(item.to_json().unwrap_or_default()),
-            [index, path @ ..] => {
-                if let Some(own) = index.parse().ok().and_then(|at: usize| self.get_mut(at)) {
-                    own.append_at(path, item);
-                }
-            }
-        }
-    }
-}
-
 impl Append for Option<Value> {
     fn append_at(&mut self, path: &[&str], item: impl Js) {
         if let Some(own) = self {

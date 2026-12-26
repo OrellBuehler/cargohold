@@ -98,6 +98,8 @@ fn changes() -> Collection {
         .before_change(changes::changes_before_change_8)
         .before_change(changes::changes_before_change_9)
         .before_change(changes::changes_before_change_10)
+        .before_change(changes::changes_before_change_11)
+        .before_change(changes::changes_before_change_12)
 }
 
 fn codes() -> Collection {
