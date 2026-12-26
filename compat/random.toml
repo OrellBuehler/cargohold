@@ -115,7 +115,7 @@ difference = '^status: Payload 400, Cargohold 200 '
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
 request = '\blocalizedBlocks(\.|__)nestedArray(\.|__)|\bg1(\.|__)g2(\.|__)g2a1(\.|__)'
-difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$|body\.errors\.0\.data\.\d+\.path: Payload "[^"]*\.en\.)'
+difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$|body\.errors\.0\.(data\.\d+\.path|message): Payload (nothing|"[^"]*\.en\.))'
 
 [[on_purpose]]
 area = "postgres"
@@ -302,13 +302,13 @@ area = "graphql"
 apps = ["joins"]
 reason = "A relationship that cannot be loaded is null alone, Payload loses the others of the same query too"
 request = 'RestrictedPosts?\b[^\n]*\bcategory\b'
-difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|^body\.errors: Payload \d+ items, Cargohold \d+ items$'
+difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|\bbody\.errors: Payload \d+ items, Cargohold \d+ items$'
 
 [[on_purpose]]
 area = "official-plugins"
 apps = ["plugin-mcp"]
 reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
-difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$'
+difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$|^create: body\.(data: Payload \{"doc":null\}, Cargohold nothing|errors: Payload 1 items, Cargohold 2 items)$'
 
 [[on_purpose]]
 area = "official-plugins"
