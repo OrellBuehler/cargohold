@@ -3,8 +3,8 @@ mod common;
 use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
     Value, array, blocks, date,
-    db::{Create, CreateVersion, DbContext, Execute, Find, UpdateJobs, UpdateMany},
-    document, field, json, text, textarea,
+    db::{Create, CreateVersion, DbContext, Execute, Find, UpdateJobs, UpdateMany, UpdateOne},
+    document, field, json, relationship, text, textarea,
 };
 use common::{start_app, with_database};
 
@@ -291,5 +291,39 @@ fn lists_versions_from_the_same_moment_newest_first() {
         let docs = versions.unwrap().docs;
         let titles: Vec<_> = docs.iter().map(|doc| &doc["version"]["title"]).collect();
         assert_eq!(titles, ["third", "second", "first"]);
+    });
+}
+
+#[test]
+fn leaves_out_links_to_unknown_collections() {
+    with_database("unknown_links", async |db| {
+        let to = ["posts", "tags"];
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(relationship("one", to))
+            .field(relationship("many", to).has_many(true));
+        let tags = Collection::new("tags").versions(false);
+        let config = Config::new("secret", db).collection(posts).collection(tags);
+        let cms = start_app(config).await.unwrap();
+        let tag = create(&cms, "tags", document! {}).await;
+        let known = json!({ "relationTo": "tags", "value": tag });
+        let unknown = json!({ "relationTo": "nope", "value": 3 });
+        let post = document! { "one": known.clone(), "many": [unknown.clone(), known.clone()] };
+        let id = create(&cms, "posts", post).await;
+        let post = &all(&cms, "posts").await[0];
+        assert_eq!(post["one"], known);
+        assert_eq!(post["many"], json!([known]));
+
+        for (many, left) in [
+            (json!({ "$push": [unknown.clone()] }), json!([known])),
+            (json!([unknown.clone()]), json!([])),
+        ] {
+            let data = document! { "one": unknown.clone(), "many": many };
+            let args = UpdateOne::new("posts", data).id(id.as_i64().unwrap());
+            let ctx = DbContext::default();
+            let post = cms.db.update_one(&ctx, args).await.unwrap().unwrap();
+            assert_eq!(post.get("one").unwrap_or(&Value::Null), &Value::Null);
+            assert_eq!(post["many"], left);
+        }
     });
 }

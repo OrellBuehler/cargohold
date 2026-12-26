@@ -510,20 +510,12 @@ impl Store {
         pushed: Vec<Related>,
         removed: Vec<Related>,
     ) -> Result<()> {
-        let column = |slug: &str| {
-            target
-                .targets
-                .get(slug)
-                .ok_or_else(|| Error::internal(format!("{} cannot point to {slug}.", target.table)))
-        };
+        let columns = &self.table(&target.table)?.columns;
         let mut values = Vec::with_capacity(relations.len());
         for relation in relations {
-            column(&relation.to)?;
-            let (key, _) = self
-                .table(&target.table)?
-                .columns
-                .get_key_value(&format!("{}ID", relation.to))
-                .ok_or_else(|| Error::internal("A relation has no column."))?;
+            let Some((key, _)) = columns.get_key_value(&format!("{}ID", relation.to)) else {
+                continue;
+            };
             let mut row = spot_row(relation.spot, relation.order, id);
             row.insert(key.as_str(), Cell::Value(relation.id));
             values.push(row);
@@ -541,7 +533,9 @@ impl Store {
             equals(sql, &column.name, &relation.id);
         };
         for relation in pushed {
-            let column = column(&relation.to)?;
+            let Some(column) = target.targets.get(&relation.to) else {
+                continue;
+            };
             let mut sql = Sql::from("insert into ");
             sql.table(&target.table)
                 .push(" (\"parent_id\", \"path\", \"order\", ")
@@ -568,9 +562,12 @@ impl Store {
             batch.add(sql);
         }
         for relation in removed {
+            let Some(column) = target.targets.get(&relation.to) else {
+                continue;
+            };
             let mut sql = Sql::from("delete from ");
             sql.table(&target.table).push(" where ");
-            matches(&mut sql, &relation, column(&relation.to)?);
+            matches(&mut sql, &relation, column);
             batch.add(sql);
         }
         Ok(())
