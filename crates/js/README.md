@@ -20,7 +20,7 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `tags.push('a')`, `data.tags.push('a')` | `tags.append("a")`, `data.append_at(&["tags"], "a")` |
 | `[...tags, 'a']` | `join_lists([tags, Some(json!(["a"]))])` |
 | `a + b` when either can be a text | `add(a, b)` |
-| `headers.get('x-tenant')` | `headers.header("x-tenant")` |
+| `headers.get('x-tenant')` | `headers.header("x-tenant")`, which is `null` when it is missing |
 | `tags.map(…)`, `tags.filter(…)`, `tags.some(…)` | `tags.list().map(|items| items.iter().map(…))` and so on |
 | `Object.keys(doc)`, `JSON.stringify(doc)` | `keys(doc)`, `stringify(doc)` |
 | `payload.logger.info('saved')`, `console.log('saved')` | `log::info("saved")` |
@@ -39,8 +39,17 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
 | `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
 | `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
+| `date.setDate(date.getDate() + 7)`, `date.getUTCFullYear()` | `date = set_date(date, [get_date(date) + 7.0])`, `get_utc_full_year(date)` |
+| `new Date(2026, 0, 31)`, `Date.UTC(2026, 0, 31)` | `local_time([2026.0, 0.0, 31.0])`, `utc_time([2026.0, 0.0, 31.0])` |
+| `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |
+| `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
+| `const { password, ...rest } = user` | `without(&user, &["password"])` |
+| `items.at(-1)`, `lists.flat()`, `tags.concat(more)` | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` |
+| `for (const item of data.items) item.seen = true` | `for item in objects_mut(&mut items) { item.assign("seen", true); }` |
+| `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
 | `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
-| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")` |
+| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")`, also `null` when it is missing |
+| `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
 | `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")` |
 | `new Headers({ a: 'b' })`, `req.responseHeaders.set('a', 'b')` | `headers(json!({ "a": "b" }))?`, `set_response_header(&req, "a", "b")?` |
@@ -56,6 +65,7 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.
+- Dates are numbers, the milliseconds since 1970. A date that is not valid is `NaN`. Days and hours are those of the server's time zone, as in Node.
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
 - A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
 - `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.

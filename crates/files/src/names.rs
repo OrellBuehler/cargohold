@@ -168,6 +168,27 @@ pub fn type_of_extension(name: &str) -> Result<&'static str> {
     })
 }
 
+pub fn extension_of_type(mime_type: &str) -> &'static str {
+    match essence(mime_type).as_str() {
+        "text/css" => "css",
+        "text/csv" => "csv",
+        "text/html" => "html",
+        "application/javascript" => "js",
+        "application/json" => "json",
+        "text/markdown" => "md",
+        "image/svg+xml" => "svg",
+        "application/xhtml+xml" => "xhtml",
+        "application/xml" => "xml",
+        "application/x-yaml" => "yml",
+        _ => "",
+    }
+}
+
+pub fn parts(name: &str) -> (String, &str) {
+    let extension = name.rsplit('.').next().unwrap_or_default();
+    (sanitize_stem(split(name).0), extension)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

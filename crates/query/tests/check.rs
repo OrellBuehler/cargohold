@@ -5,7 +5,7 @@ use std::{
 };
 
 use cargohold_contracts::{
-    Block, Cms, CmsParts, Collection, Config, DatabaseAdapter, Error, Joins, KvAdapter,
+    Block, Clause, Cms, CmsParts, Collection, Config, DatabaseAdapter, Error, Joins, KvAdapter,
     Localization, Memory, Operations, Req, RequestOptions, Result, SanitizedCollection,
     SanitizedConfig, SanitizedJoin, Sort, Value, Where, blocks, date, field, group, join, json,
     relationship, text,
@@ -229,6 +229,13 @@ fn queries_across_relationships_keep_to_readable_documents() {
     );
     assert_eq!(
         filter(field("comments").equals(1)),
+        value!({ "and": [{ "comments": { "contains": { "and": [
+            { "id": { "equals": 1 } },
+            { "visible": { "equals": true } },
+        ] } } }] })
+    );
+    assert_eq!(
+        value!(check(&req, field("comments").equals(1), true).unwrap()),
         value!({ "comments.id": { "equals": 1 } })
     );
     for path in ["author", "author.id", "editors.id"] {
@@ -332,6 +339,13 @@ fn virtual_fields_are_replaced_by_their_path() {
         )),
         value!(equals("author.name").and(equals("title").or(equals("author.name"))))
     );
+    for (filter, path) in [
+        (value!({ "authorName": { "nope": 1 } }), "author.name.nope"),
+        (value!({ "authorName": [] }), "author.name"),
+    ] {
+        let filter = resolve_virtual_fields(&cms.config, &posts.flattened_fields, filter.into());
+        assert_eq!(filter.0[0], Clause::Invalid(path.into()));
+    }
 }
 
 #[test]

@@ -80,6 +80,8 @@ pub enum Kind {
     Locale,
     Map(&'static Kind),
     Maybe(&'static Kind),
+    Milliseconds,
+    Not,
     Or(&'static Kind, &'static Kind),
     Path,
     Plugin,
@@ -1551,11 +1553,16 @@ pub static BLOCK_SHAPE: Shape = Shape {
     props: BLOCK,
 };
 
-pub static POOL: &[Prop] = &[prop("max", "max_connections", Int)];
+pub static POOL: &[Prop] = &[
+    prop("idleTimeoutMillis", "idle_timeout", Kind::Milliseconds),
+    prop("max", "max_connections", Int),
+];
 
 pub static POSTGRES: &[Prop] = &[
     prop("allowIDOnCreate", "allow_id_on_create", Bool),
     prop("blocksAsJSON", "blocks_as_json", Bool),
+    prop("disableCreateDatabase", "create_database", Kind::Not),
+    prop("extensions", "extension", Each(&Text)),
     prop(
         "idType",
         "id_type",
@@ -1566,8 +1573,15 @@ pub static POSTGRES: &[Prop] = &[
     ),
     prop("localesSuffix", "locales_suffix", Text),
     prop("push", "push", Bool),
+    prop(
+        "readReplicasAfterWriteInterval",
+        "read_replicas_after_write_interval",
+        Kind::Milliseconds,
+    ),
     prop("relationshipsSuffix", "relationships_suffix", Text),
+    prop("schemaName", "schema_name", Text),
     prop("tablesFilter", "tables_filter", List(&Text)),
+    prop("transactionOptions", "transactions", Bool),
     prop("versionsSuffix", "versions_suffix", Text),
 ];
 

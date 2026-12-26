@@ -1,1 +1,20 @@
+mod colour;
+mod decode;
+mod dynamic;
+mod encode;
+mod geometry;
+mod options;
+mod palette_tiff;
+mod profile;
+mod sharp;
+mod smart_crop;
+mod transformer;
+mod trim;
+mod variant;
+mod webp;
 
+pub use cargohold_contracts::Error;
+pub use dynamic::SharpDynamic;
+pub use options::{Fit, Format, Kernel, Load, Output, Position, Resize, Trim};
+pub use sharp::{Encoded, Metadata, Region, Sharp};
+pub use transformer::{SharpCollection, SharpTransformer, WithMetadataArgs, sharp_transformer};

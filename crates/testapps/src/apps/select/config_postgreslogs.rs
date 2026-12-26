@@ -65,7 +65,7 @@ fn force_select_global() -> Global {
         .versions(false)
 }
 
-// Not ported yet: db.logger, select/config.postgreslogs.ts:14
+// Not ported yet: db, select/config.postgreslogs.ts:14
 pub fn config(config: Config) -> Config {
     config
         .collection(posts::posts_collection())

@@ -175,7 +175,12 @@ impl<'a> Translator<'_, 'a> {
                 self.is_boolean(&conditional.consequent) && self.is_boolean(&conditional.alternate)
             }
             Expression::BinaryExpression(binary) => {
-                binary.operator.is_equality() || binary.operator.is_compare() || is_in(binary)
+                binary.operator.is_equality()
+                    || binary.operator.is_compare()
+                    || matches!(
+                        binary.operator,
+                        BinaryOperator::In | BinaryOperator::Instanceof
+                    )
             }
             inner => self.try_out(|own| match own.known_condition(inner) {
                 Ok(Some(_)) => true,
@@ -214,6 +219,7 @@ impl<'a> Translator<'_, 'a> {
                 )
             }
             Kind::Address
+            | Kind::Bytes
             | Kind::Cms
             | Kind::Context
             | Kind::Cookies
@@ -230,12 +236,14 @@ impl<'a> Translator<'_, 'a> {
             | Kind::InlineTask
             | Kind::Jobs
             | Kind::Logger
+            | Kind::Map
             | Kind::Object
             | Kind::Params
             | Kind::Pattern
             | Kind::Query
             | Kind::Request
             | Kind::ResponseHeaders
+            | Kind::Set
             | Kind::Tasks
             | Kind::Translate => Condition::constant(true),
             Kind::Integer => compared(code, BinaryOperator::GreaterThan, 0),
@@ -302,6 +310,16 @@ impl<'a> Translator<'_, 'a> {
                         | Kind::Document
                         | Kind::Item,
                     ) => Condition::new(format!("{}.has({})", object.code, quote(key))),
+                    _ => return stop(format!("uses {}", self.snippet(binary))),
+                }
+            }
+            BinaryOperator::Instanceof => {
+                let object = self.value(&binary.left)?;
+                match (self.snippet(&binary.right).as_str(), object.kind) {
+                    ("`Error`", Kind::Error) | ("`Date`", Kind::Date) => Condition::constant(true),
+                    ("`Array`", _) => {
+                        Condition::new(format!("{}.is_array()", self.reference(&object)?))
+                    }
                     _ => return stop(format!("uses {}", self.snippet(binary))),
                 }
             }
@@ -497,10 +515,6 @@ fn compared(code: &str, operator: BinaryOperator, number: i64) -> Condition {
         }
         _ => relation(code, operator, &number.to_string()),
     }
-}
-
-fn is_in(binary: &BinaryExpression<'_>) -> bool {
-    binary.operator == BinaryOperator::In
 }
 
 pub fn variant(name: &str, value: &Value) -> Option<&'static str> {
