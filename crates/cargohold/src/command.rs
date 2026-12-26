@@ -30,7 +30,7 @@ use tokio::{
     sync::OnceCell,
 };
 
-use crate::{Start, connect, finish};
+use crate::{Start, connect, finish, start_crons};
 
 struct App {
     config: Arc<SanitizedConfig>,
@@ -169,6 +169,7 @@ async fn serve(app: &App, args: CommandArgs) -> Result<()> {
         _ => Start::Production,
     };
     let cms = app.start(mode).await?;
+    start_crons(&cms).await?;
     let listener = TcpListener::bind((text("hostname").unwrap_or("0.0.0.0"), port)).await?;
     let address = listener.local_addr()?;
     let scheme = if tls.is_some() { "https" } else { "http" };

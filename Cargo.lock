@@ -415,6 +415,7 @@ dependencies = [
  "cargohold-ops-write",
  "cargohold-panel",
  "cargohold-richtext",
+ "cargohold-services",
  "cargohold-translations",
  "cargohold-versions",
  "http",
@@ -423,6 +424,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-postgres",
+ "tracing",
 ]
 
 [[package]]
@@ -434,6 +436,7 @@ dependencies = [
  "cargohold-fields",
  "cargohold-files",
  "cargohold-ops-write",
+ "cargohold-services",
  "cargohold-translations",
  "cargohold-versions",
  "getrandom 0.4.4",
@@ -890,6 +893,7 @@ dependencies = [
  "rustls-graviola",
  "serde_json",
  "tokio",
+ "tokio-postgres",
  "tokio-rustls",
  "tracing",
  "url",

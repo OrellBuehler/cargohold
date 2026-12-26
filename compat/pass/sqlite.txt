@@ -35,6 +35,8 @@
 # localization/localizeStatus.int.spec.ts > localizeStatus migration > SQLite > Scenario 2: Adding to existing locales table > should add version__status column to existing locales table: runs the migration in JavaScript, covered by crates/migrate/tests/sqlite_predefined.rs
 # localization/localizeStatus.int.spec.ts > localizeStatus migration > SQLite > Scenario 3: Test publishedLocale handling > should handle publishedLocale correctly on SQLite: runs the migration in JavaScript, covered by crates/migrate/tests/sqlite_predefined.rs
 # localization/localizeStatus.int.spec.ts > localizeStatus migration > SQLite > Scenario 4: Skip collections without versions > should skip migration for collections without versions enabled on SQLite: runs the migration in JavaScript, covered by crates/migrate/tests/sqlite_predefined.rs
+# queues/cli.int.spec.ts > Queues - CLI > can run migrate CLI without jobs attempting to run: starts the command beside the server, but only one process at a time can open the file
+# queues/int.spec.ts > Queues - Payload > worker recovery > should recover a job after its worker process is killed: starts a worker beside the server, but only one process at a time can open the file
 # select/int.spec.ts > Select > Local API - Base > Include mode > should select a point field: does nothing on SQLite
 # sizes-to-variants/int.spec.ts > sizes-to-variants migration > SQLite > should skip indexes when the configured table does not exist: runs the migration in JavaScript, covered by crates/migrate/tests/sqlite_predefined.rs
 access-control/int.spec.ts > Access Control > Collections > document-level delete access > should not run beforeDelete hooks for documents outside delete access
@@ -1414,6 +1416,7 @@ joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggre
 joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller nested collection filters
 joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_equals collection filters
 joins/polymorphicAccess.int.spec.ts > Polymorphic join collection access > aggregation > should preserve caller not_in collection filters
+kv/int.spec.ts > KV Adapters > databaseKVAdapter
 localization/array-append.int.spec.ts > Localized array appends > keeps localized array append positions and child values independent
 localization/int.spec.ts > Localization > Localization like fields > should not localize fields that merely resemble localization fields
 localization/int.spec.ts > Localization > Localization with fallback false > fallback locale > add spanish translation
@@ -1616,6 +1619,121 @@ plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should g
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep a direct public URL on the retained original after crop reset
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain exact cloud references across documents and non-latest versions
 plugins/int.spec.ts > Collections - Plugins > created pages collection
+query-presets/int.spec.ts > Query Presets > Where object formatting > should handle empty where and columns fields
+query-presets/int.spec.ts > Query Presets > Where object formatting > transforms "where" query objects into the "and" / "or" format
+query-presets/int.spec.ts > Query Presets > default access control > should only allow logged in users to perform actions
+query-presets/int.spec.ts > Query Presets > default access control > should prevent accidental lockout
+query-presets/int.spec.ts > Query Presets > default access control > should respect access when set to "everyone"
+query-presets/int.spec.ts > Query Presets > default access control > should respect access when set to "onlyMe"
+query-presets/int.spec.ts > Query Presets > default access control > should respect access when set to "specificUsers"
+query-presets/int.spec.ts > Query Presets > should normalise shared access before on-demand validation
+query-presets/int.spec.ts > Query Presets > user-defined access control > should only allow admins to select the "onlyAdmins" preset (via `filterOptions`)
+query-presets/int.spec.ts > Query Presets > user-defined access control > should respect access when set to "specificRoles"
+query-presets/int.spec.ts > Query Presets > user-defined access control > should respect boolean access control results
+query-presets/int.spec.ts > Query Presets > user-defined access control > should respect top-level access control overrides
+queues/cli.int.spec.ts > Queues - CLI > ensure consecutive getPayload call with cron: true will autorun jobs
+queues/int.spec.ts > Queues - Payload > access control > should deny raw job creation when access control is enabled
+queues/int.spec.ts > Queues - Payload > access control > should deny raw job deletion when access control is enabled
+queues/int.spec.ts > Queues - Payload > access control > should deny raw job reads when access control is enabled
+queues/int.spec.ts > Queues - Payload > access control > should deny raw job updates when access control is enabled
+queues/int.spec.ts > Queues - Payload > access control > should fail access control on local api .cancel by default
+queues/int.spec.ts > Queues - Payload > access control > should fail access control on local api .cancelByID by default
+queues/int.spec.ts > Queues - Payload > access control > should fail access control on local api .queue by default
+queues/int.spec.ts > Queues - Payload > access control > should fail access control on local api .run by default
+queues/int.spec.ts > Queues - Payload > access control > should fail access control on local api .runByID by default
+queues/int.spec.ts > Queues - Payload > access control > should restrict job statistics reads for admin users
+queues/int.spec.ts > Queues - Payload > access control > should restrict job statistics updates for admin users
+queues/int.spec.ts > Queues - Payload > access control > will accept cookie auth on jobs runner from a same-origin request
+queues/int.spec.ts > Queues - Payload > access control > will pass access control on local api .cancel when passing overrideAccess: false
+queues/int.spec.ts > Queues - Payload > access control > will pass access control on local api .cancelByID when passing overrideAccess: false
+queues/int.spec.ts > Queues - Payload > access control > will pass access control on local api .queue when passing overrideAccess: false
+queues/int.spec.ts > Queues - Payload > access control > will pass access control on local api .run when passing overrideAccess: false
+queues/int.spec.ts > Queues - Payload > access control > will pass access control on local api .runByID when passing overrideAccess: false
+queues/int.spec.ts > Queues - Payload > access control > will reject cookie auth on /payload-jobs/handle-schedules from a cross-site navigation
+queues/int.spec.ts > Queues - Payload > access control > will reject cookie auth on /payload-jobs/run?silent=true from a cross-site navigation
+queues/int.spec.ts > Queues - Payload > access control > will return 200 from jobs runner
+queues/int.spec.ts > Queues - Payload > access control > will run access control on jobs runner run endpoint
+queues/int.spec.ts > Queues - Payload > can create and autorun jobs
+queues/int.spec.ts > Queues - Payload > can create and update new jobs
+queues/int.spec.ts > Queues - Payload > can create new JSON-workflow jobs
+queues/int.spec.ts > Queues - Payload > can create new inline jobs
+queues/int.spec.ts > Queues - Payload > can create new jobs
+queues/int.spec.ts > Queues - Payload > can queue and run via the endpoint single tasks without workflows
+queues/int.spec.ts > Queues - Payload > can queue different kinds of single tasks multiple times
+queues/int.spec.ts > Queues - Payload > can queue external tasks
+queues/int.spec.ts > Queues - Payload > can queue external workflow that is running external task
+queues/int.spec.ts > Queues - Payload > can queue single tasks
+queues/int.spec.ts > Queues - Payload > can queue single tasks 8 times
+queues/int.spec.ts > Queues - Payload > can queue single tasks hundreds of times
+queues/int.spec.ts > Queues - Payload > can reliably run workflows with parallel tasks
+queues/int.spec.ts > Queues - Payload > can reliably run workflows with parallel tasks that complete immediately
+queues/int.spec.ts > Queues - Payload > can run sub-tasks
+queues/int.spec.ts > Queues - Payload > can tasks throw error
+queues/int.spec.ts > Queues - Payload > concurrency controls > should allow parallel execution for jobs without concurrency config
+queues/int.spec.ts > Queues - Payload > concurrency controls > should block new pending jobs when a job with same key is already running
+queues/int.spec.ts > Queues - Payload > concurrency controls > should handle mixed scenario: concurrent and non-concurrent jobs together
+queues/int.spec.ts > Queues - Payload > concurrency controls > should not store concurrencyKey for workflows without concurrency config
+queues/int.spec.ts > Queues - Payload > concurrency controls > should pass queue name to concurrency key function for queue-specific concurrency
+queues/int.spec.ts > Queues - Payload > concurrency controls > should preserve FIFO order for jobs with same concurrencyKey
+queues/int.spec.ts > Queues - Payload > concurrency controls > should preserve LIFO order when processingOrder is set to -createdAt
+queues/int.spec.ts > Queues - Payload > concurrency controls > should run jobs with different concurrencyKeys in parallel
+queues/int.spec.ts > Queues - Payload > concurrency controls > should run jobs with same concurrencyKey exclusively (one at a time)
+queues/int.spec.ts > Queues - Payload > concurrency controls > should store concurrencyKey when queuing jobs with concurrency config
+queues/int.spec.ts > Queues - Payload > concurrency controls > should verify exclusive concurrency prevents race conditions
+queues/int.spec.ts > Queues - Payload > concurrency controls > supersedes > should delete older pending jobs when supersedes is enabled
+queues/int.spec.ts > Queues - Payload > concurrency controls > supersedes > should handle supersedes with multiple sequential queues
+queues/int.spec.ts > Queues - Payload > concurrency controls > supersedes > should not delete running jobs when supersedes is enabled
+queues/int.spec.ts > Queues - Payload > concurrency controls > supersedes > should supersede middle job when one is running and another queued
+queues/int.spec.ts > Queues - Payload > default config > should always add the jobs stats global and job metadata field
+queues/int.spec.ts > Queues - Payload > default config > should not inject authorship fields into the internal jobs global or collection
+queues/int.spec.ts > Queues - Payload > ensure backoff strategy of task is respected
+queues/int.spec.ts > Queues - Payload > ensure default jobs run limit of 10 works
+queues/int.spec.ts > Queues - Payload > ensure job config processingOrder using queues object is respected
+queues/int.spec.ts > Queues - Payload > ensure job retrying works
+queues/int.spec.ts > Queues - Payload > ensure jobs can be cancelled using payload.jobs.cancel
+queues/int.spec.ts > Queues - Payload > ensure jobs can be cancelled using payload.jobs.cancelByID
+queues/int.spec.ts > Queues - Payload > ensure jobs can cancel themselves by throwing a JobCancelledError in task handler
+queues/int.spec.ts > Queues - Payload > ensure jobs can cancel themselves by throwing a JobCancelledError in workflow handler
+queues/int.spec.ts > Queues - Payload > ensure jobs can run LIFO if processingOrder is passed
+queues/int.spec.ts > Queues - Payload > ensure jobs run in FIFO order by default
+queues/int.spec.ts > Queues - Payload > ensure jobs run limit can be customized
+queues/int.spec.ts > Queues - Payload > ensure payload.jobs.runByID works and only runs the specified job
+queues/int.spec.ts > Queues - Payload > ensure successful sub-tasks are not retried
+queues/int.spec.ts > Queues - Payload > ensure where query for id in payload.jobs.run works and only runs the specified job
+queues/int.spec.ts > Queues - Payload > ensure where query for input data in payload.jobs.run works and only runs the specified job
+queues/int.spec.ts > Queues - Payload > ensure workflow-level retries are respected
+queues/int.spec.ts > Queues - Payload > ensure workflows do not retry if workflows have retries set and tasks have retries set to 0
+queues/int.spec.ts > Queues - Payload > ensure workflows dont limit retries if no retries property is set
+queues/int.spec.ts > Queues - Payload > ensure workflows dont retry if neither workflows nor tasks have retries set
+queues/int.spec.ts > Queues - Payload > ensure workflows dont retry if retries set to 0, even if individual tasks have retries > 0 set
+queues/int.spec.ts > Queues - Payload > ensure workflows retry if workflows have retries set and tasks do not have retries set, due to tasks inheriting workflow retries
+queues/int.spec.ts > Queues - Payload > should cancel only the scheduled job with the exact input message
+queues/int.spec.ts > Queues - Payload > should not delete failed jobs if deleteJobOnComplete is true
+queues/int.spec.ts > Queues - Payload > should not retry a workflow with no retries configured when its handler throws
+queues/int.spec.ts > Queues - Payload > should respect deleteJobOnComplete false configuration
+queues/int.spec.ts > Queues - Payload > should respect deleteJobOnComplete true default configuration
+queues/int.spec.ts > Queues - Payload > should retry a workflow with retries=1 exactly once when its handler throws
+queues/int.spec.ts > Queues - Payload > should run a job only once when multiple workers poll the same queue
+queues/int.spec.ts > Queues - Payload > should run a job only once when multiple workers run the same job by ID
+queues/int.spec.ts > Queues - Payload > worker recovery > should ignore task results from a timed-out worker after another worker recovers the job
+queues/int.spec.ts > Queues - Payload > worker recovery > should let only one replacement worker recover a job after its original worker stops responding
+queues/int.spec.ts > Queues - Payload > worker recovery > should not let another worker pick up a healthy long-running job
+queues/int.spec.ts > Queues - Payload > worker recovery > should recover an interrupted job without consuming a retry
+queues/schedules-autocron.int.spec.ts > Queues - scheduling, with automatic scheduling handling > can auto-schedule through automatic crons and autorun jobs
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > can auto-schedule through handleSchedules REST API and autorun jobs
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > can auto-schedule through local API and autorun jobs
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > can auto-schedule through local API and autorun jobs when passing allQueues
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > can auto-schedule through run REST API and autorun jobs
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > do not auto-schedule through run REST API when passing disableScheduling=true
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure job is scheduled every second
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure job is scheduled every second - max. 2 jobs configured
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure scheduler does not schedule more jobs than needed if executed sequentially
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure scheduler does not schedule more jobs than needed if executed sequentially - max. 2 jobs configured
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure scheduler max-one-job condition, by default, ignores jobs not scheduled by scheduler
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > ensure scheduler max-one-job condition, respects jobs not scheduled by scheduler due to task setting onlyScheduled: false
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > should not auto-schedule through automatic crons if scheduler set to manual
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > should not auto-schedule through local API and autorun jobs when not passing queue and schedule is not set on the default queue
+queues/schedules.int.spec.ts > Queues - scheduling, without automatic scheduling handling > should preserve job statistics across scheduled queues
 relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow REST all querying on polymorphic relationships
 relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow REST querying on polymorphic relationships
 relationships/int.spec.ts > Relationships > Polymorphic Relationships > should allow querying on hasMany localized polymorphic relationships with an object syntax

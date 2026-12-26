@@ -8,6 +8,8 @@ use cargohold_contracts::{
     field, group, json, relationship, row, select, text, ui,
 };
 
+use cargohold_services::{for_filter_builder, prevent_lockout};
+
 use crate::{
     labels::to_words,
     system::{QUERY_PRESETS, internal},
@@ -137,7 +139,7 @@ pub(crate) fn collection(settings: &Settings, collections: &[Collection]) -> Col
                     Some("QueryPresetsWhereField"),
                 ))
                 .before_validate(|args: FieldHookArgs| FieldHookOutput {
-                    value: args.value,
+                    value: args.value.map(for_filter_builder),
                     ..FieldHookOutput::default()
                 }),
         )
@@ -233,11 +235,7 @@ fn constraints(settings: &Settings, labels: &Labels) -> Field {
             )
             .condition(|args: ConditionArgs| args.data.get("isShared") == Some(&true.into())),
         )
-        .validate(|_: ValidateArgs| {
-            Err::<Validity, _>(Error::not_implemented(
-                "checking who can use a query preset",
-            ))
-        });
+        .validate(prevent_lockout);
     for operation in OPERATIONS {
         let own = match operation {
             "read" => &options.constraints.read,
