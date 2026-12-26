@@ -21,6 +21,7 @@ What a query does differently from Payload:
 - Field access rules run only for the fields in the query, not for all fields of the collection. A rule that only looks at the request gives the same answer.
 - In a path over several relationships, each step keeps to the documents the user may read. Payload applies the later rules to the wrong document.
 - A filter on a join field itself, such as `comments` with an ID, only looks at joined documents that the user may read. Payload looks at all of them, so the answer tells which hidden documents belong to a document. Documents whose joined documents are all hidden count as documents without any, for `exists: false`, `equals: null` and `not_equals`.
+- A query with a wrong path and a filter below a join field to several collections, which cannot be answered, gets the error that names the wrong path. In Payload it depends on the nesting whether that error or status 500 comes first.
 - `all` with IDs works on a join over a has-many relationship. Payload on SQL refuses it.
 - Virtual fields also work in access rules of related collections and in filters of joins.
 - A field inside a tab that may not be read cannot be used in a filter. Payload checks only the rule of the field itself.
