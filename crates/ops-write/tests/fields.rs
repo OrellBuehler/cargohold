@@ -3,7 +3,7 @@ mod common;
 use cargohold::{
     Auth, Cms, Collection, CollectionVersions, Config, Create, Document, Duplicate, FieldKind,
     Labels, LocalApi, Locale, Localization, Memory, RequestOptions, UpdateById, User, Value, db,
-    document, json, number, slug, start, text,
+    document, json, number, point, slug, start, text,
 };
 use cargohold_fields::{clear_duplicated_slug, created_by, generate_slug, updated_by};
 use common::{cms, create, run};
@@ -41,6 +41,21 @@ fn a_document_needs_an_id_of_the_right_type() {
         }
         let doc = create(&cms, "posts", document! { "id": "7" }).await;
         assert_eq!(doc["id"], 7);
+    });
+}
+
+#[test]
+fn texts_that_are_no_numbers_leave_a_point_empty() {
+    run(async {
+        let cms = cms([Collection::new("posts").field(point("place"))]).await;
+        for place in [json!([]), json!(["x"]), json!(["x", "y"])] {
+            let doc = create(&cms, "posts", document! { "place": place }).await;
+            assert_eq!(doc["place"], json!([null, null]));
+        }
+        let data = document! { "place": ["x", 3] };
+        let args = Create::new("posts", data).override_access(true);
+        let error = cms.create(args).await.unwrap_err();
+        assert!(error.is("ValidationError"));
     });
 }
 

@@ -353,7 +353,7 @@ fn point(args: &ValidateArgs) -> Option<String> {
     });
     let [has_longitude, has_latitude] = coordinates
         .each_ref()
-        .map(|value| is_truthy(value.as_ref()));
+        .map(|value| is_truthy(value.as_ref()) && *value != Some("NaN".into()));
     if args.field.required && (longitude.is_nan() || latitude.is_nan() || !is_pair) {
         return message("validation:requiresTwoNumbers");
     }

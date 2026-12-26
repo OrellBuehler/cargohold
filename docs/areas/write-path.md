@@ -16,6 +16,7 @@ Validates, transforms and stores documents on create, update, duplicate and dele
 - Files of upload collections are checked and stored by [Files](files.md) in `crates/files`. Create, update and delete call it.
 - **Missing:** `requireExists` of a unique index over several fields is not read yet, because only MongoDB uses it.
 - **Payload's tests:** 385 of the 496 tests of this area's suites pass and are listed in `compat/pass/write-path.txt`. 111 cannot pass through the stand-in.
+- **Payload's browser tests:** those of `fields`, `fields-relationship`, `validate` and `field-paths` that can pass on Postgres do, 359 in total. They are listed in `compat/pass/browser/panel-server.txt`, and `packages/panel/excluded.toml` names the others with a reason. The file for `authorship` does not start with real Payload either, because it uses test helpers that are gone. With those replaced, the same four of its eight tests pass with Payload and with Cargohold.
 - The walk over the fields with field hooks, locales and rows is written by [Hooks and Local API](hooks-and-local-api.md) in `crates/hooks`. It calls `validate` in `crates/fields` for each field. The checks and the hash for users come from [Login and access](login-and-access.md) in `crates/auth`.
 
 What a delete does differently from Payload:
@@ -26,6 +27,7 @@ What a delete does differently from Payload:
 What a duplicate does differently from Payload:
 
 - With `selectedLocales`, a named tab that is localized keeps its values. Payload loses them.
+- The copy is made in the language of the request. If the document has a virtual field that reads a related document, Payload goes on in all languages halfway through, and loses the new value of a translated field.
 
 What moving documents does differently from Payload:
 
