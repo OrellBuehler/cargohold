@@ -10,16 +10,16 @@ Translates an existing Payload 4 app into a Rust project.
 | Contracts | [1. App definition](../contracts.md#1-app-definition), [4. Request context](../contracts.md#4-request-context) |
 | Needed by | The first release |
 
-**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,187 of 1,376 functions. Of the 1,243 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,126 convert. Of all that the tool leaves, 134 were written by hand. Their settings match the originals, except for adapters (storage, upload transformers, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
+**State:** all steps work. 139 configs of Payload's test suites are ported in `crates/testapps/src/apps`, with 993 collections, 5,607 fields and 1,205 of 1,459 functions. Of the 1,298 short ones (up to 15 lines, no package, no promise, no call of Payload) 1,144 convert. Of all that the tool leaves, 203 were written by hand. Their settings match the originals, except for adapters (storage, email), plugins, and one name on a `tabs` field. The finished configs, with the editors of rich text fields, are the same as Payload's in all test apps. What is left is listed for each file, with what stopped the tool, in `crates/testapps/src/apps/port-report.md`. [The README of the crate](../../crates/port/README.md) explains how it works and how to fill in functions.
 
 Four of Payload's templates are ported next to them, in `templates`:
 
 | Template | Functions | Left |
 | --- | --- | --- |
-| Blank | 1 of 1 | MongoDB, image sizes, one official plugin |
-| Website | 37 of 37 | MongoDB, image sizes, five official plugins |
+| Blank | 1 of 1 | MongoDB, one official plugin |
+| Website | 37 of 37 | MongoDB, five official plugins |
 | Ecommerce | 34 of 34 | MongoDB, three official plugins |
-| With Postgres | 1 of 1 | image sizes |
+| With Postgres | 1 of 1 | nothing |
 
 The test configs contain few functions like those of real apps. So three small apps in `crates/port` hold 84 of them: `example` (emails, webhooks, calls to other servers, transactions, CSV files, cookies, reports by day, paths of nested pages), `store` (roles, prices, order numbers, stock, reminders) and `booking` (own error classes, free times, web addresses, a plugin of the app, settings from the environment). All but one convert: `exportBookings` gives a helper a list with functions in it. `crates/port/samples` holds 161 small hooks that use JavaScript in many different ways. Their ports give the same answers as the originals in Node, and a test checks that on every change.
 
@@ -74,7 +74,7 @@ The migrations of Payload's templates and test suites are converted too, and eve
 - `cargohold::js` works on Rust's own types and does not wrap them. `args.req.user.prop("role").is("admin")` reads a missing user like `req.user?.role === 'admin'`. Where the original would throw because it reads a property of `undefined`, the port sees a missing value.
 - The recorder does not write Rust tests. `cargohold-replay` reads the recordings in one test, so new recordings need no new code.
 - A recording names a function by its place in the config, such as `collections.posts.access.read`. The port has the same places, so nothing has to be mapped by hand.
-- Functions changed by hand survive the next run. `port.lock.json` holds a hash of each generated item, and the tool replaces only items that still have theirs.
+- Functions changed by hand survive the next run. `port.lock.json` holds a hash of each generated item, and the tool replaces only items that still have theirs. An item that was deleted stays away, unless its whole file was.
 - The editor of a rich text field comes from the calls in the source, such as `LinkFeature({ fields })`, because the finished config only holds what they made of it. A function that chooses the features runs once with marks for the defaults, so the port adds to or takes away from the defaults like the original. A feature that the app made itself is left to do by hand.
 - A migration is converted step by step, unlike a function, because its SQL has to stay in order. It fails at the first step that is not ported, and the transaction undoes the rest.
 - A converted migration is never written again, because a migration that ran must not change.

@@ -1,11 +1,16 @@
-use cargohold::{Config, TypescriptConfig};
+use cargohold::{
+    CanTransformArgs, Config, ImageSize, SharpCollection, TypescriptConfig, UploadConfig,
+    UploadTransformer, document, js::Query, sharp_transformer,
+};
 
-use crate::apps::storage_azure::collections::{
-    media, media_with_always_insert_fields, media_with_prefix, users,
+use crate::apps::{
+    helpers::shared::prove_source_hash_transformer,
+    storage_azure::collections::{
+        media, media_with_always_insert_fields, media_with_prefix, users,
+    },
 };
 
 // Not ported yet: storage, storage-azure/config.ts:49
-// Not ported yet: upload.transformers, storage-azure/config.ts:25
 pub fn config(config: Config) -> Config {
     config
         .collection(media::media())
@@ -13,4 +18,33 @@ pub fn config(config: Config) -> Config {
         .collection(media_with_prefix::media_with_prefix())
         .collection(users::users())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(
+            UploadConfig::new().transformers([
+                UploadTransformer::new("prove-source-hash")
+                    .can_transform(|args: CanTransformArgs| {
+                        args.req.uri.query_param("proveSourceHash").is_some()
+                    })
+                    .handle_request(prove_source_hash_transformer::handle_request)
+                    .mime_types(["image/*"]),
+                sharp_transformer()
+                    .collection(
+                        "media",
+                        SharpCollection::new()
+                            .resize_options(
+                                document! { "height": 200, "position": "center", "width": 200 },
+                            )
+                            .variants([
+                                ImageSize::new("square")
+                                    .crop("center")
+                                    .height(400)
+                                    .width(400),
+                                ImageSize::new("sixteenByNineMedium")
+                                    .crop("center")
+                                    .height(450)
+                                    .width(900),
+                            ]),
+                    )
+                    .into(),
+            ]),
+        )
 }

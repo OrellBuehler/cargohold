@@ -17,11 +17,7 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 1 times: has no counterpart yet
-
-### src/payload_config
-
-- `upload.transformers` has no counterpart yet, `src/payload.config.ts:34`
+Nothing.
 
 ## Packages
 

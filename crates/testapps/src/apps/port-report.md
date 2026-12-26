@@ -10,24 +10,23 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1187 of 1376 |
-| Others that are written by hand | 134 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1126 of 1243 |
+| Functions | 1205 of 1459 |
+| Others that are written by hand | 205 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1144 of 1298 |
 
 ## Left to do
 
 - 2 times: changes a field that Payload adds
 - 2 times: has an unknown form
-- 66 times: has no counterpart yet
+- 43 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 60 times: needs to be written by hand
+- 54 times: needs to be written by hand
 
 ### a11y/config
 
 - `plugins (seoPlugin)` is not ported, `a11y/config.ts:135`
-- `upload.transformers` has no counterpart yet, `a11y/config.ts:44`
 
 ### access_control/collections/owned_documents
 
@@ -37,27 +36,6 @@ Written by `cargohold-port`, do not edit.
 
 - `db` is `LOG_LEVEL=trace` now, `access-control/config.postgreslogs.ts:14`
 
-### admin/config
-
-- `upload.transformers` has no counterpart yet, `admin/config.ts:321`
-
-### admin_bar/config
-
-- `upload.transformers` has no counterpart yet, `admin-bar/config.ts:17`
-
-### authorship/config
-
-- `created_by_before_change` needs to be written by hand because it comes from a package, `setCreatedBy of a package`
-- `created_by_before_duplicate` needs to be written by hand because it comes from a package, `clearCreatedByOnDuplicate of a package`
-- `created_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
-- `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
-- `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-- `updated_by_before_change` needs to be written by hand because it comes from a package, `setUpdatedBy of a package`
-- `updated_by_before_duplicate` needs to be written by hand because it comes from a package, `clearUpdatedByOnDuplicate of a package`
-- `updated_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
-- `updated_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
-- `updated_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-
 ### cli/config
 
 - `cli` has no counterpart yet, `cli/config.ts:23`
@@ -66,10 +44,6 @@ Written by `cargohold-port`, do not edit.
 ### collections_graphql/config
 
 - `graphQL.queries` has no counterpart yet, `collections-graphql/config.ts:414`
-
-### community/config
-
-- `upload.transformers` has no counterpart yet, `_community/config.ts:34`
 
 ### config
 
@@ -92,7 +66,6 @@ Written by `cargohold-port`, do not edit.
 ### email/config
 
 - `email (nodemailerAdapter)` has no counterpart yet, `email/config.ts:25`
-- `upload.transformers` has no counterpart yet, `email/config.ts:31`
 
 ### email_nodemailer/config
 
@@ -114,13 +87,9 @@ Written by `cargohold-port`, do not edit.
 
 - `admin.timezones.supportedTimezones` has an unknown form, `fields/baseConfig.ts:133`
 
-### file_versioning/config
+### helpers/shared/prove_source_hash_transformer
 
-- `upload.transformers` has no counterpart yet, `file-versioning/config.ts:59`
-
-### group_by/config
-
-- `upload.transformers` has no counterpart yet, `group-by/config.ts:39`
+- `handle_request` needs to be written by hand because it takes `TransformRequestArgs`, `__helpers/shared/proveSourceHashTransformer.ts:19`
 
 ### hmr/config
 
@@ -184,10 +153,6 @@ Written by `cargohold-port`, do not edit.
 
 - `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
 
-### lexical_mdx/config
-
-- `upload.transformers` has no counterpart yet, `lexical-mdx/config.ts:19`
-
 ### lexical_mdx/mdx/hooks
 
 - `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `createHeadlessEditor`, `lexical-mdx/mdx/hooks.ts:150`
@@ -228,7 +193,6 @@ Written by `cargohold-port`, do not edit.
 ### payload_cloud/config
 
 - `plugins (payloadCloudPlugin)` is not ported, `payload-cloud/config.ts:30`
-- `upload.transformers` has no counterpart yet, `payload-cloud/config.ts:36`
 
 ### plugin_cloud_storage/collections/versioned_cloud_media
 
@@ -240,7 +204,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
 - `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
-- `upload.transformers` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300`
 
 ### plugin_cloud_storage/config_composite_prefixes
 
@@ -248,7 +211,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
 - `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
-- `upload.transformers` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300`
 
 ### plugin_cloud_storage/r2
 
@@ -400,10 +362,6 @@ Written by `cargohold-port`, do not edit.
 
 - `db` is `LOG_LEVEL=trace` now, `select/config.postgreslogs.ts:14`
 
-### sizes_to_variants/config
-
-- `upload.transformers` has no counterpart yet, `sizes-to-variants/config.ts:30`
-
 ### storage_azure/client_uploads/collections/media_header_only
 
 - `media_header_only_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnly.ts:18`
@@ -415,12 +373,10 @@ Written by `cargohold-port`, do not edit.
 ### storage_azure/client_uploads/config
 
 - `storage` has no counterpart yet, `storage-azure/client-uploads/config.ts:64`
-- `upload.transformers` has no counterpart yet, `storage-azure/client-uploads/config.ts:92`
 
 ### storage_azure/config
 
 - `storage` has no counterpart yet, `storage-azure/config.ts:49`
-- `upload.transformers` has no counterpart yet, `storage-azure/config.ts:25`
 
 ### storage_azure/public_access_config
 
@@ -437,7 +393,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_gcs/config
 
 - `storage` has no counterpart yet, `storage-gcs/config.ts:49`
-- `upload.transformers` has no counterpart yet, `storage-gcs/config.ts:25`
 
 ### storage_gcs/upload_sessions/config
 
@@ -446,7 +401,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_r2/config
 
 - `storage` has no counterpart yet, `storage-r2/config.ts:48`
-- `upload.transformers` has no counterpart yet, `storage-r2/config.ts:70`
 
 ### storage_r2/upload_sessions/config
 
@@ -455,7 +409,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_s3/client_uploads/config
 
 - `storage` has no counterpart yet, `storage-s3/client-uploads/config.ts:45`
-- `upload.transformers` has no counterpart yet, `storage-s3/client-uploads/config.ts:77`
 
 ### storage_s3/collections/media_with_dynamic_prefix
 
@@ -464,7 +417,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_s3/config
 
 - `storage` has no counterpart yet, `storage-s3/config.ts:52`
-- `upload.transformers` has no counterpart yet, `storage-s3/config.ts:109`
 
 ### storage_s3/search_before_s3_config
 
@@ -482,7 +434,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_s3/upload_sessions/config
 
 - `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:80`
-- `upload.transformers` has no counterpart yet, `storage-s3/upload-sessions/config.ts:126`
 
 ### storage_vercel_blob/client_uploads/config
 
@@ -499,7 +450,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_vercel_blob/config
 
 - `storage` has no counterpart yet, `storage-vercel-blob/config.ts:54`
-- `upload.transformers` has no counterpart yet, `storage-vercel-blob/config.ts:83`
 
 ### storage_vercel_blob/upload_sessions/config
 
@@ -515,15 +465,19 @@ Written by `cargohold-port`, do not edit.
 ### upload_dynamic/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `upload-dynamic/config.ts:40`
-- `upload.transformers` has no counterpart yet, `upload-dynamic/config.ts:57`
 
 ### upload_transformers/config
 
-- `upload.transformers` has no counterpart yet, `upload-transformers/config.ts:83`
+- `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `upload-transformers/config.ts:121`
+- `handle_request` needs to be written by hand because it comes from a package, ` of a package`
+- `init` needs to be written by hand because it comes from a package, `init of a package`
+- `transform_file` needs to be written by hand because it comes from a package, `transformFile of a package`
+- `transform_variant` needs to be written by hand because it comes from a package, `transformVariant of a package`
 
 ### uploads/config
 
-- `upload.transformers` has no counterpart yet, `uploads/config.ts:1273`
+- `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `uploads/config.ts:300`
+- `with_metadata` needs to be written by hand because it takes `WithMetadataArgs`, `uploads/config.ts:149`
 
 ### v4/base_config
 
@@ -531,10 +485,6 @@ Written by `cargohold-port`, do not edit.
 
 ### validate/collections
 
-- `created_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
-- `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
-- `created_by_label` needs to be written by hand because it comes from a package, `label of a package`
-- `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
 - `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
 - `value_validate` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:62`
 

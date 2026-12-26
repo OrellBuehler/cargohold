@@ -26,7 +26,8 @@ use crate::{
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
-        PLUGIN, POOL, POSTGRES, Prop, Shape, Signature, TIMEZONE,
+        PLUGIN, POOL, POSTGRES, Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE,
+        UPLOAD_TRANSFORMER, WITH_METADATA,
     },
     translate::{Constant, Helper, constants, mentions, replaced, translate},
 };
@@ -460,6 +461,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
         match prop.kind {
             Kind::Skip => {}
             Kind::Editor if item.is_null() => {}
+            Kind::WithMetadata if self.graph.is_function(item) => {
+                if let Some(keeps) = self.function(scope, name, &WITH_METADATA, item) {
+                    out.push_str(&format!("\n.with_metadata_when({keeps})"));
+                }
+            }
             Kind::Editor => {
                 if let Some(editor) = self.editor(scope, item, parent, path) {
                     set(editor);
@@ -1395,6 +1401,51 @@ impl<'e, 'a> Emitter<'e, 'a> {
         }
     }
 
+    fn transformers(&mut self, scope: &Scope, list: &'e Value, path: &str) -> Option<String> {
+        let mut transformers = Vec::new();
+        for item in self.graph.array(list)? {
+            let call = match self.graph.item(item) {
+                Item::Node(_, node) => node.call.as_ref(),
+                _ => None,
+            };
+            let is_sharp = call.is_some_and(|call| self.callee(call.site) == "sharpTransformer");
+            let text = match (is_sharp, call) {
+                (true, Some(call)) => self.sharp(scope, call.args.first(), path),
+                _ => self.shape(scope, &UPLOAD_TRANSFORMER, item, path)?.0,
+            };
+            transformers.push((is_sharp, text));
+        }
+        let is_mixed = transformers.iter().any(|(is_sharp, _)| !is_sharp);
+        let transformers: Vec<String> = transformers
+            .into_iter()
+            .map(|(is_sharp, text)| match is_sharp && is_mixed {
+                true => format!("{text}.into()"),
+                false => text,
+            })
+            .collect();
+        (!transformers.is_empty()).then(|| format!("[{}]", transformers.join(", ")))
+    }
+
+    fn sharp(&mut self, scope: &Scope, options: Option<&'e Value>, path: &str) -> String {
+        let mut text = String::from("sharp_transformer()");
+        let Some(options) = options else {
+            return text;
+        };
+        self.setters(scope, SHARP, options, path, &["collections"], &mut text);
+        let collections = self.graph.get(options, "collections");
+        for (slug, own) in collections
+            .and_then(|collections| self.graph.object(collections))
+            .into_iter()
+            .flatten()
+        {
+            let path = format!("{path}.{slug}");
+            if let Some((own, _)) = self.shape(scope, &SHARP_COLLECTION, own, &path) {
+                text.push_str(&format!("\n.collection({}, {own})", quote(slug)));
+            }
+        }
+        text
+    }
+
     fn plugin(
         &mut self,
         scope: &Scope,
@@ -1473,6 +1524,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             Kind::Locale => value.is_string() || is_object(),
             Kind::Cors => value.is_string() || is_array() || is_object(),
             Kind::Database => true,
+            Kind::Transformers => is_array(),
+            Kind::WithMetadata => value.is_boolean() || is_function(),
             Kind::Concurrency => is_function() || is_object(),
             Kind::Timezone => value.is_boolean() || is_object(),
             Kind::FilterOptions => is_function() || is_object() || is_array(),
@@ -1520,7 +1573,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     self.handler(scope, name, signature, value)?
                 }
             }
-            Kind::Bool => value.as_bool()?.to_string(),
+            Kind::Bool | Kind::WithMetadata => value.as_bool()?.to_string(),
+            Kind::Transformers => self.transformers(scope, value, path)?,
             Kind::Int => integer(value),
             Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
             Kind::Not => (!value.as_bool()?).to_string(),

@@ -1,4 +1,7 @@
-use cargohold::{Config, Localization, TypescriptConfig, UploadConfig, document};
+use cargohold::{
+    Config, Localization, SharpCollection, TypescriptConfig, UploadConfig, document,
+    sharp_transformer,
+};
 
 use crate::apps::storage_s3::{
     collections::users,
@@ -8,7 +11,6 @@ use crate::apps::storage_s3::{
 };
 
 // Not ported yet: storage, storage-s3/upload-sessions/config.ts:80
-// Not ported yet: upload.transformers, storage-s3/upload-sessions/config.ts:126
 pub fn config(config: Config) -> Config {
     config
         .collection(videos::videos())
@@ -18,5 +20,12 @@ pub fn config(config: Config) -> Config {
         .collection(users::users())
         .localization(Localization::new(vec!["en".into(), "de".into()], "en"))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .upload(UploadConfig::new().sessions(document! { "maxActive": 3 }))
+        .upload(
+            UploadConfig::new()
+                .sessions(document! { "maxActive": 3 })
+                .transformers([sharp_transformer().collection(
+                    "images-transformed",
+                    SharpCollection::new().format_options(document! { "format": "webp" }),
+                )]),
+        )
 }

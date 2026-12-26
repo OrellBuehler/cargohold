@@ -122,6 +122,22 @@ editor: lexicalEditor({
 
 Features that the app made with `createServerFeature` have to be written by hand, the report names them.
 
+## Images and uploads
+
+`sharpTransformer({ … })` with its collections, image sizes and limits becomes `sharp_transformer()`, which Cargohold computes without the sharp library:
+
+```rust
+.upload(UploadConfig::new().transformers([sharp_transformer().collection(
+    "media",
+    SharpCollection::new().focal_point(true).variants([
+        ImageSize::new("thumbnail").width(300),
+        ImageSize::new("og").width(1200).height(630).crop("center"),
+    ]),
+)]))
+```
+
+A transformer that the app made itself becomes an `UploadTransformer`. Simple rules in `canTransform` are converted, the functions that work on files are stubs.
+
 ## After the first run
 
 Look for `Not ported yet` in the code, or go through the report. A function that was not converted looks like this:
@@ -138,7 +154,7 @@ fn set_prefix(_: BeforeChangeArgs) -> Result<Option<Document>> {
 }
 ```
 
-Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others.
+Write the body, name the argument and remove the comment. Keep the name of the function. The tool can run again at any time: it leaves every function alone that differs from what it wrote, and updates the others. A function that you deleted stays away.
 
 ## Database and migrations
 

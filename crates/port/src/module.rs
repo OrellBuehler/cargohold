@@ -37,7 +37,13 @@ const BUILDERS: &[&str] = &[
     "upload",
 ];
 
-const FUNCTIONS: &[&str] = &["json_response", "now_iso", "postgres", "read_data"];
+const FUNCTIONS: &[&str] = &[
+    "json_response",
+    "now_iso",
+    "postgres",
+    "read_data",
+    "sharp_transformer",
+];
 
 pub const JS_FUNCTIONS: &[&str] = &[
     "add",
@@ -473,7 +479,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "log" => {
                 traits.insert(name);
             }
-            Some(':') if name == "languages" => {
+            Some(':') if matches!(name, "images" | "languages") => {
                 library.insert(name);
             }
             _ if matches!(

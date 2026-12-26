@@ -16,14 +16,13 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 2 times: has no counterpart yet
+- 1 times: has no counterpart yet
 - 1 times: is not ported
 
 ### src/payload_config
 
 - `db (mongooseAdapter)` has no counterpart yet, `src/payload.config.ts:30`
 - `plugins (mcpPlugin)` is not ported, `src/payload.config.ts:38`
-- `upload.transformers` has no counterpart yet, `src/payload.config.ts:40`
 
 ## Packages
 

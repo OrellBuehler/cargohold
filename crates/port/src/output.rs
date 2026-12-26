@@ -11,7 +11,7 @@ use crate::{
     Result,
     components::Components,
     emit::{Edited, Emitted, Left, group_left},
-    merge::{Hashes, hash, merge, read},
+    merge::{Hashes, REMOVED, hash, merge, read},
     migrations::write_migrations,
     module::publish,
     packages::advice,
@@ -140,6 +140,9 @@ fn write_all(
         if merged.text.trim().is_empty() && module.contains('/') {
             unused.insert(module.into());
             files.remove(name);
+            if merged.hashes.values().any(|hash| hash == REMOVED) {
+                new_lock.insert(name.clone(), merged.hashes);
+            }
             continue;
         }
         write(&path, &merged.text)?;
@@ -166,6 +169,9 @@ fn write_all(
     )?;
     format(&target.folder.join("mod.rs"))?;
     for (name, hashes) in &mut new_lock {
+        if !files.contains_key(name) {
+            continue;
+        }
         for item in read(&fs::read_to_string(target.folder.join(name))?).items {
             if !by_hand[name.as_str()].contains(&item.name)
                 && let Some(known) = hashes.get_mut(&item.name)
@@ -202,14 +208,21 @@ fn read_lock(target: &Target) -> Result<BTreeMap<String, Hashes>> {
 pub fn edited(target: &Target) -> Result<Edited> {
     let mut edited = Edited::new();
     for (file, hashes) in read_lock(target)? {
-        let Ok(text) = fs::read_to_string(target.folder.join(&file)) else {
-            continue;
+        let text = fs::read_to_string(target.folder.join(&file));
+        let items = read(text.as_deref().unwrap_or_default()).items;
+        let is_removed = |name: &String, hash: &String| {
+            (text.is_ok() || hash == REMOVED) && items.iter().all(|item| &item.name != name)
         };
-        let names = read(&text)
-            .items
-            .into_iter()
-            .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
-            .map(|item| (item.name, item.text))
+        let names = hashes
+            .iter()
+            .filter(|(name, hash)| is_removed(name, hash))
+            .map(|(name, _)| (name.clone(), String::new()))
+            .chain(
+                items
+                    .iter()
+                    .filter(|item| hashes.get(&item.name) != Some(&hash(&item.text)))
+                    .map(|item| (item.name.clone(), item.text.clone())),
+            )
             .collect();
         edited.insert(module_of(&file).into(), names);
     }

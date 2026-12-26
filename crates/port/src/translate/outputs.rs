@@ -39,7 +39,7 @@ impl Output {
         match signature.output {
             "Access" => &[Self::AccessCondition, Self::Access],
             "AuthStrategyResult" => &[Self::Strategy],
-            "bool" => &[Self::Condition],
+            "bool" | "TransformPlan" => &[Self::Condition],
             "Validity" => &[Self::Validity],
             "FieldHookOutput" => &[Self::FieldValue],
             "HeaderMap" => &[Self::Headers],

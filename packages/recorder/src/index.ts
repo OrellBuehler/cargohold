@@ -77,6 +77,7 @@ const request = (req: any) => ({
   data: plain(req.data),
   fallbackLocale: plain(req.fallbackLocale),
   file: req.file && { mimetype: req.file.mimetype, name: req.file.name, size: req.file.size },
+  fileTransform: req.fileTransform ? true : undefined,
   headers: req.headers && Object.fromEntries(req.headers),
   language: req.i18n?.language,
   locale: plain(req.locale),

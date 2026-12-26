@@ -16,7 +16,7 @@ Written by `cargohold-port`, do not edit.
 
 ## Left to do
 
-- 2 times: has no counterpart yet
+- 1 times: has no counterpart yet
 - 5 times: is not ported
 
 ### src/payload_config
@@ -27,7 +27,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (redirectsPlugin)` is not ported, `src/plugins/index.ts:20`
 - `plugins (searchPlugin)` is not ported, `src/plugins/index.ts:75`
 - `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:46`
-- `upload.transformers` has no counterpart yet, `src/payload.config.ts:109`
 
 ## Packages
 

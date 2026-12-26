@@ -60,6 +60,7 @@ pub const REQUEST: &[Member] = &[
     ("context", ".context", Context),
     ("data", ".data", Optional),
     ("file", ".file", Flag),
+    ("fileTransform", ".is_file_transform", Bool),
     ("headers", ".headers", Headers),
     ("i18n", ".i18n", I18n),
     ("locale", ".locale", Scalar),
@@ -478,6 +479,23 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("showHiddenFields", ".show_hidden_fields", Bool),
                 ("currentDepth", ".current_depth", Scalar),
                 ("depth", ".depth", Scalar),
+            ]),
+        )]),
+        "CanTransformArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collectionSlug", ".collection_slug", Text),
+                ("doc", ".doc", Object),
+                ("documentID", ".document_id", Optional),
+                ("mimeType", ".mime_type", Text),
+                (
+                    "operation",
+                    ".operation",
+                    Enumeration("TransformOperation", false),
+                ),
+                ("originalDoc", ".original_doc", Object),
+                ("variantName", ".variant_name", Scalar),
             ]),
         )]),
         "DocUrlArgs" => table(&[(

@@ -1,4 +1,6 @@
-use cargohold::{Config, TypescriptConfig, UploadConfig, document};
+use cargohold::{
+    Config, ImageSize, SharpCollection, TypescriptConfig, UploadConfig, document, sharp_transformer,
+};
 
 use crate::apps::storage_s3::{
     client_uploads::collections::{
@@ -8,7 +10,6 @@ use crate::apps::storage_s3::{
 };
 
 // Not ported yet: storage, storage-s3/client-uploads/config.ts:45
-// Not ported yet: upload.transformers, storage-s3/client-uploads/config.ts:77
 pub fn config(config: Config) -> Config {
     config
         .collection(media::media())
@@ -18,5 +19,13 @@ pub fn config(config: Config) -> Config {
         .collection(media_header_only_with_sizes::media_header_only_with_sizes())
         .collection(users::users())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
-        .upload(UploadConfig::new().limits(document! { "fileSize": 10485760 }))
+        .upload(
+            UploadConfig::new()
+                .limits(document! { "fileSize": 10485760 })
+                .transformers([sharp_transformer().collection(
+                    "media-header-only-with-sizes",
+                    SharpCollection::new()
+                        .variants([ImageSize::new("thumbnail").height(300).width(400)]),
+                )]),
+        )
 }
