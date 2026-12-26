@@ -208,10 +208,23 @@ request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
+area = "graphql"
+apps = ["joins"]
+reason = "A relationship that cannot be loaded is null alone, Payload loses the others of the same query too"
+request = '\bRestrictedPosts?\b[^\n]*\bcategory\b'
+difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|^body\.errors: Payload \d+ items, Cargohold \d+ items$'
+
+[[on_purpose]]
 area = "official-plugins"
 apps = ["plugin-mcp"]
 reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
 difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$'
+
+[[on_purpose]]
+area = "official-plugins"
+reason = "The secret of a cart is random"
+request = '\bcarts\b'
+difference = '\.secret: Payload "\w+", Cargohold "\w+"$'
 
 [[on_purpose]]
 area = "files"

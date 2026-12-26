@@ -1,10 +1,14 @@
 use cargohold::{
-    Config, Localization, TypescriptConfig,
+    Config, DocumentExt, Localization, TypescriptConfig,
     js::{Js, Prop},
     plugins::nested_docs::{BreadcrumbArgs, NestedDocsOptions, nested_docs_plugin},
 };
 
 use crate::apps::plugin_nested_docs::collections::{categories, pages, users};
+
+fn label(args: &BreadcrumbArgs, name: &str) -> Option<String> {
+    args.doc.text(name).map(Into::into)
+}
 
 fn url(args: &BreadcrumbArgs, name: &str) -> String {
     let parts = args.docs.iter().map(|doc| doc.prop(name).to_text());
@@ -22,14 +26,14 @@ pub fn config(config: Config) -> Config {
         .plugin(nested_docs_plugin(
             NestedDocsOptions::new()
                 .collections(["pages"])
-                .generate_label(|args| args.doc.prop("title").to_text())
+                .generate_label(|args| label(&args, "title"))
                 .generate_url(|args| url(&args, "slug")),
         ))
         .plugin(nested_docs_plugin(
             NestedDocsOptions::new()
                 .breadcrumbs_field_slug("categorization")
                 .collections(["categories"])
-                .generate_label(|args| args.doc.prop("name").to_text())
+                .generate_label(|args| label(&args, "name"))
                 .generate_url(|args| url(&args, "name"))
                 .parent_field_slug("owner"),
         ))

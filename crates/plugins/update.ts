@@ -1,5 +1,8 @@
 import path from 'node:path'
 
+import { mcpTools } from './mcp.ts'
+import { stripeMethods } from './stripe.ts'
+
 const payloadDir = path.resolve(process.env.PAYLOAD_CHECKOUT ?? `${import.meta.dir}/../../compat/.payload`)
 const check = process.argv.includes('--check')
 
@@ -9,7 +12,10 @@ const plugins = {
 }
 
 const pluginsWithLanguages = {
+  ecommerce: 'plugin-ecommerce/src/translations/index.ts',
   'form-builder': 'plugin-form-builder/src/translations/index.ts',
+  'import-export': 'plugin-import-export/src/translations/index.ts',
+  'multi-tenant': 'plugin-multi-tenant/src/translations/index.ts',
 }
 
 const files: Record<string, string> = {
@@ -24,6 +30,9 @@ for (const [name, source] of Object.entries(pluginsWithLanguages)) {
   const texts = Object.entries<{ translations: object }>(translations).map(([key, one]) => [key, one.translations])
   files[`${name}.json`] = `${JSON.stringify(Object.fromEntries(texts), null, 2)}\n`
 }
+
+files['../src/mcp/tools.json'] = `${JSON.stringify(await mcpTools(payloadDir), null, 2)}\n`
+files['../src/stripe/methods.json'] = `${JSON.stringify(await stripeMethods(payloadDir), null, 2)}\n`
 
 const outdated: string[] = []
 for (const [name, content] of Object.entries(files)) {
