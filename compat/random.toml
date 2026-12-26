@@ -361,3 +361,9 @@ databases = ["mongodb"]
 reason = "An empty list in place of a group leaves the group as it is"
 request = '"\w+":\[\]'
 difference = ': body\.[\w.]+: Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "login-and-access"
+reason = "A new password that is not text is refused as missing, Payload fails or counts the entries of a list"
+request = '^ *create .*"password":(?!"|null)'
+difference = '^create: (body\.errors\.0\.|status: Payload 500, Cargohold 400 )'

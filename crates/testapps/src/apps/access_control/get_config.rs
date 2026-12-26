@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use cargohold::{
     Access, AccessArgs, AdminAccessArgs, BeforeDeleteArgs, Document, DocumentExt, FieldAccessArgs,
-    FindGlobal, Id, LocalApi, Req, Result, User, Value, Where, field,
+    FindGlobal, Id, IdType, LocalApi, Req, Result, User, Value, Where, field,
 };
 
 pub fn public_readability_access(args: FieldAccessArgs) -> bool {
@@ -88,11 +88,19 @@ pub fn hidden_access_count_read_access(args: AccessArgs) -> Access {
     user_or(&args, field("hidden").not_equals(true))
 }
 
-pub fn inherited_read_versions_read_access(args: AccessArgs) -> Access {
+fn has_id(args: &AccessArgs) -> bool {
     match args.id {
-        Some(id) if id != Id::Number(0) => Access::Deny,
-        _ => field("secret").equals("allowed").into(),
+        Some(Id::Number(id)) => id != 0,
+        Some(Id::Text(_)) => args.req.cms.db.default_id_type() == IdType::Text,
+        None => false,
     }
+}
+
+pub fn inherited_read_versions_read_access(args: AccessArgs) -> Access {
+    if has_id(&args) {
+        return Access::Deny;
+    }
+    field("secret").equals("allowed").into()
 }
 
 pub fn restricted_update_access(args: FieldAccessArgs) -> bool {
@@ -146,10 +154,10 @@ pub fn self_referential_read_access(args: AccessArgs) -> Access {
 }
 
 pub fn inherited_read_versions_global_read_access(args: AccessArgs) -> Access {
-    match args.id {
-        Some(id) if id != Id::Number(0) => Access::Deny,
-        _ => field("visible").equals(true).into(),
+    if has_id(&args) {
+        return Access::Deny;
     }
+    field("visible").equals(true).into()
 }
 
 pub async fn test_read_access(args: AccessArgs) -> Result<bool> {
