@@ -111,7 +111,6 @@ fn compared(path: &str, operator: Operator, value: Bson) -> Document {
 
 fn list(value: &Value) -> Vec<Value> {
     match value {
-        Value::Null => vec![],
         Value::Array(items) => items.clone(),
         Value::String(text) => text.split(',').map(Value::from).collect(),
         value => vec![value.clone()],
@@ -148,12 +147,15 @@ fn words(path: &str, operator: Operator, text: &str) -> Document {
     }
 }
 
-fn exists(field: Option<&Field>, is_number: bool, path: &str, value: &Value) -> Document {
-    let is_present = if is_number {
+fn is_wanted(is_number: bool, value: &Value) -> bool {
+    if is_number {
         value != "false" && is_truthy(Some(value))
     } else {
         value == "true" || *value == true
-    };
+    }
+}
+
+fn exists(field: Option<&Field>, is_number: bool, path: &str, value: &Value) -> Document {
     let counts_empty_text = field.is_some_and(|field| {
         !field.has_many()
             && !matches!(
@@ -169,7 +171,7 @@ fn exists(field: Option<&Field>, is_number: bool, path: &str, value: &Value) -> 
     if counts_empty_text {
         empty.push("".into());
     }
-    if is_present {
+    if is_wanted(is_number, value) {
         doc! { path: { "$exists": true, "$nin": empty } }
     } else {
         doc! { "$or": [{ path: { "$exists": false } }, { path: { "$in": empty } }] }
@@ -245,7 +247,8 @@ pub(crate) fn by_id(
     operator: Operator,
     value: &Value,
 ) -> Document {
-    if let Operator::In | Operator::NotIn | Operator::All = operator {
+    let is_list = matches!(operator, Operator::In | Operator::NotIn | Operator::All);
+    if is_list && !value.is_null() {
         let given: Vec<Value> = list(value)
             .into_iter()
             .filter(|value| is_truthy(Some(value)))
@@ -258,7 +261,9 @@ pub(crate) fn by_id(
         };
     }
     if value.is_null() {
-        return compared(path, operator, Bson::Null);
+        let null = Bson::Null;
+        let given = if is_list { vec![null].into() } else { null };
+        return compared(path, operator, given);
     }
     if let (Value::Array(items), true) = (value, is_many) {
         let ids = items.iter().map(|id| {
@@ -325,6 +330,9 @@ impl Polymorphic<'_> {
 
     fn compare(&self, path: &str, is_many: bool, operator: Operator, value: &Value) -> Document {
         match (operator, value) {
+            (Operator::In | Operator::NotIn | Operator::All, Value::Null) => {
+                compared(path, operator, vec![Bson::Null].into())
+            }
             (Operator::In | Operator::NotIn, value) => {
                 let values = list(value);
                 let values = values.iter().filter(|value| is_truthy(Some(value)));
@@ -555,10 +563,7 @@ impl<'b> Search<'b> {
                 return Err(self.refused());
             }
             return Ok(Some(match operator {
-                Operator::Exists => {
-                    let is_number = matches!(fields.id, IdKind::BigInt | IdKind::Number);
-                    exists(None, is_number, "_id", value)
-                }
+                Operator::Exists => exists(None, fields.id.is_number(), "_id", value),
                 operator => by_id("_id", fields.id, false, operator, value),
             }));
         }
@@ -592,25 +597,38 @@ impl<'b> Search<'b> {
             Some(collection) => access.storage.models.collection(&collection.slug),
             None => Err(Error::internal("Collection was not found.")),
         };
+        let last = collection(parents.len())?;
+        let is_missing = operator == Operator::Exists
+            && matches!(target.path.as_str(), "id" | "_id")
+            && !is_wanted(last.id.is_number(), value);
+        let value = if is_missing {
+            true.into()
+        } else {
+            value.clone()
+        };
         let filter = Where(vec![Clause::Field(Condition {
             path: target.path.clone(),
-            operators: vec![(operator, value.clone())],
+            operators: vec![(operator, value)],
             related_access: self.condition.related_access.clone(),
         })]);
-        let last = collection(parents.len())?;
         let mut query = access.filter(access.fields(last), locale, &filter).await?;
         for (index, parent) in parents.iter().enumerate().rev() {
             let related = collection(index + 1)?;
             let field = parent.field.as_deref();
+            let is_in = if is_missing && index == 0 {
+                "$nin"
+            } else {
+                "$in"
+            };
             query = match field.map(|field| &field.kind) {
                 Some(FieldKind::Join(join)) => {
                     let on = access.join_path(&join.on, related, locale)?;
                     let ids = access.distinct(related, &on, query).await?;
-                    doc! { "_id": { "$in": ids } }
+                    doc! { "_id": { is_in: ids } }
                 }
                 _ => {
                     let ids = access.matching_ids(related, query).await?;
-                    doc! { &parent.path: { "$in": ids } }
+                    doc! { &parent.path: { is_in: ids } }
                 }
             };
         }

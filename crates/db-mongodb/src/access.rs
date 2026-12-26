@@ -317,18 +317,9 @@ fn duplicate_path(error: &mongodb::error::Error) -> Option<String> {
     if code != DUPLICATE {
         return None;
     }
-    let response = error
-        .server_response()
-        .and_then(|response| Document::try_from(response.as_ref()).ok());
-    let keys = response.as_ref().and_then(|response| {
-        let own = response.get_document("keyValue").ok();
-        own.or_else(|| {
-            let errors = response.get_array("writeErrors").ok()?;
-            errors.first()?.as_document()?.get_document("keyValue").ok()
-        })
-    });
-    if let Some(path) = keys.and_then(|keys| keys.keys().next()) {
-        return Some(path.clone());
+    let key = message.split("dup key: { ").nth(1);
+    if let Some((path, _)) = key.and_then(|key| key.split_once(": ")) {
+        return Some(path.into());
     }
     let index = message.split("index: ").nth(1)?;
     Some(index.split_once('_').map_or(index, |(path, _)| path).into())

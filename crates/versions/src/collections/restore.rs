@@ -35,7 +35,7 @@ pub(super) async fn restore_version(
     let is_draft = args.draft;
     let changed = before_operation(&req, &collection, OPERATION, override_access, args.clone());
     let operation_args = OperationArgs::from(changed.await?);
-    if is_missing(&args.id) {
+    if is_missing(&req, &collection, &args.id) {
         return Err(Error::api(
             "Missing ID of version to restore.",
             StatusCode::BAD_REQUEST,

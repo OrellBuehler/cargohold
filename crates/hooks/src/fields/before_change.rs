@@ -527,9 +527,12 @@ impl Walk<'_> {
         paths: &Paths,
         is_localized: bool,
     ) -> Result<()> {
-        if matches!(&field.kind, FieldKind::RichText(text) if text.editor.is_none())
-            && field.validate.is_none()
-        {
+        let has_no_check = match &field.kind {
+            FieldKind::RichText(text) => text.editor.is_none(),
+            FieldKind::Tab(_) => true,
+            _ => false,
+        };
+        if has_no_check && field.validate.is_none() {
             return Ok(());
         }
         let config = &self.req.cms.config;

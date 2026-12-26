@@ -102,6 +102,11 @@ impl Operators {
     }
 }
 
+fn has_no_value(value: &Bson) -> bool {
+    let document = value.as_document();
+    document.is_some_and(|document| document.values().all(has_no_value))
+}
+
 impl<'a> Writer<'a> {
     fn new(model: &'a Model, locales: &'a [String], is_new: bool) -> Self {
         Self {
@@ -223,7 +228,8 @@ impl<'a> Writer<'a> {
                 Some(value) => self.plain(node, value, &path)?,
                 None => self.missing(node, &path)?,
             };
-            if let Some(value) = value {
+            let is_group = matches!(node.kind, Kind::Group(_));
+            if let Some(value) = value.filter(|value| !is_group || !has_no_value(value)) {
                 stored.insert(locale, value);
             }
         }
@@ -299,7 +305,11 @@ impl<'a> Writer<'a> {
 
     fn item(&mut self, kind: &Kind, value: Value, path: &str) -> Result<Option<Bson>> {
         if value.is_null() {
-            let is_left_out = matches!(kind, Kind::Point) && self.is_in_row;
+            let is_left_out = match kind {
+                Kind::Join => true,
+                Kind::Point => self.is_in_row,
+                _ => false,
+            };
             return Ok((!is_left_out).then_some(Bson::Null));
         }
         let mut object = |value: Value| match value {
@@ -341,12 +351,15 @@ impl<'a> Writer<'a> {
                 let stored = self.row(level, row, path, base)?;
                 Ok(Some(Bson::Document(stored)))
             }
-            Kind::Point => {
-                let Some(point) = object(value) else {
-                    return Ok(None);
-                };
-                Ok(Some(Bson::Document(self.point(point, path))))
-            }
+            Kind::Point => match value {
+                Value::Object(point) => Ok(Some(Bson::Document(self.point(point, path)))),
+                value => {
+                    if !self.is_new && !self.is_in_row {
+                        self.fail("Object", &value, path);
+                    }
+                    Ok(None)
+                }
+            },
             Kind::Related(related) => self.relation(related, value, path),
             Kind::Join => Ok(None),
             kind => {

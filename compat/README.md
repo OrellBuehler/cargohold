@@ -70,7 +70,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
   bun compat/run.ts random group-by --seed 7 --ask '/pages?limit=-1' --ask '/pages/1?select[title]=false' --ask '{ Pages { totalDocs } }'
   ```
 
-- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page. With `databases` or `apps` a difference counts only for those.
+- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page. With `databases` or `apps` a difference counts only for those. `request` is matched against the decoded request, followed by a line for each condition with its type, such as `relationship not_equals=odd` or `Post_title_operator String like: "a"`.
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
 - **Too little:** the run fails when Payload accepts fewer than one in twenty requests or rounds, because the app is then hardly tested. The harness logs in again when a write ended its own login.

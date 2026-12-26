@@ -18,6 +18,12 @@ pub(crate) enum IdKind {
     Text,
 }
 
+impl IdKind {
+    pub fn is_number(self) -> bool {
+        matches!(self, Self::BigInt | Self::Number)
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Level {
     pub nodes: IndexMap<String, Node>,

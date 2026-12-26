@@ -142,6 +142,12 @@ export const environment = {
   NODE_NO_WARNINGS: '1',
   NODE_OPTIONS: '--no-deprecation --no-experimental-strip-types --max-old-space-size=8192',
   REDIS_URL: 'redis://127.0.0.1:6379',
+  S3_ACCESS_KEY_ID: 'payloadAccessKey',
+  S3_BUCKET: 'payload-bucket',
+  S3_ENDPOINT: 'http://localhost:4566',
+  S3_FORCE_PATH_STYLE: 'true',
+  S3_REGION: 'us-east-1',
+  S3_SECRET_ACCESS_KEY: 'alwiejglaiwhewlihgawe',
 }
 
 export const runSuites = async ({

@@ -10,8 +10,8 @@ use std::{
 
 use async_trait::async_trait;
 use cargohold_contracts::{
-    DataLoader, Document, DocumentExt, Error, FallbackLocale, Find, Id, IdType, Load, Locale, Page,
-    Req, Result, TransactionId, User, Value, field, json,
+    Context, DataLoader, Document, DocumentExt, Error, FallbackLocale, Find, Id, IdType, Load,
+    Locale, Page, Req, Result, TransactionId, User, Value, field, json,
 };
 use indexmap::{IndexMap, IndexSet};
 use tokio::sync::OnceCell;
@@ -43,6 +43,7 @@ struct Batch {
 
 #[derive(Clone)]
 struct Scope {
+    context: Context,
     transaction: Option<TransactionId>,
     user: Option<User>,
     locale: Option<Locale>,
@@ -129,6 +130,7 @@ impl Loader {
         let batch = state.batches.entry(key.clone()).or_insert_with(|| Batch {
             load,
             scope: Scope {
+                context: req.context.clone(),
                 transaction: req.transaction.clone(),
                 user: req.user.clone(),
                 locale: req.locale.clone(),
@@ -231,6 +233,7 @@ async fn fetch(
     }
     let req = req.with(|req| {
         let scope = scope.clone();
+        req.context = scope.context;
         req.transaction = scope.transaction;
         req.user = scope.user;
         req.locale = scope.locale;
