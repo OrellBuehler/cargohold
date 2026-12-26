@@ -9,9 +9,10 @@ use cargohold_contracts::{
 use tokio::{sync::oneshot, task::JoinSet, time::timeout};
 
 use super::{
-    DEFAULT_QUEUE, JOBS, JobQueue, Silent, context,
+    DEFAULT_QUEUE, JOBS, JobQueue, Silent,
     errors::{is_aborted, is_cancelled},
     queue::check,
+    read_job,
     runner::{Outcome, Runner},
 };
 
@@ -47,17 +48,20 @@ fn key_of(job: &Document) -> Option<&str> {
     job.text("concurrencyKey").filter(|key| !key.is_empty())
 }
 
+fn outside(req: &Req) -> DbContext {
+    DbContext {
+        transaction: None,
+        i18n: req.i18n.clone(),
+    }
+}
+
 async fn running_keys(req: &Req, filters: Vec<Where>) -> Result<Vec<Value>> {
     let find = Find::new(JOBS)
         .limit(0)
         .pagination(false)
         .select(Select::include(["concurrencyKey"]))
         .filter(Where::all_of(filters));
-    let ctx = DbContext {
-        transaction: None,
-        i18n: req.i18n.clone(),
-    };
-    let running = req.cms.db.find(&ctx, find).await?.docs;
+    let running = req.cms.db.find(&outside(req), find).await?.docs;
     let mut keys: Vec<Value> = running.iter().filter_map(key_of).map(Value::from).collect();
     keys.dedup();
     Ok(keys)
@@ -85,16 +89,19 @@ async fn claim(jobs: &JobQueue, req: &Req, args: &RunJobs, token: &str) -> Resul
     let config = &req.cms.config.jobs;
     let now = jobs.now();
     let iso = js_date_string(now);
-    let mut filters = vec![
+    let is_due = Where::all_of([
         field("completedAt").exists(false),
         field("hasError").not_equals(true),
         Where::any_of([
-            field("processingUntil").exists(false),
-            field("processingUntil").less_than_equal(iso.clone()),
-        ]),
-        Where::any_of([
             field("waitUntil").exists(false),
             field("waitUntil").less_than(iso.clone()),
+        ]),
+    ]);
+    let mut filters = vec![
+        is_due.clone(),
+        Where::any_of([
+            field("processingUntil").exists(false),
+            field("processingUntil").less_than_equal(iso.clone()),
         ]),
     ];
     match &args.id {
@@ -132,7 +139,48 @@ async fn claim(jobs: &JobQueue, req: &Req, args: &RunJobs, token: &str) -> Resul
             .limit(args.limit.unwrap_or(10))
             .sort(order(req, args).await?),
     };
-    jobs.update_jobs(req, update).await
+    let claimed = jobs.update_jobs(req, update).await?;
+    still_due(jobs, req, token, claimed, is_due).await
+}
+
+async fn still_due(
+    queue: &JobQueue,
+    req: &Req,
+    token: &str,
+    claimed: Vec<Document>,
+    is_due: Where,
+) -> Result<Vec<Document>> {
+    if claimed.is_empty() {
+        return Ok(claimed);
+    }
+    let ids: Vec<_> = claimed.iter().map(|job| job["id"].clone()).collect();
+    let find = Find::new(JOBS)
+        .limit(0)
+        .pagination(false)
+        .filter(Where::all_of([
+            field("id").is_in(ids.clone()),
+            field("processingToken").equals(token),
+            is_due,
+        ]));
+    let mut due = req.cms.db.find(&outside(req), find).await?.docs;
+    due.iter_mut().for_each(read_job);
+    due.sort_by_key(|job| ids.iter().position(|id| *id == job["id"]));
+    let finished = ids
+        .into_iter()
+        .filter(|id| due.iter().all(|job| job["id"] != *id))
+        .collect();
+    release(queue, req, token, finished).await?;
+    Ok(due)
+}
+
+async fn release(queue: &JobQueue, req: &Req, token: &str, ids: Vec<Value>) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let update = UpdateJobs::new(document! { "processingUntil": Value::Null })
+        .returning(false)
+        .filter(held(queue, req, token, ids));
+    queue.update_jobs(req, update).await.map(drop)
 }
 
 fn has_concurrency(req: &Req) -> bool {
@@ -164,14 +212,8 @@ async fn one_per_key(
     let (kept, released): (Vec<_>, Vec<_>) = jobs
         .iter()
         .partition(|job| key_of(job).is_none_or(|key| seen.insert(key)));
-    if !released.is_empty() {
-        let ids: Vec<_> = released.iter().map(|job| job["id"].clone()).collect();
-        let data = document! { "processingUntil": Value::Null };
-        let update = UpdateJobs::new(data)
-            .returning(false)
-            .filter(held(queue, req, token, ids));
-        queue.update_jobs(req, update).await?;
-    }
+    let released = released.iter().map(|job| job["id"].clone()).collect();
+    release(queue, req, token, released).await?;
     Ok(kept.into_iter().cloned().collect())
 }
 
@@ -361,8 +403,7 @@ async fn claim_and_run(queue: &JobQueue, req: &Req, args: RunJobs) -> Result<Run
         .collect();
     if req.cms.config.jobs.delete_job_on_complete && !completed.is_empty() {
         let delete = DeleteMany::new(JOBS).filter(field("id").is_in(completed));
-        let ctx = context(&req.with(|parts| parts.transaction = None));
-        if let Err(error) = req.cms.db.delete_many(&ctx, delete).await
+        if let Err(error) = req.cms.db.delete_many(&outside(req), delete).await
             && !silent.error
         {
             tracing::error!("Failed to delete completed jobs: {error}");
