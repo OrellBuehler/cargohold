@@ -17,6 +17,7 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 - `src/hierarchy` has what folders, tags and other hierarchies do with documents: paths, checks when a document moves, limits of a folder's collections, and deleting with children. [App definition](app-definition.md) puts these functions into the finished config. For the panel, `load_tree` reads the folder tree of the sidebar and `ancestors` the way to a folder.
 - The files of uploads: a version is only found by someone who may read its file, and the URLs of its files say which version they belong to. `crates/files/src/versions.rs` copies the files of a restored version and removes the files of versions that the limit deletes.
 - **Missing:** nothing of its own. Of the 389 integration tests, 354 pass. The pass list gives a reason for each of the other 35.
+- **Browser tests:** all 145 of `versions` pass, they are in `compat/pass/browser/panel-browser.txt`. Of the other suites, 159 of 161 pass, listed in `compat/pass/browser/versions-and-globals.txt`. `packages/panel/excluded.toml` gives the reason for the two of `locked-documents`.
 
 What versions do differently from Payload:
 
