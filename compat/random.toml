@@ -115,7 +115,7 @@ difference = '^status: Payload 400, Cargohold 200 '
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
 request = '\blocalizedBlocks(\.|__)nestedArray(\.|__)|\bg1(\.|__)g2(\.|__)g2a1(\.|__)'
-difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$)'
+difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$|body\.errors\.0\.data\.\d+\.path: Payload "[^"]*\.en\.)'
 
 [[on_purpose]]
 area = "postgres"
@@ -301,7 +301,7 @@ difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid
 area = "graphql"
 apps = ["joins"]
 reason = "A relationship that cannot be loaded is null alone, Payload loses the others of the same query too"
-request = '\bRestrictedPosts?\b[^\n]*\bcategory\b'
+request = 'RestrictedPosts?\b[^\n]*\bcategory\b'
 difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|^body\.errors: Payload \d+ items, Cargohold \d+ items$'
 
 [[on_purpose]]
@@ -587,7 +587,7 @@ area = "sqlite"
 databases = ["sqlite"]
 reason = "`select` returns points, Payload leaves them out"
 request = '\bselect\b'
-difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$'
+difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$|\.point\.[01]: Payload -?[\d.]+, Cargohold -?[\d.]+$'
 
 [[on_purpose]]
 area = "sqlite"

@@ -412,6 +412,9 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
   if (/^\d{4}-\d\d-\d\dT(?!00:00:00.000Z)/.test(value) && Math.abs(Date.now() - Date.parse(value)) < 30 * 86_400_000) {
     return 'now'
   }
+  if (/^[\dA-F]{24}$/.test(value) && names.has(value.toLowerCase())) {
+    return `${names.get(value.toLowerCase())} in capitals`
+  }
   if (/^([\da-f]{24}|[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12})$/.test(value)) {
     names.set(value, `new id ${names.size + 1}`)
     return names.get(value)
@@ -419,6 +422,7 @@ export const normalize = (value: any, names: Map<unknown, string>, at: string[] 
   return value
     .replace(/(?<![\da-z])[pc](?=-[\da-z]{8}-\d+-)/g, 'file')
     .replace(/(?<=\/)\d+(?=\/)/, (id) => names.get(Number(id)) ?? id)
+    .replace(/(?<![-\w])[\da-f]{24}(?!\w)/g, (id) => names.get(id) ?? 'random')
     .replace(/\d{4}-\d\d-\d\dT\d{6}\.\d{3}Z/, 'now')
     .replace(/(?<=\/file\/.*[?&]version=)[\w-]+/, 'a version')
     .replace(/[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}/g, 'random')
@@ -450,6 +454,7 @@ type Asked = { answers: [Answer, Answer]; differences: string[]; step: string }
 const withCases = <T>(
   { app, database, seed }: { app: string; database: string; seed: number },
   use: (both: {
+    broken: Difference[]
     collections: Collection[]
     documents: number
     loggedIn: boolean
@@ -458,7 +463,7 @@ const withCases = <T>(
     stuck: Set<string>
   }) => Promise<T>,
 ) =>
-  withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, post, schema, send, stayLoggedIn }) => {
+  withServers({ app, database, ownDatabases: true }, async ({ api, broken, call, collections, config, loggedIn, post, schema, send, stayLoggedIn }) => {
     const ids = new Map<string, unknown[]>()
     const real: Map<string, unknown>[] = [new Map(), new Map()]
     const withRichText = (random: Random): Random => ({ ...random, richText: () => richText(random, ids) })
@@ -495,8 +500,11 @@ const withCases = <T>(
     const stuck = new Set<string>()
     const failed = new Set<string>()
     const remove = async (slug: string, ids: unknown[]) => {
+      if (ids.every((id) => id === undefined)) {
+        return
+      }
       const [{ error, ok, result }] = await call('delete', (side) => ({
-        ...(ids[side] ? { id: ids[side] } : { where: { id: { equals: ids[side] ?? 0 } } }),
+        ...(ids[side] ? { id: ids[side] } : { where: { id: { in: [] } } }),
         collection: slug,
         overrideAccess: true,
         trash: true,
@@ -708,6 +716,7 @@ const withCases = <T>(
 
     try {
       return await use({
+        broken,
         collections: [...collections, ...globals],
         documents: [...ids.values()].flat().length,
         loggedIn,
@@ -750,7 +759,7 @@ export const compareRandomWrites = ({
   seconds: number
   seed: number
 }) =>
-  withCases({ app, database, seed }, async ({ collections, documents, loggedIn, next, run, stuck }) => {
+  withCases({ app, database, seed }, async ({ broken, collections, documents, loggedIn, next, run, stuck }) => {
     let accepted = 0
     let requests = 0
     const onPurpose = new Map<Purpose, number>()
@@ -820,7 +829,7 @@ export const compareRandomWrites = ({
     return {
       accepted,
       cases,
-      differences: [...found.values()].sort((a, b) => b.count - a.count),
+      differences: [...broken, ...[...found.values()].sort((a, b) => b.count - a.count)],
       documents,
       loggedIn,
       onPurpose,
