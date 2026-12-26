@@ -24,6 +24,7 @@ export type Field = {
 export type Collection = {
   auth?: unknown
   fields?: Field[]
+  isGlobal?: boolean
   slug: string
   trash?: boolean
   upload?: unknown
@@ -400,6 +401,9 @@ export const withServers = async <T>(
   const folder = path.join(resultsDir, ownDatabases ? 'writes' : 'random', name)
   await rm(folder, { force: true, recursive: true })
   await mkdir(folder, { recursive: true })
+  if (app === 'lexical-mdx') {
+    await $`git clean -fdq test/lexical-mdx`.cwd(payloadDir)
+  }
   const create = async (prefix: string) => ({
     ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
     PAYLOAD_DATABASE: database,
@@ -424,7 +428,7 @@ export const withServers = async <T>(
     const collections = (config.collections as Collection[]).filter(
       ({ auth, slug, upload }) => !auth && (ownDatabases || !upload) && !slug.startsWith('payload-'),
     )
-    if (!collections.length) {
+    if (!collections.length && !(ownDatabases && config.globals?.length)) {
       return
     }
 

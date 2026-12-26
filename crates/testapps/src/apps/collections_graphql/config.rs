@@ -3,7 +3,7 @@ use cargohold::{
     FieldHookArgs, GraphqlConfig, GraphqlOperation, Localization, Result, TypescriptConfig, Value,
     checkbox, collapsible, field, group,
     js::{Header, Js, Prop},
-    number, point, relationship, row, tab, tabs, text, unnamed_tab, upload,
+    json, number, point, relationship, row, tab, tabs, text, unnamed_tab, upload,
 };
 
 fn relation() -> Collection {
@@ -145,9 +145,8 @@ fn content_type() -> Collection {
     Collection::new("content-type")
         .read_access(|_| true)
         .field(
-            text("contentType").after_read(|args: FieldHookArgs| {
-                args.req.headers.header("content-type").to_json()
-            }),
+            text("contentType")
+                .after_read(|args: FieldHookArgs| json!(args.req.headers.header("content-type"))),
         )
         .versions(false)
 }

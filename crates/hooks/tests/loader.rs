@@ -1,6 +1,9 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering::Relaxed},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering::Relaxed},
+    },
+    time::Duration,
 };
 
 use cargohold::{
@@ -194,5 +197,29 @@ fn every_waiter_hears_of_an_error() {
         for task in [load(1), load(2), load(1)] {
             assert_eq!(task.await.unwrap().unwrap_err().message, "No.");
         }
+    });
+}
+
+#[test]
+fn documents_that_wait_for_other_ones_are_loaded() {
+    run(async {
+        let cms = cms([collection("posts")
+            .field(text("title"))
+            .field(relationship("parent", "posts"))])
+        .await;
+        let first = create(&cms, "posts", document! { "title": "a" }).await;
+        create(&cms, "posts", document! { "title": "b", "parent": first }).await;
+        let req = cms.request(RequestOptions::default());
+        let load = |id: i64, depth| Load {
+            current_depth: Some(depth),
+            depth: Some(2),
+            ..Load::new("posts", id)
+        };
+        let docs = load_all(&req, [load(2, 1), load(1, 2)]);
+        let docs = tokio::time::timeout(Duration::from_secs(5), docs)
+            .await
+            .unwrap();
+        assert_eq!(docs[0].as_ref().unwrap()["parent"]["title"], "a");
+        assert_eq!(docs[1].as_ref().unwrap()["title"], "a");
     });
 }

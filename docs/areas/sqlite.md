@@ -44,6 +44,8 @@ What differs from Payload on purpose:
 - Changed tables are rebuilt where drizzle-kit writes SQL that fails or loses data: a new column that cannot be added in place, a deleted column with an index, a new reference with `on delete`. Foreign keys are switched off while a table is rebuilt, so no referring rows are deleted.
 - Numbers keep all their digits. Payload cuts those in arrays, blocks and translations to 15 digits when it reads them.
 - A filter can have any number of conditions. SQLite stops at 1,000.
+- A number or `true` in a text field is stored as `5` or `true`. Payload stores `5.0` and `1.0`, because its driver sends every number as a decimal.
+- An unknown `_status` is refused, like on Postgres. Payload stores it.
 - A list or an object in a text field is stored as JSON. Payload answers with an error, because its driver refuses them.
 - Turso keeps a small table `__turso_internal_seq_…` next to each table that it creates with `AUTOINCREMENT`, which is off by default.
 
