@@ -40,6 +40,8 @@ const databaseValues = [
   'allowAdditionalKeys',
   'allowIDOnCreate',
   'bulkOperationsSingleTransaction',
+  'collation',
+  'useJoinAggregations',
 ]
 
 const read = (value: any, keys: string) =>

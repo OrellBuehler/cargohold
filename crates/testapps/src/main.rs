@@ -17,8 +17,9 @@ use std::{
 };
 
 use cargohold::{
-    Config, DatabaseAdapter, Db, Error, IdColumn, Program, Result, SanitizedConfig, Start, Value,
-    db::PushSchema, json, log_to_stderr, mongodb, postgres, run_command, serve, sqlite, start_with,
+    Config, DatabaseAdapter, Db, Error, IdColumn, MongoDb, Program, Result, SanitizedConfig, Start,
+    Value, db::PushSchema, json, log_to_stderr, mongodb, postgres, run_command, serve, sqlite,
+    start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -176,12 +177,16 @@ fn read_config() -> Result<Config> {
 
 fn with_database(app: App, url: String) -> Config {
     match env::var("PAYLOAD_DATABASE").unwrap_or_default().as_str() {
-        "mongodb" => on(app, mongodb(url).ensure_indexes(true)),
+        "mongodb" => on(app, mongo(url)),
         "sqlite" => on(app, sqlite(url).auto_increment(true)),
         "sqlite-uuid" => on(app, sqlite(url).id_type(IdColumn::Uuid)),
         "sqlite-uuidv7" => on(app, sqlite(url).id_type(IdColumn::UuidV7)),
         _ => app(Config::new("TEST_SECRET", postgres(url))),
     }
+}
+
+fn mongo(url: String) -> MongoDb {
+    mongodb(url).ensure_indexes(true)
 }
 
 fn on(app: App, database: impl DatabaseAdapter + Clone + 'static) -> Config {
@@ -200,6 +205,7 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         }),
         false => Start::Production,
     };
+    let db = mongo(url.clone());
     let config = with_database(app, url);
     let cms = start_with(with_defaults(&options.app, config), mode).await?;
 
@@ -224,7 +230,7 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
         keep_running = Some(stop);
     }
     let handler = {
-        let running = Arc::new(Running::new(cms.clone()));
+        let running = Arc::new(Running::new(cms.clone(), db));
         move |request| {
             let running = running.clone();
             async move { control(&running, request).await }

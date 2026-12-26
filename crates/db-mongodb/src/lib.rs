@@ -133,8 +133,8 @@ impl MongoDb {
         self
     }
 
-    pub fn collation(mut self, collation: Collation) -> Self {
-        self.collation = Some(collation);
+    pub fn collation(mut self, collation: impl Into<Option<Collation>>) -> Self {
+        self.collation = collation.into();
         self
     }
 

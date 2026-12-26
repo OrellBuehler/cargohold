@@ -1,10 +1,11 @@
 use cargohold_contracts::{
-    Document, DocumentExt, Entity, Error, Field, FieldError, FieldKind, Find, Id, Label, Req,
-    Result, SanitizedConfig, Value, Where, field,
+    Document, DocumentExt, Entity, EntityConfig, Error, Field, FieldError, FieldKind, Find, Id,
+    Label, Req, Result, SanitizedConfig, SanitizedIndex, Value, Where, db, field,
 };
 use cargohold_fields::find_block;
+use cargohold_hooks::{Validated, flatten_locale};
 
-use crate::Collection;
+use crate::{Collection, db_context};
 
 struct UniqueValue {
     label: Option<Label>,
@@ -101,17 +102,108 @@ async fn is_taken(
     Ok(found.docs.iter().any(|doc| doc.id().as_ref() != id))
 }
 
+fn is_present<'a>(value: &Value, mut path: impl Iterator<Item = &'a str> + Clone) -> bool {
+    if let Value::Array(rows) = value {
+        return rows.iter().any(|row| is_present(row, path.clone()));
+    }
+    let Some(name) = path.next() else {
+        return true;
+    };
+    let inner = value.as_object().and_then(|value| value.get(name));
+    inner.is_some_and(|value| is_present(value, path))
+}
+
+fn has_path(data: &Document, path: &str) -> bool {
+    let mut path = path.split('.');
+    let value = path.next().and_then(|name| data.get(name));
+    value.is_some_and(|value| is_present(value, path))
+}
+
+/// MongoDB leaves documents out of an index that lack one of the required paths. `null` counts as
+/// present there, but not for the operator `exists`, so stored documents are looked at.
+async fn is_index_taken(
+    req: &Req,
+    collection: &Collection,
+    id: Option<&Id>,
+    index: &SanitizedIndex,
+    validated: &Validated,
+) -> Result<bool> {
+    let required = match req.cms.db.name() {
+        "mongoose" => index.require_exists.as_slice(),
+        _ => &[],
+    };
+    let is_localized = index.fields.iter().any(|field| field.path_has_localized)
+        || required.iter().any(|path| path.path_has_localized);
+    let localization = req.cms.config.localization.as_ref();
+    let locales: Vec<Option<&str>> = match localization {
+        Some(localization) if is_localized && !required.is_empty() => {
+            let locales = localization.locales.iter();
+            locales.map(|locale| Some(locale.code.as_str())).collect()
+        }
+        _ => vec![None],
+    };
+    for locale in locales {
+        let (req, data) = match locale {
+            Some(locale) => {
+                let req = req.with(|parts| parts.locale = Some(locale.into()));
+                let entity = EntityConfig::Collection(collection.clone());
+                let data = flatten_locale(&req, &entity, &validated.with_locales);
+                (req, data)
+            }
+            None => (req.clone(), validated.data.clone()),
+        };
+        if required.iter().any(|it| !has_path(&data, &it.path)) {
+            continue;
+        }
+        let values = index.fields.iter();
+        let values = values.map(|indexed| (&indexed.path, value_at(&data, &indexed.path)));
+        let has_empty = values.clone().any(|(_, value)| value.is_none());
+        if has_empty && required.is_empty() {
+            continue;
+        }
+        let filter = values.fold(Where::default(), |filter, (path, value)| {
+            filter.and(field(path.as_str()).equals(value.cloned().unwrap_or_default()))
+        });
+        let is_indexed = |path: &str| index.fields.iter().any(|field| field.path == path);
+        let is_covered = !has_empty && required.iter().all(|it| is_indexed(&it.path));
+        let is_taken = if required.is_empty() || is_covered {
+            is_taken(&req, collection, id, filter).await?
+        } else {
+            let find = db::Find {
+                filter,
+                locale: locale.map(Into::into),
+                pagination: false,
+                ..db::Find::new(collection.slug.as_str())
+            };
+            let found = req.cms.db.find(&db_context(&req), find).await?;
+            found.docs.iter().any(|doc| {
+                doc.id().as_ref() != id
+                    && required.iter().all(|it| match locale {
+                        Some(locale) => {
+                            has_path(doc, &it.localized_path.replace("<locale>", locale))
+                        }
+                        None => has_path(doc, &it.path),
+                    })
+            })
+        };
+        if is_taken {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) async fn check_unique(
     req: &Req,
     collection: &Collection,
     id: Option<&Id>,
-    data: &Document,
+    validated: &Validated,
 ) -> Result<()> {
     let mut walk = Walk {
         config: &req.cms.config,
         found: Vec::new(),
     };
-    walk.level(&collection.fields, data, "", false);
+    walk.level(&collection.fields, &validated.data, "", false);
 
     let mut taken = Vec::new();
     for UniqueValue { label, path, value } in walk.found {
@@ -125,15 +217,7 @@ pub(crate) async fn check_unique(
         .iter()
         .filter(|index| index.unique)
     {
-        let filters = index.fields.iter().map(|indexed| {
-            let value = value_at(data, &indexed.path)?;
-            Some(field(indexed.path.as_str()).equals(value.clone()))
-        });
-        let Some(filters) = filters.collect::<Option<Vec<Where>>>() else {
-            continue;
-        };
-        let filter = filters.into_iter().fold(Where::default(), Where::and);
-        if is_taken(req, collection, id, filter).await? {
+        if is_index_taken(req, collection, id, index, validated).await? {
             let fields = index.fields.iter();
             taken.extend(fields.map(|indexed| {
                 let label = visible(indexed.field.label.as_ref());
