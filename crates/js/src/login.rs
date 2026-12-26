@@ -40,7 +40,7 @@ pub async fn create_auth_token(
 ) -> Result<Value> {
     let text = |name: &str| options.prop(name).string();
     let session = NewSession {
-        kind: text("type").unwrap_or_default(),
+        kind: text("type"),
         label: text("label"),
         metadata: options.prop("metadata").cloned(),
     };
