@@ -14,7 +14,9 @@ use cargohold::{
     TransformedRequest, TransformedVariant, UpdateById, UploadHandlerArgs, UploadInstructions,
     UploadTransformer, Value,
     db::{DbContext, Find, FindOne, UpdateOne, UpdateVersion},
-    document, field, handle, json, register_upload_variants, sharp_transformer, start_with, text,
+    document, field, handle,
+    images::{Load, Output, Sharp},
+    json, register_upload_variants, sharp_transformer, start_with, text,
 };
 use http::{Method, Request, StatusCode};
 
@@ -781,6 +783,53 @@ async fn public_files_have_the_address_of_the_provider() {
     assert_eq!(doc.text("url"), Some("https://cdn.example.test//a.png"));
     let small = doc.at("variants.small.url").and_then(Value::as_str);
     assert_eq!(small, Some("https://cdn.example.test/small/a-10x10.png"));
+}
+
+#[tokio::test]
+async fn an_avif_image_becomes_png_and_its_sizes_stay_avif() {
+    let format = |name: &str| document! { "format": name };
+    let options = SharpCollection::new()
+        .format_options(format("png"))
+        .variants([ImageSize::new("small").width(32)]);
+    let site = Site::with_transformer(
+        |_, plugin| plugin,
+        [],
+        sharp_transformer().collection("single", options),
+    )
+    .await;
+    let data = Bytes::from_static(include_bytes!("two-colours.avif"));
+    let upload = File {
+        mimetype: "image/avif".into(),
+        ..file("a.avif", data)
+    };
+    let doc = site.create("single", upload).await.unwrap();
+    let of = |path: &str| doc.at(path).cloned().unwrap_or_default();
+    assert_eq!(of("mimeType"), json!("image/png"));
+    assert_eq!([of("width"), of("height")], [json!(64), json!(48)]);
+    assert_eq!(of("variants.small.mimeType"), json!("image/avif"));
+    assert_eq!(
+        [of("variants.small.width"), of("variants.small.height")],
+        [json!(32), json!(24)]
+    );
+
+    let read = async |path: &str| {
+        let url = of(path);
+        let (status, data) = site.send(Method::GET, url.as_str().unwrap()).await;
+        assert_eq!(status, StatusCode::OK);
+        data
+    };
+    let small = read("variants.small.url").await;
+    let png = Output::from_document(&format("png")).unwrap();
+    let small = Sharp::new(small, Load::default()).to_format(png);
+    for (data, width) in [(read("url").await, 64), (small.encode().unwrap().data, 32)] {
+        let image = image::load_from_memory(&data).unwrap().into_rgb8();
+        assert_eq!(image.width(), width);
+        for (x, colour) in [(2, [200, 30, 40]), (width - 3, [30, 60, 210])] {
+            let pixel = image.get_pixel(x, 5).0;
+            let is_close = |(a, b): (u8, u8)| a.abs_diff(b) < 12;
+            assert!(pixel.into_iter().zip(colour).all(is_close), "{pixel:?}");
+        }
+    }
 }
 
 #[tokio::test]
