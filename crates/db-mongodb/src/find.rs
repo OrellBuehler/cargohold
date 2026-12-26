@@ -250,7 +250,11 @@ impl<'a> Access<'a> {
                     total_pages: pages,
                 }
             }
-            None => PageInfo::unpaged(found, if is_aggregated { limit } else { found }, 1),
+            None if is_aggregated => PageInfo {
+                page,
+                ..PageInfo::unpaged(found, limit, 1)
+            },
+            None => PageInfo::unpaged(found, found, 1),
         };
         Ok(Page { docs, info })
     }

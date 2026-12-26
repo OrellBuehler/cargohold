@@ -159,7 +159,11 @@ impl Access<'_> {
             descending: true,
         };
         let given = sort.into_iter().flat_map(Sort::keys);
-        let mut keys: Vec<SortKey<'_>> = given.collect();
+        let is_path = |key: &SortKey<'_>| {
+            let mut segments = key.path.split('.');
+            segments.all(|segment| !segment.is_empty() && !segment.starts_with('$'))
+        };
+        let mut keys: Vec<SortKey<'_>> = given.filter(is_path).collect();
         let is_total =
             is_shared || !is_version && keys.iter().any(|key| is_unique(fields.list, key.path));
         let has_fallback = keys.iter().any(|key| key.path == fallback.path);

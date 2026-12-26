@@ -2,6 +2,7 @@ mod common;
 
 use cargohold::{
     Cms, Collection, CompoundIndex, Config, Error, Join, Joins, Localization, Sort, Value,
+    checkbox,
     db::{
         Create, DbContext, DeleteMany, DropDatabase, Execute, ExecuteScript, Find, FindOne, Reset,
         UpdateMany, UpdateOne,
@@ -417,6 +418,44 @@ async fn places_are_only_searched_in_points() {
             let error = search("title").await.unwrap_err();
             let path = format!("title.{operator}");
             assert_eq!(error.data, Some(json!([{ "path": path }]).into()));
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn text_from_a_query_string_is_converted() {
+    with_database("converted", async |db, _| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(text("title"))
+            .field(number("rank"))
+            .field(checkbox("done"));
+        let cms = start(Config::new("secret", db).collection(posts)).await;
+        let ctx = DbContext::default();
+        for post in [
+            json!({ "title": "a", "rank": 0, "done": false }),
+            json!({ "title": "b", "rank": 2, "done": true }),
+            json!({ "title": "c" }),
+        ] {
+            create(&cms, &ctx, "posts", post.as_object().unwrap().clone()).await;
+        }
+        let cases = [
+            ("done", "equals", json!("0"), "a"),
+            ("done", "equals", json!("True"), "b"),
+            ("rank", "exists", json!("2"), "ab"),
+            ("rank", "exists", json!("false"), "c"),
+            ("rank", "in", json!("0,2"), "ab"),
+            ("rank", "not_in", json!(["", "2"]), "a"),
+            ("title", "exists", json!("2"), ""),
+        ];
+        for (path, operator, value, expected) in cases {
+            let find = Find::new("posts")
+                .filter(json!({ path: { operator: value } }))
+                .sort([".rank", "title", "-title.", "$x"]);
+            let found = titles(&cms, &ctx, find).await;
+            let found: String = found.iter().filter_map(Value::as_str).collect();
+            assert_eq!(found, expected, "{path} {operator} {value}");
         }
     })
     .await;

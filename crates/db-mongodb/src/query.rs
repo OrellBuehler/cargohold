@@ -402,7 +402,14 @@ fn by_value(field: &Field, path: &str, operator: Operator, value: &Value) -> Opt
         let values = values
             .iter()
             .filter(|value| !matches!((&kind, value), (Kind::Date, Value::String(text)) if parse_date(text).is_none()));
-        let values: Vec<Bson> = values.map(convert).collect();
+        let values: Vec<Bson> = values
+            .map(|value| match value {
+                Value::String(text) if text.is_empty() && matches!(kind, Kind::Number) => {
+                    Bson::Null
+                }
+                value => convert(value),
+            })
+            .collect();
         return Some(compared(path, operator, values.into()));
     }
     if let (Kind::Date, Value::String(text)) = (&kind, value) {

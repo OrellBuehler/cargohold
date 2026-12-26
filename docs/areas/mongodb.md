@@ -30,6 +30,7 @@ The storage:
 
 - `mongodb("mongodb://..")` has the options of Payload's `mongooseAdapter`: `allow_additional_keys`, `allow_id_on_create`, `auto_pluralization`, `big_int_ids`, `bulk_operations_single_transaction`, `clear_instead_of_drop` (`useAlternativeDropDatabase`), `client_options` (`connectOptions`), `collation`, `ensure_indexes`, `fallback_sort`, `index_hints`, `join_aggregations`, `migration_dir`, `migrations`, `migrate_on_start`, `transactions` and `transaction_options`. `for_cosmos_db`, `for_document_db` and `for_firestore` are Payload's `compatibilityOptions`.
 - Documents are stored as Mongoose writes them: the same types, the same order of fields, ObjectIDs, `__v`, and the same collections and indexes. `PAYLOAD_DATABASE=mongodb bun crates/storage-check/run.ts writes` makes the same random writes with Payload and with Cargohold in two databases, for the 127 test apps that Payload itself starts on MongoDB. Every answer, every stored document and every index is the same.
+- `bun compat/run.ts random --database mongodb` and `writes` send random requests to Payload and Cargohold. Reads of all apps were gone through on 2026-12-26: what still differs in this area is listed below and in `compat/random.toml`.
 - Payload's own operations work on our storage: `PAYLOAD_DATABASE=mongodb bun crates/storage-check/run.ts tests <suite>`. All of its suites pass, except for seven tests that replace or look into Mongoose's models, connection or queries: five of `joins`, one each of `database` and `relationships`.
 - Transactions need a replica set, and `replicaSet` in the URL, as in Payload. A transaction that lost against another one can be told by `is_write_conflict(&error)`.
 - Payload's predefined migrations for MongoDB work: `localize-status`, `relationships-v2-v3`, `sizes-to-variants` and `versions-v1-v2`.
@@ -43,10 +44,10 @@ Filters:
 
 - A value that does not fit the type of the field matches nothing. Payload answers with a server error or searches for `null`. An invalid id matches nothing, `not_equals` with one matches every document, and it is left out of a list.
 - Values are converted by the type of the field everywhere, also inside blocks.
-- `in` and `not_in` work on `relationTo`, `exists` works on `id`, and `not_equals`, `in` and `not_in` take `{ relationTo, value }`.
+- `in` and `not_in` work on `relationTo`, `exists` works on `id` and through relationships, and `not_equals`, `in` and `not_in` take `{ relationTo, value }`.
 - Relationships to several collections use the language of the request when they are translated.
 - 24 letters that look like an ObjectID are searched as text in `contains` on a text field.
-- `not_like` on a date or a relationship leaves out that value. Payload finds only the documents that have it.
+- `not_like` leaves out a value that is no text, such as a date or a number. Payload finds only the documents that have it. `like` works with `false`, 0 and what is no number, Payload ignores the condition.
 - Lists of dates work in `in`, `not_in` and `all`.
 - `near` without a distance or with an impossible place matches nothing. Counts with `near` are exact, and documents found with `near` have their join fields.
 - `near`, `within` and `intersects` are an error on fields that are no points, as on Postgres.
@@ -54,11 +55,12 @@ Filters:
 
 Reading:
 
-- Sorting by a translated field inside a group or an array uses the language of the request. Sorting by a field of a related document also works in versions and join fields.
+- Sorting by a translated field inside a group or an array uses the language of the request. The name of a block works too. Sorting by a field of a related document also works in versions and join fields.
 - Join fields sort by all given fields, Payload by the first one.
-- A join field that is read in all languages has the documents of all languages.
+- A join field that is read in all languages has the documents of all languages. One inside a translated group has its documents.
+- Documents in a join field to several collections have only `relationTo` and `value`, not also `_id` and the fields they are sorted by.
 - `skip` moves the start of `find`.
-- A limit that is negative or no number gives all documents, as on Postgres. Payload gives 10 or none on MongoDB.
+- A limit that is negative or no number gives all documents, and a page that is no number is page 1, as on Postgres.
 - `select` takes every value except `false` as `true`, as on Postgres.
 
 Writing:

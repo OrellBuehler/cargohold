@@ -89,7 +89,7 @@ difference = '^status: Payload 400, Cargohold 200 '
 [[on_purpose]]
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
-request = '\[localizedBlocks\.nestedArray\.'
+request = '\[localizedBlocks\.nestedArray\.|\bg1\.g2\.g2a1\.'
 difference = '^status: Payload 400, Cargohold 200 '
 
 [[on_purpose]]
@@ -215,7 +215,7 @@ difference = '^body\.'
 area = "mongodb"
 databases = ["mongodb"]
 reason = "`not_like` leaves out a value that is no text, Payload finds only the documents that have it"
-request = '^(checkbox|date|number|relationship|upload)( of several blocks)? not_like='
+request = '(^(checkbox|date|number|relationship|upload)( of several blocks)? not_like=)|(\[[^\]]+\]\[not_like\])=[^\n]*&\S*\4='
 difference = '^body\.'
 
 [[on_purpose]]
@@ -255,22 +255,21 @@ difference = '^body\.'
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "Documents in join fields to several collections have no `_id` besides their `id`"
-difference = '\._id: Payload "[^"]+", Cargohold nothing$'
+reason = "Documents in join fields to several collections have no `_id` and no fields they are sorted by, as on the other databases"
+difference = '\.docs\.\d+\.(_id|createdAt|updatedAt): Payload [^,]+, Cargohold nothing$'
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
-reason = "`like` with `false` finds the documents that have it, Payload ignores the condition"
-request = '^checkbox( of several blocks)? like='
+reason = "`like` on a field that is no text finds the documents that have the value. Payload ignores `false`, 0 and what is no number"
+request = '^(checkbox|number)( of several blocks)? like='
 difference = '^body\.'
 
 [[on_purpose]]
 area = "mongodb"
 databases = ["mongodb"]
 reason = "Join fields inside a translated group have their documents"
-request = '^/(categories|posts)\b'
-difference = '\bdetails\.relatedPosts: Payload nothing, Cargohold '
+difference = '\b(details\.(arrayPosts|relatedPosts)|group\.orderableJoinField): Payload nothing, Cargohold '
 
 [[on_purpose]]
 area = "test-harness"
@@ -278,3 +277,38 @@ databases = ["mongodb"]
 reason = "The app has this field only on MongoDB, and it is ported for Postgres"
 request = '^/draft-join-'
 difference = '\blocalizedDocuments: Payload \{.*, Cargohold nothing$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`exists` works on ids and through relationships"
+request = '\[(id|postCategoryID|\S*[vV]irtual\S*)\]\[exists\]'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A page that is no number is page 1, as on the other databases"
+request = '[?&]page=(?!-?[\d.]+(&|$))'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "An id that is no number matches nothing in a collection with numbers as ids"
+request = '\[id\]\[(contains|equals|like|not_equals)\]='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Values are converted by the type of the field inside blocks too"
+request = '\[[^\]]*([bB]lock|[lL]ayout)[^\]]*\]\['
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Sorting works for the names of blocks and for translated fields inside groups, arrays and blocks"
+request = '[?&]sort=-?\w+\.'
+difference = '^body\.docs\.\d+\.'
