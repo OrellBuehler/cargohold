@@ -158,18 +158,21 @@ impl Issue {
     fn known_message(&self, input: Option<&Value>) -> String {
         let part = |key: &str| self.parts.get(key).to_text();
         let size = |limit: &str, adjective: &str| {
-            let adjective = match self.parts.contains_key("exact") {
+            let adjective = match self.parts.get("exact").is_truthy() {
                 true => "exactly ",
-                false if self.parts["inclusive"] == true => adjective,
+                false if self.parts.get("inclusive").is_truthy() => adjective,
                 false => &adjective[..1],
             };
-            let origin = part("origin");
+            let origin = self.parts.get("origin").defined_or("value").to_text();
             let limit = part(limit);
-            match origin.as_str() {
-                "string" => format!("{origin} to have {adjective}{limit} characters"),
-                "array" => format!("{origin} to have {adjective}{limit} items"),
-                _ => format!("{origin} to be {adjective}{limit}"),
-            }
+            let unit = match origin.as_str() {
+                "array" | "set" => "items",
+                "file" => "bytes",
+                "map" => "entries",
+                "string" => "characters",
+                _ => return format!("{origin} to be {adjective}{limit}"),
+            };
+            format!("{origin} to have {adjective}{limit} {unit}")
         };
         match self.parts["code"].as_str().unwrap_or_default() {
             "invalid_type" => {
@@ -183,7 +186,7 @@ impl Issue {
                     part("expected")
                 )
             }
-            "invalid_value" => match self.parts["values"].list().map(Vec::as_slice) {
+            "invalid_value" => match self.parts.get("values").list().map(Vec::as_slice) {
                 Some([value]) => format!("Invalid input: expected {}", listed([value], "|")),
                 values => format!(
                     "Invalid option: expected one of {}",
@@ -205,10 +208,10 @@ impl Issue {
                 format!("Invalid number: must be a multiple of {}", part("divisor"))
             }
             "unrecognized_keys" => {
-                let keys = self.parts["keys"].list().map(Vec::as_slice);
-                let keys = keys.unwrap_or_default();
+                let keys = self.parts.get("keys");
+                let keys = keys.each();
                 let ending = if keys.len() > 1 { "s" } else { "" };
-                format!("Unrecognized key{ending}: {}", listed(keys, ", "))
+                format!("Unrecognized key{ending}: {}", listed(&*keys, ", "))
             }
             "invalid_key" => format!("Invalid key in {}", part("origin")),
             "invalid_union" => match self.parts.get("options").list() {

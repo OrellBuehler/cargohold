@@ -252,7 +252,10 @@ impl<'a> Translator<'_, 'a> {
                         return stop("has an unknown list item");
                     };
                     let term = self.value(element)?;
-                    items.push(self.json(&term, false)?);
+                    items.push(match term.kind {
+                        Kind::Undefined => "null".into(),
+                        _ => self.json(&term, false)?,
+                    });
                 }
             }
         }

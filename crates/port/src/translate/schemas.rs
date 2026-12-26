@@ -138,6 +138,15 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn holds_issues(&mut self, list: &Expression<'a>) -> bool {
+        let Some(Part::Static(member)) = part(list) else {
+            return false;
+        };
+        let is_named = member.property.name == "issues";
+        is_named
+            && matches!(self.value(&member.object), Ok(args) if args.kind == Kind::Fields(REFINEMENT))
+    }
+
     pub fn schema_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         let arguments = only_expressions(&call.arguments).unwrap_or_default();
         let (Some(Part::Static(callee)), [value]) = (part(&call.callee), arguments.as_slice())

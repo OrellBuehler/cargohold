@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 0 |
 | Fields | 0 |
 | Endpoints | 0 |
-| Functions | 292 of 292 |
+| Functions | 304 of 304 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 262 of 262 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 273 of 273 |
 
 ## Left to do
 

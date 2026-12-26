@@ -4,11 +4,25 @@ use cargohold::{
     BeforeChangeArgs, Document, Error, Result, Value,
     http::StatusCode,
     js::{
-        Assign, Js, Parsed, Prop, Schema, ZodError, get_utc_full_year, iso_date, join_lists,
-        pattern, run, time_of, without, zod,
+        Assign, Js, Parsed, Prop, Refinement, Schema, Set, ZodError, add, get_utc_full_year,
+        iso_date, join_lists, parse_int, pattern, run, time_of, without, zod,
     },
     json,
 };
+
+fn schemas() -> &'static Schema {
+    static SCHEMAS: LazyLock<Schema> = LazyLock::new(|| {
+        zod::union([
+            zod::string(),
+            zod::number(),
+            zod::boolean(),
+            zod::null(),
+            zod::array(zod::lazy(schemas)),
+            zod::record(zod::string(), zod::lazy(schemas)),
+        ])
+    });
+    &SCHEMAS
+}
 
 fn texts() -> &'static Value {
     static TEXTS: LazyLock<Value> = LazyLock::new(|| {
@@ -366,6 +380,207 @@ fn numbers_within() -> &'static Schema {
             .message("too large")
     });
     &NUMBERS_WITHIN
+}
+
+fn passwords() -> &'static Schema {
+    static PASSWORDS: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            ("confirm", zod::string()),
+            ("password", zod::string().min(8)),
+        ])
+        .refine_with(passwords_refines)
+        .refine(|value: Option<&Value>| !value.prop("password").is("secret-1"))
+        .message("Too well known")
+    });
+    &PASSWORDS
+}
+
+fn passwords_refines(args: &mut Refinement) {
+    if !args.value.prop("confirm").is(args.value.prop("password")) {
+        args.add_issue(json!({
+            "code": "custom",
+            "message": "Passwords do not match",
+            "path": ["confirm"],
+        }));
+    }
+    if pattern!(r"^(.)\1+$").test(args.value.prop("password")) {
+        args.add_issue(json!("Only one letter"));
+    }
+}
+
+fn parsed() -> &'static Schema {
+    static PARSED: LazyLock<Schema> = LazyLock::new(|| zod::string().transform_with(parsed_change));
+    &PARSED
+}
+
+fn parsed_change(args: &mut Refinement) -> Option<Value> {
+    let number = parse_int(args.value, 10);
+    if number.is_nan() {
+        args.add_issue(json!(Some(Value::from(
+            Document::new().with("code", "custom").with(
+                "message",
+                format!("{} is not a number", args.value.to_text())
+            )
+        ))));
+        return None;
+    }
+    number.to_json()
+}
+
+fn pushed() -> &'static Schema {
+    static PUSHED: LazyLock<Schema> = LazyLock::new(|| {
+        zod::string()
+            .coerced()
+            .refine_with(pushed_pushes)
+            .refine_with(pushed_pushes_2)
+    });
+    &PUSHED
+}
+
+fn pushed_pushes(args: &mut Refinement) {
+    if args.value.length().to_number() > 2.0 {
+        args.push_issue(json!(Some(Value::from(
+            Document::new()
+                .with("code", "too_big")
+                .with("input", args.value)
+                .with("maximum", 2)
+                .with("origin", "string")
+        ))));
+    }
+}
+
+fn pushed_pushes_2(args: &mut Refinement) {
+    if args.value.starts_with("a") {
+        args.push_issue(json!(Some(Value::from(
+            Document::new()
+                .with("code", "custom")
+                .with("input", args.value)
+                .with("message", "Starts with a")
+        ))));
+    }
+}
+
+fn split() -> &'static Schema {
+    static SPLIT: LazyLock<Schema> =
+        LazyLock::new(|| zod::preprocess_with(split_change, zod::array(zod::string().min(1))));
+    &SPLIT
+}
+
+fn split_change(args: &mut Refinement) -> Option<Value> {
+    if args.value.type_of() != "string" {
+        args.add_issue(json!({ "code": "custom", "message": "Not a text" }));
+        return args.value.cloned();
+    }
+    args.value.split(",").list().map(|items| {
+        items
+            .iter()
+            .map(|part| part.trimmed().to_json())
+            .collect::<Value>()
+    })
+}
+
+fn category() -> &'static Schema {
+    static CATEGORY: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            ("children", zod::array(zod::lazy(category)).optional()),
+            ("name", zod::string()),
+        ])
+    });
+    &CATEGORY
+}
+
+fn menu() -> &'static Schema {
+    static MENU: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            ("label", zod::string().min(1)),
+            ("items", zod::array(zod::lazy(menu)).optional()),
+        ])
+    });
+    &MENU
+}
+
+fn file() -> &'static Schema {
+    static FILE: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            (
+                "category",
+                zod::object([
+                    ("children", zod::array(zod::lazy(category)).optional()),
+                    ("name", zod::string()),
+                ]),
+            ),
+            (
+                "values",
+                zod::union([
+                    zod::string(),
+                    zod::number(),
+                    zod::boolean(),
+                    zod::null(),
+                    zod::array(zod::lazy(schemas)),
+                    zod::record(zod::string(), zod::lazy(schemas)),
+                ]),
+            ),
+        ])
+    });
+    &FILE
+}
+
+fn cart() -> &'static Schema {
+    static CART: LazyLock<Schema> = LazyLock::new(|| {
+        zod::object([
+            (
+                "items",
+                zod::array(zod::object([
+                    ("id", zod::string()),
+                    ("price", zod::number()),
+                ])),
+            ),
+            ("limit", zod::number()),
+        ])
+        .refine_with(cart_refines)
+        .refine(|value: Option<&Value>| value.prop("items").length().to_number() > 0.0)
+        .message("Empty")
+    });
+    &CART
+}
+
+fn cart_refines(args: &mut Refinement) {
+    let mut seen = Set::default();
+    for (item, index) in args
+        .value
+        .prop("items")
+        .list()
+        .into_iter()
+        .flatten()
+        .zip(0i64..)
+    {
+        if seen.contains(item.prop("id")) {
+            args.add_issue(json!(Some(Value::from(
+                Document::new()
+                    .with("code", "custom")
+                    .with("fatal", true)
+                    .with("message", "Twice")
+                    .with("path", json!(["items", index, "id"]))
+            ))));
+        }
+        seen.add(item.prop("id"));
+    }
+    let total = run(|| {
+        let mut sum: Option<Value> = Some(json!(0));
+        for item_2 in args.value.prop("items").list().into_iter().flatten() {
+            sum = run(|| Some(add(&sum, item_2.prop("price"))));
+        }
+        sum
+    });
+    if total.is_above(args.value.prop("limit")) {
+        args.add_issue(json!(Some(Value::from(
+            Document::new()
+                .with("code", "too_big")
+                .with("inclusive", true)
+                .with("maximum", args.value.prop("limit"))
+                .with("origin", "number")
+        ))));
+    }
 }
 
 fn profile() -> &'static Schema {
@@ -1682,4 +1897,221 @@ fn schema_17() -> &'static Schema {
         )
     });
     &SCHEMA_17
+}
+
+pub fn schemas_before_change_28(mut args: BeforeChangeArgs) -> Option<Document> {
+    args.data.assign(
+        "passwords",
+        json!([
+            { "confirm": "secret-1", "password": "secret-1" },
+            { "confirm": "secret-2", "password": "secret-1" },
+            { "confirm": "", "password": "short" },
+            { "password": "aaaaaaaaaaaa", "confirm": "aaaaaaaaaaaa" },
+            {},
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|value| outcome(&passwords().safe_parse(value)))
+                .collect::<Value>()
+        }),
+    );
+    args.data.assign(
+        "pretty",
+        json!([
+            { "confirm": "secret-1", "password": "secret-1" },
+            { "confirm": "secret-2", "password": "secret-1" },
+            { "confirm": "", "password": "short" },
+            { "password": "aaaaaaaaaaaa", "confirm": "aaaaaaaaaaaa" },
+            {},
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|value| {
+                    run(|| {
+                        let result = passwords().safe_parse(value);
+                        if result.success {
+                            return Some(Value::from(
+                                Document::new().with("ok", true).with("value", &result.data),
+                            ));
+                        }
+                        Some(Value::from(
+                            Document::new()
+                                .with("errors", result.error.prettify_error())
+                                .with("ok", false),
+                        ))
+                    })
+                })
+                .collect::<Value>()
+        }),
+    );
+    Some(args.data)
+}
+
+pub fn schemas_before_change_29(mut args: BeforeChangeArgs) -> Option<Document> {
+    args.data.assign(
+        "numbers",
+        json!(["12", "abc", "-3", "0x1f", 7, ""])
+            .list()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|value| outcome(&parsed().safe_parse(value)))
+                    .collect::<Value>()
+            }),
+    );
+    args.data.assign(
+        "pushed",
+        json!(["12", "abc", "-3", "0x1f", 7, ""])
+            .list()
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|value| outcome(&pushed().safe_parse(value)))
+                    .collect::<Value>()
+            }),
+    );
+    args.data.assign(
+        "split",
+        json!(["a, b", "a,,b", "", 3, ["x"]]).list().map(|items| {
+            items
+                .iter()
+                .map(|value| outcome(&split().safe_parse(value)))
+                .collect::<Value>()
+        }),
+    );
+    Some(args.data)
+}
+
+pub fn schemas_before_change_30(mut args: BeforeChangeArgs) -> Option<Document> {
+    args.data.assign(
+        "trees",
+        json!([
+            { "name": "a" },
+            {
+                "children": [
+                    { "name": "b" },
+                    { "children": [{ "name": "c" }], "name": "d" },
+                ],
+                "name": "a",
+            },
+            {
+                "children": [{ "name": "b" }, { "children": [{ "name": 3 }, {}] }],
+                "name": "a",
+            },
+            { "children": "none", "name": "a" },
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|value| outcome(&category().safe_parse(value)))
+                .collect::<Value>()
+        }),
+    );
+    args.data.assign(
+        "menus",
+        json!([
+            { "name": "a" },
+            {
+                "children": [
+                    { "name": "b" },
+                    { "children": [{ "name": "c" }], "name": "d" },
+                ],
+                "name": "a",
+            },
+            {
+                "children": [{ "name": "b" }, { "children": [{ "name": 3 }, {}] }],
+                "name": "a",
+            },
+            { "children": "none", "name": "a" },
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| {
+                    outcome(
+                        &menu().safe_parse(
+                            Document::new()
+                                .with("items", item.prop("children"))
+                                .with("label", item.prop("name")),
+                        ),
+                    )
+                })
+                .collect::<Value>()
+        }),
+    );
+    args.data.assign(
+        "nested",
+        json!([
+            {
+                "items": [{ "label": "x", "items": [{ "label": "y" }] }],
+                "label": "m",
+            },
+            {
+                "items": [{ "label": "x", "items": [{ "label": "" }] }],
+                "label": "m",
+            },
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|value| outcome(&menu().safe_parse(value)))
+                .collect::<Value>()
+        }),
+    );
+    args.data.assign(
+        "files",
+        json!([
+            {
+                "category": { "name": "a" },
+                "values": { "a": [1, { "b": "c" }] },
+            },
+            {
+                "category": { "name": "a", "children": [{}] },
+                "values": [[[]], { "a": null }],
+            },
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|value| outcome(&file().safe_parse(value)))
+                .collect::<Value>()
+        }),
+    );
+    Some(args.data)
+}
+
+pub fn schemas_before_change_31(mut args: BeforeChangeArgs) -> Option<Document> {
+    args.data.assign(
+        "carts",
+        json!([
+            [{ "id": "a", "price": 3 }, { "id": "b", "price": 4 }],
+            [
+                { "id": "a", "price": 3 },
+                { "id": "a", "price": 4 },
+                { "id": "a", "price": 5 },
+            ],
+            [{ "id": "a", "price": 300 }],
+            [],
+        ])
+        .list()
+        .map(|items| {
+            items
+                .iter()
+                .map(|list| {
+                    outcome(
+                        &cart().safe_parse(Document::new().with("items", list).with("limit", 100)),
+                    )
+                })
+                .collect::<Value>()
+        }),
+    );
+    Some(args.data)
 }

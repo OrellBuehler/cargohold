@@ -614,6 +614,7 @@ impl<'a> Translator<'_, 'a> {
         }
         if let Some(Part::Static(callee)) = part(&call.callee)
             && callee.property.name == "push"
+            && !self.holds_issues(&callee.object)
         {
             let mut lines = Vec::new();
             let list = match callee.object.get_inner_expression() {

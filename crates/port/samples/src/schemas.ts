@@ -122,6 +122,88 @@ const numbers = {
   within: z.number().min(0.3, 'too small').max(2.5, { error: 'too large' }),
 }
 
+const passwords = z
+  .object({ confirm: z.string(), password: z.string().min(8) })
+  .superRefine((value, ctx) => {
+    if (value.confirm !== value.password) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Passwords do not match',
+        path: ['confirm'],
+      })
+    }
+    if (/^(.)\1+$/.test(value.password)) {
+      ctx.addIssue('Only one letter')
+    }
+  })
+  .refine((value) => value.password !== 'secret-1', 'Too well known')
+
+const parsed = z.string().transform((value, ctx) => {
+  const number = Number.parseInt(value, 10)
+  if (Number.isNaN(number)) {
+    ctx.addIssue({ code: 'custom', message: `${value} is not a number` })
+    return z.NEVER
+  }
+  return number
+})
+
+const pushed = z.coerce
+  .string()
+  .check((ctx) => {
+    if (ctx.value.length > 2) {
+      ctx.issues.push({ code: 'too_big', input: ctx.value, maximum: 2, origin: 'string' })
+    }
+  })
+  .check((ctx) => {
+    if (ctx.value.startsWith('a')) {
+      ctx.issues.push({ code: 'custom', input: ctx.value, message: 'Starts with a' })
+    }
+  })
+
+const split = z.preprocess((value, ctx) => {
+  if (typeof value !== 'string') {
+    ctx.addIssue({ code: 'custom', message: 'Not a text' })
+    return value
+  }
+  return value.split(',').map((part) => part.trim())
+}, z.array(z.string().min(1)))
+
+type Category = { children?: Category[]; name: string }
+
+const category: z.ZodType<Category> = z.object({
+  children: z.lazy(() => category.array()).optional(),
+  name: z.string(),
+})
+
+const menu = z.object({
+  label: z.string().min(1),
+  get items() {
+    return z.array(menu).optional()
+  },
+})
+
+const json: z.ZodType<unknown> = z.lazy(() =>
+  z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(json), z.record(z.string(), json)]),
+)
+const file = z.object({ category, values: json })
+
+const cart = z
+  .object({ items: z.array(z.object({ id: z.string(), price: z.number() })), limit: z.number() })
+  .superRefine(({ items, limit }, ctx) => {
+    const seen = new Set<string>()
+    items.forEach((item, index) => {
+      if (seen.has(item.id)) {
+        ctx.addIssue({ code: 'custom', fatal: true, message: 'Twice', path: ['items', index, 'id'] })
+      }
+      seen.add(item.id)
+    })
+    const total = items.reduce((sum, item) => sum + item.price, 0)
+    if (total > limit) {
+      ctx.addIssue({ code: 'too_big', inclusive: true, maximum: limit, origin: 'number' })
+    }
+  })
+  .refine((value) => value.items.length > 0, 'Empty')
+
 enum Level {
   Low = 1,
   High = 'high',
@@ -485,6 +567,56 @@ export const schemas: CollectionBeforeChangeHook[] = [
     )
     const values = [{ a: 2, b: { c: 'c' } }, { a: 1, b: {} }, { b: { c: 'c', d: 1 } }]
     data.merged = values.map((value) => outcome(merged.safeParse(value)))
+    return data
+  },
+  ({ data }) => {
+    const values = [
+      { confirm: 'secret-1', password: 'secret-1' },
+      { confirm: 'secret-2', password: 'secret-1' },
+      { confirm: '', password: 'short' },
+      { password: 'aaaaaaaaaaaa', confirm: 'aaaaaaaaaaaa' },
+      {},
+    ]
+    data.passwords = values.map((value) => outcome(passwords.safeParse(value)))
+    data.pretty = values.map((value) => check(passwords, value))
+    return data
+  },
+  ({ data }) => {
+    const values = ['12', 'abc', '-3', '0x1f', 7, '']
+    data.numbers = values.map((value) => outcome(parsed.safeParse(value)))
+    data.pushed = values.map((value) => outcome(pushed.safeParse(value)))
+    data.split = ['a, b', 'a,,b', '', 3, ['x']].map((value) => outcome(split.safeParse(value)))
+    return data
+  },
+  ({ data }) => {
+    const values = [
+      { name: 'a' },
+      { children: [{ name: 'b' }, { children: [{ name: 'c' }], name: 'd' }], name: 'a' },
+      { children: [{ name: 'b' }, { children: [{ name: 3 }, {}] }], name: 'a' },
+      { children: 'none', name: 'a' },
+    ]
+    data.trees = values.map((value) => outcome(category.safeParse(value)))
+    data.menus = values.map(({ children, name }) =>
+      outcome(menu.safeParse({ items: children, label: name })),
+    )
+    data.nested = [
+      { items: [{ label: 'x', items: [{ label: 'y' }] }], label: 'm' },
+      { items: [{ label: 'x', items: [{ label: '' }] }], label: 'm' },
+    ].map((value) => outcome(menu.safeParse(value)))
+    data.files = [
+      { category: { name: 'a' }, values: { a: [1, { b: 'c' }] } },
+      { category: { name: 'a', children: [{}] }, values: [[[]], { a: null }] },
+    ].map((value) => outcome(file.safeParse(value)))
+    return data
+  },
+  ({ data }) => {
+    const items = [
+      [{ id: 'a', price: 3 }, { id: 'b', price: 4 }],
+      [{ id: 'a', price: 3 }, { id: 'a', price: 4 }, { id: 'a', price: 5 }],
+      [{ id: 'a', price: 300 }],
+      [],
+    ]
+    data.carts = items.map((list) => outcome(cart.safeParse({ items: list, limit: 100 })))
     return data
   },
 ]
