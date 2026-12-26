@@ -1,6 +1,7 @@
 use std::sync::OnceLock;
 
 use cargohold_contracts::{Value, js_date_string, js_number_to_string};
+use cargohold_fields::parse_date;
 
 use crate::schema::{Column, ColumnKind, Dialect};
 
@@ -286,6 +287,12 @@ pub(crate) fn bind_column(sql: &mut Sql, column: &Column, value: &Value) {
             let items: Vec<_> = items.iter().map(value_text).collect();
             let [mut postgres, mut sqlite] = [Sql::default(), Sql::default()];
             postgres.bind(Some(array_literal(&items)));
+            sqlite.bind(text);
+            sql.either(postgres, sqlite);
+        }
+        (ColumnKind::Timestamp, Value::String(date)) => {
+            let [mut postgres, mut sqlite] = [Sql::default(), Sql::default()];
+            postgres.bind(parse_date(date).map(js_date_string).or(text.clone()));
             sqlite.bind(text);
             sql.either(postgres, sqlite);
         }

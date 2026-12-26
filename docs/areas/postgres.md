@@ -66,6 +66,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - A block field set to `null` also removes the relationships inside its blocks. Payload leaves those rows behind.
 - A link to a collection that does not exist is left out, as in Payload, but without the empty row that Payload stores for it.
 - `updatedAt` changes with every update, also when only rows of arrays, blocks or relationships change. Payload keeps the old time when the row of the document itself has nothing new. Only `$push` and `$remove` on relationships leave the time alone in both.
+- A text for a date is stored as Node reads it. Payload gives the text to Postgres, which refuses some that Payload's validation accepts, such as `2024-02` or the text of a JavaScript date, `Tue Mar 01 2022 10:00:00 GMT+0100 (CET)`. A few others it reads differently: it rounds the fourth digit of a second, and `25 December 2026 10:00 GMT+0100` becomes the 29th.
 - A field named `_order` in an array or block does not change the position of the row. In Payload it overwrites the position. In both, a condition on it looks at the position.
 - `$push` on a has-many relationship adds at the end. Payload may add at the start, when the document also has a relationship to one of several collections.
 - `$inc` works on a field named like an SQL word, such as `order`. Payload answers with a database error.

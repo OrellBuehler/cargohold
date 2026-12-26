@@ -218,6 +218,30 @@ fn compares_with_words_that_are_no_numbers_or_dates() {
 }
 
 #[test]
+fn stores_dates_as_node_reads_them() {
+    with_database("dates", async |db| {
+        let mut items = vec![];
+        for (day, stored) in [
+            ("-1", "2001-01-01T00:00:00.000Z"),
+            ("2024-02", "2024-02-01T00:00:00.000Z"),
+            ("2024-02-31", "2024-03-02T00:00:00.000Z"),
+            ("2024-01-01T10:00:00+01:00", "2024-01-01T09:00:00.000Z"),
+            (
+                "Tue Mar 01 2022 10:00:00 GMT+0100 (CET)",
+                "2022-03-01T09:00:00.000Z",
+            ),
+        ] {
+            items.push(document! { "title": stored, "day": day });
+        }
+        let cms = cms(db, items).await;
+        let args = Find::new("items").override_access(true);
+        for doc in cms.find(args).await.unwrap().docs {
+            assert_eq!(doc["day"], doc["title"]);
+        }
+    });
+}
+
+#[test]
 fn compares_with_infinity() {
     with_database("infinity", async |db| {
         let items = [
