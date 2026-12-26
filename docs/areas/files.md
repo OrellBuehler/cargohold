@@ -78,7 +78,7 @@ With cloud storage:
 | `storage-vercel-blob` | 35 | 5 |
 | `storage-r2` | 24 | 4 |
 
-Browser tests: `compat/pass/browser/files.txt` lists 173 that pass. Nine do not, with the reasons in `packages/panel/excluded.toml`. Two of those compare a numeric id with a text, which fails with real Payload on Postgres too.
+Browser tests: `compat/pass/browser/files.txt` lists 173 that pass. Ten do not, with the reasons in `packages/panel/excluded.toml`. Two of those compare a numeric id with a text, which fails with real Payload on Postgres too.
 
 ## Watch out
 
