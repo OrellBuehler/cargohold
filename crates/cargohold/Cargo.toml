@@ -38,6 +38,7 @@ cargohold-richtext.workspace = true
 cargohold-services.workspace = true
 cargohold-translations.workspace = true
 cargohold-versions.workspace = true
+http.workspace = true
 indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -46,6 +47,5 @@ tracing.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
-http.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros"] }
 tokio-postgres.workspace = true
