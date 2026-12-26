@@ -1,0 +1,81 @@
+use std::sync::Arc;
+
+use cargohold_contracts::{Config, Result, StorageAdapter};
+use cargohold_files::CloudStorage;
+use indexmap::IndexMap;
+
+use super::{Acl, S3Collection, S3Config, adapter::S3Adapter};
+use crate::{ClientUploads, s3::SignedDownloads};
+
+#[derive(Clone)]
+pub struct S3Storage {
+    pub acl: Option<Acl>,
+    pub bucket: String,
+    pub client_uploads: ClientUploads,
+    pub collections: IndexMap<String, S3Collection>,
+    pub config: S3Config,
+    pub is_enabled: bool,
+    pub signed_downloads: SignedDownloads,
+    pub uses_composite_prefixes: bool,
+}
+
+impl S3Storage {
+    pub fn new(bucket: impl Into<String>) -> Self {
+        Self {
+            acl: None,
+            bucket: bucket.into(),
+            client_uploads: ClientUploads::default(),
+            collections: IndexMap::new(),
+            config: S3Config::default(),
+            is_enabled: true,
+            signed_downloads: false.into(),
+            uses_composite_prefixes: false,
+        }
+    }
+
+    pub fn acl(mut self, acl: Acl) -> Self {
+        self.acl = Some(acl);
+        self
+    }
+
+    pub fn config(mut self, config: S3Config) -> Self {
+        self.config = config;
+        self
+    }
+
+    pub fn signed_downloads(mut self, downloads: impl Into<SignedDownloads>) -> Self {
+        self.signed_downloads = downloads.into();
+        self
+    }
+}
+
+storage_options!(S3Storage, S3Collection);
+
+impl StorageAdapter for S3Storage {
+    fn name(&self) -> &str {
+        "s3"
+    }
+
+    fn init(&self, config: Config) -> Result<Config> {
+        let adapter = S3Adapter {
+            acl: self.acl,
+            client_uploads: self.client_uploads.clone(),
+            ..S3Adapter::new(&self.bucket, &self.config)
+        };
+        let mut storage = CloudStorage::new()
+            .enabled(self.is_enabled)
+            .use_composite_prefixes(self.uses_composite_prefixes);
+        for (slug, collection) in &self.collections {
+            let mut options = collection.options.clone();
+            if self.is_enabled {
+                let own_downloads = collection.signed_downloads.as_ref();
+                options.adapter = Some(Arc::new(S3Adapter {
+                    downloads: own_downloads.unwrap_or(&self.signed_downloads).clone(),
+                    ..adapter.clone()
+                }));
+            }
+            storage = storage.collection(slug, options);
+        }
+        storage.apply(config)
+    }
+}

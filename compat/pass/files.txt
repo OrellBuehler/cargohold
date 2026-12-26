@@ -1,3 +1,12 @@
+# storage-r2/int.spec.ts > @payloadcms/storage-r2 > client uploads > should stop at a rejected part without completing the upload: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should not let an unexpired segment URL change the stored file: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should not reserve memory for a segment whose body has not started: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a segment URL that was changed: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a segment whose size differs from the plan: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a signature with characters outside base64url: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should resume a browser upload without resending confirmed segments: sends segments straight to the bucket through its S3 interface instead of a Worker, covered by crates/files/tests/sessions.rs and crates/cloud-storage/src/r2.rs
+# upload-dynamic/history.int.spec.ts > Historical request-time files > should use historical cloud storage identity and reject another prefix: compares the bytes of a PNG file with those of sharp, covered by crates/files/tests/cloud.rs and history.rs
+# upload-dynamic/restore.int.spec.ts > Restore request-time files > should copy a replaced original on restore and build the version at request time: compares the bytes of a PNG file with those of sharp, covered by crates/files/tests/history.rs
 file-versioning/int.spec.ts > File versioning fields > should archive an outgoing original for every version that shares it
 file-versioning/int.spec.ts > File versioning fields > should archive the outgoing file when restoring a version without a file
 file-versioning/int.spec.ts > File versioning fields > should archive the outgoing original on a bulk file replacement
@@ -31,6 +40,7 @@ file-versioning/int.spec.ts > File versioning fields > should restore saved orig
 file-versioning/int.spec.ts > File versioning fields > should retain PDFs and videos without duplicating their source object
 file-versioning/int.spec.ts > File versioning fields > should retain a historical file when the current file is removed
 file-versioning/int.spec.ts > File versioning fields > should retain a legacy file referenced by another document
+file-versioning/int.spec.ts > File versioning fields > should retain a server-staged upload as the saved original
 file-versioning/int.spec.ts > File versioning fields > should retain an untouched server upload as one original and default object
 file-versioning/int.spec.ts > File versioning fields > should retain trusted original data in a version snapshot
 file-versioning/int.spec.ts > File versioning fields > should retain unlimited versions until a permanent delete removes their files
@@ -85,26 +95,250 @@ file-versioning/transformState.int.spec.ts > File transform state > should retur
 file-versioning/transformState.int.spec.ts > File transform state > should save an admin crop 1 pixel narrower than the image as the saved crop
 file-versioning/transformState.int.spec.ts > File transform state > should save an admin crop and focal point sent in the query string
 file-versioning/transformState.int.spec.ts > File transform state > should serve the original again when the saved crop is removed
+plugin-cloud-storage/int.compositePrefixes.int.spec.ts > @payloadcms/plugin-cloud-storage (composite prefixes) > S3 composite prefixes > S3 > can upload with composite prefixes (collection + doc prefix)
+plugin-cloud-storage/int.compositePrefixes.int.spec.ts > @payloadcms/plugin-cloud-storage (composite prefixes) > S3 composite prefixes > S3 > can upload with composite prefixes (collection prefix only)
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should automatically persist metadata returned by custom adapters
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > should persist metadata on update operations
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > External data persistence > supports upload instructions when the adapter does not
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > Reupload with overwriteExistingFiles > should preserve size variants in S3 when reupload reuses the same filename
 plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > User afterChange hook propagation > should skip a second update when an adapter only echoes upload data
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > User afterChange hook propagation > should surface user afterChange errors during reupload and preserve the previous file in S3
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > disabled plugin > inserts the prefix field by default even when the plugin is disabled
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > can upload
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > can upload with prefix
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should handle collections without imageSizes correctly
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should not upload to S3 when mimeType validation fails
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should retain the first S3 object after a versioned replacement
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should reuse the original S3 object across edits without a new upload
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should serve and restore historical S3 bytes
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should store correct URLs for sized images
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should upload to S3 when mimeType validation passes
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should use custom generateFileURL even without disablePayloadAccessControl
+plugin-cloud-storage/int.spec.ts > @payloadcms/plugin-cloud-storage > integration (non-composite prefixes) > plugin-cloud-storage (non-composite prefixes) > S3 > should use custom generateFileURL in beforeChange when disablePayloadAccessControl is true
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should crop again from the original when the main file shares its filename
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should give identical transformed uploads different original filenames
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep a direct public URL on the retained original after crop reset
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep authorized public provider URLs direct across history and restore
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the stored object folder in regenerated provider URLs
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the stored object folder in selected provider URLs
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should keep the uploaded filename for both files when a cloud file is replaced with a crop
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should preserve a verified legacy cloud file in version history on replacement
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should recognise a legacy direct file after its URL signature changes
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should request the original when only the original url is selected
 plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain exact cloud references across documents and non-latest versions
+plugin-cloud-storage/versioning.int.spec.ts > versioned cloud storage > should retain the original cloud object when resetting a crop and moving the focal point
 sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should be safe to re-run once the columns are renamed
 sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should move legacy sizes columns to variants in Postgres without losing data
 sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject a PostgreSQL source and destination column collision before changing the table
 sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should reject disjoint custom variants columns in PostgreSQL before changing the table
 sizes-to-variants/int.spec.ts > sizes-to-variants migration > PostgreSQL > should rename the variant indexes to the names the current schema expects
 sizes-to-variants/int.spec.ts > sizes-to-variants migration > should not return the legacy sizes field
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > keeps req.file in sync with the checked file after the full download
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > header-only and no-content requirements (real Azure handler) > should fetch the whole client-uploaded image when Sharp applies a saved crop
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should reject a client-uploaded video whose boxes do not fill the file, with MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > ranged reads for variant hooks (real Azure handler) > should reject a client-uploaded video whose boxes do not fill the file, without MIME types
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should delete an existing upload at its pre-upgrade object key
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should ignore a foreign document prefix supplied without a file
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should issue a unique filename when a duplicate already exists
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should prefer the exact legacy object when both old and contained keys exist
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should preserve prefix.defaultValue while storing the file beneath the collection prefix
 storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should reject an unmatched query prefix for an existing legacy upload
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should replace a legacy upload inside the collection prefix and clean up its old object
+storage-azure/client-uploads/int.spec.ts > @payloadcms/storage-azure clientUploads > should reuse the access-checked document for an image-size filename without a second lookup
+storage-azure/int.spec.ts > @payloadcms/storage-azure > can upload
+storage-azure/int.spec.ts > @payloadcms/storage-azure > can upload with prefix
+storage-azure/int.spec.ts > @payloadcms/storage-azure > has prefix field by default even when plugin is disabled
+storage-azure/int.spec.ts > @payloadcms/storage-azure > preserves mime type when uploaded via rest endpoint
 storage-azure/int.spec.ts > @payloadcms/storage-azure > returns 404 for non-existing file
+storage-azure/int.spec.ts > @payloadcms/storage-azure > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > can upload
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > can upload with prefix
+storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > preserves mime type when uploaded via rest endpoint
 storage-azure/streamingUploads.int.spec.ts > @payloadcms/storage-azure streamingUploads > returns 404 for non-existing file
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should discard staged blocks when the session is cancelled
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should fail permanently when the container does not exist
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should finish a completion retried after the blob was copied
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should not let an unexpired block URL change the stored file
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should only return missing blocks after an interruption
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should replace the file of an existing document
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should resume a browser upload without resending confirmed blocks
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should return a file reference that a normal create request can claim
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should stage blocks away from the final path and remove them on completion
+storage-azure/upload-sessions/int.spec.ts > @payloadcms/storage-azure upload sessions > should upload a file in blocks and create the document on completion
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > can upload
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > can upload with prefix
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > has prefix field by default even when plugin is disabled
 storage-gcs/int.spec.ts > @payloadcms/storage-gcs > returns 404 for non-existing file
+storage-gcs/int.spec.ts > @payloadcms/storage-gcs > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should accept a segment sent again after its response was lost
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should compose more segments than one compose request takes
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should fail permanently when the bucket does not exist
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should finish a completion retried after the final object was composed
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should only return missing segments after an interruption
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should remove a segment that lands after cleanup once the segment URLs expire
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should remove staged segments when the session is cancelled
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should replace the file of an existing document
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should resume a browser upload without resending confirmed segments
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should return a file reference that a normal create request can claim
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should stage segments away from the final path and remove them on completion
+storage-gcs/upload-sessions/int.spec.ts > @payloadcms/storage-gcs upload sessions > should upload a file in segments and create the document on completion
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should reject a range past the end of the file
 storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should return 404 when the file is not found
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should serve an upload with its stored content type and response headers
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should serve image variants stored next to the upload
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should serve only the requested byte range
+storage-r2/development.int.spec.ts > @payloadcms/storage-r2 with NODE_ENV=development > should store and serve uploads under the collection prefix
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should reject a range past the end of the file
 storage-r2/int.spec.ts > @payloadcms/storage-r2 > should return 404 when the file is not found
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should serve an upload with its stored content type and response headers
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should serve image variants stored next to the upload
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should serve only the requested byte range
+storage-r2/int.spec.ts > @payloadcms/storage-r2 > should store and serve uploads under the collection prefix
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should complete with a segment sent again after its response was lost
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should only return missing segments after an interruption
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should reject completion while a part is missing
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should replace the file of an existing document
+storage-r2/upload-sessions/int.spec.ts > @payloadcms/storage-r2 upload sessions > should return a file reference that a normal create request can claim
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > does not overwrite an existing object through client uploads
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > filename handling > should allow normal filenames with prefix
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > filename handling > should sanitize backslash characters in filename
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > filename handling > should sanitize deeply nested special characters in filename
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > filename handling > should sanitize special characters in filename
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > filename handling > should strip trailing dots so the storage key matches the DB filename
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > header-only content requirement (real S3 handler) > creates a versioned document with a retained provider original
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > header-only content requirement (real S3 handler) > does not create a document when the provider upload never completes
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should accept file exactly at limit
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should generate a signed upload URL
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should generate signed URL for file within size limit
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should keep a legacy original readable through repeated image edits
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should keep reference.bin with application/atom+xml in document uploads
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should keep reference.svg with image/svg+xml in document uploads
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should keep reference.xml with application/xml in document uploads
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should not allow bypassing with passing a smaller file size but uploading a larger file
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should persist adapter-backed SVG only after document validation
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should reject a provider object shorter than its declared upload size
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should reject file exactly at limit boundary
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should reject file exceeding size limit
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should reject signed URL generation by access control when 'x-disallow-access' header is set
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should reject upload instructions without collection create or update permission
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > should return the current image URL immediately after cropping a client upload
+storage-s3/client-uploads/int.spec.ts > @payloadcms/storage-s3 clientUploads > variants with a large upload (real S3 handler) > retains the direct original while generating a stored image size
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > can download with signed downloads
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > can upload
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > can upload with prefix
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > disablePayloadAccessControl > should return direct S3 URL with encoded filename when uploading file with spaces
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > disablePayloadAccessControl > should return direct S3 URL without encoding issues for normal filenames
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > disablePayloadAccessControl > should store full S3 URLs in database for image sizes when disablePayloadAccessControl is true
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > has prefix field by default even when plugin is disabled
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > prefix collision detection > allows same filename under different prefixes
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > prefix collision detection > detects collision within same prefix
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > prefix collision detection > supports multi-tenant scenario with dynamic prefix from hook
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > prefix collision detection > works normally for collections without prefix
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > should return 304 with empty body when the ETag matches
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > should return 404 when the file is not found
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > should skip signed download
+storage-s3/int.spec.ts > @payloadcms/storage-s3 > transform source on a signed-downloads collection > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should create search document when uploading media
+storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should initialise the S3 adapter before the search plugin
+storage-s3/searchBeforeS3.int.spec.ts > Search plugin before S3 - Issue #15431 > should upload all image sizes to S3 when search plugin is listed before S3 plugin
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should abort the provider upload when cancelled
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should apply the upload edits of the original save to a background-finished upload
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should check access in the locale of the original save
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should complete a cancelled session whose file was saved before its file reference expired
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should complete a session when a normal save transforms the main file
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should complete a session whose object was kept as the original of a transformed file
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should count expiry from creation, not from activity
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should delete the stored file of a cancelled session once its file references expire
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should discard the intent when the session is cancelled
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should enforce collection create access
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should expire overdue sessions and abort their multipart upload
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should expire overdue sessions while other sessions keep failing cleanup
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should fail permanently when S3 rejects the upload
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should finish a browser upload while an adapter commits in steps
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should finish a completion retried after S3 completed the multipart upload
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should finish a save with the stored intent
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should free the quota slot when initiation fails permanently
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should give two sessions started at the same moment different filenames
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should hide sessions from other users
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep a file saved into a draft when its session is cancelled
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep a session pending when initiation fails temporarily
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep generic CRUD closed
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep the stored file when a session is cancelled while its file reference is valid
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should keep the stored object when document validation fails
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should let only one of two concurrent completions finalize
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should limit unfinished sessions per user
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not cancel while a completion holds the lease
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not count sessions saved through a form submit as unfinished
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not create a duplicate when a form submit is retried
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not expire a session while a completion holds the lease
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not expose sessions through GraphQL
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not let another user store an intent
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should not schedule a late staging cleanup for an adapter without one
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should offer a cleared intent for saving instead of saving it in the background
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should only return missing segments after an interruption
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should re-check the adapter access rule on later session actions
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should refuse a save whose file reference was checked after cleanup removed the file
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should reject an oversized intent
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should reject completion while segments are missing
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should reject file types that need server validation
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should reject malformed request bodies
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should release the filename when the session is cancelled
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should replace the file of an existing document
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should report every segment once S3 completed the multipart upload
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should require document data when no intent is stored
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should reserve the filename for the whole session
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should resume a browser upload without resending confirmed segments
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should resume the same session when a failed save is retried
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should return a file reference that a normal create request can claim
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should return a retried completion in the locale of the original save
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should return the same document when completion is retried
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should save a background-finished upload in the locale of the original save
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should start a new session when the reusable one is no longer unfinished
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should start one provider upload when instructions are requested concurrently
+storage-s3/upload-sessions/int.spec.ts > @payloadcms/storage-s3 upload sessions > should upload a file in segments and create the document on completion
+storage-vercel-blob/client-uploads/compositePrefixes.int.spec.ts > @payloadcms/storage-vercel-blob clientUploads (composite prefixes) > should fetch a client-uploaded file using collection and document prefixes
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should complete at the client-upload document write
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should reject invalid upload metadata
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should reject upload when 'x-disallow-access' header is set
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should send a file to its pathname with the client handler
+storage-vercel-blob/client-uploads/int.spec.ts > @payloadcms/storage-vercel-blob clientUploads > should upload a file with prefix via client upload flow
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > can upload
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > can upload with prefix
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > disablePayloadAccessControl > should return direct blob URL when uploading
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > disablePayloadAccessControl > should return direct blob URL with encoded filename for file with spaces
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > disablePayloadAccessControl > should store full blob URLs for image sizes in database
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > has prefix field by default even when plugin is disabled
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > allows same filename under different prefixes
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > detects collision within same prefix
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > supports multi-tenant scenario with dynamic prefix from hook
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > prefix collision detection > works normally for collections without prefix
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should copy a blob to an exact unused pathname and preserve content type
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should read the real object body for a transform-source request, ignoring Range and If-None-Match
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should return 304 when ETag matches
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should return 404 when the file is not found
+storage-vercel-blob/int.spec.ts > @payloadcms/storage-vercel-blob > should serve file through static handler with correct headers
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should accept a segment sent again after its response was lost
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should complete a file whose name has characters reserved in URLs
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should finish a completion retried after the final blob was assembled
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should not let a segment token write the stored file or another segment
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should only return missing segments after an interruption
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should refuse a session denied by the adapter clientUploads access rule
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should remove a segment that lands after cleanup once the client tokens expire
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should remove staged segments when the session is cancelled
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should replace the file of an existing document
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should resume a browser upload without resending confirmed segments
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should return a file reference that a normal create request can claim
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should stage segments away from the final path and remove them on completion
+storage-vercel-blob/upload-sessions/int.spec.ts > @payloadcms/storage-vercel-blob upload sessions > should upload a file in segments and create the document on completion
 upload-dynamic/history.int.spec.ts > Historical request-time files > should deny a trashed version before executing its request transformer
 upload-dynamic/history.int.spec.ts > Historical request-time files > should deny request params on an old version without transform access
 upload-dynamic/int.spec.ts > Dynamic default file > should give a size a free name when another file already uses it
 upload-dynamic/int.spec.ts > Dynamic default file > should keep a duplicate dynamic, with its own copy of the original
+upload-dynamic/int.spec.ts > Dynamic default file > should keep the Payload route of a file built at request time when only its URL is selected
 upload-dynamic/int.spec.ts > Dynamic default file > should name a size with no extension when the original has none
 upload-dynamic/int.spec.ts > Dynamic default file > should reject an upload outside the MIME types the collection allows
 upload-dynamic/int.spec.ts > Dynamic default file > should rename a size with no stored file with the document
@@ -114,6 +348,7 @@ upload-dynamic/int.spec.ts > Dynamic default file > should save a crop that only
 upload-dynamic/int.spec.ts > Dynamic default file > should save a request-time variant when the collection restricts MIME types
 upload-dynamic/int.spec.ts > Dynamic default file > should store the default file again when the saved crop is removed
 upload-dynamic/int.spec.ts > Dynamic default file > should store the file when an upload-time and a request-time transformer both apply the crop
+upload-dynamic/int.spec.ts > Dynamic default file > should switch a stored cloud default to the Payload route and retain it on metadata updates
 upload-dynamic/int.spec.ts > Dynamic default file > should treat a plain read of a dynamic file as an ordinary read, and query parameters as a transform
 upload-dynamic/int.spec.ts > Dynamic default file > should update the default file metadata when the crop changes, without writing a file
 upload-dynamic/int.spec.ts > Dynamic default file > should write a size entry with no stored file for an upload with a saved crop
@@ -244,12 +479,19 @@ uploads/int.spec.ts > Collections - Uploads > Local API > update > should reproc
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from a remote source without reusing submitted file identity
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given a png
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from form data given an svg
+uploads/int.spec.ts > Collections - Uploads > REST API > create > creates from upload instructions
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images from a different format
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates images that do not require all sizes
 uploads/int.spec.ts > Collections - Uploads > REST API > create > creates media without storing a file
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should fetch a remote source that is in the pasteURL allowList
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source that is not in the pasteURL allowList
 uploads/int.spec.ts > Collections - Uploads > REST API > create > pasteURL restrictions on remote sources > should reject a remote source when pasteURL is false
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects a file payload missing an upload reference with a 400
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects restricted file metadata before creating staged instructions
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects staged file bytes that do not match the collection MIME types
+uploads/int.spec.ts > Collections - Uploads > REST API > create > rejects staged uploads smaller than the declared size
+uploads/int.spec.ts > Collections - Uploads > REST API > create > requires authentication before staging an upload
+uploads/int.spec.ts > Collections - Uploads > REST API > create > requires create or update permission before staging an upload
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should URL encode filenames with spaces in both main url and size urls
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should have valid image url
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow corrupted SVG to be created
@@ -257,6 +499,7 @@ uploads/int.spec.ts > Collections - Uploads > REST API > create > should not all
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow html file to be uploaded to PDF only collection
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not allow invalid mimeType to be created
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should not set url on image sizes that cannot be generated
+uploads/int.spec.ts > Collections - Uploads > REST API > create > should reject unauthenticated staged upload instructions with overrideAccess in the body
 uploads/int.spec.ts > Collections - Uploads > REST API > create > should upload svg in an image mimetype restricted collection
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should preserve files outside the upload directory during document deletion
 uploads/int.spec.ts > Collections - Uploads > REST API > delete > should remove all related files when deleting with where query
@@ -273,6 +516,9 @@ uploads/int.spec.ts > Collections - Uploads > Required Files > should throw an e
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve SVG files with a restrictive content policy
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve XML files with a restrictive content policy
 uploads/int.spec.ts > Collections - Uploads > Upload content responses > should serve all SVG files with CSP headers regardless of content
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > removes the temp file even when a beforeChange hook throws after the file was fetched
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > streams client-uploaded files through Sharp and removes the temp file when useTempFiles is false
+uploads/int.spec.ts > Collections - Uploads > client upload temp file cleanup > streams client-uploaded files through Sharp and removes the temp file when useTempFiles is true
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should keep generated file data bound to its upload document
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should mark a size as stored when a new file stores it, after an earlier owner built it at request time
 uploads/int.spec.ts > Collections - Uploads > file access with generated image sizes > should preserve each document file data during a bulk metadata update

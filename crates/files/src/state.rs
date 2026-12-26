@@ -46,6 +46,18 @@ pub fn invalid(req: &Req, collection: &str, problems: impl IntoIterator<Item = P
     Error::validation(&req.i18n, collection, None, errors.collect())
 }
 
+pub fn invalid_field(req: &Req, collection: &str, message: String) -> Error {
+    let error = FieldError {
+        label: Some("Transforms".into()),
+        locale: None,
+        message,
+        path: path_of(None),
+        table_name: None,
+    };
+    let collection = Some(Entity::Collection(collection));
+    Error::validation(&req.i18n, collection, None, vec![error])
+}
+
 pub fn is_same(left: Option<&Value>, right: Option<&Value>) -> bool {
     match (left, right) {
         (Some(Value::Number(left)), Some(Value::Number(right))) => left.as_f64() == right.as_f64(),

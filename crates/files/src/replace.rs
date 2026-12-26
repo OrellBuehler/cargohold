@@ -1,8 +1,11 @@
-use std::{collections::HashMap, io, sync::Arc};
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::Arc,
+};
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, FileContent, FileToSave, Id, Req, Result, SanitizedCollection,
-    Upload, Value,
+    Document, DocumentExt, FileRole, FileToSave, Id, Req, Result, SanitizedCollection, Upload,
+    Value,
     db::{Find, UpdateVersion},
     document, field,
 };
@@ -10,43 +13,221 @@ use cargohold_hooks::reject_write_in_validation;
 use cargohold_versions::{SaveVersion, save_version};
 
 use crate::{
-    cleanup::{NewFiles, db_context, delete_unmanaged, remove_unless_saved, remove_when_unused},
+    cleanup::{
+        db_context, delete_unmanaged, remove_unless_saved, remove_unreferenced, remove_when_unused,
+        unmanaged_files,
+    },
     content::blocking,
-    local::{create, directory, path_in},
+    generate::Generated,
+    local::create,
     names::encode,
-    stored::{StoredFile, entry, stored_files, with_original},
+    received::provider_reference,
+    store::{NewFiles, Store, is_taken},
+    stored::{StoredFile, api_path, entry, is_managed, stored_doc, stored_files, with_original},
 };
+
+pub struct StoredFiles {
+    collection: Arc<SanitizedCollection>,
+    files: Option<NewFiles>,
+    req: Req,
+}
+
+impl StoredFiles {
+    pub fn keep(self) {
+        if let Some(files) = self.files {
+            remove_unless_saved(&self.req, &self.collection, files);
+        }
+    }
+}
 
 pub async fn store_files(
     req: &Req,
     collection: &Arc<SanitizedCollection>,
+    doc: &mut Document,
     files: Vec<FileToSave>,
-) -> Result<()> {
+) -> Result<StoredFiles> {
     reject_write_in_validation(req)?;
-    let Some(upload) = local_upload(collection).filter(|_| !files.is_empty()) else {
-        return Ok(());
+    Ok(StoredFiles {
+        collection: collection.clone(),
+        files: stage(req, collection, doc, files).await?,
+        req: req.clone(),
+    })
+}
+
+async fn stage(
+    req: &Req,
+    collection: &SanitizedCollection,
+    doc: &mut Document,
+    files: Vec<FileToSave>,
+) -> Result<Option<NewFiles>> {
+    let original = req.file.as_ref();
+    let original = original.and_then(|file| file.provider_original.as_ref());
+    let upload = collection.upload.get();
+    let is_remote = upload.is_some_and(|upload| upload.file_store.is_some());
+    let original = original.filter(|_| is_remote);
+    if files.is_empty() && original.is_none() {
+        return Ok(None);
+    }
+    let Some(store) = Store::of(req, collection)? else {
+        return Ok(None);
     };
-    let directory = directory(upload)?;
-    let stored = blocking(move || {
-        std::fs::create_dir_all(&directory)?;
-        let mut stored = NewFiles {
-            directory,
-            keys: Vec::new(),
-            are_kept: false,
-        };
-        for file in files {
-            create(&stored.directory, &file.filename, &file.content)?;
-            stored.keys.push(file.filename);
+    let mut new = NewFiles::new(store.clone());
+    match store {
+        Store::Local(directory) => {
+            let store = move || {
+                std::fs::create_dir_all(&directory)?;
+                for file in files {
+                    create(&directory, &file.filename, &file.content)?;
+                    new.keys.push(file.filename);
+                }
+                Ok(new)
+            };
+            blocking(store).await.map(Some)
         }
-        Ok(stored)
-    });
-    remove_unless_saved(req, collection, stored.await?);
+        Store::Remote { files: store, .. } => {
+            if let Some(original) = original {
+                let api = &api_path(&req.cms.config);
+                let stored = stored_files(api, collection, doc, true)?;
+                let is_original = |file: &&StoredFile| {
+                    file.key == original.key && file.roles.contains(&FileRole::Original)
+                };
+                let stored = stored.iter().find(is_original);
+                new.keys.extend(stored.map(|file| file.key.clone()));
+            }
+            let metadata = store.stage(req, doc, files, &mut new.keys).await?;
+            doc.extend(metadata);
+            Ok(Some(new))
+        }
+    }
+}
+
+pub struct FileChange {
+    collection: Arc<SanitizedCollection>,
+    new: Option<NewFiles>,
+    old: Vec<StoredFile>,
+    req: Req,
+}
+
+impl FileChange {
+    pub async fn finish<T>(self, result: Result<T>) -> Result<T> {
+        let Self {
+            collection,
+            new,
+            old,
+            req,
+        } = self;
+        match (&result, new) {
+            (Ok(_), new) => {
+                if let Some(new) = new {
+                    remove_unless_saved(&req, &collection, new);
+                }
+                remove_when_unused(&req, &collection, old);
+            }
+            (Err(_), Some(new)) if req.transaction.is_none() => {
+                remove_unreferenced(&req, &collection, new).await;
+            }
+            (Err(_), _) => {}
+        }
+        result
+    }
+}
+
+pub async fn change_files(
+    collection: &Arc<SanitizedCollection>,
+    id: &Id,
+    before: &Document,
+    current: &Document,
+    generated: &mut Generated,
+) -> Result<Option<FileChange>> {
+    let Generated {
+        data, files, req, ..
+    } = generated;
+    let upload = collection.upload.get();
+    if upload.is_none_or(|upload| upload.file_store.is_none()) {
+        return Ok(None);
+    }
+    let api = &api_path(&req.cms.config);
+    let keys = |files: &[StoredFile]| -> BTreeSet<String> {
+        files.iter().map(|file| file.key.clone()).collect()
+    };
+    let mut old = stored_files(api, collection, current, false)?;
+    let mut next = current.clone();
+    next.extend(data.clone());
+    let kept = keys(&stored_files(api, collection, &next, true)?);
+    let file = req.file.as_deref();
+    let is_direct = file
+        .is_some_and(|file| provider_reference(file).is_some() && file.provider_original.is_none());
+    let is_from_provider = file.is_some_and(|file| file.provider_original.is_some());
+    if files.is_empty() && !is_from_provider && !is_direct && kept == keys(&old) {
+        return Ok(None);
+    }
+    reject_write_in_validation(req)?;
+    if is_direct && !collection.versions.is_enabled() {
+        old.extend(unmanaged_files(collection, current)?);
+    }
+    let new = stage(req, collection, data, std::mem::take(files)).await?;
+    if collection.versions.is_enabled() && !is_managed(before) && is_managed(current) {
+        describe_versions(req, collection, id, current).await?;
+    }
+    Ok(Some(FileChange {
+        collection: collection.clone(),
+        new,
+        old,
+        req: req.clone(),
+    }))
+}
+
+async fn describe_versions(
+    req: &Req,
+    collection: &Arc<SanitizedCollection>,
+    id: &Id,
+    current: &Document,
+) -> Result<()> {
+    let versions = versions_of(req, collection, id).await?;
+    if versions.is_empty() {
+        let version = SaveVersion::new(id.clone(), current.clone());
+        return save_version(req, collection, version).await.map(drop);
+    }
+    for mut row in versions {
+        let Some(Value::Object(version)) = row.shift_remove("version") else {
+            continue;
+        };
+        if is_managed(&version) {
+            continue;
+        }
+        let version = stored_doc(req, collection, version).await?;
+        if is_managed(&version) {
+            update_version(req, collection, &row, version).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn update_version(
+    req: &Req,
+    collection: &SanitizedCollection,
+    row: &Document,
+    version: Document,
+) -> Result<()> {
+    let data = document! {
+        "createdAt": row.get("createdAt"),
+        "latest": row.get("latest"),
+        "parent": row.get("parent"),
+        "publishedLocale": row.get("publishedLocale"),
+        "updatedAt": row.get("updatedAt"),
+        "version": version,
+    };
+    let update = UpdateVersion {
+        id: row.id(),
+        ..UpdateVersion::new(collection.slug.as_str(), data)
+    };
+    req.cms.db.update_version(&db_context(req), update).await?;
     Ok(())
 }
 
 pub(crate) fn local_upload(collection: &SanitizedCollection) -> Option<&Upload> {
     let upload = collection.upload.get();
-    upload.filter(|upload| !upload.disable_local_storage)
+    upload.filter(|upload| !upload.disable_local_storage && upload.file_store.is_none())
 }
 
 pub async fn replace_files(
@@ -66,7 +247,7 @@ pub async fn replace_files(
     if local_upload(collection).is_none() {
         return Ok(());
     }
-    let api = &req.cms.config.routes.api;
+    let api = &api_path(&req.cms.config);
     let current = with_original(api, collection, current.clone());
     let mut merged = current.clone();
     merged.extend(next.clone());
@@ -74,7 +255,8 @@ pub async fn replace_files(
     let mut outgoing = stored_files(api, collection, &current, false)?;
     outgoing.retain(|file| kept.iter().all(|kept| kept.key != file.key));
 
-    store_files(req, collection, files).await?;
+    let mut next = next.clone();
+    store_files(req, collection, &mut next, files).await?.keep();
     if !outgoing.is_empty() && collection.versions.is_enabled() {
         keep_in_versions(req, collection, id, current, &outgoing).await?;
     }
@@ -103,7 +285,7 @@ async fn keep_in_versions(
     current: Document,
     outgoing: &[StoredFile],
 ) -> Result<()> {
-    let api = &req.cms.config.routes.api;
+    let api = &api_path(&req.cms.config);
     let mut versions = versions_of(req, collection, id).await?;
     if versions.is_empty() {
         save_version(req, collection, SaveVersion::new(id.clone(), current)).await?;
@@ -128,36 +310,25 @@ async fn keep_in_versions(
             names.push((file.key.clone(), id));
         }
     }
-    let Some(upload) = local_upload(collection) else {
+    let Some(store) = Store::of(req, collection)? else {
         return Ok(());
     };
-    let directory = directory(upload)?;
-    let (copies, renamed) = blocking(move || {
-        let mut copies = NewFiles {
-            directory,
-            keys: Vec::new(),
-            are_kept: false,
-        };
-        let mut renamed = HashMap::new();
-        for (key, id) in names {
-            let source = FileContent::Path(path_in(&copies.directory, &key)?);
-            let mut suffix = 0;
-            let name = loop {
-                let name = archived_name(&key, &id, suffix);
-                match create(&copies.directory, &name, &source) {
-                    Err(error) if is_taken(&error) => suffix += 1,
-                    created => {
-                        created?;
-                        break name;
-                    }
+    let mut copies = NewFiles::new(store);
+    let mut renamed = HashMap::new();
+    for (key, id) in names {
+        let mut suffix = 0;
+        let name = loop {
+            let name = archived_name(&key, &id, suffix);
+            match copies.copy(&key, name.clone()).await {
+                Err(error) if is_taken(&error) => suffix += 1,
+                copied => {
+                    copied?;
+                    break name;
                 }
-            };
-            copies.keys.push(name.clone());
-            renamed.insert(key, name);
-        }
-        Ok((copies, renamed))
-    })
-    .await?;
+            }
+        };
+        renamed.insert(key, name);
+    }
     remove_unless_saved(req, collection, copies);
 
     for (row, mut version, files) in rows {
@@ -168,7 +339,7 @@ async fn keep_in_versions(
             };
             for role in &file.roles {
                 if let Some(entry) = entry(&mut version, role) {
-                    rename(entry, &file.key, name);
+                    rename(entry, name);
                     has_changed = true;
                 }
             }
@@ -176,28 +347,9 @@ async fn keep_in_versions(
         if !has_changed {
             continue;
         }
-        let data = document! {
-            "createdAt": row.get("createdAt"),
-            "latest": row.get("latest"),
-            "parent": row.get("parent"),
-            "publishedLocale": row.get("publishedLocale"),
-            "updatedAt": row.get("updatedAt"),
-            "version": version,
-        };
-        let update = UpdateVersion {
-            id: row.id(),
-            ..UpdateVersion::new(collection.slug.as_str(), data)
-        };
-        req.cms.db.update_version(&db_context(req), update).await?;
+        update_version(req, collection, &row, version).await?;
     }
     Ok(())
-}
-
-pub(crate) fn is_taken(error: &Error) -> bool {
-    let source = error.source.as_ref();
-    source
-        .and_then(|source| source.downcast_ref::<io::Error>())
-        .is_some_and(|error| error.kind() == io::ErrorKind::AlreadyExists)
 }
 
 pub(crate) fn archived_name(key: &str, id: &Id, suffix: usize) -> String {
@@ -213,10 +365,18 @@ pub(crate) fn archived_name(key: &str, id: &Id, suffix: usize) -> String {
     }
 }
 
-pub(crate) fn rename(entry: &mut Document, key: &str, name: &str) {
-    let old = format!("/{}", encode(key));
+pub(crate) fn rename(entry: &mut Document, key: &str) {
+    let Some(old) = entry.text("filename") else {
+        return;
+    };
+    let base = key.rsplit('/').next().unwrap_or(key);
+    let name = match old.rsplit_once('/') {
+        Some((folder, _)) => format!("{folder}/{base}"),
+        None => base.to_owned(),
+    };
+    let old = format!("/{}", encode(old));
     if let Some((before, after)) = entry.text("url").and_then(|url| url.rsplit_once(&old)) {
-        let url = format!("{before}/{}{after}", encode(name));
+        let url = format!("{before}/{}{after}", encode(&name));
         entry.insert("url".into(), url.into());
     }
     entry.insert("filename".into(), name.into());
@@ -232,7 +392,7 @@ mod tests {
         assert_eq!(archived_name("a.b.png", &id, 0), "a.b-7.png");
         assert_eq!(archived_name("x.y/.env", &id, 2), "x.y/.env-7-2");
         let mut entry = document! { "filename": "a b.png", "url": "/a/a%20b.png?original=true" };
-        rename(&mut entry, "a b.png", "a b-7.png");
+        rename(&mut entry, "folder/a b-7.png");
         assert_eq!(
             entry,
             document! { "filename": "a b-7.png", "url": "/a/a%20b-7.png?original=true" }
