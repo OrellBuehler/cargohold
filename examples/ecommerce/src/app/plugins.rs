@@ -1,6 +1,7 @@
 use cargohold::{
-    Collection, FieldAdmin, FieldHookArgs, FieldKind, FieldOperation, Position, Value,
-    js::{Js, Prop, random_uuid},
+    Collection, FieldAdmin, FieldBuilder, FieldHookArgs, FieldOperation, Position, RichTextField,
+    Value,
+    js::{Js, Prop, change_field, random_uuid},
     plugins::seo::GenerateArgs,
     richtext::{fixed_toolbar_feature, heading_feature, lexical},
     text,
@@ -29,23 +30,22 @@ pub fn form_submissions_overrides(mut collection: Collection) -> Collection {
 
 pub fn forms_overrides(mut collection: Collection) -> Collection {
     collection.admin = collection.admin.group("Content");
-    let editor = lexical().features_with(|args| {
-        let mut features = args.root_features;
-        features.extend([
-            fixed_toolbar_feature().into(),
-            heading_feature()
-                .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
-                .into(),
-        ]);
-        features
-    });
-    for field in &mut collection.fields {
-        if field.name() == Some("confirmationMessage")
-            && let FieldKind::RichText(rich_text) = &mut field.kind
-        {
-            rich_text.editor = Some(editor.clone().into());
-        }
-    }
+    change_field(
+        &mut collection.fields,
+        "confirmationMessage",
+        |field: FieldBuilder<RichTextField>| {
+            field.editor(lexical().features_with(|args| {
+                let mut features = args.root_features;
+                features.extend([
+                    fixed_toolbar_feature().into(),
+                    heading_feature()
+                        .enabled_heading_sizes(["h1", "h2", "h3", "h4"])
+                        .into(),
+                ]);
+                features
+            }))
+        },
+    );
     collection
         .delete_access(is_admin::is_admin)
         .read_access(is_admin::is_admin)
@@ -56,18 +56,20 @@ pub fn forms_overrides(mut collection: Collection) -> Collection {
 pub fn orders_overrides(collection: Collection) -> Collection {
     collection.field(
         text("accessToken")
+            .unique()
+            .index()
             .admin(
                 FieldAdmin::new()
                     .position(Position::Sidebar)
                     .read_only(true),
             )
-            .before_validate(|args: FieldHookArgs| {
-                if args.operation == Some(FieldOperation::Create) || !args.value.is_truthy() {
-                    return Some(Value::from(random_uuid()));
-                }
-                args.value
-            })
-            .index()
-            .unique(),
+            .before_validate(access_token_before_validate),
     )
+}
+
+fn access_token_before_validate(args: FieldHookArgs) -> Option<Value> {
+    if args.operation == Some(FieldOperation::Create) || !args.value.is_truthy() {
+        return Some(Value::from(random_uuid()));
+    }
+    args.value
 }

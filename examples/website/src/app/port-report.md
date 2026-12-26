@@ -8,36 +8,28 @@ Written by `cargohold-port`, do not edit.
 | Collections | 6 |
 | Globals | 2 |
 | Blocks | 7 |
-| Fields | 111 |
+| Fields | 120 |
 | Endpoints | 0 |
-| Functions | 37 of 37 |
+| Functions | 44 of 44 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 32 of 32 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 36 of 36 |
 | Migrations | 1 |
 
 ## Left to do
 
-- 5 times: is not ported
-
-### payload_config
-
-- `plugins (formBuilderPlugin)` is not ported, `src/plugins/index.ts:49`
-- `plugins (nestedDocsPlugin)` is not ported, `src/plugins/index.ts:42`
-- `plugins (redirectsPlugin)` is not ported, `src/plugins/index.ts:20`
-- `plugins (searchPlugin)` is not ported, `src/plugins/index.ts:75`
-- `plugins (seoPlugin)` is not ported, `src/plugins/index.ts:46`
+Nothing.
 
 ## Packages
 
 | Package | What to do | Used in |
 | --- | --- | --- |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `src/payload.config.ts` |
-| `@payloadcms/plugin-form-builder` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-nested-docs` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-redirects` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-search` | use Cargohold's version of the plugin | `src/plugins/index.ts` |
-| `@payloadcms/plugin-seo` | use Cargohold's version of the plugin | `src/collections/Pages/index.ts`, `src/collections/Posts/index.ts`, `src/plugins/index.ts` |
-| `@payloadcms/richtext-lexical` | use Cargohold's rich text | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
+| `@payloadcms/plugin-form-builder` | done, the config uses `cargohold::plugins::form_builder` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-nested-docs` | done, the config uses `cargohold::plugins::nested_docs` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-redirects` | done, the config uses `cargohold::plugins::redirects` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-search` | done, the config uses `cargohold::plugins::search` | `src/plugins/index.ts` |
+| `@payloadcms/plugin-seo` | done, the config uses `cargohold::plugins::seo` | `src/collections/Pages/index.ts`, `src/collections/Posts/index.ts`, `src/plugins/index.ts` |
+| `@payloadcms/richtext-lexical` | done, the editors use `cargohold::richtext` | `src/blocks/ArchiveBlock/config.ts`, `src/blocks/Banner/config.ts`, `src/blocks/CallToAction/config.ts`, 7 other files |
 | `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `src/payload.config.ts` |
 | `next` | belongs to the browser or the website, not to the server | `src/Footer/hooks/revalidateFooter.ts`, `src/Header/hooks/revalidateHeader.ts`, `src/app/(frontend)/next/preview/route.ts`, 3 other files |
 | `node:path` | part of Node, use Rust's standard library | `src/collections/Media.ts`, `src/payload.config.ts` |
@@ -47,9 +39,16 @@ Written by `cargohold-port`, do not edit.
 
 `components.json` lists 11 components for the build of the panel. The build stops for each one that runs on the server in Payload and is not checked yet.
 
+### Server components to check before they go to the browser
+
+Payload runs these on the server. Here they run in the browser, where anyone can read their code, also without a login. Look at each file, then change its entry in `components.json` to `{ "component": "…", "browserSafe": true }`.
+
+- `@/components/BeforeLogin#default`: `src/components/BeforeLogin/index.tsx`
+- `@/components/GettingStarted#default`: `src/components/GettingStarted/index.tsx`, `src/components/GettingStarted/index.css`
+
 ## Types for the website
 
-`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../original/src/payload-types.ts`.
+`cargohold generate:types` writes `payload-types.ts` into the folder of the Rust app. The website reads `src/payload-types.ts` in its own folder. To write there, set `TypescriptConfig::output_file` to the path of that file, such as `../website/src/payload-types.ts`.
 
 ## Environment variables
 

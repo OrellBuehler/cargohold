@@ -1,10 +1,10 @@
 pub mod hooks;
 
 use cargohold::{
-    Access, Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, Field, FieldAdmin,
+    Access, Autosave, Collection, CollectionAdmin, CollectionVersions, Drafts, FieldAdmin,
     FieldHookArgs, FilterOptions, FilterOptionsArgs, Function, LivePreview, Position, PreviewUrl,
     Select, UrlArgs, Value, array, date, document, field,
-    js::{Assign, Js, Prop, encode_uri_component},
+    js::{Js, Prop, encode_uri_component},
     json, now_iso,
     plugins::seo::{
         meta_description_field, meta_image_field, meta_title_field, overview_field, preview_field,
@@ -25,24 +25,6 @@ use crate::app::{
     collections::posts::hooks::{populate_authors, revalidate_post},
     utilities::generate_preview_path,
 };
-
-fn meta() -> Field {
-    let title_and_description = document! {
-        "titlePath": "meta.title",
-        "descriptionPath": "meta.description",
-    };
-    let overview = title_and_description
-        .clone()
-        .with("imagePath", "meta.image");
-    tab("meta")
-        .label("SEO")
-        .field(overview_field(overview))
-        .field(meta_title_field(true))
-        .field(meta_image_field("media", false))
-        .field(meta_description_field(false))
-        .field(preview_field(title_and_description))
-        .into()
-}
 
 pub fn posts() -> Collection {
     Collection::new("posts")
@@ -136,7 +118,22 @@ pub fn posts() -> Collection {
                                 .has_many(true),
                         ),
                 )
-                .tab(meta()),
+                .tab(
+                    tab("meta")
+                        .label("SEO")
+                        .field(overview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                            "imagePath": "meta.image",
+                        }))
+                        .field(meta_title_field(true))
+                        .field(meta_image_field("media", false))
+                        .field(meta_description_field(false))
+                        .field(preview_field(document! {
+                            "titlePath": "meta.title",
+                            "descriptionPath": "meta.description",
+                        })),
+                ),
         )
         .field(
             date("publishedAt")

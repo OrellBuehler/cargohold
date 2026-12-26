@@ -44,9 +44,9 @@ For an npm package that a hook uses, look for a Rust library or call the service
 
 To check a function against the original, wrap the original's config with the [recorder](../packages/recorder), use the app for a while, and let [`cargohold-replay`](../crates/replay) repeat what it saved.
 
-## 3. Set up the plugins
+## 3. Check the plugins
 
-Payload's official plugins are in `cargohold::plugins`. Their options have the same names, in Rust's spelling:
+Payload's official plugins are in `cargohold::plugins`, and the tool converts their options. The names are the same, in Rust's spelling:
 
 ```rust
 use cargohold::plugins::redirects::{RedirectsOptions, redirects_plugin};
@@ -55,6 +55,8 @@ config.plugin(redirects_plugin(
     RedirectsOptions::new().collections(["pages", "posts"]),
 ))
 ```
+
+A community plugin has to be written in Rust. `Plugin::new` takes a function that changes the config.
 
 ## 4. Build the admin panel
 
