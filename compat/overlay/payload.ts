@@ -5,6 +5,7 @@ import { BasePayload, getPayload as getRealPayload } from 'payload'
 import { isRealTurn } from './mixed.ts'
 import { recordSchema } from './rows.ts'
 import { Server, setServer } from './server.ts'
+import { sqliteClient } from './sqlite.ts'
 import { recordCalls, recording, withMethods } from './transcript.ts'
 
 type Options = {
@@ -130,11 +131,22 @@ const strict = <T extends object>(
     },
   })
 
-const connectWithoutPush = async (payload: Payload) => {
+const connectWithoutPush = async (payload: Payload, server: Server) => {
   const drop = process.env.PAYLOAD_DROP_DATABASE
   process.env.PAYLOAD_DROP_DATABASE = 'false'
   try {
     Object.assign(payload.db, { push: false })
+    if (payload.db.name === 'sqlite') {
+      const client = sqliteClient((method, args) => server.call('db', method, args))
+      Object.assign(payload.db, { client })
+    }
+    if (payload.db.name === 'mongoose') {
+      const { connectOptions } = payload.db as unknown as { connectOptions: object }
+      Object.assign(payload.db, {
+        connectOptions: { ...connectOptions, autoCreate: false, autoIndex: false },
+        ensureIndexes: false,
+      })
+    }
     await payload.db.connect?.()
   } finally {
     process.env.PAYLOAD_DROP_DATABASE = drop
@@ -161,7 +173,7 @@ const getCargohold = async (
 
   const local = new BasePayload()
   await local.init({ config, disableDBConnect: true, disableOnInit: true })
-  await connectWithoutPush(local as unknown as Payload)
+  await connectWithoutPush(local as unknown as Payload, server)
   if (process.env.CARGOHOLD_TARGET === 'cargohold') {
     const init = () => {
       throw new Error('Payload itself is not available when testing Cargohold')

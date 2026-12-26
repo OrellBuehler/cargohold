@@ -95,13 +95,15 @@ pub(super) async fn populate_breadcrumbs(
         let label = match (&options.generate_label, &collection.admin.use_as_title) {
             (Some(generate), _) => generate.call(args.clone()),
             (None, Some(field)) => match args.doc.get(field) {
-                Some(title @ (Value::String(_) | Value::Number(_))) => title.to_text(),
-                _ => String::new(),
+                Some(title @ (Value::String(_) | Value::Number(_))) => Some(title.to_text()),
+                _ => Some(String::new()),
             },
-            (None, None) => String::new(),
+            (None, None) => Some(String::new()),
         };
+        let is_saved = args.doc.contains_key("id");
+        let label = label.map(Value::from).or(is_saved.then_some(Value::Null));
         let url = options.generate_url.as_ref();
-        let url = url.map(|generate| generate.call(args.clone()));
+        let url = url.and_then(|generate| generate.call(args.clone()));
         row.cloned()
             .unwrap_or_default()
             .with("doc", args.doc.get("id"))

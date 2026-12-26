@@ -5,10 +5,16 @@ use std::{
 
 use cargohold_contracts::{
     Clause, Database, DatabaseAdapter, Error, Result, SerializedError, TransactionId, Value, Where,
-    db::{DbContext, Find},
+    db::{DbContext, Find, PushSchema},
     json, to_json,
 };
+use cargohold_db_mongodb::{
+    is_write_conflict, mongodb,
+    options::{Collation, CollationStrength},
+};
 use cargohold_db_postgres::postgres;
+use cargohold_db_sqlite::sqlite;
+use cargohold_sql::Dialect;
 use serde::Deserialize;
 
 use crate::{
@@ -69,6 +75,9 @@ macro_rules! dispatch {
                 }
                 Value::Null
             }
+            "pushSchema" => {
+                json!($db.push_schema(&$ctx, PushSchema::default()).await?.statements)
+            }
             method => return Err(Error::internal(format!("Unknown method {method}"))),
         }
     };
@@ -95,6 +104,8 @@ async fn answer(db: &dyn Database, call: Call) -> Result<Value> {
         "deleteMany" => delete_many,
         "deleteOne" => delete_one,
         "deleteVersions" => delete_versions,
+        "execute" => execute,
+        "executeScript" => execute_script,
         "findDistinct" => find_distinct,
         "findDocumentLocks" => find_document_locks,
         "findGlobal" => find_global,
@@ -115,7 +126,42 @@ async fn answer(db: &dyn Database, call: Call) -> Result<Value> {
 async fn connect(first: &str) -> Result<Arc<dyn Database>> {
     let app: Value = serde_json::from_str(first)?;
     let url = std::env::var("DATABASE_URL")?;
-    let options = options(&app["adapter"])?;
+    let config = Arc::new(config(&app["config"])?);
+    let given = &app["adapter"];
+    if given["name"] == "mongoose" {
+        let is_on = |name: &str| given[name] == true;
+        let mut adapter = mongodb(url)
+            .allow_additional_keys(is_on("allowAdditionalKeys"))
+            .allow_id_on_create(is_on("allowIDOnCreate"))
+            .auto_pluralization(is_on("autoPluralization"))
+            .big_int_ids(is_on("useBigIntForNumberIDs"))
+            .clear_instead_of_drop(is_on("useAlternativeDropDatabase"))
+            .ensure_indexes(true)
+            .fallback_sort(!is_on("disableFallbackSort"))
+            .index_hints(!is_on("disableIndexHints"))
+            .join_aggregations(is_on("useJoinAggregations"))
+            .transactions(is_on("hasTransactions"));
+        if given["collation"].is_object() {
+            let strength = given["collation"]["strength"].as_u64().unwrap_or(3);
+            let strength = CollationStrength::try_from(strength as u32).ok();
+            adapter =
+                adapter.collation(Collation::builder().locale("en").strength(strength).build());
+        }
+        return adapter.connect(config).await;
+    }
+    let options = options(given)?;
+    if options.dialect == Dialect::Sqlite {
+        let adapter = sqlite(url)
+            .id_type(options.id)
+            .auto_increment(options.auto_increment)
+            .allow_id_on_create(app["adapter"]["allowIDOnCreate"] == true)
+            .blocks_as_json(options.blocks_as_json)
+            .locales_suffix(options.locales_suffix)
+            .relationships_suffix(options.relations_suffix)
+            .versions_suffix(options.versions_suffix)
+            .transactions(app["adapter"]["hasTransactions"] == true);
+        return adapter.connect(config).await;
+    }
     let mut adapter = postgres(url)
         .id_type(options.id)
         .allow_id_on_create(app["adapter"]["allowIDOnCreate"] == true)
@@ -132,7 +178,7 @@ async fn connect(first: &str) -> Result<Arc<dyn Database>> {
     for name in texts(&app["adapter"]["operatorHandlers"]) {
         adapter = adapter.operator_handler(handler(&name)?);
     }
-    adapter.connect(Arc::new(config(&app["config"])?)).await
+    adapter.connect(config).await
 }
 
 pub fn serve() -> Result<()> {
@@ -161,7 +207,11 @@ pub fn serve() -> Result<()> {
             let id = call.id.clone();
             let answer = match answer(&*db, call).await {
                 Ok(result) => json!({ "id": id, "result": result }),
-                Err(error) => json!({ "error": SerializedError::from(&error), "id": id }),
+                Err(error) => json!({
+                    "error": SerializedError::from(&error),
+                    "id": id,
+                    "isWriteConflict": is_write_conflict(&error),
+                }),
             };
             let mut line = to_json(&answer).unwrap_or_default();
             line.push(b'\n');

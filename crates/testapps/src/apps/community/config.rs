@@ -1,11 +1,13 @@
-use cargohold::{Config, TypescriptConfig, richtext::lexical};
+use cargohold::{Config, TypescriptConfig, UploadConfig, richtext::lexical};
 
-use crate::apps::community::{
-    collections::{media, posts},
-    globals::menu,
+use crate::apps::{
+    community::{
+        collections::{media, posts},
+        globals::menu,
+    },
+    helpers::shared::media_sharp_transformer::media_sharp_transformer,
 };
 
-// Not ported yet: upload.transformers, _community/config.ts:34
 pub fn config(config: Config) -> Config {
     config
         .collection(posts::posts_collection())
@@ -13,4 +15,5 @@ pub fn config(config: Config) -> Config {
         .editor(lexical())
         .global(menu::menu_global())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers([media_sharp_transformer("media")]))
 }

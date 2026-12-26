@@ -5,21 +5,84 @@ use oxc::ast::ast::{
 use serde_json::Value;
 
 use super::{
-    Body, HashMap, HashSet, Kind, Mode, NodeKind, Output, Part, Result, Source, Stop, Term,
+    Body, HashMap, HashSet, Jumps, Kind, Mode, NodeKind, Output, Part, Result, Source, Stop, Term,
     Translator,
     callbacks::only_expressions,
     conditions::{Condition, variant},
+    intl::intl_name,
     part, source,
     statements::branch,
     stop,
-    values::{Property, constant_code},
+    values::{Property, constant_code, constant_text},
 };
-use crate::{graph::Item, json, project::Resolved, rust::quote};
+use crate::{
+    graph::Item,
+    json,
+    project::{FileId, Resolved},
+    rust::quote,
+};
 
-const MAX_DEPTH: usize = 5;
+pub const MAX_DEPTH: usize = 5;
+
+fn is_optional(callee: &Expression<'_>) -> bool {
+    match part(callee) {
+        Some(Part::Static(member)) => member.optional || is_optional(&member.object),
+        _ => false,
+    }
+}
+
+impl<'t, 'a> Translator<'t, 'a> {
+    pub fn known(&self, name: &str) -> Option<&'t Value> {
+        let own = self.environment.iter().find(|(own, _)| own == name);
+        match own {
+            Some((_, value)) => Some(value),
+            None => self.graph.known(self.file, name),
+        }
+    }
+
+    pub fn outside(&self, file: FileId, environment: &'t [(String, Value)]) -> Self {
+        Self {
+            project: self.project,
+            graph: self.graph,
+            file,
+            environment,
+            locals: HashMap::new(),
+            aliases: HashMap::new(),
+            functions: self.functions.clone(),
+            root: self.root,
+            request: self.request.clone(),
+            names: self.names.clone(),
+            lent: self.names.clone(),
+            given: self.given.clone(),
+            variables: HashSet::new(),
+            reassigned: HashSet::new(),
+            changed: HashSet::new(),
+            captures: None,
+            filled: self.filled.clone(),
+            first: Vec::new(),
+            mode: Mode {
+                owns_job: false,
+                ..self.mode.clone()
+            },
+            changes: self.changes,
+            ran_task: false,
+            is_in_loop: self.is_in_loop,
+            is_in_callback: self.is_in_callback,
+            is_nested: false,
+            jumps: Jumps::default(),
+            depth: self.depth + 1,
+        }
+    }
+}
 
 impl<'a> Translator<'_, 'a> {
     pub fn call_condition(&mut self, call: &CallExpression<'a>) -> Result<Option<Condition>> {
+        if let Some(condition) = self.package_condition(call)? {
+            return Ok(Some(condition));
+        }
+        if let Some(code) = self.is_same_secret(call)? {
+            return Ok(Some(Condition::new(code)));
+        }
         let first = call.arguments.first().and_then(Argument::as_expression);
         match (&call.callee, first) {
             (Expression::Identifier(name), Some(first))
@@ -43,6 +106,19 @@ impl<'a> Translator<'_, 'a> {
             return Ok(None);
         };
         let method = callee.property.name.as_str();
+        let given = only_expressions(&call.arguments).unwrap_or_default();
+        let owned = match (method, self.snippet(&callee.object).as_str(), &*given) {
+            ("call", "`Object.prototype.hasOwnProperty`", [object, key])
+            | ("hasOwn", "`Object`", [object, key]) => Some((*object, *key)),
+            ("hasOwnProperty", _, [key]) => Some((&callee.object, *key)),
+            _ => None,
+        };
+        if let Some((object, key)) = owned {
+            let object = self.value(object)?;
+            let key = self.key(key)?;
+            let object = self.reference(&object)?;
+            return Ok(Some(Condition::new(format!("{object}.has({key})"))));
+        }
         if let Expression::Identifier(object) = callee.object.get_inner_expression()
             && self.is_global(&callee.object)
         {
@@ -54,24 +130,13 @@ impl<'a> Translator<'_, 'a> {
                         self.reference(&term)?
                     ))))
                 }
+                ("URL", "canParse", Some(first)) => {
+                    let address = self.value(first)?;
+                    let address = self.by_reference(&address)?;
+                    Ok(Some(Condition::new(format!("Url::is_known({address})"))))
+                }
                 _ => Ok(None),
             };
-        }
-        if method == "call"
-            && self.snippet(&callee.object) == "`Object.prototype.hasOwnProperty`"
-            && let [object, key] = call.arguments.as_slice()
-            && let (Some(object), Some(key)) = (object.as_expression(), key.as_expression())
-        {
-            let object = self.value(object)?;
-            let key = self.value(key)?;
-            let Value::String(key) = &key.constant else {
-                return stop("reads a property by a computed name");
-            };
-            return Ok(Some(Condition::new(format!(
-                "{}.has({})",
-                self.reference(&object)?,
-                quote(key)
-            ))));
         }
         if method == "test" {
             let object = self.value(&callee.object)?;
@@ -110,7 +175,7 @@ impl<'a> Translator<'_, 'a> {
                     quote(&name.to_ascii_lowercase())
                 ))));
             }
-            ("has", Kind::Cookies | Kind::Query) => {
+            ("has", Kind::Cookies | Kind::LinkParams | Kind::Params | Kind::Query) => {
                 let term = self.web_value(&object, "get", first)?;
                 return Ok(term.map(|term| Condition::new(format!("{}.is_some()", term.code))));
             }
@@ -151,7 +216,9 @@ impl<'a> Translator<'_, 'a> {
         }
         let is_same = items.iter().all(Value::is_string);
         if !is_same {
-            return stop("searches a list of different values");
+            let items = Term::constant(items.into());
+            let (items, item) = (self.reference(&items)?, self.by_reference(item)?);
+            return Ok(Condition::new(format!("{items}.includes({item})")));
         }
         let items: Vec<String> = items.iter().map(constant_code).collect();
         Ok(Condition::new(format!(
@@ -196,6 +263,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
+        if let Some(term) = self.package_call(call)? {
+            return Ok(term);
+        }
         if let Some(term) = self.web_call(call)? {
             return Ok(term);
         }
@@ -222,6 +292,9 @@ impl<'a> Translator<'_, 'a> {
                     && callee.kind == Kind::InlineTask
                 {
                     return self.run_inline_task(&callee, call);
+                }
+                if let Some(term) = self.call_own(call)? {
+                    return Ok(term);
                 }
                 return match self.inline(call) {
                     Ok(Some(Inlined::Value(term))) => Ok(term),
@@ -262,6 +335,9 @@ impl<'a> Translator<'_, 'a> {
             return unknown(self);
         };
         let method = callee.property.name.as_str();
+        if let Some(name) = intl_name(&call.callee) {
+            return self.intl(name, &call.arguments);
+        }
         if self.is_global(&callee.object) {
             let name = self.snippet(&callee.object);
             let name = format!("{}.{method}", name.trim_matches('`'));
@@ -272,11 +348,30 @@ impl<'a> Translator<'_, 'a> {
                 ("`Promise`", "resolve", Some(first)) => self.value(first),
                 ("`Promise`", "resolve", None) => Ok(Term::undefined()),
                 ("`Promise`", "all", Some(first)) => self.all_of(first),
+                ("`Promise`", "allSettled", Some(first)) => self.all_settled(first),
                 ("`Date`", "now", None) => Ok(Term::new("now_ms()", Kind::Number)),
                 ("`JSON`", "stringify", Some(first)) if call.arguments.len() == 1 => {
                     let term = self.value(first)?;
                     let code = self.by_reference(&term)?;
                     Ok(Term::new(format!("stringify({code})"), Kind::Text))
+                }
+                ("`JSON`", "stringify", Some(first)) => {
+                    let arguments = only_expressions(&call.arguments).unwrap_or_default();
+                    let [_, rules, indent] = arguments.as_slice() else {
+                        return unknown(self);
+                    };
+                    let rules = self.value(rules)?;
+                    if !rules.constant.is_null()
+                        || !matches!(rules.kind, Kind::Constant | Kind::Undefined)
+                    {
+                        return stop("chooses what `JSON.stringify` writes");
+                    }
+                    let (term, indent) = (self.value(first)?, self.value(indent)?);
+                    let (code, indent) = (self.by_reference(&term)?, self.by_reference(&indent)?);
+                    Ok(Term::new(
+                        format!("stringify_with({code}, {indent})"),
+                        Kind::Text,
+                    ))
                 }
                 ("`JSON`", "parse", Some(first)) if call.arguments.len() == 1 => {
                     self.must_throw()?;
@@ -295,11 +390,18 @@ impl<'a> Translator<'_, 'a> {
         if let ("catch", Some(handler)) = (method, first) {
             return self.rescued(&callee.object, handler);
         }
-        let object = self.value(&callee.object)?;
-        if let Some(arguments) = only_expressions(&call.arguments)
-            && let Some(term) = self.collection_method(&object, method, &arguments)?
-        {
-            return Ok(term);
+        let mut object = self.value(&callee.object)?;
+        if object.kind == Kind::Constant && object.constant.is_array() && method != "toString" {
+            let list = self.reference(&object)?;
+            object = Term::new(list, Kind::Item);
+        }
+        if let Some(arguments) = only_expressions(&call.arguments) {
+            if let Some(term) = self.collection_method(&object, method, &arguments)? {
+                return Ok(term);
+            }
+            if let Some(term) = self.taken(&callee.object, &object, method, &arguments)? {
+                return Ok(term);
+            }
         }
         if let Some(term) = self.text_method(&object, method, call)? {
             return Ok(term);
@@ -310,7 +412,19 @@ impl<'a> Translator<'_, 'a> {
             return Ok(term);
         }
         match (object.kind, method, first) {
-            (Kind::Fetched, "json" | "text", None) => self.fetched(&object, method),
+            (Kind::Fetched, "arrayBuffer" | "bytes" | "json" | "text", None) => {
+                self.fetched(&object, method)
+            }
+            (Kind::Entry, "arrayBuffer" | "bytes" | "text", None) => {
+                self.must_throw()?;
+                Ok(match method {
+                    "text" => Term::new(format!("{}.text()?", object.code), Kind::Text),
+                    _ => Term::new(format!("{}.bytes()?", object.code), Kind::Raw),
+                })
+            }
+            (Kind::Request, "formData", None) => {
+                self.wait(&format!("read_form(&{})", object.code), Kind::Form)
+            }
             (Kind::Request, "json", None) => {
                 self.wait(&format!("read_json(&{})", object.code), Kind::Item)
             }
@@ -324,7 +438,20 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
                 "filter" | "find" | "findIndex" | "findLast" | "flatMap" | "map",
                 Some(callback),
-            ) => self.list(&object, method, callback),
+            ) => {
+                let term = self.list(&object, method, callback)?;
+                if term.kind != Kind::Item || !object.is_place || !is_optional(&call.callee) {
+                    return Ok(term);
+                }
+                let list = self.reference(&object)?;
+                Ok(Term::new(
+                    format!(
+                        "if {list}.is_nullish() {{ None }} else {{ Some({}) }}",
+                        term.code
+                    ),
+                    Kind::Owned,
+                ))
+            }
             (Kind::Integer, "toString", None) => Ok(Term::new(
                 format!("{}.to_string()", object.code),
                 Kind::Text,
@@ -347,6 +474,9 @@ impl<'a> Translator<'_, 'a> {
                 self.translated(&object, call, first)
             }
             (Kind::Text, "toString", None) => Ok(object),
+            (Kind::Constant, "toString", None) => {
+                Ok(Term::constant(constant_text(&object.constant).into()))
+            }
             (Kind::Documents | Kind::Json | Kind::Owned | Kind::Item, "reduce", Some(callback)) => {
                 match call.arguments.get(1).and_then(Argument::as_expression) {
                     Some(start) => self.reduced(&object, callback, start),
@@ -354,21 +484,29 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             (
-                Kind::Header
+                Kind::Entry
+                | Kind::Header
                 | Kind::Item
                 | Kind::Json
                 | Kind::Number
                 | Kind::Owned
                 | Kind::Scalar
                 | Kind::Text,
-                "toUpperCase" | "toLowerCase" | "trim" | "toString",
+                "toLocaleLowerCase" | "toLocaleUpperCase" | "toLowerCase" | "toString"
+                | "toUpperCase" | "trim" | "trimEnd" | "trimStart",
                 None,
             ) => {
                 let code = self.reference(&object)?;
                 Ok(match method {
-                    "toUpperCase" => Term::new(format!("{code}.upper_case()"), Kind::Scalar),
-                    "toLowerCase" => Term::new(format!("{code}.lower_case()"), Kind::Scalar),
+                    "toLocaleUpperCase" | "toUpperCase" => {
+                        Term::new(format!("{code}.upper_case()"), Kind::Scalar)
+                    }
+                    "toLocaleLowerCase" | "toLowerCase" => {
+                        Term::new(format!("{code}.lower_case()"), Kind::Scalar)
+                    }
                     "trim" => Term::new(format!("{code}.trimmed()"), Kind::Scalar),
+                    "trimEnd" => Term::new(format!("{code}.trimmed_end()"), Kind::Scalar),
+                    "trimStart" => Term::new(format!("{code}.trimmed_start()"), Kind::Scalar),
                     _ => Term::new(format!("{code}.to_text()"), Kind::Text),
                 })
             }
@@ -413,7 +551,11 @@ impl<'a> Translator<'_, 'a> {
                 ..
             })
         );
-        if is_given || self.is_global(&call.callee) || self.package_function(&call.callee).is_some()
+        if is_given
+            || self.is_global(&call.callee)
+            || self.package_function(&call.callee).is_some()
+            || self.package_of(&call.callee).is_some()
+            || self.is_own_call(call)
         {
             return Ok(None);
         }
@@ -433,14 +575,18 @@ impl<'a> Translator<'_, 'a> {
             (None, _) => return Ok(None),
         };
         match result {
-            Ok(result) => Ok(Some(result)),
+            Ok(result) => {
+                self.absorb(inner);
+                Ok(Some(result))
+            }
             Err(Stop::Reason(reason)) => stop(format!("calls `{}`, which {reason}", name.name)),
             Err(stop) => Err(stop),
         }
     }
 
-    pub fn has_steps(&mut self, call: &CallExpression<'a>) -> bool {
+    pub fn has_steps(&mut self, call: &CallExpression<'a>, output: Output) -> bool {
         matches!(&call.callee, Expression::Identifier(_))
+            && (!self.is_own_call(call) || !output.is_plain() && self.is_shared_call(call))
             && self.try_out(|own| matches!(own.inline(call), Ok(None)) && own.helper(call).is_ok())
     }
 
@@ -457,9 +603,7 @@ impl<'a> Translator<'_, 'a> {
             .body(source.body, output)
             .map_err(|stop| self.inside_of(call, stop))?;
         let code = inner.with_first(code);
-        self.changes |= inner.changes;
-        self.changed.extend(inner.changed);
-        self.filled.extend(inner.filled);
+        self.absorb(inner);
         Ok(format!("{{\n{code}\n}}"))
     }
 
@@ -473,27 +617,57 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn own_value(&mut self, call: &CallExpression<'a>) -> Result<Term> {
+        if self.mentions_dates(call) {
+            match self.own_steps(call, Output::Date) {
+                Ok(term) => {
+                    return Ok(Term {
+                        kind: Kind::Date,
+                        ..term
+                    });
+                }
+                Err(Stop::Throws) => return Err(Stop::Throws),
+                Err(_) => {}
+            }
+        }
+        self.own_steps(call, Output::FieldValue)
+    }
+
+    fn mentions_dates(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| match own.helper(call) {
+            Ok((inner, source)) => {
+                let text = source
+                    .span
+                    .source_text(own.project.files[inner.file].source);
+                text.contains("Date")
+            }
+            Err(_) => false,
+        })
+    }
+
+    pub fn own_steps(&mut self, call: &CallExpression<'a>, output: Output) -> Result<Term> {
         let (mut inner, source) = self.helper(call)?;
         let throws = std::mem::replace(&mut inner.mode.throws, false);
         inner.mode.fills_output = false;
-        let mut code = inner.body(source.body, Output::FieldValue);
+        let mut code = inner.body(source.body, output);
         if let Err(Stop::Fills(place)) = code {
             return stop(format!("sets a property of `{place}` and returns a value"));
         }
-        let waits = !inner.first.is_empty() || matches!(&code, Ok(code) if super::waits(code));
-        let can_fail = waits || matches!(code, Err(Stop::Throws));
+        let waits = inner.first.iter().any(|line| super::waits(line))
+            || matches!(&code, Ok(code) if super::waits(code));
+        let can_fail = waits
+            || inner.first.iter().any(|line| line.contains('?'))
+            || matches!(code, Err(Stop::Throws));
         if can_fail {
             if !throws {
                 return Err(Stop::Throws);
             }
             (inner, _) = self.helper(call)?;
             inner.mode.fills_output = false;
-            code = inner.body(source.body, Output::FieldValue);
+            code = inner.body(source.body, output);
         }
         let code = code.map_err(|stop| self.inside_of(call, stop))?;
         let code = inner.with_first(code);
-        self.changes |= inner.changes;
-        self.changed.extend(inner.changed);
+        self.absorb(inner);
         if waits || super::waits(&code) {
             return self.wait(&format!("run_async(async {{\n{code}\n}})"), Kind::Owned);
         }
@@ -508,7 +682,7 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn helper_named(&mut self, name: &str) -> Result<(Self, Source<'a>)> {
         let unknown = || stop(format!("calls `{name}`"));
-        let Some((_, value)) = self.environment.iter().find(|(own, _)| own == name) else {
+        let Some(value) = self.known(name) else {
             return unknown();
         };
         let Item::Node(_, node) = self.graph.item(value) else {
@@ -523,29 +697,7 @@ impl<'a> Translator<'_, 'a> {
         if self.depth >= MAX_DEPTH {
             return unknown();
         }
-        let inner = Translator {
-            project: self.project,
-            graph: self.graph,
-            file: self.project.sites[site].file,
-            environment,
-            locals: HashMap::new(),
-            root: self.root,
-            names: self.names.clone(),
-            variables: HashSet::new(),
-            changed: HashSet::new(),
-            captures: None,
-            filled: self.filled.clone(),
-            first: Vec::new(),
-            mode: Mode {
-                owns_job: false,
-                ..self.mode.clone()
-            },
-            changes: self.changes,
-            ran_task: false,
-            is_in_loop: false,
-            is_in_callback: self.is_in_callback,
-            depth: self.depth + 1,
-        };
+        let inner = self.outside(self.project.sites[site].file, environment);
         Ok((inner, source))
     }
 
@@ -555,7 +707,32 @@ impl<'a> Translator<'_, 'a> {
         let Expression::Identifier(name) = &call.callee else {
             return unknown();
         };
-        let (mut inner, source) = self.helper_named(name.name.as_str())?;
+        let (mut inner, source) = match self.function_at(&call.callee) {
+            Some(source) if self.depth < MAX_DEPTH => (self.nested(), source),
+            Some(_) => return unknown(),
+            None => self.helper_named(name.name.as_str())?,
+        };
+        if let Some(rest) = &source.parameters.rest {
+            let start = source.parameters.items.len().min(call.arguments.len());
+            let mut lists = Vec::new();
+            for argument in &call.arguments[start..] {
+                lists.push(match argument {
+                    Argument::SpreadElement(list) => {
+                        let list = self.value(&list.argument)?;
+                        self.json_option(&list, false)?
+                    }
+                    argument => {
+                        let term = self.value(argument.to_expression())?;
+                        format!("Some(json!([{}]))", self.json(&term, false)?)
+                    }
+                });
+            }
+            let list = Term::new(format!("join_lists([{}])", lists.join(", ")), Kind::Item);
+            let mut first = std::mem::take(&mut inner.first);
+            let list = inner.declare_as("others", list, &mut first);
+            inner.first = first;
+            inner.bind(&rest.rest.argument, Ok(list));
+        }
         for (at, parameter) in source.parameters.items.iter().enumerate() {
             let argument = match call.arguments.get(at).map(Argument::as_expression) {
                 Some(Some(argument)) => Some(argument),
@@ -574,11 +751,20 @@ impl<'a> Translator<'_, 'a> {
                 None => Ok(Term::undefined()),
             };
             let term = match &parameter.initializer {
-                Some(default) => term.and_then(|term| inner.with_default(term, default)),
+                Some(default) => {
+                    term.and_then(|term| inner.with_default(term, default, &parameter.pattern))
+                }
                 None => term,
             };
             let term = inner.once(&parameter.pattern, term);
             inner.bind(&parameter.pattern, term);
+            if let (Some(argument), BindingPattern::BindingIdentifier(name)) =
+                (argument, &parameter.pattern)
+                && inner.is_changed(name.symbol_id())
+                && let Ok(target) = self.target(argument, Vec::new())
+            {
+                inner.follow(name.symbol_id(), target);
+            }
         }
         Ok((inner, source))
     }

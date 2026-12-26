@@ -116,6 +116,32 @@ fn a_plugin_changes_the_options_of_another() {
     assert_eq!(config.collections[0].slug, "written");
 }
 
+#[derive(Clone)]
+struct Slugs(Vec<&'static str>);
+
+#[test]
+fn a_plugin_changes_the_typed_options_of_another() {
+    let reader = Plugin::new(|config: Config| {
+        let Slugs(slugs) = config.plugin_options::<Slugs>().unwrap().clone();
+        config.collections(slugs.into_iter().map(Collection::new))
+    });
+    let writer = Plugin::new(|mut config: Config| {
+        config
+            .plugin_options_mut::<Slugs>()
+            .unwrap()
+            .0
+            .push("written");
+        config
+    });
+    let config = finish(
+        Config::new("secret", Memory)
+            .plugin(reader.order(10).typed_options(Slugs(vec!["given"])))
+            .plugin(writer.order(1)),
+    );
+    assert_eq!(config.collections[0].slug, "given");
+    assert_eq!(config.collections[1].slug, "written");
+}
+
 #[test]
 fn types_go_through_the_functions_of_the_app() {
     let prepend = |line: &'static str| {

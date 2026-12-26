@@ -155,6 +155,17 @@ impl Uses {
         self.0.retain(|_, child| child.1 || !child.0.is_empty());
     }
 
+    fn names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for (name, child) in &self.0 {
+            if child.1 {
+                names.push(name.rsplit(' ').next().unwrap_or(name).into());
+            }
+            names.extend(child.names());
+        }
+        names
+    }
+
     fn print(&self) -> Vec<String> {
         self.0
             .iter()
@@ -217,6 +228,8 @@ pub fn hash(text: &str) -> String {
     format!("{:08x}", hash >> 32 ^ hash & 0xffff_ffff)
 }
 
+pub const REMOVED: &str = "removed";
+
 pub struct Merged {
     pub text: String,
     pub hashes: Hashes,
@@ -231,12 +244,23 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         .map(|item| (item.name.clone(), hash(&item.text)))
         .collect();
     let generated = joined(&new.items);
-    if let Some(old) = old.map(read) {
-        new.items.retain(|item| {
-            !lock.contains_key(&item.name) || old.items.iter().any(|own| own.name == item.name)
-        });
-    }
+    let is_there = old.is_some();
     let old = old.map(read).unwrap_or_default();
+    new.items.retain(|item| {
+        let is_removed = match lock.get(&item.name) {
+            Some(hash) if hash == REMOVED => true,
+            Some(_) => is_there,
+            None => false,
+        };
+        let stays = !is_removed || old.items.iter().any(|own| own.name == item.name);
+        if !stays {
+            hashes.insert(item.name.clone(), REMOVED.into());
+        }
+        stays
+    });
+    let is_changed = |kept: &[String], hashes: &Hashes| {
+        !kept.is_empty() || hashes.values().any(|hash| hash == REMOVED)
+    };
     let mut kept = Vec::new();
     let mut previous: Option<&str> = None;
     for item in &old.items {
@@ -259,13 +283,13 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         }
         previous = Some(&item.name);
     }
-    if !kept.is_empty() {
+    if is_changed(&kept, &hashes) {
         while let Some(at) = unused(&new.items, &old.items) {
             hashes.remove(&new.items.remove(at).name);
         }
     }
     let code = joined(&new.items);
-    if !kept.is_empty() {
+    if is_changed(&kept, &hashes) {
         let old_code = joined(&old.items);
         let used = used_names(&code);
         let used_before: HashSet<&str> = [old_code.as_str(), generated.as_str()]
@@ -278,8 +302,13 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
             .cloned()
             .partition(|item| kept.contains(&item.name));
         let (by_hand, written) = (joined(&by_hand), joined(&written));
-        new.uses
-            .retain(&|name| is_trait_used(name, &written).unwrap_or(true));
+        let known = old.uses.names();
+        let used_in_written = used_names(&written);
+        new.uses.retain(&|name| {
+            let is_known = known.iter().any(|own| own == name);
+            is_trait_used(name, &written)
+                .unwrap_or_else(|| !is_known || used_in_written.contains(name))
+        });
         let keep = |name: &str| {
             if name == "LocalApi" && may_call_local_api(&by_hand) {
                 return true;
@@ -289,6 +318,14 @@ pub fn merge(new: &str, old: Option<&str>, lock: &Hashes, own_modules: &[String]
         };
         new.uses.merge(old.uses, &keep);
         new.uses.retain(&keep);
+        let near: HashSet<String> = ["self", "super"]
+            .iter()
+            .filter_map(|root| new.uses.0.get(*root))
+            .flat_map(Uses::names)
+            .collect();
+        if let Some(far) = new.uses.0.get_mut("crate") {
+            far.retain(&|name| !near.contains(name));
+        }
     }
     for module in own_modules {
         if !new.modules.contains(module) {
@@ -384,6 +421,12 @@ pub fn posts() -> Collection {
         assert_eq!(merged.text, edited);
         let again = merge(GENERATED, Some(edited), &merged.hashes, &[]);
         assert_eq!(again.text, edited);
+        let without_file = merge(GENERATED, None, &merged.hashes, &[]);
+        assert_eq!(without_file.text, edited.replace("\"name\"", "\"title\""));
+        let everything = merge(GENERATED, Some(""), &lock, &[]);
+        assert_eq!(everything.text.trim(), "");
+        let again = merge(GENERATED, None, &everything.hashes, &[]);
+        assert_eq!(again.text.trim(), "");
     }
 
     #[test]
@@ -404,6 +447,50 @@ const LIMIT: i64 = 2;
         let merged = merge(&new, Some(&edited), &lock, &[]);
         assert_eq!(merged.text, edited);
         assert!(!merged.hashes.contains_key("is_on"));
+    }
+
+    #[test]
+    fn a_name_is_not_imported_from_two_places() {
+        let new = "use crate::app::blocks::code;
+
+fn banner() {
+    code::show()
+}
+
+fn picked() {
+    code::pick()
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use super::{code, near};
+
+fn banner() {
+    code::show()
+}
+
+fn picked() {
+    near(code::pick())
+}
+";
+        assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
+    }
+
+    #[test]
+    fn a_function_is_not_imported_with_its_module() {
+        let new = "use crate::app::shared::prove;
+
+fn config() {
+    prove::handle()
+}
+";
+        let lock = merge(new, None, &Hashes::new(), &[]).hashes;
+        let edited = "use crate::app::shared::prove::prove;
+
+fn config() {
+    prove()
+}
+";
+        assert_eq!(merge(new, Some(edited), &lock, &[]).text, edited);
     }
 
     #[test]

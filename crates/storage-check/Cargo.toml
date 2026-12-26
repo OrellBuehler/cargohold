@@ -13,7 +13,9 @@ workspace = true
 
 [dependencies]
 cargohold-contracts.workspace = true
+cargohold-db-mongodb.workspace = true
 cargohold-db-postgres.workspace = true
+cargohold-db-sqlite.workspace = true
 cargohold-migrate.workspace = true
 cargohold-sql.workspace = true
 serde.workspace = true

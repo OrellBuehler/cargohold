@@ -1,10 +1,19 @@
-use cargohold::{Collection, Config, DefaultValue, TypescriptConfig, Upload, text};
+use cargohold::{
+    CloudCollection, Collection, Config, DefaultValue, TypescriptConfig, Upload, UploadConfig,
+    Value,
+    js::{Js, in_radix, random},
+    text,
+};
 
-use crate::apps::storage_azure::{
-    client_uploads::collections::{
-        media_header_only, media_header_only_with_sizes, media_with_doc_prefix,
+use crate::apps::{
+    helpers::shared::storage_emulators::azure_storage,
+    storage_azure::{
+        client_uploads::{
+            collections::{media_header_only, media_header_only_with_sizes},
+            transformers::transformers,
+        },
+        collections::{media, users},
     },
-    collections::{media, users},
 };
 
 fn media() -> Collection {
@@ -36,9 +45,12 @@ fn media_with_doc_prefix() -> Collection {
                 .filename_compound_index(["prefix", "filename"])
                 .allow_restricted_file_types(true),
         )
-        .field(text("prefix").default_value(DefaultValue::function(
-            media_with_doc_prefix::prefix_default_value,
-        )))
+        .field(text("prefix").default_value(DefaultValue::function(|_| {
+            Value::from(format!(
+                "doc-{}",
+                in_radix(random(), 36).slice(2, 10).to_text()
+            ))
+        })))
         .versions(false)
 }
 
@@ -86,9 +98,17 @@ fn media_video_allow_list() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: storage, storage-azure/client-uploads/config.ts:64
-// Not ported yet: upload.transformers, storage-azure/client-uploads/config.ts:92
 pub fn config(config: Config) -> Config {
+    let in_folder = |prefix: &str| CloudCollection::new().prefix(prefix);
+    let storage = azure_storage()
+        .client_uploads(true)
+        .collection("media-header-only", true)
+        .collection("media-header-only-video", true)
+        .collection("media-header-only-with-sizes", true)
+        .collection("media-video-allow-list", true)
+        .collection("media", true)
+        .collection("media-with-doc-prefix", in_folder("docprefix-collection"))
+        .collection("media-with-prefix", in_folder("test-prefix"));
     config
         .collection(media())
         .collection(media_with_prefix())
@@ -98,5 +118,7 @@ pub fn config(config: Config) -> Config {
         .collection(media_header_only_video())
         .collection(media_video_allow_list())
         .collection(users::users())
+        .storage([storage])
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .upload(UploadConfig::new().transformers(transformers()))
 }

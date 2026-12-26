@@ -1,10 +1,10 @@
 use cargohold_contracts::{
-    Document, EntityConfig, Error, Field, IdType, Result, ValidateArgs, Validity, Value,
+    Document, EntityConfig, Error, Field, IdType, NodeStage, Result, ValidateArgs, Validity, Value,
 };
 use cargohold_fields::js::is_truthy;
 
 use crate::{
-    feature::{Check, Loaded, NodeFields, NodeValidateArgs},
+    feature::{Check, Loaded, Node, NodeFields, NodeValidateArgs},
     form::invalid_paths,
 };
 
@@ -163,6 +163,39 @@ async fn run(
     })
 }
 
+fn not_a_node() -> Error {
+    Error::internal("A rich text node has to be an object.")
+}
+
+fn not_a_list() -> Error {
+    Error::internal("The children of a rich text node have to be a list.")
+}
+
+pub(crate) fn check_tree(loaded: &Loaded, value: Option<&Value>) -> Result<()> {
+    let is_read = |node: &Node| node.fields.is_some() || node.relation.is_some();
+    let has_hooks = loaded.node_hooks.contains_key(&NodeStage::AfterRead);
+    if !has_hooks && !loaded.nodes.values().any(is_read) {
+        return Ok(());
+    }
+    let nodes = value.and_then(|value| value.get("root")?.get("children"));
+    if nodes
+        .and_then(Value::as_str)
+        .is_some_and(|text| !text.is_empty())
+    {
+        return Err(not_a_list());
+    }
+    let mut open: Vec<_> = nodes.into_iter().collect();
+    while let Some(nodes) = open.pop() {
+        for node in nodes.as_array().into_iter().flatten() {
+            if !node.is_object() && !node.is_array() {
+                return Err(not_a_node());
+            }
+            open.extend(node.get("children"));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) async fn check_value(loaded: &Loaded, options: &ValidateArgs) -> Result<Validity> {
     let value = options.value.as_ref();
     if options.field.required && !has_text(value) {
@@ -178,8 +211,10 @@ pub(crate) async fn check_value(loaded: &Loaded, options: &ValidateArgs) -> Resu
             open.pop();
             continue;
         };
-        let Some(own) = node.as_object() else {
-            return Err(Error::internal("A rich text node has to be an object."));
+        let own = match node {
+            Value::Object(own) => own,
+            Value::Array(_) => continue,
+            _ => return Err(not_a_node()),
         };
         let kind = own.get("type").and_then(Value::as_str).unwrap_or_default();
         let checks = loaded.nodes.get(kind).map(|node| node.checks.as_slice());
@@ -188,7 +223,11 @@ pub(crate) async fn check_value(loaded: &Loaded, options: &ValidateArgs) -> Resu
                 return Ok(format!("{kind} node failed to validate: {message}").into());
             }
         }
-        open.extend(children(Some(node)).map(|nodes| nodes.iter()));
+        match own.get("children") {
+            Some(Value::Array(nodes)) => open.push(nodes.iter()),
+            other if is_truthy(other) => return Err(not_a_list()),
+            _ => {}
+        }
     }
     Ok(Validity::Valid)
 }

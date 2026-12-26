@@ -4,10 +4,14 @@ mod changes;
 mod collections;
 mod conditions;
 mod dates;
+mod errors;
+mod functions;
+mod intl;
 mod local_api;
 mod loops;
 mod members;
 mod outputs;
+mod packages;
 mod statements;
 mod tasks;
 #[cfg(test)]
@@ -29,23 +33,29 @@ use oxc::{
         },
     },
     semantic::SymbolId,
-    span::GetSpan,
+    span::{GetSpan, Span},
 };
 use serde_json::Value;
 
 use crate::{
-    closure::{self, Environment},
-    graph::{Graph, Item, Node, NodeKind},
+    closure::NODE_ENV,
+    graph::{Graph, Item, Node, NodeIndex, NodeKind},
     json,
     module::JS_FUNCTIONS,
     project::{FileId, Project, Resolved, SiteId},
     rust::{is_keyword, quote, snake},
     shapes::Signature,
 };
-use members::{ADDRESS, CMS, FETCHED, Kind, Member, Parameters, REQUEST, parameters};
-use outputs::Output;
+use changes::Target;
+use functions::{Function, Given};
+pub use functions::{HELPER, Helper};
+use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
+pub use outputs::Output;
+pub use packages::is_known_package;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
+const MAX_LIST_LENGTH: usize = 60;
+const CONSTANT: &str = "constant_of_the_app_";
 const OUTER_JOB: &str = "args.job";
 const WAIT: &str = ".await";
 const LATER_WAIT: &str = ".\0await";
@@ -55,6 +65,7 @@ type Result<T> = std::result::Result<T, Stop>;
 #[derive(Debug)]
 pub enum Stop {
     Fills(String),
+    Inlines(functions::Key),
     Keeps(String),
     OwnsJob,
     Reason(String),
@@ -65,6 +76,7 @@ impl Stop {
     fn reason(self) -> String {
         match self {
             Self::Fills(place) => format!("sets a property of `{place}`"),
+            Self::Inlines(_) => "calls a function in an unusual way".into(),
             Self::Keeps(place) => format!("changes `{place}`"),
             Self::OwnsJob => "changes the job".into(),
             Self::Reason(reason) => reason,
@@ -79,11 +91,58 @@ pub struct Translation {
     pub body: String,
     pub is_expression: bool,
     pub waits: bool,
+    pub helpers: Vec<Helper>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Constant {
+    pub index: NodeIndex,
+    pub file: FileId,
+    pub symbol: Option<SymbolId>,
+}
+
+fn constant_call(index: NodeIndex, place: &Resolved) -> Option<String> {
+    let (file, symbol) = match place {
+        Resolved::Local(file, symbol) => (*file, symbol.index().to_string()),
+        Resolved::Default(file) => (*file, "default".into()),
+        _ => return None,
+    };
+    Some(format!("{CONSTANT}{index}_{file}_{symbol}()"))
+}
+
+pub fn constants(code: &str) -> Vec<(String, Constant)> {
+    let mut found: Vec<(String, Constant)> = Vec::new();
+    for part in code.split(CONSTANT).skip(1) {
+        let Some((name, _)) = part.split_once("()") else {
+            continue;
+        };
+        let call = format!("{CONSTANT}{name}()");
+        let mut parts = name.split('_');
+        let mut number = || parts.next()?.parse().ok();
+        if let (Some(index), Some(file)) = (number(), number())
+            && !found.iter().any(|(own, _)| *own == call)
+        {
+            let symbol = number().map(SymbolId::from_usize);
+            found.push((
+                call,
+                Constant {
+                    index,
+                    file,
+                    symbol,
+                },
+            ));
+        }
+    }
+    found
 }
 
 impl Translation {
     pub fn closure(&self, args: &str) -> Option<String> {
-        if !self.is_expression || self.waits || self.body.len() >= MAX_CLOSURE_LENGTH {
+        if !self.is_expression
+            || self.waits
+            || self.body.contains(")?")
+            || self.body.len() >= MAX_CLOSURE_LENGTH
+        {
             return None;
         }
         Some(match self.parameter.as_str() {
@@ -98,6 +157,7 @@ struct Term {
     code: String,
     kind: Kind,
     constant: Value,
+    known: Value,
     is_place: bool,
 }
 
@@ -107,6 +167,7 @@ impl Term {
             code: code.into(),
             kind,
             constant: Value::Null,
+            known: Value::Null,
             is_place: false,
         }
     }
@@ -136,7 +197,10 @@ struct Mode {
     throws: bool,
     owns_job: bool,
     kept: Option<String>,
+    copied: HashSet<String>,
     reserved: HashSet<String>,
+    inlined: HashSet<functions::Key>,
+    is_inline: bool,
 }
 
 impl Mode {
@@ -146,7 +210,10 @@ impl Mode {
     }
 }
 
-enum Local {
+#[derive(Clone)]
+enum Local<'a> {
+    Function(Source<'a>),
+    OwnFunction(Source<'a>),
     Term(Term),
     Unavailable(String),
 }
@@ -156,10 +223,16 @@ struct Translator<'t, 'a> {
     graph: &'t Graph,
     file: FileId,
     environment: &'t [(String, Value)],
-    locals: HashMap<SymbolId, Local>,
+    locals: HashMap<SymbolId, Local<'a>>,
+    aliases: HashMap<SymbolId, Target>,
+    functions: BTreeMap<functions::Key, Function>,
     root: &'static str,
+    request: Option<String>,
     names: HashSet<String>,
+    lent: HashSet<String>,
+    given: HashMap<String, Given>,
     variables: HashSet<String>,
+    reassigned: HashSet<String>,
     changed: HashSet<String>,
     captures: Option<Captures>,
     filled: HashSet<String>,
@@ -169,18 +242,55 @@ struct Translator<'t, 'a> {
     ran_task: bool,
     is_in_loop: bool,
     is_in_callback: bool,
+    is_nested: bool,
+    jumps: Jumps,
     depth: usize,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
+struct Jumps {
+    can_break: bool,
+    can_continue: bool,
+    collects: Option<String>,
+    labels: Vec<(String, String)>,
+}
+
+impl Jumps {
+    fn in_loop(&self) -> Self {
+        Self {
+            can_break: true,
+            can_continue: true,
+            ..self.clone()
+        }
+    }
+
+    fn in_switch(&self) -> Self {
+        Self {
+            can_break: false,
+            ..self.clone()
+        }
+    }
+
+    fn in_callback(collects: Option<String>) -> Self {
+        Self {
+            collects,
+            ..Self::default()
+        }
+    }
+}
+
+#[derive(Clone, Default)]
 struct Captures {
+    can_change: bool,
     outer: HashSet<SymbolId>,
     taken: BTreeMap<String, Capture>,
 }
 
+#[derive(Clone)]
 struct Capture {
     code: String,
     is_copied: bool,
+    kind: Option<Kind>,
     symbol: SymbolId,
 }
 
@@ -210,13 +320,23 @@ fn stop<T>(reason: impl Into<String>) -> Result<T> {
     Err(Stop::Reason(reason.into()))
 }
 
+#[derive(Clone, Copy)]
 struct Source<'a> {
     is_async: bool,
     parameters: &'a FormalParameters<'a>,
     body: Body<'a>,
+    span: Span,
+    returns: Option<Span>,
 }
 
 impl<'a> Source<'a> {
+    fn gives(&self) -> Output {
+        match self.body {
+            Body::Statements(statements) if !functions::returns_value(statements) => Output::Unit,
+            _ => Output::FieldValue,
+        }
+    }
+
     fn patterns(&self) -> Vec<&'a BindingPattern<'a>> {
         let parameters = &self.parameters.items;
         parameters
@@ -239,6 +359,11 @@ fn source<'a>(project: &Project<'a>, site: SiteId) -> Option<Source<'a>> {
 fn source_of(node: AstKind<'_>) -> Option<Source<'_>> {
     match node {
         AstKind::ArrowFunctionExpression(arrow) => Some(Source {
+            span: arrow.span,
+            returns: arrow
+                .return_type
+                .as_ref()
+                .map(|own| own.type_annotation.span()),
             is_async: arrow.r#async,
             parameters: &arrow.params,
             body: match &arrow.body {
@@ -247,6 +372,11 @@ fn source_of(node: AstKind<'_>) -> Option<Source<'_>> {
             },
         }),
         AstKind::Function(function) if !function.generator => Some(Source {
+            span: function.span,
+            returns: function
+                .return_type
+                .as_ref()
+                .map(|own| own.type_annotation.span()),
             is_async: function.r#async,
             parameters: &function.params,
             body: Body::Statements(&function.body.as_ref()?.statements),
@@ -284,27 +414,19 @@ pub fn translate(
                 false => output_type.into(),
             };
             let mut translator = Translator {
-                project,
-                graph,
-                file: project.sites[site].file,
                 environment,
-                locals: HashMap::new(),
-                root: parameters.name,
-                names: mode.names(parameters.name),
-                variables: HashSet::new(),
-                changed: HashSet::new(),
-                captures: None,
-                filled: HashSet::new(),
-                first: Vec::new(),
-                mode,
-                changes: false,
-                ran_task: false,
-                is_in_loop: false,
-                is_in_callback: false,
-                depth: 0,
+                request: request_in(&parameters),
+                ..Translator::new(
+                    project,
+                    graph,
+                    project.sites[site].file,
+                    parameters.name,
+                    mode,
+                )
             };
             let (body, is_expression) = translator.function(&source, &parameters, *output)?;
             Ok(Translation {
+                helpers: translator.helpers(&body),
                 parameter: translator.parameter(&parameters, &body),
                 output: output_type,
                 waits: waits(&body),
@@ -314,13 +436,76 @@ pub fn translate(
         });
         match attempt {
             Ok(mut translation) => {
-                translation.body = translation.body.replace(LATER_WAIT, WAIT);
+                translation.body = finished(&translation.body);
+                for helper in &mut translation.helpers {
+                    helper.body = finished(&helper.body);
+                }
                 return Ok(translation);
             }
             Err(reason) => last = reason,
         }
     }
     Err(last)
+}
+
+pub fn configured<'a>(
+    project: &Project<'a>,
+    graph: &Graph,
+    file: FileId,
+    expression: &Expression<'a>,
+    output: Output,
+    is_opposite: bool,
+) -> std::result::Result<Translation, String> {
+    let attempt = |is_direct: bool| {
+        attempts(false, false, |mode| {
+            let mut translator = Translator::new(project, graph, file, "args", mode);
+            let code = match (is_opposite, is_direct) {
+                (true, _) => translator.condition(expression)?.negate().into_code(),
+                (_, true) => translator.direct(expression, output)?,
+                _ => translator.output(expression, output)?,
+            };
+            let code = translator.with_changes(translator.with_first(code));
+            let code = translator.with_functions(code);
+            Ok(Translation {
+                helpers: translator.helpers(&code),
+                parameter: String::new(),
+                output: output.rust().into(),
+                waits: waits(&code),
+                is_expression: is_one_expression(&code),
+                body: code,
+            })
+        })
+    };
+    let mut translation = attempt(true).or_else(|_| attempt(false))?;
+    let body = finished(&translation.body);
+    translation.body = match translation.is_expression {
+        true => body,
+        false if body.contains("return ") => format!("run(|| {{\n{body}\n}})"),
+        false => format!("{{\n{body}\n}}"),
+    };
+    for helper in &mut translation.helpers {
+        helper.body = finished(&helper.body);
+    }
+    Ok(translation)
+}
+
+fn request_in(parameters: &Parameters) -> Option<String> {
+    parameters.places.iter().find_map(|(place, kind)| {
+        let own = match kind {
+            Kind::Request => "",
+            Kind::Fields(fields) => fields.iter().find(|(name, ..)| *name == "req")?.1,
+            _ => return None,
+        };
+        Some(format!("{}{place}{own}", parameters.name))
+    })
+}
+
+fn finished(body: &str) -> String {
+    let mut body = body.replace(LATER_WAIT, WAIT);
+    for (call, _) in constants(&body) {
+        body = passed(&body, &call);
+    }
+    body
 }
 
 fn attempts(
@@ -335,16 +520,27 @@ fn attempts(
                 true => mode.throws = true,
                 false => return Err("waits in a function that cannot wait".into()),
             },
-            Ok(translation) => match hidden_function(&translation.body, &mode.reserved) {
-                Some(name) => {
+            Ok(translation) => {
+                if let Some(name) = hidden_function(&translation.body, &mode.reserved) {
                     mode.reserved.insert(name.into());
+                    continue;
                 }
-                None => return Ok(translation),
-            },
+                match changed_later(&translation.body) {
+                    Some(name) if mode.copied.insert(name.clone()) => {}
+                    _ => return Ok(translation),
+                }
+            }
             Err(Stop::Throws) if !mode.throws && can_throw => mode.throws = true,
             Err(Stop::Fills(_)) if can_fill && !mode.fills_output => mode.fills_output = true,
             Err(Stop::OwnsJob) if !mode.owns_job => mode.owns_job = true,
             Err(Stop::Keeps(place)) if mode.kept.is_none() => mode.kept = Some(place),
+            Err(Stop::Inlines(key)) if !mode.is_inline && mode.inlined.insert(key) => {}
+            Err(_) if !mode.is_inline => {
+                mode = Mode {
+                    is_inline: true,
+                    ..Mode::default()
+                }
+            }
             Err(stop) => return Err(stop.reason()),
         }
     }
@@ -369,6 +565,51 @@ fn hidden_function(code: &str, reserved: &HashSet<String>) -> Option<&'static st
         }
         is_variable && calls > 1
     })
+}
+
+fn changed_later(code: &str) -> Option<String> {
+    code.match_indices("let ").find_map(|(at, _)| {
+        let (line, rest) = code[at + 4..].split_once('\n')?;
+        let (name, value) = line.split_once(" = ")?;
+        let (root, path) = value.strip_suffix(';')?.split_once(".prop(")?;
+        let is_place = path.split(").prop(").all(|key| !key.contains(['(', ' ']))
+            && !name.contains([':', ' ']);
+        let last = places(rest, name).last()?;
+        (is_place && loops::is_changed_in(&rest[..last], root)).then(|| name.to_string())
+    })
+}
+
+fn statement_end(code: &str) -> usize {
+    let mut depth = 0;
+    let end = code.find(|letter| {
+        depth += match letter {
+            '(' | '{' | '[' => 1,
+            ')' | '}' | ']' => -1,
+            _ => 0,
+        };
+        depth < 0 || (depth == 0 && letter == ';')
+    });
+    end.unwrap_or(code.len())
+}
+
+fn without_changes(code: &str, name: &str) -> String {
+    let declaration = format!("let mut {name} = ");
+    if code.matches(&declaration).count() + code.matches(&format!("let mut {name}: ")).count() < 2 {
+        return code.into();
+    }
+    let mut parts = code.split_inclusive(&declaration);
+    let mut code = parts.next().unwrap_or_default().to_string();
+    let rest: Vec<&str> = parts.collect();
+    for at in 0..rest.len() {
+        let after = rest[at..].concat();
+        let after = &after[statement_end(&after)..];
+        if !loops::is_changed_in(after, name) && !after.contains(&format!("&mut {name}")) {
+            let kept = code.len() - declaration.len();
+            code.replace_range(kept.., &format!("let {name} = "));
+        }
+        code.push_str(rest[at]);
+    }
+    code
 }
 
 fn ends(statements: &[Statement<'_>]) -> bool {
@@ -418,6 +659,24 @@ fn passed(code: &str, name: &str) -> String {
     code
 }
 
+fn is_one_expression(code: &str) -> bool {
+    let mut depth = 0;
+    let mut has_ended = false;
+    code.lines().all(|line| {
+        let line = line.trim();
+        let is_more = has_ended && depth == 0 && !line.starts_with(['.', ')', ']', '}', '?']);
+        for letter in line.chars() {
+            depth += match letter {
+                '(' | '{' | '[' => 1,
+                ')' | '}' | ']' => -1,
+                _ => 0,
+            };
+        }
+        has_ended = true;
+        !is_more && !(depth == 0 && line.ends_with(';'))
+    })
+}
+
 fn is_whole(code: &str) -> bool {
     let mut depth = 0;
     code.chars().all(|letter| {
@@ -441,11 +700,59 @@ fn places(code: &str, name: &str) -> impl Iterator<Item = usize> {
         })
 }
 
-fn mentions(code: &str, name: &str) -> bool {
+pub fn mentions(code: &str, name: &str) -> bool {
     places(code, name).next().is_some()
 }
 
-impl<'a> Translator<'_, 'a> {
+pub fn replaced(code: &str, name: &str, new: &str) -> String {
+    let mut text = String::new();
+    let mut end = 0;
+    for at in places(code, name) {
+        text.push_str(&code[end..at]);
+        text.push_str(new);
+        end = at + name.len();
+    }
+    text + &code[end..]
+}
+
+impl<'t, 'a> Translator<'t, 'a> {
+    fn new(
+        project: &'t Project<'a>,
+        graph: &'t Graph,
+        file: FileId,
+        root: &'static str,
+        mode: Mode,
+    ) -> Self {
+        Self {
+            project,
+            graph,
+            file,
+            environment: &[],
+            locals: HashMap::new(),
+            aliases: HashMap::new(),
+            functions: BTreeMap::new(),
+            root,
+            request: None,
+            names: mode.names(root),
+            lent: HashSet::new(),
+            given: HashMap::new(),
+            variables: HashSet::new(),
+            reassigned: HashSet::new(),
+            changed: HashSet::new(),
+            captures: None,
+            filled: HashSet::new(),
+            first: Vec::new(),
+            mode,
+            changes: false,
+            ran_task: false,
+            is_in_loop: false,
+            is_in_callback: false,
+            is_nested: false,
+            jumps: Jumps::default(),
+            depth: 0,
+        }
+    }
+
     fn parameter(&self, parameters: &Parameters, body: &str) -> String {
         match (mentions(body, parameters.name), self.changes) {
             (false, _) => "_".into(),
@@ -473,7 +780,9 @@ impl<'a> Translator<'_, 'a> {
                 None => stop("takes more parameters"),
             };
             let term = match &parameter.initializer {
-                Some(default) => term.and_then(|term| self.with_default(term, default)),
+                Some(default) => {
+                    term.and_then(|term| self.with_default(term, default, &parameter.pattern))
+                }
                 None => term,
             };
             self.bind(&parameter.pattern, term);
@@ -481,7 +790,10 @@ impl<'a> Translator<'_, 'a> {
         match source.body {
             Body::Value(expression) => {
                 let code = self.output(expression, output)?;
-                let code = self.with_changes(self.with_first(code));
+                let code = self.with_functions(self.with_changes(self.with_first(code)));
+                if self.functions.values().any(|function| !function.is_shared) {
+                    return Ok((code, false));
+                }
                 Ok(match inside(&code) {
                     Some(block) => (block.into(), false),
                     None => (code, true),
@@ -489,7 +801,7 @@ impl<'a> Translator<'_, 'a> {
             }
             Body::Statements(statements) => {
                 let code = self.block(statements, Some(output))?;
-                let code = self.with_changes(self.with_first(code));
+                let code = self.with_functions(self.with_changes(self.with_first(code)));
                 let is_expression =
                     matches!(statements, [Statement::ReturnStatement(_)]) && !code.contains('\n');
                 Ok((code, is_expression))
@@ -519,6 +831,7 @@ impl<'a> Translator<'_, 'a> {
                     &format!("for mut {name} in objects_mut("),
                     &format!("for {name} in objects_mut("),
                 );
+            code = without_changes(&code, name);
         }
         if self.mode.fills_output {
             code = match filled(&code) {
@@ -561,11 +874,21 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn with_default(&mut self, term: Term, default: &Expression<'a>) -> Result<Term> {
-        let is_empty = json::literal(default)
-            .is_some_and(|value| value.as_object().is_some_and(serde_json::Map::is_empty));
+    fn with_default(
+        &mut self,
+        term: Term,
+        default: &Expression<'a>,
+        pattern: &BindingPattern<'a>,
+    ) -> Result<Term> {
+        let is_taken_apart = matches!(pattern, BindingPattern::ObjectPattern(_));
         match term.kind {
-            _ if is_empty => Ok(term),
+            _ if is_taken_apart && is_empty_object(default) => Ok(term),
+            _ => self.or_default(term, default),
+        }
+    }
+
+    fn or_default(&mut self, term: Term, default: &Expression<'a>) -> Result<Term> {
+        match term.kind {
             Kind::Json | Kind::Owned | Kind::Scalar => {
                 let default = self.value(default)?;
                 let default = self.by_reference(&default)?;
@@ -619,7 +942,8 @@ impl<'a> Translator<'_, 'a> {
                 }
             }
             BindingPattern::AssignmentPattern(pattern) => {
-                let term = term.and_then(|term| self.with_default(term, &pattern.right));
+                let term =
+                    term.and_then(|term| self.with_default(term, &pattern.right, &pattern.left));
                 self.bind(&pattern.left, term);
             }
             BindingPattern::ArrayPattern(pattern) => {
@@ -658,6 +982,56 @@ impl<'a> Translator<'_, 'a> {
         Term::place(name, term.kind)
     }
 
+    fn nested(&self) -> Self {
+        Self {
+            project: self.project,
+            graph: self.graph,
+            file: self.file,
+            environment: self.environment,
+            locals: self.locals.clone(),
+            aliases: self.aliases.clone(),
+            functions: self.functions.clone(),
+            root: self.root,
+            request: self.request.clone(),
+            names: self.names.clone(),
+            lent: self.names.clone(),
+            given: self.given.clone(),
+            variables: self.variables.clone(),
+            reassigned: self.reassigned.clone(),
+            changed: HashSet::new(),
+            captures: self.captures.clone(),
+            filled: self.filled.clone(),
+            first: Vec::new(),
+            mode: self.mode.clone(),
+            changes: self.changes,
+            ran_task: self.ran_task,
+            is_in_loop: self.is_in_loop,
+            is_in_callback: self.is_in_callback,
+            is_nested: true,
+            jumps: Jumps::default(),
+            depth: self.depth + 1,
+        }
+    }
+
+    fn absorb(&mut self, inner: Self) {
+        self.changes |= inner.changes;
+        self.changed.extend(inner.changed);
+        self.filled.extend(inner.filled);
+        for (key, function) in inner.functions {
+            if !function.is_shared {
+                self.names.insert(function.name.clone());
+            }
+            self.functions.insert(key, function);
+        }
+        if inner.is_nested {
+            self.locals = inner.locals;
+            self.variables = inner.variables;
+            self.reassigned = inner.reassigned;
+            self.captures = inner.captures;
+            self.ran_task |= inner.ran_task;
+        }
+    }
+
     fn try_out<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
         let names = self.names.clone();
         let result = work(self);
@@ -674,13 +1048,19 @@ impl<'a> Translator<'_, 'a> {
         self.first
             .push(format!("let {name}: Option<Value> = {code};"));
         self.variables.insert(name.clone());
+        self.reassigned.insert(name.clone());
         Ok(Term::place(name, Kind::Owned))
+    }
+
+    fn symbol(&self, identifier: &IdentifierReference<'a>) -> Option<SymbolId> {
+        let scoping = self.project.files[self.file].semantic.scoping();
+        scoping.get_reference(identifier.reference_id()).symbol_id()
     }
 
     fn identifier(&mut self, identifier: &IdentifierReference<'a>) -> Result<Term> {
         let name = identifier.name.as_str();
         let scoping = self.project.files[self.file].semantic.scoping();
-        let Some(symbol) = scoping.get_reference(identifier.reference_id()).symbol_id() else {
+        let Some(symbol) = self.symbol(identifier) else {
             return match name {
                 "undefined" => Ok(Term::undefined()),
                 _ => stop(format!("uses `{name}`")),
@@ -698,6 +1078,9 @@ impl<'a> Translator<'_, 'a> {
                     false => Ok(self.at_present(term)),
                 };
             }
+            Some(Local::Function(_) | Local::OwnFunction(_)) => {
+                return stop(format!("uses the function `{name}`"));
+            }
             Some(Local::Unavailable(reason)) => return stop(reason.clone()),
             None => {}
         }
@@ -705,43 +1088,168 @@ impl<'a> Translator<'_, 'a> {
         if scoping.symbol_is_mutated(symbol) {
             return stop(format!("uses the variable `{name}`, which changes"));
         }
-        if let Resolved::Local(file, symbol) = self.project.resolve(self.file, symbol) {
+        let place = self.project.resolve(self.file, symbol);
+        if let Resolved::Local(file, symbol) = place {
             let own = &self.project.files[file];
             if own.semantic.scoping().symbol_is_mutated(symbol) {
                 return stop(format!("uses the variable `{name}`, which changes"));
             }
+            if let Some((key, default)) = own.variable_of(symbol) {
+                let term = Term::place("env", Kind::Environment);
+                let term = self.member(&term, &key)?;
+                return match default {
+                    Some(default) => self.or_default(term, default),
+                    None => Ok(term),
+                };
+            }
             if let Some(initializer) = own.initializer(symbol) {
-                match closure::environment(self.project, file, initializer) {
-                    Environment::Unused => {}
-                    Environment::Variable(code) => return Ok(Term::new(code, Kind::Text)),
-                    Environment::Unclear => return unknown(),
+                let callee = match initializer.get_inner_expression() {
+                    Expression::CallExpression(call) => Some(&call.callee),
+                    Expression::NewExpression(new) => Some(&new.callee),
+                    _ => None,
+                };
+                if callee.is_some_and(|callee| intl::intl_name(callee).is_some()) {
+                    return self.outside_value(file, initializer);
+                }
+                match self.environment_value(file, initializer) {
+                    Ok(None) => {}
+                    Ok(Some(term)) => return Ok(term),
+                    Err(Stop::Reason(_)) => return unknown(),
+                    Err(stop) => return Err(stop),
                 }
             }
         }
-        let Some((_, value)) = self.environment.iter().find(|(own, _)| own == name) else {
+        let Some(value) = self.known(name) else {
             return unknown();
         };
         match self.graph.item(value) {
             Item::Undefined => Ok(Term::undefined()),
-            Item::Plain(Value::String(text)) if is_from_environment(text) => unknown(),
+            Item::Plain(value) if self.graph.holds_environment(value) => unknown(),
             Item::Plain(value) => Ok(Term::constant(value.clone())),
             Item::Node(
                 _,
                 Node {
-                    kind: NodeKind::Other { name, text },
+                    kind: NodeKind::Other { name, text, .. },
                     ..
                 },
             ) if name == "RegExp" => texts::pattern_of(text),
-            Item::Node(..) => Ok(Term {
-                constant: value.clone(),
-                ..Term::new(name, Kind::Data)
-            }),
+            Item::Node(index, _) => {
+                let is_fixed = !self.project.is_changed(&place);
+                if let Some((name @ ("Map" | "Set"), items)) = self.graph.collection(value)
+                    && is_fixed
+                    && !self.graph.holds_environment(&items)
+                    && let Some(call) = constant_call(index, &place)
+                {
+                    let kind = if name == "Map" { Kind::Map } else { Kind::Set };
+                    return Ok(Term::place(call, kind));
+                }
+                let known = self
+                    .graph
+                    .plain(value, 0)
+                    .filter(|known| is_fixed && !self.graph.holds_environment(known));
+                Ok(match (known, constant_call(index, &place)) {
+                    (Some(known), _) if is_short_list(&known) => Term::constant(known),
+                    (Some(known), Some(call)) => Term {
+                        known,
+                        ..Term::place(call, Kind::Item)
+                    },
+                    _ => Term {
+                        constant: value.clone(),
+                        ..Term::new(name, Kind::Data)
+                    },
+                })
+            }
+        }
+    }
+
+    fn environment_value(
+        &mut self,
+        file: FileId,
+        value: &'a Expression<'a>,
+    ) -> Result<Option<Term>> {
+        let is_function = matches!(
+            value.get_inner_expression(),
+            Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
+        );
+        match is_function || !self.project.reads_environment(file, value.span()) {
+            true => Ok(None),
+            false => self.outside_value(file, value).map(Some),
+        }
+    }
+
+    fn outside_value(&mut self, file: FileId, value: &'a Expression<'a>) -> Result<Term> {
+        if self.depth >= calls::MAX_DEPTH {
+            return stop("reads the environment");
+        }
+        let known = match file == self.file {
+            true => self.environment,
+            false => &[],
+        };
+        let mut inner = self.outside(file, known);
+        let term = match inner.is_boolean(value) {
+            true => values::boolean(inner.condition(value)?.into_code()),
+            false => inner.value(value)?,
+        };
+        if !inner.first.is_empty() || waits(&term.code) {
+            return stop("reads the environment");
+        }
+        self.absorb(inner);
+        Ok(Term {
+            is_place: false,
+            ..term
+        })
+    }
+
+    fn environment_part(&mut self, member: &StaticMemberExpression<'a>) -> Result<Option<Term>> {
+        let Expression::Identifier(name) = member.object.get_inner_expression() else {
+            return Ok(None);
+        };
+        let Some(symbol) = self.symbol(name) else {
+            return Ok(None);
+        };
+        let Resolved::Local(file, symbol) = self.project.resolve(self.file, symbol) else {
+            return Ok(None);
+        };
+        let Some(Expression::ObjectExpression(object)) = self.project.files[file]
+            .initializer(symbol)
+            .map(Expression::get_inner_expression)
+        else {
+            return Ok(None);
+        };
+        let mut value = None;
+        for property in &object.properties {
+            let Some(property) = property.as_property() else {
+                return Ok(None);
+            };
+            if json::key(&property.key).as_deref() == Some(member.property.name.as_str()) {
+                value = Some(&property.value);
+            }
+        }
+        match value {
+            Some(value) => self.environment_value(file, value),
+            None => Ok(None),
         }
     }
 
     fn member(&mut self, term: &Term, key: &str) -> Result<Term> {
-        if self.filled.contains(&format!("{}.{key}", term.code)) {
+        if self.is_filled(&term.code, key) {
             return stop(format!("reads `{key}` after it changed"));
+        }
+        if !term.known.is_null() {
+            if let (Value::Array(items), "length") = (&term.known, key) {
+                return Ok(Term::constant(items.len().into()));
+            }
+            return Ok(match term.known.get(key) {
+                None if term.known.is_array() => {
+                    Term::place(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
+                }
+                None => return stop(format!("reads `{key}` of a constant that lacks it")),
+                Some(Value::Array(_) | Value::Object(_)) => Term {
+                    known: term.known[key].clone(),
+                    ..Term::place(format!("{}.prop({})", term.code, quote(key)), Kind::Json)
+                },
+                Some(value) => Term::constant(value.clone()),
+            });
         }
         let find = |table: &'static [Member]| match table.iter().find(|(name, ..)| *name == key) {
             Some((_, code, kind)) => Ok(Term {
@@ -751,15 +1259,36 @@ impl<'a> Translator<'_, 'a> {
             None => stop(format!("reads `{key}`")),
         };
         match term.kind {
+            Kind::Undefined => Ok(Term::undefined()),
+            Kind::Environment if key == NODE_ENV => Ok(Term::new("node_env()", Kind::Text)),
+            Kind::Environment => Ok(Term::new(
+                format!("env::var({}).ok()", quote(key)),
+                Kind::Scalar,
+            )),
             Kind::Fields(table) => find(table),
             Kind::Address => find(ADDRESS),
             Kind::Fetched => find(FETCHED),
-            Kind::Request if matches!(key, "json" | "text") => Ok(Term::constant(true.into())),
+            Kind::Link => find(LINK),
+            Kind::Request if matches!(key, "formData" | "json" | "text") => {
+                Ok(Term::constant(true.into()))
+            }
             Kind::Request => find(REQUEST),
             Kind::Cms => find(CMS),
             Kind::Error if key == "message" => {
                 Ok(Term::place(format!("{}.message", term.code), Kind::Text))
             }
+            Kind::Error if key == "name" => Ok(Term::new(
+                format!("{}.name.to_string()", term.code),
+                Kind::Text,
+            )),
+            Kind::Error if key == "status" => Ok(Term::new(
+                format!("{}.status.as_u16()", term.code),
+                Kind::Integer,
+            )),
+            Kind::Error if key == "data" => Ok(Term::new(
+                format!("{}.data.as_ref()", term.code),
+                Kind::Json,
+            )),
             Kind::Documents if key == "length" => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
             }
@@ -767,6 +1296,13 @@ impl<'a> Translator<'_, 'a> {
                 "args.tasks.job().prop(\"taskStatus\")",
                 Kind::Json,
             )),
+            Kind::Entry if matches!(key, "name" | "size" | "type") => Ok(Term::new(
+                format!("{}.prop({})", term.code, quote(key)),
+                Kind::Json,
+            )),
+            Kind::Raw if matches!(key, "byteLength" | "length") => {
+                Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
+            }
             Kind::Map | Kind::Set if key == "size" => {
                 Ok(Term::new(format!("{}.len()", term.code), Kind::Integer))
             }
@@ -818,7 +1354,7 @@ impl<'a> Translator<'_, 'a> {
                 let found = self.graph.get(&term.constant, key).cloned();
                 match found {
                     Some(value) if value.is_string() || value.is_number() => {
-                        if value.as_str().is_some_and(is_from_environment) {
+                        if self.graph.holds_environment(&value) {
                             return stop(format!("reads `{key}` of `{}`", term.code));
                         }
                         Ok(Term::constant(value))
@@ -863,6 +1399,14 @@ impl<'a> Translator<'_, 'a> {
     }
 }
 
-fn is_from_environment(text: &str) -> bool {
-    std::env::vars().any(|(_, value)| value.len() > 5 && text.contains(&value))
+fn is_empty_object(expression: &Expression<'_>) -> bool {
+    json::literal(expression)
+        .is_some_and(|value| value.as_object().is_some_and(serde_json::Map::is_empty))
+}
+
+fn is_short_list(value: &Value) -> bool {
+    value.as_array().is_some_and(|items| {
+        let is_simple = |item: &Value| !item.is_array() && !item.is_object();
+        items.iter().all(is_simple) && value.to_string().len() <= MAX_LIST_LENGTH
+    })
 }

@@ -13,6 +13,18 @@ reason = "Its tables only come from migrations"
 apps = ["database/migrate-to-blocks-as-json", "database/migrate-to-blocks-as-json/GENERATED_after_migration.config"]
 
 [[excluded]]
+databases = ["mongodb"]
+reason = "It always uses a SQL database"
+apps = [
+  "access-control/config.postgreslogs",
+  "database/config.postgreslogs",
+  "database/postgres-relationships-v2-v3-migration/config.textIDs",
+  "queues/config.postgreslogs",
+  "select/config.postgreslogs",
+  "storage-vercel-blob/client-uploads/config.compositePrefixes",
+]
+
+[[excluded]]
 reason = "It always uses a SQLite database of its own"
 apps = ["queues/config.crashWorker"]
 
@@ -36,6 +48,7 @@ apps = ["port-example"]
 # `request` is matched against the decoded request, followed by one line for each part of it, such as
 # "point exists" or "sort text many". `difference` is matched against the line of the report.
 # A status 5xx or no answer needs a `difference` that names it.
+# With `databases` an entry counts only for those.
 
 [[on_purpose]]
 area = "web-and-rest"
@@ -65,7 +78,7 @@ difference = ': Payload nothing, Cargohold '
 area = "read-path"
 reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
 request = 'where\S*\[(and|or)\]'
-difference = '^body\.errors\.0\.data: Payload \d+ items, Cargohold \d+ items$'
+difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items|message: Payload "The following path cannot be queried: [^,]+", Cargohold nothing)$'
 
 [[on_purpose]]
 area = "read-path"
@@ -76,66 +89,77 @@ difference = '^status: Payload 400, Cargohold 200 '
 [[on_purpose]]
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
-request = '\[localizedBlocks\.nestedArray\.'
+request = '\[localizedBlocks\.nestedArray\.|\bg1\.g2\.g2a1\.'
 difference = '^status: Payload 400, Cargohold 200 '
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "All operators on one path count, Payload skips some of them"
 request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` in the list matches the documents that have another value"
 request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "`exists` works on point fields"
 request = '^point exists'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "A condition on a field that several block types have asks all of them, Payload asks only the first"
 request = '^\S+ of several blocks '
 difference = '^body\.'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "Conditions inside JSON take any value"
 request = '^(json|richText)\.nope '
 difference = '^status: Payload 400, Cargohold 200 '
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "`in` and `not_in` work with a single `true` or `false`"
 request = '\[(not_)?in\](\[\d*\])?=(true|false)(&|$)'
 difference = '^body\.'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
 request = '^select=(false)?$'
 difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold '
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "An empty page with `limit=0` says so"
 difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "The `_` in the name of a list is no placeholder for any character"
 request = '\[\S*related_sections\S*\]\['
 difference = '^body\.'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "Sorting by a field inside an array, a block or a has-many field gives full pages"
 request = '^sort \S+ many$'
 
 [[on_purpose]]
 area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "A document that points to another one twice appears once in the join field there"
 difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
 
@@ -170,6 +194,12 @@ request = '"\w+":(0|\[.*\b0\b.*\])'
 difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
+area = "official-plugins"
+reason = "The secret of a cart is random"
+request = '\bcarts\b'
+difference = '\.secret: Payload "\w+", Cargohold "\w+"$'
+
+[[on_purpose]]
 area = "files"
 reason = "Images have the size and format that Payload gives them, but not the same bytes"
 request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)'
@@ -196,3 +226,138 @@ area = "test-harness"
 reason = "The documents of this collection grow so fast with the depth that Payload does not answer in time either"
 request = '^/unrestricted\?.*depth='
 difference = 'Cargohold no answer'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A limit that is negative or no number gives all documents, as on the other databases"
+request = '[?&]limit=(?![\d.]+(&|$))'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`select` takes every value except `false` as `true`, as on the other databases"
+request = 'select[^=\n]*=(?!(true|false)(&|$))'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`not_like` leaves out a value that is no text, Payload finds only the documents that have it"
+request = '(^(checkbox|date|number|relationship|upload)( of several blocks)? not_like=)|(\[[^\]]+\]\[not_like\])=[^\n]*&\S*\4='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Lists of dates work, Payload ignores the condition"
+request = '^date( of several blocks)? (all|in|not_in)(\[\])?='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A relationship with an invalid id matches nothing, and everything with `not_equals`. Payload ignores the condition or finds nothing"
+request = '^(join|relationship|upload)( of several blocks)? \S+=odd$'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`near`, `within` and `intersects` are an error on fields that are no points, as on the other databases"
+request = '^(?!point)\S+( of several blocks)? (intersects|near|within)='
+difference = '^status: Payload 200, Cargohold 400 '
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "What a function does not know is `null`, JavaScript has `undefined`"
+difference = '\.(defaultValueFromReq|thumbnailURL): Payload nothing, Cargohold null$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Counts with `near` are exact, and an impossible place matches nothing. Payload counts all documents"
+request = '^point( of several blocks)? near='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Documents in join fields to several collections have no `_id` and no fields they are sorted by, as on the other databases"
+difference = '\.docs\.\d+\.(_id|createdAt|updatedAt): Payload [^,]+, Cargohold nothing$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`like` on a field that is no text finds the documents that have the value. Payload ignores `false`, 0 and what is no number"
+request = '^(checkbox|number)( of several blocks)? like='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Join fields inside a translated group have their documents"
+difference = '\b(details\.(arrayPosts|relatedPosts)|group\.orderableJoinField): Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "test-harness"
+databases = ["mongodb"]
+reason = "The app has this field only on MongoDB, and it is ported for Postgres"
+request = '^/draft-join-'
+difference = '\blocalizedDocuments: Payload \{.*, Cargohold nothing$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "`exists` works on ids and through relationships"
+request = '\[(id|postCategoryID|\S*[vV]irtual\S*)\]\[exists\]'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A page that is no number is page 1, as on the other databases"
+request = '[?&]page=(?!-?[\d.]+(&|$))'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "An id that is no number matches nothing in a collection with numbers as ids"
+request = '\[id\]\[(contains|equals|like|not_equals)\]='
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Values are converted by the type of the field inside blocks too"
+request = '\[[^\]]*([bB]lock|[lL]ayout)[^\]]*\]\['
+difference = '^body\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Sorting works for the names of blocks and for translated fields inside groups, arrays and blocks"
+request = '[?&]sort=-?\w+\.'
+difference = '^body\.docs\.\d+\.'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "A join field that is read in all languages has its documents"
+difference = '^[\w ]+: body\.[\w.]+: Payload nothing, Cargohold \{.*"docs":\['
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "Empty groups in blocks and translated values are kept"
+difference = ': Payload nothing, Cargohold \{("\w+":(\[\]|\{\}),?)*\}$'
+
+[[on_purpose]]
+area = "mongodb"
+databases = ["mongodb"]
+reason = "An empty list in place of a group leaves the group as it is"
+request = '"\w+":\[\]'
+difference = ': body\.[\w.]+: Payload nothing, Cargohold '

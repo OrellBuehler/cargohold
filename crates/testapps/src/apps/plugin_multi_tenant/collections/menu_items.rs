@@ -1,96 +1,46 @@
 use cargohold::{
-    Access, AccessArgs, Block, Collection, CollectionAdmin, Error, FieldAdmin, FieldComponents,
-    Position, Result, document,
+    Access, AccessArgs, Block, Collection, CollectionAdmin, FieldAdmin, FieldComponents, Position,
+    Where, document, field,
     js::{Js, Prop},
+    json,
+    plugins::multi_tenant::{Tenancy, get_user_tenant_ids},
     relationship, rich_text,
     richtext::{blocks_feature, lexical},
     text,
 };
 
-// Not ported yet: plugin-multi-tenant/collections/MenuItems.ts:7
-//
-// ({ req }) => {
-//   // admins can access all tenants
-//   if (req?.user?.roles?.includes('admin')) {
-//     return true
-//   }
-//
-//   if (req.user) {
-//     const assignedTenants = getUserTenantIDs(req.user, {
-//       tenantsArrayFieldName: 'tenants',
-//       tenantsArrayTenantFieldName: 'tenant',
-//     })
-//
-//     // if the user has assigned tenants, add id constraint
-//     if (assignedTenants.length > 0) {
-//       return {
-//         or: [
-//           {
-//             tenant: {
-//               in: assignedTenants,
-//             },
-//           },
-//           {
-//             'tenant.isPublic': {
-//               equals: true,
-//             },
-//           },
-//         ],
-//       }
-//     }
-//   }
-//
-//   // if the user has no assigned tenants, return a filter that allows access to public tenants
-//   return {
-//     'tenant.isPublic': {
-//       equals: true,
-//     },
-//   }
-// }
-fn collection_tenant_read_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-multi-tenant/collections/MenuItems.ts:7",
-    ))
+fn is_admin(args: &AccessArgs) -> bool {
+    args.req.user.prop("roles").includes("admin")
 }
 
-// Not ported yet: plugin-multi-tenant/collections/MenuItems.ts:46
-//
-// ({ req }) => {
-//   // admins can update all tenants
-//   if (req?.user?.roles?.includes('admin')) {
-//     return true
-//   }
-//
-//   if (req.user) {
-//     const assignedTenants = getUserTenantIDs(req.user, {
-//       tenantsArrayFieldName: 'tenants',
-//       tenantsArrayTenantFieldName: 'tenant',
-//     })
-//
-//     // if the user has assigned tenants, add id constraint
-//     if (assignedTenants.length > 0) {
-//       return {
-//         tenant: {
-//           in: assignedTenants,
-//         },
-//       }
-//     }
-//   }
-//
-//   return false
-// }
-fn collection_tenant_update_and_delete_access(_: AccessArgs) -> Result<Access> {
-    Err(Error::not_implemented(
-        "plugin-multi-tenant/collections/MenuItems.ts:46",
-    ))
+fn assigned_tenants(args: &AccessArgs) -> Option<Where> {
+    let tenants = get_user_tenant_ids(args.req.user.as_ref(), &Tenancy::default());
+    (!tenants.is_empty()).then(|| field("tenant").is_in(json!(tenants)))
+}
+
+fn collection_tenant_read_access(args: AccessArgs) -> Access {
+    if is_admin(&args) {
+        return Access::Allow;
+    }
+    let is_public = field("tenant.isPublic").equals(true);
+    match assigned_tenants(&args) {
+        Some(is_assigned) => Where::any_of([is_assigned, is_public]).into(),
+        None => is_public.into(),
+    }
+}
+
+fn collection_tenant_update_and_delete_access(args: AccessArgs) -> Access {
+    if is_admin(&args) {
+        return Access::Allow;
+    }
+    assigned_tenants(&args).map_or(Access::Deny, Into::into)
 }
 
 pub fn menu_items() -> Collection {
     Collection::new("food-items")
         .read_access(collection_tenant_read_access)
         .create_access(|args: AccessArgs| {
-            args.req.user.prop("roles").includes("admin")
-                || args.req.user.prop("tenants").length().is_truthy()
+            is_admin(&args) || args.req.user.prop("tenants").length().is_truthy()
         })
         .update_access(collection_tenant_update_and_delete_access)
         .delete_access(collection_tenant_update_and_delete_access)

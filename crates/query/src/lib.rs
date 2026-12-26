@@ -17,4 +17,4 @@ pub use select::{
     add_virtual_relations, block_select, draft_select, is_selected, resolve_select, select_for,
 };
 pub use sort::{draft_sort, resolve_virtual_sort, sort_for};
-pub use versions::{collection_version_fields, global_version_fields};
+pub use versions::{collection_version_fields, global_version_fields, version_indexes};

@@ -1,6 +1,9 @@
 use cargohold_contracts::{Document, Result, Value, js_number, json};
 
-use crate::{Js, View};
+use serde::Serialize;
+use serde_json::{Serializer, ser::PrettyFormatter};
+
+use crate::{Js, View, sort::sort};
 
 fn joined(left: &impl Js, right: &impl Js) -> Option<String> {
     let is_text = |view: View| matches!(view, View::Text(_) | View::Array(_) | View::Object(_));
@@ -29,15 +32,58 @@ pub fn parse_json(text: impl Js) -> Result<Value> {
 pub fn stringify(value: impl Js) -> String {
     value
         .to_json()
-        .map_or_else(|| "undefined".into(), |value| value.to_string())
+        .map_or_else(|| "undefined".into(), |value| in_order(value).to_string())
+}
+
+pub fn stringify_with(value: impl Js, indent: impl Js) -> String {
+    let indent = match indent.view() {
+        View::Number(count) => " ".repeat(count.clamp(0.0, 10.0) as usize),
+        View::Text(text) => text.chars().take(10).collect(),
+        _ => String::new(),
+    };
+    let Some(value) = value.to_json().filter(|_| !indent.is_empty()) else {
+        return stringify(value);
+    };
+    let mut text = Vec::new();
+    let formatter = PrettyFormatter::with_indent(indent.as_bytes());
+    let mut writer = Serializer::with_formatter(&mut text, formatter);
+    match in_order(value).serialize(&mut writer) {
+        Ok(()) => String::from_utf8_lossy(&text).into_owned(),
+        Err(error) => error.to_string(),
+    }
+}
+
+fn place_of(key: &str) -> u32 {
+    let index = key.parse().ok().filter(|index: &u32| *index < u32::MAX);
+    match index {
+        Some(index) if index.to_string() == key => index,
+        _ => u32::MAX,
+    }
+}
+
+fn in_order(value: Value) -> Value {
+    match value {
+        Value::Object(object) => {
+            let mut parts: Vec<_> = object.into_iter().collect();
+            parts.sort_by_key(|(key, _)| place_of(key));
+            let parts = parts.into_iter().map(|(key, value)| (key, in_order(value)));
+            Value::Object(parts.collect())
+        }
+        Value::Array(items) => items.into_iter().map(in_order).collect(),
+        value => value,
+    }
 }
 
 fn pairs<T: Into<Value>>(value: impl Js, pick: impl Fn(Value, &Value) -> T) -> Value {
     match value.view() {
-        View::Object(object) => object
-            .iter()
-            .map(|(key, value)| pick(key.as_str().into(), value))
-            .collect(),
+        View::Object(object) => {
+            let mut parts: Vec<_> = object.iter().collect();
+            parts.sort_by_key(|(key, _)| place_of(key));
+            parts
+                .into_iter()
+                .map(|(key, value)| pick(key.as_str().into(), value))
+                .collect()
+        }
         View::Array(items) => items
             .iter()
             .enumerate()
@@ -73,13 +119,22 @@ pub fn join_lists(lists: impl IntoIterator<Item = Option<Value>>) -> Value {
         .collect()
 }
 
+pub fn empty_list(length: impl Js) -> Value {
+    let length = length.to_number().max(0.0) as usize;
+    vec![Value::Null; length].into()
+}
+
 pub fn without(object: impl Js, names: &[&str]) -> Document {
     let mut object = object.to_object();
     object.retain(|name, _| !names.contains(&name.as_str()));
     object
 }
 
-pub fn objects_mut(list: &mut Option<Value>) -> impl Iterator<Item = &mut Document> {
-    let items = list.as_mut().and_then(Value::as_array_mut);
+pub fn objects_mut(list: Option<&mut Value>) -> impl Iterator<Item = &mut Document> {
+    let items = list.and_then(Value::as_array_mut);
     items.into_iter().flatten().filter_map(Value::as_object_mut)
+}
+
+pub fn sort_documents(list: &mut Vec<Document>, order: impl Fn(&Document, &Document) -> f64) {
+    sort(list, &order);
 }

@@ -6,6 +6,8 @@ use base64::{
     },
 };
 
+use bytes::Bytes;
+
 use crate::Js;
 
 const FORGIVING: GeneralPurposeConfig = GeneralPurposeConfig::new()
@@ -13,19 +15,27 @@ const FORGIVING: GeneralPurposeConfig = GeneralPurposeConfig::new()
     .with_decode_allow_trailing_bits(true);
 
 pub fn recode(text: impl Js, from: &str, to: &str) -> String {
+    text_of(&bytes_of(text, from), to)
+}
+
+pub fn bytes_of(text: impl Js, encoding: &str) -> Bytes {
     let text = text.to_text();
-    let bytes = match from {
+    let bytes = match encoding {
         "base64" | "base64url" => from_base64(&text),
         "binary" | "latin1" => text.encode_utf16().map(|unit| unit as u8).collect(),
         "hex" => from_hex(&text),
         _ => text.into_bytes(),
     };
-    match to {
+    bytes.into()
+}
+
+pub fn text_of(bytes: &[u8], encoding: &str) -> String {
+    match encoding {
         "base64" => STANDARD.encode(bytes),
         "base64url" => URL_SAFE_NO_PAD.encode(bytes),
-        "binary" | "latin1" => bytes.into_iter().map(char::from).collect(),
+        "binary" | "latin1" => bytes.iter().copied().map(char::from).collect(),
         "hex" => bytes.iter().map(|byte| format!("{byte:02x}")).collect(),
-        _ => String::from_utf8_lossy(&bytes).into_owned(),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
     }
 }
 

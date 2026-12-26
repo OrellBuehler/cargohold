@@ -12,9 +12,15 @@ pub use cargohold_app::{
     generate_types, input_schema, sanitize, tag_field,
 };
 pub use cargohold_cli::Program;
+pub use cargohold_cloud_storage as storage;
 pub use cargohold_contracts::*;
+pub use cargohold_db_mongodb::{MongoDb, is_write_conflict, mongodb, options as mongodb_options};
 pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
-pub use cargohold_files::{file_at, register_upload_variants};
+pub use cargohold_db_sqlite::{Sqlite, sqlite};
+pub use cargohold_files::{
+    AdminHandler, CloudAdapter, CloudCollection, CloudFile, CloudFolder, CloudStorage, CloudUpload,
+    file_at, register_upload_variants,
+};
 pub use cargohold_http::{Server, Tls, handle, log_to_stderr, read_data, serve};
 pub use cargohold_images::{
     self as images, SharpCollection, SharpDynamic, SharpTransformer, sharp_transformer,

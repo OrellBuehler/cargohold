@@ -20,13 +20,33 @@ macro_rules! options {
         }
     };
     (@field [$($meta:tt)*] $name:ident [$($fields:tt)*] [$($setters:tt)*]
+        $field:ident: [async fn($args:ty) -> $out:ty], $($rest:tt)*
+    ) => {
+        $crate::options::options! { @field [$($meta)*] $name
+            [$($fields)* pub $field: Vec<::cargohold_contracts::Function<$args, $out>>,]
+            [$($setters)*
+                pub fn $field<M>(
+                    mut self,
+                    $field: impl ::cargohold_contracts::IntoFunction<$args, $out, M>,
+                ) -> Self {
+                    self.$field.push($field.into_function());
+                    self
+                }]
+            $($rest)*
+        }
+    };
+    (@field [$($meta:tt)*] $name:ident [$($fields:tt)*] [$($setters:tt)*]
         $field:ident: fn($args:ty) -> $out:ty, $($rest:tt)*
     ) => {
         $crate::options::options! { @field [$($meta)*] $name
             [$($fields)* pub $field: Option<::cargohold_contracts::SyncFunction<$args, $out>>,]
             [$($setters)*
-                pub fn $field(mut self, $field: impl Fn($args) -> $out + Send + Sync + 'static) -> Self {
-                    self.$field = Some(::cargohold_contracts::SyncFunction::new($field));
+                pub fn $field<R: Into<$out>>(
+                    mut self,
+                    $field: impl Fn($args) -> R + Send + Sync + 'static,
+                ) -> Self {
+                    let function = move |args: $args| $field(args).into();
+                    self.$field = Some(::cargohold_contracts::SyncFunction::new(function));
                     self
                 }]
             $($rest)*

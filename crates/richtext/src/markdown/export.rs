@@ -1,4 +1,6 @@
-use cargohold_contracts::{Document, Error, JsxExport, JsxExportArgs, Result, SyncFunction, Value};
+use cargohold_contracts::{
+    Document, Error, JsxExport, JsxExportArgs, Result, SyncFunction, Value, js_number,
+};
 use cargohold_fields::js::{is_truthy, to_text};
 
 use super::{
@@ -9,6 +11,20 @@ use super::{
     tree::{is_blank_line, is_space, whole},
 };
 use crate::url::sanitize_url;
+
+const FORMAT_NAMES: [(&str, i64); 11] = [
+    ("bold", 1),
+    ("italic", 2),
+    ("strikethrough", 4),
+    ("underline", 8),
+    ("code", 16),
+    ("subscript", 32),
+    ("superscript", 64),
+    ("highlight", 128),
+    ("lowercase", 256),
+    ("uppercase", 512),
+    ("capitalize", 1024),
+];
 
 fn kind(node: &Value) -> &str {
     word(node, "type")
@@ -103,9 +119,7 @@ fn list_marker(node: &Value) -> &str {
 
 fn is_simple(node: &Value) -> bool {
     let detail = node.get("detail").and_then(Value::as_i64);
-    kind(node) == "text"
-        && matches!(word(node, "mode"), "" | "normal")
-        && detail.unwrap_or_default() & 2 == 0
+    kind(node) == "text" && word(node, "mode") == "normal" && detail.unwrap_or_default() & 2 == 0
 }
 
 fn children_mut(node: &mut Value) -> Option<&mut Vec<Value>> {
@@ -140,11 +154,56 @@ fn join_lists(list: &mut Value, other: Value) {
     items.extend(others);
 }
 
+fn number(node: &Value, name: &str, default: f64) -> f64 {
+    let number = match node.get(name) {
+        Some(Value::String(text)) if !text.contains(is_space) => serde_json::from_str(text).ok(),
+        value => value.and_then(Value::as_f64),
+    };
+    number.unwrap_or(default)
+}
+
+fn bits(node: &Value, name: &str, names: &[(&str, i64)]) -> Value {
+    let own = word(node, name);
+    let named = names.iter().find(|(name, _)| *name == own);
+    named.map_or_else(
+        || js_number(number(node, name, 0.0)),
+        |(_, bit)| (*bit).into(),
+    )
+}
+
+fn settle(node: &mut Value) {
+    match kind(node) {
+        "text" | "tab" => {
+            node["format"] = bits(node, "format", &FORMAT_NAMES);
+            node["detail"] = bits(node, "detail", &[("directionless", 1), ("unmergeable", 2)]);
+            node["style"] = word(node, "style").into();
+            if !matches!(word(node, "mode"), "token" | "segmented") {
+                node["mode"] = "normal".into();
+            }
+        }
+        "list" => {
+            node["listType"] = match word(node, "listType") {
+                "bullet" | "ul" => "bullet",
+                "check" => "check",
+                _ => "number",
+            }
+            .into();
+            node["start"] = js_number(number(node, "start", 1.0));
+        }
+        "listitem" => {
+            node["checked"] = (node.get("checked") == Some(&Value::Bool(true))).into();
+        }
+        "tablecell" => node["headerState"] = js_number(number(node, "headerState", 0.0)),
+        _ => {}
+    }
+}
+
 fn tidy(node: &mut Value) {
     let Some(own) = children_mut(node) else {
         return;
     };
     for mut child in std::mem::take(own) {
+        settle(&mut child);
         if is_simple(&child) {
             if word(&child, "text").is_empty() {
                 continue;
@@ -194,7 +253,13 @@ impl Markdown {
             markdown: self,
             tags,
         };
-        let mut root = state.get("root").cloned().unwrap_or_default();
+        let Some(root) = state.get("root").filter(|root| !root.is_null()) else {
+            return Ok(String::new());
+        };
+        if kind(root) != "root" {
+            return Err(unknown_kind(kind(root)));
+        }
+        let mut root = root.clone();
         tidy(&mut root);
         export.blocks(children(&root))
     }
@@ -206,6 +271,10 @@ impl Markdown {
     fn has(&self, is_wanted: impl Fn(&Transformer) -> bool) -> bool {
         self.transformers.iter().any(is_wanted)
     }
+}
+
+fn unknown_kind(kind: &str) -> Error {
+    Error::internal(format!("parseEditorState: type \"{kind}\" + not found"))
 }
 
 impl Export<'_> {
@@ -227,9 +296,7 @@ impl Export<'_> {
         if self.markdown.kinds.contains(kind) {
             return Ok(());
         }
-        Err(Error::internal(format!(
-            "parseEditorState: type \"{kind}\" + not found"
-        )))
+        Err(unknown_kind(kind))
     }
 
     fn block(&self, node: &Value) -> Result<Option<String>> {
@@ -242,9 +309,9 @@ impl Export<'_> {
                 None => self.leaf(node),
             },
             "heading" if is_on(|own| matches!(own, Transformer::Heading(_))) => {
-                let level = word(node, "tag").strip_prefix('h');
-                let level = level.and_then(|level| level.parse().ok());
-                let mark = "#".repeat(level.unwrap_or(1).min(6));
+                let tag = word(node, "tag");
+                let level = (1..=6).find(|level| tag == format!("h{level}"));
+                let mark = "#".repeat(level.unwrap_or(1));
                 format!("{mark} {}", self.inline(children(node))?)
             }
             "quote" if is_on(|own| matches!(own, Transformer::Quote)) => {
@@ -269,8 +336,10 @@ impl Export<'_> {
             "horizontalrule" => "\n".into(),
             "relationship" => {
                 let value = node.get("value");
-                let id = value.filter(|value| value.is_object());
-                let id = id.map_or(value, |value| value.get("id"));
+                let id = match value {
+                    Some(Value::Object(document)) => document.get("id"),
+                    other => other.filter(|value| !value.is_null() && !value.is_array()),
+                };
                 let id = id.map_or("undefined".into(), to_text);
                 format!("{} relation to {id}", word(node, "relationTo"))
             }
@@ -298,7 +367,7 @@ impl Export<'_> {
         }
         let id = match value {
             Some(Value::Object(file)) => file.get("id"),
-            other => other,
+            other => other.filter(|value| !value.is_null() && !value.is_array()),
         };
         format!("![{}:{}]()", text(node.get("relationTo")), text(id))
     }

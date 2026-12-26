@@ -5,6 +5,8 @@ mod env;
 mod failure;
 mod help;
 mod options;
+#[cfg(feature = "port")]
+mod port;
 mod prompt;
 mod suggest;
 mod tool;
@@ -12,12 +14,13 @@ mod tool;
 use std::{io::Write, sync::Arc};
 
 use async_trait::async_trait;
+use cargohold_app::check_args;
 use cargohold_contracts::{
     Command, CommandArgs, CommandOutput, CommandRuntime, Document, Error, Function, Result, Value,
     db::{DatabaseAdapter, Migrate, MigrationResult, MigrationStatus},
     json,
 };
-use cargohold_fields::check_schema;
+use cargohold_services::on_schedule;
 use indexmap::IndexMap;
 
 pub use crate::{
@@ -68,7 +71,7 @@ enum Step<'a> {
     Call {
         args: Document,
         entry: &'a Entry,
-        is_scheduled: bool,
+        schedule: Option<String>,
     },
 }
 
@@ -135,74 +138,14 @@ fn check_names(entries: &[Entry]) -> Result<()> {
     Ok(())
 }
 
-fn refine(name: &str, args: &Value) -> Vec<(String, String)> {
-    let has = |field: &str| args.get(field).is_some_and(|value| !value.is_null());
-    let mut issues = Vec::new();
-    if ["deleteDocuments", "updateDocument"].contains(&name) && !has("id") && !has("where") {
-        let message = "Either id or where must be provided.";
-        issues.push(("id".into(), message.into()));
-    }
-    if ["createDocuments", "updateDocument"].contains(&name)
-        && has("select")
-        && args.get("returning") != Some(&Value::Bool(true))
-    {
-        let message = "select requires returning to be true.";
-        issues.push(("select".into(), message.into()));
-    }
-    issues
-}
-
-fn with_zod_types(schema: &Value) -> Value {
-    let object = match schema {
-        Value::Array(items) => return items.iter().map(with_zod_types).collect(),
-        Value::Object(object) => object,
-        schema => return schema.clone(),
-    };
-    let mut typed: Document = object
-        .iter()
-        .filter(|(key, _)| *key != "type" || !object.contains_key("anyOf"))
-        .map(|(key, value)| (key.clone(), with_zod_types(value)))
-        .collect();
-    let names = match typed.shift_remove("propertyNames") {
-        Some(names) => names,
-        None => return typed.into(),
-    };
-    if let Some(names) = names["enum"].as_array() {
-        let value = typed.get("additionalProperties").cloned();
-        let names = names.iter().filter_map(Value::as_str);
-        let properties: Document = names
-            .map(|name| (name.into(), value.clone().unwrap_or_default()))
-            .collect();
-        typed.insert("properties".into(), properties.into());
-        typed.insert("additionalProperties".into(), false.into());
-    } else {
-        typed.insert("type".into(), "record".into());
-    }
-    typed.into()
-}
-
 fn validate(entry: &Entry, input: Value) -> Result<Document, Box<Failure>> {
     let is_builtin = entry.command.handler.is_none();
-    let schema = with_zod_types(&entry.command.schema);
-    let checked = check_schema(&schema, Some(&input))?;
-    let args = if checked.is_aborted() {
-        Value::Null
-    } else {
-        checked.value.unwrap_or_default()
+    let builtin = is_builtin.then_some(entry.name.as_str());
+    let issues = match check_args(builtin, &entry.command.schema, &input)? {
+        Ok(Value::Object(args)) => return Ok(args),
+        Ok(_) => Vec::new(),
+        Err(issues) => issues,
     };
-    let issues = checked.issues.into_iter().map(|issue| {
-        let path: Vec<_> = issue.path.iter().map(ToString::to_string).collect();
-        (path.join("."), issue.message)
-    });
-    let mut issues: Vec<_> = issues.collect();
-    if is_builtin && args.is_object() {
-        issues.extend(refine(&entry.name, &args));
-    }
-    if issues.is_empty()
-        && let Value::Object(args) = args
-    {
-        return Ok(args);
-    }
     let lines: Vec<_> = issues
         .iter()
         .map(|(path, message)| match path.is_empty() {
@@ -370,7 +313,7 @@ impl<'a> Cli<'a> {
         let Some(entry) = self.find(name) else {
             return Err(self.unknown_command(name).with_help(self.help()));
         };
-        let is_scheduled = parsed.values.contains_key("cron");
+        let schedule = parsed.values.shift_remove("cron");
         let operands = parsed.operands.split_off(1);
         let options = &entry.inputs.options;
         let Parsed {
@@ -401,7 +344,7 @@ impl<'a> Cli<'a> {
         Ok(Step::Call {
             args: validate(entry, input.into())?,
             entry,
-            is_scheduled,
+            schedule: schedule.and_then(|value| value.as_str().map(String::from)),
         })
     }
 
@@ -412,10 +355,28 @@ impl<'a> Cli<'a> {
                 return Ok(0);
             }
             Step::Call {
-                is_scheduled: true, ..
-            } => return Err(Error::not_implemented("running a command on a schedule").into()),
-            Step::Call { args, entry, .. } => (args, entry),
+                args,
+                entry,
+                schedule: None,
+            } => (args, entry),
+            Step::Call {
+                args,
+                entry,
+                schedule: Some(pattern),
+            } => {
+                let run = || async {
+                    if let Err(failure) = self.answer(entry, args.clone()).await {
+                        failure.print(self.is_json);
+                    }
+                };
+                on_schedule(&pattern, run).await?;
+                return Ok(0);
+            }
         };
+        self.answer(entry, args).await
+    }
+
+    async fn answer(&self, entry: &Entry, args: Document) -> Result<u8, Box<Failure>> {
         let output = self.call(entry, args).await;
         let CommandOutput { exit_code, result } =
             output.map_err(|failure| match failure.command {

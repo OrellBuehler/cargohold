@@ -19,8 +19,9 @@ use std::{
 };
 
 use cargohold::{
-    Config, Db, Error, Program, Result, SanitizedConfig, Start, Value, auto_run, db::PushSchema,
-    json, log_to_stderr, postgres, run_command, serve, start_with,
+    Config, DatabaseAdapter, Db, Error, IdColumn, MongoDb, Program, Result, SanitizedConfig, Start,
+    Value, auto_run, db::PushSchema, json, log_to_stderr, mongodb, postgres, run_command, serve,
+    sqlite, start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -121,7 +122,7 @@ fn run() -> Result<ExitCode> {
     }
     if let Some(arguments) = &options.command {
         let url = env::var("DATABASE_URL").unwrap_or_default();
-        let config = app(Config::new("TEST_SECRET", postgres(url)));
+        let config = with_database(*app, url);
         let program = Program {
             name: "payload".into(),
             description: "Manage and operate a local Payload project.".into(),
@@ -189,27 +190,45 @@ fn read_config() -> Result<Config> {
     Ok(serde_json::from_str(&data)?)
 }
 
+fn with_database(app: App, url: String) -> Config {
+    match env::var("PAYLOAD_DATABASE").unwrap_or_default().as_str() {
+        "mongodb" => on(app, mongo(url)),
+        "sqlite" => on(app, sqlite(url).auto_increment(true)),
+        "sqlite-uuid" => on(app, sqlite(url).id_type(IdColumn::Uuid)),
+        "sqlite-uuidv7" => on(app, sqlite(url).id_type(IdColumn::UuidV7)),
+        _ => app(Config::new("TEST_SECRET", postgres(url))),
+    }
+}
+
+fn drops_database() -> bool {
+    env::var("PAYLOAD_DROP_DATABASE").is_ok_and(|value| value == "true")
+}
+
+fn mongo(url: String) -> MongoDb {
+    // Indexes of the previous app can be in the way until the database is dropped
+    mongodb(url).ensure_indexes(!drops_database())
+}
+
+fn on(app: App, database: impl DatabaseAdapter + Clone + 'static) -> Config {
+    app(Config::new("TEST_SECRET", database.clone())).db(database)
+}
+
 async fn serve_app(options: &Options, app: App) -> Result<()> {
     log_to_stderr();
     let started = Instant::now();
-    let variable = |name: &str| env::var(name).unwrap_or_default();
-    let database = variable("PAYLOAD_DATABASE");
-    if !["", "postgres"].contains(&database.as_str()) {
-        return Err(Error::not_implemented(&format!("the database {database}")));
-    }
     let url = env::var("DATABASE_URL").map_err(|_| Error::internal("DATABASE_URL is not set"))?;
-    let mode = match variable("PAYLOAD_DROP_DATABASE") == "true" {
+    let mode = match drops_database() {
         true => Start::Development(PushSchema {
             drop_database: true,
             ..PushSchema::default()
         }),
         false => Start::Production,
     };
-    let config = app(Config::new("TEST_SECRET", postgres(url)));
-    let mut config = with_defaults(&options.app, config);
+    let db = mongo(url.clone());
+    let mut config = with_defaults(&options.app, with_database(app, url));
     let crons = config.settings.jobs.auto_run.take();
     let cms = start_with(config, mode).await?;
-    let running = Arc::new(Running::new(&cms));
+    let running = Arc::new(Running::new(&cms, db));
     if let Some(crons) = &crons {
         let running = running.clone();
         auto_run(&cms, crons, move || running.tick()).await?;
@@ -245,4 +264,23 @@ async fn serve_app(options: &Options, app: App) -> Result<()> {
     .await?;
     drop(keep_running);
     cms.db.disconnect().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converted_functions_answer_like_the_original() -> Result<()> {
+        let (_, app) = apps::APPS
+            .iter()
+            .find(|(name, _)| *name == "port-samples")
+            .unwrap();
+        let config = app(Config::new("TEST_SECRET", postgres("")));
+        let answers = concat!(env!("CARGO_MANIFEST_DIR"), "/../port/samples/answers.jsonl");
+        let runtime = tokio::runtime::Builder::new_current_thread().build()?;
+        let report = runtime.block_on(replay(config, Path::new(answers)))?;
+        assert_eq!(report.differences(), 0, "{report}");
+        Ok(())
+    }
 }

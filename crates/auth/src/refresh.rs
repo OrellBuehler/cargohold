@@ -66,7 +66,7 @@ async fn refresh_in(
     };
     let depth = match req.api {
         Api::GraphQL => 0,
-        Api::Rest | Api::Local => auth_of(collection)?.depth,
+        Api::Rest | Api::Local | Api::Mcp => auth_of(collection)?.depth,
     };
     let user = result.user.to_document();
     let user = with_read_access(&req, collection, user, Some(depth), false, false).await?;
@@ -160,7 +160,7 @@ async fn with_refresh_token(
     refresh_token: &str,
 ) -> Result<Option<(Req, RefreshResult)>> {
     let slug = Some(collection.slug.as_str());
-    let Some(redeemed) = redeem_refresh_token(req, slug, refresh_token).await? else {
+    let Some(redeemed) = redeem_refresh_token(req, slug, refresh_token, None).await? else {
         return Ok(None);
     };
     let mut user = find_user(req, collection, &id_of(&redeemed.user)?).await?;
@@ -184,6 +184,7 @@ pub async fn redeem_refresh_token(
     req: &Req,
     only_collection: Option<&str>,
     token: &str,
+    reuse_interval: Option<i64>,
 ) -> Result<Option<Redeemed>> {
     reject_write_in_validation(req)?;
     let config = &req.cms.config;
@@ -212,7 +213,8 @@ pub async fn redeem_refresh_token(
 
     let count = refresh_count(&session);
     let refreshed_at = session.get("refreshedAt").and_then(Value::as_str);
-    let is_recent = refreshed_at.is_some_and(|time| *time > *iso_in(-REUSE_INTERVAL));
+    let is_recent =
+        refreshed_at.is_some_and(|time| *time > *iso_in(-reuse_interval.unwrap_or(REUSE_INTERVAL)));
     if contents.refresh_count == count {
         let expiration = refresh_expiration(collection)?;
         let sid = &contents.sid;

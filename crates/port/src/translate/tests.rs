@@ -3,10 +3,11 @@ use std::fs;
 use oxc::allocator::Allocator;
 use serde_json::{Value, json};
 
-use super::translate;
+use super::{replaced, translate};
 use crate::{
     graph::{Graph, Node, NodeKind},
     project::{Project, SiteKind},
+    rust::snake,
     shapes::{
         ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_OPERATION, CONDITION, DEFAULT_VALUE, ENDPOINT,
         FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
@@ -56,13 +57,19 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         kind: NodeKind::Other {
             name: "RegExp".into(),
             text: r"/\s+/g".into(),
+            items: None,
         },
         site: None,
         call: None,
         result: None,
     });
     let graph = Graph {
+        choices: Default::default(),
+        decisions: Default::default(),
+        environment: Vec::new(),
+        files: Vec::new(),
         configs: Vec::new(),
+        used: nodes.len(),
         nodes,
         references: Vec::new(),
     };
@@ -70,8 +77,21 @@ fn port(signature: &Signature, source: &str) -> Result<(String, String), String>
         .iter()
         .position(|(_, name)| name == "rule")
         .unwrap();
-    translate(&project, &graph, &graph.nodes[rule], signature, false)
-        .map(|function| (function.output, function.body))
+    translate(&project, &graph, &graph.nodes[rule], signature, false).map(|function| {
+        let mut body = String::new();
+        for helper in &function.helpers {
+            let is_async = if helper.is_async { "async " } else { "" };
+            body.push_str(&format!(
+                "{is_async}fn {}{} {{\n{}\n}}\n",
+                helper.token, helper.signature, helper.body
+            ));
+        }
+        body.push_str(&function.body);
+        for helper in &function.helpers {
+            body = replaced(&body, &helper.token, &snake(&helper.name));
+        }
+        (function.output, body)
+    })
 }
 
 fn body(signature: &Signature, source: &str) -> String {
@@ -148,7 +168,7 @@ fn own_functions_and_constants_are_written_out() {
 }
 
 #[test]
-fn functions_with_several_steps_are_written_out_where_their_answer_is_returned() {
+fn functions_with_several_steps_become_functions_of_their_file() {
     assert_eq!(
         body(
             &URL,
@@ -160,11 +180,78 @@ fn functions_with_several_steps_are_written_out_where_their_answer_is_returned()
             }
             const rule = ({ data, req }) => preview({ slug: data?.slug, req })"
         ),
-        "if args.data.prop(\"slug\").is_undefined() {\nreturn None;\n}\n\
-         let path = encode_uri_component(args.data.prop(\"slug\"));\n\
+        "fn preview(slug: Option<&Value>) -> Option<Value> {\n\
+         if slug.is_undefined() {\nreturn Some(Value::Null);\n}\n\
+         let path = encode_uri_component(slug);\n\
          let search = search_params(Document::new().with(\"path\", &path)\
          .with(\"key\", env::var(\"KEY\").ok().truthy_or(\"\")));\n\
-         Some(format!(\"/preview?{}\", search))"
+         Some(Value::from(format!(\"/preview?{}\", search)))\n}\n\
+         preview(args.data.prop(\"slug\")).string()"
+    );
+}
+
+#[test]
+fn functions_of_a_file_take_and_return_what_their_types_say() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const hasRole = (user, role: string): boolean => {
+                if (!user) return false
+                const roles = user.roles ?? []
+                return roles.includes(role)
+            }
+            const rule = ({ data, req }) => {
+                if (!hasRole(req.user, 'admin')) data.status = 'draft'
+                return data
+            }"
+        ),
+        "fn has_role(user: Option<&User>, role: Option<&Value>) -> bool {\n\
+         if user.is_none() {\nreturn false;\n}\n\
+         let roles = user.prop(\"roles\").defined_or(json!([]));\nroles.includes(role)\n}\n\
+         if !has_role(args.req.user.as_ref(), Some(&Value::from(\"admin\"))) {\n\
+         args.data.assign(\"status\", \"draft\");\n}\nSome(args.data)"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const nameOf = async (id: number, day: Date, req) => {
+                const page = await req.payload.findByID({ collection: 'pages', id, req })
+                const year = day.getFullYear()
+                return `${page.title} ${year}`
+            }
+            const rule = async ({ data, req }) => {
+                data.name = await nameOf(data.page, new Date(data.day), req)
+                return data
+            }"
+        ),
+        "async fn name_of(id: Option<&Value>, day: f64, req: &Req) -> Result<Option<Value>> {\n\
+         let page = req.cms.find_by_id(FindById::new(\"pages\", id.to_id()).req(req)).await?;\n\
+         let year = get_full_year(day);\n\
+         Ok(Some(Value::from(format!(\"{} {}\", page.prop(\"title\").to_text(), year.to_text()))))\n}\n\
+         let value = name_of(args.data.prop(\"page\"), time_of(args.data.prop(\"day\")), &args.req)\
+         .await?;\nargs.data.assign(\"name\", value);\nOk(Some(args.data))"
+    );
+}
+
+#[test]
+fn functions_that_change_what_they_get_are_written_out() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const fill = (data) => {
+                const title = data.title
+                data.slug = title
+                data.name = title
+            }
+            const rule = ({ data }) => {
+                fill(data)
+                return data
+            }"
+        ),
+        "{\nlet value = args.data.prop(\"title\").cloned();\n\
+         args.data.assign(\"slug\", value);\n\
+         let value = args.data.prop(\"title\").cloned();\n\
+         args.data.assign(\"name\", value);\n}\nSome(args.data)"
     );
 }
 
@@ -309,7 +396,7 @@ fn a_value_that_two_places_share_is_not_changed_in_one() {
         reason(
             &BEFORE_CHANGE,
             "const rule = ({ data, req }) => {
-                const calls = req.context.calls
+                const calls = data.calls ?? req.context.calls
                 calls.push(1)
                 return data
             }"
@@ -520,16 +607,49 @@ fn the_cache_of_next_is_left_to_the_site() {
     assert_eq!(
         body(
             &AFTER_CHANGE,
-            "import { revalidatePath } from 'next/cache'
+            "import { revalidatePath, revalidateTag } from 'next/cache'
             const rule = ({ doc, req: { payload } }) => {
                 payload.logger.info(`Changed ${doc.slug}`)
                 revalidatePath(`/${doc.slug}`)
+                revalidateTag('pages-sitemap', 'max')
                 return doc
             }"
         ),
         "log::info(format!(\"Changed {}\", args.doc.prop(\"slug\").to_text()));\n\
-         revalidate_path(format!(\"/{}\", args.doc.prop(\"slug\").to_text()));\n\
+         revalidate_path(&args.req, format!(\"/{}\", args.doc.prop(\"slug\").to_text()));\n\
+         revalidate_tag_as(&args.req, \"pages-sitemap\", \"max\");\n\
          Some(args.doc)"
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { revalidatePath, revalidateTag } from 'next/cache'
+            const clear = async (path, req) => {
+                await req.payload.find({ collection: 'pages', req })
+                revalidatePath(path, 'layout')
+            }
+            const forget = (tag) => {
+                const name = `${tag}-sitemap`
+                revalidateTag(name)
+            }
+            const rule = async (req) => {
+                await clear(req.query.path, req)
+                forget(req.query.tag)
+                return new Response('done')
+            }"
+        ),
+        "async fn clear(path: Option<&Value>, req_2: &Req) -> Result<()> {\n\
+         req_2.cms.find(Find::new(\"pages\").req(req_2)).await?;\n\
+         revalidate_path_as(req_2, path, \"layout\");\n\
+         Ok(())\n\
+         }\n\
+         fn forget(tag: Option<&Value>) {\n\
+         let name = format!(\"{}-sitemap\", tag.to_text());\n\
+         revalidate_tag(None::<&Req>, &name);\n\
+         }\n\
+         clear(req.query.prop(\"path\"), &req).await?;\n\
+         forget(req.query.prop(\"tag\"));\n\
+         text_response(StatusCode::OK, \"done\")"
     );
 }
 
@@ -718,7 +838,7 @@ fn search_params_grow_one_by_one() {
         ),
         "let mut params = SearchParams::default();\n\
          for item in entries(Document::new().with(\"slug\", args.data.prop(\"slug\"))).list().into_iter().flatten() {\n\
-         params.append(item.prop(0), item.prop(1));\n}\n\
+         params.append_param(item.prop(0), item.prop(1));\n}\n\
          Some(format!(\"/preview?{}\", params))"
     );
 }
@@ -806,9 +926,9 @@ fn other_servers_are_called_and_emails_sent() {
          if !answer.is_ok() {\n\
          return Err(Error::internal(answer.text()).with_name(\"Error\"));\n}\n\
          let source = answer.json()?;\n\
-         args.req.cms.send_email(EmailMessage::default()\
-         .to(addresses(args.doc.prop(\"email\"))).subject(\"Done\")\
-         .text(source.prop(\"url\").to_text())).await?;\n\
+         args.req.cms.send_email(EmailMessage { text: source.prop(\"url\").string(), \
+         ..EmailMessage::default().to(addresses(args.doc.prop(\"email\")))\
+         .subject(\"Done\") }).await?;\n\
          Ok(None)"
     );
 }
@@ -870,10 +990,8 @@ fn list_callbacks_take_an_index_and_named_functions() {
                 return data
             }"
         ),
-        "let mut items = args.data.prop(\"items\").cloned();\n\
-         for (item, index) in objects_mut(&mut items).zip(0i64..) {\n\
+        "for (item, index) in objects_mut(args.data.place_at(&[\"items\"])).zip(0i64..) {\n\
          item.assign(\"order\", index);\n}\n\
-         args.data.assign(\"items\", items);\n\
          Some(args.data)"
     );
 }
@@ -952,5 +1070,569 @@ fn a_variable_does_not_hide_a_helper_that_is_used_later() {
         "let keys_2 = keys(&args.data);\n\
          Some(Document::new().with(\"keys\", &keys_2)\
          .with(\"others\", keys(args.data.prop(\"meta\"))))"
+    );
+}
+
+#[test]
+fn a_function_that_calls_itself_stays_one() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data }) => {
+                const types = []
+                const walk = (nodes) => {
+                    for (const node of nodes ?? []) {
+                        types.push(node.type)
+                        if (node.children) walk(node.children)
+                    }
+                }
+                walk(data.content.children)
+                return { ...data, types }
+            }"#
+        ),
+        r#"fn walk(types: &mut Option<Value>, nodes: Option<&Value>) {
+for node in nodes.defined_or(json!([])).list().into_iter().flatten() {
+types.append(node.prop("type"));
+if node.prop("children").is_truthy() {
+walk(types, node.prop("children"));
+}
+}
+}
+let mut types: Option<Value> = Some(json!([]));
+walk(&mut types, args.data.prop("content").prop("children"));
+Some(args.data.with("types", &types))"#
+    );
+}
+
+#[test]
+fn a_function_that_calls_itself_can_wait() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const pathOf = async (id, req) => {
+                const page = await req.payload.findByID({ collection: 'pages', id, req })
+                if (!page.parent) return page.slug
+                return `${await pathOf(page.parent, req)}/${page.slug}`
+            }
+            const rule = async ({ data, req }) => {
+                data.path = await pathOf(data.parent, req)
+                return data
+            }"#
+        ),
+        r#"fn path_of<'f>(id: Option<&'f Value>, req: &'f Req) -> BoxFuture<'f, Result<Option<Value>>> {
+Box::pin(async move {
+let page = req.cms.find_by_id(FindById::new("pages", id.to_id()).req(req)).await?;
+if !page.prop("parent").is_truthy() {
+return Ok(page.prop("slug").cloned());
+}
+Ok(Some(Value::from(format!("{}/{}", path_of(page.prop("parent"), req).await?.to_text(), page.prop("slug").to_text()))))
+})
+}
+let value = path_of(args.data.prop("parent"), &args.req).await?;
+args.data.assign("path", value);
+Ok(Some(args.data))"#
+    );
+}
+
+#[test]
+fn loops_leave_and_go_on_like_in_javascript() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data }) => {
+                const queue = [data.root]
+                let found = 0
+                rows: while (queue.length) {
+                    const node = queue.shift()
+                    for (const tag of node.tags) {
+                        if (tag === 'skip') continue rows
+                        found += 1
+                    }
+                    queue.push(...node.children)
+                }
+                for (let at = data.lines.length - 1; at >= 0; at--) {
+                    if (!data.lines[at].text) data.lines.splice(at, 1)
+                }
+                return { ...data, found }
+            }"#
+        ),
+        r#"let mut queue: Option<Value> = Some(json!([args.data.prop("root").cloned()]));
+let mut found: Option<Value> = Some(json!(0));
+'rows: while queue.length().is_truthy() {
+let node = queue.take_first();
+for tag in node.prop("tags").list().into_iter().flatten() {
+if tag.is("skip") {
+continue 'rows;
+}
+found = Some(add(&found, 1));
+}
+queue.append_all(node.prop("children"));
+}
+for at in (0..=(args.data.prop("lines").length().to_number() - 1.0).max(-1.0) as i64).rev() {
+if !args.data.prop("lines").prop(at).prop("text").is_truthy() {
+args.data.splice_at(&["lines"], at, 1, Value::Null);
+}
+}
+Some(args.data.with("found", &found))"#
+    );
+}
+
+#[test]
+fn lists_and_objects_are_changed_in_place() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data }) => {
+                const omit = (value, ...keys) =>
+                    Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
+                let [low, high] = data.range
+                if (low > high) {
+                    [low, high] = [high, low]
+                }
+                delete data.meta.draft
+                data.last = data.tags.pop()
+                data.tags.sort()
+                return { ...data, low, high, user: omit(data.user, 'password', 'salt') }
+            }"#
+        ),
+        r#"let mut low: Option<Value> = args.data.prop("range").prop(0).cloned();
+let mut high: Option<Value> = args.data.prop("range").prop(1).cloned();
+if low.is_above(&high) {
+let value = high.clone();
+let value_2 = low.clone();
+low = value;
+high = value_2;
+}
+args.data.assign_at(&["meta", "draft"], None::<Value>);
+let value_3 = args.data.take_last_at(&["tags"]);
+args.data.assign("last", value_3);
+args.data.rearrange_at(&["tags"], |list| list.sorted_as_texts());
+Some(args.data.clone().with("low", &low).with("high", &high).with("user", run(|| {
+let others = join_lists([Some(json!(["password"])), Some(json!(["salt"]))]);
+Some(Value::from(from_entries(entries(args.data.prop("user")).list().map(|items| items.iter().filter(|item| !others.includes(item.prop(0))).cloned().collect::<Value>()))))
+})))"#
+    );
+}
+
+#[test]
+fn the_last_steps_run_after_an_error_too() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            r#"const rule = async ({ doc, req }) => {
+                const lock = await req.payload.create({ collection: 'locks', data: { doc: doc.id }, req })
+                try {
+                    for (const id of doc.orders) {
+                        if (!id) continue
+                        await req.payload.update({ collection: 'orders', id, data: { done: true }, req })
+                    }
+                } finally {
+                    await req.payload.delete({ collection: 'locks', id: lock.id, req })
+                }
+                return doc
+            }"#
+        ),
+        r#"let lock = args.req.cms.create(Create::new("locks", Document::new().with("doc", args.doc.prop("id"))).req(&args.req)).await?;
+let result = run_async(async {
+for id in args.doc.prop("orders").list().into_iter().flatten() {
+if !id.is_truthy() {
+continue;
+}
+args.req.cms.update_by_id(UpdateById::new("orders", id.to_id(), document! { "done": true }).req(&args.req)).await?;
+}
+Ok(())
+}).await;
+args.req.cms.delete_by_id(DeleteById::new("locks", lock.prop("id").to_id()).req(&args.req)).await?;
+result?;
+Ok(Some(args.doc))"#
+    );
+}
+
+#[test]
+fn own_error_classes_keep_their_name_and_status() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"import { APIError, NotFound } from "payload"
+            class LimitError extends Error {
+                status: number
+                constructor(limit, options) {
+                    super(`At most ${limit}`)
+                    this.name = 'LimitError'
+                    this.status = options?.status ?? 409
+                }
+            }
+            const rule = async ({ data, req }) => {
+                if (data.tags.length > data.limit) throw new LimitError(data.limit)
+                try {
+                    await req.payload.findByID({ collection: 'pages', id: data.page, req })
+                } catch (error) {
+                    if (error instanceof NotFound) throw new APIError('No page', data.isOld ? 410 : 404)
+                    throw error
+                }
+                return data
+            }"#
+        ),
+        r#"if args.data.prop("tags").length().is_above(args.data.prop("limit")) {
+return Err(Error::api(format!("At most {}", args.data.prop("limit").to_text()), StatusCode::CONFLICT).with_name("LimitError"));
+}
+if let Err(error) = run_async(async {
+args.req.cms.find_by_id(FindById::new("pages", args.data.prop("page").to_id()).req(&args.req)).await?;
+Ok(())
+}).await {
+if error.is("NotFound") {
+return Err(Error::api("No page", status_code(if args.data.prop("isOld").is_truthy() { Some(json!(410)) } else { Some(json!(404)) })?));
+}
+return Err(error);
+}
+Ok(Some(args.data))"#
+    );
+}
+
+#[test]
+fn lists_of_invalid_fields_are_collected_first() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            r#"const rule = ({ data, req }) => {
+                const errors = []
+                if (!data.start) errors.push({ message: 'Required', path: 'start' })
+                if (data.end < data.start) errors.push({ message: 'Too early', path: 'end' })
+                if (errors.length) throw new ValidationError({ errors }, req.t)
+                return data
+            }"#
+        ),
+        r#"let mut errors: Option<Value> = Some(json!([]));
+if !args.data.prop("start").is_truthy() {
+errors.append(json!({ "message": "Required", "path": "start" }));
+}
+if args.data.prop("end").is_below(args.data.prop("start")) {
+errors.append(json!({ "message": "Too early", "path": "end" }));
+}
+if errors.length().is_truthy() {
+return Err(Error::validation(&args.req.i18n, None, None, field_errors(&errors)));
+}
+Ok(Some(args.data))"#
+    );
+}
+
+#[test]
+fn addresses_are_checked_and_changed() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            r#"const rule = async (req) => {
+                const target = new URL(req.query.to, 'https://example.com/shop/')
+                if (target.hostname !== 'example.com') return Response.redirect('https://example.com', 302)
+                target.searchParams.set('from', 'mail')
+                target.hash = ''
+                return Response.redirect(target.toString(), 302)
+            }"#
+        ),
+        r#"let mut target = Url::based(req.query.prop("to"), "https://example.com/shop/")?;
+if target.hostname() != "example.com" {
+return empty_response(StatusCode::FOUND).with_header("Location", "https://example.com");
+}
+target.set_param("from", "mail");
+target.set_hash("");
+empty_response(StatusCode::FOUND).with_header("Location", target.to_string())"#
+    );
+}
+
+#[test]
+fn calls_that_may_fail_are_all_waited_for() {
+    assert_eq!(
+        body(
+            &AFTER_CHANGE,
+            r#"const rule = async ({ doc, req }) => {
+                const results = await Promise.allSettled(doc.urls.map(async (url) => {
+                    const answer = await fetch(url)
+                    return answer.status
+                }))
+                const failed = results.filter(({ status }) => status === 'rejected').length
+                if (failed) req.payload.logger.warn(`${failed} calls failed`)
+                return doc
+            }"#
+        ),
+        r#"let results = {
+let mut items = Vec::new();
+for url in args.doc.prop("urls").list().into_iter().flatten() {
+items.push(settled(run_async(async {
+let answer = fetch(Fetch::new(url)).await?;
+Ok(Some(Value::from(answer.status)))
+}).await));
+}
+Value::Array(items)
+};
+let failed = results.list().map(|items| items.iter().filter(|item| item.prop("status").is("rejected")).cloned().collect::<Value>()).length();
+if failed.is_truthy() {
+log::warn(format!("{} calls failed", failed.to_text()));
+}
+Ok(Some(args.doc))"#
+    );
+}
+
+#[test]
+fn random_texts_and_statuses_that_depend_on_a_condition() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            r#"const rule = async (req) => {
+                const code = Math.random().toString(36).slice(2, 8)
+                return Response.json({ code }, { status: req.user ? 200 : 403 })
+            }"#
+        ),
+        r#"let code = in_radix(random(), 36).slice(2, 8);
+json_response(if req.user.is_some() { StatusCode::OK } else { StatusCode::FORBIDDEN }, &Document::new().with("code", &code))"#
+    );
+}
+
+#[test]
+fn common_packages_have_counterparts() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import { addDays, format, isBefore, isValid, parseISO } from 'date-fns'
+            import { de } from 'date-fns/locale'
+            const rule = ({ data }) => {
+                const start = parseISO(data.start)
+                if (!isValid(start) || isBefore(start, new Date())) return data
+                data.label = format(addDays(start, 7), 'PPP', { locale: de })
+                return data
+            }"
+        ),
+        r#"let start = date_fns::parse_iso(args.data.prop("start"));
+if start.is_nan() || start < now_ms() {
+return Ok(Some(args.data));
+}
+args.data.assign("label", date_fns::format_in(date_fns::add_days(start, 7.0), "PPP", "de")?);
+Ok(Some(args.data))"#
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import slugify from 'slugify'
+            import _ from 'lodash'
+            import isEqual from 'lodash/isEqual'
+            const rule = ({ data, originalDoc }) => {
+                if (isEqual(data.tags, originalDoc?.tags)) return data
+                data.slug = slugify(data.title, { lower: true, strict: true })
+                data.city = _.get(data, 'address.city', 'none')
+                data.people = _.uniqBy(data.people, (person) => person.id)
+                return data
+            }"
+        ),
+        r#"if lodash::is_equal(args.data.prop("tags"), args.original_doc.prop("tags")) {
+return Ok(Some(args.data));
+}
+let value = Slug::new().lower().strict().of(args.data.prop("title"))?;
+args.data.assign("slug", value);
+let value = args.data.prop("address").prop("city").defined_or("none");
+args.data.assign("city", value);
+let value = lodash::uniq_by(args.data.prop("people"), "id");
+args.data.assign("people", value);
+Ok(Some(args.data))"#
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "import { formatDistance } from 'date-fns'
+            const rule = ({ value }) => formatDistance(new Date(value), new Date())"
+        ),
+        "calls `formatDistance` of a package"
+    );
+}
+
+#[test]
+fn a_call_that_can_fail_leaves_the_list_callback() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value?.map((text) => JSON.parse(text))"
+        ),
+        "Ok(if args.value.is_nullish() { None } else { Some({\n\
+         let mut items = Vec::new();\n\
+         for text in args.value.list().into_iter().flatten() {\n\
+         items.push(parse_json(text)?);\n\
+         }\n\
+         Value::Array(items)\n\
+         }) })"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value.filter((text) => JSON.parse(text).ok)"
+        ),
+        "calls something that can fail inside of a list callback"
+    );
+}
+
+#[test]
+fn forms_and_files_are_read_and_stored() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const form = await req.formData()
+                const file = form.get('file')
+                if (!(file instanceof File)) return new Response('no file', { status: 400 })
+                const data = Buffer.from(await file.arrayBuffer())
+                const doc = await req.payload.create({
+                    collection: 'media',
+                    data: { alt: form.get('alt') },
+                    file: { data, mimetype: file.type, name: file.name, size: file.size },
+                })
+                return Response.json({ id: doc.id, tags: form.getAll('tags') })
+            }"
+        ),
+        r#"let form = read_form(&req).await?;
+let file = form.entry("file");
+if !file.is_file() {
+return text_response(StatusCode::BAD_REQUEST, "no file");
+}
+let data = file.bytes()?;
+let doc = req.cms.create(Create::new("media", Document::new().with("alt", form.entry("alt"))).file(File { data: data.clone(), mimetype: file.prop("type").to_text(), name: file.prop("name").to_text(), size: file.prop("size").to_number() as u64, ..File::default() })).await?;
+json_response(StatusCode::OK, &Document::new().with("id", doc.prop("id")).with("tags", form.all("tags")))"#
+    );
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "const rule = async (req) => {
+                const answer = await fetch('https://a.ch/a.pdf')
+                return new Response(await answer.arrayBuffer(), {
+                    headers: { 'Content-Type': 'application/pdf' },
+                })
+            }"
+        ),
+        r#"let answer = fetch(Fetch::new("https://a.ch/a.pdf")).await?;
+bytes_response(StatusCode::OK, answer.bytes()).with_header("Content-Type", "application/pdf")"#
+    );
+}
+
+#[test]
+fn signatures_and_logins_are_checked() {
+    assert_eq!(
+        body(
+            &ENDPOINT,
+            "import { createHmac, timingSafeEqual } from 'crypto'
+            const rule = async (req) => {
+                const { user } = await req.payload.auth({ headers: req.headers })
+                const own = createHmac('sha256', 'key').update(await req.text()).digest('base64')
+                const given = req.headers.get('x-signature') ?? ''
+                const isSame = timingSafeEqual(Buffer.from(own), Buffer.from(given))
+                return Response.json({ isSame, user })
+            }"
+        ),
+        r#"let source = req.cms.auth(None, Authenticate { headers: req.headers.clone(), ..Authenticate::default() }).await?;
+let own = text_of(&hmac_sha256("key", read_text(&req).await?), "base64");
+let given = req.headers.header("x-signature").defined_or("");
+let is_same = is_same_secret(&own, &given);
+json_response(StatusCode::OK, &Document::new().with("isSame", is_same).with("user", &source.user))"#
+    );
+}
+
+#[test]
+fn numbers_and_dates_are_written_for_a_country() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "const rule = ({ data, req }) => {
+                const price = new Intl.NumberFormat('de-CH', {
+                    style: 'currency',
+                    currency: data.currency ?? 'CHF',
+                    minimumFractionDigits: 0,
+                })
+                data.label = `${price.format(data.price)} (${data.count.toLocaleString()})`
+                data.day = new Date(data.date).toLocaleDateString(req.locale, { month: 'long' })
+                data.time = new Date(data.date).toLocaleTimeString('en-US')
+                data.both = new Date(data.date).toLocaleString('fr', { timeZone: 'Europe/Paris' })
+                return data
+            }"
+        ),
+        r#"let price = NumberFormat::new("de-CH").currency(args.data.prop("currency").defined_or("CHF")).min_digits(0);
+let value = format!("{} ({})", price.format(args.data.prop("price")), NumberFormat::default().shown(args.data.prop("count")));
+args.data.assign("label", value);
+let value = DateFormat::new(&args.req.locale).month("long").format(time_of(args.data.prop("date")));
+args.data.assign("day", value);
+let value = DateFormat::new("en-US").with_time().format(time_of(args.data.prop("date")));
+args.data.assign("time", value);
+let value = DateFormat::new("fr").with_date().with_time().time_zone("Europe/Paris").format(time_of(args.data.prop("date")));
+args.data.assign("both", value);
+Some(args.data)"#
+    );
+    for (source, expected) in [
+        (
+            "value.toLocaleString('en', { notation: 'compact' })",
+            "writes numbers with `notation`",
+        ),
+        (
+            "value.toLocaleString('de', { style: 'currency', currency: 'Taler' })",
+            "writes prices in the currency `Taler`",
+        ),
+        (
+            "new Date(value).toLocaleString('de', { timeZone: 'Bern' })",
+            "writes a date in the time zone `Bern`",
+        ),
+        (
+            "new Date(value).toLocaleDateString('fa')",
+            "writes for the language `fa`",
+        ),
+        (
+            "new Date(value).toLocaleDateString('de', { weekday: 'long', dateStyle: 'short' })",
+            "writes a date with options that do not go together",
+        ),
+    ] {
+        let source = format!("const rule = ({{ value }}) => {source}");
+        assert_eq!(reason(&FIELD_HOOK, &source), expected);
+    }
+}
+
+#[test]
+fn bits_and_codes_of_letters_are_ported() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => {
+                let hash = 7
+                for (let at = 0; at < value.length; at++) {
+                    hash = (hash << 5) ^ value.charCodeAt(at)
+                    hash |= 0
+                }
+                return String.fromCharCode(65 + (hash >>> 28)) + Math.sign(hash)
+            }"
+        ),
+        r#"let mut hash: Option<Value> = Some(json!(7));
+for at in 0..args.value.length().to_number().ceil() as i64 {
+hash = f64::from(to_int32(f64::from(to_int32(&hash).wrapping_shl(5))) ^ to_int32(args.value.char_code_at(at))).to_json();
+hash = f64::from(to_int32(&hash)).to_json();
+}
+Some(Value::from(format!("{}{}", letters_of([65.0 + f64::from((to_int32(&hash) as u32).wrapping_shr(28))]), sign(hash.to_number()).to_text())))"#
+    );
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => JSON.stringify(value, null, 2).trimEnd()"
+        ),
+        "stringify_with(&args.value, 2).trimmed_end().to_json()"
+    );
+}
+
+#[test]
+fn environment_variables_are_read_while_the_server_runs() {
+    assert_eq!(
+        body(
+            &DEFAULT_VALUE,
+            "const { STAGE = 'test' } = process.env
+            const isOn = (name: string) => ['1', 'true'].includes(process.env[name] ?? '')
+            const rule = () => {
+                if (process.env.NODE_ENV === 'production' && isOn('LIVE')) return process.env.SITE
+                return process.env.NODE_ENV !== 'test' ? STAGE : 'none'
+            }"
+        ),
+        "if node_env() == \"production\" && [\"1\", \"true\"].iter()\
+         .any(|item| env::var(\"LIVE\").ok().defined_or(\"\").is(item)) {\n\
+         return env::var(\"SITE\").ok().to_json().unwrap_or_default();\n}\n\
+         if node_env() != \"test\" { env::var(\"STAGE\").ok().defined_or(\"test\").unwrap_or_default() } \
+         else { Value::from(\"none\") }"
     );
 }

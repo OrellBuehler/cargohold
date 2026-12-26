@@ -5,9 +5,9 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    BTreeMap, Capture, Captures, HashMap, HashSet, Kind, LATER_WAIT, Local, Mode, Result, Stop,
-    Term, Translation, Translator, WAIT, attempts, members::parameters, mentions, outputs::Output,
-    stop, values::Property, waits,
+    BTreeMap, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode, Result,
+    Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
+    outputs::Output, stop, values::Property, waits,
 };
 use crate::rust::quote;
 
@@ -145,7 +145,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn separate(&self, mode: Mode) -> Self {
+    pub fn separate(&self, mode: Mode) -> Self {
         let mut locals = HashMap::new();
         for (symbol, local) in &self.locals {
             locals.insert(
@@ -155,7 +155,7 @@ impl<'a> Translator<'_, 'a> {
                         Local::Term(self.at_present(term.clone()))
                     }
                     Local::Term(term) => Local::Term(term.clone()),
-                    Local::Unavailable(reason) => Local::Unavailable(reason.clone()),
+                    other => other.clone(),
                 },
             );
         }
@@ -165,9 +165,15 @@ impl<'a> Translator<'_, 'a> {
             file: self.file,
             environment: self.environment,
             locals,
+            aliases: HashMap::new(),
+            functions: self.functions.clone(),
             root: self.root,
+            request: None,
             names: HashSet::new(),
+            lent: HashSet::new(),
+            given: self.given.clone(),
             variables: self.variables.clone(),
+            reassigned: self.reassigned.clone(),
             changed: HashSet::new(),
             captures: Some(Captures {
                 outer: self.outer_symbols(),
@@ -180,6 +186,8 @@ impl<'a> Translator<'_, 'a> {
             ran_task: false,
             is_in_loop: false,
             is_in_callback: false,
+            is_nested: false,
+            jumps: Jumps::default(),
             depth: self.depth,
         }
     }
@@ -203,7 +211,23 @@ impl<'a> Translator<'_, 'a> {
                 false => capture.code.clone(),
             };
             if !capture.is_copied || code != *name {
-                copies.push((name.clone(), code));
+                let is_plain = matches!(
+                    capture.kind,
+                    Some(
+                        Kind::Bool
+                            | Kind::Date
+                            | Kind::Enumeration(..)
+                            | Kind::Integer
+                            | Kind::Number
+                    )
+                );
+                copies.push((
+                    name.clone(),
+                    match is_plain {
+                        true => code,
+                        false => format!("{code}.clone()"),
+                    },
+                ));
             }
         }
         Ok(copies)
@@ -244,10 +268,11 @@ impl<'a> Translator<'_, 'a> {
                     true => "let mut",
                     false => "let",
                 };
-                format!("{place} {name} = {code}.clone();\n")
+                format!("{place} {name} = {code};\n")
             })
             .collect();
         self.changed.extend(inner.changed);
+        self.functions.extend(inner.functions);
         let code = code.replace(WAIT, LATER_WAIT);
         Ok(format!(
             "{{\n{copies}in_background(async move {{\n{code}\nOk(())\n}});\n}}"
@@ -274,6 +299,7 @@ impl<'a> Translator<'_, 'a> {
         let translation = attempts(true, false, |mode| {
             is_fallible = mode.throws;
             let mut inner = Translator {
+                functions: BTreeMap::new(),
                 names: mode.names("args"),
                 ..self.separate(mode)
             };
@@ -282,6 +308,7 @@ impl<'a> Translator<'_, 'a> {
             taken = inner.captures;
             changed = inner.changed;
             Ok(Translation {
+                helpers: Vec::new(),
                 parameter,
                 output: String::new(),
                 waits: waits(&body),
@@ -295,7 +322,7 @@ impl<'a> Translator<'_, 'a> {
         let mut outer = String::new();
         let mut inner = String::new();
         for (name, code) in self.copies(&taken, &translation.body)? {
-            outer.push_str(&format!("let {name} = {code}.clone();\n"));
+            outer.push_str(&format!("let {name} = {code};\n"));
             let place = match changed.contains(&name) {
                 true => format!("mut {name}"),
                 false => name.clone(),

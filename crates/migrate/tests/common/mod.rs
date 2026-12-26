@@ -15,6 +15,7 @@ impl Prompt for InTurn {
     }
 }
 
+#[allow(dead_code)]
 pub fn without_changes_of_renamed(
     sql: &[String],
     is_theirs: impl Fn(&str) -> bool,

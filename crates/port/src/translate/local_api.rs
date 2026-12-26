@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::{
     Kind, Result, Term, Translator,
-    members::{BULK, COUNT, DISTINCT, LOGIN, PAGE},
+    members::{AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE},
     stop,
     values::Property,
 };
@@ -128,11 +128,14 @@ impl<'a> Translator<'_, 'a> {
         for option in options {
             match option {
                 Property::Value(key, value) => values.push((key, value)),
-                Property::Spread(_) => return stop(format!("spreads the options of `{name}`")),
+                _ => return stop(format!("spreads the options of `{name}`")),
             }
         }
         if object.kind == Kind::Jobs {
             return self.jobs(object, name, &values);
+        }
+        if name == "auth" {
+            return self.authenticated(object, &values);
         }
         let has_id = values.iter().any(|(key, _)| key == "id");
         let Some(method) = known(name, has_id) else {
@@ -164,9 +167,48 @@ impl<'a> Translator<'_, 'a> {
         )
     }
 
+    fn authenticated(
+        &mut self,
+        object: &Term,
+        values: &[(String, &Expression<'a>)],
+    ) -> Result<Term> {
+        let mut request = String::from("None");
+        let mut fields = Vec::new();
+        for (key, value) in values {
+            let term = self.value(value)?;
+            match (key.as_str(), term.kind) {
+                ("canSetHeaders", _) => {
+                    let value = self.truthy(&term)?.into_code();
+                    fields.push(format!("can_set_headers: {value}"));
+                }
+                ("headers", Kind::Headers) if term.code.ends_with("req.headers") => {
+                    fields.push(format!("headers: {}.clone()", term.code));
+                }
+                ("headers", Kind::Headers) => {
+                    let clone = if term.is_place { ".clone()" } else { "" };
+                    fields.push(format!("headers: {}{clone}.into()", term.code));
+                }
+                ("req", Kind::Request) => request = format!("Some(&{})", term.code),
+                _ => return stop(format!("passes `{key}` to `payload.auth`")),
+            }
+        }
+        if fields.len() < 2 {
+            fields.push("..Authenticate::default()".into());
+        }
+        let code = format!(
+            "{}.auth({request}, Authenticate {{ {} }})",
+            object.code,
+            fields.join(", ")
+        );
+        self.wait(&code, Kind::Fields(AUTHENTICATED))
+    }
+
     fn option(&mut self, key: &str, value: &Expression<'a>, has_request: bool) -> Result<String> {
         if key == "where" {
             return Ok(format!(".filter({})", self.condition_of_query(value)?));
+        }
+        if key == "file" {
+            return Ok(format!(".file({})", self.file(value)?));
         }
         let term = self.value(value)?;
         if term.kind == Kind::Undefined {

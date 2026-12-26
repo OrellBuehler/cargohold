@@ -8,7 +8,7 @@ use cargohold_contracts::{Document, Error, Result, Value};
 use cargohold_sql::{Failure, Rows, Unique};
 use percent_encoding::percent_decode_str;
 use tokio::{
-    sync::{Mutex as Turn, OwnedSemaphorePermit, Semaphore},
+    sync::{Mutex as Turn, OwnedMutexGuard, OwnedSemaphorePermit, Semaphore},
     task::spawn_blocking,
     time::timeout,
 };
@@ -44,6 +44,7 @@ struct State {
     permit: OwnedSemaphorePermit,
     writing: Option<OwnedSemaphorePermit>,
     in_transaction: bool,
+    unchecked: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -52,7 +53,7 @@ pub struct Statement {
     binds: Vec<Stored>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -129,6 +130,7 @@ impl Engine {
             permit,
             writing: None,
             in_transaction: false,
+            unchecked: None,
         };
         Ok(Connection {
             state: Arc::new(Turn::new(state)),
@@ -191,10 +193,15 @@ impl Connection {
     }
 
     pub async fn run_script(&self, sql: String, needs_transaction: bool) -> Result<(), Failure> {
-        self.with(true, needs_transaction, move |handle| {
-            handle.execute(sql).map_err(failure)
+        let mut state = self.lock(true).await?;
+        blocking(move || {
+            let result = state.run_script(&sql, needs_transaction);
+            if !state.is_open() {
+                state.writing = None;
+            }
+            result
         })
-        .await
+        .await?
     }
 
     pub async fn commit(&self) -> Result<()> {
@@ -211,7 +218,12 @@ impl Connection {
             if !std::mem::take(&mut state.in_transaction) {
                 return Ok(());
             }
+            let checked = match statement {
+                "commit" => state.check_keys(),
+                _ => Ok(()),
+            };
             let result = match state.is_open() {
+                true if checked.is_err() => checked,
                 true => state.handle.execute(statement).map_err(database_error),
                 false if statement == "commit" => Err(lost_transaction()),
                 false => Ok(()),
@@ -219,10 +231,21 @@ impl Connection {
             if state.is_open() {
                 let _ = state.handle.execute("rollback");
             }
+            let restored = state.turn_keys_on();
             state.writing = None;
-            result
+            result.and(restored)
         })
         .await?
+    }
+
+    async fn lock(&self, writes: bool) -> Result<OwnedMutexGuard<State>> {
+        let mut state = self.state.clone().lock_owned().await;
+        if writes && state.writing.is_none() {
+            let turn = timeout(self.wait, self.writer.clone().acquire_owned()).await;
+            let turn = turn.map_err(|_| Error::internal("The database is locked by another write"));
+            state.writing = Some(turn??);
+        }
+        Ok(state)
     }
 
     async fn with<T: Send + 'static>(
@@ -231,12 +254,7 @@ impl Connection {
         needs_transaction: bool,
         work: impl FnOnce(&Handle) -> Result<T, Failure> + Send + 'static,
     ) -> Result<T, Failure> {
-        let mut state = self.state.clone().lock_owned().await;
-        if state.writing.is_none() && (writes || needs_transaction) {
-            let turn = timeout(self.wait, self.writer.clone().acquire_owned()).await;
-            let turn = turn.map_err(|_| Error::internal("The database is locked by another write"));
-            state.writing = Some(turn?.map_err(Error::from)?);
-        }
+        let mut state = self.lock(writes || needs_transaction).await?;
         blocking(move || {
             let result = state.run(needs_transaction, work);
             if !state.is_open() {
@@ -267,11 +285,93 @@ impl State {
         }
         work(&self.handle)
     }
+
+    fn execute(&self, sql: &str) -> Result<(), Failure> {
+        trace!("{sql}");
+        self.handle.execute(sql).map_err(failure)
+    }
+
+    fn run_script(&mut self, sql: &str, needs_transaction: bool) -> Result<(), Failure> {
+        if turns_keys_off(sql) {
+            if self.in_transaction {
+                return Err(Error::internal(
+                    "SQLite can only rebuild tables at the start of a transaction. Run this \
+                     script before anything else",
+                )
+                .into());
+            }
+            self.unchecked = Some(self.broken_keys()?);
+            self.execute("pragma foreign_keys = off")?;
+        }
+        if needs_transaction {
+            return self.run(true, |handle| handle.execute(sql).map_err(failure));
+        }
+        if !self.is_open() && !has_own_transaction(sql) {
+            self.execute("begin")?;
+        }
+        let result = self
+            .execute(sql)
+            .and_then(|()| Ok(self.check_keys()?))
+            .and_then(|()| match self.is_open() {
+                true => self.execute("commit"),
+                false => Ok(()),
+            });
+        if self.is_open() {
+            let _ = self.execute("rollback");
+        }
+        result.and(self.turn_keys_on().map_err(Failure::from))
+    }
+
+    fn broken_keys(&self) -> Result<usize> {
+        let mut count = 0;
+        let check = Statement::new("pragma foreign_key_check", Vec::new());
+        each_row(&self.handle, &check, |_, _| {
+            count += 1;
+            Ok(())
+        })?;
+        Ok(count)
+    }
+
+    fn check_keys(&self) -> Result<()> {
+        match self.unchecked {
+            Some(known) if self.broken_keys()? > known => Err(Error::internal(
+                "Nothing was saved, because the change would leave references to missing documents",
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    fn turn_keys_on(&mut self) -> Result<()> {
+        if self.unchecked.is_some() {
+            self.execute("pragma foreign_keys = on")?;
+            self.unchecked = None;
+        }
+        Ok(())
+    }
+}
+
+fn first_statement(sql: &str) -> String {
+    let statement = sql.split(';').next().unwrap_or_default();
+    let words: String = statement.split_whitespace().collect();
+    words.to_ascii_lowercase()
+}
+
+fn turns_keys_off(sql: &str) -> bool {
+    ["off", "0", "false"]
+        .iter()
+        .any(|value| first_statement(sql).strip_prefix("pragmaforeign_keys=") == Some(value))
+}
+
+fn has_own_transaction(sql: &str) -> bool {
+    let first = first_statement(sql);
+    let is_pragma = first.starts_with("pragma") && !turns_keys_off(sql);
+    is_pragma || first.starts_with("begin") || first.starts_with("vacuum")
 }
 
 impl Drop for State {
     fn drop(&mut self) {
         let is_clean = !self.is_open() || self.handle.execute("rollback").is_ok();
+        let is_clean = is_clean && self.turn_keys_on().is_ok();
         if is_clean && !self.permit.semaphore().is_closed() {
             lock(&self.idle).push(self.handle.clone());
         } else {
@@ -323,7 +423,7 @@ fn open(path: &str, wait: Duration) -> Result<Arc<Database>> {
             }
             Err(LimboError::LockingError(_)) => {
                 return Err(Error::internal(format!(
-                    "Another process uses the SQLite database {path}. Only one process can open it at a time."
+                    "Another process uses the SQLite database {path}. Only one process can open it at a time, so stop the other one first."
                 )));
             }
             result => {

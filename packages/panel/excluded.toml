@@ -4,7 +4,7 @@
 
 [[excluded]]
 reason = "Payload itself cannot load this file at the pinned commit: it imports `ensureCompilationIsDone` from a helper that no longer has it."
-tests = ["trailing-slash"]
+tests = ["authorship", "trailing-slash"]
 
 [[excluded]]
 reason = "Opens a page of the app's own front end, which the CMS does not serve."
@@ -57,6 +57,24 @@ tests = [
   "bulk-edit/e2e.spec.ts > Bulk Edit > should show clean labels for fields inside label-false groups and rows",
   "bulk-edit/e2e.spec.ts > Bulk Edit > should fall back to the field name for fields with label: false",
   "versions/e2e.spec.ts > Versions > draft upload collections > should create a draft when duplicating a published upload document",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should not show public tenant items to users with assigned tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect list view to edit view for a user without access to all tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should only show users assigned tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should not show public tenants to users with assigned tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should only show tenants that user has read access to whether they are assigned to tenant or not",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should populate tenant selector after standard form login with tree-restructuring provider",
+]
+
+[[excluded]]
+database = "postgres"
+reason = "The setup deletes tenants that users still have, which Postgres does not allow. Real Payload fails here on Postgres too."
+tests = [
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should leave the tenant filter empty for users with access to all tenants",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should prompt for a tenant when a hasMany tenant field is empty",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should keep the only tenant clearable after selection and navigation",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should let an admin assign the only tenant to a legacy document",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should auto-select the only tenant for an assigned user",
+  "plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Single tenant selection > should select a tenant when opening a tenant-global document",
 ]
 
 [[excluded]]
@@ -105,6 +123,7 @@ database = "postgres"
 reason = "Compares an id with a text, or types it into a field for numbers. Works only with ids that are text, as in MongoDB. Real Payload fails here on Postgres too."
 tests = [
   "uploads/e2e.spec.ts > Uploads > should preserve collection when bulk selecting polymorphic uploads",
+  "storage-s3/upload-sessions/e2e.spec.ts > storage-s3 upload sessions E2E > should replace the file of an existing document through an update session",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should highlight existing relationship",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should show id on relation in list view",
   "fields-relationship/e2e.spec.ts > Relationship Field > existing relationships > should update relationship values on page change in list view",
@@ -191,4 +210,18 @@ tests = [
   "uploads/e2e.spec.ts > Uploads > should upload image without metadata",
   "uploads/e2e.spec.ts > Uploads > should only upload image with metadata if jpeg mimetype",
   "uploads/e2e.spec.ts > Uploads > image manipulation > should update image alignment based on focal point",
+]
+
+[[excluded]]
+server = "cargohold"
+reason = "Waits 6 seconds for 14 AVIF images. Cargohold's encoder needs about that long, so the machine decides. `an_avif_image_becomes_png_and_its_sizes_stay_avif` in crates/files/tests/cloud.rs checks the result."
+tests = ["uploads/e2e.spec.ts > Uploads > should properly convert avif image to png"]
+
+[[excluded]]
+server = "cargohold"
+reason = "Expects the browser to send files to an address of the Worker. Cargohold does not run as one, so they go straight to the bucket through the S3 interface of R2."
+tests = [
+  "storage-r2/e2e.spec.ts > storage-r2 client uploads E2E > should send file bytes to the R2 multipart endpoint, not with the document",
+  "storage-r2/e2e.spec.ts > storage-r2 client uploads E2E > should bulk upload multiple files through the R2 multipart endpoint",
+  "storage-r2/e2e.spec.ts > storage-r2 client uploads E2E > should bulk upload files from the list view through the R2 multipart endpoint",
 ]

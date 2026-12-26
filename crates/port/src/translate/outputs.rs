@@ -2,7 +2,7 @@ use oxc::ast::ast::{Expression, LogicalOperator, ObjectExpression, UnaryOperator
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, part, stop,
+    Kind, Part, Result, Term, Translator, is_whole, part, stop,
     values::{Property, bare, constant_code, constant_value},
 };
 use crate::{emit::filter, rust::quote, shapes::Signature};
@@ -11,16 +11,22 @@ use crate::{emit::filter, rust::quote, shapes::Signature};
 pub enum Output {
     Access,
     AccessCondition,
+    AfterError,
     Condition,
+    Date,
     Document,
     DefaultOperation,
     DefaultResult,
     FieldValue,
     Headers,
+    Next,
     Number,
+    Options,
     OptionalString,
     OptionalWhere,
     Response,
+    Slugs,
+    Strategy,
     String,
     Task,
     Unit,
@@ -32,37 +38,59 @@ impl Output {
     pub fn candidates(signature: &Signature) -> &'static [Self] {
         match signature.output {
             "Access" => &[Self::AccessCondition, Self::Access],
-            "bool" => &[Self::Condition],
+            "AuthStrategyResult" => &[Self::Strategy],
+            "bool" | "TransformPlan" => &[Self::Condition],
             "Validity" => &[Self::Validity],
             "FieldHookOutput" => &[Self::FieldValue],
             "HeaderMap" => &[Self::Headers],
+            "Option<AfterErrorResult>" => &[Self::AfterError],
             "Option<Document>" => &[Self::Document],
             "Option<OperationArgs>" => &[Self::DefaultOperation],
             "Option<OperationResult>" => &[Self::DefaultResult],
             "Option<String>" => &[Self::OptionalString],
+            "Option<Vec<String>>" => &[Self::Slugs],
             "Option<Where>" => &[Self::OptionalWhere],
             "Response" => &[Self::Response],
             "String" => &[Self::String],
             "TaskOutput" => &[Self::Task],
             "Value" => &[Self::Value],
+            "Vec<SelectOption>" => &[Self::Options],
             "()" => &[Self::Unit],
             _ => &[],
         }
     }
 
+    pub fn is_plain(self) -> bool {
+        matches!(
+            self,
+            Self::Condition
+                | Self::Date
+                | Self::Document
+                | Self::FieldValue
+                | Self::OptionalString
+                | Self::Value
+        )
+    }
+
     pub fn rust(self) -> &'static str {
         match self {
             Self::Access => "Access",
+            Self::AfterError => "Option<AfterErrorResult>",
             Self::AccessCondition | Self::Condition => "bool",
+            Self::Date => "f64",
             Self::Document => "Option<Document>",
             Self::DefaultOperation => "Option<OperationArgs>",
             Self::DefaultResult => "Option<OperationResult>",
             Self::FieldValue => "Option<Value>",
             Self::Headers => "HeaderMap",
+            Self::Next => "()",
             Self::Number => "f64",
+            Self::Options => "Vec<SelectOption>",
             Self::OptionalString => "Option<String>",
             Self::OptionalWhere => "Option<Where>",
             Self::Response => "Response",
+            Self::Slugs => "Option<Vec<String>>",
+            Self::Strategy => "AuthStrategyResult",
             Self::String => "String",
             Self::Task => "TaskOutput",
             Self::Unit => "()",
@@ -75,7 +103,13 @@ impl Output {
 impl<'a> Translator<'_, 'a> {
     pub fn leaf(&self, code: impl Into<String>) -> String {
         match self.mode.throws {
-            true => format!("Ok({})", code.into()),
+            true => {
+                let code = code.into();
+                match code.strip_suffix('?').filter(|own| is_single(own)) {
+                    Some(own) => own.into(),
+                    None => format!("Ok({code})"),
+                }
+            }
             false => code.into(),
         }
     }
@@ -88,6 +122,12 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn nothing(&self, output: Output) -> Result<String> {
+        if output == Output::Next {
+            return Ok(match &self.jumps.collects {
+                Some(list) => format!("{list}.push(Value::Null);"),
+                None => "()".into(),
+            });
+        }
         if output == Output::FieldValue && self.mode.fills_output {
             return Ok(self.leaf("output"));
         }
@@ -97,19 +137,24 @@ impl<'a> Translator<'_, 'a> {
         Ok(self.leaf(match output {
             Output::Access => "Access::Deny",
             Output::AccessCondition | Output::Condition => "false",
-            Output::Document
+            Output::Strategy => "AuthStrategyResult::default()",
+            Output::AfterError
+            | Output::Document
             | Output::DefaultOperation
             | Output::DefaultResult
             | Output::FieldValue
             | Output::OptionalString
-            | Output::OptionalWhere => "None",
+            | Output::OptionalWhere
+            | Output::Slugs => "None",
             Output::Headers => "headers",
             Output::Number => "f64::NAN",
             Output::Task => "Document::new()",
-            Output::Unit => "()",
+            Output::Next | Output::Unit => "()",
             Output::Validity => "Validity::Valid",
             Output::Value => "Value::Null",
-            Output::Response | Output::String => return stop("may return nothing"),
+            Output::Date | Output::Options | Output::Response | Output::String => {
+                return stop("may return nothing");
+            }
         }))
     }
 
@@ -130,12 +175,12 @@ impl<'a> Translator<'_, 'a> {
             return Ok(format!("{{\n{time};\n{value}\n}}"));
         }
         match part(expression) {
-            Some(Part::Call(call)) if self.has_steps(call) => self.delegated(call, output),
+            Some(Part::Call(call)) if self.has_steps(call, output) => self.delegated(call, output),
             _ => self.direct(expression, output),
         }
     }
 
-    fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
+    pub fn direct(&mut self, expression: &Expression<'a>, output: Output) -> Result<String> {
         if output == Output::Condition {
             let condition = self.condition(expression)?.into_code();
             return Ok(self.leaf(condition));
@@ -209,6 +254,12 @@ impl<'a> Translator<'_, 'a> {
                 return stop("uses `void`");
             }
             _ if output == Output::Response => return self.response(expression),
+            Expression::ObjectExpression(object)
+                if matches!(output, Output::AfterError | Output::Strategy) =>
+            {
+                let code = self.parts(object, output)?;
+                return Ok(self.leaf(code));
+            }
             Expression::ObjectExpression(object) if output == Output::Task => {
                 let mut code = String::from("Document::new()");
                 for property in self.properties(object)? {
@@ -228,6 +279,12 @@ impl<'a> Translator<'_, 'a> {
             _ => {}
         }
         let term = self.value(expression)?;
+        if output == Output::Date {
+            return match term.kind {
+                Kind::Date => Ok(self.leaf(bare(&term.code))),
+                _ => stop("does not return a date"),
+            };
+        }
         if output == Output::Number {
             let number = self.number(&term)?;
             return Ok(self.leaf(bare(&number)));
@@ -244,6 +301,12 @@ impl<'a> Translator<'_, 'a> {
             (Output::Access, Value::Bool(false)) => "Access::Deny".into(),
             (Output::Access, Value::Object(_)) => format!("Access::Where({})", filter(value)),
             (Output::AccessCondition, Value::Bool(value)) => value.to_string(),
+            (Output::AfterError | Output::Slugs, Value::Null)
+            | (Output::Slugs, Value::Bool(true)) => "None".into(),
+            (Output::Options, Value::Array(_)) => format!("list_of({})", constant_json(value)),
+            (Output::Slugs, Value::Array(_)) => {
+                format!("Some(list_of({}))", constant_json(value))
+            }
             (Output::Validity, Value::Bool(true)) => "Validity::Valid".into(),
             (Output::Validity, Value::String(text)) => format!("Validity::from({})", quote(text)),
             (Output::FieldValue, value) => {
@@ -291,25 +354,41 @@ impl<'a> Translator<'_, 'a> {
             (Output::DefaultResult, _) if code == "args.result" => "None".into(),
             (Output::Access, Kind::Bool) if code.starts_with('!') => format!("({code}).into()"),
             (Output::Access, Kind::Bool) => format!("{code}.into()"),
+            (Output::Access, Kind::Document) => format!("Access::Where({code}.into())"),
+            (Output::OptionalWhere, Kind::Document) => format!("Some({code}.into())"),
             (Output::Validity, Kind::Text) => format!("Validity::from({code})"),
             (Output::FieldValue, _) => {
                 let value = self.json_option(term, true)?;
                 self.field_value(value)
             }
             (Output::Value, Kind::Bool | Kind::Text | Kind::Document) => {
-                format!("Value::from({code})")
+                format!("Value::from({})", bare(code))
             }
-            (Output::Value, _) => format!("{}.unwrap_or_default()", self.json_option(term, true)?),
+            (Output::Value, _) => {
+                let value = self.json_option(term, true)?;
+                let known = value
+                    .strip_prefix("Some(")
+                    .and_then(|own| own.strip_suffix(')'));
+                match known.filter(|known| is_whole(known)) {
+                    Some(known) => known.into(),
+                    None => format!("{value}.unwrap_or_default()"),
+                }
+            }
             (Output::Document, Kind::Document) => format!("Some({code})"),
             (Output::Document, Kind::Object) => format!("Some({code}.to_object())"),
+            (Output::Document, Kind::Item | Kind::Json | Kind::Optional | Kind::Owned) => {
+                format!("{code}.object()")
+            }
             (Output::Task, _) => format!("{}.prop(\"output\").to_object()", self.reference(term)?),
             (Output::OptionalString, Kind::Text) => format!("Some({})", self.string(term)?),
             (
                 Output::OptionalString,
-                Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
+                Kind::Entry | Kind::Json | Kind::Owned | Kind::Scalar | Kind::Header | Kind::Item,
             ) => format!("{code}.string()"),
             (Output::String, Kind::Text) => self.string(term)?,
             (Output::Headers, Kind::Headers) => code.clone(),
+            (Output::Options, _) => format!("list_of({})", self.by_reference(term)?),
+            (Output::Slugs, _) => format!("Some(list_of({}))", self.by_reference(term)?),
             (Output::Unit, _) => return stop("returns a value"),
             _ => return stop("returns a value of an unclear type"),
         };
@@ -321,6 +400,58 @@ impl<'a> Translator<'_, 'a> {
             true => Ok(term.code.clone()),
             false => self.text(term),
         }
+    }
+
+    fn parts(&mut self, object: &ObjectExpression<'a>, output: Output) -> Result<String> {
+        let mut parts = Vec::new();
+        for property in self.properties(object)? {
+            let Property::Value(key, value) = property else {
+                return stop("returns an object with other properties");
+            };
+            let term = match (output, key.as_str()) {
+                (Output::AfterError, "status") => {
+                    parts.push(format!("status: Some({})", self.status(value)?));
+                    continue;
+                }
+                _ => self.value(value)?,
+            };
+            if term.kind == Kind::Undefined
+                || term.kind == Kind::Constant && term.constant.is_null()
+            {
+                continue;
+            }
+            parts.push(match (output, key.as_str(), term.kind) {
+                (Output::AfterError, "response", _) => {
+                    format!("response: {}.object()", self.json_option(&term, true)?)
+                }
+                (Output::Strategy, "responseHeaders", Kind::Headers) if term.is_place => {
+                    format!("response_headers: Some({}.clone())", term.code)
+                }
+                (Output::Strategy, "responseHeaders", Kind::Headers) => {
+                    format!("response_headers: Some({})", term.code)
+                }
+                (Output::Strategy, "user", _) => format!(
+                    "user: {}.object().map(User::from)",
+                    self.json_option(&term, true)?
+                ),
+                _ => return stop(format!("returns `{key}`")),
+            });
+        }
+        let name = match output {
+            Output::Strategy => "AuthStrategyResult",
+            _ => "AfterErrorResult",
+        };
+        if !(parts.len() == 2 && output == Output::Strategy) {
+            parts.push(format!("..{name}::default()"));
+        }
+        let code = match parts.len() {
+            1 => format!("{name}::default()"),
+            _ => format!("{name} {{ {} }}", parts.join(", ")),
+        };
+        Ok(match output {
+            Output::Strategy => code,
+            _ => format!("Some({code})"),
+        })
     }
 
     pub fn filter(&mut self, object: &ObjectExpression<'a>) -> Result<String> {
@@ -386,6 +517,19 @@ impl<'a> Translator<'_, 'a> {
         };
         Ok(filters.fold(first, |all, filter| format!("{all}.and({filter})")))
     }
+}
+
+fn is_single(code: &str) -> bool {
+    let mut depth = 0;
+    !code.starts_with(['!', '-', '&'])
+        && code.chars().all(|letter| {
+            depth += match letter {
+                '(' | '{' | '[' => 1,
+                ')' | '}' | ']' => -1,
+                _ => 0,
+            };
+            depth > 0 || !letter.is_whitespace()
+        })
 }
 
 pub fn constant_json(value: &Value) -> String {

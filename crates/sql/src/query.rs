@@ -8,8 +8,9 @@ use http::StatusCode;
 use crate::{
     compare::{Rules, Target, compare, is_comparable, is_nothing, is_true, joined, list, near},
     layout::{BlockNode, Entity, JoinNode, Node, NodeKind, Rows, Stored},
-    schema::ColumnKind,
+    schema::{ColumnKind, Dialect},
     sql::Sql,
+    sqlite::matches_rows,
     store::Store,
 };
 
@@ -234,19 +235,24 @@ impl Filter {
         } else {
             sql.push("*");
         }
-        sql.push(")::int8::text::json").append(self.source());
+        sql.push(")").either("::int8::text::json", "");
+        sql.append(self.source());
         sql
     }
 }
 
 fn largest(value: &Sql, descending: bool) -> Sql {
+    let mut largest = Sql::from(if descending { "max(" } else { "min(" });
+    largest.append(value.clone()).push(")");
     let mut sql = Sql::from("(array_agg(");
     sql.append(value.clone()).push(" order by ");
     sql.append(value.clone());
     sql.push(if descending { " desc" } else { "" });
     sql.push(") filter (where ").append(value.clone());
     sql.push(" is not null))[1]");
-    sql
+    let mut either = Sql::default();
+    either.either(sql, largest);
+    either
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -262,6 +268,9 @@ impl Limits {
             sql.push(&format!(" limit {limit}"));
         }
         if self.offset > 0 {
+            if self.limit.is_none() {
+                sql.either("", " limit -1");
+            }
             sql.push(&format!(" offset {}", self.offset));
         }
         sql
@@ -308,7 +317,11 @@ fn stored_at(alias: &str, column: &str, storage: &str) -> Sql {
             }
             pattern.push(character);
         }
+        let glob = matches_rows(sql.clone(), storage, ANY_ROW);
         sql.push(" ~ ").bind(Some(pattern + "$"));
+        let mut either = Sql::default();
+        either.either(sql, glob);
+        return either;
     } else {
         sql.push(" = ").bind(Some(storage.into()));
     }
@@ -484,14 +497,16 @@ impl<'a> Builder<'a> {
                 if name == "id" && is_row {
                     let mut column = Sql::default();
                     column.push(&at.row).push(".\"id\"");
-                    let kind = at.rows.id_kind(&self.store.schema).cloned();
+                    let kind = at.rows.id_kind(&self.store.schema).clone();
                     let target = Target::Column {
                         field: Some(self.store.id_field()),
-                        stored: match &kind {
-                            Some(ColumnKind::Serial | ColumnKind::Numeric) => Stored::Number,
+                        stored: match kind {
+                            ColumnKind::Integer | ColumnKind::Numeric | ColumnKind::Serial => {
+                                Stored::Number
+                            }
                             _ => Stored::Text,
                         },
-                        kind: kind.unwrap_or(ColumnKind::Varchar),
+                        kind,
                         column,
                         has_many: false,
                         json_path: Vec::new(),
@@ -947,6 +962,7 @@ impl<'a> Builder<'a> {
             handlers: &self.store.handlers,
             locale: locale.as_deref(),
             path: &condition.path,
+            dialect: self.store.schema.options.dialect,
         };
         if !value.is_object() && !matches!(operator, Operator::All | Operator::Near) {
             let choices = self.block_choices(at, &path, value);
@@ -970,11 +986,13 @@ impl<'a> Builder<'a> {
             let target = match path.as_slice() {
                 [name] | [_, name] if name == "relationTo" => {
                     let mut name = Sql::default();
-                    name.bind(Some(slug)).push("::text");
+                    name.bind(Some(slug)).either("::text", "");
                     Some(text(name))
                 }
                 _ if self.nested().resolve(at, &path, value).is_err() => {
-                    Some(text("null::text".into()))
+                    let mut nothing = Sql::from("null");
+                    nothing.either("::text", "");
+                    Some(text(nothing))
                 }
                 _ => None,
             };
@@ -1046,6 +1064,11 @@ impl<'a> Builder<'a> {
             return self.all(at, &condition.path, &path, value).map(Some);
         }
         let (target, _) = self.resolve(at, &path, value)?;
+        if rules.dialect == Dialect::Sqlite
+            && let Operator::Near | Operator::Within | Operator::Intersects = operator
+        {
+            return Err(Error::query([format!("{}.{operator}", condition.path)]));
+        }
         if operator == Operator::Near
             && let Target::Column { column, kind, .. } = &target
             && kind == &ColumnKind::Geometry
@@ -1085,6 +1108,7 @@ impl<'a> Builder<'a> {
             handlers: &self.store.handlers,
             locale: locale.as_deref(),
             path: name,
+            dialect: self.store.schema.options.dialect,
         };
         let conditions = values.iter().map(|value| {
             let mut rows = self.nested();

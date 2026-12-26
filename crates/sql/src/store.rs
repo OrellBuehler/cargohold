@@ -6,7 +6,7 @@ use cargohold_contracts::{Error, Field, I18n, Result, SanitizedConfig, Value, nu
 use crate::{
     handler::{OperatorHandler, check_handlers},
     layout::{Entity, Layout},
-    schema::{IdColumn, Options, Schema},
+    schema::{Dialect, IdColumn, Options, Schema},
     sql::Sql,
     versions::collection_drafts,
 };
@@ -121,6 +121,19 @@ impl Store {
 }
 
 impl Store {
+    pub(crate) fn is_sqlite(&self) -> bool {
+        self.schema.options.dialect == Dialect::Sqlite
+    }
+
+    pub(crate) fn new_batch<'c>(&self, ctx: Context<'c>) -> Batch<'c> {
+        Batch {
+            connection: ctx.connection,
+            pending: Vec::new(),
+            end: None,
+            has_savepoints: self.is_sqlite(),
+        }
+    }
+
     pub(crate) fn has_drafts(&self, slug: &str) -> bool {
         let collection = self.config.collection(slug);
         collection.is_some_and(|collection| collection_drafts(collection).is_some())
@@ -130,23 +143,28 @@ impl Store {
 pub(crate) struct Batch<'c> {
     connection: &'c dyn Connection,
     pending: Vec<Sql>,
-    begun: bool,
+    end: Option<End>,
+    has_savepoints: bool,
 }
 
-impl<'c> Batch<'c> {
-    pub fn new(connection: &'c dyn Connection) -> Self {
-        Self {
-            connection,
-            pending: Vec::new(),
-            begun: false,
-        }
-    }
+#[derive(Clone, Copy)]
+enum End {
+    Transaction,
+    Savepoint,
+}
 
+impl Batch<'_> {
     pub fn begin(&mut self) {
-        if !self.begun && !self.connection.in_transaction() {
-            self.begun = true;
-            self.pending.insert(0, "begin".into());
+        if self.end.is_some() {
+            return;
         }
+        let (begin, end) = match self.connection.in_transaction() {
+            false => ("begin", End::Transaction),
+            true if self.has_savepoints => ("savepoint operation", End::Savepoint),
+            true => return,
+        };
+        self.end = Some(end);
+        self.pending.insert(0, begin.into());
     }
 
     pub fn add(&mut self, sql: Sql) {
@@ -168,11 +186,12 @@ impl<'c> Batch<'c> {
     pub async fn finish(&mut self, last: Option<Sql>) -> Result<Rows, Failure> {
         let has_result = last.is_some();
         let mut statements: Vec<Sql> = last.into_iter().collect();
-        if self.begun {
-            statements.push("commit".into());
-        }
+        statements.extend(self.end.map(|end| match end {
+            End::Transaction => "commit".into(),
+            End::Savepoint => "release operation".into(),
+        }));
         let mut results = self.fetch(statements).await?.into_iter();
-        self.begun = false;
+        self.end = None;
         Ok(if has_result {
             results.next().unwrap_or_default()
         } else {
@@ -181,8 +200,13 @@ impl<'c> Batch<'c> {
     }
 
     pub async fn abort(self) {
-        if self.begun {
-            let _ = self.connection.run(vec!["rollback".into()]).await;
-        }
+        let statements = match self.end {
+            Some(End::Transaction) => vec!["rollback".into()],
+            Some(End::Savepoint) => {
+                vec!["rollback to operation".into(), "release operation".into()]
+            }
+            None => return,
+        };
+        let _ = self.connection.run(statements).await;
     }
 }

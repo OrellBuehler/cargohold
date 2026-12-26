@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Context, Document, DocumentRef, Error, Id, Operation, User, Value, document, json,
+    Context, Document, DocumentRef, Error, Id, Operation, SelectOption, User, Value, document, json,
 };
 use cargohold_js::{
-    Append, Assign, AssignShared, Found, Header, Js, Map, Pattern, Prop, Set, add, date_text,
-    entries, from_entries, get_date, get_day, get_full_year, get_hours, get_timezone_offset,
-    get_utc_hours, iso_date, join_lists, keys, largest, local_time, parse_float, parse_int,
-    pattern, random, random_uuid, recode, run, run_async, set_date, set_full_year, set_hours,
-    set_month, set_utc_hours, sleep, smallest, stringify, sum_of, time_of, to_fixed, utc_time,
-    values, without,
+    Append, Assign, AssignShared, Collator, Found, Header, Js, Map, Pattern, Prop, Query, Set,
+    Take, Url, When, add, date_text, entries, field_errors, from_entries, get_date, get_day,
+    get_full_year, get_hours, get_timezone_offset, get_utc_hours, in_radix, iso_date, join_lists,
+    keys, largest, list_of, local_time, numbers, parse_float, parse_int, pattern, random,
+    random_uuid, recode, run, run_async, set_date, set_full_year, set_hours, set_month,
+    set_utc_hours, settled, sleep, smallest, status_code, stringify, sum_of, time_of, to_fixed,
+    to_int32, utc_time, values, without,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -502,4 +503,203 @@ fn keys_that_are_numbers_come_first() {
 fn a_sum_with_a_missing_value_is_not_a_number() {
     assert!(sum_of(1, None::<&Value>).is_nan() && add(1, None::<&Value>).is_null());
     assert!(sum_of("1", 2).is(12) && sum_of(1, 2).is(3));
+}
+
+#[test]
+fn letters_of_a_text_have_an_index() {
+    let name = json!("Zoë");
+    assert!(name.prop(0).is("Z") && name.prop(2).is("ë") && name.prop(3).is_undefined());
+    assert!(name.prop("1").is("o") && name.prop("length").is_undefined());
+    assert!(
+        name.prop(1.0).is("o") && name.prop(0.5).is_undefined() && name.prop(-1.0).is_undefined()
+    );
+}
+
+#[test]
+fn items_are_taken_out_of_lists() {
+    let mut list = Some(json!([1, 2, 3, 4, 5]));
+    assert!(list.take_first().is(1) && list.take_last().is(5));
+    assert_eq!(list.splice(-2, 1, json!(["a", "b"])), Some(json!([3])));
+    assert_eq!(list, Some(json!([2, "a", "b", 4])));
+    assert_eq!(
+        list.splice(1, None::<Value>, json!([])),
+        Some(json!(["a", "b", 4]))
+    );
+    let mut own = document! { "a": { "b": [[1, 2]] } };
+    assert!(own.take_last_at(&["a", "b", "0"]).is(2));
+    assert_eq!(
+        own.splice_at(&["a", "b"], 5, 1, json!([3])),
+        Some(json!([]))
+    );
+    assert_eq!(own, document! { "a": { "b": [[1], 3] } });
+    assert!(own.take_first_at(&["c"]).is_undefined());
+    let sorted = own.rearrange_at(&["a", "b"], |list| list.reversed());
+    assert!(sorted.prop(0).is(3) && own.prop("a").prop("b").prop(0).is(3));
+    assert!(Some(json!([])).take_first().is_undefined());
+}
+
+#[test]
+fn numbers_are_cut_to_32_bits() {
+    assert_eq!(
+        [to_int32(4294967301.5), to_int32(-1.9), to_int32("7")],
+        [5, -1, 7]
+    );
+    assert_eq!([to_int32(2147483648.0), to_int32(f64::NAN)], [i32::MIN, 0]);
+    assert!(largest(numbers(json!([1, "7", 3]))).is(7) && largest([]).is(f64::NEG_INFINITY));
+    assert!(smallest(numbers(json!([1, "x"]))).is_nan());
+}
+
+#[test]
+fn keys_that_are_indexes_come_first() {
+    let object = json!({ "b": 1, "10": 2, "2": { "x": 0, "0": 1 }, "01": 3, "a": 4 });
+    assert_eq!(keys(&object), json!(["2", "10", "b", "01", "a"]));
+    assert_eq!(values(json!({ "b": 1, "0": 2 })), json!([2, 1]));
+    assert_eq!(
+        stringify(&object),
+        r#"{"2":{"0":1,"x":0},"10":2,"b":1,"01":3,"a":4}"#
+    );
+}
+
+#[test]
+fn texts_are_ordered_like_in_a_dictionary() {
+    let sorted = |collator: Collator, texts: &[&str]| {
+        let list = json!(texts);
+        list.sorted(|one, two| collator.compare(one, two))
+    };
+    assert_eq!(
+        sorted(
+            Collator::default(),
+            &["z", "B", "ä", "a", "É", "e", "A", "b"]
+        ),
+        Some(json!(["a", "A", "ä", "b", "B", "e", "É", "z"]))
+    );
+    assert_eq!(
+        sorted(Collator::new("sv"), &["z", "ä", "a"]),
+        Some(json!(["a", "z", "ä"]))
+    );
+    let numeric = Collator::new("en").numeric();
+    assert_eq!(
+        sorted(numeric, &["item 10", "item 2", "Item 1"]),
+        Some(json!(["Item 1", "item 2", "item 10"]))
+    );
+    let base = Collator::new("de").sensitivity("base");
+    assert!(base.compare("Ä", "a") == 0.0);
+    let accent = Collator::new("de").sensitivity("accent");
+    assert!(accent.compare("A", "a") == 0.0 && accent.compare("ä", "a") > 0.0);
+    let case = Collator::new("de").sensitivity("case");
+    assert!(case.compare("ä", "a") == 0.0 && case.compare("A", "a") > 0.0);
+    assert!("a".locale_compare("B") < 0.0);
+    assert!(None::<Value>.locale_compare("B").is_nan());
+}
+
+#[test]
+fn numbers_are_written_with_other_digits() {
+    let texts = [
+        (255.0, 16, "ff"),
+        (-3.75, 2, "-11.11"),
+        (0.1, 3, "0.0022002200220022002200220022002201"),
+        (0.5, 36, "0.i"),
+        (9007199254740994.0, 3, "1121202011211211122211100012101111"),
+        (1e21, 36, "5v1j4f4ds7c000"),
+        (1e21, 10, "1e+21"),
+    ];
+    for (number, radix, text) in texts {
+        assert_eq!(in_radix(number, radix), text);
+    }
+    assert_eq!(in_radix("ff", 36), "ff");
+}
+
+#[test]
+fn addresses_are_read_and_changed_like_in_a_browser() {
+    let mut url = Url::based("/a?x=1&y=ä#h", "https://user:pw@Example.com:443/b/c").unwrap();
+    assert_eq!(url.href(), "https://user:pw@example.com/a?x=1&y=%C3%A4#h");
+    assert_eq!((url.host(), url.port()), ("example.com".into(), "".into()));
+    assert_eq!(
+        (url.search(), url.hash()),
+        ("?x=1&y=%C3%A4".into(), "#h".into())
+    );
+    assert!(url.query_param("y").is("ä") && url.query_param("z").to_json() == Some(Value::Null));
+    url.set_param("y", "a b&c");
+    url.append_param("x", "~!*()'");
+    assert_eq!(url.search(), "?x=1&y=a+b%26c&x=%7E%21*%28%29%27");
+    url.delete_param("x");
+    url.set_hash("");
+    url.set_pathname("/n ä?");
+    assert_eq!(
+        url.to_string(),
+        "https://user:pw@example.com/n%20%C3%A4%3F?y=a+b%26c"
+    );
+    url.set_search("");
+    assert_eq!(url.href(), "https://user:pw@example.com/n%20%C3%A4%3F");
+    assert!(Url::is_known("https://example.com") && !Url::is_known("/a"));
+    assert_eq!(Url::new("/a").unwrap_err().name, "TypeError");
+}
+
+#[test]
+fn errors_and_statuses_are_made_from_values() {
+    let errors = field_errors(json!([
+        { "path": "end", "message": "Too early", "label": "End" },
+        { "path": "start", "message": "Required" },
+    ]));
+    assert_eq!(errors.len(), 2);
+    assert!(errors[0].label.is_some() && errors[1].path == "start");
+    assert_eq!(status_code("404").unwrap().as_u16(), 404);
+    assert!(status_code(99).is_err() && status_code(Some("x")).is_err());
+    assert_eq!(settled(Ok(None)), json!({ "status": "fulfilled" }));
+    let failed = settled(Err(Error::internal("No")));
+    assert!(failed.prop("reason").prop("message").is("No"));
+    let options: Vec<SelectOption> = list_of(json!(["a", { "label": "B", "value": "b" }, 1]));
+    assert_eq!(options.len(), 2);
+}
+
+#[test]
+fn lists_are_sorted_like_in_node_even_without_a_real_order() {
+    let list = json!([
+        5, 12, 33, 25, 31, 8, 42, 4, 23, 13, 17, 35, 24, 27, 1, 32, 34, 7, 37, 38, 10, 39, 39, 10,
+        38, 37, 7, 34, 32, 1, 27, 24, 35, 17, 13, 23, 4, 42, 8, 31
+    ]);
+    let sorted = |order: &dyn Fn(f64, f64) -> f64| {
+        list.sorted(|a, b| order(a.to_number(), b.to_number()))
+            .unwrap()
+    };
+    assert_eq!(
+        sorted(&|a, b| (a * 7.0 + b * 12.0) % 5.0 - 2.0),
+        json!([
+            25, 1, 17, 27, 32, 7, 10, 37, 32, 42, 33, 8, 5, 37, 39, 39, 7, 17, 31, 23, 13, 1, 38,
+            38, 13, 12, 42, 4, 8, 10, 35, 31, 4, 24, 34, 34, 24, 23, 27, 35
+        ])
+    );
+    assert_eq!(
+        sorted(&|a, b| f64::from(u8::from(a % 4.0 > b % 4.0))),
+        json!([
+            5, 12, 33, 25, 31, 8, 42, 4, 23, 13, 17, 35, 24, 27, 1, 32, 34, 7, 37, 38, 10, 39, 39,
+            10, 38, 37, 7, 34, 32, 1, 27, 24, 35, 17, 13, 23, 4, 42, 8, 31
+        ])
+    );
+    assert_eq!(
+        sorted(&|a, _| if a % 3.0 == 0.0 { -1.0 } else { f64::NAN }),
+        json!([
+            42, 24, 27, 39, 39, 27, 24, 42, 33, 12, 5, 25, 31, 8, 4, 23, 13, 17, 35, 1, 32, 34, 7,
+            37, 38, 10, 10, 38, 37, 7, 34, 32, 1, 35, 17, 13, 23, 4, 8, 31
+        ])
+    );
+    let long: Value = (0..500).map(|at| json!([at * 7919 % 13, at])).collect();
+    let sorted = long.sorted(|a, b| a.prop(0).to_number() - b.prop(0).to_number());
+    let mut known = long.as_array().unwrap().clone();
+    known.sort_by_key(|pair| pair[0].as_i64());
+    assert_eq!(sorted, Some(known.into()));
+}
+
+#[test]
+fn settings_are_added_when_a_condition_holds() {
+    let names = |is_on: bool, title: Option<&'static str>| {
+        Vec::from(["users"])
+            .when(is_on, |own| [own, vec!["notes"]].concat())
+            .when_some(title, |mut own, title| {
+                own.push(title);
+                own
+            })
+    };
+    assert_eq!(names(true, Some("posts")), ["users", "notes", "posts"]);
+    assert_eq!(names(false, None), ["users"]);
 }

@@ -12,6 +12,10 @@ publish.workspace = true
 name = "cargohold"
 path = "src/main.rs"
 
+[features]
+default = ["port"]
+port = ["dep:cargohold-port"]
+
 [lints]
 workspace = true
 
@@ -22,6 +26,8 @@ cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
 cargohold-files.workspace = true
 cargohold-local-api.workspace = true
+cargohold-port = { workspace = true, optional = true }
+cargohold-services.workspace = true
 getrandom.workspace = true
 indexmap.workspace = true
 serde_json.workspace = true

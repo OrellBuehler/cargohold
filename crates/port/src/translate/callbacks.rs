@@ -2,15 +2,17 @@ use oxc::ast::ast::{Argument, BindingPattern, Expression};
 use serde_json::Value;
 
 use super::{
-    Body, Kind, Output, Result, Source, Term, Translator,
+    Body, Kind, Output, Result, Source, Stop, Term, Translator,
     calls::single,
     conditions::Condition,
-    mentions, passed, stop,
+    mentions, passed, statement_end, stop,
     values::{bare, boolean},
+    waits::WAITS_IN_CALLBACK,
 };
 
 struct Items {
     name: String,
+    shown: String,
     index: Option<String>,
 }
 
@@ -24,16 +26,16 @@ impl Items {
 
     fn pattern(&self) -> String {
         match &self.index {
-            Some(index) => format!("({}, {index})", self.name),
-            None => self.name.clone(),
+            Some(index) => format!("({}, {index})", self.shown),
+            None => self.shown.clone(),
         }
     }
 
     fn borrowed(&self, is_owned: bool) -> String {
         match (&self.index, is_owned) {
-            (Some(index), true) => format!("&(ref {}, {index})", self.name),
-            (Some(index), false) => format!("&({}, {index})", self.name),
-            (None, _) => self.name.clone(),
+            (Some(index), true) if self.shown != "_" => format!("&(ref {}, {index})", self.name),
+            (Some(index), _) => format!("&({}, {index})", self.shown),
+            (None, _) => self.shown.clone(),
         }
     }
 
@@ -43,6 +45,33 @@ impl Items {
             None => String::new(),
         }
     }
+}
+
+const FAILS_IN_CALLBACK: &str = "calls something that can fail inside of a list callback";
+
+fn can_fail(code: &str) -> bool {
+    let mut rest = code;
+    while let Some(at) = rest.find(['"', '?', '(']) {
+        let (before, after) = rest.split_at(at);
+        rest = &after[1..];
+        let end = match after.as_bytes()[0] {
+            b'?' => return true,
+            b'"' if before.ends_with("r#") => rest.find("\"#").map(|end| end + 2),
+            b'"' => {
+                let mut is_escaped = false;
+                let end = rest.bytes().position(|letter| {
+                    let ends = letter == b'"' && !is_escaped;
+                    is_escaped = letter == b'\\' && !is_escaped;
+                    ends
+                });
+                end.map(|end| end + 1)
+            }
+            _ if before.ends_with("run") => Some(statement_end(rest)),
+            _ => Some(0),
+        };
+        rest = &rest[end.unwrap_or(rest.len())..];
+    }
+    false
 }
 
 impl<'a> Translator<'_, 'a> {
@@ -68,14 +97,19 @@ impl<'a> Translator<'_, 'a> {
             Term::place(&*index, Kind::Integer),
             all.clone(),
         ];
-        let is_in_loop = std::mem::replace(&mut self.is_in_loop, false);
         let code = self.inside_callback(|own| work(own, &terms));
-        self.is_in_loop = is_in_loop;
         self.names.remove(&name);
         self.names.remove(&index);
         let code = passed(bare(&code?), &name);
+        if can_fail(&code) {
+            return stop(FAILS_IN_CALLBACK);
+        }
         let index = mentions(&code, &index).then_some(index);
-        Ok((code, Items { name, index }))
+        let shown = match mentions(&code, &name) {
+            true => name.clone(),
+            false => "_".into(),
+        };
+        Ok((code, Items { name, shown, index }))
     }
 
     fn called<T>(
@@ -98,8 +132,7 @@ impl<'a> Translator<'_, 'a> {
         let (mut inner, source) = self.helper_named(name.name.as_str())?;
         inner.bind_given(&source, given)?;
         let result = work(&mut inner, &source)?;
-        self.changes |= inner.changes;
-        self.changed.extend(inner.changed);
+        self.absorb(inner);
         Ok(result)
     }
 
@@ -110,7 +143,7 @@ impl<'a> Translator<'_, 'a> {
         for (at, parameter) in source.parameters.items.iter().enumerate() {
             let term = given.get(at).cloned().unwrap_or_else(Term::undefined);
             let term = match &parameter.initializer {
-                Some(default) => self.with_default(term, default),
+                Some(default) => self.with_default(term, default, &parameter.pattern),
                 None => Ok(term),
             };
             self.bind(&parameter.pattern, term);
@@ -122,7 +155,10 @@ impl<'a> Translator<'_, 'a> {
         let mode = self.mode.clone();
         self.mode.throws = false;
         self.mode.fills_output = false;
+        let names = self.names.clone();
+        let lent = std::mem::replace(&mut self.lent, names);
         let code = self.body(source.body, output);
+        self.lent = lent;
         self.mode = mode;
         Ok(format!("{{\n{}\n}}", code?))
     }
@@ -130,6 +166,10 @@ impl<'a> Translator<'_, 'a> {
     fn test(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Condition> {
         if self.is_global(callback) && self.snippet(callback) == "`Boolean`" {
             return self.truthy(&given[0]);
+        }
+        if self.is_own_function(callback) {
+            let term = self.call_with(callback, given)?;
+            return self.truthy(&term);
         }
         self.called(callback, given, |own, source| {
             if let Some(body) = single(source.body) {
@@ -144,15 +184,27 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    fn converted(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Term> {
+    pub fn converted(&mut self, callback: &Expression<'a>, given: &[Term]) -> Result<Term> {
         if self.is_global(callback) {
             let item = &given[0];
-            return match self.snippet(callback).as_str() {
+            let name = self.snippet(callback);
+            return match name.as_str() {
+                "`encodeURIComponent`" | "`parseFloat`" => {
+                    let item = self.by_reference(item)?;
+                    let (function, kind) = match name.as_str() {
+                        "`parseFloat`" => ("parse_float", Kind::Number),
+                        _ => ("encode_uri_component", Kind::Text),
+                    };
+                    Ok(Term::new(format!("{function}({item})"), kind))
+                }
                 "`Boolean`" => Ok(boolean(self.truthy(item)?.into_code())),
                 "`Number`" => Ok(Term::new(self.number(item)?, Kind::Number)),
                 "`String`" => Ok(Term::new(self.text(item)?, Kind::Text)),
                 _ => stop(format!("calls a list with {}", self.snippet(callback))),
             };
+        }
+        if self.is_own_function(callback) {
+            return self.call_with(callback, given);
         }
         self.called(callback, given, |own, source| match single(source.body) {
             Some(body) => own.value(body),
@@ -163,15 +215,21 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
-    pub fn compared_by(&mut self, order: &Expression<'a>) -> Result<String> {
+    pub fn compared_by(&mut self, order: &Expression<'a>, kind: Kind) -> Result<String> {
         let source = self.function_at(order);
         let one = self.name(parameter_name(source.as_ref(), 0, "one"));
         let two = self.name(parameter_name(source.as_ref(), 1, "two"));
-        let given = [
-            Term::place(&*one, Kind::Item),
-            Term::place(&*two, Kind::Item),
-        ];
-        let is_in_loop = std::mem::replace(&mut self.is_in_loop, false);
+        let given = [Term::place(&*one, kind), Term::place(&*two, kind)];
+        if let Expression::StaticMemberExpression(member) = order.get_inner_expression()
+            && member.property.name == "compare"
+            && let Ok(collator) = self.value(&member.object)
+            && collator.kind == Kind::Collator
+        {
+            return Ok(format!(
+                "|{one}, {two}| {}.compare({one}, {two})",
+                collator.code
+            ));
+        }
         let code = self.inside_callback(|own| {
             own.called(order, &given, |own, source| {
                 if single(source.body).is_none() {
@@ -183,10 +241,13 @@ impl<'a> Translator<'_, 'a> {
                 code
             })
         });
-        self.is_in_loop = is_in_loop;
         self.names.remove(&one);
         self.names.remove(&two);
-        Ok(format!("|{one}, {two}| {}", bare(&code?)))
+        let code = passed(&passed(bare(&code?), &one), &two);
+        if can_fail(&code) {
+            return stop(FAILS_IN_CALLBACK);
+        }
+        Ok(format!("|{one}, {two}| {code}"))
     }
 
     pub fn any_or_all(
@@ -239,7 +300,24 @@ impl<'a> Translator<'_, 'a> {
                 Some(source) if source.is_async || single(source.body).is_none() => {
                     self.mapped(object, &source)?
                 }
-                _ => self.all_converted(object, callback)?,
+                source => {
+                    let names = self.names.clone();
+                    match (self.all_converted(object, callback), source) {
+                        (Err(Stop::Reason(reason)), source)
+                            if [FAILS_IN_CALLBACK, WAITS_IN_CALLBACK]
+                                .iter()
+                                .any(|known| reason.ends_with(known))
+                                && !self.is_in_callback =>
+                        {
+                            self.names = names;
+                            match source {
+                                Some(source) => self.mapped(object, &source)?,
+                                None => self.mapped_by_own(object, callback)?,
+                            }
+                        }
+                        (result, _) => result?,
+                    }
+                }
             };
             return Ok(match method {
                 "map" => term,
@@ -343,7 +421,9 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn inside_callback<T>(&mut self, work: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         let is_in_callback = std::mem::replace(&mut self.is_in_callback, true);
+        let jumps = std::mem::take(&mut self.jumps);
         let result = work(self);
+        self.jumps = jumps;
         self.is_in_callback = is_in_callback;
         result
     }

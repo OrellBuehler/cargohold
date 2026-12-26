@@ -6,17 +6,22 @@ pub enum Kind {
     Bool,
     Bytes,
     Cms,
+    Collator,
     Context,
     Cookies,
     Data,
     Date,
+    DateFormat,
     Document,
     Documents,
+    Entry,
     Enumeration(&'static str, bool),
+    Environment,
     Error,
     Fetched,
     Fields(&'static [Member]),
     Flag,
+    Form,
     Found,
     Header,
     Headers,
@@ -26,16 +31,20 @@ pub enum Kind {
     Item,
     Jobs,
     Json,
+    Link,
+    LinkParams,
     Localization,
     Logger,
     Map,
     Number,
+    NumberFormat,
     Object,
     Optional,
     Owned,
     Params,
     Pattern,
     Query,
+    Raw,
     Request,
     ResponseHeaders,
     Scalar,
@@ -57,6 +66,7 @@ pub const REQUEST: &[Member] = &[
     ("context", ".context", Context),
     ("data", ".data", Optional),
     ("file", ".file", Flag),
+    ("fileTransform", ".is_file_transform", Bool),
     ("headers", ".headers", Headers),
     ("i18n", ".i18n", I18n),
     ("locale", ".locale", Scalar),
@@ -84,10 +94,26 @@ pub const ADDRESS: &[Member] = &[
     ("searchParams", "", Kind::Query),
 ];
 
+pub const LINK: &[Member] = &[
+    ("hash", ".hash()", Text),
+    ("host", ".host()", Text),
+    ("hostname", ".hostname()", Text),
+    ("href", ".href()", Text),
+    ("origin", ".origin()", Text),
+    ("password", ".password()", Text),
+    ("pathname", ".pathname()", Text),
+    ("port", ".port()", Text),
+    ("protocol", ".protocol()", Text),
+    ("search", ".search()", Text),
+    ("searchParams", "", Kind::LinkParams),
+    ("username", ".username()", Text),
+];
+
 pub const FETCHED: &[Member] = &[
     ("headers", ".headers", Headers),
     ("ok", ".is_ok()", Bool),
     ("status", ".status", Integer),
+    ("statusText", ".status_text", Text),
     ("url", ".url", Text),
 ];
 
@@ -130,6 +156,12 @@ pub const DISTINCT: &[Member] = &[
 ];
 
 pub const COUNT: &[Member] = &[("totalDocs", ".total_docs", Integer)];
+
+pub const AUTHENTICATED: &[Member] = &[
+    ("permissions", ".permissions", Kind::Unknown("permissions")),
+    ("responseHeaders", ".response_headers", Headers),
+    ("user", ".user", Optional),
+];
 
 pub const LOGIN: &[Member] = &[
     ("exp", ".exp", Scalar),
@@ -217,6 +249,22 @@ const FIELD_OPERATION: Member = (
 const ID: Member = ("id", ".id", Scalar);
 const DATA: Member = ("data", ".data", Object);
 const OWN_DATA: Member = ("data", ".data", Document);
+const COLLECTION: Member = ("collection", ".collection", Fields(&[SLUG]));
+const GLOBAL: Member = ("global", ".global", Fields(&[SLUG]));
+const ENTITY_COLLECTION: Member = (
+    "collection",
+    ".entity",
+    Fields(&[("slug", ".collection_slug()", Scalar)]),
+);
+const ENTITY_GLOBAL: Member = (
+    "global",
+    ".entity",
+    Fields(&[("slug", ".global_slug()", Scalar)]),
+);
+const FIELD: Member = ("field", ".field", Fields(&[("name", ".name()", Scalar)]));
+const OPTIONS: Member = ("options", ".options.listed()", Kind::Item);
+const PATH: Member = ("path", ".path.listed()", Kind::Item);
+const TOKEN: Member = ("token", ".token", Scalar);
 const DOC: Member = ("doc", ".doc", Document);
 const SIBLING_DATA: Member = ("siblingData", ".sibling_data", Object);
 const BLOCK_DATA: Member = ("blockData", ".block_data", Optional);
@@ -228,6 +276,7 @@ const SLUG: Member = ("slug", ".slug", Text);
 const BEFORE_CHANGE: &[Member] = &[
     REQ,
     CONTEXT,
+    COLLECTION,
     OWN_DATA,
     ORIGINAL_DOC,
     OPERATION,
@@ -237,6 +286,7 @@ const BEFORE_CHANGE: &[Member] = &[
 const AFTER_CHANGE: &[Member] = &[
     REQ,
     CONTEXT,
+    COLLECTION,
     DOC,
     DATA,
     PREVIOUS_DOC,
@@ -244,7 +294,29 @@ const AFTER_CHANGE: &[Member] = &[
     DRAFT,
     OVERRIDE_ACCESS,
 ];
-const READ: &[Member] = &[REQ, CONTEXT, DOC, FIND_MANY, OVERRIDE_ACCESS];
+const READ: &[Member] = &[REQ, CONTEXT, COLLECTION, DOC, FIND_MANY, OVERRIDE_ACCESS];
+const GLOBAL_BEFORE_CHANGE: &[Member] = &[
+    REQ,
+    CONTEXT,
+    GLOBAL,
+    OWN_DATA,
+    ORIGINAL_DOC,
+    OPERATION,
+    DRAFT,
+    OVERRIDE_ACCESS,
+];
+const GLOBAL_AFTER_CHANGE: &[Member] = &[
+    REQ,
+    CONTEXT,
+    GLOBAL,
+    DOC,
+    DATA,
+    PREVIOUS_DOC,
+    OPERATION,
+    DRAFT,
+    OVERRIDE_ACCESS,
+];
+const GLOBAL_READ: &[Member] = &[REQ, CONTEXT, GLOBAL, DOC, FIND_MANY, OVERRIDE_ACCESS];
 
 const URL: &[Member] = &[
     REQ,
@@ -281,11 +353,36 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             ]),
         )]),
         "AdminAccessArgs" => table(&[("", Fields(&[REQ, SLUG]))]),
-        "AfterChangeArgs" | "GlobalAfterChangeArgs" => table(&[("", Fields(AFTER_CHANGE))]),
-        "AfterDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, ID, DOC]))]),
-        "AfterErrorArgs" | "AfterLogoutArgs" | "AfterMeArgs" | "AfterRefreshArgs" => {
-            table(&[("", Fields(&[REQ, CONTEXT]))])
-        }
+        "AfterChangeArgs" => table(&[("", Fields(AFTER_CHANGE))]),
+        "GlobalAfterChangeArgs" => table(&[("", Fields(GLOBAL_AFTER_CHANGE))]),
+        "AfterDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION, ID, DOC]))]),
+        "AfterErrorArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                CONTEXT,
+                ("error", ".error", Kind::Error),
+                ("result", ".result", Optional),
+            ]),
+        )]),
+        "AfterLogoutArgs" | "AfterMeArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION]))]),
+        "AfterRefreshArgs" => table(&[(
+            "",
+            Fields(&[REQ, CONTEXT, COLLECTION, ("exp", ".exp", Scalar), TOKEN]),
+        )]),
+        "AuthEmailArgs" => table(&[(
+            "",
+            Fields(&[REQ, ("token", ".token", Text), ("user", ".user", Object)]),
+        )]),
+        "AuthStrategyArgs" => table(&[(
+            "",
+            Fields(&[
+                ("canSetHeaders", ".can_set_headers", Bool),
+                ("headers", ".headers", Headers),
+                ("payload", ".req.cms", Cms),
+                ("strategyName", ".strategy_name", Text),
+            ]),
+        )]),
         "AfterOperationArgs" => table(&[(
             "",
             Fields(&[
@@ -297,7 +394,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("result", ".result", Kind::Unknown("result")),
             ]),
         )]),
-        "AfterForgotPasswordArgs" => table(&[("", Fields(&[REQ, CONTEXT]))]),
+        "AfterForgotPasswordArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION]))]),
         "BaseFilterArgs" => table(&[(
             "",
             Fields(&[
@@ -307,10 +404,11 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("sort", ".sort", Scalar),
             ]),
         )]),
-        "BeforeChangeArgs" | "BeforeValidateArgs" | "GlobalBeforeValidateArgs" => {
-            table(&[("", Fields(BEFORE_CHANGE))])
+        "BeforeChangeArgs" | "BeforeValidateArgs" => table(&[("", Fields(BEFORE_CHANGE))]),
+        "GlobalBeforeValidateArgs" => table(&[("", Fields(GLOBAL_BEFORE_CHANGE))]),
+        "BeforeDeleteArgs" => {
+            table(&[("", Fields(&[REQ, CONTEXT, COLLECTION, ID, OVERRIDE_ACCESS]))])
         }
-        "BeforeDeleteArgs" => table(&[("", Fields(&[REQ, CONTEXT, ID, OVERRIDE_ACCESS]))]),
         "BeforeOperationArgs" => table(&[(
             "",
             Fields(&[
@@ -375,6 +473,10 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             Fields(&[
                 REQ,
                 CONTEXT,
+                ENTITY_COLLECTION,
+                ENTITY_GLOBAL,
+                FIELD,
+                PATH,
                 ("value", ".value", Owned),
                 ("data", ".data", Optional),
                 SIBLING_DATA,
@@ -390,6 +492,23 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("showHiddenFields", ".show_hidden_fields", Bool),
                 ("currentDepth", ".current_depth", Scalar),
                 ("depth", ".depth", Scalar),
+            ]),
+        )]),
+        "CanTransformArgs" => table(&[(
+            "",
+            Fields(&[
+                REQ,
+                ("collectionSlug", ".collection_slug", Text),
+                ("doc", ".doc", Object),
+                ("documentID", ".document_id", Optional),
+                ("mimeType", ".mime_type", Text),
+                (
+                    "operation",
+                    ".operation",
+                    Enumeration("TransformOperation", false),
+                ),
+                ("originalDoc", ".original_doc", Object),
+                ("variantName", ".variant_name", Scalar),
             ]),
         )]),
         "DocUrlArgs" => table(&[(
@@ -414,7 +533,10 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 ("relationTo", ".relation_to", Scalar),
             ]),
         )]),
-        "GlobalReadHookArgs" | "ReadHookArgs" => table(&[("", Fields(READ))]),
+        "FilterConstraintsArgs" => table(&[("", Fields(&[REQ, OPTIONS, DATA]))]),
+        "GlobalReadHookArgs" => table(&[("", Fields(GLOBAL_READ))]),
+        "ReadHookArgs" => table(&[("", Fields(READ))]),
+        "SelectFilterOptionsArgs" => table(&[("", Fields(&[REQ, OPTIONS, DATA, SIBLING_DATA]))]),
         "HeaderMap" => Parameters {
             name: "headers",
             places: &[("", Fields(&[("headers", "", Headers)]))],
@@ -426,12 +548,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         },
         "LoginHookArgs" => table(&[(
             "",
-            Fields(&[
-                REQ,
-                CONTEXT,
-                ("user", ".user", Document),
-                ("token", ".token", Scalar),
-            ]),
+            Fields(&[REQ, CONTEXT, COLLECTION, ("user", ".user", Document), TOKEN]),
         )]),
         "Req" if output != "Response" => Parameters {
             name: "req",
@@ -468,6 +585,7 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 Fields(&[
                     REQ,
                     ID,
+                    PATH,
                     DATA,
                     SIBLING_DATA,
                     BLOCK_DATA,
@@ -490,5 +608,5 @@ const FIELD_OPERATION_ALWAYS: Member = (
 );
 
 pub fn is_answer(members: &[Member]) -> bool {
-    [BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
+    [AUTHENTICATED, BULK, COUNT, DISTINCT, LOGIN, PAGE].contains(&members)
 }

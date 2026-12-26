@@ -12,7 +12,7 @@ const HOUR: f64 = 3_600_000.0;
 const MINUTE: f64 = 60_000.0;
 const SECOND: f64 = 1000.0;
 
-type Fields = [f64; 7];
+pub(crate) type Fields = [f64; 7];
 
 #[derive(Clone, Copy)]
 enum Zone {
@@ -134,11 +134,15 @@ fn beyond(time: f64) -> f64 {
 }
 
 fn offset(time: f64) -> f64 {
+    offset_in(time, &TimeZone::system())
+}
+
+pub(crate) fn offset_in(time: f64, zone: &TimeZone) -> f64 {
     if !time.is_finite() {
         return f64::NAN;
     }
     let time = Timestamp::from_millisecond((time - beyond(time)) as i64);
-    let offset = TimeZone::system().to_offset(time.unwrap_or(Timestamp::MIN));
+    let offset = zone.to_offset(time.unwrap_or(Timestamp::MIN));
     f64::from(offset.seconds()) * SECOND
 }
 
@@ -183,7 +187,7 @@ fn changed<const N: usize>(zone: Zone, time: f64, first: usize, values: [f64; N]
     clip(zone.time_at(time_from(fields)))
 }
 
-fn fields(time: f64) -> Fields {
+pub(crate) fn fields(time: f64) -> Fields {
     let days = (time / DAY).floor() + 719_468.0;
     let era = (days / 146_097.0).floor();
     let day_of_era = days - era * 146_097.0;

@@ -27,7 +27,9 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `await new Promise((resolve) => setTimeout(resolve, 50))` | `sleep(50).await` |
 | `await req.json()` | `read_json(&req).await?` |
 | `try { … } catch (error) { … }` around calls that wait | `if let Err(error) = run_async(async { …; Ok(()) }).await { … }` |
-| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])` |
+| `new ValidationError({ errors: [{ path, message }] })` | `Error::validation(…, vec![field_error(path, message)])`, or `field_errors(errors)` for a computed list |
+| `new APIError(message, status)` with a computed status | `Error::api(message, status_code(status)?)` |
+| `await Promise.allSettled([…])` | a list of `settled(run_async(async { … }).await)` |
 | `encodeURIComponent(slug)`, `new URLSearchParams({ slug })` | `encode_uri_component(slug)`, `search_params(…)` |
 | `title.replace(/[^\w-]+/g, '-')`, `title.replaceAll(' ', '-')` | `title.replaced(pattern!(r"[^\w-]+", "g"), "-")`, `title.replaced_all(" ", "-")` |
 | `title.replace(/\b\w/g, (letter) => letter.toUpperCase())` | `title.replaced_with(pattern!(r"\b\w", "g"), \|found\| found.group(0).upper_case().to_text())` |
@@ -35,37 +37,85 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `title.slice(0, 10)`, `title.charAt(0)`, `code.padStart(3, '0')` | `title.slice(0, 10)`, `title.char_at(0)`, `code.pad_start(3, "0")` |
 | `title.normalize('NFD')`, `title.indexOf('a')` | `title.normalized("NFD")`, `title.index_of("a")` |
 | `parseInt(text, 10)`, `parseFloat(text)`, `price.toFixed(2)` | `parse_int(text, 10)`, `parse_float(text)`, `to_fixed(price, 2)` |
+| `Math.random().toString(36)`, `size.toString(16)` | `in_radix(random(), 36)`, `in_radix(size, 16)` |
 | `Math.max(a, b)`, `Math.random()`, `crypto.randomUUID()` | `largest([a, b])`, `random()`, `random_uuid()` |
 | `a > b` when both can be a text | `a.is_above(b)`, also `is_below`, `is_at_least`, `is_at_most` |
 | `[...items].sort((a, b) => a.order - b.order)` | `items.sorted(\|a, b\| a.prop("order").to_number() - b.prop("order").to_number())` |
+| `a.localeCompare(b)`, `new Intl.Collator('de', { numeric: true }).compare(a, b)` | `a.locale_compare(b)`, `Collator::new("de").numeric().compare(a, b)` |
 | `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
 | `date.setDate(date.getDate() + 7)`, `date.getUTCFullYear()` | `date = set_date(date, [get_date(date) + 7.0])`, `get_utc_full_year(date)` |
 | `new Date(2026, 0, 31)`, `Date.UTC(2026, 0, 31)` | `local_time([2026.0, 0.0, 31.0])`, `utc_time([2026.0, 0.0, 31.0])` |
+| `format(date, 'PPP', { locale: de })`, `addDays(date, 7)`, `isBefore(a, b)` of `date-fns` | `date_fns::format_in(date, "PPP", "de")?`, `date_fns::add_days(date, 7.0)`, `a < b` |
+| `_.get(doc, path)`, `_.isEqual(a, b)`, `_.groupBy(items, 'status')` of `lodash` | `lodash::get(&doc, path)`, `lodash::is_equal(a, b)`, `lodash::group_by(items, "status")` |
+| `slugify(title, { lower: true, strict: true })` | `Slug::new().lower().strict().of(title)?` |
+| `nanoid()`, `escapeHtml(text)` | `nanoid(21)`, `escaped_html(text)` |
+| `process.env.SITE_URL \|\| 'http://localhost'` | `env::var("SITE_URL").ok().truthy_or("http://localhost")` |
+| `process.env.NODE_ENV` | `node_env()`, `production` in a release build and `development` in a debug build unless it is set |
+| `{ slug: 'posts', ...(isOn && { versions: true }) }` | `Collection::new("posts").when(is_on, \|options\| options.versions(true))` |
 | `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` | `items.at(-1)`, `lists.flat()`, `tags.concat(more)` |
-| `for (const item of data.items) item.seen = true` | `for item in objects_mut(&mut items) { item.assign("seen", true); }` |
+| `for (const item of data.items) item.seen = true` | `for item in objects_mut(data.place_at(&["items"])) { item.assign("seen", true); }` |
+| `tags.push(...more)`, `tags.pop()`, `tags.shift()`, `tags.splice(1, 2, 'a')` | `tags.append_all(more)`, `tags.take_last()`, `tags.take_first()`, `tags.splice(1, 2, json!(["a"]))` |
+| `data.tags.pop()`, `data.tags.sort()` | `data.take_last_at(&["tags"])`, `data.rearrange_at(&["tags"], \|list\| list.sorted_as_texts())` |
+| `Math.max(...prices, 0)`, `flags \| 4`, `new Array(3)` | `largest(numbers(prices).into_iter().chain([0.0]))`, `to_int32(flags) \| 4`, `empty_list(3)` |
+| `Math.hypot(a, b)`, `Math.sign(a)`, `text.charCodeAt(0)`, `String.fromCharCode(65)` | `hypot([a, b])`, `sign(a)`, `text.char_code_at(0)`, `letters_of([65.0])` |
+| `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })`, `new Intl.NumberFormat('fr', { maximumFractionDigits: 1 }).format(count)` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, `NumberFormat::new("fr").max_digits(1).format(count)` |
+| `date.toLocaleDateString('de', { month: 'long', timeZone: 'Europe/Zurich' })`, `date.toLocaleString()` | `DateFormat::new("de").month("long").time_zone("Europe/Zurich").format(date)`, `DateFormat::default().with_date().with_time().format(date)` |
 | `Buffer.from(text).toString('base64')`, `atob(text)` | `recode(text, "utf8", "base64")`, `recode(text, "base64", "latin1")` |
-| `JSON.parse(text)`, `await req.text()` | `parse_json(text)?`, `read_text(&req).await?` |
-| `new URL(req.url).searchParams.get('page')` | `req.uri.query_param("page")`, also `null` when it is missing |
+| `JSON.parse(text)`, `JSON.stringify(doc, null, 2)`, `await req.text()` | `parse_json(text)?`, `stringify_with(doc, 2)`, `read_text(&req).await?` |
+| `const form = await req.formData()`, `form.get('file')`, `file instanceof File`, `await file.arrayBuffer()` | `let form = read_form(&req).await?`, `form.entry("file")`, `file.is_file()`, `file.bytes()?` |
+| `new URL(req.url).searchParams.get('page')`, `searchParams.getAll('tag')` | `req.uri.query_param("page")`, also `null` when it is missing, `req.uri.params().all("tag")` |
+| `new URL('/a', site)`, `url.hostname`, `url.searchParams.set('a', 'b')`, `URL.canParse(text)` | `Url::based("/a", site)?`, `url.hostname()`, `url.set_param("a", "b")`, `Url::is_known(text)` |
 | `sendMail(doc).catch(log)` without `await` | `in_background(async move { … })` |
 | `await fetch(url, { method: 'POST', headers: { a: 'b' }, body })`, `answer.ok`, `await answer.json()` | `fetch(Fetch::new(url).method("POST").set("a", "b").body(body)).await?`, `answer.is_ok()`, `answer.json()?` |
-| `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")` |
+| `new Response(csv, { headers: { 'Content-Type': 'text/csv' } })`, `new Response(await answer.arrayBuffer())` | `text_response(StatusCode::OK, csv).with_header("Content-Type", "text/csv")`, `bytes_response(StatusCode::OK, answer.bytes())` |
 | `new Headers({ a: 'b' })`, `req.responseHeaders.set('a', 'b')` | `headers(json!({ "a": "b" }))?`, `set_response_header(&req, "a", "b")?` |
 | `generateCookie({ name, value })`, `parseCookies(req.headers).get('a')` | `generate_cookie(json!({ "name": name, "value": value }))`, `req.headers.cookie("a")` |
 | `await initTransaction(req)`, `await commitTransaction(req)` | `init_transaction(&mut req).await?`, `commit_transaction(&mut req).await?` |
 | `randomBytes(20).toString('hex')`, `createHash('sha256').update(a).digest('hex')` | `random_hex(20)`, `sha256_hex(a)`, also `hmac_sha256_hex(key, a)` |
+| `createHmac('sha512', key).update(a).digest('base64')`, `timingSafeEqual(Buffer.from(a), Buffer.from(b))` | `text_of(&hmac_sha512(key, a), "base64")`, `is_same_secret(a, b)` |
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
+
+## npm packages
+
+`date_fns`, `lodash` and `slugify` follow `date-fns` 4.4.0, `lodash` 4.18.1 and `slugify` 1.6.9. [`tests/packages.mjs`](tests/packages.mjs) asks the real packages and writes their answers to `tests/packages.jsonl`, which a test compares:
+
+```sh
+mkdir /tmp/packages && cd /tmp/packages && bun add date-fns@4.4.0 lodash@4.18.1 slugify@1.6.9 escape-html@1.0.3
+node crates/js/tests/packages.mjs /tmp/packages > crates/js/tests/packages.jsonl
+```
+
+A number after the folder asks that many times for each function, such as 400 for about 200,000 cases. The names of months and days in `src/date_fns/locales.json` come from `date-fns` too, with `node src/date_fns/locales.mjs /tmp/packages src/date_fns/locales.json`. See [NOTICE](NOTICE) for the licences.
+
+## Numbers and dates of a country
+
+`NumberFormat` and `DateFormat` write for the languages and countries that Node knows, 470 in all. What they need to know is in `src/intl/locales.json`, which `src/intl/locales.mjs` collects from Node. [`tests/intl.mjs`](tests/intl.mjs) asks Node for random numbers, dates and options, and a test compares the answers. The files here come from Node 24.24 with ICU 78.3. To renew them:
+
+```sh
+node crates/js/src/intl/locales.mjs crates/js/src/intl/locales.json
+node crates/js/tests/intl.mjs 1 > crates/js/tests/intl.jsonl
+```
+
+With `400` instead of `1` it asks for about 270,000 cases. `CARGOHOLD_INTL_CASES=<file> cargo test -p cargohold-js --test intl` compares another file than the one in the repository.
+
+They do not write names of time zones, shortened numbers such as `1.2M`, units, names of currencies, or dates of calendars other than the Gregorian and the Thai one.
 
 ## Differences
 
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
+- A property that is set to `undefined` is not there, so `keys` leaves it out. In JavaScript the object keeps the name.
 - Two objects or lists are the same if they are the same place in memory, as in JavaScript. A copy is not the same.
 - Changing a property of `undefined` or adding to a list that is missing does nothing. In JavaScript it throws an error.
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.
 - Dates are numbers, the milliseconds since 1970. A date that is not valid is `NaN`. Days and hours are those of the server's time zone, as in Node.
+- Numbers and dates without a language are written like in `en-US`, whatever the language of the server is. So are those for a language that is not known.
+- A date in a time zone that is not known is written in the one of the server, and a date that is not valid gives `Invalid Date`. `Intl.DateTimeFormat` throws an error.
+- `is_same_secret` gives `false` for texts of different length. `timingSafeEqual` throws an error.
+- `sin`, `cos`, `exp`, `log` and their relatives can differ from Node in the last of 16 digits.
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
+- `date_fns::parse_iso` of a value that is not a text gives `NaN`. In JavaScript it throws an error.
 - A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
-- `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.
+- `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` tell the website with a request to `REVALIDATE_URL`, [as the port tool's README describes](../port/README.md#a-website-with-nextjs).

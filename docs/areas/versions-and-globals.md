@@ -16,13 +16,14 @@ Adds drafts, version history, globals, trash, document locks, folders and tags.
 - `src/collections` finds, counts and restores the versions of documents, and `src/globals` those of globals. Rules for reading are taken over for versions as in Payload.
 - `src/hierarchy` has what folders, tags and other hierarchies do with documents: paths, checks when a document moves, limits of a folder's collections, and deleting with children. [App definition](app-definition.md) puts these functions into the finished config. For the panel, `load_tree` reads the folder tree of the sidebar and `ancestors` the way to a folder.
 - The files of uploads: a version is only found by someone who may read its file, and the URLs of its files say which version they belong to. `crates/files/src/versions.rs` copies the files of a restored version and removes the files of versions that the limit deletes.
+- **Missing:** nothing of its own. Of the 389 integration tests, 354 pass. The pass list gives a reason for each of the other 35.
+- **Browser tests:** all 145 of `versions` pass, they are in `compat/pass/browser/panel-browser.txt`. Of the other suites, 159 of 161 pass, listed in `compat/pass/browser/versions-and-globals.txt`. `packages/panel/excluded.toml` gives the reason for the two of `locked-documents`.
 
 What versions do differently from Payload:
 
 - `beforeRead` of a global works when one version is found by its ID. Payload loses the content of the version there.
 - A virtual field that is selected inside a version is filled in. Payload leaves it empty.
 - A `_status` other than `draft` and `published` is an invalid field. With a status per language, Payload passes it to the database, which refuses it with status 500.
-- A localized field in a block that was never filled in is left out of versions and updated documents on Postgres. Payload stores an empty row for every language there and answers `null`.
 
 What hierarchies do differently from Payload:
 
@@ -67,7 +68,7 @@ As in Payload, easy to miss:
 
 ## Watch out
 
-- Scheduled publishing needs the job queue. Agree on the hand-over with [Jobs and services](jobs-and-services.md).
+- Scheduled publishing belongs to [Jobs and services](jobs-and-services.md), its tests are in the suite `versions`.
 
 ## Read in Payload
 

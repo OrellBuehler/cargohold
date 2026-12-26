@@ -162,27 +162,13 @@ fn post_process_2(args: PostProcessArgs) -> String {
     args.compiled_types
 }
 
-// Not ported yet: singular of a package
-//
-// ({t})=>t("general:user")
-fn users_singular(_: I18n) -> String {
-    String::new()
-}
-
-// Not ported yet: plural of a package
-//
-// ({t})=>t("general:users")
-fn users_plural(_: I18n) -> String {
-    String::new()
-}
-
 pub fn users() -> Collection {
     Collection::new("users")
         .admin(CollectionAdmin::new().use_as_title("email"))
         .auth(Auth::new().token_expiration(7200))
         .labels(Labels::new(
-            Label::new(users_singular),
-            Label::new(users_plural),
+            Label::new(|i18n: I18n| i18n.t("general:user")),
+            Label::new(|i18n: I18n| i18n.t("general:users")),
         ))
         .versions(false)
 }

@@ -5,10 +5,10 @@ use cargohold_contracts::{
     Collection, CollectionVersions, Config, DateField, DbName, DefaultValue, DefaultValueArgs,
     Drafts, EmailField, Error, Field, FieldBase, FieldKind, FlattenedField, Global, GlobalVersions,
     GroupField, IdType, IndexedField, JoinField, JsonField, LocaleConfig, Localization, Memory,
-    NumberField, PointField, RadioField, Relation, RelationshipField, Result, RichTextField,
-    RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SelectField, SlugField, Sort,
-    SyncFunction, TabField, TabsField, TextField, TextareaField, UiField, Upload, UploadField,
-    Value, Virtual, json,
+    NumberField, PointField, RadioField, Relation, RelationshipField, RequiredPath, Result,
+    RichTextField, RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SanitizedJoin,
+    SelectField, SlugField, Sort, SyncFunction, TabField, TabsField, TextField, TextareaField,
+    UiField, Upload, UploadField, Value, Virtual, json,
 };
 use cargohold_sql::{Dialect, IdColumn, Options};
 use serde::de::DeserializeOwned;
@@ -237,6 +237,22 @@ fn collection(value: &Value) -> Result<SanitizedCollection> {
             .into();
     }
     let mut collection = SanitizedCollection::from(collection);
+    for join in list(&value["joins"]) {
+        let join = SanitizedJoin {
+            field: field(&join["field"])?,
+            join_path: text(&join["joinPath"]),
+            localized_path: None,
+            parent_is_localized: false,
+            target_field: None,
+        };
+        let FieldKind::Join(kind) = &join.field.kind else {
+            return Err(invalid("Not a join", value));
+        };
+        match kind.collection.clone() {
+            Relation::One(slug) => collection.joins.entry(slug).or_default().push(join),
+            Relation::Many(_) => collection.polymorphic_joins.push(join),
+        }
+    }
     let id = at_path(&collection.flattened_fields, "id");
     collection.custom_id_type = id.map(|field| match field.kind {
         FieldKind::Number(_) => IdType::Number,
@@ -258,7 +274,14 @@ fn collection(value: &Value) -> Result<SanitizedCollection> {
         let index = SanitizedIndex {
             fields: fields.collect::<Result<_>>()?,
             unique: flag(&index["unique"]),
-            require_exists: Vec::new(),
+            require_exists: list(&index["requireExists"])
+                .iter()
+                .map(|required| RequiredPath {
+                    localized_path: text(&required["localizedPath"]),
+                    path: text(&required["path"]),
+                    path_has_localized: flag(&required["pathHasLocalized"]),
+                })
+                .collect(),
         };
         collection.sanitized_indexes.push(index);
     }
@@ -281,6 +304,7 @@ pub fn config(value: &Value) -> Result<SanitizedConfig> {
     if value["timezones"].is_object() {
         settings.admin.timezones = serde_json::from_value(value["timezones"].clone())?;
     }
+    settings.index_sortable_fields = flag(&value["indexSortableFields"]);
     let localization = &value["localization"];
     if localization.is_object() {
         let locales = texts(&localization["locales"]);
@@ -308,9 +332,13 @@ pub fn config(value: &Value) -> Result<SanitizedConfig> {
 }
 
 pub fn options(value: &Value) -> Result<Options> {
-    let mut options = Options::new(Dialect::Postgres);
+    let mut options = Options::new(match value["name"].as_str() {
+        Some("sqlite") => Dialect::Sqlite,
+        _ => Dialect::Postgres,
+    });
+    options.auto_increment = flag(&value["autoIncrement"]);
     options.id = match value["idType"].as_str() {
-        None | Some("serial") => IdColumn::Serial,
+        None | Some("serial" | "number") => IdColumn::Serial,
         Some("uuid") => IdColumn::Uuid,
         Some("uuidv7") => IdColumn::UuidV7,
         Some(_) => return Err(invalid("Unknown ID type", &value["idType"])),

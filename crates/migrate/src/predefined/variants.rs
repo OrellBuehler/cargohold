@@ -41,16 +41,21 @@ struct Rename {
     to: String,
 }
 
-struct IndexRename {
-    columns: Vec<String>,
+pub struct IndexRename {
+    pub columns: Vec<String>,
     from: Option<String>,
     legacy: String,
-    to: String,
-    unique: bool,
+    pub to: String,
+    pub unique: bool,
+}
+
+pub enum Step {
+    Column { from: String, to: String },
+    Index { from: String, to: IndexRename },
 }
 
 pub struct TableRenames {
-    table: String,
+    pub table: String,
     columns: Vec<Rename>,
     indexes: Vec<IndexRename>,
 }
@@ -239,8 +244,7 @@ pub fn renamed(before: &Snapshot, plan: &[TableRenames]) -> Result<Snapshot> {
         let Some(table) = tables.find(|table| table.name == renames.table) else {
             continue;
         };
-        let doing = "create the sizes-to-variants migration";
-        check(renames, table, "snapshot table", doing)?;
+        check(renames, table, "snapshot table", CREATE)?;
         for Rename { from, to } in &renames.columns {
             if let Some(mut column) = table.columns.shift_remove(from) {
                 column.name.clone_from(to);
@@ -262,7 +266,7 @@ pub fn renamed(before: &Snapshot, plan: &[TableRenames]) -> Result<Snapshot> {
             };
             if name != target.to && table.indexes.contains_key(&target.to) {
                 return Err(Error::internal(format!(
-                    "Cannot {doing} because snapshot table \"{}\" contains both indexes \
+                    "Cannot {CREATE} because snapshot table \"{}\" contains both indexes \
                      \"{name}\" and \"{}\". Move or rename the existing destination index first.",
                     table.name, target.to
                 )));
@@ -332,6 +336,59 @@ fn free_name(table: &Table, wanted: &IndexRename, taken: &mut HashSet<String>) -
     name
 }
 
+pub const RUN: &str = "run the sizes-to-variants migration";
+pub const CREATE: &str = "create the sizes-to-variants migration";
+
+pub fn check_tables<'a>(
+    plan: &[TableRenames],
+    doing: &str,
+    find: impl Fn(&str) -> Option<&'a Table>,
+) -> Result<()> {
+    for renames in plan {
+        if let Some(table) = find(&renames.table) {
+            check(renames, table, "table", doing)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn steps(
+    table: &mut Table,
+    renames: TableRenames,
+    direction: Direction,
+    taken: &mut HashSet<String>,
+) -> Result<Vec<Step>> {
+    let mut steps = Vec::new();
+    for Rename { from, to } in renames.columns {
+        if !table.columns.contains_key(&from) {
+            continue;
+        }
+        let columns = table.indexes.values_mut();
+        let columns = columns.flat_map(|index| &mut index.columns);
+        for column in columns.filter(|column| column.expression == from) {
+            column.expression.clone_from(&to);
+        }
+        steps.push(Step::Column { from, to });
+    }
+    info!(
+        "sizes-to-variants: renamed {} column(s) on \"{}\"",
+        steps.len(),
+        table.name
+    );
+    for mut wanted in renames.indexes {
+        if direction == Direction::ToSizes {
+            wanted.to = free_name(table, &wanted, taken);
+        }
+        if let Some(from) = index_to_rename(table, &wanted)? {
+            steps.push(Step::Index {
+                from: from.into(),
+                to: wanted,
+            });
+        }
+    }
+    Ok(steps)
+}
+
 pub async fn migrate(
     db: &dyn Database,
     ctx: &DbContext,
@@ -342,16 +399,7 @@ pub async fn migrate(
     let plan = plan(config, schema, direction);
     let place = schema_name(schema);
     let mut database = database::read(db, ctx, or_public(place)).await?;
-    for renames in &plan {
-        if let Some(table) = database.tables.get(&key(place, &renames.table)) {
-            check(
-                renames,
-                table,
-                "table",
-                "run the sizes-to-variants migration",
-            )?;
-        }
-    }
+    check_tables(&plan, RUN, |name| database.tables.get(&key(place, name)))?;
     let mut taken = HashSet::new();
     if direction == Direction::ToSizes {
         let query = format!(
@@ -363,45 +411,23 @@ pub async fn migrate(
         taken.extend(names.map(String::from));
     }
     let mut script = Vec::new();
-    for mut renames in plan {
+    for renames in plan {
         let Some(table) = database.tables.get_mut(&key(place, &renames.table)) else {
             continue;
         };
         let name = Name::of(table);
-        let mut count = 0;
-        for Rename { from, to } in &renames.columns {
-            if !table.columns.contains_key(from) {
-                continue;
-            }
-            count += 1;
-            let (from_name, to_name) = (quote(from), quote(to));
-            script.push(format!(
-                "alter table {name} rename column {from_name} to {to_name};"
-            ));
-            let columns = table
-                .indexes
-                .values_mut()
-                .flat_map(|index| &mut index.columns);
-            for column in columns.filter(|column| column.expression == *from) {
-                column.expression.clone_from(to);
-            }
+        for step in steps(table, renames, direction, &mut taken)? {
+            script.push(match step {
+                Step::Column { from, to } => {
+                    let (from, to) = (quote(&from), quote(&to));
+                    format!("alter table {name} rename column {from} to {to};")
+                }
+                Step::Index { from, to } => {
+                    let from = Name::new(&table.schema, &from);
+                    format!("alter index {from} rename to {};", quote(&to.to))
+                }
+            });
         }
-        for wanted in &mut renames.indexes {
-            if direction == Direction::ToSizes {
-                wanted.to = free_name(table, wanted, &mut taken);
-            }
-            if let Some(from) = index_to_rename(table, wanted)? {
-                let from = Name::new(&table.schema, from);
-                script.push(format!(
-                    "alter index {from} rename to {};",
-                    quote(&wanted.to)
-                ));
-            }
-        }
-        info!(
-            "sizes-to-variants: renamed {count} column(s) on \"{}\"",
-            table.name
-        );
     }
     if script.is_empty() {
         return Ok(());

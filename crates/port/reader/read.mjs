@@ -1,14 +1,27 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import module from 'node:module'
+import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const { entries, files } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+const { entries, files, root } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+
+const mode = process.env.NODE_ENV || 'development'
+for (const name of [`.env.${mode}.local`, '.env.local', `.env.${mode}`, '.env']) {
+  const file = join(root, name)
+  if (existsSync(file)) {
+    process.loadEnvFile(file)
+  }
+}
+const environment = Object.entries(process.env)
 
 const origins = new WeakMap()
 const calls = new WeakMap()
 const environments = new WeakMap()
 const results = new WeakMap()
 const given = new WeakMap()
+const choices = new Map()
+const decisions = new Set()
+const loadedFiles = []
 const captured = Symbol('captured')
 const isGiven = Symbol('given')
 const isObject = (value) =>
@@ -30,6 +43,33 @@ globalThis.__cargohold = {
       result.then(remember, () => {})
     }
     return result
+  },
+  choice(site, test, yes, no) {
+    const is = Boolean(test)
+    const other = is ? no : yes
+    const choice = { is, no: false }
+    choices.set(site, choice)
+    if (other) {
+      try {
+        const result = other()
+        if (result instanceof Promise) {
+          result.catch(() => {})
+        }
+        choice[is ? 'no' : 'yes'] = result
+      } catch {}
+    }
+    const value = is ? yes() : no ? no() : test
+    if (is || no) {
+      choice[is ? 'yes' : 'no'] = value
+    }
+    return value
+  },
+  decided(site, test) {
+    decisions.add(site)
+    return test
+  },
+  file(id, environment) {
+    loadedFiles.push([id, environment])
   },
   function(site, value, environment, name) {
     if (!origins.has(value)) {
@@ -176,7 +216,12 @@ const dump = (value) => {
     indexes.set(value, index)
     const node = {}
     nodes.push(node)
-    describe(value, node)
+    try {
+      describe(value, node)
+    } catch (error) {
+      Object.assign(node, { kind: 'other', name: '', text: '' })
+      throw error
+    }
   }
   return { $: index }
 }
@@ -257,8 +302,69 @@ const describe = (value, node) => {
   }
   node.kind = 'other'
   node.name = value.constructor?.name ?? ''
+  if (value instanceof Map || value instanceof Set) {
+    node.items = dump([...value])
+  }
   node.text =
     value instanceof Date ? value.toISOString() : value instanceof RegExp ? String(value) : ''
+}
+
+const isOfficial = (plugin) => plugin.slug?.startsWith('@payloadcms/')
+
+const isChosen = (plugin) =>
+  [...choices.values()].some(({ no, yes }) => [no, yes].flat().includes(plugin))
+
+const nameOf = (plugin) => plugin.slug || calls.get(plugin)?.name || plugin.name || 'plugin'
+
+const keepPlaces = (before, after) => {
+  for (const kind of ['blocks', 'collections', 'globals']) {
+    for (const own of after[kind] ?? []) {
+      const original = before[kind]?.find((other) => other.slug === own.slug)
+      if (!original || original === own) {
+        continue
+      }
+      for (const known of [origins, calls]) {
+        if (known.has(original)) {
+          known.set(own, known.get(original))
+        } else {
+          known.delete(own)
+        }
+      }
+    }
+  }
+}
+
+const withPlugins = async (original) => {
+  if (!Array.isArray(original?.plugins)) {
+    return { config: original, plugins: [] }
+  }
+  const sorted = [...original.plugins].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+  const kept = sorted.filter(isOfficial)
+  let config = original
+  const plugins = []
+  for (const plugin of sorted.filter((plugin) => !kept.includes(plugin))) {
+    if (isChosen(plugin)) {
+      kept.push(plugin)
+      continue
+    }
+    const after = sorted.slice(0, sorted.indexOf(plugin)).filter(isOfficial).map(nameOf)
+    try {
+      const before = { ...config }
+      config = await plugin(config)
+      keepPlaces(before, config)
+      plugins.push({ after, name: nameOf(plugin) })
+    } catch (error) {
+      kept.push(plugin)
+      plugins.push({ error: String(error?.message ?? error), name: nameOf(plugin) })
+    }
+  }
+  if (!plugins.some((plugin) => !plugin.error)) {
+    return { config: original, plugins }
+  }
+  return {
+    config: { ...config, plugins: original.plugins.filter((plugin) => kept.includes(plugin)) },
+    plugins,
+  }
 }
 
 const configs = []
@@ -269,11 +375,33 @@ for (const entry of entries) {
     if (!build) {
       throw new Error('the file has no default export that comes from buildConfig')
     }
-    configs.push({ config: dump(build.args[0]), entry })
+    const { config, plugins } = await withPlugins(build.args[0])
+    if (config !== build.args[0]) {
+      origins.set(config, origins.get(build.args[0]))
+    }
+    configs.push({ config: dump(config), entry, plugins })
   } catch (error) {
     configs.push({ entry, error: String(error?.stack ?? error) })
   }
 }
 
-writeFileSync(process.argv[3], JSON.stringify({ configs, nodes }))
+const chosen = []
+for (const [site, choice] of choices) {
+  const [yes, no] = await Promise.allSettled([choice.yes, choice.no])
+  chosen.push({ is: choice.is, no: dump(no.value ?? null), site, yes: dump(yes.value ?? null) })
+}
+
+const used = nodes.length
+const known = loadedFiles.map(([id, environment]) => [id, entriesOf(environment())])
+const graph = {
+  choices: chosen,
+  configs,
+  decisions: [...decisions],
+  environment,
+  files: known,
+  nodes,
+  used,
+}
+
+writeFileSync(process.argv[3], JSON.stringify(graph))
 process.exit(0)

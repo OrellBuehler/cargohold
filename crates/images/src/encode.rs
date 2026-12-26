@@ -1,4 +1,4 @@
-use std::{collections::HashMap, io::Cursor};
+use std::{collections::HashMap, io::Cursor, num::NonZero, thread::available_parallelism};
 
 use cargohold_contracts::{Error, Result};
 use color_quant::NeuQuant;
@@ -287,7 +287,9 @@ fn encode_avif(image: &Image, output: &Output) -> Result<Vec<u8>> {
         .with_chroma(match output.full_chroma {
             Some(false) => gamut_avif::ChromaSubsampling::Cs420,
             _ => gamut_avif::ChromaSubsampling::Cs444,
-        });
+        })
+        .with_auto_tiling(true)
+        .with_threads(available_parallelism().unwrap_or(NonZero::<usize>::MIN));
     if let Some(metadata) = &image.metadata {
         if let Some(exif) = &metadata.exif {
             encoder = encoder.with_exif(exif);

@@ -64,7 +64,7 @@ Components without `'use client'` run on the server in Payload. Here they run in
 { "/components/Logo#Logo": { "component": "app/components/Logo.tsx#Logo", "browserSafe": true } }
 ```
 
-The build names every file of the app, or of the component's own package, that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
+The build names every file of the app, or of the component's own package, that such a component brings to the browser. It points out environment variables, imports that belong to the server, `overrideAccess` other than `false`, `payload.db`, `payload.secret` and similar, and server functions. For marked components it repeats this as a warning. It cannot see a secret that is written into the code as plain text, so look at the files before you mark them. Components of Payload's plugins that `plugins.ts` replaces need no mark. `bun build.ts --components components.json --list` prints the same as JSON and builds nothing.
 
 The build never downloads a package. It turns off Bun's automatic install, which would otherwise fetch missing packages without a lockfile. Install the packages of the app first.
 
@@ -76,7 +76,7 @@ These components get the props that Payload gives them on the server:
 - `req.server.redirect`, `notFound` and the functions of `next/navigation` work, and a component can be `async`. An `async` component inside another one does not work.
 - `DefaultTemplate` and `MinimalTemplate` of `@payloadcms/ui/rsc` work, if the server sends `templateProps`.
 
-The server does not send the `serverProps` of the app's config, because apps put things there that the browser must not see. A value that the component needs belongs in `clientProps`. Environment variables are missing, except for those that start with `NEXT_PUBLIC_`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
+The server does not send the `serverProps` of the app's config, because apps put things there that the browser must not see. A value that the component needs belongs in `clientProps`, or comes from a Rust function (`load_component_data` of the admin settings) if it depends on the request. Environment variables are missing, except for those that start with `NEXT_PUBLIC_`. Functions in files with `'use server'` fail with a message when they are called. Port them to endpoints.
 
 ## Payload's browser tests
 

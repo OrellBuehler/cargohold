@@ -2,12 +2,16 @@ use std::{borrow::Cow, cmp::Ordering, sync::Arc};
 
 use cargohold_contracts::{
     Api, Document, DocumentRef, FieldOperation, HookOperation, Id, Locale, Operation, PathSegment,
-    User, Value, js_number, js_number_to_string,
+    User, Value, js_number, js_number_to_string, json,
 };
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
 
-use crate::pattern::{self, Found, Pattern, Search};
+use crate::{
+    Collator,
+    pattern::{self, Found, Pattern, Search},
+    sort::sort,
+};
 
 #[derive(Clone, Debug)]
 pub enum View<'a> {
@@ -130,6 +134,13 @@ pub trait Js {
         }
     }
 
+    fn object(&self) -> Option<Document> {
+        match self.view() {
+            View::Object(document) => Some(document.clone()),
+            _ => None,
+        }
+    }
+
     fn to_id(&self) -> Id {
         match self.to_json() {
             Some(Value::Number(number)) if number.is_i64() => {
@@ -175,6 +186,16 @@ pub trait Js {
     fn trimmed(&self) -> Option<String> {
         self.as_text()
             .map(|text| text.trim_matches(is_space).into())
+    }
+
+    fn trimmed_start(&self) -> Option<String> {
+        self.as_text()
+            .map(|text| text.trim_start_matches(is_space).into())
+    }
+
+    fn trimmed_end(&self) -> Option<String> {
+        self.as_text()
+            .map(|text| text.trim_end_matches(is_space).into())
     }
 
     fn string(&self) -> Option<String> {
@@ -264,6 +285,27 @@ pub trait Js {
         self.substring(place, place + 1.0)
     }
 
+    fn char_code_at(&self, place: impl Js) -> f64 {
+        let place = whole(place.to_number());
+        let text = self.as_text().filter(|_| place >= 0.0);
+        let unit = text.and_then(|text| text.encode_utf16().nth(place as usize));
+        unit.map_or(f64::NAN, f64::from)
+    }
+
+    fn code_point_at(&self, place: impl Js) -> Option<u32> {
+        let place = whole(place.to_number());
+        let text = self.as_text().filter(|_| place >= 0.0)?;
+        let units: Vec<u16> = text.encode_utf16().skip(place as usize).take(2).collect();
+        match char::decode_utf16(units.iter().copied()).next()? {
+            Ok(letter) => Some(letter.into()),
+            Err(half) => Some(half.unpaired_surrogate().into()),
+        }
+    }
+
+    fn locale_compare(&self, other: impl Js) -> f64 {
+        Collator::default().compare(self, other)
+    }
+
     fn index_of(&self, item: impl Js) -> f64 {
         let place = match self.view() {
             View::Array(items) => items.iter().position(|own| own.is(&item)),
@@ -273,6 +315,37 @@ pub trait Js {
             _ => None,
         };
         place.map_or(-1.0, |place| place as f64)
+    }
+
+    fn last_index_of(&self, item: impl Js) -> f64 {
+        let place = match self.view() {
+            View::Array(items) => items.iter().rposition(|own| own.is(&item)),
+            View::Text(text) => text
+                .rfind(&item.to_text())
+                .map(|at| text[..at].encode_utf16().count()),
+            _ => None,
+        };
+        place.map_or(-1.0, |place| place as f64)
+    }
+
+    fn indexes(&self) -> Value {
+        let length = self.list().map_or(0, Vec::len);
+        (0..length).map(Value::from).collect()
+    }
+
+    fn numbered(&self) -> Value {
+        let items = self.list().into_iter().flatten().enumerate();
+        items.map(|(index, item)| json!([index, item])).collect()
+    }
+
+    fn repeated(&self, times: impl Js) -> Option<String> {
+        let times = whole(times.to_number()).max(0.0) as usize;
+        self.as_text().map(|text| text.repeat(times))
+    }
+
+    fn filled(&self, value: impl Js) -> Option<Value> {
+        let value = value.to_json().unwrap_or_default();
+        self.list().map(|items| vec![value; items.len()].into())
     }
 
     fn pad_start(&self, length: impl Js, by: impl Js) -> Option<String> {
@@ -298,6 +371,13 @@ pub trait Js {
     fn order(&self, other: impl Js) -> Option<Ordering> {
         match (self.view(), other.view()) {
             (View::Text(one), View::Text(two)) => Some(one.encode_utf16().cmp(two.encode_utf16())),
+            (
+                View::Text(_) | View::Array(_) | View::Object(_),
+                View::Text(_) | View::Array(_) | View::Object(_),
+            ) => {
+                let (one, two) = (self.to_text(), other.to_text());
+                Some(one.encode_utf16().cmp(two.encode_utf16()))
+            }
             _ => self.to_number().partial_cmp(&other.to_number()),
         }
     }
@@ -321,7 +401,7 @@ pub trait Js {
     fn sorted(&self, order: impl Fn(&Value, &Value) -> f64) -> Option<Value> {
         self.list().map(|items| {
             let mut items = items.clone();
-            items.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+            sort(&mut items, &order);
             items.into()
         })
     }
@@ -414,7 +494,7 @@ fn whole(number: f64) -> f64 {
     }
 }
 
-fn from_end(place: &impl Js, default: usize, length: usize) -> usize {
+pub(crate) fn from_end(place: &impl Js, default: usize, length: usize) -> usize {
     if place.is_undefined() {
         return default;
     }
@@ -571,7 +651,7 @@ macro_rules! numbers {
     };
 }
 
-numbers!(f64 i32 i64 u32 u64 usize);
+numbers!(f64 i32 i64 u16 u32 u64 usize);
 
 macro_rules! objects {
     ($($object:ty)+) => {

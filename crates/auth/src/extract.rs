@@ -21,7 +21,7 @@ pub(crate) fn find_token(
         .jwt_order
         .iter()
         .find_map(|source| match source {
-            JwtSource::Bearer => bearer(headers).map(Into::into),
+            JwtSource::Bearer => bearer_token(headers).map(Into::into),
             JwtSource::Cookie => cookie(config, headers, method),
             JwtSource::Jwt => header(headers, AUTHORIZATION.as_str())?
                 .strip_prefix("JWT ")
@@ -30,7 +30,7 @@ pub(crate) fn find_token(
         .filter(|token| !token.is_empty())
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
+pub fn bearer_token(headers: &HeaderMap) -> Option<&str> {
     let value = header(headers, AUTHORIZATION.as_str())?;
     let (scheme, token) = value.split_at_checked(7)?;
     let token = token.trim_start_matches(' ');

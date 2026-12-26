@@ -5,29 +5,31 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 139 |
-| Collections | 993 |
+| Collections | 994 |
 | Globals | 125 |
 | Blocks | 401 |
-| Fields | 5607 |
+| Fields | 5617 |
 | Endpoints | 35 |
-| Functions | 1167 of 1376 |
-| Others that are written by hand | 141 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1111 of 1243 |
+| Functions | 1208 of 1459 |
+| Others that are written by hand | 230 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1144 of 1298 |
 
 ## Left to do
 
 - 2 times: changes a field that Payload adds
+- 1 times: depends on environment variables and has the value from the port
 - 2 times: has an unknown form
-- 66 times: has no counterpart yet
+- 39 times: has no counterpart yet
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 73 times: needs to be written by hand
+- 1 times: needs an adapter of your own
+- 26 times: needs to be written by hand
+- 10 times: was decided by an environment variable while porting
 
 ### a11y/config
 
 - `plugins (seoPlugin)` is not ported, `a11y/config.ts:135`
-- `upload.transformers` has no counterpart yet, `a11y/config.ts:44`
 
 ### access_control/collections/owned_documents
 
@@ -37,39 +39,15 @@ Written by `cargohold-port`, do not edit.
 
 - `db` is `LOG_LEVEL=trace` now, `access-control/config.postgreslogs.ts:14`
 
-### admin/config
-
-- `upload.transformers` has no counterpart yet, `admin/config.ts:321`
-
-### admin_bar/config
-
-- `upload.transformers` has no counterpart yet, `admin-bar/config.ts:17`
-
-### authorship/config
-
-- `created_by_before_change` needs to be written by hand because it comes from a package, `setCreatedBy of a package`
-- `created_by_before_duplicate` needs to be written by hand because it comes from a package, `clearCreatedByOnDuplicate of a package`
-- `created_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
-- `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
-- `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-- `updated_by_before_change` needs to be written by hand because it comes from a package, `setUpdatedBy of a package`
-- `updated_by_before_duplicate` needs to be written by hand because it comes from a package, `clearUpdatedByOnDuplicate of a package`
-- `updated_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
-- `updated_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
-- `updated_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
-
 ### cli/config
 
 - `cli` has no counterpart yet, `cli/config.ts:23`
 - `db` has no counterpart yet, `cli/config.ts:129`
+- `process.env.PAYLOAD_TEST_CLI_CONFIG_LOG === 'true'` was decided by an environment variable while porting, `cli/config.ts:10`
 
 ### collections_graphql/config
 
 - `graphQL.queries` has no counterpart yet, `collections-graphql/config.ts:414`
-
-### community/config
-
-- `upload.transformers` has no counterpart yet, `_community/config.ts:34`
 
 ### config
 
@@ -89,18 +67,14 @@ Written by `cargohold-port`, do not edit.
 
 - `db` has no counterpart yet, `database/row-id-migration/config.ts:17`
 
-### email/config
+### db_adapters
 
-- `email (nodemailerAdapter)` has no counterpart yet, `email/config.ts:25`
-- `upload.transformers` has no counterpart yet, `email/config.ts:31`
+- `dbAdapter && Object.keys(dbAdapters).includes(dbAdapter)` was decided by an environment variable while porting, `dbAdapters.ts:307`
+- `dbAdapter` was decided by an environment variable while porting, `dbAdapters.ts:307`
 
 ### email_nodemailer/config
 
-- `email (nodemailerAdapter)` has no counterpart yet, `email-nodemailer/config.ts:21`
-
-### email_resend/config
-
-- `email (resendAdapter)` has no counterpart yet, `email-resend/config.ts:22`
+- `email.transport` needs an adapter of your own, `email-nodemailer/config.ts:27`
 
 ### fields/collections/array
 
@@ -116,11 +90,12 @@ Written by `cargohold-port`, do not edit.
 
 ### file_versioning/config
 
-- `upload.transformers` has no counterpart yet, `file-versioning/config.ts:59`
+- `migrationDir` was decided by an environment variable while porting, `file-versioning/config.ts:26`
 
-### group_by/config
+### helpers/shared/get_test_suite_dir
 
-- `upload.transformers` has no counterpart yet, `group-by/config.ts:39`
+- `process.env.PAYLOAD_FRAMEWORK === 'tanstack-start' && proces…` was decided by an environment variable while porting, `__helpers/shared/getTestSuiteDir.ts:21`
+- `process.env.PAYLOAD_FRAMEWORK === 'tanstack-start'` was decided by an environment variable while porting, `__helpers/shared/getTestSuiteDir.ts:21`
 
 ### hmr/config
 
@@ -140,24 +115,10 @@ Written by `cargohold-port`, do not edit.
 
 - `ui_field: a function in data` is not ported, `lexical/collections/Array/index.ts:37`
 
-### lexical/collections/lexical
-
-- `lexical_with_blocks_markdown_after_read` needs to be written by hand because it calls `headlessEditor.update`, `lexical/collections/Lexical/index.ts:411`
-
-### lexical/collections/lexical/blocks
-
-- `test2_after_read` needs to be written by hand because it calls `asyncFunction`, which creates `new Promise((resolve) => {`, `lexical/collections/Lexical/blocks.ts:152`
-
-### lexical/collections/lexical_autosave
-
-- `block_title_after_change` needs to be written by hand because it sets a property of `autosaveHookLog`, `lexical/collections/LexicalAutosave/index.ts:48`
-- `relationship_in_link_after_change` needs to be written by hand because it sets a property of `autosaveHookLog`, `lexical/collections/LexicalAutosave/index.ts:77`
-
 ### lexical/collections/lexical_fully_featured
 
 - `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:75`
 - `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:76`
-- `return_null_items_for_block_state_regression` needs to be written by hand because it calls `setNullItems`, `lexical/collections/_LexicalFullyFeatured/index.ts:21`
 
 ### lexical/collections/lexical_link_feature
 
@@ -171,15 +132,6 @@ Written by `cargohold-port`, do not edit.
 
 - `custom_frontend_views: editor.features` needs to be written by hand, `lexical/collections/LexicalViewsFrontend/index.ts:25`
 
-### lexical/collections/rich_text
-
-- `lexical_custom_fields_html_after_read` needs to be written by hand because it comes from a package, ` of a package`
-- `lexical_custom_fields_html_before_change` needs to be written by hand because it comes from a package, ` of a package`
-
-### lexical/collections/text
-
-- `field_with_default_value_default_value` needs to be written by hand because it creates `new Promise((resolve) => setTimeout(() =…`, `lexical/collections/Text/index.ts:109`
-
 ### lexical/config
 
 - `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
@@ -187,15 +139,6 @@ Written by `cargohold-port`, do not edit.
 ### lexical/config_blockreferences
 
 - `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
-
-### lexical_mdx/config
-
-- `upload.transformers` has no counterpart yet, `lexical-mdx/config.ts:19`
-
-### lexical_mdx/mdx/hooks
-
-- `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `headlessEditor.update`, `lexical-mdx/mdx/hooks.ts:150`
-- `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, which calls `headlessEditor.setEditorState`, `lexical-mdx/mdx/hooks.ts:74`
 
 ### lexical_mdx/mdx/jsx_blocks/banner
 
@@ -225,22 +168,16 @@ Written by `cargohold-port`, do not edit.
 
 - `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
 
-### live_preview/utilities/format_live_preview_url
-
-- `format_live_preview_url` needs to be written by hand because it waits for `req.payload`, `live-preview/utilities/formatLivePreviewURL.ts:3`
-
 ### payload_cloud/config
 
 - `plugins (payloadCloudPlugin)` is not ported, `payload-cloud/config.ts:30`
-- `upload.transformers` has no counterpart yet, `payload-cloud/config.ts:36`
 
-### plugin_cloud_storage/collections/unversioned_cloud_media
+### plugin_cloud_storage/build_plugin_cloud_storage_int_config
 
-- `unversioned_cloud_media_after_change` needs to be written by hand because it reads `afterChange` of `versionedCloudFailure`, `plugin-cloud-storage/collections/UnversionedCloudMedia.ts:12`
-
-### plugin_cloud_storage/collections/versioned_cloud_media
-
-- `versioned_cloud_media_after_change` needs to be written by hand because it sets a property of `versionedCloudCalls`, `plugin-cloud-storage/collections/VersionedCloudMedia.ts:17`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'azure'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:85`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'gcs'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:101`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 'r2'` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:169`
+- `process.env.PAYLOAD_PUBLIC_CLOUD_STORAGE_ADAPTER === 's3' ||…` was decided by an environment variable while porting, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:119`
 
 ### plugin_cloud_storage/config
 
@@ -248,7 +185,6 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
 - `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
-- `upload.transformers` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300`
 
 ### plugin_cloud_storage/config_composite_prefixes
 
@@ -256,11 +192,10 @@ Written by `cargohold-port`, do not edit.
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:199`
 - `plugins (cloudStoragePlugin)` is not ported, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:248`
 - `storage` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:294`
-- `upload.transformers` has no counterpart yet, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts:300`
 
 ### plugin_cloud_storage/r2
 
-- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of `r2TestStorage`, `plugin-cloud-storage/r2.ts:11`
+- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:11`
 
 ### plugin_ecommerce/config
 
@@ -373,70 +308,21 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins` is not ported, `plugins/config.ts:101`
 
-### query_presets/config
-
-- `filter_constraints` needs to be written by hand because it takes `FilterConstraintsArgs`, `query-presets/config.ts:75`
-
-### queues/config_crash_worker
-
-- `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
-
 ### queues/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `queues/config.postgreslogs.ts:14`
-
-### queues/get_config
-
-- `jobs_collection_overrides` needs to be written by hand because it takes `Collection`, `queues/getConfig.ts:130`
-
-### queues/tasks/every_second_max2_task
-
-- `every_second_max2_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:31`
-- `every_second_max2_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:14`
-
-### queues/tasks/every_second_task
-
-- `every_second_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondTask.ts:18`
-- `every_second_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondTask.ts:9`
-
-### queues/workflows/fast_parallel_task_workflow
-
-- `fast_parallel_task_handler` needs to be written by hand because it contains a function, `queues/workflows/fastParallelTaskWorkflow.ts:12`
-
-### queues/workflows/parallel_task_workflow
-
-- `parallel_task_handler` needs to be written by hand because it runs a task that waits for `req.payload.db.create({`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
 ### select/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `select/config.postgreslogs.ts:14`
 
-### sizes_to_variants/config
-
-- `upload.transformers` has no counterpart yet, `sizes-to-variants/config.ts:30`
-
-### storage_azure/client_uploads/collections/media_header_only
-
-- `media_header_only_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnly.ts:18`
-
-### storage_azure/client_uploads/collections/media_header_only_with_sizes
-
-- `media_header_only_with_sizes_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnlyWithSizes.ts:21`
-
-### storage_azure/client_uploads/collections/media_with_doc_prefix
-
-- `prefix_default_value` needs to be written by hand because it calls `Math.random().toString`, `storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14`
-
 ### storage_azure/client_uploads/config
 
 - `storage` has no counterpart yet, `storage-azure/client-uploads/config.ts:64`
-- `upload.transformers` has no counterpart yet, `storage-azure/client-uploads/config.ts:92`
 
 ### storage_azure/config
 
 - `storage` has no counterpart yet, `storage-azure/config.ts:49`
-- `upload.transformers` has no counterpart yet, `storage-azure/config.ts:25`
 
 ### storage_azure/public_access_config
 
@@ -453,7 +339,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_gcs/config
 
 - `storage` has no counterpart yet, `storage-gcs/config.ts:49`
-- `upload.transformers` has no counterpart yet, `storage-gcs/config.ts:25`
 
 ### storage_gcs/upload_sessions/config
 
@@ -461,8 +346,8 @@ Written by `cargohold-port`, do not edit.
 
 ### storage_r2/config
 
+- `getPlatformProxy({ configPath: path.resolve(dirname, 'wrangl…` depends on environment variables and has the value from the port, `storage-r2/config.ts:107`
 - `storage` has no counterpart yet, `storage-r2/config.ts:48`
-- `upload.transformers` has no counterpart yet, `storage-r2/config.ts:70`
 
 ### storage_r2/upload_sessions/config
 
@@ -471,34 +356,19 @@ Written by `cargohold-port`, do not edit.
 ### storage_s3/client_uploads/config
 
 - `storage` has no counterpart yet, `storage-s3/client-uploads/config.ts:45`
-- `upload.transformers` has no counterpart yet, `storage-s3/client-uploads/config.ts:77`
-
-### storage_s3/collections/media_with_dynamic_prefix
-
-- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it reads `args`, `storage-s3/collections/MediaWithDynamicPrefix.ts:18`
 
 ### storage_s3/config
 
 - `storage` has no counterpart yet, `storage-s3/config.ts:52`
-- `upload.transformers` has no counterpart yet, `storage-s3/config.ts:109`
 
 ### storage_s3/search_before_s3_config
 
 - `plugins (searchPlugin)` is not ported, `storage-s3/searchBeforeS3.config.ts:30`
 - `storage` has no counterpart yet, `storage-s3/searchBeforeS3.config.ts:40`
 
-### storage_s3/upload_sessions/collections/videos
-
-- `videos_before_change` needs to be written by hand because it calls `waitWhileSaveIsHeld`, which uses the variable `pausedSave`, which changes, `storage-s3/upload-sessions/collections/Videos.ts:15`
-
-### storage_s3/upload_sessions/collections/videos_with_drafts
-
-- `validate_title` needs to be written by hand because it calls `text`, `storage-s3/upload-sessions/collections/VideosWithDrafts.ts:11`
-
 ### storage_s3/upload_sessions/config
 
 - `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:80`
-- `upload.transformers` has no counterpart yet, `storage-s3/upload-sessions/config.ts:126`
 
 ### storage_vercel_blob/client_uploads/config
 
@@ -508,14 +378,9 @@ Written by `cargohold-port`, do not edit.
 
 - `storage` has no counterpart yet, `storage-vercel-blob/client-uploads/config.compositePrefixes.ts:30`
 
-### storage_vercel_blob/collections/media_with_dynamic_prefix
-
-- `media_with_dynamic_prefix_before_operation` needs to be written by hand because it reads `args`, `storage-vercel-blob/collections/MediaWithDynamicPrefix.ts:20`
-
 ### storage_vercel_blob/config
 
 - `storage` has no counterpart yet, `storage-vercel-blob/config.ts:54`
-- `upload.transformers` has no counterpart yet, `storage-vercel-blob/config.ts:83`
 
 ### storage_vercel_blob/upload_sessions/config
 
@@ -525,42 +390,23 @@ Written by `cargohold-port`, do not edit.
 
 - `post_process_2` needs to be written by hand because it takes `PostProcessArgs`, `types/config.ts:297`
 - `post_process` needs to be written by hand because it takes `PostProcessArgs`, `types/config.ts:292`
-- `users_plural` needs to be written by hand because it comes from a package, `plural of a package`
-- `users_singular` needs to be written by hand because it comes from a package, `singular of a package`
-
-### upload_dynamic/collections/dynamic_media
-
-- `dynamic_media_handlers` needs to be written by hand because it takes `UploadHandlerArgs`, `upload-dynamic/collections/DynamicMedia.ts:19`
-- `dynamic_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-dynamic/collections/DynamicMedia.ts:13`
 
 ### upload_dynamic/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `upload-dynamic/config.ts:40`
-- `upload.transformers` has no counterpart yet, `upload-dynamic/config.ts:57`
-
-### upload_transformers/collections/contract_media
-
-- `contract_media_before_change` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
-- `contract_media_before_validate` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
-
-### upload_transformers/collections/no_local_storage_hook_variant_media
-
-- `store_variant_files` needs to be written by hand because it reads `payloadUploadSizes`, `upload-transformers/collections/NoLocalStorageHookVariantMedia/index.ts:9`
-
-### upload_transformers/collections/transformer_media
-
-- `transformer_media_after_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:37`
-- `transformer_media_before_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:42`
-- `transformer_media_before_delete` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:48`
-- `transformer_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-transformers/collections/TransformerMedia/index.ts:17`
 
 ### upload_transformers/config
 
-- `upload.transformers` has no counterpart yet, `upload-transformers/config.ts:83`
+- `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `upload-transformers/config.ts:121`
+- `handle_request` needs to be written by hand because it comes from a package, ` of a package`
+- `init` needs to be written by hand because it comes from a package, `init of a package`
+- `transform_file` needs to be written by hand because it comes from a package, `transformFile of a package`
+- `transform_variant` needs to be written by hand because it comes from a package, `transformVariant of a package`
 
 ### uploads/config
 
-- `upload.transformers` has no counterpart yet, `uploads/config.ts:1273`
+- `generate_image_name` needs to be written by hand because it takes `ImageNameArgs`, `uploads/config.ts:300`
+- `with_metadata` needs to be written by hand because it takes `WithMetadataArgs`, `uploads/config.ts:149`
 
 ### v4/base_config
 
@@ -568,10 +414,6 @@ Written by `cargohold-port`, do not edit.
 
 ### validate/collections
 
-- `created_by_before_validate` needs to be written by hand because it comes from a package, ` of a package`
-- `created_by_create_access` needs to be written by hand because it comes from a package, `create of a package`
-- `created_by_label` needs to be written by hand because it comes from a package, `label of a package`
-- `created_by_update_access` needs to be written by hand because it comes from a package, `update of a package`
 - `value_before_change` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:51`
 - `value_validate` needs to be written by hand because it calls `recordHook`, which uses `args.req.context` as a value, `validate/collections.ts:62`
 
@@ -587,9 +429,9 @@ Written by `cargohold-port`, do not edit.
 | `@modelcontextprotocol/server` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |
 | `@opennextjs/cloudflare` | look for a crate, or write the part you need | `storage-r2/config.ts` |
 | `@payloadcms/db-postgres` | done, the config uses `cargohold::postgres` | `access-control/config.postgreslogs.ts`, `database/config.postgreslogs.ts`, `databaseAdapter.js`, 3 other files |
-| `@payloadcms/db-sqlite` | choose a database in the config, such as `cargohold::postgres` | `queues/config.crashWorker.ts` |
-| `@payloadcms/email-nodemailer` | use Cargohold's own adapter | `email-nodemailer/config.ts`, `email/config.ts` |
-| `@payloadcms/email-resend` | use Cargohold's own adapter | `email-resend/config.ts` |
+| `@payloadcms/db-sqlite` | done, the config uses `cargohold::sqlite` | `queues/config.crashWorker.ts` |
+| `@payloadcms/email-nodemailer` | done, the config uses `cargohold::smtp_email` | `email-nodemailer/config.ts`, `email/config.ts` |
+| `@payloadcms/email-resend` | done, the config uses `cargohold::resend_email` | `email-resend/config.ts` |
 | `@payloadcms/graphql` | use Cargohold's version | `custom-graphql/config.ts`, `graphql/config.ts` |
 | `@payloadcms/payload-cloud` | use Cargohold's version | `payload-cloud/config.ts` |
 | `@payloadcms/plugin-cloud-storage` | use Cargohold's version of the plugin | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `upload-dynamic/config.ts`, `versions/config.ts` |
@@ -610,7 +452,7 @@ Written by `cargohold-port`, do not edit.
 | `@payloadcms/storage-r2` | use Cargohold's own adapter | `storage-r2/config.ts`, `storage-r2/upload-sessions/config.ts` |
 | `@payloadcms/storage-s3` | use Cargohold's own adapter | `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, `storage-s3/client-uploads/config.ts`, 3 other files |
 | `@payloadcms/storage-vercel-blob` | use Cargohold's own adapter | `storage-vercel-blob/client-uploads/config.compositePrefixes.ts`, `storage-vercel-blob/client-uploads/config.ts`, `storage-vercel-blob/config.ts`, `storage-vercel-blob/upload-sessions/config.ts` |
-| `@payloadcms/transformer-sharp` | use Cargohold's own adapter | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
+| `@payloadcms/transformer-sharp` | done, the config uses `cargohold::sharp_transformer` | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 14 other files |
 | `@payloadcms/translations` | use Cargohold's version | `lexical/baseConfig.ts`, `localization-rtl/config.ts`, `plugin-import-export/config.ts`, `plugin-seo/config.ts` |
 | `@payloadcms/ui` | belongs to the browser or the website, not to the server | `__helpers/plugins/rbac/index.ts` |
 | `@sentry/nextjs` | look for a crate, or write the part you need | `plugin-sentry/config.ts` |
@@ -618,13 +460,13 @@ Written by `cargohold-port`, do not edit.
 | `dotenv` | look for a crate, or write the part you need | `payload-cloud/config.ts`, `plugin-cloud-storage/buildPluginCloudStorageIntConfig.ts`, `plugin-import-export/config.ts`, 16 other files |
 | `drizzle-orm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/snapshot.ts`, `database/row-id-migration/config.ts` |
 | `http-status` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/sdk/endpoint.ts` |
-| `node:crypto` | part of Node, use Rust's standard library | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
+| `node:crypto` | hashes, signatures and random values are in `cargohold::js` | `__helpers/shared/proveSourceHashTransformer.ts`, `auth-session/testOAuthSessionStore.ts`, `database/getConfig.ts`, 2 other files |
 | `node:fs` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/removeFiles.ts`, `dbAdapters.ts`, 8 other files |
 | `node:os` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/seed.ts` |
 | `node:path` | part of Node, use Rust's standard library | `__helpers/shared/clearAndSeed/getUploadDirectories.ts`, `__helpers/shared/clearAndSeed/seed.ts`, `__helpers/shared/getTestSuiteDir.ts`, 177 other files |
 | `node:url` | part of Node, use Rust's standard library | `_community/config.ts`, `a11y/config.ts`, `access-control/getConfig.ts`, 171 other files |
-| `nodemailer` | look for a crate, or write the part you need | `email-nodemailer/config.ts` |
+| `nodemailer` | `cargohold::smtp_email` sends the emails | `email-nodemailer/config.ts` |
 | `qs-esm` | look for a crate, or write the part you need | `__helpers/shared/clearAndSeed/reInitEndpoint.ts`, `__helpers/shared/clearAndSeed/reInitializeDB.ts`, `field-error-states/collections/PrevValue/index.ts` |
 | `sharp` | look for a crate, or write the part you need | `__helpers/shared/mediaSharpTransformer.ts`, `admin/config.ts`, `buildConfigWithDefaults.ts`, 6 other files |
-| `uuid` | look for a crate, or write the part you need | `auth/seed.ts` |
+| `uuid` | the most used functions are in `cargohold::js`, others are listed as left to do | `auth/seed.ts` |
 | `zod` | look for a crate, or write the part you need | `plugin-mcp/config.ts` |

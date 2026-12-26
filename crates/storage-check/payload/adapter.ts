@@ -2,12 +2,17 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 
 import * as payloadPostgres from '@payloadcms/db-postgres'
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { appendFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
+import { setImmediate } from 'node:timers/promises'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { ValidationError } from 'payload'
 import { getNestedRelationshipReadConstraint } from 'payload/internal'
 
 import { errorFromWire } from '../__cargohold/errors.js'
+import { sqliteClient } from '../__cargohold/sqlite.js'
 import { describeAdapter, describeConfig } from './describe.js'
 
 export * from '@payloadcms/db-postgres'
@@ -39,6 +44,9 @@ const methods = [
   'updateVersion',
   'upsert',
 ]
+
+setFlagsFromString('--expose_gc')
+const collectGarbage = runInNewContext('gc')
 
 const stopped = { error: { name: 'Error', message: 'The storage process stopped' } }
 
@@ -135,8 +143,11 @@ class Storage {
     if (!answer.error) {
       return answer.result
     }
-    const error = errorFromWire(answer.error)
-    if (error instanceof ValidationError) {
+    const error: any = errorFromWire(answer.error)
+    if (answer.isWriteConflict) {
+      error.codeName = 'WriteConflict'
+    }
+    if (error instanceof ValidationError && answer.error.data) {
       const { collection, errors, global, id } = answer.error.data
       throw new ValidationError(
         {
@@ -154,58 +165,100 @@ class Storage {
     throw error
   }
 
-  stop() {
+  async stop() {
     this.child.stdin.end()
+    if (!this.hasStopped) {
+      await once(this.child, 'exit')
+    }
   }
 }
 
-export const postgresAdapter = (args: any) => {
-  const outer: any = payloadPostgres.postgresAdapter(args)
+const freeFiles = async () => {
+  // A file stays locked until the statements of its closed client are collected
+  await setImmediate()
+  collectGarbage()
+}
+
+export const onStorage = (
+  build: (url: string) => any,
+  url: string,
+  hasTransactions: boolean,
+): any => {
+  const outer = build(url)
+  const isFile = outer.name === 'sqlite'
   return {
     ...outer,
-    fromPayload: (connectionString: string) =>
-      payloadPostgres.postgresAdapter({ ...args, pool: { ...args.pool, connectionString } }),
+    freeFiles,
+    fromPayload: build,
+    on: (other: string) => onStorage(build, other, hasTransactions),
     init({ payload }: any) {
       const adapter = outer.init({ payload })
       const { connect, destroy } = adapter
-      let storage: Storage | undefined
+      let storage: Promise<Storage | undefined> = Promise.resolve(undefined)
       let settings = ''
+      const stop = async () => (await storage)?.stop()
       const start = () => {
-        storage?.stop()
+        const stopping = stop()
         settings = JSON.stringify(describeAdapter(adapter))
-        storage = new Storage(args.pool.connectionString, adapter)
+        storage = stopping.then(() => new Storage(url, adapter))
       }
-      const stored = () => {
+      const call = async (method: string, parameters?: any) => {
         if (settings !== JSON.stringify(describeAdapter(adapter))) {
           start()
         }
-        return storage!
+        return (await storage)!.call(method, parameters)
       }
 
       adapter.connect = async function (...parameters: any[]) {
+        if (isFile) {
+          await stop()
+          adapter.client = undefined
+        }
+        if (outer.name === 'mongoose') {
+          adapter.ensureIndexes = false
+          adapter.connectOptions = { ...adapter.connectOptions, autoIndex: false }
+        }
         await connect.apply(this, parameters)
+        if (isFile) {
+          adapter.client.close()
+          Object.assign(adapter.client, sqliteClient(call))
+          await freeFiles()
+        }
         start()
       }
+      adapter.pushSchema = () => call('pushSchema')
       adapter.destroy = async function (...parameters: any[]) {
-        storage?.stop()
+        await stop()
         await destroy?.apply(this, parameters)
       }
       for (const method of methods) {
         adapter[method] = async (parameters: any) => {
+          if (method === 'create') {
+            // Payload's storage changes the caller's object too, and a test relies on it
+            parameters.data.createdAt ||= new Date().toISOString()
+          }
           const isGlobal = method === 'deleteVersions' && parameters.globalSlug
           const name = isGlobal ? 'deleteGlobalVersions' : method
-          const result = await stored().call(name, parameters)
+          const result = await call(name, parameters)
           return method === 'deleteVersions' ? [] : result
         }
       }
-      if (args.transactionOptions !== false) {
-        adapter.beginTransaction = async () => stored().call('beginTransaction')
+      if (hasTransactions) {
+        adapter.beginTransaction = async () => call('beginTransaction')
         adapter.commitTransaction = async (transaction: any) =>
-          stored().call('commitTransaction', { transaction })
+          call('commitTransaction', { transaction })
         adapter.rollbackTransaction = async (transaction: any) =>
-          stored().call('rollbackTransaction', { transaction })
+          call('rollbackTransaction', { transaction })
       }
       return adapter
     },
   }
 }
+
+export const postgresAdapter = (args: any) =>
+  onStorage(
+    (connectionString) =>
+      payloadPostgres.postgresAdapter({ ...args, pool: { ...args.pool, connectionString } }),
+    args.pool.connectionString,
+    args.transactionOptions !== false,
+  )

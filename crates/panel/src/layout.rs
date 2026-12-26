@@ -1,13 +1,13 @@
 use std::sync::LazyLock;
 
 use cargohold_contracts::{
-    Component, Direction, Document, Element, FilterLocalesArgs, LanguageOption, Layout, Node,
-    PreferenceSource, Req, Result, SanitizedConfig, Theme, Value, json,
+    Component, ComponentDataArgs, Direction, Document, Element, FilterLocalesArgs, LanguageOption,
+    Layout, Node, PreferenceSource, Req, Result, SanitizedConfig, Theme, Value, json,
 };
 
 use crate::{
     client_config::ClientConfigs,
-    component,
+    component, component_data,
     context::{Context, cookie},
     preferences,
 };
@@ -32,6 +32,15 @@ pub(crate) async fn layout(configs: &ClientConfigs, context: Context) -> Result<
     let flag = |key: &str, name: &str| preferences.get(key)?.get(name)?.as_bool();
     let mut client_config = configs.for_user(&req);
     filter_locales(&req, &mut client_config).await?;
+    let mut providers = providers(config);
+    let args = ComponentDataArgs {
+        req: req.clone(),
+        collection_slug: None,
+        global_slug: None,
+        id: None,
+        view_type: None,
+    };
+    component_data::load(&args, providers.iter_mut().collect()).await?;
     let language = &*req.i18n.language;
     Ok(Layout {
         client_config,
@@ -50,7 +59,7 @@ pub(crate) async fn layout(configs: &ClientConfigs, context: Context) -> Result<
         language_options: language_options(config),
         locale: req.locale.as_ref().map(|locale| locale.as_str().into()),
         permissions: user.is_some().then_some(permissions),
-        providers: providers(config),
+        providers,
         should_show_help_tooltips: flag(preferences::HELP_TOOLTIPS, "showHelpTooltips")
             != Some(false),
         suppress_hydration_warning: matches!(config.admin.theme, Theme::All)

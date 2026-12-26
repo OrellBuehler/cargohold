@@ -7,11 +7,15 @@ use indexmap::IndexMap;
 
 use crate::{
     layout::{Entity, Relations},
-    read::{Plan, Reading},
+    read::{Plan, Reading, convert, returned},
     schema::{Column, ColumnKind, IdColumn, Table},
-    sql::{Sql, array_literal, bind_column, value_text},
+    sql::{Sql, bind_column, value_text},
+    sqlite,
     store::{Batch, Context, Failure, Store},
-    write::{Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, writes},
+    write::{
+        Cell, Mode, Push, Related, Row, Side, Spot, Target, Writes, is_main_row_only, is_truthy,
+        writes,
+    },
 };
 
 const MAX_BINDS: usize = 65_535;
@@ -26,6 +30,7 @@ pub(crate) struct Save<'a> {
     pub data: Document,
     pub custom_id: Option<Id>,
     pub restoring: bool,
+    pub is_version: bool,
     pub returning: bool,
     pub select: Option<&'a Select>,
 }
@@ -42,6 +47,7 @@ impl<'a> Save<'a> {
             data,
             custom_id: None,
             restoring: false,
+            is_version: false,
             returning: true,
             select: None,
         }
@@ -71,20 +77,22 @@ fn path_pattern(prefix: &str) -> String {
 }
 
 fn starts_with(column: &str, prefix: &str) -> Sql {
+    let mut pattern = Sql::from(" like ");
+    pattern.bind(Some(path_pattern(prefix)));
+    let length = prefix.chars().count();
+    let mut start = Sql::from(format!(", 1, {length}) = ").as_str());
+    start.bind(Some(prefix.into()));
     let mut sql = Sql::default();
-    sql.name(column)
-        .push(" like ")
-        .bind(Some(path_pattern(prefix)));
+    sql.either("", "substr(")
+        .name(column)
+        .either(pattern, start);
     sql
 }
 
 fn any_locale(column: &str, locales: &[&str]) -> Sql {
     let locales = locales.iter().map(|&locale| Some(locale.to_string()));
     let mut sql = Sql::default();
-    sql.name(column)
-        .push(" = any(")
-        .bind(Some(array_literal(locales)))
-        .push(")");
+    sql.name(column).is_any(locales);
     sql
 }
 
@@ -130,7 +138,7 @@ impl Store {
 
     pub(crate) async fn save(&self, ctx: Context<'_>, save: Save<'_>) -> Result<Option<Saved>> {
         let (entity, owner, id) = (save.entity, save.owner, save.id.clone());
-        let mut batch = Batch::new(ctx.connection);
+        let mut batch = self.new_batch(ctx);
         match self.save_rows(&mut batch, save).await {
             Ok(saved) => Ok(saved),
             Err(failure) => {
@@ -189,6 +197,7 @@ impl Store {
             mut data,
             custom_id,
             restoring,
+            is_version,
             returning,
             select,
             ..
@@ -203,12 +212,17 @@ impl Store {
         };
         let is_update = target.is_some();
         let own_id = data.get("id").filter(|_| self.allow_id_on_create).cloned();
-        if !is_update && data.get("createdAt").is_none_or(Value::is_null) {
+        if !is_update && !data.get("createdAt").is_some_and(is_truthy) {
             data.insert("createdAt".into(), now_iso().into());
         }
         let mode = Mode {
             atomic: is_update && !restoring && is_main_row_only(&entity.rows.fields, &data),
             restoring,
+            blank_locales: if is_version {
+                &self.schema.locales
+            } else {
+                &[]
+            },
         };
         let mut writes = writes(&entity.rows, data, mode)?;
         if !is_update && let Some(id) = custom_id.map(Value::from).or(own_id) {
@@ -219,23 +233,24 @@ impl Store {
             true => Some(Plan::new(self, entity, Reading::new(select))?),
             false => None,
         };
-        let is_simple = writes.is_simple();
+        let is_simple = writes.is_simple() && !(self.is_sqlite() && plan.is_some());
         if !is_simple || !before.is_empty() {
             batch.begin();
         }
         before.into_iter().for_each(|sql| batch.add(sql));
+        let id_kind = entity.rows.id_kind(&self.schema);
         let output = match &plan {
             Some(plan) if is_simple => plan.expression(),
             _ => {
-                let mut id = Sql::from("json_build_array(");
-                id.column("doc", "id").push(")");
-                id
+                let mut id = Sql::default();
+                id.either("\"doc\".", "").push("\"id\"");
+                returned(&[(id_kind, id)])
             }
         };
         let row = std::mem::take(&mut writes.main.row);
         let statement = match target {
             None => {
-                let mut sql = self.insert(table, &[&row], " as doc").remove(0);
+                let mut sql = self.insert(table, &[&row], " as doc")?.remove(0);
                 sql.push(" returning ").append(output);
                 Some(sql)
             }
@@ -259,7 +274,7 @@ impl Store {
                         let mut select = Sql::from("select ");
                         select.append(output).append(sql);
                         if !is_simple {
-                            select.push(" for no key update");
+                            select.either(" for no key update", "");
                         }
                         Some(select)
                     }
@@ -274,7 +289,7 @@ impl Store {
                 return Ok(Some(Saved { id, document: None }));
             }
             (id, Some(statement)) if is_simple => {
-                let Some(row) = batch.finish(Some(statement)).await?.into_iter().next() else {
+                let Some(mut row) = batch.finish(Some(statement)).await?.into_iter().next() else {
                     return Ok(None);
                 };
                 return Ok(Some(match &plan {
@@ -286,18 +301,18 @@ impl Store {
                         }
                     }
                     None => Saved {
-                        id: id.unwrap_or_else(|| row[0].clone()),
+                        id: id.unwrap_or_else(|| convert(id_kind, row[0].take())),
                         document: None,
                     },
                 }));
             }
             (_, Some(statement)) => {
                 let rows = batch.fetch(vec![statement]).await?;
-                let Some(row) = rows.into_iter().flatten().next() else {
+                let Some(mut row) = rows.into_iter().flatten().next() else {
                     batch.finish(None).await?;
                     return Ok(None);
                 };
-                row[0].clone()
+                convert(id_kind, row[0].take())
             }
             (None, None) => return Ok(None),
         };
@@ -438,9 +453,7 @@ impl Store {
             for (locale, paths) in paths {
                 let paths = paths.into_iter().map(|path| Some(path.to_string()));
                 let mut sql = delete_children(&table.name, "parent_id", id);
-                sql.push(" and \"path\" = any(")
-                    .bind(Some(array_literal(paths)))
-                    .push(")");
+                sql.push(" and \"path\"").is_any(paths);
                 if table.columns.contains_key("locale") {
                     match locale {
                         Some(locale) => {
@@ -502,20 +515,17 @@ impl Store {
         pushed: Vec<Related>,
         removed: Vec<Related>,
     ) -> Result<()> {
-        let column = |slug: &str| {
-            target
-                .targets
-                .get(slug)
-                .ok_or_else(|| Error::internal(format!("{} cannot point to {slug}.", target.table)))
+        let column = |relation: &Related| {
+            let column = target.targets.get(&relation.to);
+            column.filter(|_| is_truthy(&relation.id))
         };
+        let columns = &self.table(&target.table)?.columns;
         let mut values = Vec::with_capacity(relations.len());
         for relation in relations {
-            column(&relation.to)?;
-            let (key, _) = self
-                .table(&target.table)?
-                .columns
-                .get_key_value(&format!("{}ID", relation.to))
-                .ok_or_else(|| Error::internal("A relation has no column."))?;
+            let key = columns.get_key_value(&format!("{}ID", relation.to));
+            let (Some((key, _)), Some(_)) = (key, column(&relation)) else {
+                continue;
+            };
             let mut row = spot_row(relation.spot, relation.order, id);
             row.insert(key.as_str(), Cell::Value(relation.id));
             values.push(row);
@@ -533,7 +543,9 @@ impl Store {
             equals(sql, &column.name, &relation.id);
         };
         for relation in pushed {
-            let column = column(&relation.to)?;
+            let Some(column) = column(&relation) else {
+                continue;
+            };
             let mut sql = Sql::from("insert into ");
             sql.table(&target.table)
                 .push(" (\"parent_id\", \"path\", \"order\", ")
@@ -542,7 +554,10 @@ impl Store {
                 sql.push(", \"locale\"");
             }
             sql.push(") select ").bind(value_text(id));
-            sql.push("::").push(&self.id_type(&target.table, "parent")?);
+            sql.either(
+                format!("::{}", self.id_type(&target.table, "parent")?).as_str(),
+                "",
+            );
             sql.push(", ").bind(Some(relation.spot.path.clone()));
             sql.push(", (select coalesce(max(\"order\"), 0) + 1 from ");
             sql.table(&target.table).push(" where ");
@@ -560,9 +575,12 @@ impl Store {
             batch.add(sql);
         }
         for relation in removed {
+            let Some(column) = column(&relation) else {
+                continue;
+            };
             let mut sql = Sql::from("delete from ");
             sql.table(&target.table).push(" where ");
-            matches(&mut sql, &relation, column(&relation.to)?);
+            matches(&mut sql, &relation, column);
             batch.add(sql);
         }
         Ok(())
@@ -589,8 +607,8 @@ impl Store {
                 .table(table)
                 .is_some_and(|table| table.columns.contains_key("_locale"));
             let locale = if has_locale { "\"_locale\"" } else { "null" };
-            let mut sql = Sql::from("select json_build_array(");
-            sql.push(locale);
+            let mut sql = Sql::from("select ");
+            sql.array().push(locale);
             sql.push(", max(\"_order\"), count(*)) from ").table(table);
             sql.push(" where ");
             equals(&mut sql, "_parent_id", id);
@@ -650,34 +668,42 @@ impl Store {
                 }
                 let definition = self.table(table)?;
                 let rows: Vec<_> = targets.iter().map(|(_, target)| &target.row).collect();
-                let inserts = self.insert(definition, &rows, "");
+                let inserts = self.insert(definition, &rows, "")?;
                 if !has_children {
                     inserts.into_iter().for_each(|sql| batch.add(sql));
                     continue;
                 }
-                let keys: Vec<_> = ["_parentID", "_path", "_locale", "_order"]
+                let columns: Vec<_> = ["id", "_parentID", "_path", "_locale", "_order"]
                     .into_iter()
-                    .filter(|key| definition.columns.contains_key(*key))
+                    .filter_map(|key| Some((key, definition.columns.get(key)?)))
                     .collect();
+                let output: Vec<_> = columns
+                    .iter()
+                    .map(|(_, column)| {
+                        let mut name = Sql::default();
+                        name.name(&column.name);
+                        (&column.kind, name)
+                    })
+                    .collect();
+                let output = returned(&output);
                 let count = inserts.len();
                 statements.extend(inserts.into_iter().map(|mut sql| {
-                    sql.push(" returning json_build_array(\"id\"");
-                    for key in &keys {
-                        sql.push(", ").name(&definition.columns[*key].name);
-                    }
-                    sql.push(")");
+                    sql.push(" returning ").append(output.clone());
                     sql
                 }));
-                waiting.push((targets, keys, locales, count));
+                waiting.push((targets, columns, locales, count));
             }
             if statements.is_empty() {
                 break;
             }
             let mut results = batch.fetch(statements).await?.into_iter();
-            for (targets, keys, locales, count) in waiting {
+            for (targets, columns, locales, count) in waiting {
                 let mut ids: HashMap<String, Value> = HashMap::new();
                 for row in results.by_ref().take(count).flatten() {
-                    if let Value::Array(mut row) = row {
+                    if let Value::Array(row) = row {
+                        let row = row.into_iter().zip(&columns);
+                        let row = row.map(|(value, (_, column))| convert(&column.kind, value));
+                        let mut row: Vec<_> = row.collect();
                         let id = row.remove(0);
                         ids.insert(Value::Array(row).to_string(), id);
                     }
@@ -685,7 +711,8 @@ impl Store {
                 let mut locale_values = Vec::new();
                 let mut choices: IndexMap<&str, Vec<Row<'_>>> = IndexMap::new();
                 for (_, target) in targets {
-                    let key = keys.iter().map(|key| match target.row.get(key) {
+                    let keys = columns[1..].iter();
+                    let key = keys.map(|(key, _)| match target.row.get(key) {
                         Some(Cell::Value(value)) => value.clone(),
                         _ => Value::Null,
                     });
@@ -720,19 +747,26 @@ impl Store {
     fn insert_all(&self, batch: &mut Batch<'_>, table: &str, rows: &[Row<'_>]) -> Result<()> {
         if !rows.is_empty() {
             let rows: Vec<_> = rows.iter().collect();
-            let inserts = self.insert(self.table(table)?, &rows, "");
+            let inserts = self.insert(self.table(table)?, &rows, "")?;
             inserts.into_iter().for_each(|sql| batch.add(sql));
         }
         Ok(())
     }
 
-    fn insert(&self, table: &Table, rows: &[&Row<'_>], alias: &str) -> Vec<Sql> {
+    fn insert(&self, table: &Table, rows: &[&Row<'_>], alias: &str) -> Result<Vec<Sql>> {
         let is_v7 = self.schema.options.id == IdColumn::UuidV7;
+        let is_sqlite = self.is_sqlite();
+        let max_binds = if is_sqlite {
+            sqlite::MAX_BINDS
+        } else {
+            MAX_BINDS
+        };
         let columns: Vec<_> = table
             .columns
             .iter()
             .filter(|(key, column)| {
-                let is_generated = is_v7 && column.primary_key && column.kind == ColumnKind::Uuid;
+                let is_generated =
+                    (is_v7 || is_sqlite) && column.primary_key && column.kind == ColumnKind::Uuid;
                 is_generated || rows.iter().any(|row| row.contains_key(key.as_str()))
             })
             .collect();
@@ -740,7 +774,7 @@ impl Store {
         head.table(&table.name).push(alias);
         if columns.is_empty() {
             head.push(" default values");
-            return vec![head];
+            return Ok(vec![head]);
         }
         let names = columns.iter().map(|(_, column)| {
             let mut name = Sql::default();
@@ -750,7 +784,7 @@ impl Store {
         head.push(" (")
             .append(Sql::joined(", ", names))
             .push(") values ");
-        rows.chunks(MAX_BINDS / columns.len())
+        rows.chunks((max_binds / columns.len()).max(1))
             .map(|rows| {
                 let mut sql = head.clone();
                 for (index, row) in rows.iter().enumerate() {
@@ -761,6 +795,9 @@ impl Store {
                         }
                         match row.get(key.as_str()) {
                             Some(Cell::Value(value)) => bind_column(&mut sql, column, value),
+                            _ if is_sqlite => {
+                                sql.append(sqlite::default_value(column, is_v7)?);
+                            }
                             Some(Cell::Add(_)) => {
                                 sql.push("default");
                             }
@@ -774,7 +811,7 @@ impl Store {
                     }
                     sql.push(")");
                 }
-                sql
+                Ok(sql)
             })
             .collect()
     }

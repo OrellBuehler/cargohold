@@ -3,10 +3,10 @@ use serde_json::Value;
 
 use super::{
     Kind, Part, Result, Stop, Term, Translator,
+    callbacks::only_expressions,
+    errors::status_name,
     outputs::constant_json,
-    part, snake,
-    statements::status_name,
-    stop,
+    part, snake, stop,
     values::{Property, constant_code},
 };
 use crate::{project::Resolved, rust::quote};
@@ -38,8 +38,10 @@ impl<'a> Translator<'_, 'a> {
 
     pub fn web_call(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
         let first = call.arguments.first().and_then(Argument::as_expression);
-        if let Some(Part::Static(callee)) = part(&call.callee) {
-            return self.hash(callee.property.name.as_str(), &callee.object, first);
+        if let Some(Part::Static(callee)) = part(&call.callee)
+            && let Some(term) = self.hash(callee.property.name.as_str(), &callee.object, first)?
+        {
+            return Ok(Some(term));
         }
         if self.is_global(&call.callee) {
             return match (self.snippet(&call.callee).as_str(), first) {
@@ -49,6 +51,33 @@ impl<'a> Translator<'_, 'a> {
                 }
                 _ => Ok(None),
             };
+        }
+        if let (Some("randomBytes"), Some(length)) =
+            (self.crypto_function(&call.callee).as_deref(), first)
+        {
+            let length = self.value(length)?;
+            let Some(length) = length.constant.as_u64() else {
+                return stop("computes a number of random bytes");
+            };
+            return Ok(Some(Term::new(
+                format!("random_bytes({length})"),
+                Kind::Raw,
+            )));
+        }
+        if self.crypto_function(&call.callee).as_deref() == Some("randomInt") {
+            let Some(limits) = only_expressions(&call.arguments) else {
+                return stop("spreads a list");
+            };
+            let (start, end) = match limits.as_slice() {
+                [end] => ("0.0".into(), self.value(end)?),
+                [start, end] => {
+                    let start = self.value(start)?;
+                    (self.number(&start)?, self.value(end)?)
+                }
+                _ => return stop("calls `randomInt` in an unusual way"),
+            };
+            let code = format!("random_int({start}, {})", self.number(&end)?);
+            return Ok(Some(Term::new(code, Kind::Number)));
         }
         let Some(name) = self.package_function(&call.callee) else {
             return Ok(None);
@@ -123,27 +152,19 @@ impl<'a> Translator<'_, 'a> {
             return Ok(None);
         };
         let first = call.arguments.first().and_then(Argument::as_expression);
-        let is_hex = |own: &mut Self| match encoding {
-            Some(encoding) => Ok(own.value(encoding)?.constant == "hex"),
-            None => Ok(false),
+        let is_hex = match encoding {
+            Some(encoding) => self.value(encoding)?.constant == "hex",
+            None => false,
         };
         if method == "toString" {
-            if self.crypto_function(&call.callee).as_deref() != Some("randomBytes") {
-                return Ok(None);
-            }
+            let is_random = self.crypto_function(&call.callee).as_deref() == Some("randomBytes");
             let length = match first {
-                Some(length) => self.value(length)?.constant.as_u64(),
-                None => None,
+                Some(length) if is_random && is_hex => self.value(length)?.constant.as_u64(),
+                _ => None,
             };
-            return match (length, is_hex(self)?) {
-                (Some(length), true) => {
-                    let code = format!("random_hex({length})");
-                    Ok(Some(Term::new(code, Kind::Text)))
-                }
-                _ => stop("writes random bytes in an unusual way"),
-            };
+            return Ok(length.map(|length| Term::new(format!("random_hex({length})"), Kind::Text)));
         }
-        let (Some(Part::Static(update)), Some(text)) = (part(&call.callee), first) else {
+        let (Some(Part::Static(update)), Some(content)) = (part(&call.callee), first) else {
             return Ok(None);
         };
         let Some(Part::Call(create)) = part(&update.object) else {
@@ -156,19 +177,53 @@ impl<'a> Translator<'_, 'a> {
         else {
             return Ok(None);
         };
-        if self.value(algorithm)?.constant != "sha256" || !is_hex(self)? {
+        let algorithm = self.value(algorithm)?.constant;
+        let Some(algorithm @ ("sha256" | "sha512")) = algorithm.as_str() else {
             return stop(format!("calls `{name}` in an unusual way"));
-        }
-        let text = self.value(text)?;
-        let text = self.by_reference(&text)?;
-        let code = match (name, arguments.next()) {
-            ("createHmac", Some(key)) => {
-                let key = self.value(key)?;
-                format!("hmac_sha256_hex({}, {text})", self.by_reference(&key)?)
-            }
-            _ => format!("sha256_hex({text})"),
         };
-        Ok(Some(Term::new(code, Kind::Text)))
+        let content = self.content(content)?;
+        let (function, content) = match (name, arguments.next()) {
+            ("createHmac", Some(key)) => {
+                let key = self.content(key)?;
+                (format!("hmac_{algorithm}"), format!("{key}, {content}"))
+            }
+            _ => (algorithm.into(), content),
+        };
+        if is_hex && algorithm == "sha256" {
+            let code = format!("{function}_hex({content})");
+            return Ok(Some(Term::new(code, Kind::Text)));
+        }
+        let bytes = Term::new(format!("{function}({content})"), Kind::Raw);
+        match encoding {
+            Some(encoding) => self.bytes_as_text(&bytes, Some(encoding)).map(Some),
+            None => Ok(Some(bytes)),
+        }
+    }
+
+    pub fn content(&mut self, value: &Expression<'a>) -> Result<String> {
+        let term = self.value(value)?;
+        match term.kind {
+            Kind::Raw if term.is_place => Ok(format!("&{}", term.code)),
+            Kind::Raw => Ok(term.code),
+            Kind::Bytes if term.constant == "utf8" => Ok(term.code),
+            Kind::Bytes => self.bytes(&term),
+            _ => self.by_reference(&term),
+        }
+    }
+
+    pub fn is_same_secret(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        if self.crypto_function(&call.callee).as_deref() != Some("timingSafeEqual") {
+            return Ok(None);
+        }
+        let Some([one, two]) = only_expressions(&call.arguments)
+            .as_deref()
+            .and_then(<[_]>::as_array)
+            .copied()
+        else {
+            return Ok(None);
+        };
+        let (one, two) = (self.content(one)?, self.content(two)?);
+        Ok(Some(format!("is_same_secret({one}, {two})")))
     }
 
     pub fn web_value(
@@ -180,7 +235,7 @@ impl<'a> Translator<'_, 'a> {
         let (own, kind) = match (object.kind, method) {
             (Kind::Headers, "get") => ("header", Kind::Header),
             (Kind::Cookies, "get") => ("cookie", Kind::Scalar),
-            (Kind::Query, "get") => ("query_param", Kind::Scalar),
+            (Kind::LinkParams | Kind::Params | Kind::Query, "get") => ("query_param", Kind::Scalar),
             _ => return Ok(None),
         };
         let name = self.value(name)?;
@@ -216,8 +271,22 @@ impl<'a> Translator<'_, 'a> {
                 )))
             }
             ("`URL`", Some(address)) => match self.value(address) {
-                Ok(term) if term.kind == Kind::Address => Ok(Some(term)),
-                _ => Ok(None),
+                Ok(term) if matches!(term.kind, Kind::Address | Kind::Link) => Ok(Some(term)),
+                Err(stop @ Stop::Throws) => Err(stop),
+                Err(_) => Ok(None),
+                Ok(term) => {
+                    self.must_throw()?;
+                    let address = self.by_reference(&term)?;
+                    let base = new.arguments.get(1).and_then(Argument::as_expression);
+                    let code = match base {
+                        Some(base) => {
+                            let base = self.value(base)?;
+                            format!("Url::based({address}, {})?", self.by_reference(&base)?)
+                        }
+                        None => format!("Url::new({address})?"),
+                    };
+                    Ok(Some(Term::new(code, Kind::Link)))
+                }
             },
             _ => Ok(None),
         }
@@ -285,6 +354,9 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn fetched(&mut self, object: &Term, method: &str) -> Result<Term> {
+        if matches!(method, "arrayBuffer" | "bytes") {
+            return Ok(Term::new(format!("{}.bytes()", object.code), Kind::Raw));
+        }
         if method == "text" {
             return Ok(Term::new(format!("{}.text()", object.code), Kind::Text));
         }
@@ -297,6 +369,7 @@ impl<'a> Translator<'_, 'a> {
             return stop("computes an email");
         };
         let mut code = String::from("EmailMessage::default()");
+        let mut parts = Vec::new();
         for option in self.properties(message)? {
             let Property::Value(key, value) = option else {
                 return stop("computes an email");
@@ -314,10 +387,22 @@ impl<'a> Translator<'_, 'a> {
                     }
                     _ => format!("addresses({})", self.by_reference(&term)?),
                 },
-                "from" | "html" | "replyTo" | "subject" | "text" => self.slug(&term)?,
+                "from" | "html" | "replyTo" | "subject" | "text"
+                    if matches!(term.kind, Kind::Constant | Kind::Text) =>
+                {
+                    self.slug(&term)?
+                }
+                "from" | "html" | "replyTo" | "subject" | "text" => {
+                    let value = self.reference(&term)?;
+                    parts.push(format!("{}: {value}.string()", snake(&key)));
+                    continue;
+                }
                 _ => return stop(format!("sends an email with `{key}`")),
             };
             code.push_str(&format!(".{}({value})", snake(&key)));
+        }
+        if !parts.is_empty() {
+            code = format!("EmailMessage {{ {}, ..{code} }}", parts.join(", "));
         }
         self.wait(&format!("{}.send_email({code})", object.code), Kind::Item)
     }
@@ -430,16 +515,12 @@ impl<'a> Translator<'_, 'a> {
                 let address = self.value(address)?;
                 let address = self.by_reference(&address)?;
                 let status = match second {
-                    Some(status) => self.value(status)?.constant.as_u64(),
-                    None if name.starts_with("`Next") => Some(307),
-                    None => Some(302),
-                };
-                let Some(status) = status else {
-                    return stop("computes the status of a response");
+                    Some(status) => self.status(status)?,
+                    None if name.starts_with("`Next") => "StatusCode::TEMPORARY_REDIRECT".into(),
+                    None => "StatusCode::FOUND".into(),
                 };
                 Ok(format!(
-                    "empty_response(StatusCode::{}).with_header(\"Location\", {address})",
-                    status_name(status)?
+                    "empty_response({status}).with_header(\"Location\", {address})"
                 ))
             }
             ("`Response`" | "`NextResponse`", _) => {
@@ -452,6 +533,10 @@ impl<'a> Translator<'_, 'a> {
                     || body.kind == Kind::Constant && body.constant.is_null();
                 Ok(match (is_empty, body.kind) {
                     (true, _) => format!("empty_response({status}){headers}"),
+                    (_, Kind::Raw) => {
+                        let clone = if body.is_place { ".clone()" } else { "" };
+                        format!("bytes_response({status}, {}{clone}){headers}", body.code)
+                    }
                     (_, Kind::Scalar | Kind::Text) | (_, Kind::Constant) => {
                         let body = self.by_reference(&body)?;
                         format!("text_response({status}, {body}){headers}")
@@ -464,7 +549,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn response_options(&mut self, options: Option<&Expression<'a>>) -> Result<(String, String)> {
-        let mut status = 200;
+        let mut status = "StatusCode::OK".to_string();
         let mut headers = String::new();
         let options = match options.map(Expression::get_inner_expression) {
             None => return Ok(("StatusCode::OK".into(), headers)),
@@ -474,10 +559,7 @@ impl<'a> Translator<'_, 'a> {
         for option in options {
             match option {
                 Property::Value(key, value) if key == "status" => {
-                    let Some(own) = self.value(value)?.constant.as_u64() else {
-                        return stop("computes the status of a response");
-                    };
-                    status = own;
+                    status = self.status(value)?;
                 }
                 Property::Value(key, value) if key == "headers" => {
                     headers = self.own_headers(value)?;
@@ -486,7 +568,27 @@ impl<'a> Translator<'_, 'a> {
                 _ => return stop("computes the options of a response"),
             }
         }
-        Ok((format!("StatusCode::{}", status_name(status)?), headers))
+        Ok((status, headers))
+    }
+
+    pub fn status(&mut self, status: &Expression<'a>) -> Result<String> {
+        if let Expression::ConditionalExpression(choice) = status.get_inner_expression() {
+            let test = self.condition(&choice.test)?;
+            if test.as_constant().is_none() {
+                let yes = self.status(&choice.consequent)?;
+                let no = self.status(&choice.alternate)?;
+                return Ok(format!(
+                    "if {} {{ {yes} }} else {{ {no} }}",
+                    test.into_code()
+                ));
+            }
+        }
+        let status = self.value(status)?;
+        match (status.kind, status.constant.as_u64()) {
+            (Kind::Undefined, _) => Ok("StatusCode::OK".into()),
+            (_, Some(status)) => Ok(format!("StatusCode::{}", status_name(status)?)),
+            _ => Ok(format!("status_code({})?", self.by_reference(&status)?)),
+        }
     }
 
     fn own_headers(&mut self, value: &Expression<'a>) -> Result<String> {
