@@ -60,7 +60,7 @@ The files in `crates/richtext/tests/payload` hold the answers of Payload's own c
 - A check of a field inside a node does not get the ID of the node as document ID.
 - Markdown with a tag that is never closed or a property that cannot be read is an error. Payload answers with an empty text, and the content is lost.
 - Text on the line of a block's closing tag follows the block. Payload fails there.
-- An unknown node type is an error when Markdown is written. Payload answers with an empty text.
+- An unknown node type, or a root without a type, is an error when Markdown is written. Payload answers with an empty text.
 - Lists in Markdown nest 20 levels deep, and so do blocks. Deeper lists stay at level 20, deeper blocks are an error.
 - Properties of a block in Markdown are read as plain JavaScript values. Payload uses the package JSOX, which also has a notation of its own for dates and byte arrays.
 - `context.internal.richText` is not set in hooks. Payload keeps its working data there.

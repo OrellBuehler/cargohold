@@ -30,6 +30,7 @@
 ["frontmatter","---\ntitle: One\ntags: [a, \"b\", 'c']\n---\n\n# Hello\n\nText",{"content":"# Hello\n\nText","frontmatter":"---\ntitle: One\ntags: [a, \"b\", 'c']\n---"},{"title":"One","tags":"[a, \"b\", 'c']"},"---\ntitle: One\ntags: [a, \"b\", 'c']\n---\n"]
 ["frontmatter","---\ntitle: \"One: two\"\ndraft: true\norder: 3\n---\nText",{"content":"Text","frontmatter":"---\ntitle: \"One: two\"\ndraft: true\norder: 3\n---"},{"title":"\"One: two\"","draft":"true","order":"3"},"---\ntitle: \"One: two\"\ndraft: true\norder: 3\n---\n"]
 ["frontmatter","---\ntitle: One\n---",{"content":"---\ntitle: One\n---","frontmatter":""},{},null]
+["frontmatter","---\nb: 1\n10: ten\n01: text\n2: two\n---\nText",{"content":"Text","frontmatter":"---\nb: 1\n10: ten\n01: text\n2: two\n---"},{"2":"two","10":"ten","b":"1","01":"text"},"---\n2: two\n10: ten\nb: 1\n01: text\n---\n"]
 ["frontmatter","# No frontmatter\n---\na: b\n---",{"content":"# No frontmatter\n---\na: b\n---","frontmatter":""},{},null]
 ["frontmatter","---\n\nempty: \n key: x \n---\n\nText\n",{"content":"Text","frontmatter":"---\n\nempty: \n key: x \n---"},{"":"","empty":"","key":"x"},"---\n: \nempty: \nkey: x\n---\n"]
 ["frontmatter","",{"content":"","frontmatter":""},{},null]
