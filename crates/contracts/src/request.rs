@@ -27,6 +27,8 @@ pub enum Api {
     #[default]
     #[serde(rename = "local")]
     Local,
+    #[serde(rename = "MCP")]
+    Mcp,
 }
 
 #[derive(Clone)]

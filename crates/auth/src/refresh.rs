@@ -66,7 +66,7 @@ async fn refresh_in(
     };
     let depth = match req.api {
         Api::GraphQL => 0,
-        Api::Rest | Api::Local => auth_of(collection)?.depth,
+        Api::Rest | Api::Local | Api::Mcp => auth_of(collection)?.depth,
     };
     let user = result.user.to_document();
     let user = with_read_access(&req, collection, user, Some(depth), false, false).await?;
