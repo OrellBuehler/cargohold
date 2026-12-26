@@ -31,6 +31,12 @@ pub trait ObjectSource: Send + Sync {
     ) -> Result<Option<Body>>;
 }
 
+pub fn header_value(text: &str) -> Result<HeaderValue> {
+    let latin: Option<Vec<u8>> = text.chars().map(|char| u8::try_from(char).ok()).collect();
+    let bytes = latin.unwrap_or_else(|| text.into());
+    Ok(HeaderValue::from_bytes(&bytes)?)
+}
+
 fn answer(status: StatusCode, body: impl Into<Body>) -> Response {
     let mut response = Response::new(body.into());
     *response.status_mut() = status;
@@ -76,8 +82,9 @@ async fn read(
     let content_type = content_type.unwrap_or("application/octet-stream");
     headers.insert(CONTENT_TYPE, HeaderValue::from_str(content_type)?);
     restrict_xml(content_type, &mut headers);
-    if let Some(etag) = &object.etag {
-        headers.insert(ETAG, HeaderValue::from_str(etag)?);
+    let etag = object.etag.as_deref().map(header_value).transpose()?;
+    if let Some(etag) = &etag {
+        headers.insert(ETAG, etag.clone());
     }
     if !transform {
         let collection = req.cms.collection(&args.collection)?;
@@ -86,7 +93,7 @@ async fn read(
         }
         let get = |name| req.headers.get(name).filter(|value| !value.is_empty());
         let known = get(ETAG).or_else(|| get(IF_NONE_MATCH));
-        if known.is_some_and(|known| object.etag.as_deref() == known.to_str().ok()) {
+        if known.is_some_and(|known| Some(known) == etag.as_ref()) {
             *response.status_mut() = StatusCode::NOT_MODIFIED;
             *response.headers_mut() = headers;
             return Ok(Some(response));

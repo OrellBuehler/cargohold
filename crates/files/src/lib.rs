@@ -43,7 +43,7 @@ pub use cleanup::delete_files;
 pub use client::{Client, Outbound, Payload};
 pub use cloud::{
     AdminHandler, CloudAdapter, CloudCollection, CloudFile, CloudFolder, CloudStorage, CloudUpload,
-    ObjectSource, Reserved, StoredObject, serve_object,
+    ObjectSource, Reserved, StoredObject, header_value, serve_object,
 };
 pub use data::{merge_stored_data, take_upload_data};
 pub use from_url::file_from_url;

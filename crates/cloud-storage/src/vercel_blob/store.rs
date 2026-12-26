@@ -3,7 +3,9 @@ use std::{ops::RangeInclusive, sync::Arc};
 use async_trait::async_trait;
 use bytes::Bytes;
 use cargohold_contracts::{Body, Error, FileContent, Req, Response, Result, Value, json};
-use cargohold_files::{Client, ObjectSource, Outbound, Payload, StoredObject, encode_name};
+use cargohold_files::{
+    Client, ObjectSource, Outbound, Payload, StoredObject, encode_name, header_value,
+};
 use http::{
     HeaderMap, HeaderValue, Method,
     header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_DISPOSITION, LAST_MODIFIED, PRAGMA, RANGE},
@@ -380,8 +382,8 @@ impl ObjectSource for Store {
         let mut headers = HeaderMap::new();
         let cache = format!("public, max-age={}", self.max_age);
         headers.insert(CACHE_CONTROL, cache.try_into()?);
-        let disposition = blob.content_disposition.as_str();
-        headers.insert(CONTENT_DISPOSITION, disposition.try_into()?);
+        let disposition = header_value(&blob.content_disposition)?;
+        headers.insert(CONTENT_DISPOSITION, disposition);
         headers.insert(LAST_MODIFIED, time.as_str().try_into()?);
         Ok(Some(StoredObject {
             etag: Some(format!("\"{}-{}\"", path.unwrap_or_default(), time)),
