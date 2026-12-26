@@ -12,7 +12,7 @@ use cargohold_contracts::{
 };
 use mongodb::{
     Client,
-    bson::{Bson, doc},
+    bson::{Bson, Uuid, doc},
     error::UNKNOWN_TRANSACTION_COMMIT_RESULT,
     options::TransactionOptions,
 };
@@ -105,11 +105,7 @@ macro_rules! stored {
                 };
                 let mut session = self.client.start_session().await?;
                 session.start_transaction().with_options(options.clone()).await?;
-                let id = session.id().get("id").map(|id| match id {
-                    Bson::Binary(id) => id.bytes.iter().map(|byte| format!("{byte:02x}")).collect(),
-                    id => id.to_string(),
-                });
-                let id = TransactionId::from(id.unwrap_or_default());
+                let id = TransactionId::from(Uuid::new().to_string());
                 lock(&self.sessions).insert(id.clone(), Arc::new(AsyncMutex::new(session)));
                 Ok(Some(id))
             }

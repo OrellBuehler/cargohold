@@ -490,10 +490,15 @@ impl Access<'_> {
                 targets.push((model, from, to, names));
             }
         }
+        // A transaction that has read a collection blocks the creation of its indexes.
+        let outside = Access {
+            session: None,
+            ..*self
+        };
         for (model, from, to, names) in &targets {
             let has_source = doc! { from: { "$exists": true } };
             let id = Some(doc! { "_id": 1 });
-            if self
+            if outside
                 .find_first(model, has_source, id.clone())
                 .await?
                 .is_none()
@@ -501,10 +506,10 @@ impl Access<'_> {
                 continue;
             }
             let has_both = doc! { from: { "$exists": true }, to: { "$exists": true } };
-            let mut is_used = self.find_first(model, has_both, id).await?.is_some();
+            let mut is_used = outside.find_first(model, has_both, id).await?.is_some();
             if !is_used {
                 let options = FindOptions::builder().projection(doc! { to: 1 }).build();
-                let found = self
+                let found = outside
                     .find(model, doc! { to: { "$exists": true } }, options)
                     .await?;
                 is_used = found.iter().any(|document| {

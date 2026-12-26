@@ -143,7 +143,10 @@ class Storage {
     if (!answer.error) {
       return answer.result
     }
-    const error = errorFromWire(answer.error)
+    const error: any = errorFromWire(answer.error)
+    if (answer.isWriteConflict) {
+      error.codeName = 'WriteConflict'
+    }
     if (error instanceof ValidationError && answer.error.data) {
       const { collection, errors, global, id } = answer.error.data
       throw new ValidationError(

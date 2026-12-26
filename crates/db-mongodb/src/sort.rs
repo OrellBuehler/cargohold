@@ -160,7 +160,8 @@ impl Access<'_> {
         };
         let given = sort.into_iter().flat_map(Sort::keys);
         let mut keys: Vec<SortKey<'_>> = given.collect();
-        let is_total = is_shared || !is_version && keys.iter().any(|key| is_unique(fields.list, key.path));
+        let is_total =
+            is_shared || !is_version && keys.iter().any(|key| is_unique(fields.list, key.path));
         let has_fallback = keys.iter().any(|key| key.path == fallback.path);
         let needs_fallback = !self.storage.behavior.disables_fallback_sort && !is_total;
         if keys.is_empty() || (needs_fallback && !has_fallback) {

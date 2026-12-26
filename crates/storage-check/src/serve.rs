@@ -9,7 +9,7 @@ use cargohold_contracts::{
     json, to_json,
 };
 use cargohold_db_mongodb::{
-    mongodb,
+    is_write_conflict, mongodb,
     options::{Collation, CollationStrength},
 };
 use cargohold_db_postgres::postgres;
@@ -207,7 +207,11 @@ pub fn serve() -> Result<()> {
             let id = call.id.clone();
             let answer = match answer(&*db, call).await {
                 Ok(result) => json!({ "id": id, "result": result }),
-                Err(error) => json!({ "error": SerializedError::from(&error), "id": id }),
+                Err(error) => json!({
+                    "error": SerializedError::from(&error),
+                    "id": id,
+                    "isWriteConflict": is_write_conflict(&error),
+                }),
             };
             let mut line = to_json(&answer).unwrap_or_default();
             line.push(b'\n');

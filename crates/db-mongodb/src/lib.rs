@@ -25,6 +25,7 @@ use cargohold_contracts::{
 use mongodb::{
     Client,
     bson::doc,
+    error::{Error as MongoError, TRANSIENT_TRANSACTION_ERROR},
     options::{ClientOptions, Collation, TransactionOptions},
 };
 use tracing::info;
@@ -201,6 +202,13 @@ impl MongoDb {
             .join_aggregations(false)
             .transactions(false)
     }
+}
+
+/// Whether the same work can succeed in a new transaction.
+pub fn is_write_conflict(error: &Error) -> bool {
+    let source = error.source.as_ref();
+    let source = source.and_then(|source| source.downcast_ref::<MongoError>());
+    source.is_some_and(|error| error.contains_label(TRANSIENT_TRANSACTION_ERROR))
 }
 
 fn unreachable(error: impl fmt::Display) -> Error {
