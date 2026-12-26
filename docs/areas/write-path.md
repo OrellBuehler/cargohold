@@ -49,7 +49,7 @@ What validation does differently from Payload:
 - A `_status` other than `draft` and `published` is an error of that field. Payload does not check it and fails with 500 if nothing else is wrong.
 - A `createdAt` or `deletedAt` that is no date is an error of that field, and so is such an `updatedAt` of a new document. Payload does not check them. It fails with 500 when it stores them, and calls them valid in the validate operation.
 - An update takes any `updatedAt`, because it is replaced anyway. Payload refuses one that is no date in collections and globals that share one list of fields in the config, since it adds its own fields to that list and checks them for the next collection.
-- A document whose collection has IDs of its own needs one that fits. Without one, the answer is 400 instead of 500. For a text as the ID of a collection with numbers, Payload stores a document with the ID `NaN`, which no request finds again.
+- A document whose collection has IDs of its own needs one that fits. Without one, the answer is 400 instead of 500. For a text as the ID of a collection with numbers, Payload stores a document with the ID `NaN`, which no request finds again. On MongoDB it takes `true` for 1 and `false` for 0.
 
 ### Tests that cannot pass as they are
 

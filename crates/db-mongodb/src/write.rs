@@ -372,7 +372,7 @@ impl<'a> Writer<'a> {
             Kind::Point => match value {
                 Value::Object(point) => Ok(Some(Bson::Document(self.point(point, path)))),
                 value => {
-                    if !self.is_new && !self.is_in_row {
+                    if !self.is_new && !path.contains('.') {
                         self.fail("Object", &value, path);
                     }
                     Ok(None)

@@ -68,12 +68,15 @@ Reading:
 
 Writing:
 
-- Every relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the same transaction invalid.
+- Every relationship is checked on its own. When a query for one fails, Payload calls all that it checks after it in the same transaction invalid. Its checks of two rich texts run at once, so valid links can be called invalid.
 - An empty object in a block is kept. Mongoose leaves it out.
+- A relationship to something that is no id is an error of that field. Payload fails with a server error for a number.
+- The message about a value of the wrong type shows the value as JSON and names the field. Payload shows it as Node prints it, and its message about a list in place of an id names no field.
 - Text in a JSON or rich text field that would be too large as a number, such as `1e999`, stays text. Payload stores `null`.
 - A translated field without a value stays without one when a version is restored or a mutation over GraphQL changes the document. Payload stores it as an object without languages.
 - A document without the id that it needs is refused, Payload stores it with the id `null`. A document whose id has a comma can be read, Payload takes the id for a list.
 - Whether a value that has to be unique is taken is not asked for text that is no id. Payload finds any document then.
+- A document with the id 0 has its id in every answer. Payload leaves it out.
 - A field named `id` inside a group or a tab is stored. Payload loses it.
 - Point fields always get their index. A row or block without its point is stored without one, because MongoDB cannot index a list in which some points are empty. Payload stores an empty point there and can fail with a server error.
 - The collection `globals` gets no indexes. It has one document per global, and Payload creates indexes for one global that get in the way of another one.
