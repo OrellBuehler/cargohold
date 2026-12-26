@@ -1,0 +1,2477 @@
+{
+  "ar": {
+    "textState": {
+      "defaultStyle": "النمط الافتراضي"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "أنشئ {{label}}",
+        "edit": "تحرير {{label}}",
+        "label": "الكتل الداخلية",
+        "remove": "إزالة {{label}}"
+      },
+      "label": "كتل"
+    },
+    "horizontalRule": {
+      "label": "القاعدة الأفقية"
+    },
+    "upload": {
+      "label": "تحميل"
+    },
+    "blockquote": {
+      "label": "اقتباس"
+    },
+    "relationship": {
+      "label": "العلاقة"
+    },
+    "link": {
+      "label": "رابط",
+      "loadingWithEllipsis": "جار التحميل..."
+    },
+    "checklist": {
+      "label": "قائمة التحقق"
+    },
+    "orderedList": {
+      "label": "قائمة مرتبة"
+    },
+    "unorderedList": {
+      "label": "قائمة غير مرتبة"
+    },
+    "indent": {
+      "decreaseLabel": "تقليل المسافة البادئة",
+      "increaseLabel": "زيادة المسافة البادئة",
+      "keyboardHint": "اضغط على Escape، ثم Tab أو Shift+Tab لنقل التركيز خارج المحرر."
+    },
+    "align": {
+      "alignCenterLabel": "محاذاة في الوسط",
+      "alignJustifyLabel": "محاذاة التبرير",
+      "alignLeftLabel": "محاذاة إلى اليسار",
+      "alignRightLabel": "محاذاة إلى اليمين"
+    },
+    "heading": {
+      "label": "العنوان {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "فقرة",
+      "label2": "نص عادي"
+    },
+    "general": {
+      "insertParagraph": "إدراج فقرة",
+      "placeholder": "ابدأ بالكتابة، أو اضغط على '/' للأوامر ...",
+      "slashMenuBasicGroupLabel": "أساسي",
+      "slashMenuListGroupLabel": "قوائم",
+      "textStyle": "نمط النص",
+      "toolbarItemsActive": "{{count}} نشط"
+    }
+  },
+  "az": {
+    "textState": {
+      "defaultStyle": "Defolt üslub"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Yarat {{label}}",
+        "edit": "{{label}} redaktə et",
+        "label": "Sıralı Bloklar",
+        "remove": "{{label}} silin"
+      },
+      "label": "Bloklar"
+    },
+    "horizontalRule": {
+      "label": "Üfüqi Xətt"
+    },
+    "upload": {
+      "label": "Yükləyin"
+    },
+    "blockquote": {
+      "label": "Blokkvota"
+    },
+    "relationship": {
+      "label": "Münasibət"
+    },
+    "link": {
+      "label": "Keçid",
+      "loadingWithEllipsis": "Yüklənir..."
+    },
+    "checklist": {
+      "label": "Yoxlama Siyahısı"
+    },
+    "orderedList": {
+      "label": "Sıralı Siyahı"
+    },
+    "unorderedList": {
+      "label": "Sırasız Siyahı"
+    },
+    "indent": {
+      "decreaseLabel": "İntervalı Azaltın",
+      "increaseLabel": "Girintiyi Artırın",
+      "keyboardHint": "Fokusu redaktordan çıxarmaq üçün Escape, sonra Tab və ya Shift+Tab basın."
+    },
+    "align": {
+      "alignCenterLabel": "Mərkəzə Düzəlt",
+      "alignJustifyLabel": "Düzəldin Səsləndirin",
+      "alignLeftLabel": "Sola Doğru Hizalama",
+      "alignRightLabel": "Sağa Doğru Hizalama"
+    },
+    "heading": {
+      "label": "Başlıq {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paraqraf",
+      "label2": "Normal Mətn"
+    },
+    "general": {
+      "insertParagraph": "Paraqraf əlavə edin",
+      "placeholder": "Yazmağa başlayın və ya əmrlər üçün '/' düyməsini basın...",
+      "slashMenuBasicGroupLabel": "Əsas",
+      "slashMenuListGroupLabel": "Siyahılar",
+      "textStyle": "Mətn üslubu",
+      "toolbarItemsActive": "{{count}} aktiv"
+    }
+  },
+  "bg": {
+    "textState": {
+      "defaultStyle": "Стандартен стил"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Създайте {{label}}",
+        "edit": "Редактирай {{label}}",
+        "label": "Вградени блокове",
+        "remove": "Премахнете {{label}}"
+      },
+      "label": "Блокове"
+    },
+    "horizontalRule": {
+      "label": "Хоризонтална линия"
+    },
+    "upload": {
+      "label": "Качване"
+    },
+    "blockquote": {
+      "label": "Цитат"
+    },
+    "relationship": {
+      "label": "Връзка"
+    },
+    "link": {
+      "label": "Връзка",
+      "loadingWithEllipsis": "Зарежда се..."
+    },
+    "checklist": {
+      "label": "Списък за проверка"
+    },
+    "orderedList": {
+      "label": "Подреден списък"
+    },
+    "unorderedList": {
+      "label": "Неподреден списък"
+    },
+    "indent": {
+      "decreaseLabel": "Намали отстоянието",
+      "increaseLabel": "Увеличете отстоянието",
+      "keyboardHint": "Натиснете Escape, след това Tab или Shift+Tab, за да преместите фокуса извън редактора."
+    },
+    "align": {
+      "alignCenterLabel": "Центрирай",
+      "alignJustifyLabel": "Подравняване по двата края",
+      "alignLeftLabel": "Подравняване отляво",
+      "alignRightLabel": "Подравняване вдясно"
+    },
+    "heading": {
+      "label": "Заглавие {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Параграф",
+      "label2": "Нормален текст"
+    },
+    "general": {
+      "insertParagraph": "Вмъкнете параграф",
+      "placeholder": "Започнете да пишете или натиснете '/' за команди...",
+      "slashMenuBasicGroupLabel": "Основен",
+      "slashMenuListGroupLabel": "Списъци",
+      "textStyle": "Стил на текста",
+      "toolbarItemsActive": "{{count}} активни"
+    }
+  },
+  "bn-BD": {
+    "general": {
+      "insertParagraph": "অনুচ্ছেদ সংযুক্ত করুন",
+      "placeholder": "টাইপ করা শুরু করুন, অথবা কমান্ডের জন্য '/' চাপুন...",
+      "slashMenuBasicGroupLabel": "মৌলিক",
+      "slashMenuListGroupLabel": "তালিকা সমূহ",
+      "textStyle": "পাঠ্যের শৈলী",
+      "toolbarItemsActive": "{{count}} সক্রিয়"
+    }
+  },
+  "bn-IN": {
+    "general": {
+      "insertParagraph": "অনুচ্ছেদ সন্নিবেশ করুন",
+      "placeholder": "টাইপ করতে শুরু করুন, অথবা কমান্ডের জন্য ‘/’ চাপুন...",
+      "slashMenuBasicGroupLabel": "মৌলিক",
+      "slashMenuListGroupLabel": "তালিকাসমূহ",
+      "textStyle": "পাঠ্যের শৈলী",
+      "toolbarItemsActive": "{{count}} সক্রিয়"
+    }
+  },
+  "ca": {
+    "general": {
+      "insertParagraph": "Insereix paràgraf",
+      "placeholder": "Comença a escriure o prem '/' per a comandes...",
+      "slashMenuBasicGroupLabel": "Bàsic",
+      "slashMenuListGroupLabel": "Llistes",
+      "textStyle": "Estil de text",
+      "toolbarItemsActive": "{{count}} actiu"
+    }
+  },
+  "cs": {
+    "textState": {
+      "defaultStyle": "Výchozí styl"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Vytvořte {{label}}",
+        "edit": "Upravit {{label}}",
+        "label": "Inline bloky",
+        "remove": "Odstraňte {{label}}"
+      },
+      "label": "Bloky"
+    },
+    "horizontalRule": {
+      "label": "Vodorovný pravítko"
+    },
+    "upload": {
+      "label": "Nahrát"
+    },
+    "blockquote": {
+      "label": "Citace"
+    },
+    "relationship": {
+      "label": "Vztah"
+    },
+    "link": {
+      "label": "Odkaz",
+      "loadingWithEllipsis": "Načítání..."
+    },
+    "checklist": {
+      "label": "Seznam kontrol"
+    },
+    "orderedList": {
+      "label": "Seřazený seznam"
+    },
+    "unorderedList": {
+      "label": "Neuspořádaný seznam"
+    },
+    "indent": {
+      "decreaseLabel": "Zmenšit odsazení",
+      "increaseLabel": "Zvětšit odsazení",
+      "keyboardHint": "Pro přesunutí fokusu mimo editor stiskněte Escape a poté Tab nebo Shift+Tab."
+    },
+    "align": {
+      "alignCenterLabel": "Zarovnat na střed",
+      "alignJustifyLabel": "Zarovnat do bloku",
+      "alignLeftLabel": "Zarovnat vlevo",
+      "alignRightLabel": "Zarovnat vpravo"
+    },
+    "heading": {
+      "label": "Nadpis {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Odstavec",
+      "label2": "Normální text"
+    },
+    "general": {
+      "insertParagraph": "Vložit odstavec",
+      "placeholder": "Začněte psát nebo stiskněte '/' pro příkazy...",
+      "slashMenuBasicGroupLabel": "Základní",
+      "slashMenuListGroupLabel": "Seznamy",
+      "textStyle": "Styl textu",
+      "toolbarItemsActive": "{{count}} aktivní"
+    }
+  },
+  "da": {
+    "textState": {
+      "defaultStyle": "Standardstil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Opret {{label}}",
+        "edit": "Rediger {{label}}",
+        "label": "Indlejrede blokke",
+        "remove": "Fjern {{label}}"
+      },
+      "label": "Blokke"
+    },
+    "horizontalRule": {
+      "label": "Horisontal Regel"
+    },
+    "upload": {
+      "label": "Upload"
+    },
+    "blockquote": {
+      "label": "Blokering"
+    },
+    "relationship": {
+      "label": "Forhold"
+    },
+    "link": {
+      "label": "Link",
+      "loadingWithEllipsis": "Indlæser..."
+    },
+    "checklist": {
+      "label": "Tjekliste"
+    },
+    "orderedList": {
+      "label": "Ordnet Liste"
+    },
+    "unorderedList": {
+      "label": "Usorteret Liste"
+    },
+    "indent": {
+      "decreaseLabel": "Reducer Indrykning",
+      "increaseLabel": "Forøg indrykning",
+      "keyboardHint": "Tryk på Escape og derefter Tab eller Shift+Tab for at flytte fokus ud af editoren."
+    },
+    "align": {
+      "alignCenterLabel": "Centrer teksten",
+      "alignJustifyLabel": "Justér til begge sider",
+      "alignLeftLabel": "Justér til venstre",
+      "alignRightLabel": "Juster til højre"
+    },
+    "heading": {
+      "label": "Overskrift {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Afsnit",
+      "label2": "Normal tekst"
+    },
+    "general": {
+      "insertParagraph": "Indsæt afsnit",
+      "placeholder": "Begynd at skrive, eller tryk på '/' for kommandoer...",
+      "slashMenuBasicGroupLabel": "Grundlæggende",
+      "slashMenuListGroupLabel": "Lister",
+      "textStyle": "Tekststil",
+      "toolbarItemsActive": "{{count}} aktive"
+    }
+  },
+  "de": {
+    "textState": {
+      "defaultStyle": "Standardstil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Erstelle {{label}}",
+        "edit": "Bearbeite {{label}}",
+        "label": "Inline-Blöcke",
+        "remove": "Entferne {{label}}"
+      },
+      "label": "Blöcke"
+    },
+    "horizontalRule": {
+      "label": "Trennlinie"
+    },
+    "upload": {
+      "label": "Datei"
+    },
+    "blockquote": {
+      "label": "Blockzitat"
+    },
+    "relationship": {
+      "label": "Beziehung"
+    },
+    "link": {
+      "label": "Verknüpfung",
+      "loadingWithEllipsis": "Laden..."
+    },
+    "checklist": {
+      "label": "Checkliste"
+    },
+    "orderedList": {
+      "label": "Geordnete Liste"
+    },
+    "unorderedList": {
+      "label": "Ungeordnete Liste"
+    },
+    "indent": {
+      "decreaseLabel": "Einzug verkleinern",
+      "increaseLabel": "Einzug erhöhen",
+      "keyboardHint": "Drücke Escape und dann Tab oder Shift+Tab, um den Fokus aus dem Editor zu bewegen."
+    },
+    "align": {
+      "alignCenterLabel": "Zentrieren",
+      "alignJustifyLabel": "Blocksatz",
+      "alignLeftLabel": "Linksbündig",
+      "alignRightLabel": "Rechtsbündig"
+    },
+    "heading": {
+      "label": "Überschrift {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraph",
+      "label2": "Normaler Text"
+    },
+    "general": {
+      "insertParagraph": "Absatz einfügen",
+      "placeholder": "Beginne zu tippen oder drücke '/' für Befehle...",
+      "slashMenuBasicGroupLabel": "Basis",
+      "slashMenuListGroupLabel": "Listen",
+      "textStyle": "Textstil",
+      "toolbarItemsActive": "{{count}} aktiv"
+    }
+  },
+  "en": {
+    "textState": {
+      "defaultStyle": "Default style"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Create {{label}}",
+        "edit": "Edit {{label}}",
+        "label": "Inline Blocks",
+        "remove": "Remove {{label}}"
+      },
+      "label": "Blocks"
+    },
+    "horizontalRule": {
+      "label": "Horizontal Rule"
+    },
+    "upload": {
+      "label": "Upload"
+    },
+    "blockquote": {
+      "label": "Blockquote"
+    },
+    "relationship": {
+      "label": "Relationship"
+    },
+    "link": {
+      "label": "Link",
+      "loadingWithEllipsis": "Loading..."
+    },
+    "checklist": {
+      "label": "Check List"
+    },
+    "orderedList": {
+      "label": "Ordered List"
+    },
+    "unorderedList": {
+      "label": "Unordered List"
+    },
+    "indent": {
+      "decreaseLabel": "Decrease Indent",
+      "increaseLabel": "Increase Indent",
+      "keyboardHint": "Press Escape, then Tab or Shift+Tab to move focus out of the editor."
+    },
+    "align": {
+      "alignCenterLabel": "Align Center",
+      "alignJustifyLabel": "Align Justify",
+      "alignLeftLabel": "Align Left",
+      "alignRightLabel": "Align Right"
+    },
+    "heading": {
+      "label": "Heading {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraph",
+      "label2": "Normal Text"
+    },
+    "general": {
+      "insertParagraph": "Insert Paragraph",
+      "placeholder": "Start typing, or press '/' for commands...",
+      "slashMenuBasicGroupLabel": "Basic",
+      "slashMenuListGroupLabel": "Lists",
+      "textStyle": "Text style",
+      "toolbarItemsActive": "{{count}} active"
+    }
+  },
+  "es": {
+    "textState": {
+      "defaultStyle": "Estilo predeterminado"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Crear {{label}}",
+        "edit": "Editar {{label}}",
+        "label": "Bloques en línea",
+        "remove": "Eliminar {{label}}"
+      },
+      "label": "Bloques"
+    },
+    "horizontalRule": {
+      "label": "Regla Horizontal"
+    },
+    "upload": {
+      "label": "Subir"
+    },
+    "blockquote": {
+      "label": "Cita en bloque"
+    },
+    "relationship": {
+      "label": "Relación"
+    },
+    "link": {
+      "label": "Enlace",
+      "loadingWithEllipsis": "Cargando..."
+    },
+    "checklist": {
+      "label": "Lista de comprobación"
+    },
+    "orderedList": {
+      "label": "Lista ordenada"
+    },
+    "unorderedList": {
+      "label": "Lista desordenada"
+    },
+    "indent": {
+      "decreaseLabel": "Disminuir Sangría",
+      "increaseLabel": "Aumentar Sangría",
+      "keyboardHint": "Pulsa Escape y luego Tab o Shift+Tab para mover el foco fuera del editor."
+    },
+    "align": {
+      "alignCenterLabel": "Alinear al centro",
+      "alignJustifyLabel": "Alinear Justificar",
+      "alignLeftLabel": "Alinear a la izquierda",
+      "alignRightLabel": "Alinear a la derecha"
+    },
+    "heading": {
+      "label": "Encabezado {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Párrafo",
+      "label2": "Texto normal"
+    },
+    "general": {
+      "insertParagraph": "Insertar párrafo",
+      "placeholder": "Comience a escribir, o presione '/' para comandos...",
+      "slashMenuBasicGroupLabel": "Básico",
+      "slashMenuListGroupLabel": "Listas",
+      "textStyle": "Estilo de texto",
+      "toolbarItemsActive": "{{count}} activo"
+    }
+  },
+  "et": {
+    "textState": {
+      "defaultStyle": "Vaikimisi stiil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Loo {{label}}",
+        "edit": "Muuda {{label}}",
+        "label": "Sisseehitatud plokid",
+        "remove": "Eemalda {{label}}"
+      },
+      "label": "Plokk"
+    },
+    "horizontalRule": {
+      "label": "Horisontaalne reegel"
+    },
+    "upload": {
+      "label": "Lae üles"
+    },
+    "blockquote": {
+      "label": "Tsitaat"
+    },
+    "relationship": {
+      "label": "Seos"
+    },
+    "link": {
+      "label": "Link",
+      "loadingWithEllipsis": "Laadimine..."
+    },
+    "checklist": {
+      "label": ""
+    },
+    "orderedList": {
+      "label": "Sorteeritud loend"
+    },
+    "unorderedList": {
+      "label": "Sorteerimata loend"
+    },
+    "indent": {
+      "decreaseLabel": "Taande vähendamine",
+      "increaseLabel": "Taande suurendamine",
+      "keyboardHint": "Fookuse redaktorist välja viimiseks vajuta Escape ja seejärel Tab või Shift+Tab."
+    },
+    "align": {
+      "alignCenterLabel": "Keskjoondus",
+      "alignJustifyLabel": "Rööpjoondus",
+      "alignLeftLabel": "Vasakjoondus",
+      "alignRightLabel": "Paremjoondus"
+    },
+    "heading": {
+      "label": "Pealkiri {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragrahv",
+      "label2": "Tavaline tekst"
+    },
+    "general": {
+      "insertParagraph": "Lisa lõik",
+      "placeholder": "Alusta kirjutamist või vajuta '/' käskude jaoks...",
+      "slashMenuBasicGroupLabel": "Põhiline",
+      "slashMenuListGroupLabel": "Loendid",
+      "textStyle": "Tekstistiil",
+      "toolbarItemsActive": "{{count}} aktiivne"
+    }
+  },
+  "fa": {
+    "textState": {
+      "defaultStyle": "سبک پیش‌فرض"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "ایجاد {{label}}",
+        "edit": "ویرایش {{label}}",
+        "label": "بلوک‌های درون خطی",
+        "remove": "حذف {{label}}"
+      },
+      "label": "بلوک ها"
+    },
+    "horizontalRule": {
+      "label": "قاعده افقی"
+    },
+    "upload": {
+      "label": "بارگذاری"
+    },
+    "blockquote": {
+      "label": "نقل قول بلوکی"
+    },
+    "relationship": {
+      "label": "روابط"
+    },
+    "link": {
+      "label": "پیوند",
+      "loadingWithEllipsis": "در حال بارگذاری..."
+    },
+    "checklist": {
+      "label": "لیست بررسی"
+    },
+    "orderedList": {
+      "label": "لیست مرتب شده"
+    },
+    "unorderedList": {
+      "label": "لیست بدون ترتیب"
+    },
+    "indent": {
+      "decreaseLabel": "کاهش تورفتگی",
+      "increaseLabel": "افزایش تورفتگی",
+      "keyboardHint": "برای انتقال تمرکز به خارج از ویرایشگر، Escape و سپس Tab یا Shift+Tab را فشار دهید."
+    },
+    "align": {
+      "alignCenterLabel": "تراز در مرکز",
+      "alignJustifyLabel": "تراز کردن از دو طرف",
+      "alignLeftLabel": "چپ تراز",
+      "alignRightLabel": "راست چین"
+    },
+    "heading": {
+      "label": "[SKIPPED]"
+    },
+    "paragraph": {
+      "label": "پاراگراف",
+      "label2": "متن عادی"
+    },
+    "general": {
+      "insertParagraph": "درج پاراگراف",
+      "placeholder": "شروع به تایپ کنید، یا برای دستورات '/' را فشار دهید ...",
+      "slashMenuBasicGroupLabel": "پایه",
+      "slashMenuListGroupLabel": "لیست ها",
+      "textStyle": "سبک متن",
+      "toolbarItemsActive": "{{count}} فعال"
+    }
+  },
+  "fr": {
+    "textState": {
+      "defaultStyle": "Style par défaut"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Créer {{label}}",
+        "edit": "Modifier {{label}}",
+        "label": "Blocs en ligne",
+        "remove": "Supprimer {{label}}"
+      },
+      "label": "Blocs"
+    },
+    "horizontalRule": {
+      "label": "Règle horizontale"
+    },
+    "upload": {
+      "label": "Télécharger"
+    },
+    "blockquote": {
+      "label": "Citation"
+    },
+    "relationship": {
+      "label": "Relation"
+    },
+    "link": {
+      "label": "Lien",
+      "loadingWithEllipsis": "Chargement..."
+    },
+    "checklist": {
+      "label": "Liste de contrôle"
+    },
+    "orderedList": {
+      "label": "Liste ordonnée"
+    },
+    "unorderedList": {
+      "label": "Liste non ordonnée"
+    },
+    "indent": {
+      "decreaseLabel": "Diminuer l'indentation",
+      "increaseLabel": "Augmenter l'indentation",
+      "keyboardHint": "Appuyez sur Échap, puis sur Tab ou Maj+Tab pour déplacer le focus hors de l’éditeur."
+    },
+    "align": {
+      "alignCenterLabel": "Aligner au centre",
+      "alignJustifyLabel": "Aligner Justifier",
+      "alignLeftLabel": "Aligner à gauche",
+      "alignRightLabel": "Aligner à droite"
+    },
+    "heading": {
+      "label": "En-tête {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraphe",
+      "label2": "Texte normal"
+    },
+    "general": {
+      "insertParagraph": "Insérer un paragraphe",
+      "placeholder": "Commencez à taper, ou appuyez sur '/' pour les commandes...",
+      "slashMenuBasicGroupLabel": "De base",
+      "slashMenuListGroupLabel": "Listes",
+      "textStyle": "Style de texte",
+      "toolbarItemsActive": "{{count}} actif"
+    }
+  },
+  "he": {
+    "textState": {
+      "defaultStyle": "סגנון ברירת מחדל"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "צור {{label}}",
+        "edit": "ערוך {{label}}",
+        "label": "בלוקים משורשרים",
+        "remove": "הסר {{label}}"
+      },
+      "label": "חסימות"
+    },
+    "horizontalRule": {
+      "label": "קו אופקי"
+    },
+    "upload": {
+      "label": "העלה"
+    },
+    "blockquote": {
+      "label": "בלוק ציטוט"
+    },
+    "relationship": {
+      "label": "יחסים"
+    },
+    "link": {
+      "label": "קישור",
+      "loadingWithEllipsis": "טוען..."
+    },
+    "checklist": {
+      "label": "רשימת בדיקה"
+    },
+    "orderedList": {
+      "label": "רשימה ממוינת"
+    },
+    "unorderedList": {
+      "label": "רשימה לא מסודרת"
+    },
+    "indent": {
+      "decreaseLabel": "הקטן הזחה",
+      "increaseLabel": "הגדל כניסה",
+      "keyboardHint": "כדי להעביר את המיקוד אל מחוץ לעורך, יש ללחוץ על Escape ואז על Tab או Shift+Tab."
+    },
+    "align": {
+      "alignCenterLabel": "ממורכז",
+      "alignJustifyLabel": "יישור דו-צדדי",
+      "alignLeftLabel": "הסב לשמאל",
+      "alignRightLabel": "יישור לימין"
+    },
+    "heading": {
+      "label": "כותרת {{רמת כותרת}}"
+    },
+    "paragraph": {
+      "label": "פסקה",
+      "label2": "טקסט רגיל"
+    },
+    "general": {
+      "insertParagraph": "הוסף פסקה",
+      "placeholder": "התחיל להקליד, או לחץ על '/' עבור פקודות ...",
+      "slashMenuBasicGroupLabel": "בסיסי",
+      "slashMenuListGroupLabel": "רשימות",
+      "textStyle": "סגנון טקסט",
+      "toolbarItemsActive": "{{count}} פעיל"
+    }
+  },
+  "hr": {
+    "textState": {
+      "defaultStyle": "Zadani stil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Stvori {{label}}",
+        "edit": "Uredi {{label}}",
+        "label": "Unutrašnji blokovi",
+        "remove": "Ukloni {{label}}"
+      },
+      "label": "Blokovi"
+    },
+    "horizontalRule": {
+      "label": "Vodoravna linija"
+    },
+    "upload": {
+      "label": "Prenesi"
+    },
+    "blockquote": {
+      "label": "Blok citat"
+    },
+    "relationship": {
+      "label": "Odnos"
+    },
+    "link": {
+      "label": "Poveznica",
+      "loadingWithEllipsis": "Učitavanje..."
+    },
+    "checklist": {
+      "label": "Kontrolni popis"
+    },
+    "orderedList": {
+      "label": "Naručeni popis"
+    },
+    "unorderedList": {
+      "label": "Neuređeni popis"
+    },
+    "indent": {
+      "decreaseLabel": "Smanji uvlačenje",
+      "increaseLabel": "Povećaj uvlačenje",
+      "keyboardHint": "Pritisnite Escape, a zatim Tab ili Shift+Tab za premještanje fokusa izvan uređivača."
+    },
+    "align": {
+      "alignCenterLabel": "Poravnaj središnje",
+      "alignJustifyLabel": "Poravnaj opravdaj",
+      "alignLeftLabel": "Poravnaj lijevo",
+      "alignRightLabel": "Poravnaj desno"
+    },
+    "heading": {
+      "label": "Naslov {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Odlomak",
+      "label2": "Normalan tekst"
+    },
+    "general": {
+      "insertParagraph": "Umetni odlomak",
+      "placeholder": "Počnite tipkati, ili pritisnite '/' za naredbe...",
+      "slashMenuBasicGroupLabel": "Osnovno",
+      "slashMenuListGroupLabel": "Popisi",
+      "textStyle": "Stil teksta",
+      "toolbarItemsActive": "{{count}} aktivno"
+    }
+  },
+  "hu": {
+    "textState": {
+      "defaultStyle": "Alapértelmezett stílus"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Hozzon létre {{label}}",
+        "edit": "Szerkesztés {{label}}",
+        "label": "Beágyazott blokkok",
+        "remove": "Távolítsa el a {{label}}"
+      },
+      "label": "Blokkok"
+    },
+    "horizontalRule": {
+      "label": "Vízszintes vonal"
+    },
+    "upload": {
+      "label": "Feltöltés"
+    },
+    "blockquote": {
+      "label": "Idézetblokk"
+    },
+    "relationship": {
+      "label": "Kapcsolat"
+    },
+    "link": {
+      "label": "Hivatkozás",
+      "loadingWithEllipsis": "Betöltés..."
+    },
+    "checklist": {
+      "label": "Ellenőrzőlista"
+    },
+    "orderedList": {
+      "label": "Rendelt lista"
+    },
+    "unorderedList": {
+      "label": "Rendezetlen lista"
+    },
+    "indent": {
+      "decreaseLabel": "Csökkentse a behúzást",
+      "increaseLabel": "Behúzás növelése",
+      "keyboardHint": "A fókusz szerkesztőn kívülre helyezéséhez nyomja meg az Escape, majd a Tab vagy Shift+Tab billentyűt."
+    },
+    "align": {
+      "alignCenterLabel": "Középre igazítás",
+      "alignJustifyLabel": "Igazítás Sorkizárás",
+      "alignLeftLabel": "Igazítás balra",
+      "alignRightLabel": "Igazítás jobbra"
+    },
+    "heading": {
+      "label": "Címsor {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Bekezdés",
+      "label2": "Normál szöveg"
+    },
+    "general": {
+      "insertParagraph": "Bekezdés beszúrása",
+      "placeholder": "Kezdje el gépelni, vagy nyomja meg a '/' billentyűt a parancsokhoz...",
+      "slashMenuBasicGroupLabel": "Alapvető",
+      "slashMenuListGroupLabel": "Listák",
+      "textStyle": "Szövegstílus",
+      "toolbarItemsActive": "{{count}} aktív"
+    }
+  },
+  "hy": {
+    "general": {
+      "insertParagraph": "Ավելացնել հատված",
+      "placeholder": "Սկսեք գրել կամ սեղմեք '/' հրամանների համար...",
+      "slashMenuBasicGroupLabel": "Հիմնական",
+      "slashMenuListGroupLabel": "Ցուցակներ",
+      "textStyle": "Տեքստի ոճ",
+      "toolbarItemsActive": "{{count}} ակտիվ"
+    }
+  },
+  "id": {
+    "general": {
+      "insertParagraph": "Sisipkan Paragraf",
+      "placeholder": "Mulai mengetik, atau tekan '/' untuk perintah...",
+      "slashMenuBasicGroupLabel": "Dasar",
+      "slashMenuListGroupLabel": "Daftar",
+      "textStyle": "Gaya teks",
+      "toolbarItemsActive": "{{count}} aktif"
+    }
+  },
+  "is": {
+    "textState": {
+      "defaultStyle": "Sjálfgefinn stíll"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Skrá {{label}}",
+        "edit": "Breyta {{label}}",
+        "label": "Línublokkir",
+        "remove": "Fjarlægja {{label}}"
+      },
+      "label": "Blokkir"
+    },
+    "horizontalRule": {
+      "label": "Lárétt lína"
+    },
+    "upload": {
+      "label": "Hlaða upp"
+    },
+    "blockquote": {
+      "label": "Tilvitnun"
+    },
+    "relationship": {
+      "label": "Tengingar"
+    },
+    "link": {
+      "label": "Hlekkur",
+      "loadingWithEllipsis": "Hleð..."
+    },
+    "checklist": {
+      "label": "Gátlisti"
+    },
+    "orderedList": {
+      "label": "Raðaður listi"
+    },
+    "unorderedList": {
+      "label": "Óraðaður listi"
+    },
+    "indent": {
+      "decreaseLabel": "Minnka inndrátt",
+      "increaseLabel": "Auka inndrátt",
+      "keyboardHint": "Ýttu á Escape og síðan Tab eða Shift+Tab til að færa fókus úr ritlinum."
+    },
+    "align": {
+      "alignCenterLabel": "Miðju jöfnun",
+      "alignJustifyLabel": "Samræmd jöfnun",
+      "alignLeftLabel": "Vinstri jöfnun",
+      "alignRightLabel": "Hægri jöfnun"
+    },
+    "heading": {
+      "label": "Fyrirsögn {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Málsgrein",
+      "label2": "Venjulegur texti"
+    },
+    "general": {
+      "insertParagraph": "Bæta við efnisgrein",
+      "placeholder": "Byrjaðu að skrifa eða sláðu inn '/' fyrir skipanir...",
+      "slashMenuBasicGroupLabel": "Grunnur",
+      "slashMenuListGroupLabel": "Listar",
+      "textStyle": "Textastíll",
+      "toolbarItemsActive": "{{count}} virk"
+    }
+  },
+  "it": {
+    "textState": {
+      "defaultStyle": "Stile predefinito"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Crea {{label}}",
+        "edit": "Modifica {{label}}",
+        "label": "Blocchi in linea",
+        "remove": "Rimuovi {{label}}"
+      },
+      "label": "Blocchi"
+    },
+    "horizontalRule": {
+      "label": "Regola Orizzontale"
+    },
+    "upload": {
+      "label": "Carica"
+    },
+    "blockquote": {
+      "label": "Citazione"
+    },
+    "relationship": {
+      "label": "Relazione"
+    },
+    "link": {
+      "label": "Collegamento",
+      "loadingWithEllipsis": "Caricamento..."
+    },
+    "checklist": {
+      "label": "Lista di controllo"
+    },
+    "orderedList": {
+      "label": "Elenco ordinato"
+    },
+    "unorderedList": {
+      "label": "Elenco non ordinato"
+    },
+    "indent": {
+      "decreaseLabel": "Diminuisci rientro",
+      "increaseLabel": "Aumenta Rientro",
+      "keyboardHint": "Premi Escape, poi Tab o Shift+Tab per spostare il focus fuori dall’editor."
+    },
+    "align": {
+      "alignCenterLabel": "Allinea al centro",
+      "alignJustifyLabel": "Allinea Giustifica",
+      "alignLeftLabel": "Allinea a sinistra",
+      "alignRightLabel": "Allinea a destra"
+    },
+    "heading": {
+      "label": "Intestazione {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragrafo",
+      "label2": "Testo normale"
+    },
+    "general": {
+      "insertParagraph": "Inserisci paragrafo",
+      "placeholder": "Inizia a digitare, oppure premi '/' per i comandi...",
+      "slashMenuBasicGroupLabel": "Base",
+      "slashMenuListGroupLabel": "Elenchi",
+      "textStyle": "Stile del testo",
+      "toolbarItemsActive": "{{count}} attivo"
+    }
+  },
+  "ja": {
+    "textState": {
+      "defaultStyle": "デフォルトスタイル"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "{{label}}を作成する",
+        "edit": "{{label}}を編集する",
+        "label": "インラインブロック",
+        "remove": "{{label}}を削除します"
+      },
+      "label": "ブロック"
+    },
+    "horizontalRule": {
+      "label": "水平線"
+    },
+    "upload": {
+      "label": "アップロード"
+    },
+    "blockquote": {
+      "label": "ブロッククォート"
+    },
+    "relationship": {
+      "label": "関係性"
+    },
+    "link": {
+      "label": "リンク",
+      "loadingWithEllipsis": "読み込み中..."
+    },
+    "checklist": {
+      "label": "チェックリスト"
+    },
+    "orderedList": {
+      "label": "順序付きリスト"
+    },
+    "unorderedList": {
+      "label": "順不同リスト"
+    },
+    "indent": {
+      "decreaseLabel": "インデントを減らす",
+      "increaseLabel": "インデントを増やす",
+      "keyboardHint": "Escape を押してから Tab または Shift+Tab を押すと、フォーカスがエディターの外に移動します。"
+    },
+    "align": {
+      "alignCenterLabel": "中央揃え",
+      "alignJustifyLabel": "両端揃え",
+      "alignLeftLabel": "左揃え",
+      "alignRightLabel": "右揃え"
+    },
+    "heading": {
+      "label": "見出し{{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "段落",
+      "label2": "通常のテキスト"
+    },
+    "general": {
+      "insertParagraph": "段落を挿入",
+      "placeholder": "入力を開始するか、コマンドのために'/'を押してください…",
+      "slashMenuBasicGroupLabel": "基本的な",
+      "slashMenuListGroupLabel": "リスト",
+      "textStyle": "テキストスタイル",
+      "toolbarItemsActive": "{{count}} アクティブ"
+    }
+  },
+  "ko": {
+    "textState": {
+      "defaultStyle": "기본 스타일"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "{{label}} 생성하기",
+        "edit": "{{label}} 수정하기",
+        "label": "인라인 블록",
+        "remove": "{{label}} 제거하세요"
+      },
+      "label": "블록"
+    },
+    "horizontalRule": {
+      "label": "수평 규칙"
+    },
+    "upload": {
+      "label": "업로드"
+    },
+    "blockquote": {
+      "label": "인용구"
+    },
+    "relationship": {
+      "label": "관계"
+    },
+    "link": {
+      "label": "링크",
+      "loadingWithEllipsis": "로딩 중..."
+    },
+    "checklist": {
+      "label": "체크 리스트"
+    },
+    "orderedList": {
+      "label": "주문된 목록"
+    },
+    "unorderedList": {
+      "label": "비정렬 목록"
+    },
+    "indent": {
+      "decreaseLabel": "들여쓰기 줄이기",
+      "increaseLabel": "들여쓰기 늘리기",
+      "keyboardHint": "Escape를 누른 다음 Tab 또는 Shift+Tab을 눌러 편집기 밖으로 초점을 이동하세요."
+    },
+    "align": {
+      "alignCenterLabel": "중앙 정렬",
+      "alignJustifyLabel": "정렬 맞춤",
+      "alignLeftLabel": "왼쪽 정렬",
+      "alignRightLabel": "오른쪽 정렬"
+    },
+    "heading": {
+      "label": "제목 {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "문단",
+      "label2": "일반 텍스트"
+    },
+    "general": {
+      "insertParagraph": "단락 삽입",
+      "placeholder": "타이핑을 시작하거나, 명령어를 입력하려면 '/'를 누르세요...",
+      "slashMenuBasicGroupLabel": "기본적인",
+      "slashMenuListGroupLabel": "목록",
+      "textStyle": "텍스트 스타일",
+      "toolbarItemsActive": "{{count}} 활성화된"
+    }
+  },
+  "lt": {
+    "general": {
+      "insertParagraph": "Įterpti pastraipą",
+      "placeholder": "Pradėkite rašyti arba paspauskite '/' komandoms...",
+      "slashMenuBasicGroupLabel": "Pagrindinis",
+      "slashMenuListGroupLabel": "Sąrašai",
+      "textStyle": "Teksto stilius",
+      "toolbarItemsActive": "{{count}} aktyvus"
+    }
+  },
+  "lv": {
+    "general": {
+      "insertParagraph": "Ievietot rindkopu",
+      "placeholder": "Sāciet rakstīt vai nospiediet '/' komandu ievadīšanai...",
+      "slashMenuBasicGroupLabel": "Pamata",
+      "slashMenuListGroupLabel": "Saraksti",
+      "textStyle": "Teksta stils",
+      "toolbarItemsActive": "{{count}} aktīvs"
+    }
+  },
+  "my": {
+    "textState": {
+      "defaultStyle": "Gaya lalai"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Cipta {{label}}",
+        "edit": "Sunting {{label}}",
+        "label": "Inline Blocks [SKIPPED]",
+        "remove": "Buang {{label}}"
+      },
+      "label": "တံတားများ"
+    },
+    "horizontalRule": {
+      "label": "Peraturan Mendatar"
+    },
+    "upload": {
+      "label": "တင်ပြီး"
+    },
+    "blockquote": {
+      "label": "ဒေါင်းချီးခြင်း"
+    },
+    "relationship": {
+      "label": "Hubungan"
+    },
+    "link": {
+      "label": "လင့်",
+      "loadingWithEllipsis": "ဖွင့်နေသည်..."
+    },
+    "checklist": {
+      "label": "Senarai Semak"
+    },
+    "orderedList": {
+      "label": "စီစဉ်ထားသော စာရင်း"
+    },
+    "unorderedList": {
+      "label": "Senarai Tidak Tertib"
+    },
+    "indent": {
+      "decreaseLabel": "Kurangkan Inden",
+      "increaseLabel": "Tingkatkan Inden",
+      "keyboardHint": "အယ်ဒီတာအပြင်သို့ အာရုံစိုက်မှု ရွှေ့ရန် Escape ကိုနှိပ်ပြီး Tab သို့မဟုတ် Shift+Tab ကိုနှိပ်ပါ။"
+    },
+    "align": {
+      "alignCenterLabel": "Pusat Selaras",
+      "alignJustifyLabel": "Penjajaran Justify",
+      "alignLeftLabel": "ဘယ်ဘက်ဦးတည်ခြင်း",
+      "alignRightLabel": "Penjajaran Kanan"
+    },
+    "heading": {
+      "label": "[SURAT]\n\nKepala {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Perenggan",
+      "label2": "ပုံမှန်စာသား"
+    },
+    "general": {
+      "insertParagraph": "စာပိုဒ် ထည့်သွင်းပါ",
+      "placeholder": "Mula menaip, atau tekan '/' untuk arahan...",
+      "slashMenuBasicGroupLabel": "အခြေခံ",
+      "slashMenuListGroupLabel": "Senarai",
+      "textStyle": "စာသားပုံစံ",
+      "toolbarItemsActive": "{{count}} aktif"
+    }
+  },
+  "nb": {
+    "textState": {
+      "defaultStyle": "Standardstil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Opprett {{label}}",
+        "edit": "Rediger {{label}}",
+        "label": "In-line blokker",
+        "remove": "Fjern {{label}}"
+      },
+      "label": "Blokker"
+    },
+    "horizontalRule": {
+      "label": "Horisontal Regel"
+    },
+    "upload": {
+      "label": "Last opp"
+    },
+    "blockquote": {
+      "label": "Blokksitat"
+    },
+    "relationship": {
+      "label": "Forhold"
+    },
+    "link": {
+      "label": "Lenke",
+      "loadingWithEllipsis": "Laster..."
+    },
+    "checklist": {
+      "label": "Sjekkliste"
+    },
+    "orderedList": {
+      "label": "Ordnet Liste"
+    },
+    "unorderedList": {
+      "label": "Usortert liste"
+    },
+    "indent": {
+      "decreaseLabel": "Reduser innrykk",
+      "increaseLabel": "Øke innrykk",
+      "keyboardHint": "Trykk Escape og deretter Tab eller Shift+Tab for å flytte fokus ut av redigeringsfeltet."
+    },
+    "align": {
+      "alignCenterLabel": "Sentrer tekst",
+      "alignJustifyLabel": "Juster linje",
+      "alignLeftLabel": "Juster til venstre",
+      "alignRightLabel": "Juster til høyre"
+    },
+    "heading": {
+      "label": "Overskrift {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Avsnitt",
+      "label2": "Normal tekst"
+    },
+    "general": {
+      "insertParagraph": "Sett inn avsnitt",
+      "placeholder": "Begynn å skrive, eller trykk '/' for kommandoer...",
+      "slashMenuBasicGroupLabel": "Grunnleggende",
+      "slashMenuListGroupLabel": "Lister",
+      "textStyle": "Tekststil",
+      "toolbarItemsActive": "{{count}} aktiv"
+    }
+  },
+  "nl": {
+    "textState": {
+      "defaultStyle": "Standaardstijl"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Maak {{label}}",
+        "edit": "Bewerk {{label}}",
+        "label": "Inline Blocks",
+        "remove": "Verwijder {{label}}"
+      },
+      "label": "Blokken"
+    },
+    "horizontalRule": {
+      "label": "Horizontale Regel"
+    },
+    "upload": {
+      "label": "Uploaden"
+    },
+    "blockquote": {
+      "label": "Citaat"
+    },
+    "relationship": {
+      "label": "Relatie"
+    },
+    "link": {
+      "label": "Link",
+      "loadingWithEllipsis": "Laden..."
+    },
+    "checklist": {
+      "label": "Checklist"
+    },
+    "orderedList": {
+      "label": "Geordende Lijst"
+    },
+    "unorderedList": {
+      "label": "Ongeordende lijst"
+    },
+    "indent": {
+      "decreaseLabel": "Verminder Inspringing",
+      "increaseLabel": "Inspring verhogen",
+      "keyboardHint": "Druk op Escape en daarna op Tab of Shift+Tab om de focus buiten de editor te verplaatsen."
+    },
+    "align": {
+      "alignCenterLabel": "Centreer uitlijnen",
+      "alignJustifyLabel": "Uitlijnen Rechtvaardigen",
+      "alignLeftLabel": "Links uitlijnen",
+      "alignRightLabel": "Rechts uitlijnen"
+    },
+    "heading": {
+      "label": "Kop {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraaf",
+      "label2": "Normale tekst"
+    },
+    "general": {
+      "insertParagraph": "Paragraaf invoegen",
+      "placeholder": "Begin met typen, of druk op '/' voor opdrachten...",
+      "slashMenuBasicGroupLabel": "Basis",
+      "slashMenuListGroupLabel": "Lijsten",
+      "textStyle": "Tekststijl",
+      "toolbarItemsActive": "{{count}} actief"
+    }
+  },
+  "pl": {
+    "textState": {
+      "defaultStyle": "Domyślny styl"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Utwórz {{label}}",
+        "edit": "Edytuj {{label}}",
+        "label": "Blokowanie w linii",
+        "remove": "Usuń {{label}}"
+      },
+      "label": "Bloki"
+    },
+    "horizontalRule": {
+      "label": "Pozioma Linia"
+    },
+    "upload": {
+      "label": "Prześlij"
+    },
+    "blockquote": {
+      "label": "Cytat blokowy"
+    },
+    "relationship": {
+      "label": "Relacja"
+    },
+    "link": {
+      "label": "Łącze",
+      "loadingWithEllipsis": "Ładowanie..."
+    },
+    "checklist": {
+      "label": "Lista kontrolna"
+    },
+    "orderedList": {
+      "label": "Uporządkowana lista"
+    },
+    "unorderedList": {
+      "label": "Nieuporządkowana lista"
+    },
+    "indent": {
+      "decreaseLabel": "Zmniejsz wcięcie",
+      "increaseLabel": "Zwiększ wcięcie",
+      "keyboardHint": "Naciśnij Escape, a następnie Tab lub Shift+Tab, aby przenieść fokus poza edytor."
+    },
+    "align": {
+      "alignCenterLabel": "Wyśrodkuj",
+      "alignJustifyLabel": "Wyjustuj wyrównanie",
+      "alignLeftLabel": "Wyrównaj do lewej",
+      "alignRightLabel": "Wyrównaj do prawej"
+    },
+    "heading": {
+      "label": "Nagłówek {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Akapit",
+      "label2": "Normalny tekst"
+    },
+    "general": {
+      "insertParagraph": "Wstaw akapit",
+      "placeholder": "Rozpocznij pisanie lub naciśnij '/' dla poleceń...",
+      "slashMenuBasicGroupLabel": "Podstawowy",
+      "slashMenuListGroupLabel": "Listy",
+      "textStyle": "Styl tekstu",
+      "toolbarItemsActive": "{{count}} aktywny"
+    }
+  },
+  "pt": {
+    "textState": {
+      "defaultStyle": "Estilo padrão"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Crie {{label}}",
+        "edit": "Editar {{label}}",
+        "label": "Blocos em linha",
+        "remove": "Remova {{label}}"
+      },
+      "label": "Blocos"
+    },
+    "horizontalRule": {
+      "label": "Regra Horizontal"
+    },
+    "upload": {
+      "label": "Carregar"
+    },
+    "blockquote": {
+      "label": "Citação em bloco"
+    },
+    "relationship": {
+      "label": "Relacionamento"
+    },
+    "link": {
+      "label": "Ligação",
+      "loadingWithEllipsis": "Carregando..."
+    },
+    "checklist": {
+      "label": "Lista de Verificação"
+    },
+    "orderedList": {
+      "label": "Lista Ordenada"
+    },
+    "unorderedList": {
+      "label": "Lista Não Ordenada"
+    },
+    "indent": {
+      "decreaseLabel": "Diminuir recuo",
+      "increaseLabel": "Aumentar Indentação",
+      "keyboardHint": "Pressione Escape e depois Tab ou Shift+Tab para mover o foco para fora do editor."
+    },
+    "align": {
+      "alignCenterLabel": "Alinhar ao Centro",
+      "alignJustifyLabel": "Alinhar Justificar",
+      "alignLeftLabel": "Alinhar à Esquerda",
+      "alignRightLabel": "Alinhar à Direita"
+    },
+    "heading": {
+      "label": "Cabeçalho {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Parágrafo",
+      "label2": "Texto Normal"
+    },
+    "general": {
+      "insertParagraph": "Inserir Parágrafo",
+      "placeholder": "Comece a digitar, ou pressione '/' para comandos...",
+      "slashMenuBasicGroupLabel": "Básico",
+      "slashMenuListGroupLabel": "Listas",
+      "textStyle": "Estilo de texto",
+      "toolbarItemsActive": "{{count}} ativo"
+    }
+  },
+  "ro": {
+    "textState": {
+      "defaultStyle": "Stil implicit"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Creează {{label}}",
+        "edit": "Editați {{label}}",
+        "label": "Blocuri in linie",
+        "remove": "Ștergeți {{label}}"
+      },
+      "label": "Blocuri"
+    },
+    "horizontalRule": {
+      "label": "Linie orizontală"
+    },
+    "upload": {
+      "label": "Încarcă"
+    },
+    "blockquote": {
+      "label": "Citat"
+    },
+    "relationship": {
+      "label": "Relație"
+    },
+    "link": {
+      "label": "Legătură",
+      "loadingWithEllipsis": "Se încarcă..."
+    },
+    "checklist": {
+      "label": "Listă de verificare"
+    },
+    "orderedList": {
+      "label": "Lista ordonată"
+    },
+    "unorderedList": {
+      "label": "Listă neordonată"
+    },
+    "indent": {
+      "decreaseLabel": "Reducere indentare",
+      "increaseLabel": "Crește indentarea",
+      "keyboardHint": "Apăsați Escape, apoi Tab sau Shift+Tab pentru a muta focalizarea în afara editorului."
+    },
+    "align": {
+      "alignCenterLabel": "Aliniați Centrul",
+      "alignJustifyLabel": "Aliniaza Justifica",
+      "alignLeftLabel": "Aliniați la stânga",
+      "alignRightLabel": "Aliniați la dreapta"
+    },
+    "heading": {
+      "label": "Titlu {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraf",
+      "label2": "Text normal"
+    },
+    "general": {
+      "insertParagraph": "Introduceți paragraf",
+      "placeholder": "Începeți să tastați sau apăsați '/' pentru comenzi...",
+      "slashMenuBasicGroupLabel": "De bază",
+      "slashMenuListGroupLabel": "Liste",
+      "textStyle": "Stil de text",
+      "toolbarItemsActive": "{{count}} activ"
+    }
+  },
+  "rs": {
+    "textState": {
+      "defaultStyle": "Подразумевани стил"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Креирај {{label}}",
+        "edit": "Измени {{label}}",
+        "label": "Уметнути блокови",
+        "remove": "Уклони {{label}}"
+      },
+      "label": "Блокови"
+    },
+    "horizontalRule": {
+      "label": "Хоризонтална линија"
+    },
+    "upload": {
+      "label": "Отпреми"
+    },
+    "blockquote": {
+      "label": "Блок цитата"
+    },
+    "relationship": {
+      "label": "Релација"
+    },
+    "link": {
+      "label": "Веза",
+      "loadingWithEllipsis": "Учитавање..."
+    },
+    "checklist": {
+      "label": "Контролна листа"
+    },
+    "orderedList": {
+      "label": "Уређена листа"
+    },
+    "unorderedList": {
+      "label": "Неуређена листа"
+    },
+    "indent": {
+      "decreaseLabel": "Смањи увлачење",
+      "increaseLabel": "Повећај увлачење",
+      "keyboardHint": "Притисните Escape, а затим Tab или Shift+Tab да преместите фокус изван уређивача."
+    },
+    "align": {
+      "alignCenterLabel": "Поравнај по средини",
+      "alignJustifyLabel": "Поравнај обострано",
+      "alignLeftLabel": "Поравнај лево",
+      "alignRightLabel": "Поравнај десно"
+    },
+    "heading": {
+      "label": "Наслов {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Параграф",
+      "label2": "Oбичан текст"
+    },
+    "general": {
+      "insertParagraph": "Ubaci pasus",
+      "placeholder": "Почните да куцате, или притисните '/' за команде...",
+      "slashMenuBasicGroupLabel": "Основно",
+      "slashMenuListGroupLabel": "Листе",
+      "textStyle": "Стил текста",
+      "toolbarItemsActive": "{{count}} активно"
+    }
+  },
+  "rs-latin": {
+    "textState": {
+      "defaultStyle": "Podrazumevani stil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Kreiraj {{label}}",
+        "edit": "Izmeni {{label}}",
+        "label": "Umetnuti blokovi",
+        "remove": "Ukloni {{label}}"
+      },
+      "label": "Blokovi"
+    },
+    "horizontalRule": {
+      "label": "Horizontalna linija"
+    },
+    "upload": {
+      "label": "Otpremi"
+    },
+    "blockquote": {
+      "label": "Blok citata"
+    },
+    "relationship": {
+      "label": "Relacija"
+    },
+    "link": {
+      "label": "Veza",
+      "loadingWithEllipsis": "Učitavanje..."
+    },
+    "checklist": {
+      "label": "Kontrolna lista"
+    },
+    "orderedList": {
+      "label": "Uređena lista"
+    },
+    "unorderedList": {
+      "label": "Neuređena lista"
+    },
+    "indent": {
+      "decreaseLabel": "Smanji uvlačenje",
+      "increaseLabel": "Povećaj uvlačenje",
+      "keyboardHint": "Pritisnite Escape, a zatim Tab ili Shift+Tab da premestite fokus izvan uređivača."
+    },
+    "align": {
+      "alignCenterLabel": "Poravnaj po sredini",
+      "alignJustifyLabel": "Poravnaj obostrano",
+      "alignLeftLabel": "Poravnaj levo",
+      "alignRightLabel": "Poravnaj desno"
+    },
+    "heading": {
+      "label": "Naslov {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraf",
+      "label2": "Običan tekst"
+    },
+    "general": {
+      "insertParagraph": "Ubaci pasus",
+      "placeholder": "Počnite da kucate, ili pritisnite '/' za komande...",
+      "slashMenuBasicGroupLabel": "Osnovno",
+      "slashMenuListGroupLabel": "Liste",
+      "textStyle": "Stil teksta",
+      "toolbarItemsActive": "{{count}} aktivan"
+    }
+  },
+  "ru": {
+    "textState": {
+      "defaultStyle": "Стиль по умолчанию"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Создать {{label}}",
+        "edit": "Изменить {{label}}",
+        "label": "Встроенные блоки",
+        "remove": "Удалить {{label}}"
+      },
+      "label": "Блоки"
+    },
+    "horizontalRule": {
+      "label": "Горизонтальная линия"
+    },
+    "upload": {
+      "label": "Загрузить"
+    },
+    "blockquote": {
+      "label": "Цитата"
+    },
+    "relationship": {
+      "label": "Отношения"
+    },
+    "link": {
+      "label": "Ссылка",
+      "loadingWithEllipsis": "Загрузка..."
+    },
+    "checklist": {
+      "label": "Список Проверки"
+    },
+    "orderedList": {
+      "label": "Упорядоченный список"
+    },
+    "unorderedList": {
+      "label": "Несортированный список"
+    },
+    "indent": {
+      "decreaseLabel": "Уменьшить отступ",
+      "increaseLabel": "Увеличить отступ",
+      "keyboardHint": "Нажмите Escape, затем Tab или Shift+Tab, чтобы переместить фокус за пределы редактора."
+    },
+    "align": {
+      "alignCenterLabel": "Выровнять по центру",
+      "alignJustifyLabel": "Выровнять по ширине",
+      "alignLeftLabel": "Выровнять по левому краю",
+      "alignRightLabel": "Выровнять по правому краю"
+    },
+    "heading": {
+      "label": "Заголовок {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Параграф",
+      "label2": "Нормальный текст"
+    },
+    "general": {
+      "insertParagraph": "Вставить абзац",
+      "placeholder": "Начните печатать или нажмите '/' для команд...",
+      "slashMenuBasicGroupLabel": "Базовый",
+      "slashMenuListGroupLabel": "Списки",
+      "textStyle": "Стиль текста",
+      "toolbarItemsActive": "{{count}} активных"
+    }
+  },
+  "sk": {
+    "textState": {
+      "defaultStyle": "Predvolený štýl"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Vytvorte {{label}}",
+        "edit": "Upraviť {{label}}",
+        "label": "Inline bloky",
+        "remove": "Odstráňte {{label}}"
+      },
+      "label": "Bloky"
+    },
+    "horizontalRule": {
+      "label": "Vodorovná čiara"
+    },
+    "upload": {
+      "label": "Nahrať"
+    },
+    "blockquote": {
+      "label": "Citát"
+    },
+    "relationship": {
+      "label": "Vzťah"
+    },
+    "link": {
+      "label": "Odkaz",
+      "loadingWithEllipsis": "Načítava sa..."
+    },
+    "checklist": {
+      "label": "Kontrolný zoznam"
+    },
+    "orderedList": {
+      "label": "Zoradený zoznam"
+    },
+    "unorderedList": {
+      "label": "Neusporiadaný zoznam"
+    },
+    "indent": {
+      "decreaseLabel": "Znížiť odsadenie",
+      "increaseLabel": "Zväčšiť odsadenie",
+      "keyboardHint": "Na presunutie fokusu mimo editora stlačte Escape a potom Tab alebo Shift+Tab."
+    },
+    "align": {
+      "alignCenterLabel": "Vycentrovať",
+      "alignJustifyLabel": "Zarovnať do bloku",
+      "alignLeftLabel": "Zarovnať doľava",
+      "alignRightLabel": "Zarovnať doprava"
+    },
+    "heading": {
+      "label": "Nadpis {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Odsek",
+      "label2": "Normálny text"
+    },
+    "general": {
+      "insertParagraph": "Vložiť odsek",
+      "placeholder": "Začnite písať alebo stlačte '/' pre príkazy...",
+      "slashMenuBasicGroupLabel": "Základný",
+      "slashMenuListGroupLabel": "Zoznamy",
+      "textStyle": "Štýl textu",
+      "toolbarItemsActive": "{{count}} aktívne"
+    }
+  },
+  "sl": {
+    "textState": {
+      "defaultStyle": "Privzeti slog"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Ustvari {{label}}",
+        "edit": "Uredi {{label}}",
+        "label": "Vrstični bloki",
+        "remove": "Odstrani {{label}}"
+      },
+      "label": "Bloki"
+    },
+    "horizontalRule": {
+      "label": "Vodoravna črta"
+    },
+    "upload": {
+      "label": "Naloži"
+    },
+    "blockquote": {
+      "label": "Citat"
+    },
+    "relationship": {
+      "label": "Odnos"
+    },
+    "link": {
+      "label": "Povezava",
+      "loadingWithEllipsis": "Nalaganje..."
+    },
+    "checklist": {
+      "label": "Nimekiri"
+    },
+    "orderedList": {
+      "label": "Urejen seznam"
+    },
+    "unorderedList": {
+      "label": "Neurejen seznam"
+    },
+    "indent": {
+      "decreaseLabel": "Zmanjšaj zamik",
+      "increaseLabel": "Povečaj zamik",
+      "keyboardHint": "Pritisnite Escape in nato Tab ali Shift+Tab, da premaknete fokus iz urejevalnika."
+    },
+    "align": {
+      "alignCenterLabel": "Poravnaj na sredino",
+      "alignJustifyLabel": "Poravnaj Obojestransko",
+      "alignLeftLabel": "Poravnaj na levo",
+      "alignRightLabel": "Poravnaj na desno"
+    },
+    "heading": {
+      "label": "Naslov {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Odstavek",
+      "label2": "Navaden besedilo"
+    },
+    "general": {
+      "insertParagraph": "Vstavi odstavek",
+      "placeholder": "Začnite tipkati ali pritisnite \"/\" za ukaze...",
+      "slashMenuBasicGroupLabel": "Osnovno",
+      "slashMenuListGroupLabel": "Seznami",
+      "textStyle": "Slog besedila",
+      "toolbarItemsActive": "{{count}} aktivno"
+    }
+  },
+  "sv": {
+    "textState": {
+      "defaultStyle": "Standardstil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Skapa {{label}}",
+        "edit": "Redigera {{label}}",
+        "label": "Inbäddade block",
+        "remove": "Ta bort {{label}}"
+      },
+      "label": "Block"
+    },
+    "horizontalRule": {
+      "label": "Horisontell linje"
+    },
+    "upload": {
+      "label": "Uppladdning"
+    },
+    "blockquote": {
+      "label": "Blockcitat"
+    },
+    "relationship": {
+      "label": "Relation"
+    },
+    "link": {
+      "label": "Länk",
+      "loadingWithEllipsis": "Laddar..."
+    },
+    "checklist": {
+      "label": "Checklista"
+    },
+    "orderedList": {
+      "label": "Ordnad Lista"
+    },
+    "unorderedList": {
+      "label": "Oordnad lista"
+    },
+    "indent": {
+      "decreaseLabel": "Minska indrag",
+      "increaseLabel": "Öka indrag",
+      "keyboardHint": "Tryck på Escape och sedan Tab eller Shift+Tab för att flytta fokus ut ur redigeraren."
+    },
+    "align": {
+      "alignCenterLabel": "Centrera",
+      "alignJustifyLabel": "Marginaljustera",
+      "alignLeftLabel": "Vänsterjustera",
+      "alignRightLabel": "Högerjustera"
+    },
+    "heading": {
+      "label": "Rubrik {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Stycke",
+      "label2": "Normal text"
+    },
+    "general": {
+      "insertParagraph": "Infoga stycke",
+      "placeholder": "Börja skriva, eller tryck på '/' för kommandon...",
+      "slashMenuBasicGroupLabel": "Grundläggande",
+      "slashMenuListGroupLabel": "Listor",
+      "textStyle": "Textstil",
+      "toolbarItemsActive": "{{count}} aktiv"
+    }
+  },
+  "ta": {
+    "textState": {
+      "defaultStyle": "பொது பாணி"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "{{label}} உருவாக்கவும்",
+        "edit": "{{label}} திருத்தவும்",
+        "label": "இன்லைன் தொகுதிகள்",
+        "remove": "{{label}} நீக்கவும்"
+      },
+      "label": "தொகுதிகள்"
+    },
+    "horizontalRule": {
+      "label": "குறுக்கு வரி"
+    },
+    "upload": {
+      "label": "பதிவேற்றம்"
+    },
+    "blockquote": {
+      "label": "கட்டமைப்பு மேற்கோள்"
+    },
+    "relationship": {
+      "label": "உறவு"
+    },
+    "link": {
+      "label": "இணைப்பு",
+      "loadingWithEllipsis": "போர்த்துவருகிறது..."
+    },
+    "checklist": {
+      "label": "சரிபார்ப்பு பட்டியல்"
+    },
+    "orderedList": {
+      "label": "வரிசைப்படுத்தப்பட்ட பட்டியல்"
+    },
+    "unorderedList": {
+      "label": "வரிசைப்படுத்தப்படாத பட்டியல்"
+    },
+    "indent": {
+      "decreaseLabel": "இடதுபுறச் செருகலை குறைக்கவும்",
+      "increaseLabel": "இடதுபுறச் செருகலை அதிகரிக்கவும்",
+      "keyboardHint": "தொகுப்பிக்கு வெளியே கவனத்தை நகர்த்த Escape அழுத்தி, பின்னர் Tab அல்லது Shift+Tab அழுத்தவும்."
+    },
+    "align": {
+      "alignCenterLabel": "மையத்தில் ஒழுங்குபடுத்து",
+      "alignJustifyLabel": "இருபுறமும் ஒழுங்குபடுத்து",
+      "alignLeftLabel": "இடப்புறத்தில் ஒழுங்குபடுத்து",
+      "alignRightLabel": "வலப்புறத்தில் ஒழுங்குபடுத்து"
+    },
+    "heading": {
+      "label": "தலைப்பு {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "பத்தி",
+      "label2": "சாதாரண உரை"
+    },
+    "general": {
+      "insertParagraph": "பத்தியை சேர்க்கவும்",
+      "placeholder": "எழுதத் தொடங்கவும், அல்லது கட்டளைகளுக்கு '/' அழுத்தவும்...",
+      "slashMenuBasicGroupLabel": "அடிப்படை",
+      "slashMenuListGroupLabel": "பட்டியல்கள்",
+      "textStyle": "உரை நடை",
+      "toolbarItemsActive": "{{count}} செயலில் உள்ளது"
+    }
+  },
+  "th": {
+    "textState": {
+      "defaultStyle": "สไตล์เริ่มต้น"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "สร้าง {{label}}",
+        "edit": "แก้ไข {{label}}",
+        "label": "บล็อกแบบอินไลน์",
+        "remove": "ลบ {{label}}"
+      },
+      "label": "บล็อค"
+    },
+    "horizontalRule": {
+      "label": "เส้นขอบแนวนอน"
+    },
+    "upload": {
+      "label": "อัปโหลด"
+    },
+    "blockquote": {
+      "label": "ข้อความอ้างอิง"
+    },
+    "relationship": {
+      "label": "ความสัมพันธ์"
+    },
+    "link": {
+      "label": "ลิงค์",
+      "loadingWithEllipsis": "กำลังโหลด..."
+    },
+    "checklist": {
+      "label": "รายการตรวจสอบ"
+    },
+    "orderedList": {
+      "label": "รายการที่ถูกจัดลำดับ"
+    },
+    "unorderedList": {
+      "label": "รายการที่ไม่ได้เรียงลำดับ"
+    },
+    "indent": {
+      "decreaseLabel": "ลดการเยื้อง",
+      "increaseLabel": "เพิ่มการเยื้อง",
+      "keyboardHint": "กด Escape แล้วกด Tab หรือ Shift+Tab เพื่อย้ายโฟกัสออกจากตัวแก้ไข"
+    },
+    "align": {
+      "alignCenterLabel": "จัดแนวกึ่งกลาง",
+      "alignJustifyLabel": "จัดแนวตรง",
+      "alignLeftLabel": "จัดชิดซ้าย",
+      "alignRightLabel": "จัดชิดขวา"
+    },
+    "heading": {
+      "label": "หัวข้อ {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "ย่อหน้า",
+      "label2": "ข้อความธรรมดา"
+    },
+    "general": {
+      "insertParagraph": "แทรกย่อหน้า",
+      "placeholder": "เริ่มพิมพ์หรือกด '/' สำหรับคำสั่ง...",
+      "slashMenuBasicGroupLabel": "พื้นฐาน",
+      "slashMenuListGroupLabel": "รายการ",
+      "textStyle": "รูปแบบข้อความ",
+      "toolbarItemsActive": "{{count}} ที่ใช้งานอยู่"
+    }
+  },
+  "tr": {
+    "textState": {
+      "defaultStyle": "Varsayılan stil"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "{{label}} oluşturun",
+        "edit": "{{label}}'i düzenleyin",
+        "label": "Satır İçi Bloklar",
+        "remove": "{{label}} kaldırın"
+      },
+      "label": "Bloklar"
+    },
+    "horizontalRule": {
+      "label": "Yatay Çizgi"
+    },
+    "upload": {
+      "label": "Yükle"
+    },
+    "blockquote": {
+      "label": "Alıntı"
+    },
+    "relationship": {
+      "label": "İlişki"
+    },
+    "link": {
+      "label": "Bağlantı",
+      "loadingWithEllipsis": "Yükleniyor..."
+    },
+    "checklist": {
+      "label": "Kontrol Listesi"
+    },
+    "orderedList": {
+      "label": "Sıralı Liste"
+    },
+    "unorderedList": {
+      "label": "Sırasız Liste"
+    },
+    "indent": {
+      "decreaseLabel": "Girintiyi Azalt",
+      "increaseLabel": "Girintiyi Artır",
+      "keyboardHint": "Odağı düzenleyicinin dışına taşımak için Escape, ardından Tab veya Shift+Tab tuşuna basın."
+    },
+    "align": {
+      "alignCenterLabel": "Ortaya Hizala",
+      "alignJustifyLabel": "Hizala Yasla",
+      "alignLeftLabel": "Sola Hizala",
+      "alignRightLabel": "Sağa Hizala"
+    },
+    "heading": {
+      "label": "Başlık {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Paragraf",
+      "label2": "Normal Metin"
+    },
+    "general": {
+      "insertParagraph": "Paragraf Ekle",
+      "placeholder": "Yazmaya başlayın veya komutlar için '/' tuşuna basın...",
+      "slashMenuBasicGroupLabel": "Temel",
+      "slashMenuListGroupLabel": "Listeler",
+      "textStyle": "Metin stili",
+      "toolbarItemsActive": "{{count}} aktif"
+    }
+  },
+  "uk": {
+    "textState": {
+      "defaultStyle": "Стиль за замовчуванням"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Створити {{label}}",
+        "edit": "Редагувати {{label}}",
+        "label": "Вбудовані блоки",
+        "remove": "Видалити {{label}}"
+      },
+      "label": "Блоки"
+    },
+    "horizontalRule": {
+      "label": "Горизонтальна лінія"
+    },
+    "upload": {
+      "label": "Завантажити"
+    },
+    "blockquote": {
+      "label": "Блокцитата"
+    },
+    "relationship": {
+      "label": "Стосунки"
+    },
+    "link": {
+      "label": "Посилання",
+      "loadingWithEllipsis": "Завантаження..."
+    },
+    "checklist": {
+      "label": "Список перевірки"
+    },
+    "orderedList": {
+      "label": "Впорядкований список"
+    },
+    "unorderedList": {
+      "label": "Невпорядкований список"
+    },
+    "indent": {
+      "decreaseLabel": "Зменшити відступ",
+      "increaseLabel": "Збільшити відступ",
+      "keyboardHint": "Натисніть Escape, потім Tab або Shift+Tab, щоб перемістити фокус за межі редактора."
+    },
+    "align": {
+      "alignCenterLabel": "Вирівняти по центру",
+      "alignJustifyLabel": "Вирівняти за шириною",
+      "alignLeftLabel": "Вирівняти по лівому краю",
+      "alignRightLabel": "Вирівняти по правому краю"
+    },
+    "heading": {
+      "label": "Заголовок {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Абзац",
+      "label2": "Звичайний текст"
+    },
+    "general": {
+      "insertParagraph": "Вставити абзац",
+      "placeholder": "Почніть друкувати, або натисніть '/' для команд...",
+      "slashMenuBasicGroupLabel": "Базовий",
+      "slashMenuListGroupLabel": "Списки",
+      "textStyle": "Стиль тексту",
+      "toolbarItemsActive": "{{count}} активний"
+    }
+  },
+  "vi": {
+    "textState": {
+      "defaultStyle": "Kiểu mặc định"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "Tạo {{label}}",
+        "edit": "Chỉnh sửa {{label}}",
+        "label": "Khối nội tuyến",
+        "remove": "Xóa {{label}}"
+      },
+      "label": "Khối"
+    },
+    "horizontalRule": {
+      "label": "Quy tắc ngang"
+    },
+    "upload": {
+      "label": "Tải lên"
+    },
+    "blockquote": {
+      "label": "Trích dẫn"
+    },
+    "relationship": {
+      "label": "Mối quan hệ"
+    },
+    "link": {
+      "label": "Liên kết",
+      "loadingWithEllipsis": "Đang tải..."
+    },
+    "checklist": {
+      "label": "Danh sách kiểm tra"
+    },
+    "orderedList": {
+      "label": "Danh sách đã sắp xếp"
+    },
+    "unorderedList": {
+      "label": "Danh sách không theo thứ tự"
+    },
+    "indent": {
+      "decreaseLabel": "Giảm lề",
+      "increaseLabel": "Tăng lề",
+      "keyboardHint": "Nhấn Escape, sau đó nhấn Tab hoặc Shift+Tab để di chuyển tiêu điểm ra khỏi trình soạn thảo."
+    },
+    "align": {
+      "alignCenterLabel": "Căn giữa",
+      "alignJustifyLabel": "Căn đều",
+      "alignLeftLabel": "Căn lề trái",
+      "alignRightLabel": "Căn phải"
+    },
+    "heading": {
+      "label": "Tiêu đề {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "Đoạn văn",
+      "label2": "Văn bản bình thường"
+    },
+    "general": {
+      "insertParagraph": "Chèn đoạn văn",
+      "placeholder": "Bắt đầu gõ, hoặc nhấn '/' để gọi lệnh...",
+      "slashMenuBasicGroupLabel": "Cơ bản",
+      "slashMenuListGroupLabel": "Danh sách",
+      "textStyle": "Kiểu văn bản",
+      "toolbarItemsActive": "{{count}} đang hoạt động"
+    }
+  },
+  "zh": {
+    "textState": {
+      "defaultStyle": "默认样式"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "创建{{label}}",
+        "edit": "编辑 {{label}}",
+        "label": "内联块",
+        "remove": "删除{{label}}"
+      },
+      "label": "区块"
+    },
+    "horizontalRule": {
+      "label": "水平线"
+    },
+    "upload": {
+      "label": "上传"
+    },
+    "blockquote": {
+      "label": "引用区块"
+    },
+    "relationship": {
+      "label": "关系"
+    },
+    "link": {
+      "label": "链接",
+      "loadingWithEllipsis": "加载中..."
+    },
+    "checklist": {
+      "label": "检查清单"
+    },
+    "orderedList": {
+      "label": "有序列表"
+    },
+    "unorderedList": {
+      "label": "无序列表"
+    },
+    "indent": {
+      "decreaseLabel": "减少缩进",
+      "increaseLabel": "增加缩进",
+      "keyboardHint": "按 Escape，然后按 Tab 或 Shift+Tab 将焦点移出编辑器。"
+    },
+    "align": {
+      "alignCenterLabel": "居中对齐",
+      "alignJustifyLabel": "对齐调整",
+      "alignLeftLabel": "向左对齐",
+      "alignRightLabel": "向右对齐"
+    },
+    "heading": {
+      "label": "标题 {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "段落",
+      "label2": "正常文本"
+    },
+    "general": {
+      "insertParagraph": "插入段落",
+      "placeholder": "开始输入，或按'/'进行命令...",
+      "slashMenuBasicGroupLabel": "基础",
+      "slashMenuListGroupLabel": "列表",
+      "textStyle": "文本样式",
+      "toolbarItemsActive": "{{count}} 活跃"
+    }
+  },
+  "zh-TW": {
+    "textState": {
+      "defaultStyle": "預設樣式"
+    },
+    "blocks": {
+      "inlineBlocks": {
+        "create": "創建 {{label}}",
+        "edit": "編輯 {{label}}",
+        "label": "內聯區塊",
+        "remove": "移除 {{label}}"
+      },
+      "label": "區塊"
+    },
+    "horizontalRule": {
+      "label": "水平線"
+    },
+    "upload": {
+      "label": "上傳"
+    },
+    "blockquote": {
+      "label": "引用塊"
+    },
+    "relationship": {
+      "label": "關係"
+    },
+    "link": {
+      "label": "連結",
+      "loadingWithEllipsis": "載入中..."
+    },
+    "checklist": {
+      "label": "檢查清單"
+    },
+    "orderedList": {
+      "label": "有序列表"
+    },
+    "unorderedList": {
+      "label": "無順序列表"
+    },
+    "indent": {
+      "decreaseLabel": "減少縮排",
+      "increaseLabel": "增加縮排",
+      "keyboardHint": "按 Escape，然後按 Tab 或 Shift+Tab 將焦點移出編輯器。"
+    },
+    "align": {
+      "alignCenterLabel": "對齊中心",
+      "alignJustifyLabel": "對齊並排列",
+      "alignLeftLabel": "向左對齊",
+      "alignRightLabel": "向右對齊"
+    },
+    "heading": {
+      "label": "標題 {{headingLevel}}"
+    },
+    "paragraph": {
+      "label": "段落",
+      "label2": "正常文本"
+    },
+    "general": {
+      "insertParagraph": "插入段落",
+      "placeholder": "開始輸入，或按'/'以使用命令...",
+      "slashMenuBasicGroupLabel": "基本的",
+      "slashMenuListGroupLabel": "清單",
+      "textStyle": "文字樣式",
+      "toolbarItemsActive": "{{count}} 活躍中"
+    }
+  }
+}

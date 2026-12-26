@@ -23,10 +23,11 @@ mod widgets;
 use std::{cell::RefCell, collections::HashSet, sync::Arc};
 
 use cargohold_contracts::{
-    Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, Result,
-    SanitizedConfig, Settings, Toggle, Widget,
+    Block, Collection, Config, Db, Drafts, Error, Field, FieldKind, Global, IdType, KvAdapter,
+    Result, SanitizedConfig, Settings, Toggle, Widget,
 };
 use cargohold_files::{init_transformers, transform_schema};
+use cargohold_services::database_kv;
 
 use crate::{
     editors::{Editors, has_rich_text},
@@ -42,7 +43,6 @@ pub use crate::{
     inflect::{is_plural, plural, singular},
     input::{check_input, input_schema},
     labels::{format_labels, to_words},
-    system::kv_collection,
     timezones::default_timezones,
     types::{config_schema, entity_schema, generate_rust_types, generate_types},
 };
@@ -86,7 +86,7 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
 
     collections.extend(match &settings.kv {
         Some(kv) => kv.collection(),
-        None => Some(kv_collection()),
+        None => database_kv().collection(),
     });
     settings::check(&settings)?;
     settings::add_defaults(&mut settings, &mut collections)?;
@@ -157,18 +157,24 @@ pub async fn sanitize(mut config: Config) -> Result<(SanitizedConfig, Db)> {
         .chain(collections.iter().map(|one| &one.fields))
         .chain(globals.iter().map(|one| &one.fields));
     if settings.editor.is_some() || fields.into_iter().any(|fields| has_rich_text(fields)) {
-        let draft = finish(&settings, &blocks, &collections, &globals)?;
+        let mut draft = finish(&settings, &blocks, &collections, &globals)?;
         let translations = RefCell::default();
-        let mut editors = Editors {
+        if let Some(editor) = &settings.editor {
+            let editors = Editors {
+                config: &draft,
+                default: None,
+                shared: &shared,
+                translations: &translations,
+            };
+            settings.editor = Some(editors.prepare(editor, true, false)?);
+        }
+        draft.settings.editor = settings.editor.clone();
+        let editors = Editors {
             config: &draft,
-            default: None,
+            default: settings.editor.as_ref(),
             shared: &shared,
             translations: &translations,
         };
-        if let Some(editor) = &settings.editor {
-            settings.editor = Some(editors.prepare(editor, true, false)?);
-            editors.default = settings.editor.as_ref();
-        }
         editors.finish(&mut blocks, &mut collections, &mut globals)?;
         settings::add_translations(&mut settings, &translations.take());
     }

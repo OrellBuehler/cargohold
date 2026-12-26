@@ -1,11 +1,11 @@
 use cargohold::{
     AdminConfig, AutoLogin, AutoRun, AutoRunCron, Collection, CollectionAdmin, Concurrency,
-    ConcurrencyArgs, Config, Document, Error, Field, Jobs, ProcessingOrder, Result, SyncFunction,
-    Task, TaskArgs, TypescriptConfig, Workflow, WorkflowArgs, checkbox,
+    ConcurrencyArgs, Config, Document, Field, Jobs, ProcessingOrder, Result, Step, SyncFunction,
+    Task, TaskArgs, TypescriptConfig, Workflow, WorkflowArgs, checkbox, document,
     js::{Assign, Js, Prop},
     number, relationship, rich_text,
     richtext::lexical,
-    text,
+    steps, text,
 };
 
 use crate::apps::queues::{
@@ -45,34 +45,25 @@ fn simple() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: queues/workflows/updatePostJSON.ts:19
-//
-// [
-//   {
-//     task: 'UpdatePost',
-//     id: '1',
-//     input: ({ job }) => ({
-//       post: job.input.post,
-//       message: job.input.message,
-//     }),
-//   },
-//   {
-//     task: 'UpdatePostStep2',
-//     id: '2',
-//     input: ({ job }) => ({
-//       post: job.taskStatus.UpdatePost['1'].input.post,
-//       messageTwice: job.taskStatus.UpdatePost['1'].output.messageTwice,
-//     }),
-//     condition({ job }) {
-//       return !!job?.taskStatus?.UpdatePost?.['1']?.complete
-//     },
-//     completesJob: true,
-//   },
-// ]
-pub fn update_post_json_workflow_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/updatePostJSON.ts:19",
-    ))
+pub async fn update_post_json_workflow_handler(args: WorkflowArgs) -> Result<()> {
+    let first = Step::task("UpdatePost", "1").input(|job| {
+        let input = &job["input"];
+        document! { "post": input["post"].clone(), "message": input["message"].clone() }
+    });
+    let second = Step::task("UpdatePostStep2", "2")
+        .input(|job| {
+            let first = &job["taskStatus"]["UpdatePost"]["1"];
+            document! {
+                "post": first["input"]["post"].clone(),
+                "messageTwice": first["output"]["messageTwice"].clone(),
+            }
+        })
+        .condition(|job| {
+            let first = job.prop("taskStatus").prop("UpdatePost").prop("1");
+            first.prop("complete").is_truthy()
+        })
+        .completes_job(true);
+    steps([first, second]).call(args).await
 }
 
 // Not ported yet: db (sqliteAdapter), queues/config.crashWorker.ts:17

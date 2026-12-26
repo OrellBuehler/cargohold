@@ -3,6 +3,7 @@ use std::{sync::Arc, time::Duration};
 use cargohold_contracts::{
     AutoRun, AutoRunCron, Cms, HandleSchedules, RequestOptions, Result, RunJobs,
 };
+use croner::Cron;
 
 use super::{JobQueue, cron, schedules::has_schedules};
 
@@ -37,18 +38,33 @@ pub async fn auto_run(
         let cron = cron::parse(options.cron.as_deref().unwrap_or("* * * * *"))?;
         let tick = tick.clone();
         tokio::spawn(async move {
-            let mut last = JobQueue::default().now();
-            while let Some(next) = cron::next_run(&cron, last) {
-                let wait = next.saturating_sub(JobQueue::default().now());
-                tokio::time::sleep(Duration::from_millis(u64::try_from(wait).unwrap_or(0))).await;
+            repeat(&cron, || async {
                 if let Err(error) = run(tick(), &options).await {
                     tracing::error!("Error in job queue cron job handler: {error}");
                 }
-                last = JobQueue::default().now().max(next);
-            }
+            })
+            .await;
         });
     }
     Ok(())
+}
+
+pub async fn on_schedule<F: Future<Output = ()>>(
+    pattern: &str,
+    run: impl FnMut() -> F,
+) -> Result<()> {
+    repeat(&cron::parse(pattern)?, run).await;
+    Ok(())
+}
+
+async fn repeat<F: Future<Output = ()>>(cron: &Cron, mut run: impl FnMut() -> F) {
+    let mut last = JobQueue::default().now();
+    while let Some(next) = cron::next_run(cron, last) {
+        let wait = next.saturating_sub(JobQueue::default().now());
+        tokio::time::sleep(Duration::from_millis(u64::try_from(wait).unwrap_or(0))).await;
+        run().await;
+        last = JobQueue::default().now().max(next);
+    }
 }
 
 async fn run(tick: Tick, options: &AutoRunCron) -> Result<()> {

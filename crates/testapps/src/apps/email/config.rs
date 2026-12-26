@@ -1,4 +1,4 @@
-use cargohold::{Config, TypescriptConfig, UploadConfig};
+use cargohold::{Config, TypescriptConfig, UploadConfig, console_email};
 
 use crate::apps::email::{
     collections::{media, posts},
@@ -6,9 +6,9 @@ use crate::apps::email::{
 };
 use crate::apps::helpers::shared::media_sharp_transformer::media_sharp_transformer;
 
-// Not ported yet: email (nodemailerAdapter), email/config.ts:25
 pub fn config(config: Config) -> Config {
     config
+        .email(console_email())
         .collection(posts::posts_collection())
         .collection(media::media_collection())
         .global(menu::menu_global())

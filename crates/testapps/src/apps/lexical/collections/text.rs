@@ -1,5 +1,5 @@
 use cargohold::{
-    Block, Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, Error, FieldAdmin,
+    Block, Collection, CollectionAdmin, DefaultValue, DefaultValueArgs, FieldAdmin,
     FieldComponents, FieldHookArgs, Label, Result, UrlArgs, Value, array, blocks,
     js::{Js, Prop, sleep},
     json, row, text,
@@ -104,17 +104,9 @@ async fn default_async_default_value(_: DefaultValueArgs) -> Result<Value> {
     Ok(Value::from("default-text"))
 }
 
-// Not ported yet: lexical/collections/Text/index.ts:109
-//
-// async () => {
-//   const defaultValue = new Promise((resolve) => setTimeout(() => resolve('some-value'), 1))
-//
-//   return defaultValue
-// }
-fn field_with_default_value_default_value(_: DefaultValueArgs) -> Result<Value> {
-    Err(Error::not_implemented(
-        "lexical/collections/Text/index.ts:109",
-    ))
+async fn field_with_default_value_default_value(_: DefaultValueArgs) -> Result<Value> {
+    sleep(1).await;
+    Ok(Value::from("some-value"))
 }
 
 fn block_with_text() -> Block {

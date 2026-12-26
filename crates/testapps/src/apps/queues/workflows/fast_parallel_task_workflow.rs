@@ -1,31 +1,17 @@
-use cargohold::{Error, Result, WorkflowArgs};
+use cargohold::{Result, TaskArgs, WorkflowArgs, document};
+use tokio::task::JoinSet;
 
-// Not ported yet: queues/workflows/fastParallelTaskWorkflow.ts:12
-//
-// async ({ job, inlineTask }) => {
-//   const taskFunctions = []
-//   for (let i = 0; i < job.input.amount; i++) {
-//     const idx = i + 1
-//     taskFunctions.push(async () => {
-//       return await inlineTask(`fast parallel task ${idx}`, {
-//         input: {
-//           test: idx,
-//         },
-//         task: () => {
-//           return {
-//             output: {
-//               taskID: idx.toString(),
-//             },
-//           }
-//         },
-//       })
-//     })
-//   }
-//
-//   await Promise.all(taskFunctions.map((f) => f()))
-// }
-pub fn fast_parallel_task_handler(_: WorkflowArgs) -> Result<()> {
-    Err(Error::not_implemented(
-        "queues/workflows/fastParallelTaskWorkflow.ts:12",
-    ))
+pub async fn fast_parallel_task_handler(args: WorkflowArgs) -> Result<()> {
+    let amount = args.job["input"]["amount"].as_u64().unwrap_or(0);
+    let mut running = JoinSet::new();
+    for number in 1..=amount {
+        let id = format!("fast parallel task {number}");
+        let task = move |_: TaskArgs| document! { "taskID": number.to_string() };
+        running.spawn(args.tasks.inline(id, document! { "test": number }, task));
+    }
+    running
+        .join_all()
+        .await
+        .into_iter()
+        .try_for_each(|result| result.map(|_| ()))
 }

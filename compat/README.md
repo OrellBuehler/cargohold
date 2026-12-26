@@ -28,6 +28,7 @@ Every integration test in Payload starts through one helper, `test/__helpers/int
 - The rest of that object, such as `payload.config`, `payload.logger` and the Drizzle tables in `payload.db`, comes from a Payload that runs no operations. With it a test can look at the rows that Cargohold wrote. Parts that would do Cargohold's work, such as `payload.authStrategies` and migrations, throw an error.
 - REST and GraphQL requests go to the server as they are.
 - The command line tests run `cargohold-testapp <app> --cli -- <arguments>`.
+- The tests of `lexical-mdx` call two functions of their app instead of an operation. They run `cargohold-testapp lexical-mdx --markdown`.
 - Some tests change a plain value of the config, such as `jobs.deleteJobOnComplete`. Those listed in `overlay/server.ts` are sent to `POST /__test/config`.
 - The reset between tests calls `POST /__test/reset`, then runs the suite's seed through the stand-in.
 
@@ -76,7 +77,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 
 ## Random writes
 
-`writes` gives each server a database of its own and sends the same random writes to both. Each round creates a document, some of them with a file, rich text or a value of the wrong type, then updates, duplicates, restores, reads or deletes it a few times. After each write the document is read back, at the end also its versions. Then it is deleted, so rounds do not depend on each other.
+`writes` gives each server a database of its own and sends the same random writes to both. Each round creates a document or changes a global, some of them with a file, rich text or a value of the wrong type, then updates, duplicates, restores, reads or deletes it a few times. After each write the document is read back, at the end also its versions. Then it is deleted, so rounds do not depend on each other.
 
 - **Report:** each kind of difference once, with the shortest list of writes that still shows it: steps, options, files and fields are taken away as long as the answers differ.
 - **Repeat:** `--seed`, as for `random`. `--ask` sends the writes it is given, one for each line of the report, and shows every answer:
@@ -87,4 +88,6 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 
 - **On purpose:** the differences in `random.toml` count here too, matched against the writes as the report shows them.
 - **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows.
-- **Left out so far:** collections with login, and globals.
+- **Globals:** a round first empties the global. When it differs already after that, an earlier round left it different, and the report says `read before`.
+- **Cleaning up:** when Payload cannot delete a document again, the rounds after it could differ because of what is left. The collection is then no longer written to, and the report says `not run`. Payload cannot delete the text ID `1.5`, so no round uses it.
+- **Left out so far:** collections with login.

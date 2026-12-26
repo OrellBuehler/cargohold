@@ -3,6 +3,7 @@ use cargohold::{
     GlobalAdmin, Hidden, HiddenArgs, LocaleConfig, Localization, SyncFunction, TypescriptConfig,
     UploadConfig, WidgetInstance, WidgetWidth, document,
     js::{Js, Prop},
+    plugins::seo::{SeoOptions, seo_plugin},
     richtext::lexical,
     text,
 };
@@ -36,7 +37,6 @@ fn workflow_menu() -> Global {
         )
 }
 
-// Not ported yet: plugins (seoPlugin), a11y/config.ts:135
 pub fn config(config: Config) -> Config {
     config
         .admin(
@@ -118,6 +118,7 @@ pub fn config(config: Config) -> Config {
             ],
             "en",
         ))
+        .plugin(seo_plugin(SeoOptions::new().globals(["menu"])))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
         .upload(UploadConfig::new().transformers([media_sharp_transformer("media")]))
 }

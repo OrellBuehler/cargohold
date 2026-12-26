@@ -1,6 +1,19 @@
 name: reference
 
 on:
+  pull_request:
+    paths: &harness
+      - .github/actions/**
+      - .github/workflows/reference.yml
+      - compat/**
+      - '!compat/README.md'
+      - '!compat/pass/**'
+      - '!compat/random.toml'
+      - '!compat/unreachable/**'
+  push:
+    branches: [main]
+    paths: *harness
+  workflow_dispatch:
   workflow_call:
     inputs:
       database:
@@ -13,52 +26,41 @@ on:
 permissions:
   contents: read
 
-jobs:
-  harness:
-    if: inputs.database == 'postgres' && !inputs.newest
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/payload
-      - run: bun test compat/src
-      - name: the stand-in, with real Payload behind it
-        run: bun compat/run.ts loopback $SUITES --retry 1
-      - name: taking turns on one database
-        run: bun compat/run.ts mixed $SUITES --retry 1
-      - name: side by side
-        run: bun compat/run.ts compare $SUITES
-    env:
-      CARGOHOLD_TESTAPP: ${{ github.workspace }}/compat/loopback.sh
-      SUITES: globals kv sort
+concurrency:
+  group: ${{ github.workflow }}-reference-${{ inputs.database }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
   payload:
-    name: ${{ inputs.database }} ${{ matrix.part }}/4
+    name: Payload on ${{ inputs.database || 'postgres' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
+    timeout-minutes: 90
+    env:
+      DATABASE: ${{ inputs.database || 'postgres' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/payload
         with:
-          database: ${{ inputs.database }}
+          database: ${{ env.DATABASE }}
           newest: ${{ inputs.newest }}
-      - name: run Payload's suites against real Payload
-        run: bun compat/run.ts reference --database "$DATABASE" --part "$PART/4" --jobs 2 --retry 2
+      - name: the harness, with real Payload behind the stand-in
+        if: env.DATABASE == 'postgres' && !inputs.newest
+        run: |
+          bun compat/run.ts loopback $SUITES --retry 1
+          bun compat/run.ts mixed $SUITES --retry 1
+          bun compat/run.ts compare $SUITES
         env:
-          DATABASE: ${{ inputs.database }}
-          PART: ${{ matrix.part }}
+          CARGOHOLD_TESTAPP: ${{ github.workspace }}/compat/loopback.sh
+          SUITES: globals kv sort
+      - name: Payload's suites against real Payload
+        if: ${{ !cancelled() }}
+        run: bun compat/run.ts reference --database "$DATABASE" --jobs 2 --retry 2
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reference-${{ inputs.database }}-${{ matrix.part }}
+          name: reference-${{ env.DATABASE }}
           path: compat/.results
           include-hidden-files: true
           retention-days: 7

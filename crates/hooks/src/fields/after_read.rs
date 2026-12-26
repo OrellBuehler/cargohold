@@ -1,9 +1,10 @@
 use std::sync::{Arc, Mutex};
 
 use cargohold_contracts::{
-    AfterReadFields, Block, BoxFuture, Document, DocumentExt, Editor, Field, FieldAccessArgs,
-    FieldHookArgs, FieldKind, FieldOperation, Id, Locale, NodeHook, NodeHookArgs, NodeStage, Req,
-    Result, RichTextArgs, Select, SelectMode, Value, Virtual,
+    AfterReadFields, Block, BoxFuture, Document, DocumentExt, Editor, EntityConfig, Field,
+    FieldAccessArgs, FieldHookArgs, FieldKind, FieldOperation, Global, Id, Locale, NodeHook,
+    NodeHookArgs, NodeStage, Req, Result, RichTextArgs, RichTextPopulationArgs, Select, SelectMode,
+    Value, Virtual, document,
 };
 use cargohold_fields::js::is_truthy;
 
@@ -50,6 +51,15 @@ struct Level<'a> {
     locale: Option<Locale>,
 }
 
+struct Nodes<'a> {
+    editor: &'a Editor,
+    value: Place,
+    paths: &'a Paths,
+    is_localized: bool,
+    is_own_read: bool,
+    args: NodeHookArgs,
+}
+
 pub(super) async fn run(req: &Req, mut args: AfterReadFields) -> Result<Document> {
     let doc = Shared::new(std::mem::take(&mut args.doc));
     let place = Place::root(&doc);
@@ -77,19 +87,69 @@ pub(super) async fn run(req: &Req, mut args: AfterReadFields) -> Result<Document
         locale: args.locale.clone(),
     })
     .await?;
-    let populations = std::mem::take(&mut *lock(&walk.populations));
-    if !populations.is_empty() {
-        let (depth, current_depth) = (walk.depth, walk.current_depth);
-        Populations::new(req, &args, depth, current_depth, place)
-            .run(populations)
-            .await?;
-        let populated = std::mem::take(&mut *lock(&walk.populated));
-        join_all(populated.iter().map(|one| -> BoxFuture<'_, _> {
-            Box::pin(nodes::run(&one.hooks, &one.node, one.args.clone()))
-        }))
-        .await?;
-    }
+    walk.populate(place).await?;
     Ok(doc.take())
+}
+
+pub async fn populate_rich_text(args: RichTextPopulationArgs) -> Result<Value> {
+    let RichTextPopulationArgs {
+        value,
+        req,
+        field,
+        parent_is_localized,
+        depth,
+        draft,
+        ..
+    } = args;
+    let FieldKind::RichText(text) = &field.kind else {
+        return Ok(value);
+    };
+    let Some(editor) = text.editor.as_ref().filter(|_| depth > 0) else {
+        return Ok(value);
+    };
+    let args = AfterReadFields {
+        depth,
+        draft,
+        fallback_locale: req.fallback_locale.clone(),
+        flatten_locales: false,
+        locale: req.locale.clone(),
+        trigger_hooks: false,
+        ..AfterReadFields::new(
+            EntityConfig::Global(Arc::new(Global::new("").into())),
+            Document::new(),
+        )
+    };
+    let doc = Shared::new(document! { "value": value });
+    let place = Place::root(&doc);
+    let walk = Walk {
+        req: &req,
+        id: None,
+        depth,
+        current_depth: 0,
+        args: &args,
+        populations: Mutex::default(),
+        populated: Mutex::default(),
+    };
+    let paths = Paths::default();
+    let node_args = RichTextArgs {
+        depth,
+        draft,
+        fallback_locale: args.fallback_locale.clone(),
+        locale: args.locale.clone(),
+        trigger_hooks: false,
+        ..rich_text_args(&req, &args.entity, &field, &paths)
+    };
+    let nodes = Nodes {
+        editor,
+        value: place.child("value"),
+        paths: &paths,
+        is_localized: parent_is_localized || field.localized,
+        is_own_read: false,
+        args: nodes::hook_args(&req, &node_args),
+    };
+    walk.nodes(nodes).await?;
+    walk.populate(place).await?;
+    Ok(doc.take().shift_remove("value").unwrap_or_default())
 }
 
 fn mode(select: Option<&Select>) -> SelectMode {
@@ -173,6 +233,22 @@ impl Selected {
 }
 
 impl Walk<'_> {
+    async fn populate(&self, root: Place) -> Result<()> {
+        let populations = std::mem::take(&mut *lock(&self.populations));
+        if populations.is_empty() {
+            return Ok(());
+        }
+        Populations::new(self.req, self.args, self.depth, self.current_depth, root)
+            .run(populations)
+            .await?;
+        let populated = std::mem::take(&mut *lock(&self.populated));
+        join_all(populated.iter().map(|one| -> BoxFuture<'_, _> {
+            Box::pin(nodes::run(&one.hooks, &one.node, one.args.clone()))
+        }))
+        .await?;
+        Ok(())
+    }
+
     fn level<'a>(&'a self, level: Level<'a>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let fields = level.fields.iter().enumerate();
@@ -515,16 +591,21 @@ impl Walk<'_> {
             trigger_hooks: self.args.trigger_hooks,
             ..rich_text_args(self.req, &self.args.entity, field, paths)
         };
+        let nodes = |value, args| Nodes {
+            editor,
+            value,
+            paths,
+            is_localized: level.is_localized || field.localized,
+            is_own_read: true,
+            args,
+        };
         if !has_locales {
             let args = args(level.doc.get(name), level.locale.clone());
             let node_args = nodes::hook_args(self.req, &args);
             if let Some(value) = editor.after_read(args).await? {
                 level.doc.set(name, value);
             }
-            let value = level.doc.child(name);
-            return self
-                .nodes(level, field, paths, editor, &value, node_args)
-                .await;
+            return self.nodes(nodes(level.doc.child(name), node_args)).await;
         }
         let values = level.doc.child(name);
         let locales: Vec<_> = values.read(|values| values.keys().cloned().collect());
@@ -535,26 +616,25 @@ impl Walk<'_> {
                 if let Some(value) = editor.after_read(args).await? {
                     values.set(locale, value);
                 }
-                let value = values.child(locale);
-                self.nodes(level, field, paths, editor, &value, node_args)
-                    .await
+                self.nodes(nodes(values.child(locale), node_args)).await
             })
         }))
         .await?;
         Ok(())
     }
 
-    async fn nodes(
-        &self,
-        level: &Level<'_>,
-        field: &Field,
-        paths: &Paths,
-        editor: &Editor,
-        value: &Place,
-        args: NodeHookArgs,
-    ) -> Result<()> {
+    async fn nodes(&self, nodes: Nodes<'_>) -> Result<()> {
+        let Nodes {
+            editor,
+            value,
+            paths,
+            is_localized,
+            is_own_read,
+            args,
+        } = nodes;
         let config = &self.req.cms.config;
         let after_read = editor.node_hooks(NodeStage::AfterRead);
+        let after_read = after_read.filter(|_| is_own_read);
         let after_populate = editor.node_hooks(NodeStage::AfterPopulate);
         let mut found = Vec::new();
         value.each_node(|node, path| {
@@ -571,7 +651,7 @@ impl Walk<'_> {
             let hooks = node.read(|node| nodes::hooks_of(after_read, node));
             nodes::run(hooks, &node, args.clone()).await?;
             if let Some(relation) = node.read(|node| editor.node_relation(node)) {
-                lock(&self.populations).push(Population::node(&node, relation));
+                lock(&self.populations).push(Population::node(&node, relation, is_own_read));
             }
             let Some(fields) = node.read(|node| editor.node_fields(node, config)) else {
                 continue;
@@ -591,7 +671,7 @@ impl Walk<'_> {
                 block: Some(doc.clone()),
                 doc,
                 selected: Selected::all(),
-                is_localized: level.is_localized || field.localized,
+                is_localized,
                 is_nested: true,
                 locale: args.locale.clone(),
             }));

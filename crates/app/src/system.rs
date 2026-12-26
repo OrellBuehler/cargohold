@@ -2,11 +2,13 @@ use std::collections::BTreeSet;
 
 use cargohold_contracts::{
     Access, AccessArgs, BeforeChangeArgs, Collection, CollectionAccess, CollectionAdmin,
-    ConditionArgs, Document, Error, Field, FieldAdmin, FieldHookArgs, FieldHookOutput, Function,
-    Global, GlobalAccess, GlobalAdmin, Jobs, Labels, Position, ReadHookArgs, Result, SelectOption,
-    Task, TaskArgs, TaskOutput, ValidateArgs, Validity, Value, array, checkbox, date, document,
-    field, group, json, number, radio, relationship, select, tabs, text, unnamed_tab,
+    ConditionArgs, Error, Field, FieldAdmin, FieldHookArgs, FieldHookOutput, Function, Global,
+    GlobalAccess, GlobalAdmin, Jobs, Labels, Position, ReadHookArgs, Result, SelectOption, Task,
+    ValidateArgs, Validity, Value, array, checkbox, date, document, field, group, json, number,
+    radio, relationship, select, tabs, text, unnamed_tab,
 };
+
+use cargohold_services::{job_endpoints, publish_scheduled, read_job};
 
 use crate::{base_fields::translated, preferences::endpoints};
 
@@ -47,14 +49,6 @@ pub(crate) fn default_users() -> Collection {
             translated("general:users"),
         ))
         .versions(false)
-}
-
-pub fn kv_collection() -> Collection {
-    internal("payload-kv")
-        .access(denied())
-        .field(text("key").index().required().unique())
-        .field(json("data").required())
-        .timestamps(false)
 }
 
 pub(crate) fn migrations() -> Collection {
@@ -247,6 +241,7 @@ pub(crate) fn jobs(jobs: &Jobs) -> Result<Collection> {
 
     let mut collection = internal(JOBS)
         .access(denied())
+        .endpoints(job_endpoints())
         .field(json("input").admin(described("Input data provided to the job")))
         .field(json("taskStatus").virtual_field())
         .field(json("meta"))
@@ -294,10 +289,7 @@ pub(crate) fn jobs(jobs: &Jobs) -> Result<Collection> {
                 .index(),
         )
         .after_read(|mut args: ReadHookArgs| {
-            if args.doc.get("input").is_none_or(Value::is_null) {
-                args.doc.insert("input".into(), Document::new().into());
-            }
-            args.doc.insert("taskStatus".into(), task_status(&args.doc));
+            read_job(&mut args.doc);
             args.doc
         })
         .before_change(|mut args: BeforeChangeArgs| {
@@ -317,39 +309,6 @@ pub(crate) fn jobs(jobs: &Jobs) -> Result<Collection> {
         }))
 }
 
-fn task_status(job: &Document) -> Value {
-    let mut tasks = Document::new();
-    let logs = job.get("log").and_then(Value::as_array);
-    for entry in logs.into_iter().flatten().filter_map(Value::as_object) {
-        let text = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
-        let is_complete = text("state") == "succeeded";
-        let ids = tasks
-            .entry(text("taskSlug"))
-            .or_insert_with(|| Document::new().into());
-        let Value::Object(ids) = ids else {
-            continue;
-        };
-        let status = ids
-            .entry(text("taskID"))
-            .or_insert_with(|| Document::new().into());
-        let Value::Object(status) = status else {
-            continue;
-        };
-        let tried = status.get("totalTried").and_then(Value::as_i64);
-        if tried.is_none() || is_complete {
-            status.insert("complete".into(), is_complete.into());
-            for name in ["input", "output", "taskSlug"] {
-                match entry.get(name) {
-                    Some(value) => status.insert(name.into(), value.clone()),
-                    None => status.shift_remove(name),
-                };
-            }
-        }
-        status.insert("totalTried".into(), (tried.unwrap_or(0) + 1).into());
-    }
-    tasks.into()
-}
-
 pub(crate) fn schedule_publish(
     users: &[String],
     collections: Vec<String>,
@@ -367,6 +326,6 @@ pub(crate) fn schedule_publish(
     input.push(select("global", globals.iter().map(String::as_str)).into());
     input.push(relationship("user", users.to_vec()).into());
     Task::new("schedulePublish")
-        .handler(|_: TaskArgs| Err::<TaskOutput, _>(Error::not_implemented("scheduled publishing")))
+        .handler(publish_scheduled)
         .input_schema(input)
 }
