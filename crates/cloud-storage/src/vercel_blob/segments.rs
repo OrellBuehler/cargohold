@@ -34,11 +34,12 @@ const DELETED_AT_ONCE: usize = 100;
 const MIB: u64 = 1024 * 1024;
 const MOST_SEGMENTS: u64 = 10_000;
 const STAGED_AGE: u64 = 60;
-const STEP: Duration = Duration::from_secs(10);
+pub const STEP: Duration = Duration::from_secs(10);
 
 pub struct VercelBlobSegments {
     pub adapter: VercelBlobAdapter,
     pub folder: CloudFolder,
+    pub step: Duration,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -88,7 +89,7 @@ impl VercelBlobSegments {
         let is_missing = |segment: &&StoredSegment| !parts.has(segment.number);
         let mut missing: Vec<_> = segments.iter().filter(is_missing).copied().collect();
         missing.sort_by_key(|segment| segment.number);
-        let stop_at = Instant::now() + STEP;
+        let stop_at = Instant::now() + self.step;
         let has_started = Arc::new(AtomicBool::new(false));
         let missing = missing.into_iter().map(|segment| {
             let path = part_path(object, segment.number)?;

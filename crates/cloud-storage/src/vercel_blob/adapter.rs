@@ -12,7 +12,7 @@ use jiff::Timestamp;
 
 use super::{
     overwrite::{Source, may_overwrite},
-    segments::VercelBlobSegments,
+    segments::{STEP, VercelBlobSegments},
     store::{Put, Store},
     token::{Permission, client_token},
 };
@@ -119,6 +119,7 @@ impl CloudAdapter for VercelBlobAdapter {
         let segments = VercelBlobSegments {
             adapter: self.clone(),
             folder: folder.clone(),
+            step: STEP,
         };
         let (adapter, folder) = (self.clone(), folder.clone());
         let generate = move |args: GenerateInstructions| {

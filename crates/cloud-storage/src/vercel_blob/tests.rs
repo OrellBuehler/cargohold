@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -10,21 +11,23 @@ use cargohold::{
     field, json, start_with,
 };
 use cargohold_contracts::{
-    FileContent,
+    CompletedUpload, Document, FileContent, Req, ReservedObject, SegmentedUpload, SegmentedUploads,
     db::{self, DbContext},
 };
-use cargohold_files::{Client, CloudCollection};
+use cargohold_files::{Client, CloudCollection, CloudFolder};
 use http::{Method, StatusCode};
-use jiff::Timestamp;
 
 use super::{
     VercelBlobStorage,
+    adapter::VercelBlobAdapter,
+    segments::VercelBlobSegments,
     store::{Put, Store},
     token::{Permission, client_token, store_of},
 };
 use crate::{
     ClientUpload, ClientUploads,
     service::{Asked, Reply, Requests, Site, reply, serve},
+    staging::{part_path, parts_folder},
 };
 
 const TOKEN: &str = "vercel_blob_rw_Store1_secret";
@@ -40,6 +43,7 @@ struct Object {
 struct State {
     address: String,
     loses_copies: bool,
+    loses_uploads: bool,
     objects: BTreeMap<String, Object>,
     parts: BTreeMap<u64, Bytes>,
 }
@@ -79,6 +83,18 @@ impl State {
         }
     }
 
+    fn list(&self, folder: &str) -> Reply {
+        let found = self
+            .objects
+            .iter()
+            .filter(|(key, _)| key.starts_with(folder));
+        let blobs = found.map(|(key, object)| {
+            let url = format!("{}/{key}", self.address);
+            json!({ "pathname": key, "size": object.data.len(), "url": url })
+        });
+        answer(json!({ "blobs": blobs.collect::<Vec<_>>(), "hasMore": false }))
+    }
+
     fn put(&mut self, asked: &Asked, data: Bytes) -> Reply {
         let key = asked.query["pathname"].clone();
         if self.objects.contains_key(&key) && asked.header("x-allow-overwrite") != Some("1") {
@@ -97,6 +113,9 @@ impl State {
         let action = asked.header("x-mpu-action").unwrap();
         if action == "create" {
             return answer(json!({ "key": "key/ü", "uploadId": "upload" }));
+        }
+        if std::mem::take(&mut self.loses_uploads) {
+            return refuse(404, "not_found");
         }
         assert_eq!(asked.header("x-mpu-key"), Some("key%2F%C3%BC"));
         assert_eq!(asked.header("x-mpu-upload-id"), Some("upload"));
@@ -125,7 +144,10 @@ impl State {
             );
         }
         match (&asked.method, asked.path.as_str()) {
-            (&Method::GET, "/api") => self.describe(&asked),
+            (&Method::GET, "/api") => match asked.query.get("prefix") {
+                Some(folder) => self.list(folder),
+                None => self.describe(&asked),
+            },
             (&Method::PUT, "/api/") => {
                 let data = match asked.query.get("fromUrl") {
                     Some(_) if self.loses_copies => Bytes::new(),
@@ -137,8 +159,9 @@ impl State {
             (&Method::POST, "/api/mpu") => self.put_part(&asked),
             (&Method::POST, "/api/delete") => {
                 let places: Value = serde_json::from_slice(&asked.body).unwrap();
-                let key = self.place(places["urls"][0].as_str().unwrap());
-                self.objects.remove(&key);
+                for place in places["urls"].as_array().unwrap() {
+                    self.objects.remove(&self.place(place.as_str().unwrap()));
+                }
                 answer(Value::Null)
             }
             (_, path) => {
@@ -231,6 +254,65 @@ async fn a_copy_keeps_its_source_and_overwrites_nothing() {
     service.0.lock().unwrap().loses_copies = true;
     store.copy_file("source", "sent again").await.unwrap();
     assert_eq!(service.read("sent again").unwrap(), "source");
+}
+
+fn upload<'a>(
+    req: &'a Req,
+    object: &'a ReservedObject,
+    state: &'a Document,
+) -> SegmentedUpload<'a> {
+    SegmentedUpload { req, object, state }
+}
+
+#[tokio::test]
+async fn a_file_in_segments_is_put_together_in_steps() {
+    let service = Service::default();
+    let (store, _) = service.start().await;
+    let object = ReservedObject {
+        storage_file_path: "media/a.mp4".into(),
+        ..Default::default()
+    };
+    for (number, data) in [(1, "one, "), (2, "two, "), (3, "three")] {
+        put(&store, &part_path(&object, number).unwrap(), data).await;
+    }
+    put(&store, "media/b.mp4", "other").await;
+    let segments = VercelBlobSegments {
+        adapter: VercelBlobAdapter {
+            client_uploads: true.into(),
+            sources: [].into(),
+            store: Arc::new(store),
+        },
+        folder: CloudFolder::new("media", false),
+        step: Duration::ZERO,
+    };
+    let site = Site::start(Config::new("secret", Memory)).await;
+    let req = site.cms.request(Default::default());
+    let mut state = document! { "contentType": "video/mp4" };
+    let stored = segments
+        .stored_segments(upload(&req, &object, &state))
+        .await
+        .unwrap();
+    let mut steps = 0;
+    let size = loop {
+        steps += 1;
+        service.0.lock().unwrap().loses_uploads = steps == 2;
+        match segments
+            .complete(upload(&req, &object, &state), &stored)
+            .await
+            .unwrap()
+        {
+            CompletedUpload::Continues(next) => state = next,
+            CompletedUpload::Stored { size } => break size,
+        }
+        assert!(service.read("media/a.mp4").is_none());
+    };
+    assert_eq!((size, steps), (15, 5));
+    assert_eq!(service.read("media/a.mp4").unwrap(), "one, two, three");
+    assert_eq!(service.keys(), ["media/a.mp4", "media/b.mp4"]);
+
+    put(&segments.adapter.store, &parts_folder(&object), "late").await;
+    segments.abort(upload(&req, &object, &state)).await.unwrap();
+    assert_eq!(service.keys(), ["media/b.mp4"]);
 }
 
 #[test]
