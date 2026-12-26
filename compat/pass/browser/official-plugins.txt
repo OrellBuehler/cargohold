@@ -1,12 +1,36 @@
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the account at 320px
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the dashboard at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the document form at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in dark theme
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in light theme
 a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should keep collection list controls within a 320px viewport
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should retain form content and keyboard operation with increased text spacing
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should add, reorder and remove array rows using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should add, reorder and remove blocks rows using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should navigate tabs and reveal conditional content without losing focus
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should create a draft through the keyboard and retain it after reload
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should identify invalid fields after a keyboard save without discarding valid input
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should keep unsaved input when keyboard navigation is cancelled
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should only offer to close a save notification once it can be closed
+a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > should clear a selected timezone with touch and keyboard and retain input focus
+a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > should clear a selected value by tapping the shared clear button
 a11y/e2e.spec.ts > Admin accessibility > Finding content > should apply and dismiss collection filters using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should recover from empty search results and open the matching document
 a11y/e2e.spec.ts > Admin accessibility > Finding content > should sort and paginate collection results using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > MCP client sign-in > should explain an invalid MCP sign-in link
+a11y/e2e.spec.ts > Admin accessibility > MCP client sign-in > should let a user allow an MCP client using the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Media management > should expose the uploading file to assistive technology without each percent sent
 a11y/e2e.spec.ts > Admin accessibility > Media management > should open bulk upload and restore focus after cancelling
 a11y/e2e.spec.ts > Admin accessibility > Media management > should recover from required alternative text and save an image using the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Media management > should replace a renamed local image without retaining its previous name
+a11y/e2e.spec.ts > Admin accessibility > Media management > should select and remove an existing image using the keyboard and persist both changes
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should cycle keyboard focus within a confirmation dialog until it is dismissed
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should publish a draft and inspect its version history using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should trash and restore a post using only the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should isolate nested relationship drawers and restore focus on dismissal
+a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should select and remove a related post using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Rich-text editing > should navigate the whole rich-text toolbar with arrow keys and one Tab stop
+a11y/e2e.spec.ts > Admin accessibility > Rich-text editing > should persist keyboard changes to a select and rich-text field
 a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should bypass repeated navigation and open a collection using the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should expose full truncated breadcrumb labels without changing their accessible names
 a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should recover from rejected credentials and sign in using the keyboard
@@ -33,6 +57,7 @@ a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validat
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should provide detailed violation information
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should reject invisible shadow changes and accept painted shadows
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should run axe scans on each focused element when runAxeOnElements is true
+llm-instructions/e2e.spec.ts > should manage LLM instructions from the collection menu
 llm-instructions/e2e.spec.ts > should open the correct instructions document from the global menu
 plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceCell > should display $0.00 for a zero price instead of priceNotSet
 plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should allow editing the price and persist the correct base value
