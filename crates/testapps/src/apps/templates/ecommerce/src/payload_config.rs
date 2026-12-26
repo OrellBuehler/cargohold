@@ -14,14 +14,12 @@ use cargohold::{
 use crate::apps::templates::ecommerce::src::{
     collections::{categories, media, pages, users},
     globals::{footer, header},
+    plugins::plugins,
 };
 
 // Not ported yet: db (mongooseAdapter), src/payload.config.ts:60
-// Not ported yet: plugins (seoPlugin), src/plugins/index.ts:23
-// Not ported yet: plugins (formBuilderPlugin), src/plugins/index.ts:26
-// Not ported yet: plugins (ecommercePlugin), src/plugins/index.ts:71
 pub fn config(config: Config) -> Config {
-    config
+    let config = config
         .admin(
             AdminConfig::new()
                 .components(document! { "beforeLogin": ["@/components/BeforeLogin#BeforeLogin"] })
@@ -94,5 +92,6 @@ pub fn config(config: Config) -> Config {
         .global(header::header())
         .global(footer::footer())
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
-        .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+        .typescript(TypescriptConfig::new().output_file("payload-types.ts"));
+    plugins().into_iter().fold(config, Config::plugin)
 }
