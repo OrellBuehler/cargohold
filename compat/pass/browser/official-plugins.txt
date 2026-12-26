@@ -33,6 +33,7 @@ a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validat
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should provide detailed violation information
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should reject invisible shadow changes and accept painted shadows
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should run axe scans on each focused element when runAxeOnElements is true
+llm-instructions/e2e.spec.ts > should open the correct instructions document from the global menu
 plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceCell > should display $0.00 for a zero price instead of priceNotSet
 plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should allow editing the price and persist the correct base value
 plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display 0.00 for a zero price instead of hiding the field
@@ -59,6 +60,7 @@ plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > supports pre-uploaded file IDs for backwards compatibility via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates MIME type restrictions via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates required upload field via REST API
+plugin-mcp/e2e.spec.ts > MCP Plugin > should not poison the Next.js runtime after MCP requests
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk Upload > should render the tenant field inline in the Edit all drawer for bulk uploads
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to all selected documents with tenant and URL filters
 plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to group selected documents with tenant and URL filters
