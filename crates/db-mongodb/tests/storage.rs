@@ -422,7 +422,7 @@ async fn places_are_only_searched_in_points() {
             assert_eq!(found.docs.len(), count, "{operator} {value}");
             let error = search("title").await.unwrap_err();
             let path = format!("title.{operator}");
-            assert_eq!(error.data, Some(json!([{ "path": path }]).into()));
+            assert_eq!(error.data, Some(json!([{ "path": path }])));
         }
     })
     .await;
