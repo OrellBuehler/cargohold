@@ -39,7 +39,7 @@ What it does differently from Payload:
 With cloud storage:
 
 - One adapter can serve several collections. It has to be able to copy, because renaming and restoring need that.
-- What an upload answers is saved together with the document. Payload saves it with a second update, so its `afterChange` hooks run twice.
+- What an upload answers is saved together with the document. Payload saves it with a second update, so its `afterChange` hooks run twice. As in Payload, the answer then names related documents by ID.
 - Files go to the provider only, never also to the local disk.
 - `localhost` may be fetched without checks only when `NODE_ENV` is `development` or `test`.
 - **S3:** signed downloads are valid for 7200 seconds unless set. There are no checksum headers, so buckets with Object Lock do not work. Credentials come from the options or the environment, not from the shared file of AWS.

@@ -33,10 +33,21 @@ pub struct StoredFiles {
 }
 
 impl StoredFiles {
+    pub fn depth(&self, depth: Option<i64>) -> Option<i64> {
+        answered_depth(self.files.as_ref(), depth)
+    }
+
     pub fn keep(self) {
         if let Some(files) = self.files {
             remove_unless_saved(&self.req, &self.collection, files);
         }
+    }
+}
+
+fn answered_depth(files: Option<&NewFiles>, depth: Option<i64>) -> Option<i64> {
+    match files {
+        Some(files) if files.has_metadata => Some(0),
+        _ => depth,
     }
 }
 
@@ -95,6 +106,7 @@ async fn stage(
                 new.keys.extend(stored.map(|file| file.key.clone()));
             }
             let metadata = store.stage(req, doc, files, &mut new.keys).await?;
+            new.has_metadata = !metadata.is_empty();
             doc.extend(metadata);
             Ok(Some(new))
         }
@@ -109,6 +121,10 @@ pub struct FileChange {
 }
 
 impl FileChange {
+    pub fn depth(&self, depth: Option<i64>) -> Option<i64> {
+        answered_depth(self.new.as_ref(), depth)
+    }
+
     pub async fn finish<T>(self, result: Result<T>) -> Result<T> {
         let Self {
             collection,

@@ -1,13 +1,13 @@
 mod common;
 
 use cargohold::{
-    Cms, Collection, CompoundIndex, Config, Error, Join, Joins, Localization, Sort, Value, array,
-    checkbox,
+    Block, Cms, Collection, CompoundIndex, Config, Error, Join, Joins, Localization, Sort, Value,
+    Where, array, blocks, checkbox,
     db::{
         Create, DbContext, DeleteMany, DropDatabase, Execute, ExecuteScript, Find, FindOne, Reset,
         UpdateMany, UpdateOne,
     },
-    document, field, join, json, number, point, relationship, text,
+    document, field, group, join, json, number, point, relationship, text,
 };
 use cargohold_db_mongodb::{MongoDb, is_write_conflict, mongodb, options::Collation};
 use common::{create, indexes, insert, start, stored, with_database, with_url};
@@ -462,6 +462,76 @@ async fn text_from_a_query_string_is_converted() {
             let found = titles(&cms, &ctx, find).await;
             let found: String = found.iter().filter_map(Value::as_str).collect();
             assert_eq!(found, expected, "{path} {operator} {value}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn documents_without_a_matching_joined_one_are_found() {
+    with_database("without", async |db, _| {
+        let topics = Collection::new("topics")
+            .versions(false)
+            .field(text("title"))
+            .field(join("main", "articles", "topic"))
+            .field(join("all", "articles", "more.topics"))
+            .field(join("listed", "articles", "rows.topics"))
+            .field(join("placed", "articles", "layout.rows.topics"));
+        let many = || relationship("topics", "topics").has_many(true);
+        let list = || Block::new("list").field(array("rows").field(many()));
+        let articles = Collection::new("articles")
+            .versions(false)
+            .field(text("title"))
+            .field(relationship("topic", "topics"))
+            .field(group("more").field(many()))
+            .field(array("rows").field(many()))
+            .field(blocks("layout").block(list()));
+        let config = Config::new("secret", db)
+            .collection(topics)
+            .collection(articles);
+        let cms = start(config).await;
+        let ctx = DbContext::default();
+        let mut ids = Vec::new();
+        for title in ["public", "hidden", "both", "none"] {
+            let topic = create(&cms, &ctx, "topics", document! { "title": title }).await;
+            ids.push(topic["id"].clone());
+        }
+        create(&cms, &ctx, "articles", document! { "title": "public" }).await;
+        for (title, found) in [("public", [0, 2]), ("hidden", [1, 2])] {
+            for id in found.map(|index| ids[index].clone()) {
+                let article = document! {
+                    "title": title,
+                    "topic": id.clone(),
+                    "more": { "topics": [id.clone()] },
+                    "rows": [{}, { "topics": [id.clone()] }],
+                    "layout": [{ "blockType": "list", "rows": [{ "topics": [id] }] }],
+                };
+                create(&cms, &ctx, "articles", article).await;
+            }
+        }
+        for name in ["main", "all", "listed", "placed"] {
+            for (operator, filter, expected) in [
+                (
+                    "contains",
+                    json!({ "title": { "equals": "public" } }),
+                    vec!["public", "both"],
+                ),
+                (
+                    "not_equals",
+                    json!({ "title": { "equals": "public" } }),
+                    vec!["hidden", "none"],
+                ),
+                (
+                    "not_equals",
+                    json!({ "topic.title": { "equals": "both" } }),
+                    vec!["public", "hidden", "none"],
+                ),
+                ("not_equals", json!({}), vec!["none"]),
+            ] {
+                let filter = Where::from(json!({ name: { operator: filter } }));
+                let find = Find::new("topics").filter(filter).sort(Sort::from("id"));
+                assert_eq!(titles(&cms, &ctx, find).await, expected, "{name}");
+            }
         }
     })
     .await;

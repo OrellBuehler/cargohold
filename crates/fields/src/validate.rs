@@ -160,17 +160,17 @@ fn with_label(req: &Req, key: &str, label: &str, mut vars: Document) -> String {
 }
 
 fn rows(args: &ValidateArgs, min: Option<i64>, max: Option<i64>) -> Option<String> {
-    let count = match &args.value {
-        Some(Value::Array(rows)) => rows.len() as f64,
-        value if !is_truthy(value.as_ref()) => 0.0,
-        Some(value) => to_number(value),
-        None => 0.0,
+    let count = match args.value.as_ref() {
+        Some(Value::Array(rows)) => Some(rows.len() as f64).filter(|count| *count > 0.0),
+        value => value.filter(|_| is_truthy(value)).map(to_number),
     };
+    let is_empty = count.is_none();
+    let count = count.unwrap_or_default();
     let message = |key, count: i64, label| {
         let vars = document! { "count": count };
         Some(with_label(&args.req, key, label, vars))
     };
-    if !args.field.required && count == 0.0 {
+    if !args.field.required && is_empty {
         return None;
     }
     if let Some(min) = min.filter(|min| *min != 0 && count < *min as f64) {
@@ -179,7 +179,7 @@ fn rows(args: &ValidateArgs, min: Option<i64>, max: Option<i64>) -> Option<Strin
     if let Some(max) = max.filter(|max| *max != 0 && count > *max as f64) {
         return message("validation:requiresNoMoreThan", max, "general:rows");
     }
-    if count == 0.0 {
+    if is_empty {
         return message("validation:requiresAtLeast", 1, "general:row");
     }
     None

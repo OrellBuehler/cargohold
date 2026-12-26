@@ -360,7 +360,9 @@ async fn update_with_files(
     args: &Update,
 ) -> Result<Document> {
     let change = change_files(collection, &id, &before, &existing, &mut generated).await?;
-    let updated = update_document(id, collection, existing, generated, args).await;
+    let depth = change.as_ref().map(|change| change.depth(args.depth));
+    let depth = depth.unwrap_or(args.depth);
+    let updated = update_document(id, collection, existing, generated, args, depth).await;
     match change {
         Some(change) => change.finish(updated).await,
         None => updated,
@@ -373,6 +375,7 @@ pub(crate) async fn update_document(
     existing: Document,
     generated: Generated,
     args: &Update,
+    depth: Option<i64>,
 ) -> Result<Document> {
     let Generated {
         req,
@@ -544,7 +547,7 @@ pub(crate) async fn update_document(
         doc = save_version(req, collection, version).await?;
     }
     let options = ReadOptions {
-        depth: args.depth,
+        depth,
         draft: args.draft,
         override_access: args.override_access,
         populate: args.populate.clone().map(Arc::new),
