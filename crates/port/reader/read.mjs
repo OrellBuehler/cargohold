@@ -22,11 +22,22 @@ const given = new WeakMap()
 const changes = new WeakMap()
 const choices = new Map()
 const decisions = new Set()
+const timers = []
 const loadedFiles = []
 const captured = Symbol('captured')
 const isGiven = Symbol('given')
 const isObject = (value) =>
   (typeof value === 'object' && value !== null) || typeof value === 'function'
+
+const { setInterval } = globalThis
+globalThis.setInterval = (work, delay, ...args) => {
+  if (!origins.has(work)) {
+    return setInterval(work, delay, ...args)
+  }
+  timers.push([work, delay])
+  const timer = { hasRef: () => false, ref: () => timer, unref: () => timer }
+  return timer
+}
 
 globalThis.__cargohold = {
   build(site, args) {
@@ -551,6 +562,9 @@ const withPlugins = async (original) => {
   }
 }
 
+const startedTimers = () =>
+  timers.splice(0).map(([work, delay]) => ({ delay: Number(delay) || 1, work: dump(work) }))
+
 const configs = []
 for (const entry of entries) {
   try {
@@ -567,7 +581,7 @@ for (const entry of entries) {
     for (const plugin of (own?.plugins ?? []).filter(isOfficial)) {
       await compareWithDefaults(plugin, own)
     }
-    configs.push({ config: dump(config), entry, plugins })
+    configs.push({ config: dump(config), entry, plugins, timers: startedTimers() })
   } catch (error) {
     configs.push({ entry, error: String(error?.stack ?? error) })
   }

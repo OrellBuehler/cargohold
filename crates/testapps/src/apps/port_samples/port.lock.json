@@ -22,7 +22,8 @@
   "collections.rs": {
     "changes": "5dc159d6",
     "codes": "6f40913d",
-    "collections": "05c06df0",
+    "collections": "3b44bffa",
+    "counters": "9708d1dc",
     "country": "7a26b656",
     "everyday": "e68b3979",
     "kept": "5ab6d0b7",
@@ -39,6 +40,28 @@
     "order": "0123c30a",
     "rows": "7d9bc26b",
     "size": "5e52cbd0"
+  },
+  "counters.rs": {
+    "counters_before_change": "122acde4",
+    "counters_before_change_10": "6e6e0029",
+    "counters_before_change_11": "ca2091c6",
+    "counters_before_change_2": "e1ec65a6",
+    "counters_before_change_3": "966f9726",
+    "counters_before_change_4": "40f5fa63",
+    "counters_before_change_5": "4837023f",
+    "counters_before_change_6": "452bcc25",
+    "counters_before_change_7": "b9269c92",
+    "counters_before_change_8": "de160139",
+    "counters_before_change_9": "4c62a5d1",
+    "is_allowed": "8171f579",
+    "lock_buckets": "4c3a2177",
+    "lock_by_name": "4c6bb2f9",
+    "lock_entries": "8c362574",
+    "lock_fired": "82ecdadb",
+    "lock_recent": "61a8178b",
+    "lock_timer": "4c5c0ab0",
+    "lock_timers": "401de442",
+    "take": "a0612d92"
   },
   "country.rs": {
     "country_before_change": "336d77cc",

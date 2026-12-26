@@ -55,7 +55,7 @@
     "remind_handler": "ff9bb70a"
   },
   "payload_config.rs": {
-    "config": "41f0d994",
+    "config": "69c10219",
     "file_url": "976ed236",
     "messages": "a87d7767",
     "on_init": "c5192ce5",
@@ -63,7 +63,8 @@
   },
   "utilities/limit.rs": {
     "lock_store": "eb04c6f8",
-    "rate_limit": "0ddef235"
+    "rate_limit": "0ddef235",
+    "timer": "ea9bd9fd"
   },
   "utilities/mod.rs": {},
   "utilities/price.rs": {

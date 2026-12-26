@@ -26,6 +26,7 @@ Written by `cargohold-port`, do not edit.
 - 3 times: is written in SQL
 - 1 times: needs an adapter of your own
 - 34 times: needs to be written by hand
+- 7 times: runs when the app starts, which is not ported
 - 10 times: was decided by an environment variable while porting
 
 ### access_control/collections/owned_documents
@@ -35,6 +36,18 @@ Written by `cargohold-port`, do not edit.
 ### access_control/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `access-control/config.postgreslogs.ts:14`
+
+### admin/config
+
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `admin/config.ts:65`
+
+### auth/config
+
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `auth/config.ts:26`
+
+### base_path/config
+
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `base-path/config.ts:6`
 
 ### cli/config
 
@@ -274,6 +287,8 @@ Written by `cargohold-port`, do not edit.
 ### plugin_stripe/config
 
 - `plugins (stripePlugin)` is not ported, `plugin-stripe/config.ts:35`
+- `process.env.STRIPE_SECRET_KEY = 'sk_test_123'` runs when the app starts, which is not ported, `plugin-stripe/config.ts:18`
+- `process.env.STRIPE_WEBHOOKS_ENDPOINT_SECRET = 'whsec_123'` runs when the app starts, which is not ported, `plugin-stripe/config.ts:17`
 
 ### plugins/config
 
@@ -300,6 +315,10 @@ Written by `cargohold-port`, do not edit.
 ### storage_s3/upload_sessions/config
 
 - `storage` has no counterpart yet, `storage-s3/upload-sessions/config.ts:39`
+
+### trailing_slash/config
+
+- `process.env.NEXT_TRAILING_SLASH = 'true'` runs when the app starts, which is not ported, `trailing-slash/config.ts:5`
 
 ### types/config
 
@@ -331,6 +350,7 @@ Written by `cargohold-port`, do not edit.
 ### versions/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `versions/config.ts:140`
+- `process.env.NEXT_BASE_PATH = BASE_PATH` runs when the app starts, which is not ported, `versions/config.ts:55`
 
 ## Packages
 

@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { changes } from './changes'
 import { codes } from './codes'
+import { counters } from './counters'
 import { country } from './country'
 import { everyday } from './everyday'
 import { kept } from './kept'
@@ -17,6 +18,7 @@ export const collections: CollectionConfig[] = [
   { slug: 'values', fields: [], hooks: { beforeChange: values } },
   { slug: 'changes', fields: [], hooks: { beforeChange: changes } },
   { slug: 'codes', fields: [], hooks: { beforeChange: codes } },
+  { slug: 'counters', fields: [], hooks: { beforeChange: counters } },
   { slug: 'country', fields: [], hooks: { beforeChange: country } },
   { slug: 'everyday', fields: [], hooks: { beforeChange: everyday } },
   { slug: 'kept', fields: [], hooks: { beforeChange: kept } },

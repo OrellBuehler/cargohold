@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::{
     closure,
     components::relative,
-    graph::{Graph, Item, Node, NodeIndex, NodeKind, Plugin},
+    graph::{Graph, Item, Loaded, Node, NodeIndex, NodeKind, Plugin},
     json::key,
     migrations::Migrations,
     module::{Definition, Module},
@@ -26,7 +26,7 @@ use crate::{
     shapes::{
         self, BLOCK_SHAPE, COLLECTION_SHAPE, CONFIG, DB_NAME, DEFAULT_VALUE, FIELD, FILTER_BLOCKS,
         FILTER_OPTIONS, FILTER_SELECT, GLOBAL_SHAPE, JSON_SCHEMA, JSON_SCHEMA_OPTIONS, Kind, LABEL,
-        Prop, SHARP, SHARP_COLLECTION, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
+        Prop, SHARP, SHARP_COLLECTION, STARTED, Shape, Signature, TIMEZONE, UPLOAD_TRANSFORMER,
         WITH_METADATA,
     },
     translate::{Constant, Helper, State, constants, mentions, replaced, translate},
@@ -321,9 +321,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .iter()
                     .map(|plugin| (name.clone(), plugin.clone())),
             );
-            apps.push(self.app(&loaded.config, file));
+            apps.push(self.app(loaded, file));
         }
         self.leave_decisions();
+        self.leave_effects();
         self.counts.apps = apps.len();
         self.add_helpers();
         Emitted {
@@ -355,7 +356,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
         self.module(path)
     }
 
-    fn app(&mut self, value: &'e Value, file: FileId) -> App {
+    fn app(&mut self, loaded: &'e Loaded, file: FileId) -> App {
+        let value = &loaded.config;
         self.folder = self.project.files[file]
             .path
             .parent()
@@ -391,6 +393,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 ),
                 false => format!("{body}\n.admin(AdminConfig::new().auto_login(false))"),
             };
+        }
+        for timer in &loaded.timers {
+            if let Some(work) = self.function(&scope, "timer", &STARTED, &timer.work) {
+                body.push_str(&format!("\n.after_init(every({}, {work}))", timer.delay));
+            }
         }
         let notes = self.notes.pop().unwrap_or_default();
         self.modules[module].add(Definition {

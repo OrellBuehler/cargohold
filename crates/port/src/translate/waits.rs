@@ -679,13 +679,12 @@ impl<'a> Translator<'_, 'a> {
         if is_later && let Some(source) = first.and_then(|first| self.function_at(first)) {
             let delay = call.arguments.get(1).and_then(Argument::as_expression);
             return self
-                .in_background(delay, span, |own| match source.body {
-                    Body::Statements(statements) => {
-                        own.statements(statements, Some(Output::Unit), None)
-                    }
-                    body => own.quiet_steps(body),
-                })
+                .in_background(delay, span, |own| own.steps_of(source.body))
                 .map(Some);
+        }
+        if self.is_global(&call.callee) && self.snippet(&call.callee) == "`setInterval`" {
+            let timer = self.timer(call, true)?;
+            return Ok(Some(format!("{};", timer.code)));
         }
         let code = self.in_background(None, span, |own| {
             Ok(own.awaited_effect(expression)?.unwrap_or_default())

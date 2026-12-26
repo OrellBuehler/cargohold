@@ -5,11 +5,29 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    BTreeMap, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode, Result,
-    Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
+    BTreeMap, Body, Capture, Captures, HashMap, HashSet, Jumps, Kind, LATER_WAIT, Local, Mode,
+    Result, Stop, Term, Translation, Translator, WAIT, attempts, members::parameters, mentions,
     outputs::Output, stop, values::Property, waits,
 };
-use crate::rust::quote;
+use crate::rust::{Before, Token, names, quote};
+
+struct Copy {
+    name: String,
+    code: String,
+    is_changed: bool,
+    is_plain: bool,
+}
+
+fn copied(copies: &[Copy]) -> String {
+    let line = |copy: &Copy| {
+        let place = match copy.is_changed {
+            true => "let mut",
+            false => "let",
+        };
+        format!("{place} {} = {};\n", copy.name, copy.code)
+    };
+    copies.iter().map(line).collect()
+}
 
 impl<'a> Translator<'_, 'a> {
     pub fn run_task(
@@ -166,6 +184,7 @@ impl<'a> Translator<'_, 'a> {
             environment: self.environment,
             locals,
             aliases: HashMap::new(),
+            stored: HashSet::new(),
             functions: self.functions.clone(),
             states: self.states.clone(),
             root: self.root,
@@ -195,11 +214,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn copies(
-        &mut self,
-        taken: &BTreeMap<String, Capture>,
-        work: &str,
-    ) -> Result<Vec<(String, String)>> {
+    fn copies(&mut self, taken: &BTreeMap<String, Capture>, work: &str) -> Result<Vec<Copy>> {
         let mut copies = Vec::new();
         for (name, capture) in taken.iter().filter(|(name, _)| mentions(work, name)) {
             let is_further_out = self
@@ -224,13 +239,15 @@ impl<'a> Translator<'_, 'a> {
                             | Kind::Number
                     )
                 );
-                copies.push((
-                    name.clone(),
-                    match is_plain {
+                copies.push(Copy {
+                    name: name.clone(),
+                    code: match is_plain {
                         true => code,
                         false => format!("{code}.clone()"),
                     },
-                ));
+                    is_changed: false,
+                    is_plain,
+                });
             }
         }
         Ok(copies)
@@ -242,6 +259,74 @@ impl<'a> Translator<'_, 'a> {
         span: Span,
         work: impl FnOnce(&mut Self) -> Result<String>,
     ) -> Result<String> {
+        let (copies, code) = self.later(span, |own| {
+            let mut code = String::new();
+            if let Some(delay) = delay {
+                let delay = own.value(delay)?;
+                if delay.constant != 0 {
+                    code = format!("{};\n", own.sleep_for(&delay)?.code);
+                }
+            }
+            code.push_str(&work(own)?);
+            Ok(code)
+        })?;
+        let copies = copied(&copies);
+        Ok(format!(
+            "{{\n{copies}in_background(async move {{\n{code}\nOk(())\n}});\n}}"
+        ))
+    }
+
+    pub fn timer(&mut self, call: &CallExpression<'a>, is_again: bool) -> Result<Term> {
+        let mut arguments = call.arguments.iter().map(Argument::as_expression);
+        let Some(work) = arguments.next().flatten() else {
+            return stop(format!("calls {}", self.snippet(&call.callee)));
+        };
+        let delay = match arguments.next().flatten() {
+            Some(delay) => {
+                let delay = self.value(delay)?;
+                self.by_reference(&delay)?
+            }
+            None => "0".into(),
+        };
+        let Some(source) = self.function_at(work) else {
+            return stop("sets a timer for a function that is not known");
+        };
+        let (copies, code) = self.later(call.span, |own| own.steps_of(source.body))?;
+        let work = format!("async move {{\n{code}\nOk(())\n}}");
+        let code = match is_again {
+            false => format!("set_timeout({delay}, {work})"),
+            true if copies.iter().any(|copy| copy.is_changed) => {
+                return stop("keeps a value between the runs of `setInterval`");
+            }
+            true if copies.is_empty() => format!("set_interval({delay}, || {work})"),
+            true => {
+                let again: String = copies
+                    .iter()
+                    .filter(|copy| !copy.is_plain)
+                    .map(|Copy { name, .. }| format!("let {name} = {name}.clone();\n"))
+                    .collect();
+                format!("set_interval({delay}, move || {{\n{again}{work}\n}})")
+            }
+        };
+        let code = match copies.is_empty() {
+            true => code,
+            false => format!("{{\n{}{code}\n}}", copied(&copies)),
+        };
+        Ok(Term::new(code, Kind::Integer))
+    }
+
+    pub fn steps_of(&mut self, body: Body<'a>) -> Result<String> {
+        match body {
+            Body::Statements(statements) => self.statements(statements, Some(Output::Unit), None),
+            body => self.quiet_steps(body),
+        }
+    }
+
+    fn later(
+        &mut self,
+        span: Span,
+        work: impl FnOnce(&mut Self) -> Result<String>,
+    ) -> Result<(Vec<Copy>, String)> {
         if self
             .locals
             .keys()
@@ -253,33 +338,26 @@ impl<'a> Translator<'_, 'a> {
             throws: true,
             ..Mode::default()
         });
-        let mut code = String::new();
-        if let Some(delay) = delay {
-            let delay = inner.value(delay)?;
-            if delay.constant != 0 {
-                code = format!("{};\n", inner.sleep_for(&delay)?.code);
-            }
-        }
-        code.push_str(&work(&mut inner)?);
+        let code = work(&mut inner)?;
         let code = inner.with_first(code);
         let taken = inner.captures.map(|captures| captures.taken);
-        let copies: String = self
-            .copies(&taken.unwrap_or_default(), &code)?
-            .iter()
-            .map(|(name, code)| {
-                let place = match inner.changed.contains(name) {
-                    true => "let mut",
-                    false => "let",
-                };
-                format!("{place} {name} = {code};\n")
-            })
-            .collect();
+        let taken = taken.unwrap_or_default();
+        let mut copies = self.copies(&taken, &code)?;
+        let mut code = code;
+        for copy in &mut copies {
+            copy.is_changed = inner.changed.contains(&copy.name);
+            let is_given = |token: &&Token<'_>| {
+                token.text == copy.name && token.before != Before::Dot && token.after != Some('.')
+            };
+            if matches!(taken[&copy.name].kind, Some(Kind::Item))
+                && names(&code).iter().filter(is_given).count() > 1
+            {
+                code = format!("let {0} = &{0};\n{code}", copy.name);
+            }
+        }
         self.changed.extend(inner.changed);
         self.functions.extend(inner.functions);
-        let code = code.replace(WAIT, LATER_WAIT);
-        Ok(format!(
-            "{{\n{copies}in_background(async move {{\n{code}\nOk(())\n}});\n}}"
-        ))
+        Ok((copies, code.replace(WAIT, LATER_WAIT)))
     }
 
     fn task(&mut self, task: &Expression<'a>) -> Result<String> {
@@ -325,7 +403,7 @@ impl<'a> Translator<'_, 'a> {
         let taken = taken.map(|captures| captures.taken).unwrap_or_default();
         let mut outer = String::new();
         let mut inner = String::new();
-        for (name, code) in self.copies(&taken, &translation.body)? {
+        for Copy { name, code, .. } in self.copies(&taken, &translation.body)? {
             outer.push_str(&format!("let {name} = {code};\n"));
             let place = match changed.contains(&name) {
                 true => format!("mut {name}"),

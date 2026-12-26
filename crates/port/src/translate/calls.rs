@@ -48,6 +48,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             environment,
             locals: HashMap::new(),
             aliases: HashMap::new(),
+            stored: HashSet::new(),
             functions: self.functions.clone(),
             states: self.states.clone(),
             root: self.root,
@@ -312,6 +313,8 @@ impl<'a> Translator<'_, 'a> {
                 return Ok(term);
             }
             return match (name.name.as_str(), first) {
+                ("setTimeout", _) => self.timer(call, false),
+                ("setInterval", _) => self.timer(call, true),
                 ("String", Some(first)) => {
                     let term = self.value(first)?;
                     match term.kind {

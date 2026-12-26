@@ -3,7 +3,7 @@ use std::{env, time::Duration};
 use cargohold::{
     AdminConfig, AutoRun, AutoRunCron, CloudCollection, CloudFile, Cms, Collection, Config, Cors,
     Count, Create, Jobs, LocalApi, Origins, Result, Schedule, Storage, Task, Value, document,
-    js::{Js, Prop, log, pattern},
+    js::{Js, Prop, every, log, pattern},
     json, mongodb,
     mongodb_options::{Collation, CollationStrength},
     number,
@@ -12,7 +12,7 @@ use cargohold::{
     text,
 };
 
-use crate::apps::port_store::{collections, endpoints, endpoints::rates, jobs};
+use crate::apps::port_store::{collections, endpoints, endpoints::rates, jobs, utilities::limit};
 
 async fn on_init(cms: Cms) -> Result<()> {
     let source = cms.count(Count::new("users")).await?;
@@ -154,4 +154,5 @@ pub fn config(config: Config) -> Config {
                 .container_access(azure::ContainerAccess::Private),
             ),
         ])
+        .after_init(every(60000, limit::timer))
 }

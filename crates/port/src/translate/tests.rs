@@ -1798,3 +1798,102 @@ fn a_function_can_return_inside_of_try() {
          args.data.assign(\"isRead\", true);\nSome(args.data)"
     );
 }
+
+#[test]
+fn an_entry_that_is_kept_in_a_map_is_changed_there() {
+    let found = "let mut entries = lock_entries();\n\
+         if !entries.get(args.data.prop(\"name\")).is_truthy() {\n\
+         entries.set(args.data.prop(\"name\"), json!({ \"count\": 0 }));\n}\n\
+         let value = add(entries.get(args.data.prop(\"name\")).prop(\"count\"), 1);\n\
+         entries.get_mut(args.data.prop(\"name\")).assign(\"count\", value);\nSome(args.data)";
+    let hook = |steps: &str| {
+        format!(
+            "const entries = new Map()
+            const rule = ({{ data }}) => {{
+                {steps}
+                return data
+            }}"
+        )
+    };
+    let store = |steps: &str| {
+        hook(&format!(
+            "let entry = entries.get(data.name)
+            if (!entry) {{ {steps} }}
+            entry.count++"
+        ))
+    };
+    let ways = [
+        "entry = { count: 0 }; entries.set(data.name, entry)",
+        "entry = { count: 0 }\nentries.set(data.name, entry)",
+    ];
+    for way in ways {
+        assert_eq!(body(&BEFORE_CHANGE, &store(way)), found);
+    }
+    assert_eq!(
+        reason(&BEFORE_CHANGE, &store("entry = { count: 0 }")),
+        "uses `entries`"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            &hook("const entry = { count: 0 }\nentries.set(data.name, entry)\nentry.count++")
+        ),
+        "changes a value after it was stored"
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            &hook(
+                "const names = entries.get(data.name) ?? []
+                names.push(data.id)
+                entries.set(data.name, names)"
+            )
+        ),
+        "let mut entries = lock_entries();\n\
+         let mut names: Option<Value> = \
+         entries.get(args.data.prop(\"name\")).defined_or(json!([]));\n\
+         names.append(args.data.prop(\"id\"));\n\
+         entries.set(args.data.prop(\"name\"), &names);\nSome(args.data)"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            &hook(
+                "const names = entries.get(data.name) ?? []
+                names.push(data.id)
+                if (names.length > 3) return data
+                entries.set(data.name, names)"
+            )
+        ),
+        "changes a value that is also kept elsewhere"
+    );
+}
+
+#[test]
+fn timers_can_be_stopped() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "let timer
+            const rule = ({ data }) => {
+                clearTimeout(timer)
+                timer = setTimeout(() => { console.log(data.name) }, 500)
+                timer.unref()
+                return data
+            }"
+        ),
+        "let mut timer = lock_timer();\nclear_timer(&*timer);\n\
+         *timer = Some(Value::from({\nlet data = args.data.clone();\n\
+         set_timeout(500, async move {\nlog::info(data.prop(\"name\"));\nOk(())\n})\n}));\n\
+         Some(args.data)"
+    );
+    assert_eq!(
+        reason(
+            &BEFORE_CHANGE,
+            "const rule = ({ data }) => {
+                setInterval(() => { data.count += 1; console.log(data.count) }, 500)
+            }"
+        ),
+        "keeps a value between the runs of `setInterval`"
+    );
+}

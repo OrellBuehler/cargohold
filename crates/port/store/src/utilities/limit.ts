@@ -5,6 +5,14 @@ interface Entry {
 
 const store = new Map<string, Entry>()
 
+const timer = setInterval(() => {
+  const now = Date.now()
+  for (const [address, entry] of store) {
+    if (entry.resetTime < now) store.delete(address)
+  }
+}, 60_000)
+timer.unref()
+
 export function rateLimit(address: string, limit = 5, windowMs = 60_000) {
   const now = Date.now()
   const entry = store.get(address)

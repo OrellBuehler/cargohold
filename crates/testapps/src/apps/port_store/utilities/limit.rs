@@ -1,5 +1,5 @@
 use cargohold::{
-    Document, Value,
+    Cms, Document, Value,
     js::{Assign, Held, Js, Map, Prop, Shared, add, now_ms},
     json,
 };
@@ -7,6 +7,16 @@ use cargohold::{
 pub fn lock_store() -> Held<Map> {
     static STORE: Shared<Map> = Shared::new(Map::default);
     STORE.lock()
+}
+
+pub fn timer(_: Cms) {
+    let now = now_ms();
+    let mut store = lock_store();
+    for item in store.entries().list().into_iter().flatten() {
+        if item.prop(1).prop("resetTime").to_number() < now {
+            store.delete(item.prop(0));
+        }
+    }
 }
 
 pub fn rate_limit(

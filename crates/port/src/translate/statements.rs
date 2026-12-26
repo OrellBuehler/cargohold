@@ -181,6 +181,8 @@ impl<'a> Translator<'_, 'a> {
                         }
                     }
                 }
+                Statement::ExpressionStatement(statement)
+                    if self.stored.contains(&statement.span.start) => {}
                 Statement::ExpressionStatement(statement) => {
                     let line = self.effect(&statement.expression)?;
                     lines.extend(line.filter(|line| !line.is_empty()));
@@ -564,6 +566,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(code) = self.for_each(call)? {
             return Ok(Some(code));
         }
+        if let Some(code) = self.timer_change(call)? {
+            return Ok(Some(code));
+        }
         if let Some(name @ ("revalidatePath" | "revalidateTag")) =
             self.package_function(&call.callee).as_deref()
         {
@@ -605,6 +610,37 @@ impl<'a> Translator<'_, 'a> {
             return Ok(Some(code));
         }
         self.header_change(call)
+    }
+
+    fn timer_change(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let name = self.snippet(&call.callee);
+        if self.is_global(&call.callee) && matches!(&*name, "`clearInterval`" | "`clearTimeout`") {
+            let Some(timer) = Self::first_argument(call) else {
+                return Ok(Some(String::new()));
+            };
+            let timer = self.value(timer)?;
+            let timer = self.by_reference(&timer)?;
+            return Ok(Some(format!("clear_timer({timer});")));
+        }
+        if let Some(Part::Static(callee)) = part(&call.callee)
+            && matches!(callee.property.name.as_str(), "ref" | "unref")
+            && call.arguments.is_empty()
+        {
+            return match part(&callee.object) {
+                Some(Part::Call(timer)) if self.is_global(&timer.callee) => {
+                    self.effect(&callee.object)
+                }
+                _ => {
+                    let timer = self.value(&callee.object)?;
+                    let is_known = matches!(timer.kind, Kind::Integer | Kind::Owned);
+                    match is_known && timer.is_place {
+                        true => Ok(Some(String::new())),
+                        false => stop(format!("calls {name}")),
+                    }
+                }
+            };
+        }
+        Ok(None)
     }
 
     fn revalidate(&mut self, name: &str, call: &CallExpression<'a>) -> Result<String> {

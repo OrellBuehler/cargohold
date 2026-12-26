@@ -92,6 +92,7 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
 | `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
 | `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
+| `clearTimeout(timer)`, `timer = setTimeout(save, 500)`, `setInterval(check, 60_000)` | `clear_timer(&*timer)`, `set_timeout(500, async move { … })`, `set_interval(60000, move \|\| { … })` |
 | `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(data.place_at(&["items"])).zip(0i64..)` |
 | `data.items.splice(at, 1)`, `queue.shift()`, `delete data.draft` | `data.splice_at(&["items"], at, 1, …)`, `queue.take_first()`, `data.assign("draft", None::<Value>)` |
 | `const textOf = (node) => node.children.map(textOf).join('')` | `fn text_of(node: Option<&Value>) -> Option<Value>` |
@@ -128,6 +129,8 @@ pub async fn check_limit(args: BeforeChangeArgs) -> Result<Option<Document>> {
         report(args.data.prop("email"), &args.req).await?;
         …
 ```
+
+A `setInterval` at the top of a file, such as one that removes old entries, starts with the app: `config.after_init(every(60000, limit::timer))`.
 
 Other requests wait while a function holds such a value. In JavaScript they also run only while a function waits for something, so the port gives the value back before each `.await` and takes it again after.
 
@@ -441,7 +444,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script. [`settings`](settings/src) depends on environment variables in many ways. The script converts it a second time with other values, which has to give the same Rust, and compares its settings with the original under both.
 
-[`samples`](samples/src) holds 208 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 219 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 
