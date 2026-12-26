@@ -104,7 +104,7 @@ digest.opt-level = 3
 fast_image_resize.opt-level = 3
 fdeflate.opt-level = 3
 flate2.opt-level = 3
-gamut-av1.opt-level = 3
+gamut-av1 = { debug-assertions = false, opt-level = 3, overflow-checks = false }
 gamut-avif.opt-level = 3
 gamut-bitstream.opt-level = 3
 gamut-color.opt-level = 3
