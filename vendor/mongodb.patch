@@ -1,0 +1,112 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -72,14 +72,8 @@
+ ]
+ azure-kms = ["dep:reqwest"]
+ azure-oidc = ["dep:reqwest"]
+-bson-2 = [
+-    "dep:bson2",
+-    "mongocrypt?/bson-2",
+-]
+-bson-3 = [
+-    "dep:bson3",
+-    "mongocrypt?/bson-3",
+-]
++bson-2 = ["dep:bson2"]
++bson-3 = ["dep:bson3"]
+ cert-key-password = [
+     "dep:pem",
+     "dep:pkcs8",
+@@ -107,12 +101,6 @@
+     "dep:windows-sys",
+     "dns-resolver",
+ ]
+-in-use-encryption = [
+-    "dep:mongocrypt",
+-    "dep:rayon",
+-    "dep:num_cpus",
+-]
+-in-use-encryption-unstable = ["in-use-encryption"]
+ log = ["dep:log"]
+ openssl-tls = [
+     "dep:openssl",
+@@ -127,9 +115,7 @@
+ redact-errors = []
+ rustls-tls = [
+     "dep:rustls",
+-    "rustls/aws_lc_rs",
+     "dep:tokio-rustls",
+-    "tokio-rustls/aws_lc_rs",
+     "dep:webpki-roots",
+ ]
+ rustls-tls-aws-lc = ["rustls-tls"]
+@@ -241,11 +227,6 @@
+ [dependencies.md-5]
+ version = "0.11.0"
+ 
+-[dependencies.mongocrypt]
+-version = "0.4.0"
+-optional = true
+-default-features = false
+-
+ [dependencies.mongodb-internal-macros]
+ version = "3.11.0"
+ 
+@@ -512,4 +493,4 @@
+ [lints.rust.unexpected_cfgs]
+ level = "warn"
+ priority = 0
+-check-cfg = ["cfg(mongodb_internal_tracking_arc)"]
++check-cfg = ["cfg(mongodb_internal_tracking_arc)", "cfg(feature, values(\"in-use-encryption\"))"]
+--- a/src/runtime/tls_rustls.rs
++++ b/src/runtime/tls_rustls.rs
+@@ -7,7 +7,7 @@
+ 
+ use rustls::{
+     client::ClientConfig,
+-    crypto::aws_lc_rs as provider,
++    crypto::CryptoProvider,
+     pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer, ServerName},
+     Error as TlsError,
+     RootCertStore,
+@@ -80,7 +80,11 @@
+         store.extend(TLS_SERVER_ROOTS.iter().cloned());
+     }
+ 
+-    let config_builder = ClientConfig::builder_with_provider(provider::default_provider().into())
++    let provider =
++        CryptoProvider::get_default().ok_or_else(|| ErrorKind::InvalidTlsConfig {
++            message: "no default crypto provider of rustls is installed".into(),
++        })?;
++    let config_builder = ClientConfig::builder_with_provider(provider.clone())
+         .with_safe_default_protocol_versions()
+         .map_err(|e| ErrorKind::InvalidTlsConfig {
+             message: format!("built-in provider should support default protocol versions: {e}"),
+@@ -141,9 +145,7 @@
+         // nosemgrep: rustls-dangerous
+         config // mongodb rating: No Fix Needed
+             .dangerous()
+-            .set_certificate_verifier(Arc::new(danger::NoCertVerifier(
+-                provider::default_provider(),
+-            )));
++            .set_certificate_verifier(Arc::new(danger::NoCertVerifier(provider.clone())));
+     }
+ 
+     Ok(config)
+@@ -153,14 +155,14 @@
+     use super::*;
+     use rustls::{
+         client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+-        crypto::{verify_tls12_signature, verify_tls13_signature, CryptoProvider},
++        crypto::{verify_tls12_signature, verify_tls13_signature},
+         pki_types::UnixTime,
+         DigitallySignedStruct,
+         SignatureScheme,
+     };
+ 
+     #[derive(Debug)]
+-    pub(super) struct NoCertVerifier(pub(super) CryptoProvider);
++    pub(super) struct NoCertVerifier(pub(super) Arc<CryptoProvider>);
+ 
+     impl ServerCertVerifier for NoCertVerifier {
+         fn verify_server_cert(

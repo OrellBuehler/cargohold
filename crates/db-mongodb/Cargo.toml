@@ -10,3 +10,8 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+mongodb.workspace = true
+rustls.workspace = true
+rustls-graviola.workspace = true
