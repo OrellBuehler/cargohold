@@ -1,6 +1,23 @@
-use std::sync::Arc;
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, PoisonError, RwLock},
+};
 
 use cargohold_contracts::{Document, DocumentRef, User, Value};
+
+static LETTERS: LazyLock<RwLock<HashMap<u16, &'static Value>>> = LazyLock::new(RwLock::default);
+
+fn letter(text: &str, index: usize) -> Option<&'static Value> {
+    let unit = text.encode_utf16().nth(index)?;
+    let known = LETTERS.read().unwrap_or_else(PoisonError::into_inner);
+    if let Some(letter) = known.get(&unit) {
+        return Some(letter);
+    }
+    drop(known);
+    let mut known = LETTERS.write().unwrap_or_else(PoisonError::into_inner);
+    let new = || Box::leak(Box::new(String::from_utf16_lossy(&[unit]).into()));
+    Some(known.entry(unit).or_insert_with(|| new()))
+}
 
 pub enum Key<'k> {
     Index(usize),
@@ -10,6 +27,15 @@ pub enum Key<'k> {
 impl From<i64> for Key<'_> {
     fn from(index: i64) -> Self {
         usize::try_from(index).map_or(Self::Name(""), Self::Index)
+    }
+}
+
+impl From<f64> for Key<'_> {
+    fn from(index: f64) -> Self {
+        match index >= 0.0 && index.fract() == 0.0 {
+            true => Self::Index(index as usize),
+            false => Self::Name(""),
+        }
     }
 }
 
@@ -40,6 +66,8 @@ impl<'a> Prop<'a> for &'a Value {
             (Value::Object(document), Key::Index(index)) => document.get(&index.to_string()),
             (Value::Array(items), Key::Index(index)) => items.get(index),
             (Value::Array(items), Key::Name(name)) => items.get(name.parse::<usize>().ok()?),
+            (Value::String(text), Key::Index(index)) => letter(text, index),
+            (Value::String(text), Key::Name(name)) => letter(text, name.parse().ok()?),
             _ => None,
         }
     }

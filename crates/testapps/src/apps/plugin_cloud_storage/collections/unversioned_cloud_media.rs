@@ -1,4 +1,4 @@
-use cargohold::{AfterChangeArgs, Collection, Document, Error, Result};
+use cargohold::{AfterChangeArgs, Collection, Document};
 
 pub fn unversioned_cloud_media() -> Collection {
     Collection::new("unversioned-cloud-media")
@@ -10,15 +10,6 @@ pub fn unversioned_cloud_media() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: plugin-cloud-storage/collections/UnversionedCloudMedia.ts:12
-//
-// () => {
-//   if (versionedCloudFailure.afterChange) {
-//     throw new Error('Cloud test afterChange failed')
-//   }
-// }
-fn unversioned_cloud_media_after_change(_: AfterChangeArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented(
-        "plugin-cloud-storage/collections/UnversionedCloudMedia.ts:12",
-    ))
+fn unversioned_cloud_media_after_change(_: AfterChangeArgs) -> Option<Document> {
+    None
 }

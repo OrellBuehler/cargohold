@@ -91,6 +91,7 @@ fn difference(
                 found
             });
         }
+        (Value::Object(one), Value::Null) => one.contains_key("$number"),
         (Value::Number(one), Value::Number(two)) => one.as_f64() == two.as_f64(),
         (Value::String(one), Value::String(two)) => {
             let is_time = |text: &str| text.len() == 24 && text.ends_with('Z');

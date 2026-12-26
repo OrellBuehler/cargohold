@@ -1,6 +1,6 @@
 use cargohold_contracts::{Context, Document, Value};
 
-use crate::{Js, View};
+use crate::{Js, View, view::from_end};
 
 pub trait Assign: Sized {
     fn assign(&mut self, key: &str, value: impl Js) {
@@ -122,6 +122,16 @@ pub trait Append {
         self.append_at(&[], item);
     }
 
+    fn append_all(&mut self, items: impl Js) {
+        self.append_all_at(&[], items);
+    }
+
+    fn append_all_at(&mut self, path: &[&str], items: impl Js) {
+        for item in items.list().into_iter().flatten() {
+            self.append_at(path, item);
+        }
+    }
+
     fn append_at(&mut self, path: &[&str], item: impl Js);
 }
 
@@ -167,11 +177,186 @@ impl Append for Option<&mut Value> {
     }
 }
 
+pub trait Take {
+    fn place_at(&mut self, path: &[&str]) -> Option<&mut Value>;
+
+    fn place(&mut self) -> Option<&mut Value> {
+        self.place_at(&[])
+    }
+
+    fn list_at(&mut self, path: &[&str]) -> Option<&mut Vec<Value>> {
+        self.place_at(path)?.as_array_mut()
+    }
+
+    fn take_first(&mut self) -> Option<Value> {
+        self.take_first_at(&[])
+    }
+
+    fn take_first_at(&mut self, path: &[&str]) -> Option<Value> {
+        let items = self.list_at(path)?;
+        (!items.is_empty()).then(|| items.remove(0))
+    }
+
+    fn take_last(&mut self) -> Option<Value> {
+        self.take_last_at(&[])
+    }
+
+    fn take_last_at(&mut self, path: &[&str]) -> Option<Value> {
+        self.list_at(path)?.pop()
+    }
+
+    fn splice(&mut self, start: impl Js, count: impl Js, new: impl Js) -> Option<Value> {
+        self.splice_at(&[], start, count, new)
+    }
+
+    fn splice_at(
+        &mut self,
+        path: &[&str],
+        start: impl Js,
+        count: impl Js,
+        new: impl Js,
+    ) -> Option<Value> {
+        let items = self.list_at(path)?;
+        let start = from_end(&start, 0, items.len());
+        let rest = items.len() - start;
+        let count = match count.is_undefined() {
+            true => rest,
+            false => (count.to_number().max(0.0) as usize).min(rest),
+        };
+        let new = new.list().cloned().unwrap_or_default();
+        Some(items.splice(start..start + count, new).collect())
+    }
+
+    fn rearrange(&mut self, change: impl FnOnce(&Value) -> Option<Value>) -> Option<Value> {
+        self.rearrange_at(&[], change)
+    }
+
+    fn rearrange_at(
+        &mut self,
+        path: &[&str],
+        change: impl FnOnce(&Value) -> Option<Value>,
+    ) -> Option<Value> {
+        let items = self.list_at(path)?;
+        let list = change(&Value::Array(std::mem::take(items)))?;
+        *items = list.list()?.clone();
+        Some(list)
+    }
+}
+
+impl Take for Document {
+    fn place_at(&mut self, path: &[&str]) -> Option<&mut Value> {
+        let (key, rest) = path.split_first()?;
+        self.get_mut(*key)?.place_at(rest)
+    }
+}
+
+impl Take for Value {
+    fn place_at(&mut self, path: &[&str]) -> Option<&mut Value> {
+        match (self, path) {
+            (own, []) => Some(own),
+            (Self::Array(items), [key, rest @ ..]) => {
+                items.get_mut(key.parse::<usize>().ok()?)?.place_at(rest)
+            }
+            (Self::Object(object), path) => object.place_at(path),
+            _ => None,
+        }
+    }
+}
+
+impl Take for Option<Value> {
+    fn place_at(&mut self, path: &[&str]) -> Option<&mut Value> {
+        self.as_mut()?.place_at(path)
+    }
+}
+
+impl Take for Option<&mut Value> {
+    fn place_at(&mut self, path: &[&str]) -> Option<&mut Value> {
+        self.as_mut()?.place_at(path)
+    }
+}
+
 pub trait AssignShared {
     fn assign(&self, key: &str, value: impl Js);
+
+    fn assign_at(&self, path: &[&str], value: impl Js);
+
+    fn append_at(&self, path: &[&str], item: impl Js);
+
+    fn take_first_at(&self, path: &[&str]) -> Option<Value>;
+
+    fn take_last_at(&self, path: &[&str]) -> Option<Value>;
+
+    fn splice_at(
+        &self,
+        path: &[&str],
+        start: impl Js,
+        count: impl Js,
+        new: impl Js,
+    ) -> Option<Value>;
+
+    fn rearrange_at(
+        &self,
+        path: &[&str],
+        change: impl FnOnce(&Value) -> Option<Value>,
+    ) -> Option<Value>;
+}
+
+fn change<T: Default>(
+    context: &Context,
+    path: &[&str],
+    work: impl FnOnce(&mut Value, &[&str]) -> T,
+) -> T {
+    let Some((key, rest)) = path.split_first() else {
+        return T::default();
+    };
+    let Some(mut value) = context.get(key) else {
+        return T::default();
+    };
+    let result = work(&mut value, rest);
+    context.set(*key, value);
+    result
 }
 
 impl AssignShared for Context {
+    fn assign_at(&self, path: &[&str], value: impl Js) {
+        match path {
+            [key] => self.assign(key, value),
+            path => change(self, path, |own, rest| own.assign_at(rest, value)),
+        }
+    }
+
+    fn append_at(&self, path: &[&str], item: impl Js) {
+        change(self, path, |own, rest| own.append_at(rest, item));
+    }
+
+    fn take_first_at(&self, path: &[&str]) -> Option<Value> {
+        change(self, path, |own, rest| own.take_first_at(rest))
+    }
+
+    fn take_last_at(&self, path: &[&str]) -> Option<Value> {
+        change(self, path, |own, rest| own.take_last_at(rest))
+    }
+
+    fn splice_at(
+        &self,
+        path: &[&str],
+        start: impl Js,
+        count: impl Js,
+        new: impl Js,
+    ) -> Option<Value> {
+        change(self, path, |own, rest| {
+            own.splice_at(rest, start, count, new)
+        })
+    }
+
+    fn rearrange_at(
+        &self,
+        path: &[&str],
+        work: impl FnOnce(&Value) -> Option<Value>,
+    ) -> Option<Value> {
+        change(self, path, |own, rest| own.rearrange_at(rest, work))
+    }
+
     fn assign(&self, key: &str, value: impl Js) {
         match value.to_json() {
             Some(value) => self.set(key, value),

@@ -10,9 +10,9 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1167 of 1376 |
-| Others that are written by hand | 141 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 1111 of 1243 |
+| Functions | 1187 of 1376 |
+| Others that are written by hand | 148 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 1126 of 1243 |
 
 ## Left to do
 
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 73 times: needs to be written by hand
+- 46 times: needs to be written by hand
 
 ### a11y/config
 
@@ -140,14 +140,6 @@ Written by `cargohold-port`, do not edit.
 
 - `ui_field: a function in data` is not ported, `lexical/collections/Array/index.ts:37`
 
-### lexical/collections/lexical
-
-- `lexical_with_blocks_markdown_after_read` needs to be written by hand because it calls `headlessEditor.update`, `lexical/collections/Lexical/index.ts:411`
-
-### lexical/collections/lexical/blocks
-
-- `test2_after_read` needs to be written by hand because it calls `asyncFunction`, which creates `new Promise((resolve) => {`, `lexical/collections/Lexical/blocks.ts:152`
-
 ### lexical/collections/lexical_autosave
 
 - `block_title_after_change` needs to be written by hand because it sets a property of `autosaveHookLog`, `lexical/collections/LexicalAutosave/index.ts:48`
@@ -157,7 +149,6 @@ Written by `cargohold-port`, do not edit.
 
 - `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:75`
 - `jsx` has no counterpart yet, `lexical/collections/_LexicalFullyFeatured/index.ts:76`
-- `return_null_items_for_block_state_regression` needs to be written by hand because it calls `setNullItems`, `lexical/collections/_LexicalFullyFeatured/index.ts:21`
 
 ### lexical/collections/lexical_link_feature
 
@@ -176,10 +167,6 @@ Written by `cargohold-port`, do not edit.
 - `lexical_custom_fields_html_after_read` needs to be written by hand because it comes from a package, ` of a package`
 - `lexical_custom_fields_html_before_change` needs to be written by hand because it comes from a package, ` of a package`
 
-### lexical/collections/text
-
-- `field_with_default_value_default_value` needs to be written by hand because it creates `new Promise((resolve) => setTimeout(() =…`, `lexical/collections/Text/index.ts:109`
-
 ### lexical/config
 
 - `lexical_with_blocks: editor.features` needs to be written by hand, `lexical/collections/Lexical/index.ts:389`
@@ -191,11 +178,6 @@ Written by `cargohold-port`, do not edit.
 ### lexical_mdx/config
 
 - `upload.transformers` has no counterpart yet, `lexical-mdx/config.ts:19`
-
-### lexical_mdx/mdx/hooks
-
-- `load_mdx_after_read` needs to be written by hand because it calls `mdxToEditorJSON`, which calls `headlessEditor.update`, `lexical-mdx/mdx/hooks.ts:150`
-- `save_mdx_before_change` needs to be written by hand because it calls `editorJSONToMDX`, which calls `headlessEditor.setEditorState`, `lexical-mdx/mdx/hooks.ts:74`
 
 ### lexical_mdx/mdx/jsx_blocks/banner
 
@@ -225,18 +207,10 @@ Written by `cargohold-port`, do not edit.
 
 - `jsx` has no counterpart yet, `lexical-mdx/mdx/jsxBlocks/TextContainerNoTrim.ts:5`
 
-### live_preview/utilities/format_live_preview_url
-
-- `format_live_preview_url` needs to be written by hand because it waits for `req.payload`, `live-preview/utilities/formatLivePreviewURL.ts:3`
-
 ### payload_cloud/config
 
 - `plugins (payloadCloudPlugin)` is not ported, `payload-cloud/config.ts:30`
 - `upload.transformers` has no counterpart yet, `payload-cloud/config.ts:36`
-
-### plugin_cloud_storage/collections/unversioned_cloud_media
-
-- `unversioned_cloud_media_after_change` needs to be written by hand because it reads `afterChange` of `versionedCloudFailure`, `plugin-cloud-storage/collections/UnversionedCloudMedia.ts:12`
 
 ### plugin_cloud_storage/collections/versioned_cloud_media
 
@@ -260,7 +234,7 @@ Written by `cargohold-port`, do not edit.
 
 ### plugin_cloud_storage/r2
 
-- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of `r2TestStorage`, `plugin-cloud-storage/r2.ts:11`
+- `post_storage_r2_multi_part_upload_handler` needs to be written by hand because it reads `bucket` of a constant that lacks it, `plugin-cloud-storage/r2.ts:11`
 
 ### plugin_ecommerce/config
 
@@ -373,40 +347,13 @@ Written by `cargohold-port`, do not edit.
 
 - `plugins` is not ported, `plugins/config.ts:101`
 
-### query_presets/config
-
-- `filter_constraints` needs to be written by hand because it takes `FilterConstraintsArgs`, `query-presets/config.ts:75`
-
 ### queues/config_crash_worker
 
 - `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `queues/config.postgreslogs.ts:14`
-
-### queues/get_config
-
-- `jobs_collection_overrides` needs to be written by hand because it takes `Collection`, `queues/getConfig.ts:130`
-
-### queues/tasks/every_second_max2_task
-
-- `every_second_max2_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:31`
-- `every_second_max2_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:14`
-
-### queues/tasks/every_second_task
-
-- `every_second_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondTask.ts:18`
-- `every_second_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondTask.ts:9`
-
-### queues/workflows/fast_parallel_task_workflow
-
-- `fast_parallel_task_handler` needs to be written by hand because it contains a function, `queues/workflows/fastParallelTaskWorkflow.ts:12`
-
-### queues/workflows/parallel_task_workflow
-
-- `parallel_task_handler` needs to be written by hand because it runs a task that waits for `req.payload.db.create({`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
 ### select/config_postgreslogs
 
@@ -423,10 +370,6 @@ Written by `cargohold-port`, do not edit.
 ### storage_azure/client_uploads/collections/media_header_only_with_sizes
 
 - `media_header_only_with_sizes_before_validate` needs to be written by hand because it reads `name`, `storage-azure/client-uploads/collections/MediaHeaderOnlyWithSizes.ts:21`
-
-### storage_azure/client_uploads/collections/media_with_doc_prefix
-
-- `prefix_default_value` needs to be written by hand because it calls `Math.random().toString`, `storage-azure/client-uploads/collections/MediaWithDocPrefix.ts:14`
 
 ### storage_azure/client_uploads/config
 
@@ -528,31 +471,10 @@ Written by `cargohold-port`, do not edit.
 - `users_plural` needs to be written by hand because it comes from a package, `plural of a package`
 - `users_singular` needs to be written by hand because it comes from a package, `singular of a package`
 
-### upload_dynamic/collections/dynamic_media
-
-- `dynamic_media_handlers` needs to be written by hand because it takes `UploadHandlerArgs`, `upload-dynamic/collections/DynamicMedia.ts:19`
-- `dynamic_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-dynamic/collections/DynamicMedia.ts:13`
-
 ### upload_dynamic/config
 
 - `plugins (cloudStoragePlugin)` is not ported, `upload-dynamic/config.ts:40`
 - `upload.transformers` has no counterpart yet, `upload-dynamic/config.ts:57`
-
-### upload_transformers/collections/contract_media
-
-- `contract_media_before_change` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
-- `contract_media_before_validate` needs to be written by hand because it sets a property of `contractHookCalls`, `upload-transformers/collections/ContractMedia/index.ts:8`
-
-### upload_transformers/collections/no_local_storage_hook_variant_media
-
-- `store_variant_files` needs to be written by hand because it reads `payloadUploadSizes`, `upload-transformers/collections/NoLocalStorageHookVariantMedia/index.ts:9`
-
-### upload_transformers/collections/transformer_media
-
-- `transformer_media_after_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:37`
-- `transformer_media_before_change` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:42`
-- `transformer_media_before_delete` needs to be written by hand because it sets a property of `transformerMediaHookCallCounts`, `upload-transformers/collections/TransformerMedia/index.ts:48`
-- `transformer_media_read_access` needs to be written by hand because it reads `fileTransform`, `upload-transformers/collections/TransformerMedia/index.ts:17`
 
 ### upload_transformers/config
 

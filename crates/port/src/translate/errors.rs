@@ -1,0 +1,509 @@
+use oxc::ast::{
+    AstKind,
+    ast::{
+        Argument, ArrayExpression, AssignmentTarget, Class, ClassElement, Expression,
+        IdentifierReference, NewExpression, Statement,
+    },
+};
+use oxc::syntax::operator::AssignmentOperator;
+use serde_json::Value;
+
+use super::{
+    Body, Kind, Local, Result, Term, Translator, calls::MAX_DEPTH, snake, source_of, stop,
+    values::Property,
+};
+use crate::{
+    json,
+    project::{FileId, Resolved},
+    rust::quote,
+};
+
+struct Thrown {
+    name: String,
+    message: Term,
+    status: Term,
+    data: Term,
+    is_public: Term,
+    is_operational: bool,
+}
+
+impl Thrown {
+    fn set(&mut self, key: &str, term: Term) {
+        match key {
+            "data" => self.data = term,
+            "isPublic" => self.is_public = term,
+            "message" => self.message = term,
+            "name" => {
+                if let Some(name) = term.constant.as_str() {
+                    self.name = name.into();
+                }
+            }
+            "status" => self.status = term,
+            _ => {}
+        }
+    }
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn error(&mut self, expression: &Expression<'a>) -> Result<String> {
+        if let Expression::Identifier(_) = expression.get_inner_expression() {
+            let term = self.value(expression)?;
+            return match term.kind {
+                Kind::Error => Ok(term.code),
+                _ => stop("throws an unknown error"),
+            };
+        }
+        let Expression::NewExpression(new) = expression.get_inner_expression() else {
+            return stop("throws an unknown error");
+        };
+        let Expression::Identifier(name) = &new.callee else {
+            return stop("throws an unknown error");
+        };
+        let own_name = self.package_function(&new.callee);
+        let own_name = own_name.as_deref().unwrap_or(&name.name);
+        match own_name {
+            "Forbidden" | "NotFound" | "UnauthorizedError" => {
+                let method = snake(own_name.trim_end_matches("Error"));
+                let i18n = self.language(new.arguments.first())?;
+                return Ok(format!("Error::{method}({i18n})"));
+            }
+            "ValidationError" => return self.validation_error(new),
+            _ => {}
+        }
+        let given = self.given(&new.arguments)?;
+        if own_name == "JobCancelledError" {
+            let message = given.into_iter().next().unwrap_or_else(Term::undefined);
+            let message = self.message_text(&message)?;
+            return Ok(format!("Error::job_cancelled({message})"));
+        }
+        let thrown = self.thrown(name, given)?;
+        self.thrown_code(thrown)
+    }
+
+    fn given(&mut self, arguments: &[Argument<'a>]) -> Result<Vec<Term>> {
+        let mut given = Vec::new();
+        for argument in arguments {
+            match argument.as_expression() {
+                Some(argument) => given.push(self.value(argument)?),
+                None => return stop("spreads a list"),
+            }
+        }
+        Ok(given)
+    }
+
+    fn thrown(&mut self, name: &IdentifierReference<'a>, given: Vec<Term>) -> Result<Thrown> {
+        let symbol = self.symbol(name);
+        let resolved = symbol.map(|symbol| self.project.resolve(self.file, symbol));
+        if let Some(Resolved::Local(file, symbol)) = resolved
+            && let AstKind::Class(class) = self.project.files[file]
+                .semantic
+                .symbol_declaration(symbol)
+                .kind()
+        {
+            return self.custom_error(file, class, given);
+        }
+        let name = match &resolved {
+            Some(Resolved::Package(_, name)) => name,
+            _ => name.name.as_str(),
+        };
+        let mut given = given.into_iter();
+        let mut next = || given.next().unwrap_or_else(Term::undefined);
+        match name {
+            "Error" | "RangeError" | "SyntaxError" | "TypeError" => Ok(Thrown {
+                name: name.into(),
+                message: next(),
+                status: Term::undefined(),
+                data: Term::undefined(),
+                is_public: Term::undefined(),
+                is_operational: false,
+            }),
+            "APIError" => {
+                let (message, status, data) = (next(), next(), next());
+                let is_public = match (next(), status.kind, status.constant.as_u64()) {
+                    (term, ..) if term.constant.is_boolean() => term,
+                    (_, Kind::Undefined, _) => Term::constant(false.into()),
+                    (_, _, Some(status)) => Term::constant((status != 500).into()),
+                    (term, ..) => term,
+                };
+                Ok(Thrown {
+                    name: name.into(),
+                    message,
+                    status,
+                    data,
+                    is_public,
+                    is_operational: true,
+                })
+            }
+            _ => stop(format!("throws `{name}`")),
+        }
+    }
+
+    fn custom_error(
+        &mut self,
+        file: FileId,
+        class: &'a Class<'a>,
+        given: Vec<Term>,
+    ) -> Result<Thrown> {
+        let name = class.id.as_ref().map_or("", |id| id.name.as_str());
+        let unusual = || stop(format!("throws `{name}`"));
+        let base = class.heritage.as_ref().map(|base| &base.expression);
+        let Some(Expression::Identifier(base)) = base.map(Expression::get_inner_expression) else {
+            return unusual();
+        };
+        if self.depth >= MAX_DEPTH {
+            return unusual();
+        }
+        let mut inner = self.outside(file, &[]);
+        let mut properties: Vec<(String, &'a Expression<'a>)> = Vec::new();
+        let mut constructor = None;
+        for element in &class.body.body {
+            match element {
+                ClassElement::PropertyDefinition(own) if !own.r#static => {
+                    if let (Some(key), Some(value)) = (json::key(&own.key), &own.value) {
+                        properties.push((key, value));
+                    }
+                }
+                ClassElement::MethodDefinition(own) if own.kind.is_constructor() => {
+                    constructor = source_of(AstKind::Function(&own.value));
+                }
+                _ => {}
+            }
+        }
+        let Some(source) = constructor else {
+            let mut thrown = inner.thrown(base, given)?;
+            for (key, value) in properties {
+                inner.set_part(&mut thrown, class, &key, value)?;
+            }
+            return Ok(thrown);
+        };
+        let mut given = given.into_iter();
+        let mut thrown = None;
+        for parameter in &source.parameters.items {
+            let mut term = given.next().unwrap_or_else(Term::undefined);
+            if let Some(default) = &parameter.initializer {
+                term = inner.with_default(term, default, &parameter.pattern)?;
+            }
+            inner.bind(&parameter.pattern, Ok(term));
+        }
+        let Body::Statements(statements) = source.body else {
+            return unusual();
+        };
+        for statement in statements {
+            let Statement::ExpressionStatement(statement) = statement else {
+                return unusual();
+            };
+            match (&statement.expression, &mut thrown) {
+                (Expression::CallExpression(call), None) if call.callee.is_super() => {
+                    let given = inner.given(&call.arguments)?;
+                    let mut own = inner.thrown(base, given)?;
+                    for (key, value) in &properties {
+                        inner.set_part(&mut own, class, key, value)?;
+                    }
+                    for parameter in &source.parameters.items {
+                        if parameter.accessibility.is_some() || parameter.readonly {
+                            let name = parameter.pattern.get_binding_identifier();
+                            let Some(name) = name else {
+                                return unusual();
+                            };
+                            if let Some(Local::Term(term)) = inner.locals.get(&name.symbol_id()) {
+                                own.set(&name.name, term.clone());
+                            }
+                        }
+                    }
+                    thrown = Some(own);
+                }
+                (Expression::AssignmentExpression(assignment), Some(thrown))
+                    if assignment.operator == AssignmentOperator::Assign =>
+                {
+                    let AssignmentTarget::StaticMemberExpression(member) = &assignment.left else {
+                        return unusual();
+                    };
+                    if !matches!(member.object, Expression::ThisExpression(_)) {
+                        return unusual();
+                    }
+                    inner.set_part(thrown, class, &member.property.name, &assignment.right)?;
+                }
+                (Expression::CallExpression(call), _)
+                    if matches!(
+                        inner.snippet(&call.callee).as_str(),
+                        "`Error.captureStackTrace`" | "`Object.setPrototypeOf`"
+                    ) => {}
+                _ => return unusual(),
+            }
+        }
+        thrown.map_or_else(unusual, Ok)
+    }
+
+    fn set_part(
+        &mut self,
+        thrown: &mut Thrown,
+        class: &Class<'a>,
+        key: &str,
+        value: &Expression<'a>,
+    ) -> Result<()> {
+        if !matches!(key, "data" | "isPublic" | "message" | "name" | "status") {
+            return Ok(());
+        }
+        let is_own_name = matches!(
+            self.snippet(value).as_str(),
+            "`this.constructor.name`" | "`new.target.name`"
+        );
+        let term = match &class.id {
+            Some(id) if is_own_name => Term::constant(id.name.as_str().into()),
+            _ => self.value(value)?,
+        };
+        if key == "name" && !term.constant.is_string() {
+            return stop("computes the name of an error");
+        }
+        thrown.set(key, term);
+        Ok(())
+    }
+
+    fn message_text(&mut self, message: &Term) -> Result<String> {
+        Ok(match (&message.constant, message.kind) {
+            (_, Kind::Undefined) => quote(""),
+            (Value::String(message), _) => quote(message),
+            (_, Kind::Text) if message.is_place => format!("{}.clone()", message.code),
+            (_, Kind::Text) => message.code.clone(),
+            _ => self.text(message)?,
+        })
+    }
+
+    fn thrown_code(&mut self, thrown: Thrown) -> Result<String> {
+        let message = self.message_text(&thrown.message)?;
+        let status = match thrown.status.kind {
+            Kind::Undefined => Some(500),
+            _ => thrown.status.constant.as_u64(),
+        };
+        let mut code = match status {
+            Some(500) => format!("Error::internal({message})"),
+            Some(status) => format!(
+                "Error::api({message}, StatusCode::{})",
+                status_name(status)?
+            ),
+            None => {
+                let status = self.by_reference(&thrown.status)?;
+                format!("Error::api({message}, status_code({status})?)")
+            }
+        };
+        if thrown.name != "APIError" {
+            code.push_str(&format!(".with_name({})", quote(&thrown.name)));
+        }
+        let data = &thrown.data;
+        let is_empty = match (data.kind, &data.constant) {
+            (Kind::Undefined, _) => true,
+            (Kind::Constant, data) => data.as_object().is_none_or(|data| data.is_empty()),
+            _ => false,
+        };
+        if thrown.is_operational && !is_empty {
+            let data = match data.kind {
+                Kind::Constant => format!("json!({})", crate::rust::json(&data.constant)),
+                Kind::Document => self.document(data)?,
+                _ => format!("{}.unwrap_or_default()", self.json_option(data, false)?),
+            };
+            code.push_str(&format!(".with_data({data})"));
+        }
+        let is_public = &thrown.is_public;
+        match (is_public.kind, is_public.constant.as_bool()) {
+            (_, Some(is_public)) if status.is_none_or(|status| is_public != (status != 500)) => {
+                code.push_str(&format!(".public({is_public})"));
+            }
+            (Kind::Constant | Kind::Undefined, _) => {}
+            _ => return stop("computes if an error is public"),
+        }
+        Ok(code)
+    }
+
+    pub fn is_error(&mut self, error: &Term, class: &Expression<'a>) -> Result<Option<String>> {
+        const LEAVES: &[&str] = &[
+            "AuthenticationError",
+            "ErrorDeletingFile",
+            "FileRetrievalError",
+            "FileUploadError",
+            "Forbidden",
+            "Locked",
+            "LockedAuth",
+            "MissingFile",
+            "NotFound",
+            "QueryError",
+            "UnauthorizedError",
+            "UnverifiedEmail",
+            "ValidationError",
+        ];
+        let Expression::Identifier(class) = class.get_inner_expression() else {
+            return Ok(None);
+        };
+        let Some(symbol) = self.symbol(class) else {
+            return Ok(None);
+        };
+        let own = self.project.resolve(self.file, symbol);
+        let name = match &own {
+            Resolved::Package(package, name) if package == "payload" => {
+                LEAVES.contains(&name.as_str()).then(|| name.clone())
+            }
+            Resolved::Local(..) if !self.is_extended(&own) => {
+                let thrown = self.thrown(class, Vec::new())?;
+                let is_own = !matches!(thrown.name.as_str(), "APIError" | "Error");
+                is_own.then_some(thrown.name)
+            }
+            _ => None,
+        };
+        Ok(name.map(|name| format!("{}.is({})", error.code, quote(&name))))
+    }
+
+    fn is_extended(&self, class: &Resolved) -> bool {
+        self.project.files.iter().enumerate().any(|(id, file)| {
+            file.semantic.nodes().iter().any(|node| {
+                let AstKind::Class(own) = node.kind() else {
+                    return false;
+                };
+                let base = own.heritage.as_ref().map(|base| &base.expression);
+                let Some(Expression::Identifier(base)) = base else {
+                    return false;
+                };
+                let base = file.semantic.scoping().get_reference(base.reference_id());
+                base.symbol_id()
+                    .is_some_and(|base| self.project.resolve(id, base) == *class)
+            })
+        })
+    }
+
+    fn language(&mut self, translate: Option<&Argument<'a>>) -> Result<String> {
+        match translate.and_then(Argument::as_expression) {
+            Some(translate) => match self.value(translate)? {
+                term if term.kind == Kind::Translate => Ok(format!("&{}", term.code)),
+                _ => stop("throws an error in a computed language"),
+            },
+            None => Ok("&I18n::default()".into()),
+        }
+    }
+
+    fn validation_error(&mut self, new: &NewExpression<'a>) -> Result<String> {
+        let Some(Expression::ObjectExpression(options)) = new
+            .arguments
+            .first()
+            .and_then(|options| options.as_expression())
+            .map(Expression::get_inner_expression)
+        else {
+            return stop("throws an error with computed options");
+        };
+        let i18n = self.language(new.arguments.get(1))?;
+        let (mut entity, mut id, mut errors) = ("None".into(), "None".into(), None);
+        for property in self.properties(options)? {
+            let Property::Value(key, value) = property else {
+                return stop("throws an error with computed options");
+            };
+            match key.as_str() {
+                "collection" | "global" => {
+                    let term = self.value(value)?;
+                    let Some(slug) = term.constant.as_str() else {
+                        return stop("throws an error with computed options");
+                    };
+                    let kind = if key == "global" {
+                        "Global"
+                    } else {
+                        "Collection"
+                    };
+                    entity = format!("Some(Entity::{kind}({}))", quote(slug));
+                }
+                "errors" => errors = Some(value),
+                "id" => {
+                    let term = self.value(value)?;
+                    id = match term.kind == Kind::Scalar && term.is_place {
+                        true => format!("{}.as_ref()", term.code),
+                        false => return stop("throws an error with computed options"),
+                    };
+                }
+                "req" => {}
+                _ => return stop("throws an error with computed options"),
+            }
+        }
+        let Some(errors) = errors else {
+            return stop("throws an error with computed options");
+        };
+        let fields = match errors.get_inner_expression() {
+            Expression::ArrayExpression(list)
+                if list
+                    .elements
+                    .iter()
+                    .all(|error| error.as_expression().is_some_and(is_object)) =>
+            {
+                self.field_errors(list)?
+            }
+            _ => {
+                let errors = self.value(errors)?;
+                format!("field_errors({})", self.by_reference(&errors)?)
+            }
+        };
+        Ok(format!(
+            "Error::validation({i18n}, {entity}, {id}, {fields})"
+        ))
+    }
+
+    fn field_errors(&mut self, errors: &ArrayExpression<'a>) -> Result<String> {
+        let mut fields = Vec::new();
+        for error in &errors.elements {
+            let Some(Expression::ObjectExpression(error)) =
+                error.as_expression().map(Expression::get_inner_expression)
+            else {
+                return stop("throws an error with computed options");
+            };
+            let (mut path, mut message) = (None, None);
+            for property in self.properties(error)? {
+                match property {
+                    Property::Value(key, value) if key == "message" => message = Some(value),
+                    Property::Value(key, value) if key == "path" => path = Some(value),
+                    _ => return stop("throws an error with computed options"),
+                }
+            }
+            let (Some(path), Some(message)) = (path, message) else {
+                return stop("throws an error with computed options");
+            };
+            let (path, message) = (self.value(path)?, self.value(message)?);
+            let (path, message) = (self.by_reference(&path)?, self.by_reference(&message)?);
+            fields.push(format!("field_error({path}, {message})"));
+        }
+        Ok(format!("vec![{}]", fields.join(", ")))
+    }
+}
+
+fn is_object(expression: &Expression<'_>) -> bool {
+    matches!(
+        expression.get_inner_expression(),
+        Expression::ObjectExpression(_)
+    )
+}
+
+pub fn status_name(status: u64) -> Result<&'static str> {
+    Ok(match status {
+        200 => "OK",
+        201 => "CREATED",
+        202 => "ACCEPTED",
+        204 => "NO_CONTENT",
+        301 => "MOVED_PERMANENTLY",
+        302 => "FOUND",
+        303 => "SEE_OTHER",
+        304 => "NOT_MODIFIED",
+        307 => "TEMPORARY_REDIRECT",
+        308 => "PERMANENT_REDIRECT",
+        400 => "BAD_REQUEST",
+        401 => "UNAUTHORIZED",
+        403 => "FORBIDDEN",
+        402 => "PAYMENT_REQUIRED",
+        404 => "NOT_FOUND",
+        405 => "METHOD_NOT_ALLOWED",
+        409 => "CONFLICT",
+        410 => "GONE",
+        413 => "PAYLOAD_TOO_LARGE",
+        415 => "UNSUPPORTED_MEDIA_TYPE",
+        418 => "IM_A_TEAPOT",
+        422 => "UNPROCESSABLE_ENTITY",
+        429 => "TOO_MANY_REQUESTS",
+        500 => "INTERNAL_SERVER_ERROR",
+        501 => "NOT_IMPLEMENTED",
+        502 => "BAD_GATEWAY",
+        503 => "SERVICE_UNAVAILABLE",
+        504 => "GATEWAY_TIMEOUT",
+        _ => return stop(format!("uses the unusual status {status}")),
+    })
+}

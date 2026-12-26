@@ -8,14 +8,15 @@ Written by `cargohold-port`, do not edit.
 | Collections | 5 |
 | Globals | 1 |
 | Blocks | 0 |
-| Fields | 57 |
+| Fields | 59 |
 | Endpoints | 12 |
-| Functions | 33 of 33 |
+| Functions | 36 of 36 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 9 of 9 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 11 of 11 |
 
 ## Left to do
 
+Nothing.
 
 ## Packages
 

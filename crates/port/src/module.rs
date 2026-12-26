@@ -46,11 +46,13 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "addresses",
     "commit_transaction",
     "date_text",
+    "empty_list",
     "empty_response",
     "encode_uri_component",
     "entries",
     "fetch",
     "field_error",
+    "field_errors",
     "from_entries",
     "generate_cookie",
     "get_date",
@@ -78,9 +80,12 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "join_lists",
     "keys",
     "kill_transaction",
+    "in_radix",
     "largest",
+    "list_of",
     "local_time",
     "now_ms",
+    "numbers",
     "objects_mut",
     "parse_float",
     "parse_int",
@@ -112,13 +117,17 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_utc_month",
     "set_utc_seconds",
     "sha256_hex",
+    "settled",
     "sleep",
     "smallest",
+    "sort_documents",
+    "status_code",
     "stringify",
     "sum_of",
     "text_response",
     "time_of",
     "to_fixed",
+    "to_int32",
     "utc_time",
     "values",
     "without",
@@ -154,8 +163,12 @@ const LOCAL_API: &[&str] = &[
 ];
 
 const TRAITS: &[(&str, &[&str])] = &[
-    ("Append", &["append", "append_at"]),
+    (
+        "Append",
+        &["append", "append_all", "append_all_at", "append_at"],
+    ),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
+    ("Entities", &["collection_slug", "global_slug"]),
     ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
         "Js",
@@ -165,10 +178,12 @@ const TRAITS: &[(&str, &[&str])] = &[
             "concat",
             "defined_or",
             "ends_with",
+            "filled",
             "flat",
             "found",
             "includes",
             "index_of",
+            "indexes",
             "is",
             "is_above",
             "is_array",
@@ -182,12 +197,17 @@ const TRAITS: &[(&str, &[&str])] = &[
             "is_undefined",
             "is_whole",
             "join",
+            "last_index_of",
             "length",
             "list",
+            "locale_compare",
             "lower_case",
             "normalized",
+            "numbered",
+            "object",
             "pad_end",
             "pad_start",
+            "repeated",
             "replaced",
             "replaced_all",
             "replaced_with",
@@ -211,9 +231,35 @@ const TRAITS: &[(&str, &[&str])] = &[
             "upper_case",
         ],
     ),
+    ("Listed", &["listed"]),
     ("Prop", &["has", "prop"]),
     ("Query", &["query_param"]),
+    (
+        "Take",
+        &[
+            "place",
+            "place_at",
+            "rearrange",
+            "rearrange_at",
+            "splice",
+            "splice_at",
+            "take_first",
+            "take_first_at",
+            "take_last",
+            "take_last_at",
+        ],
+    ),
     ("WithHeader", &["with_header", "with_headers"]),
+];
+
+const SHARED: &[&str] = &[
+    "append_at",
+    "assign",
+    "assign_at",
+    "rearrange_at",
+    "splice_at",
+    "take_first_at",
+    "take_last_at",
 ];
 
 fn calls_local_api(code: &str) -> bool {
@@ -240,7 +286,7 @@ pub fn is_trait_used(name: &str, code: &str) -> Option<bool> {
         return Some(calls_local_api(code));
     }
     let methods = match name {
-        "AssignShared" => &["assign"],
+        "AssignShared" => SHARED,
         name => TRAITS.iter().find(|(own, _)| *own == name)?.1,
     };
     Some(names(&without_std(code)).iter().any(|token| {
@@ -385,6 +431,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
     let mut richtext = BTreeSet::new();
     let mut uses_env = false;
     let mut uses_duration = false;
+    let mut uses_lock = false;
     let mut uses_unaccent = false;
     let code = without_std(code);
     for token in names(&code) {
@@ -421,6 +468,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             Some(':') if name == "env" => uses_env = true,
             Some(':') if name == "Duration" => uses_duration = true,
+            _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
             Some(':') if name == "log" => {
                 traits.insert(name);
@@ -428,14 +476,19 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "languages" => {
                 library.insert(name);
             }
-            Some(':') if matches!(name, "Fetch" | "Js" | "Map" | "SearchParams" | "Set") => {
+            _ if matches!(
+                name,
+                "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set" | "Url"
+            ) =>
+            {
                 traits.insert(name);
             }
             _ if matches!(name, "HeaderMap" | "HeaderValue" | "StatusCode") => {
                 http.insert(name);
             }
             _ if name.starts_with(|first: char| first.is_ascii_uppercase())
-                && !PRELUDE.contains(&name) =>
+                && !PRELUDE.contains(&name)
+                && !code.contains(&format!("static {name}: ")) =>
             {
                 library.insert(name);
             }
@@ -446,20 +499,28 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
         library.insert("LocalApi");
     }
     let mut text = String::new();
-    let std = match (uses_env, uses_duration) {
-        (true, true) => "use std::{env, time::Duration};\n\n",
-        (true, false) => "use std::env;\n\n",
-        (false, true) => "use std::time::Duration;\n\n",
-        (false, false) => "",
-    };
-    text.push_str(std);
-    if traits.contains("Assign") && code.contains(".context.assign(") {
+    let std: Vec<&str> = [
+        (uses_env, "env"),
+        (uses_lock, "sync::LazyLock"),
+        (uses_duration, "time::Duration"),
+    ]
+    .into_iter()
+    .filter_map(|(is_used, name)| is_used.then_some(name))
+    .collect();
+    match std.as_slice() {
+        [] => {}
+        [name] => text.push_str(&format!("use std::{name};\n\n")),
+        names => text.push_str(&format!("use std::{{{}}};\n\n", names.join(", "))),
+    }
+    let own = SHARED.iter().fold(code.clone(), |code, method| {
+        code.replace(&format!(".context.{method}("), "(")
+    });
+    if own != code {
+        traits.retain(|name| {
+            !matches!(*name, "Append" | "Assign" | "Take")
+                || is_trait_used(name, &own) == Some(true)
+        });
         traits.insert("AssignShared");
-        let own = code.replace(".context.assign(", "");
-        let is_used = [".assign(", ".assign_at(", ".with(", ".with_all("];
-        if !is_used.iter().any(|method| own.contains(method)) {
-            traits.remove("Assign");
-        }
     }
     let unaccent = uses_unaccent.then_some("postgres_unaccent");
     for (package, names) in [
