@@ -140,7 +140,7 @@ flowchart TB
 
 The stages are the usual order, not a gate for single areas. An area starts as soon as the areas it depends on are far enough, as listed on its page.
 
-The blank template is ported without its MCP plugin, which comes later with the other official plugins. The website template needs rich text and five official plugins, so it can only be checked at the end.
+The website template needs rich text and five official plugins, so it can only be checked at the end.
 
 ## Risks
 

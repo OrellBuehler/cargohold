@@ -1,3 +1,72 @@
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the account at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the dashboard at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should avoid page overflow and operate the sidebar on the document form at 320px
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in dark theme
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should expose readable standard fields and painted keyboard focus in light theme
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should keep collection list controls within a 320px viewport
+a11y/e2e.spec.ts > Admin accessibility > Appearance and layout > should retain form content and keyboard operation with increased text spacing
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should add, reorder and remove array rows using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should add, reorder and remove blocks rows using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Complex fields > should navigate tabs and reveal conditional content without losing focus
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should create a draft through the keyboard and retain it after reload
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should identify invalid fields after a keyboard save without discarding valid input
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should keep unsaved input when keyboard navigation is cancelled
+a11y/e2e.spec.ts > Admin accessibility > Document editing > should only offer to close a save notification once it can be closed
+a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > should clear a selected timezone with touch and keyboard and retain input focus
+a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > should clear a selected value by tapping the shared clear button
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should apply and dismiss collection filters using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should recover from empty search results and open the matching document
+a11y/e2e.spec.ts > Admin accessibility > Finding content > should sort and paginate collection results using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > MCP client sign-in > should explain an invalid MCP sign-in link
+a11y/e2e.spec.ts > Admin accessibility > MCP client sign-in > should let a user allow an MCP client using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Media management > should expose the uploading file to assistive technology without each percent sent
+a11y/e2e.spec.ts > Admin accessibility > Media management > should open bulk upload and restore focus after cancelling
+a11y/e2e.spec.ts > Admin accessibility > Media management > should recover from required alternative text and save an image using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Media management > should replace a renamed local image without retaining its previous name
+a11y/e2e.spec.ts > Admin accessibility > Media management > should select and remove an existing image using the keyboard and persist both changes
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should cycle keyboard focus within a confirmation dialog until it is dismissed
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should publish a draft and inspect its version history using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Publishing, versions and deletion > should trash and restore a post using only the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should isolate nested relationship drawers and restore focus on dismissal
+a11y/e2e.spec.ts > Admin accessibility > Relationships and drawers > should select and remove a related post using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Rich-text editing > should navigate the whole rich-text toolbar with arrow keys and one Tab stop
+a11y/e2e.spec.ts > Admin accessibility > Rich-text editing > should persist keyboard changes to a select and rich-text field
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should bypass repeated navigation and open a collection using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should expose full truncated breadcrumb labels without changing their accessible names
+a11y/e2e.spec.ts > Admin accessibility > Sign-in and navigation > should recover from rejected credentials and sign in using the keyboard
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Full Page Scan > should detect all focusable elements on the page
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Performance & Limits > should handle scanning large sections efficiently
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 1: Good Payload Components > should pass for all Payload buttons
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 2: Good HTML Elements > should detect specific good buttons by ID
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 2: Good HTML Elements > should pass for standard HTML with good focus styles
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 3: Pseudo-element Focus Indicators > should detect focus indicators on ::after and ::before pseudo-elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should fail for elements without focus indicators
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should identify specific bad elements by ID
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 4: Bad Focus Indicators (Expected Failures) > should provide useful selectors for violations
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 5: Mixed Focus Indicators > should correctly categorize good vs bad in mixed section
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 5: Mixed Focus Indicators > should correctly identify mix of good and bad elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect transparent outlines as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect zero-opacity shadows as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should detect zero-width borders as invalid
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should fail for edge cases with non-visible focus indicators
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 6: Edge Cases > should pass for focusable div with good focus indicator
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Section 7: Disabled Elements > should not include disabled elements in tab order
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should attach results to test info
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should detect axe violations on specific elements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should limit focusable elements count with maxFocusableElements
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should provide detailed violation information
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should reject invisible shadow changes and accept painted shadows
+a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should run axe scans on each focused element when runAxeOnElements is true
+llm-instructions/e2e.spec.ts > should manage LLM instructions from the collection menu
+llm-instructions/e2e.spec.ts > should open the correct instructions document from the global menu
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceCell > should display $0.00 for a zero price instead of priceNotSet
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should allow editing the price and persist the correct base value
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display 0.00 for a zero price instead of hiding the field
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display EUR price with correct currency symbol and value
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display currency symbol in the price input
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display the price input with correct decimal value
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should hide the price field when currency is not enabled
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > Variant Product Prices > should display variant price in the edit view
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: accepts valid PNG and shows upload result
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: shows MIME type error when uploading PDF
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Multi-File Upload Form: submits two images + one document and shows both collections in result
@@ -16,6 +85,111 @@ plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > supports pre-uploaded file IDs for backwards compatibility via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates MIME type restrictions via REST API
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > REST API - Upload Fields > validates required upload field via REST API
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should export exactly 7 documents with dynamic user limit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should show dynamic maxLimit of 7 in export preview when user limit is 7
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should show limit capped to 7 when user limit exceeds dynamic maxLimit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Dynamic User-Based Limits > should still show import limit of 5 despite user limit of 7
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > custom export collection should only show its target collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > should show correct collections after exporting via dropdown then navigating to create page
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > should show only collections without custom export collections in base exports selector
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Collection Selector > should show same collections after page refresh
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Custom ID Exports > should export documents with custom IDs through UI
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > Custom ID Exports > should not show duplicate columns in export preview for custom ID collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should access export from list menu in pages collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should download directly in the browser
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should enforce format restriction for collection without overrideCollection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should enforce format restriction in UI and API when format is configured
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should inherit limit from list view URL
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should inherit locale from list view URL
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should navigate to exports collection and create a CSV export
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should navigate to exports collection and create a JSON export
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Export > should show export in list view after creation
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply export.hooks.before in CSV export preview (secret field masked)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply export.hooks.before in JSON export preview (secret field masked)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply import.hooks.before in CSV import preview (title gets _imported suffix)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — Preview > should apply import.hooks.before in JSON import preview (title gets _imported suffix)
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — custom fields on the preview forms > should send a custom export field to the preview endpoint for the before hook to read
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Hooks — custom fields on the preview forms > should send a custom import field to the preview endpoint for the before hook to read
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Custom ID Imports > should import documents with custom IDs through UI
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Custom ID Imports > should not show duplicate columns in import preview for custom ID collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Custom ID Imports > should show custom IDs in import preview
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should group polymorphic relationship values by collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should not cap monomorphic relationship values
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should preserve plain rendering for monomorphic relationship values
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > Relationship Preview > should show the document title for populated relationship values
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should access import from list menu in pages collection
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should handle import with update mode
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should import a CSV file successfully
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should import a JSON file successfully
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should import documents as published by default
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should navigate to imports collection and see upload interface
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should respect explicit _status column values in CSV
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Import > should show import in list view after creation
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should enforce maxLimit when creating export
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should show limit capped warning when user limit exceeds maxLimit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should show maxLimit in export preview and cap document count
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Max Limit Enforcement > should show warning in import preview when file exceeds maxLimit
+plugin-import-export/e2e.spec.ts > Import Export Plugin > S3 Storage > should export to S3 via jobs queue and download file
+plugin-import-export/e2e.spec.ts > Import Export Plugin > S3 Storage > should import CSV file stored in S3 via jobs queue
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Streaming and Preview > should download large export via streaming without truncation
+plugin-import-export/e2e.spec.ts > Import Export Plugin > Streaming and Preview > should show export preview with pagination limited to 10 rows
+plugin-import-export/e2e.spec.ts > Import Export Plugin > beforeExport Preview Customizations > should show derived columns instead of original columns in export preview
+plugin-import-export/e2e.spec.ts > Import Export Plugin > column mapping e2e > should export CSV with renamed column headers via admin save
+plugin-import-export/e2e.spec.ts > Import Export Plugin > column mapping e2e > should import a CSV with foreign column headers through the admin UI
+plugin-mcp/e2e.spec.ts > MCP Plugin > should not poison the Next.js runtime after MCP requests
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk Upload > should render the tenant field inline in the Edit all drawer for bulk uploads
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope delete to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope edit to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope edit to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope edit to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope publish to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope publish to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope publish to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope restore to mobile selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope trash to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope trash to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope trash to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to all selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to group selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Bulk action scope > should scope unpublish to individual selected documents with tenant and URL filters
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should allow tenant switching cancellation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should allow tenant switching confirmation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should filter internal links in Lexical editor
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should filter relationship fields in Lexical BlocksFeature
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Documents > should set tenant upon entering document
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show all tenant items when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show filtered tenant items when tenant selector is set
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenant Assigned Documents > should show public tenant items to super admins
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenants > should show all tenants when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Tenants > should show filtered tenants when tenant selector is set
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Users > should show all users when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > Users > should show only tenant users when tenant selector is empty
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Filters > should show correct filtered localized data
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should navigate to globals with autosave enabled
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should prompt leave without saving changes modal when switching tenants
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect from create to edit view when tenant already has content
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Globals > should redirect list view to edit view
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter hierarchy list table by selected tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter hierarchy sidebar tree by selected tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter move drawer miller columns by selected tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should filter sidebar tree when switching tenants without page navigation
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should show all tenant folders when tenant selector is cleared
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Hierarchy Tenant Filtering > should update hierarchy views after tenant selector change
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should add tenant to the selector when creating a new tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should allow clearing tenant filter from dashboard view
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should allow clearing tenant filter from list view
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should let nav sections own their inline spacing
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should not throw forbidden error when user has no tenants assigned
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should populate tenant selector on login
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should populate the tenant selector after logout with 1 tenant user
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should show all tenants for userHasAccessToAllTenants users
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > Tenant Selector > should update the tenant name in the selector when editing a tenant
+plugin-multi-tenant/e2e.spec.ts > Multi Tenant > should preserve other tenants when deleting all selected-tenant documents
 plugin-nested-docs/e2e.spec.ts > Category breadcrumbs > should refresh the readable child trail when renaming its parent
 plugin-nested-docs/e2e.spec.ts > Category breadcrumbs > should save the readable breadcrumb trail when editing a child
 plugin-nested-docs/e2e.spec.ts > Nested Docs Plugin > Core functionality > Draft parent slug does not update child

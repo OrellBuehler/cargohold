@@ -2,7 +2,6 @@ use cargohold::{AdminConfig, Config, Endpoint, Localization, TypescriptConfig, d
 
 use crate::apps::plugin_multi_tenant::config_base;
 
-// Not ported yet: plugins (multiTenantPlugin), plugin-multi-tenant/config.base.ts:102
 pub fn config(config: Config) -> Config {
     config
         .collections(config_base::collections())
@@ -18,5 +17,6 @@ pub fn config(config: Config) -> Config {
             Localization::new(vec!["en".into(), "es".into(), "fr".into()], "en")
                 .filter_available_locales(config_base::filter_available_locales),
         )
+        .plugin(config_base::multi_tenant())
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }
