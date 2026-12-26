@@ -12,7 +12,7 @@ use super::{
 use crate::{db_context, locale_of};
 
 pub(super) fn is_missing(id: &Id) -> bool {
-    matches!(id, Id::Text(id) if id.is_empty()) || *id == Id::Number(0)
+    matches!(id, Id::Text(id) if id.is_empty() || id == "NaN") || *id == Id::Number(0)
 }
 
 pub(super) async fn find_version_by_id(

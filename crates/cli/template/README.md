@@ -11,6 +11,8 @@ cargohold dev
 
 The API answers on <http://localhost:3000/api>. `cargohold dev` builds the app again when a file changes, and changes the tables in the database to match.
 
+<http://localhost:3000/api/mcp> is an [MCP](https://modelcontextprotocol.io) server, where other programs read and change the content with the rights of a logged-in user. Remove `mcp_plugin` from `src/config.rs` if you don't need it.
+
 The settings of this computer are in `.env`, which is not committed. `.env.example` lists what they are.
 
 ## Change the content
@@ -34,7 +36,16 @@ cargohold build
 ./target/release/cargohold-template start
 ```
 
-The program needs no other files. `docker build .` puts it into an image.
+The program needs no other files. To put it into an image:
+
+```sh
+cargohold panel
+docker build -t cargohold-template .
+```
+
+## Change the admin panel
+
+The app's own React components go into the folder `panel`, with a list of them in `panel/components.json` and styles in `panel/custom.css`. Building them needs [Bun](https://bun.sh).
 
 ## Dependencies
 

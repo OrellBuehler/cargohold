@@ -1,0 +1,23 @@
+[package]
+name = "cargohold-compare"
+description = "Compares a ported app with its original"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cargohold-contracts.workspace = true
+cargohold-graphql.workspace = true
+cargohold-js.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros"] }

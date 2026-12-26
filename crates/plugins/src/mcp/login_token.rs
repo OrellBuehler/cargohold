@@ -53,13 +53,13 @@ pub(super) async fn issue(args: IssueTokenArgs) -> Result<OauthTokens> {
     };
     let user = req.cms.db.find_one(&context, find).await?;
     let mut user = user.ok_or_else(|| Error::unauthorized(&req.i18n))?;
-    let email = user.get("email").and_then(Value::as_str).map(String::from);
+    let email = user.get("email").cloned();
     let session = NewSession {
         kind: Some("mcp".into()),
         label: Some(args.client_name),
         metadata: Some(json!({ "redirectHost": host_of(&args.redirect_uri) })),
     };
-    let token = create_auth_token(req, collection, &mut user, email.as_deref(), session, true);
+    let token = create_auth_token(req, collection, &mut user, email, session, true);
     let token = token.await?;
     Ok(OauthTokens {
         access_token: seal_token(req, token.token)?,

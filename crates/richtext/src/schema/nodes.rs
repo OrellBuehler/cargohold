@@ -103,8 +103,9 @@ fn paragraph(args: Args) -> Value {
     args.element("paragraph", properties, &required, Some(ts_type))
 }
 
-pub(super) fn root(args: Args, is_required: bool) -> Value {
+pub(super) fn root(args: Args) -> Value {
     args.schemas.add_types(types::ROOT);
+    let is_required = args.field.base.required;
     let kind = if is_required {
         json!("object")
     } else {

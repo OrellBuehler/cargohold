@@ -17,7 +17,7 @@ use cargohold_contracts::{
 use crate::names::encode;
 
 pub use folder::{CloudFolder, Reserved};
-pub use object::{ObjectSource, StoredObject, serve_object};
+pub use object::{ObjectSource, StoredObject, header_value, serve_object};
 pub use plugin::CloudStorage;
 
 #[derive(Clone, Debug)]

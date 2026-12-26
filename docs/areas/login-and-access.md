@@ -38,7 +38,9 @@ What differs from Payload:
 - A login, logout or refresh writes only the sessions of the user, and a password reset only the fields it changes. Payload writes the whole user back, which can undo a change made at the same time.
 - Forgot password with only a username, in a collection without usernames, answers "Missing email." Payload drops the filter and mails any one user.
 - The first user's login cookie holds the token when `removeTokenFromResponses` is set. Payload sends an empty cookie.
-- The user in a login answer has each value once. Payload adds the claim names of `saveToJWT` to the groups that hold such fields.
+- The user in the answer to a login or a password reset has the stored values. Payload changes groups that hold fields with `saveToJWT` while it writes the token: it adds the claim names and shows default values in place of the stored ones.
+- A new password that is not text is refused with "This field is required." Payload fails with status 500, or counts the entries of a list.
+- A rule with several conditions in one object is ported with `.and()`, so a permission result shows them as an `and` list. The meaning is the same.
 
 ### Tests that cannot pass as they are
 

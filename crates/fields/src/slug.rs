@@ -58,6 +58,11 @@ fn slug_kind(field: &Field) -> Option<&SlugField> {
     }
 }
 
+fn has_drafts(collection: &SanitizedCollection) -> bool {
+    let versions = collection.versions.get();
+    versions.is_some_and(|versions| versions.drafts.is_enabled())
+}
+
 struct Slugs<'a> {
     req: &'a Req,
     collection: Option<&'a SanitizedCollection>,
@@ -89,6 +94,7 @@ impl Slugs<'_> {
         collection: &SanitizedCollection,
         id: Option<&Id>,
         slug: &str,
+        drafts: bool,
     ) -> Result<bool> {
         let req = self.req.with(|parts| {
             parts.transaction = None;
@@ -96,11 +102,10 @@ impl Slugs<'_> {
                 parts.locale = self.locale.clone();
             }
         });
-        let versions = collection.versions.get();
         let find = Find::new(collection.slug.as_str())
             .depth(0)
             .disable_errors(true)
-            .draft(versions.is_some_and(|versions| versions.drafts.is_enabled()))
+            .draft(drafts)
             .limit(2)
             .override_access(self.override_access)
             .pagination(false)
@@ -117,12 +122,17 @@ impl Slugs<'_> {
         slug: &str,
         start: usize,
     ) -> Result<String> {
+        let drafts = has_drafts(collection);
         for index in start..=start + MAX_SUFFIX_ATTEMPTS {
             let candidate = match index {
                 0 => slug.into(),
                 index => format!("{slug}-{index}"),
             };
-            if !self.is_taken(collection, id, &candidate).await? {
+            let taken = self.is_taken(collection, id, &candidate, drafts).await?
+                || (drafts
+                    && id.is_none()
+                    && self.is_taken(collection, id, &candidate, false).await?);
+            if !taken {
                 return Ok(candidate);
             }
         }
@@ -157,7 +167,9 @@ impl Slugs<'_> {
                 return Ok(stored.cloned());
             }
             if let Some(collection) = self.collection
-                && self.is_taken(collection, id.as_ref(), &slug).await?
+                && self
+                    .is_taken(collection, id.as_ref(), &slug, has_drafts(collection))
+                    .await?
             {
                 let error = FieldError {
                     label: None,

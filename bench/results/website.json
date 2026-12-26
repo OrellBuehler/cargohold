@@ -1,0 +1,210 @@
+{
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "date": "2026-12-26T06:18:06.905Z",
+  "otherCPUs": "2,3",
+  "secondsPerRequest": 8,
+  "serverCPUs": "0,1",
+  "original": {
+    "start": {
+      "fastestMs": 802,
+      "medianMs": 827,
+      "slowestMs": 844
+    },
+    "load": {
+      "memory": {
+        "afterLoadMB": 682,
+        "afterStartMB": 189
+      },
+      "requests": {
+        "List of posts": {
+          "cpuMsPerRequest": 7.84,
+          "oneAtATime": {
+            "p50Ms": 9.19,
+            "p99Ms": 60.1
+          },
+          "with32Connections": {
+            "p50Ms": 219,
+            "p99Ms": 283,
+            "perSecond": 143
+          }
+        },
+        "Home page with all relations": {
+          "cpuMsPerRequest": 5.82,
+          "oneAtATime": {
+            "p50Ms": 7.04,
+            "p99Ms": 13.4
+          },
+          "with32Connections": {
+            "p50Ms": 161,
+            "p99Ms": 284,
+            "perSecond": 193
+          }
+        },
+        "GraphQL list of titles": {
+          "cpuMsPerRequest": 4.61,
+          "oneAtATime": {
+            "p50Ms": 5.49,
+            "p99Ms": 9.89
+          },
+          "with32Connections": {
+            "p50Ms": 132,
+            "p99Ms": 203,
+            "perSecond": 236
+          }
+        },
+        "Image of 47 KB": {
+          "cpuMsPerRequest": 2.57,
+          "oneAtATime": {
+            "p50Ms": 3.23,
+            "p99Ms": 6.69
+          },
+          "with32Connections": {
+            "p50Ms": 72.1,
+            "p99Ms": 130,
+            "perSecond": 428
+          }
+        },
+        "Change of a category": {
+          "cpuMsPerRequest": 9.05,
+          "oneAtATime": {
+            "p50Ms": 18.7,
+            "p99Ms": 88.5
+          },
+          "with32Connections": {
+            "p50Ms": 383,
+            "p99Ms": 796,
+            "perSecond": 73.9
+          }
+        }
+      }
+    },
+    "single": {
+      "login": {
+        "cpuMs": 90.5,
+        "medianMs": 91
+      },
+      "uploadWithSizes": {
+        "cpuMs": 1560,
+        "medianMs": 1100
+      },
+      "memoryAfterUploadsMB": 971
+    },
+    "website": {
+      "totalMB": 333
+    },
+    "clean": {
+      "seconds": 18.6
+    },
+    "change": {
+      "releaseBuildSeconds": 7.34,
+      "visibleInDevelopmentMs": 301
+    }
+  },
+  "ported": {
+    "start": {
+      "fastestMs": 27.1,
+      "medianMs": 28,
+      "slowestMs": 30.2
+    },
+    "load": {
+      "memory": {
+        "afterLoadMB": 61.8,
+        "afterStartMB": 27.8
+      },
+      "requests": {
+        "List of posts": {
+          "cpuMsPerRequest": 4.34,
+          "oneAtATime": {
+            "p50Ms": 3.84,
+            "p99Ms": 6.2
+          },
+          "with32Connections": {
+            "p50Ms": 88.2,
+            "p99Ms": 102,
+            "perSecond": 361
+          }
+        },
+        "Home page with all relations": {
+          "cpuMsPerRequest": 1.8,
+          "oneAtATime": {
+            "p50Ms": 3.08,
+            "p99Ms": 4.76
+          },
+          "with32Connections": {
+            "p50Ms": 35.9,
+            "p99Ms": 46.8,
+            "perSecond": 887
+          }
+        },
+        "GraphQL list of titles": {
+          "cpuMsPerRequest": 1.77,
+          "oneAtATime": {
+            "p50Ms": 2.53,
+            "p99Ms": 5.03
+          },
+          "with32Connections": {
+            "p50Ms": 37.8,
+            "p99Ms": 53,
+            "perSecond": 830
+          }
+        },
+        "Image of 47 KB": {
+          "cpuMsPerRequest": 0.428,
+          "oneAtATime": {
+            "p50Ms": 1.04,
+            "p99Ms": 2.2
+          },
+          "with32Connections": {
+            "p50Ms": 8.8,
+            "p99Ms": 13.8,
+            "perSecond": 3580
+          }
+        },
+        "Change of a category": {
+          "cpuMsPerRequest": 2.23,
+          "oneAtATime": {
+            "p50Ms": 7.64,
+            "p99Ms": 50.4
+          },
+          "with32Connections": {
+            "p50Ms": 174,
+            "p99Ms": 357,
+            "perSecond": 170
+          }
+        }
+      }
+    },
+    "single": {
+      "login": {
+        "cpuMs": 61.5,
+        "medianMs": 65
+      },
+      "uploadWithSizes": {
+        "cpuMs": 1890,
+        "medianMs": 1470
+      },
+      "memoryAfterUploadsMB": 109
+    },
+    "website": {
+      "cargoholdMB": 30.5,
+      "totalMB": 336.5,
+      "websiteMB": 306
+    },
+    "clean": {
+      "seconds": 377
+    },
+    "change": {
+      "releaseBuildSeconds": 4.39,
+      "visibleInDevelopmentMs": 1830
+    }
+  },
+  "size": {
+    "original": {
+      "node_modules MB": 1004,
+      ".next MB": 72
+    },
+    "ported": {
+      "program with panel MB": 50.6
+    }
+  }
+}

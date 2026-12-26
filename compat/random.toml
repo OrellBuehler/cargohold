@@ -239,9 +239,9 @@ difference = '\.filesize: Payload \d+, Cargohold \d+$'
 
 [[on_purpose]]
 area = "files"
-reason = "A copy keeps the size and variants of its file when the provider names no length, Payload saves the size 0 and no variants"
+reason = "A copy keeps the size and variants of its file when the provider names no length. Payload saves the size 0, no variants and the same file as original"
 request = '^\s*duplicate media-with-direct-access'
-difference = '^duplicate: body\.doc\.(\S+\.)?filesize: Payload 0, Cargohold \d+$|^duplicate: body\.doc\.variants\.\S+: Payload null, Cargohold '
+difference = '^duplicate: body\.doc\.((\S+\.)?filesize: Payload 0, Cargohold \d+$|variants\.\S+: Payload null, Cargohold |(variants\.\w+\.url|thumbnailURL): Payload ".+x\d+\.\w+", Cargohold ".+-\d+x\d+\.\w+"$)|^[\w ]+: body\.(\S+\.)?_objectKey: Payload "new id \d+", Cargohold "new id \d+"$'
 
 [[on_purpose]]
 area = "files"
@@ -452,3 +452,14 @@ databases = ["mongodb"]
 reason = "An empty list in place of a group leaves the group as it is"
 request = '"\w+":\[\]'
 difference = ': body\.[\w.]+: Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "login-and-access"
+reason = "The user has the stored values, Payload changes the groups that hold fields with `saveToJWT` while it writes the token"
+difference = '^(login|reset-password): body\.user\.(groupSaveToJWT|saveToJWTTab)\b'
+
+[[on_purpose]]
+area = "login-and-access"
+reason = "A rule with several conditions in one object is ported with `.and()`, which gives an `and` list of the same meaning"
+request = '\baccess access-join-notes\b'
+difference = '^access: body\.\w+\.where\.'

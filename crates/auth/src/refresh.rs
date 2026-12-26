@@ -142,7 +142,7 @@ async fn with_token(req: &Req, collection: &Collection, args: &Refresh) -> Resul
     if let Some(result) = run_refresh_hooks(req, collection, args, &user).await? {
         return Ok(result);
     }
-    let email = user.get("email").and_then(Value::as_str);
+    let email = user.get("email").cloned();
     let token = sign_token(req, collection, current, email, sid)?;
     Ok(RefreshResult {
         exp: token.exp,
@@ -228,7 +228,7 @@ pub async fn redeem_refresh_token(
         return Ok(None);
     }
 
-    let email = user.get("email").and_then(Value::as_str);
+    let email = user.get("email").cloned();
     let token = sign_token(req, collection, &user, email, Some(&contents.sid))?;
     Ok(Some(Redeemed {
         collection: collection.clone(),

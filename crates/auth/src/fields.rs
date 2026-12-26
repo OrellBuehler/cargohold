@@ -1,8 +1,8 @@
 use cargohold_contracts::{
     Auth, Component, DefaultValue, DefaultValueArgs, Document, DocumentExt, Field, FieldAccessArgs,
     FieldAdmin, FieldComponents, FieldHookArgs, FieldHookOutput, FieldKind, FieldOperation,
-    Function, Hook, JsonSchema, Label, ReadHookArgs, Result, SyncFunction, Toggle, Value, array,
-    checkbox, date, email, json, now_iso, number, text,
+    Function, Hook, JsonSchema, Label, ReadHookArgs, Result, SyncFunction, Toggle, ValidateArgs,
+    Validity, Value, array, checkbox, date, email, json, now_iso, number, text,
 };
 use cargohold_fields::validate_username;
 
@@ -48,6 +48,10 @@ fn lowercase(args: FieldHookArgs) -> Option<Value> {
 }
 
 pub fn fields(auth: &Auth, own: &[Field]) -> Vec<Field> {
+    login_fields(auth, own).into_iter().map(unchecked).collect()
+}
+
+fn login_fields(auth: &Auth, own: &[Field]) -> Vec<Field> {
     let mut fields = Vec::new();
     if auth.use_api_key.is_enabled() {
         fields.extend(api_key_fields(own));
@@ -80,6 +84,16 @@ pub fn fields(auth: &Auth, own: &[Field]) -> Vec<Field> {
         fields.push(sessions());
     }
     fields
+}
+
+fn unchecked(mut field: Field) -> Field {
+    if field.validate.is_none() && !matches!(field.kind, FieldKind::Email(_)) {
+        field.validate = Some(Function::new(|_: ValidateArgs| Validity::Valid));
+    }
+    if let FieldKind::Array(kind) = &mut field.kind {
+        kind.fields = kind.fields.drain(..).map(unchecked).collect();
+    }
+    field
 }
 
 fn login_names(auth: &Auth) -> Vec<Field> {

@@ -90,7 +90,7 @@ pub(crate) fn expiration(token: &str) -> Option<i64> {
 pub fn claims(
     collection: &SanitizedCollection,
     user: &Document,
-    email: Option<&str>,
+    email: Option<Value>,
     sid: Option<&str>,
 ) -> Document {
     let mut claims = Document::new();
@@ -98,7 +98,7 @@ pub fn claims(
     claims.retain(|name, _| !RESERVED.contains(&name.as_str()));
     claims.extend(user.get("id").map(|id| ("id".into(), id.clone())));
     claims.insert("collection".into(), collection.slug.as_str().into());
-    claims.insert("email".into(), email.into());
+    claims.extend(email.map(|email| ("email".into(), email)));
     claims.extend(sid.map(|sid| ("sid".into(), sid.into())));
     claims
 }
@@ -230,8 +230,9 @@ mod tests {
         let collection = collection.into();
         let without_groups = claims(&collection, &document! { "id": 1 }, None, None);
         assert_eq!(without_groups["id"], 1);
+        assert_eq!(without_groups.get("email"), None);
         assert_eq!(
-            Value::Object(claims(&collection, &user, Some("a@b.c"), Some("s"))),
+            Value::Object(claims(&collection, &user, Some("a@b.c".into()), Some("s"))),
             cargohold_contracts::json!({
                 "role": "admin",
                 "t": "a",
