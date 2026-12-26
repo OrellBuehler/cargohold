@@ -370,6 +370,9 @@ impl<'a> Translator<'_, 'a> {
         };
         let own = self.project.resolve(self.file, symbol);
         let name = match &own {
+            Resolved::Package(package, name) if package == "payload" && name == "APIError" => {
+                return Ok((error.kind == Kind::Error).then(|| self.is_api_error(error)));
+            }
             Resolved::Package(package, name) if package == "payload" => {
                 LEAVES.contains(&name.as_str()).then(|| name.clone())
             }
@@ -381,6 +384,27 @@ impl<'a> Translator<'_, 'a> {
             _ => None,
         };
         Ok(name.map(|name| format!("{}.is({})", error.code, quote(&name))))
+    }
+
+    fn is_api_error(&self, error: &Term) -> String {
+        let project = self.project;
+        let mut names = Vec::new();
+        for (id, file) in project.files.iter().enumerate() {
+            for node in file.semantic.nodes().iter() {
+                if let AstKind::Class(class) = node.kind()
+                    && class.heritage.is_some()
+                    && let Ok(own) = self.outside(id, &[]).custom_error(id, class, Vec::new())
+                    && !own.is_operational
+                    && own.name != "Error"
+                {
+                    names.push(quote(&own.name));
+                }
+            }
+        }
+        names.sort_unstable();
+        names.dedup();
+        let names = names.join(", ");
+        format!("{}.is_api_error(&[{names}])", error.code)
     }
 
     fn is_extended(&self, class: &Resolved) -> bool {

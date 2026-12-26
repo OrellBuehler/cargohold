@@ -138,6 +138,9 @@ export { createTestAccount, createTransport, getTestMessageUrl }
 export default { createTestAccount, createTransport, getTestMessageUrl }
 `
 
+const REFINES = /(function _superRefine\((\w+)[^)]*\) \{[^]*?)return ch;/
+const KEEPS_REFINES = '$1ch._zod.refines = $2; return ch;'
+
 const isModule = (url) => {
   const source = url?.startsWith('file:') && files[fileURLToPath(url)]
   return Boolean(source) && !/\b(__dirname|__filename|require\(|module\.exports)/.test(source)
@@ -161,6 +164,9 @@ module.registerHooks({
       return { format: 'module', shortCircuit: true, source: 'export default {}' }
     }
     const loaded = next(url, context)
+    if (/\/zod\/v4\/core\/api\.c?js$/.test(file) && loaded.source) {
+      return { ...loaded, source: String(loaded.source).replace(REFINES, KEEPS_REFINES) }
+    }
     return file in files ? { ...loaded, source: files[file] } : loaded
   },
 })
@@ -290,7 +296,15 @@ const checkOf = (check) => {
   const own = { rule: def.check, aborts: Boolean(def.abort), ...messageOf(def) }
   switch (def.check) {
     case 'custom':
-      return { ...own, params: def.params, path: def.path, test: def.fn, when: def.when }
+      return {
+        ...own,
+        params: def.params,
+        path: def.path,
+        pushes: origins.has(check._zod.check) ? check._zod.check : undefined,
+        refines: check._zod.refines,
+        test: def.fn,
+        when: def.when,
+      }
     case 'describe':
     case 'meta':
       return []
@@ -341,8 +355,11 @@ const zodOf = (schema) => {
     return { form: 'zod 3' }
   }
   const refused = REFUSED.find((name) => traits.has(`$Zod${name}`) || traits.has(`Zod${name}`))
-  if (refused || open.includes(schema)) {
-    return { form: refused ?? 'recursive' }
+  if (refused) {
+    return { form: refused }
+  }
+  if (open.includes(schema)) {
+    return { form: 'recursive', to: schema }
   }
   open.push(schema)
   const checks = traits.has('$ZodCheck') ? [schema, ...(def.checks ?? [])] : (def.checks ?? [])
@@ -372,6 +389,9 @@ const zodOf = (schema) => {
       break
     case 'literal':
       own.values = def.values
+      break
+    case 'lazy':
+      own.inner = zodOf(def.getter())
       break
     case 'nonoptional':
     case 'nullable':

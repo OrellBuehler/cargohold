@@ -1,7 +1,7 @@
 use cargohold_contracts::{Document, Value, js_number, json};
 
 use super::{
-    Change, Issues, Schema,
+    Change, Refinement, Schema,
     issue::{Issue, Outcome},
 };
 use crate::{Js, Prop, iso_date, pattern, stringify, time_of};
@@ -269,13 +269,12 @@ impl Schema {
                 self.typed(value, is_right, "string")
             }
             Form::Transform(change) => {
-                let mut issues = Issues::default();
-                let mut outcome = Outcome::new(change(value.as_ref(), &mut issues));
-                for issue in issues.0 {
-                    let issue = Issue::given(issue, None);
-                    outcome.issues.push(self.issue(issue, None, value.as_ref()));
+                let run = |args: &mut Refinement| change(args);
+                let (value, issues) = self.with_issues(value.as_ref(), None, false, run);
+                Outcome {
+                    issues,
+                    ..Outcome::new(value)
                 }
-                outcome
             }
             Form::Tuple(items, rest) => self.tuple(items, rest.as_deref(), value),
             Form::Undefined => {

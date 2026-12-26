@@ -1,10 +1,14 @@
-use oxc::ast::ast::{CallExpression, Expression};
+use oxc::ast::ast::{CallExpression, Expression, StaticMemberExpression};
 use oxc::span::Span;
 use serde_json::Value;
 
 use super::{
-    Kind, Part, Result, Term, Translator, callbacks::only_expressions, constant_call,
-    members::PARSED, part, stop, values::bare,
+    Kind, Part, Result, Term, Translator,
+    callbacks::only_expressions,
+    constant_call,
+    members::{PARSED, REFINEMENT},
+    part, stop,
+    values::bare,
 };
 use crate::{
     graph::{Item, NodeIndex},
@@ -122,14 +126,39 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn zod_constant(&self, member: &StaticMemberExpression<'a>) -> Option<Term> {
+        let is_code = |name: Option<String>| name.is_some_and(|name| name == "ZodIssueCode");
+        let is_never = || {
+            let (package, name) = self.imported(&member.object)?;
+            (is_zod(&package, &name) && member.property.name == "NEVER").then_some(())
+        };
+        match is_code(self.zod_name(&member.object)) {
+            true => Some(Term::constant(member.property.name.as_str().into())),
+            false => is_never().map(|()| Term::undefined()),
+        }
+    }
+
     pub fn schema_effect(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
         let arguments = only_expressions(&call.arguments).unwrap_or_default();
         let (Some(Part::Static(callee)), [value]) = (part(&call.callee), arguments.as_slice())
         else {
             return Ok(None);
         };
-        match self.value(&callee.object) {
-            Ok(schema) if schema.kind == Kind::Schema => {
+        let Ok(object) = self.value(&callee.object) else {
+            return Ok(None);
+        };
+        let method = match (object.kind, callee.property.name.as_str()) {
+            (Kind::Fields(REFINEMENT), "addIssue") => "add_issue",
+            (Kind::Refinement, "push") => "push_issue",
+            _ => "",
+        };
+        match object {
+            args if !method.is_empty() => {
+                let issue = self.value(value)?;
+                let issue = self.json(&issue, false)?;
+                Ok(Some(format!("{}.{method}(json!({issue}));", args.code)))
+            }
+            schema if schema.kind == Kind::Schema => {
                 let code = self.check_call(&schema, &callee.property.name, value)?;
                 Ok(code.map(|code| format!("{code};")))
             }

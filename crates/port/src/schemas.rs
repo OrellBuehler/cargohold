@@ -1,3 +1,4 @@
+use oxc::ast::AstKind;
 use serde_json::Value;
 
 use crate::{
@@ -25,6 +26,34 @@ pub fn problem(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<S
         return Some("reads the environment in a schema of zod".into());
     }
     problem_of(project, graph, schema)
+}
+
+fn function_of<'a>(
+    project: &Project<'a>,
+    graph: &Graph,
+    function: &Value,
+) -> Option<(bool, usize)> {
+    let Item::Node(_, node) = graph.item(function) else {
+        return None;
+    };
+    match project.kind(node.site?) {
+        AstKind::ArrowFunctionExpression(own) => Some((own.r#async, own.params.items.len())),
+        AstKind::Function(own) => Some((own.r#async, own.params.items.len())),
+        _ => None,
+    }
+}
+
+pub fn has_context(project: &Project<'_>, graph: &Graph, owner: &Value, key: &str) -> bool {
+    let function = graph.get(owner, key);
+    let function = function.and_then(|function| function_of(project, graph, function));
+    function.is_some_and(|(_, parameters)| parameters > 1)
+}
+
+fn waits(project: &Project<'_>, graph: &Graph, owner: &Value) -> bool {
+    let mut functions = ["change", "pushes", "refines", "test"]
+        .iter()
+        .filter_map(|key| function_of(project, graph, graph.get(owner, key)?));
+    functions.any(|(is_async, _)| is_async)
 }
 
 fn problem_of(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<String> {
@@ -68,7 +97,17 @@ fn problem_of(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<St
             }
         }
         "intersection" => inner(&["left", "right"]),
-        "nonoptional" | "nullable" | "optional" | "readonly" => inner(&["inner"]),
+        "lazy" | "nonoptional" | "nullable" | "optional" | "readonly" => inner(&["inner"]),
+        "recursive" => {
+            let to = graph.get(schema, "to").and_then(|to| index_of(graph, to));
+            match to.and_then(|to| schema_of(graph, to)) {
+                Some(to) if holds_date(project, graph, to) => {
+                    Some("checks dates in a schema that holds itself".into())
+                }
+                Some(_) => None,
+                None => unusual(),
+            }
+        }
         "object" => inner(&["others"]).or_else(|| {
             let parts = graph.get(schema, "parts")?;
             let mut parts = graph.array(parts)?.iter();
@@ -77,6 +116,9 @@ fn problem_of(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<St
         "pipe" => {
             let part = |key: &str| graph.get(schema, key).unwrap_or(&Value::Null);
             let (first, next) = (part("inner"), part("next"));
+            if waits(project, graph, first) || waits(project, graph, next) {
+                return Some("changes a value with a function that waits".into());
+            }
             let unclear = [first, next]
                 .iter()
                 .any(|part| is_change(graph, part) && date_change(project, graph, part).is_none());
@@ -105,7 +147,16 @@ fn problem_of(project: &Project<'_>, graph: &Graph, schema: &Value) -> Option<St
         checks
             .unwrap_or_default()
             .iter()
-            .find_map(|check| check_problem(graph, check))
+            .find_map(|check| match waits(project, graph, check) {
+                true => Some("checks with a function that waits".into()),
+                false
+                    if graph.get(check, "pushes").is_some()
+                        && holds_date(project, graph, schema) =>
+                {
+                    Some("checks dates with a function that adds issues".into())
+                }
+                false => check_problem(graph, check),
+            })
     })
 }
 
@@ -145,7 +196,7 @@ fn check_problem(graph: &Graph, check: &Value) -> Option<String> {
         return Some("computes a message of zod".into());
     }
     let is_known = match rule {
-        "custom" if !has("test") => return Some("checks with a function that adds issues".into()),
+        "custom" if !has("test") => has("refines") || has("pushes"),
         "custom" => {
             let path = graph.get(check, "path");
             let path = path.and_then(|path| graph.plain(path, 0));
@@ -183,7 +234,8 @@ pub fn is_date(project: &Project<'_>, graph: &Graph, schema: &Value) -> bool {
     match graph.text(schema, "form") {
         Some("date") => true,
         Some(
-            "catch" | "default" | "nonoptional" | "nullable" | "optional" | "prefault" | "readonly",
+            "catch" | "default" | "lazy" | "nonoptional" | "nullable" | "optional" | "prefault"
+            | "readonly",
         ) => part("inner"),
         Some("pipe") => part("next"),
         Some("transform") => date_change(project, graph, schema) == Some(true),
@@ -194,7 +246,7 @@ pub fn is_date(project: &Project<'_>, graph: &Graph, schema: &Value) -> bool {
 pub fn can_be_missing(graph: &Graph, schema: &Value) -> bool {
     match graph.text(schema, "form") {
         Some("nullable" | "optional") => true,
-        Some("catch" | "default" | "prefault" | "readonly") => {
+        Some("catch" | "default" | "lazy" | "prefault" | "readonly") => {
             let inner = graph.get(schema, "inner");
             inner.is_some_and(|inner| can_be_missing(graph, inner))
         }
@@ -242,7 +294,8 @@ pub fn is_changed(graph: &Graph, schema: &Value) -> bool {
     };
     match graph.text(schema, "form") {
         Some(
-            "catch" | "default" | "nonoptional" | "nullable" | "optional" | "prefault" | "readonly",
+            "catch" | "default" | "lazy" | "nonoptional" | "nullable" | "optional" | "prefault"
+            | "readonly",
         ) => part("inner"),
         Some("pipe") => part("next"),
         Some("transform") => true,
@@ -258,9 +311,8 @@ pub fn part_of<'g>(graph: &'g Graph, schema: &'g Value, key: &str) -> Option<&'g
             part.filter(|part| part.first().is_some_and(|own| own == key))
                 .find_map(|part| part.get(1))
         }
-        "catch" | "default" | "nonoptional" | "nullable" | "optional" | "prefault" | "readonly" => {
-            part_of(graph, graph.get(schema, "inner")?, key)
-        }
+        "catch" | "default" | "lazy" | "nonoptional" | "nullable" | "optional" | "prefault"
+        | "readonly" => part_of(graph, graph.get(schema, "inner")?, key),
         "pipe" => part_of(graph, graph.get(schema, "next")?, key),
         _ => None,
     }

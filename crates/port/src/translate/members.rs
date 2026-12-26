@@ -53,6 +53,7 @@ pub enum Kind {
     Pattern,
     Query,
     Raw,
+    Refinement,
     Request,
     ResponseHeaders,
     Scalar,
@@ -858,6 +859,8 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
             places: &[("", Object)],
         },
         "HiddenArgs" => table(&[("", Fields(&[("user", ".user", Optional)]))]),
+        "&mut Refinement" if is_positional => table(&[("", Fields(REFINEMENT))]),
+        "&mut Refinement" => table(&[(".value", Kind::Json), ("", Fields(REFINEMENT))]),
         "&Value" => Parameters {
             name: "issue",
             places: &[("", Kind::Item)],
@@ -933,6 +936,11 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
         _ => return None,
     })
 }
+
+pub const REFINEMENT: &[Member] = &[
+    ("issues", "", Kind::Refinement),
+    ("value", ".value", Kind::Json),
+];
 
 const FIELD_OPERATION_ALWAYS: Member = (
     "operation",

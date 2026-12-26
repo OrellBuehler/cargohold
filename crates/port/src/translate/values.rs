@@ -89,6 +89,9 @@ impl<'a> Translator<'_, 'a> {
                 {
                     return Ok(Term::new(code, Kind::Number));
                 }
+                if let Some(term) = self.zod_constant(member) {
+                    return Ok(term);
+                }
                 if let Some(term) = self.environment_part(member)? {
                     return Ok(term);
                 }
@@ -880,6 +883,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Map
             | Kind::Query
             | Kind::Raw
+            | Kind::Refinement
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Schema

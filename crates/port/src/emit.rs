@@ -2197,7 +2197,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
             .and_then(|site| self.project.binding(site))
             .filter(|binding| binding.name != "default")
             .map(|binding| snake(&binding.name));
-        let is_positional = name == "preview";
+        let is_positional = name == "preview" || name.ends_with("_pushes");
         if let Some(site) = node.site {
             let Site { file, span, .. } = self.project.sites[site];
             self.settle(file, span);
@@ -2496,13 +2496,11 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 (path.split('.').next().unwrap_or_default().into(), 0)
             }
         };
-        let module = self.module_of(constant.file);
         let value = serde_json::json!({ "$": constant.index });
         let schema = self.graph.nodes[constant.index].schema.as_ref();
-        let (name, at) = match schema {
-            Some(_) => self.schema_name(&constant, &value).unwrap_or((name, at)),
-            None => (name, at),
-        };
+        let own = schema.and_then(|_| self.schema_name(&constant, &value));
+        let (name, at, file) = own.unwrap_or((name, at, constant.file));
+        let module = self.module_of(file);
         let name = self.modules[module].name(&[snake(&name)]);
         let own = (module, name.clone());
         let (kind, code) = match (schema, self.graph.collection(&value)) {

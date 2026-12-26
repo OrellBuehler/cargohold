@@ -1,12 +1,15 @@
 use cargohold_js::zod;
 use serde_json::Value;
 
-use super::{Emitter, FilterKind, ModuleId, Scope};
+use super::{Emitter, FilterKind, ModuleId, Scope, reference};
 use crate::{
     graph::{Item, NodeKind},
-    project::FileId,
+    project::{FileId, Site},
     rust::{json, quote},
-    shapes::{SCHEMA_CHANGE, SCHEMA_MESSAGE, SCHEMA_TEST, Signature},
+    schemas::{has_context, index_of},
+    shapes::{
+        SCHEMA_CHANGE, SCHEMA_CHANGE_WITH, SCHEMA_MESSAGE, SCHEMA_REFINE, SCHEMA_TEST, Signature,
+    },
     translate::{Constant, pattern_code},
 };
 
@@ -31,29 +34,32 @@ fn join(codes: impl Iterator<Item = String>) -> String {
 }
 
 impl<'e> Emitter<'e, '_> {
-    pub(super) fn schema_name(&self, constant: &Constant, value: &Value) -> Option<(String, u32)> {
+    pub(super) fn schema_name(
+        &self,
+        constant: &Constant,
+        value: &Value,
+    ) -> Option<(String, u32, FileId)> {
         if constant.symbol.is_some() {
             return None;
         }
         let mut inline = self.graph.schemas.iter();
         let Some((site, _)) = inline.find(|(_, own)| own == value) else {
-            return self.part_name(constant.file, value);
+            return self.part_name(value);
         };
-        let start = self.project.sites[*site].span.start;
+        let Site { file, span, .. } = self.project.sites[*site];
         let name = self.project.binding(*site).map(|binding| binding.name);
-        Some((name.unwrap_or_else(|| "schema".into()), start))
+        Some((name.unwrap_or_else(|| "schema".into()), span.start, file))
     }
 
-    fn part_name(&self, file: FileId, value: &Value) -> Option<(String, u32)> {
-        let scoping = self.project.files[file].semantic.scoping();
-        let (_, known) = self.graph.files.iter().find(|(id, _)| *id == file)?;
-        known.iter().find_map(|(name, own)| {
-            let mut parts = self.graph.object(own)?.iter();
-            let (key, _) = parts.find(|(_, part)| part == value)?;
-            let mut symbols = scoping.symbol_ids();
-            let symbol = symbols.find(|symbol| scoping.symbol_name(*symbol) == name)?;
-            let at = scoping.symbol_span(symbol).start;
-            Some((format!("{name}_{key}"), at))
+    fn part_name(&self, value: &Value) -> Option<(String, u32, FileId)> {
+        self.graph.nodes.iter().find_map(|node| {
+            let NodeKind::Object { properties } = &node.kind else {
+                return None;
+            };
+            let (key, _) = properties.iter().find(|(_, part)| part == value)?;
+            let Site { file, span, .. } = self.project.sites[node.site?];
+            let name = self.project.binding(node.site?)?.name;
+            Some((format!("{name}_{key}"), span.start, file))
         })
     }
 
@@ -122,7 +128,8 @@ impl<'e> Emitter<'e, '_> {
                 let inner = self.schema_part(scope, name, schema, "inner");
                 format!("{inner}.{form}()")
             }
-            "readonly" => self.schema_part(scope, name, schema, "inner"),
+            "lazy" | "readonly" => self.schema_part(scope, name, schema, "inner"),
+            "recursive" => format!("zod::lazy({})", self.recursive_schema(scope, schema)),
             "object" => {
                 let parts = graph
                     .get(schema, "parts")
@@ -148,15 +155,15 @@ impl<'e> Emitter<'e, '_> {
             }
             "pipe" => match (form_of("inner"), form_of("next")) {
                 (Some("transform"), _) => {
-                    let change = self.schema_change(scope, name, schema, "inner", None);
+                    let (end, change) = self.schema_change(scope, name, schema, "inner", None);
                     let next = self.schema_part(scope, name, schema, "next");
-                    format!("zod::preprocess({change}, {next})")
+                    format!("zod::preprocess{end}({change}, {next})")
                 }
                 (_, Some("transform")) => {
                     let inner = self.schema_part(scope, name, schema, "inner");
                     let given = graph.get(schema, "inner");
-                    let change = self.schema_change(scope, name, schema, "next", given);
-                    format!("{inner}.transform({change})")
+                    let (end, change) = self.schema_change(scope, name, schema, "next", given);
+                    format!("{inner}.transform{end}({change})")
                 }
                 _ => {
                     let inner = self.schema_part(scope, name, schema, "inner");
@@ -207,6 +214,26 @@ impl<'e> Emitter<'e, '_> {
         code
     }
 
+    fn recursive_schema(&mut self, scope: &Scope, schema: &Value) -> String {
+        let to = self.graph.get(schema, "to");
+        let Some(index) = to.and_then(|to| index_of(self.graph, to)) else {
+            return String::new();
+        };
+        let known = self.constants.iter().filter(|(own, _)| own.index == index);
+        if let Some((module, name)) = known.map(|(_, place)| place).min() {
+            return reference(*module, name);
+        }
+        let mut near = self.constants.iter();
+        let near = near.find(|(_, (module, _))| *module == scope.module);
+        let (module, name) = self.constant(Constant {
+            index,
+            file: near.map_or(0, |(own, _)| own.file),
+            symbol: None,
+        });
+        self.keep_constants(&[(module, name.clone())], None);
+        reference(module, &name)
+    }
+
     fn schema_part(&mut self, scope: &Scope, name: &str, schema: &'e Value, key: &str) -> String {
         match self.graph.get(schema, key) {
             Some(part) => self.schema_code(scope, name, part),
@@ -228,13 +255,16 @@ impl<'e> Emitter<'e, '_> {
         schema: &'e Value,
         key: &str,
         given: Option<&'e Value>,
-    ) -> String {
-        match self.graph.get(schema, key) {
-            Some(part) => {
-                self.schema_function(scope, name, ("change", part), &SCHEMA_CHANGE, given)
-            }
-            None => "|_| None".into(),
-        }
+    ) -> (&'static str, String) {
+        let Some(part) = self.graph.get(schema, key) else {
+            return ("", "|_| None".into());
+        };
+        let (end, signature) = match has_context(self.project, self.graph, part, "change") {
+            true => ("_with", &SCHEMA_CHANGE_WITH),
+            false => ("", &SCHEMA_CHANGE),
+        };
+        let code = self.schema_function(scope, name, ("change", part), signature, given);
+        (end, code)
     }
 
     fn schema_function(
@@ -311,6 +341,15 @@ impl<'e> Emitter<'e, '_> {
             _ => number(&limit),
         };
         match rule {
+            "custom" if graph.get(check, "test").is_none() => {
+                let given = Some(schema);
+                let key = match graph.get(check, "refines") {
+                    Some(_) => "refines",
+                    None => "pushes",
+                };
+                let refine = self.schema_function(scope, name, (key, check), &SCHEMA_REFINE, given);
+                format!(".refine_with({refine})")
+            }
             "custom" => {
                 let given = Some(schema);
                 let test = self.schema_function(scope, name, ("test", check), &SCHEMA_TEST, given);

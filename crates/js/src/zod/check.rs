@@ -2,7 +2,7 @@ use cargohold_contracts::{Value, js_number, json};
 use url::Url;
 
 use super::{
-    Issues, Refine, Schema, Test,
+    Refine, Refinement, Schema, Test,
     forms::Form,
     issue::{Issue, Message, Outcome},
 };
@@ -115,13 +115,10 @@ impl Schema {
 
     pub(super) fn apply(&self, check: &Check, outcome: &mut Outcome) {
         if let Rule::Refine(refine) = &check.rule {
-            let mut issues = Issues::default();
-            refine(outcome.value.as_ref(), &mut issues);
-            for issue in issues.0 {
-                let issue = Issue::given(issue, Some(!check.aborts));
-                let issue = self.issue(issue, check.message.as_ref(), outcome.value.as_ref());
-                outcome.issues.push(issue);
-            }
+            let run = |args: &mut Refinement| refine(args);
+            let message = check.message.as_ref();
+            let (_, issues) = self.with_issues(outcome.value.as_ref(), message, !check.aborts, run);
+            outcome.issues.extend(issues);
             return;
         }
         for issue in self.issues(check, outcome) {

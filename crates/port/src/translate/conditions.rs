@@ -309,6 +309,7 @@ impl<'a> Translator<'_, 'a> {
             | Kind::Pattern
             | Kind::Query
             | Kind::Raw
+            | Kind::Refinement
             | Kind::Request
             | Kind::ResponseHeaders
             | Kind::Schema

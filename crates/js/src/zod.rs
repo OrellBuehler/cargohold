@@ -15,15 +15,23 @@ use forms::{Form, Others};
 use issue::{Issue, Message, Outcome};
 
 type Test = Arc<dyn Fn(Option<&Value>) -> bool + Send + Sync>;
-type Change = Arc<dyn Fn(Option<&Value>, &mut Issues) -> Option<Value> + Send + Sync>;
-type Refine = Arc<dyn Fn(Option<&Value>, &mut Issues) + Send + Sync>;
+type Change = Arc<dyn Fn(&mut Refinement) -> Option<Value> + Send + Sync>;
+type Refine = Arc<dyn Fn(&mut Refinement) + Send + Sync>;
 
-#[derive(Default)]
-pub struct Issues(Vec<Value>);
+pub struct Refinement<'a> {
+    pub value: Option<&'a Value>,
+    can_go_on: bool,
+    issues: Vec<Issue>,
+}
 
-impl Issues {
-    pub fn add(&mut self, issue: impl Into<Value>) {
-        self.0.push(issue.into());
+impl Refinement<'_> {
+    pub fn add_issue(&mut self, issue: impl Into<Value>) {
+        let goes_on = self.can_go_on.then_some(true);
+        self.issues.push(Issue::given(issue.into(), goes_on));
+    }
+
+    pub fn push_issue(&mut self, issue: impl Into<Value>) {
+        self.issues.push(Issue::given(issue.into(), None));
     }
 }
 
@@ -119,8 +127,14 @@ pub fn preprocess(
     change: impl Fn(Option<&Value>) -> Option<Value> + Send + Sync + 'static,
     schema: Schema,
 ) -> Schema {
-    let change = Arc::new(move |value: Option<&Value>, _: &mut Issues| change(value));
-    Schema::new(Form::Transform(change)).pipe(schema)
+    preprocess_with(move |args| change(args.value), schema)
+}
+
+pub fn preprocess_with(
+    change: impl Fn(&mut Refinement) -> Option<Value> + Send + Sync + 'static,
+    schema: Schema,
+) -> Schema {
+    Schema::new(Form::Transform(Arc::new(change))).pipe(schema)
 }
 
 pub fn record(key: Schema, value: Schema) -> Schema {
@@ -309,12 +323,12 @@ impl Schema {
         self,
         change: impl Fn(Option<&Value>) -> Option<Value> + Send + Sync + 'static,
     ) -> Self {
-        self.transform_with(move |value, _| change(value))
+        self.transform_with(move |args| change(args.value))
     }
 
     pub fn transform_with(
         self,
-        change: impl Fn(Option<&Value>, &mut Issues) -> Option<Value> + Send + Sync + 'static,
+        change: impl Fn(&mut Refinement) -> Option<Value> + Send + Sync + 'static,
     ) -> Self {
         self.pipe(Self::new(Form::Transform(Arc::new(change))))
     }
@@ -326,10 +340,7 @@ impl Schema {
         })
     }
 
-    pub fn refine_with(
-        self,
-        refine: impl Fn(Option<&Value>, &mut Issues) + Send + Sync + 'static,
-    ) -> Self {
+    pub fn refine_with(self, refine: impl Fn(&mut Refinement) + Send + Sync + 'static) -> Self {
         self.with(Rule::Refine(Arc::new(refine)))
     }
 
@@ -457,6 +468,24 @@ impl Schema {
             None => self.parsed(value),
         };
         self.checked(outcome)
+    }
+
+    fn with_issues<T>(
+        &self,
+        value: Option<&Value>,
+        message: Option<&Message>,
+        can_go_on: bool,
+        run: impl FnOnce(&mut Refinement) -> T,
+    ) -> (T, Vec<Issue>) {
+        let mut args = Refinement {
+            value,
+            can_go_on,
+            issues: Vec::new(),
+        };
+        let result = run(&mut args);
+        let issues = args.issues.into_iter();
+        let issues = issues.map(|issue| self.issue(issue, message, value));
+        (result, issues.collect())
     }
 
     fn issue(&self, issue: Issue, message: Option<&Message>, input: Option<&Value>) -> Issue {

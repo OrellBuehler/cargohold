@@ -10,74 +10,6 @@ use cargohold::{
     json,
 };
 
-fn schemas() -> &'static Schema {
-    static SCHEMAS: LazyLock<Schema> = LazyLock::new(|| zod::string());
-    &SCHEMAS
-}
-
-fn schemas_2() -> &'static Schema {
-    static SCHEMAS_2: LazyLock<Schema> = LazyLock::new(|| zod::number());
-    &SCHEMAS_2
-}
-
-fn schemas_3() -> &'static Schema {
-    static SCHEMAS_3: LazyLock<Schema> = LazyLock::new(|| zod::boolean());
-    &SCHEMAS_3
-}
-
-fn schemas_4() -> &'static Schema {
-    static SCHEMAS_4: LazyLock<Schema> = LazyLock::new(|| zod::string().date());
-    &SCHEMAS_4
-}
-
-fn schemas_5() -> &'static Schema {
-    static SCHEMAS_5: LazyLock<Schema> = LazyLock::new(|| zod::string().time());
-    &SCHEMAS_5
-}
-
-fn schemas_6() -> &'static Schema {
-    static SCHEMAS_6: LazyLock<Schema> = LazyLock::new(|| zod::string().datetime());
-    &SCHEMAS_6
-}
-
-fn schemas_7() -> &'static Schema {
-    static SCHEMAS_7: LazyLock<Schema> = LazyLock::new(|| {
-        zod::string().format("datetime", pattern!(r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$"))
-    });
-    &SCHEMAS_7
-}
-
-fn schemas_8() -> &'static Schema {
-    static SCHEMAS_8: LazyLock<Schema> = LazyLock::new(|| zod::number().gt(1).lt(10));
-    &SCHEMAS_8
-}
-
-fn schemas_9() -> &'static Schema {
-    static SCHEMAS_9: LazyLock<Schema> = LazyLock::new(|| zod::number().multiple_of(2));
-    &SCHEMAS_9
-}
-
-fn schemas_10() -> &'static Schema {
-    static SCHEMAS_10: LazyLock<Schema> = LazyLock::new(|| zod::number().int());
-    &SCHEMAS_10
-}
-
-fn schemas_11() -> &'static Schema {
-    static SCHEMAS_11: LazyLock<Schema> = LazyLock::new(|| zod::number().lt(0));
-    &SCHEMAS_11
-}
-
-fn schemas_12() -> &'static Schema {
-    static SCHEMAS_12: LazyLock<Schema> = LazyLock::new(|| {
-        zod::number()
-            .min(0.3)
-            .message("too small")
-            .max(2.5)
-            .message("too large")
-    });
-    &SCHEMAS_12
-}
-
 fn texts() -> &'static Value {
     static TEXTS: LazyLock<Value> = LazyLock::new(|| {
         json!([
@@ -208,6 +140,43 @@ fn contacts() -> &'static Value {
         ])
     });
     &CONTACTS
+}
+
+fn plain_string() -> &'static Schema {
+    static PLAIN_STRING: LazyLock<Schema> = LazyLock::new(|| zod::string());
+    &PLAIN_STRING
+}
+
+fn plain_number() -> &'static Schema {
+    static PLAIN_NUMBER: LazyLock<Schema> = LazyLock::new(|| zod::number());
+    &PLAIN_NUMBER
+}
+
+fn plain_boolean() -> &'static Schema {
+    static PLAIN_BOOLEAN: LazyLock<Schema> = LazyLock::new(|| zod::boolean());
+    &PLAIN_BOOLEAN
+}
+
+fn plain_date() -> &'static Schema {
+    static PLAIN_DATE: LazyLock<Schema> = LazyLock::new(|| zod::string().date());
+    &PLAIN_DATE
+}
+
+fn plain_time() -> &'static Schema {
+    static PLAIN_TIME: LazyLock<Schema> = LazyLock::new(|| zod::string().time());
+    &PLAIN_TIME
+}
+
+fn plain_datetime() -> &'static Schema {
+    static PLAIN_DATETIME: LazyLock<Schema> = LazyLock::new(|| zod::string().datetime());
+    &PLAIN_DATETIME
+}
+
+fn plain_offset() -> &'static Schema {
+    static PLAIN_OFFSET: LazyLock<Schema> = LazyLock::new(|| {
+        zod::string().format("datetime", pattern!(r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$"))
+    });
+    &PLAIN_OFFSET
 }
 
 fn signup() -> &'static Schema {
@@ -366,6 +335,37 @@ fn events() -> &'static Value {
         ])
     });
     &EVENTS
+}
+
+fn numbers_above() -> &'static Schema {
+    static NUMBERS_ABOVE: LazyLock<Schema> = LazyLock::new(|| zod::number().gt(1).lt(10));
+    &NUMBERS_ABOVE
+}
+
+fn numbers_even() -> &'static Schema {
+    static NUMBERS_EVEN: LazyLock<Schema> = LazyLock::new(|| zod::number().multiple_of(2));
+    &NUMBERS_EVEN
+}
+
+fn numbers_int() -> &'static Schema {
+    static NUMBERS_INT: LazyLock<Schema> = LazyLock::new(|| zod::number().int());
+    &NUMBERS_INT
+}
+
+fn numbers_negative() -> &'static Schema {
+    static NUMBERS_NEGATIVE: LazyLock<Schema> = LazyLock::new(|| zod::number().lt(0));
+    &NUMBERS_NEGATIVE
+}
+
+fn numbers_within() -> &'static Schema {
+    static NUMBERS_WITHIN: LazyLock<Schema> = LazyLock::new(|| {
+        zod::number()
+            .min(0.3)
+            .message("too small")
+            .max(2.5)
+            .message("too large")
+    });
+    &NUMBERS_WITHIN
 }
 
 fn profile() -> &'static Schema {
@@ -677,7 +677,7 @@ pub fn schemas_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
             .map(|items| {
                 items
                     .iter()
-                    .map(|value| outcome(&schemas().safe_parse(value)))
+                    .map(|value| outcome(&plain_string().safe_parse(value)))
                     .collect::<Value>()
             }),
     );
@@ -688,7 +688,7 @@ pub fn schemas_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
             .map(|items| {
                 items
                     .iter()
-                    .map(|value| Some(Value::from(schemas_2().safe_parse(value).success)))
+                    .map(|value| Some(Value::from(plain_number().safe_parse(value).success)))
                     .collect::<Value>()
             }),
     );
@@ -697,7 +697,7 @@ pub fn schemas_before_change_5(mut args: BeforeChangeArgs) -> Option<Document> {
         others().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_3().safe_parse(value)))
+                .map(|value| outcome(&plain_boolean().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -710,7 +710,7 @@ pub fn schemas_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
         texts().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_4().safe_parse(value)))
+                .map(|value| outcome(&plain_date().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -719,7 +719,7 @@ pub fn schemas_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
         texts().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_5().safe_parse(value)))
+                .map(|value| outcome(&plain_time().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -728,7 +728,7 @@ pub fn schemas_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
         texts().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_6().safe_parse(value)))
+                .map(|value| outcome(&plain_datetime().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -737,7 +737,7 @@ pub fn schemas_before_change_6(mut args: BeforeChangeArgs) -> Option<Document> {
         texts().list().map(|items| {
             items
                 .iter()
-                .map(|value| Some(Value::from(schemas_7().safe_parse(value).success)))
+                .map(|value| Some(Value::from(plain_offset().safe_parse(value).success)))
                 .collect::<Value>()
         }),
     );
@@ -857,7 +857,7 @@ pub fn schemas_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
         others().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_8().safe_parse(value)))
+                .map(|value| outcome(&numbers_above().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -866,7 +866,7 @@ pub fn schemas_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
         others().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_9().safe_parse(value)))
+                .map(|value| outcome(&numbers_even().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -875,7 +875,7 @@ pub fn schemas_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
         others().list().map(|items| {
             items
                 .iter()
-                .map(|value| outcome(&schemas_10().safe_parse(value)))
+                .map(|value| outcome(&numbers_int().safe_parse(value)))
                 .collect::<Value>()
         }),
     );
@@ -884,7 +884,7 @@ pub fn schemas_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
         others().list().map(|items| {
             items
                 .iter()
-                .map(|value| Some(Value::from(schemas_11().safe_parse(value).success)))
+                .map(|value| Some(Value::from(numbers_negative().safe_parse(value).success)))
                 .collect::<Value>()
         }),
     );
@@ -895,7 +895,7 @@ pub fn schemas_before_change_9(mut args: BeforeChangeArgs) -> Option<Document> {
                 .iter()
                 .map(|value| {
                     run(|| {
-                        let result = schemas_12().safe_parse(value);
+                        let result = numbers_within().safe_parse(value);
                         if result.success {
                             return Some(Value::from(
                                 Document::new().with("ok", true).with("value", &result.data),

@@ -249,6 +249,15 @@ impl<'a> Translator<'_, 'a> {
                 }
                 value.into_code()
             }
+            "currentDepth" | "depth" | "limit" | "page"
+                if matches!(term.kind, Kind::Item | Kind::Json | Kind::Scalar)
+                    && !term.code.ends_with(".length()") =>
+            {
+                let value = self.by_reference(&term)?;
+                return Ok(format!(
+                    ".when_some(count_of({value}), |query, own| query.{method}(own))"
+                ));
+            }
             "currentDepth" | "depth" | "expiration" | "limit" | "page" => {
                 self.integer(key, &term)?
             }

@@ -73,6 +73,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "change_field",
     "clear_timer",
     "commit_transaction",
+    "count_of",
     "create_auth_token",
     "date_text",
     "emails_of",
@@ -191,6 +192,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "to_int32",
     "utc_text",
     "valid_iso_date",
+    "validity",
     "utc_time",
     "values",
     "without",
@@ -227,6 +229,7 @@ const LOCAL_API: &[&str] = &[
 ];
 
 const TRAITS: &[(&str, &[&str])] = &[
+    ("Class", &["is_api_error"]),
     (
         "Append",
         &["append", "append_all", "append_all_at", "append_at"],
@@ -626,6 +629,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
                     | "SearchParams"
                     | "Set"
                     | "Parsed"
+                    | "Refinement"
                     | "Schema"
                     | "Shared"
                     | "Slug"

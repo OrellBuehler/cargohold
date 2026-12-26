@@ -996,7 +996,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                 .get(at)
                 .map(|(code, kind)| Term::place(format!("{}{code}", parameters.name), *kind));
             let term = match (term, self.checked) {
-                (Some(term), Some(schema)) => Some(self.with_dates(term, schema)),
+                (Some(term), Some(schema)) if term.kind == Kind::Json => {
+                    Some(self.with_dates(term, schema))
+                }
                 (term, _) => term,
             };
             let term = match term {
