@@ -17,6 +17,7 @@ cargohold-app.workspace = true
 cargohold-auth.workspace = true
 cargohold-cli.workspace = true
 cargohold-contracts.workspace = true
+cargohold-db-mongodb.workspace = true
 cargohold-db-postgres.workspace = true
 cargohold-db-sqlite.workspace = true
 cargohold-files.workspace = true

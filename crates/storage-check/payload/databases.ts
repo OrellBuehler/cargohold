@@ -117,9 +117,12 @@ const typed = (value: any): any => {
   if (value?._bsontype) {
     return { [value._bsontype]: typed(value.toJSON()) }
   }
-  return value && typeof value === 'object'
-    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, typed(item)]))
-    : value
+  if (!value || typeof value !== 'object') {
+    return value
+  }
+  // MongoDB compares whole relations, so only there the order of the keys counts
+  const keys = 'relationTo' in value ? Object.keys(value) : Object.keys(value).sort()
+  return Object.fromEntries(keys.map((key) => [key, typed(value[key])]))
 }
 
 const isObject = (value: any) => value && typeof value === 'object' && !Array.isArray(value)
@@ -133,20 +136,21 @@ const withoutEmpty = (value: any): any =>
       )
     : value
 
-// Mongoose drops the empty objects of translated values
-const translated = (value: any, locales: string[]): any => {
+// Mongoose drops the empty objects of blocks and translated values
+const withoutDropped = (value: any, locales: string[]): any => {
   if (Array.isArray(value)) {
-    return value.map((item) => translated(item, locales))
+    return value.map((item) => withoutDropped(item, locales))
   }
   if (!isObject(value)) {
     return value
   }
   const keys = Object.keys(value)
-  const isTranslated = keys.length && keys.every((key) => locales.includes(key))
+  const isMinimized =
+    'blockType' in value || (keys.length && keys.every((key) => locales.includes(key)))
   return Object.fromEntries(
-    Object.entries(isTranslated ? withoutEmpty(value) : value).map(([key, item]) => [
+    Object.entries(isMinimized ? withoutEmpty(value) : value).map(([key, item]) => [
       key,
-      translated(item, locales),
+      withoutDropped(item, locales),
     ]),
   )
 }
@@ -175,7 +179,7 @@ const mongodb: Database = {
     const locales = localization ? localization.localeCodes : []
     const rows = tables.map(async (name) => {
       const found = adapter.connection.db.collection(name).find({}, { promoteValues: false })
-      return (await found.toArray()).map((row: any) => ({ name, row: translated(typed(row), locales) }))
+      return (await found.toArray()).map((row: any) => ({ name, row: withoutDropped(typed(row), locales) }))
     })
     return (await Promise.all(rows)).flat()
   },

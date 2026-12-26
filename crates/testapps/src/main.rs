@@ -17,8 +17,8 @@ use std::{
 };
 
 use cargohold::{
-    Config, Db, Error, IdColumn, Program, Result, SanitizedConfig, Start, Value, db::PushSchema,
-    json, log_to_stderr, postgres, run_command, serve, sqlite, start_with,
+    Config, DatabaseAdapter, Db, Error, IdColumn, Program, Result, SanitizedConfig, Start, Value,
+    db::PushSchema, json, log_to_stderr, mongodb, postgres, run_command, serve, sqlite, start_with,
 };
 use cargohold_replay::replay;
 use tokio::{net::TcpListener, sync::oneshot};
@@ -175,13 +175,17 @@ fn read_config() -> Result<Config> {
 }
 
 fn with_database(app: App, url: String) -> Config {
-    let sqlite = match env::var("PAYLOAD_DATABASE").unwrap_or_default().as_str() {
-        "sqlite" => sqlite(url).auto_increment(true),
-        "sqlite-uuid" => sqlite(url).id_type(IdColumn::Uuid),
-        "sqlite-uuidv7" => sqlite(url).id_type(IdColumn::UuidV7),
-        _ => return app(Config::new("TEST_SECRET", postgres(url))),
-    };
-    app(Config::new("TEST_SECRET", sqlite.clone())).db(sqlite)
+    match env::var("PAYLOAD_DATABASE").unwrap_or_default().as_str() {
+        "mongodb" => on(app, mongodb(url).ensure_indexes(true)),
+        "sqlite" => on(app, sqlite(url).auto_increment(true)),
+        "sqlite-uuid" => on(app, sqlite(url).id_type(IdColumn::Uuid)),
+        "sqlite-uuidv7" => on(app, sqlite(url).id_type(IdColumn::UuidV7)),
+        _ => app(Config::new("TEST_SECRET", postgres(url))),
+    }
+}
+
+fn on(app: App, database: impl DatabaseAdapter + Clone + 'static) -> Config {
+    app(Config::new("TEST_SECRET", database.clone())).db(database)
 }
 
 async fn serve_app(options: &Options, app: App) -> Result<()> {

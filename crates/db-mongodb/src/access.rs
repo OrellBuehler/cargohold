@@ -5,7 +5,7 @@ use mongodb::{
     ClientSession, Collection,
     bson::{Bson, Document, doc},
     error::ErrorKind,
-    options::{Collation, FindOptions, Hint, ReturnDocument},
+    options::{Collation, FindOneAndUpdateOptions, FindOptions, Hint, ReturnDocument},
 };
 use tokio::sync::Mutex;
 
@@ -231,21 +231,16 @@ impl<'a> Access<'a> {
         model: &Model,
         filter: &Document,
         update: &Document,
-        is_upsert: bool,
-        projection: Option<&Document>,
-        sort: Option<&Document>,
+        mut options: FindOneAndUpdateOptions,
         entity: Entity<'_>,
     ) -> Result<Option<Document>> {
         let collection = self.collection(model);
+        options.return_document = Some(ReturnDocument::After);
         run!(
             self,
             collection
                 .find_one_and_update(filter.clone(), update.clone())
-                .upsert(is_upsert)
-                .return_document(ReturnDocument::After)
-                .optional(projection.cloned(), |change, projection| change
-                    .projection(projection))
-                .optional(sort.cloned(), |change, sort| change.sort(sort))
+                .with_options(options.clone())
         )
         .map_err(|error| self.explain(entity, error))
     }

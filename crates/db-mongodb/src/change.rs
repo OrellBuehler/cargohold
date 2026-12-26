@@ -3,7 +3,7 @@ use cargohold_contracts::{
 };
 use mongodb::{
     bson::{Bson, Document, doc, oid::ObjectId},
-    options::FindOptions,
+    options::{FindOneAndUpdateOptions, FindOptions},
 };
 
 use crate::{
@@ -115,17 +115,12 @@ impl Access<'_> {
         let stored = match returning {
             Some(_) if operations.is_empty() => self.find_first(model, query, projection).await?,
             Some(_) => {
-                let projection = projection.as_ref();
-                self.change(
-                    model,
-                    &query,
-                    &operations,
-                    is_upsert,
-                    projection,
-                    None,
-                    entity,
-                )
-                .await?
+                let options = FindOneAndUpdateOptions::builder()
+                    .projection(projection)
+                    .upsert(is_upsert)
+                    .build();
+                self.change(model, &query, &operations, options, entity)
+                    .await?
             }
             None if operations.is_empty() => None,
             None => {
@@ -314,11 +309,12 @@ impl Access<'_> {
         let order = self.many_order(model, &many);
         if args.limit == Some(1) && order.lookups.is_empty() {
             let operations = update(model, self.locales(), many.data, None)?;
-            let projection = doc! { "_id": 1 };
-            let projection = Some(&projection).filter(|_| !args.returning);
-            let sort = Some(&order.keys);
+            let options = FindOneAndUpdateOptions::builder()
+                .projection((!args.returning).then(|| doc! { "_id": 1 }))
+                .sort(order.keys)
+                .build();
             let changed = self
-                .change(model, &query, &operations, false, projection, sort, entity)
+                .change(model, &query, &operations, options, entity)
                 .await?;
             let changed = changed.map(|stored| self.read(model, stored));
             return returned(changed.into_iter().collect());

@@ -156,8 +156,8 @@ const show = (value: unknown) => (JSON.stringify(value) ?? 'nothing').slice(0, 1
 
 const difference = (a: any, b: any, at: string, locales: string[] = []): string | undefined => {
   const isLostGroup = a === undefined && b && !Array.isArray(b) && locales.includes(at.split('.').pop()!)
-  // Mongoose drops the empty objects of translated values
-  const isDropped = a === undefined && isEmpty(b) && at.split('.').some((key) => locales.includes(key))
+  // Mongoose drops the empty objects of blocks and translated values
+  const isDropped = process.env.PAYLOAD_DATABASE === 'mongodb' && a === undefined && isEmpty(b)
   // Payload cuts numbers of rows to 15 digits on SQLite
   const isCut = typeof a === 'number' && typeof b === 'number' && Number(b.toPrecision(15)) === a
   if (Object.is(a, b) || isLostGroup || isDropped || isCut) {
@@ -245,7 +245,11 @@ const pickKnown = (value: any, known: any): any =>
 const describeError = (error: any) =>
   error && {
     name: error.name === 'ValidationError' ? error.name : 'Error',
-    paths: error.name === 'ValidationError' ? error.data?.errors?.map(({ path }: any) => path) : undefined,
+    // MongoDB names the first unique index it finds
+    paths:
+      error.name === 'ValidationError' && process.env.PAYLOAD_DATABASE !== 'mongodb'
+        ? error.data?.errors?.map(({ path }: any) => path)
+        : undefined,
   }
 
 const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any => {
@@ -266,9 +270,7 @@ const operation = (random: Random, config: any, ids: Ids, versionIds: Ids): any 
         versionData: { ...make(global.flattenedFields, true), createdAt: now, updatedAt: now },
       }]
     }
-    const known = `global ${global.slug}`
-    if (config.db.name === 'mongoose' && !ids.has(known)) {
-      ids.set(known, [])
+    if (config.db.name === 'mongoose' && !ids.has(`global ${global.slug}`)) {
       return ['createGlobal', { slug: global.slug, data: make(global.flattenedFields, true) }]
     }
     return ['updateGlobal', { slug: global.slug, data: make(global.flattenedFields, false) }]
@@ -510,6 +512,9 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
         }
         if (a.error) {
           continue
+        }
+        if (method === 'createGlobal') {
+          ids.set(`global ${args.slug}`, [])
         }
         const slug = args.collection ?? args.collectionSlug
         const list = method === 'createVersion' ? versionIds : ids

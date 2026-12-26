@@ -5,6 +5,7 @@ mod days;
 mod find;
 mod indexes;
 mod joins;
+mod migrations;
 mod names;
 mod query;
 mod read;
@@ -19,7 +20,7 @@ use std::{fmt, path::PathBuf, sync::Arc, time::Duration};
 use async_trait::async_trait;
 use cargohold_contracts::{
     Database, DatabaseAdapter, Error, IdType, Result, SanitizedConfig,
-    db::{Migration, Migrations},
+    db::{CreateMigration, CreatedMigration, Migration, Migrations},
 };
 use mongodb::{
     Client,
@@ -220,6 +221,14 @@ impl DatabaseAdapter for MongoDb {
 
     fn allow_id_on_create(&self) -> bool {
         self.allow_id_on_create
+    }
+
+    async fn create_migration(
+        &self,
+        _config: Arc<SanitizedConfig>,
+        args: CreateMigration,
+    ) -> Result<CreatedMigration> {
+        migrations::create(&self.migration_dir, &args)
     }
 
     async fn connect(&self, config: Arc<SanitizedConfig>) -> Result<Arc<dyn Database>> {

@@ -221,6 +221,9 @@ stored! {
         access.delete_matching(model, &args.filter, args.locale.as_deref()).await
     };
     update_jobs(UpdateJobs) -> Option<Vec<Data>> = |access, args| access.update_jobs(args).await;
+    predefined_migration(PredefinedMigration) -> () = |access, args| {
+        access.migrate_predefined(args).await
+    };
     execute(Execute) -> Vec<Data> = |access, args| {
         let command = serde_json::from_str(&args.statement).map_err(|error| {
             Error::internal(format!("A MongoDB command is a JSON object: {error}"))

@@ -15,6 +15,7 @@ workspace = true
 async-trait.workspace = true
 cargohold-contracts.workspace = true
 cargohold-fields.workspace = true
+cargohold-migrate.workspace = true
 cargohold-query.workspace = true
 futures-core.workspace = true
 http.workspace = true

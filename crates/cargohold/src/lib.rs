@@ -13,6 +13,7 @@ pub use cargohold_app::{
 };
 pub use cargohold_cli::Program;
 pub use cargohold_contracts::*;
+pub use cargohold_db_mongodb::{MongoDb, mongodb, options as mongodb_options};
 pub use cargohold_db_postgres::{IdColumn, Postgres, postgres};
 pub use cargohold_db_sqlite::{Sqlite, sqlite};
 pub use cargohold_files::{file_at, register_upload_variants};
