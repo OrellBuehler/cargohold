@@ -50,7 +50,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - A document that is listed twice in a has-many relationship appears once in the join field on the other side. Payload lists it twice.
 - Leaving out a field with `select` keeps the other blocks of a list, the other lists, relationships and translated values inside arrays and blocks, and the rows of arrays inside translated groups. Payload returns them empty or leaves them out.
 - `select` of a join field inside a translated group returns it, with `locale=all` in each language. Payload returns an empty group, or with `locale=all` the join field or array directly in the group.
-- `select` of a group or tab, or of an array in it, returns the rows of the array. Payload returns the array empty or leaves it out.
+- `select` of a group or tab, or of an array in it, returns the rows of the array, and the values of a select field with several values in a translated group. Payload returns them empty or leaves them out.
 - `select` of a group with a value such as `1` returns all of it, as for other fields. Payload leaves out its plain fields.
 - `sort` of a join field takes several fields with commas between them. Payload ignores such a sort.
 - `exists` on a join field over a has-many relationship, and `not_equals` with `null`, look only at that relationship. Payload also counts documents that another relationship of the joined collection points to.

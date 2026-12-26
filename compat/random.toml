@@ -182,7 +182,7 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`select` of a group returns the arrays and join fields in it, Payload returns them empty or leaves them out"
 request = '^select=(true|1)$|\bselect: true\b'
-difference = '^body\.(?!(data\.\w+\.)?docs:)[\w.]+: Payload (0 items, Cargohold \d+ items|nothing, Cargohold \{"\w+":\[.*)$'
+difference = '^body\.(?!(data\.\w+\.)?docs:)[\w.]+: Payload (0 items, Cargohold \d+ items|(nothing|null), Cargohold (\{"\w+":)?\[.*)$'
 
 [[on_purpose]]
 area = "postgres"
