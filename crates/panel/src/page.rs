@@ -466,6 +466,9 @@ impl Page<'_> {
                 json!((!route.view_type.is_empty()).then_some(&route.view_type)).into(),
             ),
         ]));
+        if let Some(logo) = logo(&self.context.req) {
+            props.insert("CustomLogo".into(), logo.into());
+        }
         component::node(component, &props)
     }
 

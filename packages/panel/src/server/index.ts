@@ -16,6 +16,7 @@ export { DefaultTemplate } from './DefaultTemplate.tsx'
 export { LexicalDiffComponent } from './diff.tsx'
 export { DocumentHeader } from './DocumentHeader.tsx'
 export { ListView } from './ListView.tsx'
+export { Logo } from './Logo.tsx'
 export { MinimalTemplate } from './MinimalTemplate.tsx'
 export { VersionsView, VersionView } from './versions.tsx'
 export {

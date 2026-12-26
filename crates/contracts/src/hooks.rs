@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use crate::{
     Document, DocumentRef, EntityConfig, Error, Field, Function, Id, Me, MeResult, OperationArgs,
-    OperationResult, PathSegment, Refresh, RefreshResult, Req, SanitizedCollection,
-    SanitizedGlobal, Select, SelectOption, User, Value, Where, function::outputs,
+    OperationResult, PathSegment, Refresh, Req, SanitizedCollection, SanitizedGlobal, Select,
+    SelectOption, User, Value, Where, function::outputs,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
@@ -507,20 +507,14 @@ outputs! {
     Option<Value> => FieldHookOutput: |value| FieldHookOutput { value, ..FieldHookOutput::default() };
     () => Option<OperationArgs>: |()| None;
     OperationArgs => Option<OperationArgs>: |args| Some(args);
-    Option<OperationArgs> => Option<OperationArgs>: |args| args;
     () => Option<OperationResult>: |()| None;
     OperationResult => Option<OperationResult>: |result| Some(result);
-    Option<OperationResult> => Option<OperationResult>: |result| result;
     () => Option<AfterErrorResult>: |()| None;
     AfterErrorResult => Option<AfterErrorResult>: |result| Some(result);
-    Option<AfterErrorResult> => Option<AfterErrorResult>: |result| result;
     () => Option<MeResult>: |()| None;
-    Option<MeResult> => Option<MeResult>: |result| result;
-    Option<RefreshResult> => Option<RefreshResult>: |result| result;
     Vec<SelectOption> => Vec<SelectOption>: |options| options;
     ComponentData => ComponentData: |data| data;
     Document => ComponentData: |props| ComponentData::Props(props);
     Vec<String> => Vec<String>: |texts| texts;
     Vec<String> => Option<Vec<String>>: |slugs| Some(slugs);
-    Option<Vec<String>> => Option<Vec<String>>: |slugs| slugs;
 }

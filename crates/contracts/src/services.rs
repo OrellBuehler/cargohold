@@ -449,6 +449,5 @@ pub struct AuthStrategyResult {
 
 crate::function::outputs! {
     AuthStrategyResult => AuthStrategyResult: |result| result;
-    Option<User> => Option<User>: |user| user;
     Option<User> => AuthStrategyResult: |user| AuthStrategyResult { user, response_headers: None };
 }

@@ -142,6 +142,50 @@ export const TenantSelectionProvider = (props) => (
       contents: 'export const GlobalViewRedirect = () => null',
       loader: 'js',
     }))
+    build.onLoad({ filter: /\/plugin-mcp\/(dist|src)\/views\/Authorize\/index\.(js|tsx)$/ }, () => ({
+      contents: `
+import { FormHeader, Logo, MinimalTemplate } from '@payloadcms/ui/rsc'
+
+import { AllowButtons } from './AllowButtons/index.js'
+import './index.css'
+
+const restartSignIn = 'Start the sign-in again from your MCP client.'
+
+const errors = {
+  expired: { description: restartSignIn, heading: 'This sign-in request expired' },
+  forbidden: {
+    description: 'Ask an admin of this app if you need access.',
+    heading: "Your account can't use MCP clients",
+  },
+  'invalid-link': { description: restartSignIn, heading: 'This sign-in link is invalid' },
+}
+
+export const MCPAuthorizeView = ({ consent, error }) => (
+  <MinimalTemplate className="mcp-authorize">
+    <div className="mcp-authorize__brand">
+      <Logo />
+    </div>
+    <div lang="en">
+      {consent ? (
+        <>
+          <FormHeader
+            description={\`It will be able to use this app's MCP tools as \${consent.account}, and you will return to \${consent.returnHost}.\`}
+            heading={\`Allow \${consent.clientName} to use your account?\`}
+          />
+          <form action={consent.action} method="post">
+            <input name="consent" type="hidden" value={consent.value} />
+            <AllowButtons />
+          </form>
+        </>
+      ) : (
+        <FormHeader {...errors[error]} />
+      )}
+    </div>
+  </MinimalTemplate>
+)
+`,
+      loader: 'tsx',
+    }))
   },
 }
 

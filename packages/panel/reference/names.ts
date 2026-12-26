@@ -21,7 +21,7 @@ for (const folder of readdirSync(packagesDir)) {
       continue
     }
     const file = path.join(packagesDir, folder, target)
-    if (folder.startsWith('plugin-') && folder !== 'plugin-mcp' && key === './rsc' && existsSync(file)) {
+    if (folder.startsWith('plugin-') && key === './rsc' && existsSync(file)) {
       for (const [exportName, origin] of exportsOf(file)) {
         pluginServerComponents.set(`${name}/rsc#${exportName}`, origin)
       }
