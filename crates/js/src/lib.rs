@@ -3,11 +3,13 @@ mod assign;
 mod collator;
 mod crypto;
 mod date;
+pub mod date_fns;
 mod email;
 mod error;
 mod fetch;
 mod header;
 mod listed;
+pub mod lodash;
 pub mod log;
 mod next;
 mod number;
@@ -20,6 +22,8 @@ mod request;
 mod response;
 mod run;
 mod set;
+mod slug;
+mod sort;
 mod transaction;
 mod uri;
 mod view;
@@ -39,8 +43,8 @@ pub use header::{
 pub use listed::{Entities, Listed, list_of};
 pub use next::{revalidate_path, revalidate_tag};
 pub use number::{
-    in_radix, largest, numbers, parse_float, parse_int, random, random_uuid, smallest, to_fixed,
-    to_int32,
+    in_radix, largest, nanoid, numbers, parse_float, parse_int, random, random_uuid, smallest,
+    to_fixed, to_int32,
 };
 pub use object::{
     add, empty_list, entries, join_lists, keys, objects_mut, parse_json, sort_documents, stringify,
@@ -54,6 +58,7 @@ pub use request::{read_json, read_text};
 pub use response::{WithHeader, empty_response, text_response};
 pub use run::{in_background, now_ms, run, run_async, settled, sleep};
 pub use set::{Map, Set, from_entries};
+pub use slug::Slug;
 pub use transaction::{commit_transaction, init_transaction, kill_transaction};
-pub use uri::{Query, SearchParams, encode_uri_component, search_params};
+pub use uri::{Query, SearchParams, encode_uri_component, escaped_html, search_params};
 pub use view::{Js, View};

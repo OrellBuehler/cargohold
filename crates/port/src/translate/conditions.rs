@@ -55,6 +55,14 @@ impl Condition {
         }
     }
 
+    pub fn ordered(left: &str, operator: BinaryOperator, right: &str) -> Self {
+        Self::pair(
+            format!("{left} {} {right}", operator.as_str()),
+            opposite(left, operator, right),
+            Level::Compare,
+        )
+    }
+
     fn pair(code: String, opposite: String, level: Level) -> Self {
         Self {
             code,
@@ -311,11 +319,7 @@ impl<'a> Translator<'_, 'a> {
                     return Ok(Some(Condition::new(format!("{left}.{method}({right})"))));
                 }
                 let (left, right) = (self.number(&left)?, self.number(&right)?);
-                Condition {
-                    code: format!("{left} {} {right}", binary.operator.as_str()),
-                    opposite: Some(opposite(&left, binary.operator, &right)),
-                    level: Level::Compare,
-                }
+                Condition::ordered(&left, binary.operator, &right)
             }
             In => {
                 let object = self.value(&binary.right)?;
@@ -390,7 +394,7 @@ impl<'a> Translator<'_, 'a> {
         self.same(&left, &right, is_loose)
     }
 
-    fn type_check(&mut self, term: &Term, name: &str) -> Result<Condition> {
+    pub fn type_check(&mut self, term: &Term, name: &str) -> Result<Condition> {
         let code = &term.code;
         Ok(match (term.kind, name) {
             (Kind::Bool, _) => Condition::constant(name == "boolean"),
@@ -508,7 +512,7 @@ fn integers(left: &Term, operator: BinaryOperator, right: &Term) -> Option<Condi
     }
 }
 
-fn relation(left: &str, operator: BinaryOperator, right: &str) -> Condition {
+pub fn relation(left: &str, operator: BinaryOperator, right: &str) -> Condition {
     let pair = |own: &str, opposite: &str| {
         Condition::pair(
             format!("{left} {own} {right}"),

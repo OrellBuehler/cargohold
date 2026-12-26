@@ -1,8 +1,6 @@
-use std::cmp::Ordering;
-
 use cargohold_contracts::{Document, Result, Value, js_number, json};
 
-use crate::{Js, View};
+use crate::{Js, View, sort::sort};
 
 fn joined(left: &impl Js, right: &impl Js) -> Option<String> {
     let is_text = |view: View| matches!(view, View::Text(_) | View::Array(_) | View::Object(_));
@@ -116,6 +114,6 @@ pub fn objects_mut(list: Option<&mut Value>) -> impl Iterator<Item = &mut Docume
     items.into_iter().flatten().filter_map(Value::as_object_mut)
 }
 
-pub fn sort_documents(list: &mut [Document], order: impl Fn(&Document, &Document) -> f64) {
-    list.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+pub fn sort_documents(list: &mut Vec<Document>, order: impl Fn(&Document, &Document) -> f64) {
+    sort(list, &order);
 }

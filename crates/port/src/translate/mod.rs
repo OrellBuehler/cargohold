@@ -10,6 +10,7 @@ mod local_api;
 mod loops;
 mod members;
 mod outputs;
+mod packages;
 mod statements;
 mod tasks;
 #[cfg(test)]
@@ -49,6 +50,7 @@ use functions::{Function, Given};
 pub use functions::{HELPER, Helper};
 use members::{ADDRESS, CMS, FETCHED, Kind, LINK, Member, Parameters, REQUEST, parameters};
 use outputs::Output;
+pub use packages::is_known_package;
 
 const MAX_CLOSURE_LENGTH: usize = 200;
 const MAX_LIST_LENGTH: usize = 60;
@@ -788,6 +790,12 @@ impl<'a> Translator<'_, 'a> {
         let is_taken_apart = matches!(pattern, BindingPattern::ObjectPattern(_));
         match term.kind {
             _ if is_taken_apart && is_empty_object(default) => Ok(term),
+            _ => self.or_default(term, default),
+        }
+    }
+
+    fn or_default(&mut self, term: Term, default: &Expression<'a>) -> Result<Term> {
+        match term.kind {
             Kind::Json | Kind::Owned | Kind::Scalar => {
                 let default = self.value(default)?;
                 let default = self.by_reference(&default)?;

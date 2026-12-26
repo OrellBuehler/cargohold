@@ -23,6 +23,13 @@ use crate::{
 
 pub const MAX_DEPTH: usize = 5;
 
+fn is_optional(callee: &Expression<'_>) -> bool {
+    match part(callee) {
+        Some(Part::Static(member)) => member.optional || is_optional(&member.object),
+        _ => false,
+    }
+}
+
 impl<'t, 'a> Translator<'t, 'a> {
     pub fn outside(&self, file: FileId, environment: &'t [(String, Value)]) -> Self {
         Self {
@@ -60,6 +67,9 @@ impl<'t, 'a> Translator<'t, 'a> {
 
 impl<'a> Translator<'_, 'a> {
     pub fn call_condition(&mut self, call: &CallExpression<'a>) -> Result<Option<Condition>> {
+        if let Some(condition) = self.package_condition(call)? {
+            return Ok(Some(condition));
+        }
         let first = call.arguments.first().and_then(Argument::as_expression);
         match (&call.callee, first) {
             (Expression::Identifier(name), Some(first))
@@ -240,6 +250,9 @@ impl<'a> Translator<'_, 'a> {
         if let Some(condition) = self.call_condition(call)? {
             return Ok(super::values::boolean(condition.into_code()));
         }
+        if let Some(term) = self.package_call(call)? {
+            return Ok(term);
+        }
         if let Some(term) = self.web_call(call)? {
             return Ok(term);
         }
@@ -379,7 +392,20 @@ impl<'a> Translator<'_, 'a> {
                 Kind::Documents | Kind::Json | Kind::Owned | Kind::Item,
                 "filter" | "find" | "findIndex" | "findLast" | "flatMap" | "map",
                 Some(callback),
-            ) => self.list(&object, method, callback),
+            ) => {
+                let term = self.list(&object, method, callback)?;
+                if term.kind != Kind::Item || !object.is_place || !is_optional(&call.callee) {
+                    return Ok(term);
+                }
+                let list = self.reference(&object)?;
+                Ok(Term::new(
+                    format!(
+                        "if {list}.is_nullish() {{ None }} else {{ Some({}) }}",
+                        term.code
+                    ),
+                    Kind::Owned,
+                ))
+            }
             (Kind::Integer, "toString", None) => Ok(Term::new(
                 format!("{}.to_string()", object.code),
                 Kind::Text,
@@ -479,6 +505,7 @@ impl<'a> Translator<'_, 'a> {
         if is_given
             || self.is_global(&call.callee)
             || self.package_function(&call.callee).is_some()
+            || self.package_of(&call.callee).is_some()
             || self.is_own_call(call)
         {
             return Ok(None);

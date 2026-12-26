@@ -143,7 +143,11 @@ impl<'a> Translator<'_, 'a> {
             Some(value) => self.awaited(value)?,
             None => Term::undefined(),
         };
-        let value = self.json_option(&value, false)?;
+        self.pushed(&list, &value)
+    }
+
+    fn pushed(&mut self, list: &str, value: &Term) -> Result<String> {
+        let value = self.json_option(value, false)?;
         let whole = value
             .strip_prefix("Some(")
             .and_then(|code| code.strip_suffix(')'));
@@ -453,15 +457,15 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn mapped_by_own(&mut self, list: &Term, callback: &Expression<'a>) -> Result<Term> {
-        if !self.is_own_function(callback) {
+        let source = self.function_called(callback).map(|(_, source)| source);
+        if source.is_none_or(|source| source.parameters.items.len() > 1) {
             return stop(WAITS_IN_CALLBACK);
         }
         let name = self.name("items");
         let code = self.each(list, &[], |own, item| {
             let item = Term::place(item, Kind::Item);
-            let term = own.call_with(callback, &[item])?;
-            let value = own.json_option(&term, false)?;
-            Ok(format!("{name}.push({value}.unwrap_or_default());"))
+            let term = own.converted(callback, &[item])?;
+            own.pushed(&name, &term)
         })?;
         Ok(Term::new(
             format!("{{\nlet mut {name} = Vec::new();\n{code}\nValue::Array({name})\n}}"),

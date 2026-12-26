@@ -45,6 +45,10 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 | `new Date(doc.date).getTime()`, `new Date(time).toISOString()` | `time_of(doc.prop("date"))`, `iso_date(time)` |
 | `date.setDate(date.getDate() + 7)`, `date.getUTCFullYear()` | `date = set_date(date, [get_date(date) + 7.0])`, `get_utc_full_year(date)` |
 | `new Date(2026, 0, 31)`, `Date.UTC(2026, 0, 31)` | `local_time([2026.0, 0.0, 31.0])`, `utc_time([2026.0, 0.0, 31.0])` |
+| `format(date, 'PPP', { locale: de })`, `addDays(date, 7)`, `isBefore(a, b)` of `date-fns` | `date_fns::format_in(date, "PPP", "de")?`, `date_fns::add_days(date, 7.0)`, `a < b` |
+| `_.get(doc, path)`, `_.isEqual(a, b)`, `_.groupBy(items, 'status')` of `lodash` | `lodash::get(&doc, path)`, `lodash::is_equal(a, b)`, `lodash::group_by(items, "status")` |
+| `slugify(title, { lower: true, strict: true })` | `Slug::new().lower().strict().of(title)?` |
+| `nanoid()`, `escapeHtml(text)` | `nanoid(21)`, `escaped_html(text)` |
 | `new Set(tags)`, `seen.has(tag)`, `[...seen]` | `Set::new(tags)`, `seen.contains(tag)`, `seen.values()` |
 | `new Map()`, `totals.set(id, 1)`, `Object.fromEntries(totals)` | `Map::default()`, `totals.set(id, 1)`, `from_entries(totals.entries())` |
 | `const { password, ...rest } = user` | `without(&user, &["password"])` |
@@ -67,6 +71,17 @@ A value is `undefined`, `null` or something else. In Rust that is an `Option<&Va
 
 These methods work on every type that can stand for a JavaScript value: `Value`, `Document`, `User`, `Id`, texts, numbers, booleans, and `Option` or `Arc` of them.
 
+## npm packages
+
+`date_fns`, `lodash` and `slugify` follow `date-fns` 4.4.0, `lodash` 4.18.1 and `slugify` 1.6.9. [`tests/packages.mjs`](tests/packages.mjs) asks the real packages and writes their answers to `tests/packages.jsonl`, which a test compares:
+
+```sh
+mkdir /tmp/packages && cd /tmp/packages && bun add date-fns@4.4.0 lodash@4.18.1 slugify@1.6.9 escape-html@1.0.3
+node crates/js/tests/packages.mjs /tmp/packages > crates/js/tests/packages.jsonl
+```
+
+A number after the folder asks that many times for each function, such as 400 for about 200,000 cases. The names of months and days in `src/date_fns/locales.json` come from `date-fns` too, with `node src/date_fns/locales.mjs /tmp/packages src/date_fns/locales.json`. See [NOTICE](NOTICE) for the licences.
+
 ## Differences
 
 - Reading a property of `undefined` gives `undefined`. In JavaScript it throws an error unless it is written with `?.`.
@@ -76,5 +91,6 @@ These methods work on every type that can stand for a JavaScript value: `Value`,
 - A pattern reads an emoji as one character. JavaScript reads two, unless the pattern has the flag `u`. So `.` without `+` finds one match in Rust and two in JavaScript.
 - Dates are numbers, the milliseconds since 1970. A date that is not valid is `NaN`. Days and hours are those of the server's time zone, as in Node.
 - `iso_date` of a date that is not valid gives `undefined`. `toISOString` throws an error.
+- `date_fns::parse_iso` of a value that is not a text gives `NaN`. In JavaScript it throws an error.
 - A request is not shared like in JavaScript. `init_transaction` changes the `req` it gets, so pass that one on.
 - `revalidatePath` and `revalidateTag` belong to the cache of Next.js, which is not part of the server any more. `revalidate_path` and `revalidate_tag` write a line to the log. Replace them with a request to the site if it keeps a cache.

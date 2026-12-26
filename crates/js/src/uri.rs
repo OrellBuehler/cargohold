@@ -91,6 +91,21 @@ pub fn search_params(values: impl Js) -> SearchParams {
     params
 }
 
+pub fn escaped_html(text: impl Js) -> String {
+    let mut safe = String::new();
+    for letter in text.to_text().chars() {
+        match letter {
+            '"' => safe.push_str("&quot;"),
+            '&' => safe.push_str("&amp;"),
+            '\'' => safe.push_str("&#39;"),
+            '<' => safe.push_str("&lt;"),
+            '>' => safe.push_str("&gt;"),
+            letter => safe.push(letter),
+        }
+    }
+    safe
+}
+
 #[cfg(test)]
 mod tests {
     use cargohold_contracts::json;

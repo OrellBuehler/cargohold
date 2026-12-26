@@ -13,10 +13,11 @@
   },
   "src/collections.rs": {
     "changes": "5dc159d6",
-    "collections": "f96387b0",
+    "collections": "566b736c",
     "everyday": "e68b3979",
     "later": "6433fd4c",
     "order": "faa72217",
+    "packages": "87370849",
     "recursion": "ef331f5a",
     "shared": "7ac0c55b",
     "values_collection": "e0ed41f1"
@@ -116,6 +117,18 @@
     "order_before_change_4": "39d261aa",
     "signs": "076b0268",
     "words": "237901c8"
+  },
+  "src/packages.rs": {
+    "packages_before_change": "d341ef3d",
+    "packages_before_change_10": "247fdd83",
+    "packages_before_change_2": "e7233301",
+    "packages_before_change_3": "92b355a2",
+    "packages_before_change_4": "0c42f494",
+    "packages_before_change_5": "898306c1",
+    "packages_before_change_6": "62af787f",
+    "packages_before_change_7": "a745b940",
+    "packages_before_change_8": "02e457f6",
+    "packages_before_change_9": "f10b0c7c"
   },
   "src/payload_config.rs": {
     "config": "286bff40"

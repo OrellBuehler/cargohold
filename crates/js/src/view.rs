@@ -10,6 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::{
     Collator,
     pattern::{self, Found, Pattern, Search},
+    sort::sort,
 };
 
 #[derive(Clone, Debug)]
@@ -343,6 +344,13 @@ pub trait Js {
     fn order(&self, other: impl Js) -> Option<Ordering> {
         match (self.view(), other.view()) {
             (View::Text(one), View::Text(two)) => Some(one.encode_utf16().cmp(two.encode_utf16())),
+            (
+                View::Text(_) | View::Array(_) | View::Object(_),
+                View::Text(_) | View::Array(_) | View::Object(_),
+            ) => {
+                let (one, two) = (self.to_text(), other.to_text());
+                Some(one.encode_utf16().cmp(two.encode_utf16()))
+            }
             _ => self.to_number().partial_cmp(&other.to_number()),
         }
     }
@@ -366,7 +374,7 @@ pub trait Js {
     fn sorted(&self, order: impl Fn(&Value, &Value) -> f64) -> Option<Value> {
         self.list().map(|items| {
             let mut items = items.clone();
-            items.sort_by(|one, two| order(one, two).partial_cmp(&0.0).unwrap_or(Ordering::Equal));
+            sort(&mut items, &order);
             items.into()
         })
     }

@@ -8,6 +8,12 @@ templates=(blank ecommerce website with-postgres)
 rm -rf "$data"
 cd "$root"
 cargo build --quiet -p cargohold-port
+if [ ! -e crates/port/samples/node_modules ]; then
+  packages=$root/compat/.payload
+  mkdir crates/port/samples/node_modules
+  ln -s "$packages"/test/node_modules/* \
+    "$packages"/node_modules/.bun/node_modules/{date-fns,lodash} crates/port/samples/node_modules
+fi
 bun build --target=node crates/port/samples/record.ts | node --input-type=module -
 
 cd "$root/compat/.payload"

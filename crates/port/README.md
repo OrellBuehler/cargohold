@@ -89,7 +89,33 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 
 A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
 
-Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart or uses a variable or an object outside of it that changes while the app runs. The report says for each one what stopped it.
+
+## npm packages
+
+Calls of these packages are converted to `cargohold::js`, which answers like the originals:
+
+| Package | Converted |
+| --- | --- |
+| `date-fns` | `format` and `startOfWeek` with every language of the package, `formatISO`, `parseISO`, `add…`, `sub…`, `differenceIn…`, `startOf…`, `endOf…`, `is…`, `set…`, `get…`, `max`, `min` and `compareAsc` |
+| `lodash`, `lodash-es`, `lodash.get` and so on | `get`, `isEqual`, `isEmpty`, `pick`, `omit`, `cloneDeep`, `compact`, `chunk`, `uniq`, `uniqBy`, `groupBy`, `keyBy`, `sumBy`, `sortBy`, `orderBy`, `truncate`, `words`, the ones that change the case, and checks of a type |
+| `slugify` | with all options and languages, but not `slugify.extend` |
+| `nanoid`, `uuid`, `escape-html` | `nanoid()`, `v4()`, `escapeHtml()` |
+
+```ts
+const until = addDays(parseISO(data.start), 14)
+data.label = `until ${format(until, 'd. MMMM yyyy', { locale: de })}`
+data.slug = slugify(data.title, { lower: true, strict: true })
+```
+
+```rust
+let until = date_fns::add_days(date_fns::parse_iso(args.data.prop("start")), 14.0);
+args.data.assign("label", format!("until {}", date_fns::format_in(until, "d. MMMM yyyy", "de")?));
+let value = Slug::new().lower().strict().of(args.data.prop("title"))?;
+args.data.assign("slug", value);
+```
+
+A call of another package, or with a function or option that is not in the list, leaves a stub that names it.
 
 ## Plugins
 
@@ -211,7 +237,7 @@ The report ends with the packages that the app's server code uses and what to do
 
 `crates/port/testapps.sh` converts the configs in `testapps.txt`, the three small apps, the samples and four of Payload's templates to `crates/testapps/src/apps`, builds them and compares the settings of each app with the original. It needs Payload in `compat/.payload`, see [compat/README.md](../../compat/README.md). Known differences are listed in `compare.py` with a reason, any other fails the script.
 
-[`samples`](samples/src) holds 161 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
+[`samples`](samples/src) holds 171 small hooks, each with another way to write something in JavaScript. A test runs their ports with [the answers that the originals gave](samples/answers.jsonl), so a change in the rules or in `cargohold::js` cannot alter an answer without being noticed. `crates/port/testapps.sh` asks the originals again, with Node.
 
 To check the functions of the test configs, record Payload's own test suites and replay them. This takes about ten minutes, or name single suites. It needs the services of the test harness.
 

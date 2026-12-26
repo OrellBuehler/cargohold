@@ -78,6 +78,15 @@ pub fn random_uuid() -> String {
     parts.join("-")
 }
 
+pub fn nanoid(length: impl Js) -> String {
+    const LETTERS: &[u8; 64] = b"useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict";
+    let length = length.to_number().max(0.0) as usize;
+    let mut bytes = vec![0; length];
+    getrandom::fill(&mut bytes).expect("the system has random numbers");
+    let letters = bytes.iter().map(|byte| LETTERS[usize::from(byte & 63)]);
+    letters.map(char::from).collect()
+}
+
 fn random_bytes<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
     getrandom::fill(&mut bytes).expect("the system has random numbers");

@@ -1348,3 +1348,83 @@ fn random_texts_and_statuses_that_depend_on_a_condition() {
 json_response(if req.user.is_some() { StatusCode::OK } else { StatusCode::FORBIDDEN }, &Document::new().with("code", &code))"#
     );
 }
+
+#[test]
+fn common_packages_have_counterparts() {
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import { addDays, format, isBefore, isValid, parseISO } from 'date-fns'
+            import { de } from 'date-fns/locale'
+            const rule = ({ data }) => {
+                const start = parseISO(data.start)
+                if (!isValid(start) || isBefore(start, new Date())) return data
+                data.label = format(addDays(start, 7), 'PPP', { locale: de })
+                return data
+            }"
+        ),
+        r#"let start = date_fns::parse_iso(args.data.prop("start"));
+if start.is_nan() || start < now_ms() {
+return Ok(Some(args.data));
+}
+args.data.assign("label", date_fns::format_in(date_fns::add_days(start, 7.0), "PPP", "de")?);
+Ok(Some(args.data))"#
+    );
+    assert_eq!(
+        body(
+            &BEFORE_CHANGE,
+            "import slugify from 'slugify'
+            import _ from 'lodash'
+            import isEqual from 'lodash/isEqual'
+            const rule = ({ data, originalDoc }) => {
+                if (isEqual(data.tags, originalDoc?.tags)) return data
+                data.slug = slugify(data.title, { lower: true, strict: true })
+                data.city = _.get(data, 'address.city', 'none')
+                data.people = _.uniqBy(data.people, (person) => person.id)
+                return data
+            }"
+        ),
+        r#"if lodash::is_equal(args.data.prop("tags"), args.original_doc.prop("tags")) {
+return Ok(Some(args.data));
+}
+let value = Slug::new().lower().strict().of(args.data.prop("title"))?;
+args.data.assign("slug", value);
+let value = args.data.prop("address").prop("city").defined_or("none");
+args.data.assign("city", value);
+let value = lodash::uniq_by(args.data.prop("people"), "id");
+args.data.assign("people", value);
+Ok(Some(args.data))"#
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "import { formatDistance } from 'date-fns'
+            const rule = ({ value }) => formatDistance(new Date(value), new Date())"
+        ),
+        "calls `formatDistance` of a package"
+    );
+}
+
+#[test]
+fn a_call_that_can_fail_leaves_the_list_callback() {
+    assert_eq!(
+        body(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value?.map((text) => JSON.parse(text))"
+        ),
+        "Ok(if args.value.is_nullish() { None } else { Some({\n\
+         let mut items = Vec::new();\n\
+         for text in args.value.list().into_iter().flatten() {\n\
+         items.push(parse_json(text)?);\n\
+         }\n\
+         Value::Array(items)\n\
+         }) })"
+    );
+    assert_eq!(
+        reason(
+            &FIELD_HOOK,
+            "const rule = ({ value }) => value.filter((text) => JSON.parse(text).ok)"
+        ),
+        "calls something that can fail inside of a list callback"
+    );
+}

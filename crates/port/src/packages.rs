@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use crate::project::{File, Project, Source};
+use crate::{
+    project::{File, Project, Source},
+    translate,
+};
 
 pub type Packages = BTreeMap<String, BTreeSet<String>>;
 
@@ -68,6 +71,9 @@ fn name(specifier: &str) -> String {
 pub fn advice(name: &str) -> &'static str {
     if name.starts_with("node:") {
         return "part of Node, use Rust's standard library";
+    }
+    if translate::is_known_package(name) {
+        return "the most used functions are in `cargohold::js`, others are listed as left to do";
     }
     let is_website = |own: &str| BROWSER.iter().any(|browser| own.starts_with(browser));
     let own = match name.strip_prefix("@payloadcms/") {

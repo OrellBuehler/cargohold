@@ -56,6 +56,7 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "empty_response",
     "encode_uri_component",
     "entries",
+    "escaped_html",
     "fetch",
     "field_error",
     "field_errors",
@@ -81,15 +82,16 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "headers",
     "hmac_sha256_hex",
     "in_background",
+    "in_radix",
     "init_transaction",
     "iso_date",
     "join_lists",
     "keys",
     "kill_transaction",
-    "in_radix",
     "largest",
     "list_of",
     "local_time",
+    "nanoid",
     "now_ms",
     "numbers",
     "objects_mut",
@@ -122,8 +124,8 @@ pub const JS_FUNCTIONS: &[&str] = &[
     "set_utc_minutes",
     "set_utc_month",
     "set_utc_seconds",
-    "sha256_hex",
     "settled",
+    "sha256_hex",
     "sleep",
     "smallest",
     "sort_documents",
@@ -476,7 +478,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             Some(':') if name == "Duration" => uses_duration = true,
             _ if name == "LazyLock" => uses_lock = true,
             Some('(') if name == "postgres_unaccent" => uses_unaccent = true,
-            Some(':') if name == "log" => {
+            Some(':') if matches!(name, "date_fns" | "lodash" | "log") => {
                 traits.insert(name);
             }
             Some(':') if matches!(name, "images" | "languages") => {
@@ -484,7 +486,7 @@ pub fn imports(code: &str, own: &HashSet<&str>) -> String {
             }
             _ if matches!(
                 name,
-                "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set" | "Url"
+                "Collator" | "Fetch" | "Js" | "Map" | "SearchParams" | "Set" | "Slug" | "Url"
             ) =>
             {
                 traits.insert(name);
