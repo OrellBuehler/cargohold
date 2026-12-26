@@ -138,6 +138,11 @@ fn dev(arguments: &[String], panel: Panel) -> Result<ExitCode> {
     }
 }
 
+fn has_own_lock(project: &Path) -> bool {
+    let lock = fs::read_to_string(project.join("Cargo.lock"));
+    !lock.is_ok_and(|lock| lock.contains("name = \"cargohold-testapps\""))
+}
+
 fn exit_code(success: bool) -> ExitCode {
     match success {
         true => ExitCode::SUCCESS,
@@ -195,7 +200,11 @@ fn run(arguments: &[String], panel: Panel) -> Result<ExitCode> {
         Some((command, [])) if command == "build" => {
             let project = project()?;
             let panel = panel.prepare(&project)?;
-            let program = build(&project, &["--release", "--locked"], Some(panel))?;
+            let options: &[&str] = match has_own_lock(&project) {
+                true => &["--release", "--locked"],
+                false => &["--release"],
+            };
+            let program = build(&project, options, Some(panel))?;
             if let Some(program) = &program {
                 println!("{}", program.display());
             }
@@ -214,4 +223,20 @@ pub fn run_tool(panel: Panel) -> ExitCode {
         eprintln!("{error}");
         ExitCode::FAILURE
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_app_gets_its_own_lock_with_the_first_build() {
+        let project = env::temp_dir().join(format!("cargohold-new-{}", std::process::id()));
+        create(&project, None).expect("app");
+        assert!(!has_own_lock(&project));
+
+        fs::write(project.join("Cargo.lock"), "[[package]]\nname = \"app\"\n").expect("write");
+        assert!(has_own_lock(&project));
+        fs::remove_dir_all(project).expect("remove");
+    }
 }
