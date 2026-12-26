@@ -288,21 +288,21 @@ difference = 'Hierarchy item with ID 0 not found'
 [[on_purpose]]
 area = "versions-and-globals"
 databases = ["postgres", "sqlite"]
-reason = "A new document cannot name the ID that it will get as its parent. Payload saves it and never ends when it is deleted"
-request = '^ *create [^\n]*\b(parent\w*|_h_\w+)"?: ?"?\d'
-difference = '^create: (status: Payload 201, Cargohold 400 .*|body\.errors: Payload nothing, .*)Hierarchy item with ID \d+ not found|^create: body\.data\.doc: Payload \{.*, Cargohold null$'
+reason = "The parent of a new document has to exist, which is checked before the other fields. In Payload a document can name the ID that it will get, and deleting it never ends"
+request = '^ *(create|duplicate) [^\n]*\b(parent\w*|_h_\w+)"?: ?"?-?\d'
+difference = '^(create|duplicate): (status: Payload 201, Cargohold 400 .*|body\.errors: Payload nothing, .*|body\.errors\.0\.(extensions\.)?message: .*Cargohold ".*)Hierarchy item with ID -?\d+ not found|^(create|duplicate): body\.(data\.doc: Payload \{.*, Cargohold null$|errors\.0\.(extensions\.)?data\.errors(\.0\.(label|message|path))?: )'
 
 [[on_purpose]]
 area = "versions-and-globals"
-reason = "The allowed types of a folder are checked like any other select field, Payload saves the same type twice"
-request = '\ballowedTypes"?: ?\[[^\]]*\b([\w-]+)\b[^\]]*\b\1\b'
-difference = '"label":"Allowed types","message":"This field has the following invalid selections|^create: body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+reason = "The allowed types of a folder are checked like any other select field. Payload saves the same type twice, and a type that does not exist where the database takes it"
+request = '\b(allowedTypes|folderType)"?: ?(?!null|\[\])'
+difference = '\bAllowed types\b|^(create|update|duplicate): body\.data\.doc: Payload \{.*, Cargohold null$|^read after update( many)?: body\.(allowedTypes|folderType): |\.data\.errors: Payload \d+ items, Cargohold \d+ items$|^validate: body\.(data\.doc\.)?(errors: Payload \d+ items, Cargohold \d+ items|valid: Payload true, Cargohold false)$'
 
 [[on_purpose]]
 area = "versions-and-globals"
-reason = "Text that is no ID is an error of the parent field, Payload calls it valid and fails with status 500 when it is saved"
-request = 'validate [\w-]+\b[^\n]*"(parent\w*|_h_\w+)":\[?"(?!\s*-?\d+\s*")'
-difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+reason = "A value that is no ID is an error of the parent field. Payload calls it valid and fails with status 500 when it is saved, or saves it where the database takes it"
+request = '^ *(validate|create|update( many)?|duplicate) [^\n]*"(parent\w*|_h_\w+)":\[?(true|false|"(?!\s*-?\d+\s*"))'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$|^[\w ]+: status: Payload 20\d, Cargohold 400 .*This relationship field has the following invalid relationships|body\.errors\.0\.(extensions\.)?(data\.errors: Payload \d+ items, Cargohold \d+ items$|message: Payload "The following fields? (is|are) invalid: .*, Cargohold "The following fields are invalid: )'
 
 [[on_purpose]]
 area = "graphql"

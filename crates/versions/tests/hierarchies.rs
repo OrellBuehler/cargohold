@@ -189,6 +189,10 @@ fn a_document_cannot_be_created_below_itself() {
         let data = document! { "title": "second", "parent": first + 1 };
         let args = Create::new("pages", data).override_access(true);
         assert_eq!(cms.create(args).await.unwrap_err().status, 400);
+        let data = document! { "title": "second", "parent": "x" };
+        let args = Create::new("pages", data).override_access(true);
+        let error = cms.create(args).await.unwrap_err();
+        assert_eq!(error.message, "The following field is invalid: Parent");
     });
 }
 
