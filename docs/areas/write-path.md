@@ -16,6 +16,7 @@ Validates, transforms and stores documents on create, update, duplicate and dele
 - Files of upload collections are checked and stored by [Files](files.md) in `crates/files`. Create, update and delete call it.
 - **Missing:** `requireExists` of a unique index over several fields is not read yet, because only MongoDB uses it.
 - **Payload's tests:** 385 of the 496 tests of this area's suites pass and are listed in `compat/pass/write-path.txt`. 111 cannot pass through the stand-in.
+- **Payload's browser tests:** those of `fields`, `fields-relationship`, `validate` and `field-paths` that can pass on Postgres do, 359 in total. They are listed in `compat/pass/browser/panel-server.txt`, and `packages/panel/excluded.toml` names the others with a reason. The file for `authorship` does not start with real Payload either, because it uses test helpers that are gone. With those replaced, the same four of its eight tests pass with Payload and with Cargohold.
 - The walk over the fields with field hooks, locales and rows is written by [Hooks and Local API](hooks-and-local-api.md) in `crates/hooks`. It calls `validate` in `crates/fields` for each field. The checks and the hash for users come from [Login and access](login-and-access.md) in `crates/auth`.
 
 What a delete does differently from Payload:
@@ -26,6 +27,11 @@ What a delete does differently from Payload:
 What a duplicate does differently from Payload:
 
 - With `selectedLocales`, a named tab that is localized keeps its values. Payload loses them.
+- The copy is made in the language of the request. If the document has a virtual field that reads a related document, Payload goes on in all languages halfway through, and loses the new value of a translated field.
+
+What storing does differently from Payload:
+
+- When a document without translations is written again in all languages, such as a duplicate or an update with `locale=all`, Payload stores an empty row for every language on SQL databases. A translated field without a value then reads `{"en": null}` with `locale=all`. Cargohold stores no empty rows and gives `{}`.
 
 What moving documents does differently from Payload:
 
@@ -42,6 +48,7 @@ What validation does differently from Payload:
 - JSON schemas are checked by `crates/fields/src/json_schema`, which gives the same answers as zod for the cases in `crates/fields/tests/schemas.json`. The formats `credit_card`, `iban` and `jwt` and schemas that are only given as an address are refused with 501 instead of being ignored.
 - A related document that cannot be checked because a part of Cargohold is missing is answered with 501. Payload logs every error of that check and calls the value invalid.
 - A `_status` other than `draft` and `published` is an error of that field. Payload does not check it and fails with 500 if nothing else is wrong.
+- A `createdAt` that is no date is an error of that field, and so is such an `updatedAt` of a new document. Payload does not check them and fails with 500.
 - A document whose collection has IDs of its own needs one that fits. Without one, the answer is 400 instead of 500. For a text as the ID of a collection with numbers, Payload stores a document with the ID `NaN`, which no request finds again.
 
 ### Tests that cannot pass as they are

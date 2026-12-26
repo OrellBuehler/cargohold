@@ -1,6 +1,7 @@
 use cargohold_contracts::{
     AfterReadFields, BoxFuture, Collection, Document, Field, FieldKind, FlattenedField, Id, Load,
     Locale, NodeRelation, PathSegment, Relation, Req, Result, Select, Value,
+    resolve_fallback_locale,
 };
 use cargohold_fields::js::{is_truthy, to_text};
 
@@ -185,13 +186,20 @@ impl<'a> Populations<'a> {
     }
 
     fn in_locale(&self, locale: &Option<Locale>) -> Req {
-        let fallback = &self.args.fallback_locale;
-        if *locale == self.req.locale && *fallback == self.req.fallback_locale {
+        let fallback = self.args.fallback_locale.clone().or_else(|| {
+            let localization = self.req.cms.config.localization.as_ref()?;
+            Some(resolve_fallback_locale(
+                None,
+                locale.as_ref()?,
+                localization,
+            ))
+        });
+        if *locale == self.req.locale && fallback == self.req.fallback_locale {
             return self.req.clone();
         }
         self.req.with(|req| {
             req.locale = locale.clone();
-            req.fallback_locale = fallback.clone();
+            req.fallback_locale = fallback;
         })
     }
 
