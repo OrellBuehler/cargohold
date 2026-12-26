@@ -91,6 +91,21 @@ async fn check(args: &BeforeChangeArgs) -> Result<()> {
             return Err(invalid_parent(&args.req, &collection.slug, names.parent));
         }
     }
+    let has_next_number =
+        collection.custom_id_type.is_none() && args.req.cms.db.default_id_type() == IdType::Number;
+    if args.operation == Operation::Create && has_next_number {
+        let query = db::FindOne {
+            select: Some(Select::include([names.parent])),
+            filter: field("id").equals(parent.clone()),
+            ..db::FindOne::new(collection.slug.as_str())
+        };
+        let db = &args.req.cms.db;
+        let doc = db.find_one(&db_context(&args.req), query).await?;
+        if doc.is_none() {
+            let message = format!("Hierarchy item with ID {parent} not found");
+            return Err(refused(&args.req, &collection.slug, names.parent, message));
+        }
+    }
     Ok(())
 }
 
@@ -124,7 +139,10 @@ async fn leads_back(
 }
 
 fn invalid_parent(req: &Req, collection: &str, path: &str) -> Error {
-    let message = req.t("hierarchy:invalidParent");
+    refused(req, collection, path, req.t("hierarchy:invalidParent"))
+}
+
+fn refused(req: &Req, collection: &str, path: &str, message: String) -> Error {
     let problem = FieldError {
         label: None,
         locale: None,
