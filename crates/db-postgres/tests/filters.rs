@@ -461,6 +461,49 @@ fn asks_every_type_of_block() {
 }
 
 #[test]
+fn takes_any_text_inside_json() {
+    with_database("text_in_json", async |db| {
+        let items = Collection::new("items")
+            .versions(false)
+            .field(text("title"))
+            .field(json("data"));
+        let cms = start_app(Config::new("secret", db).collection(items))
+            .await
+            .unwrap();
+        let texts = [
+            "a[b", "a(b", "*", "a.b", "aab", "a+b", "\\", "\\u0000", "\"", "'", "%", "(?i)x",
+            "a\nb", "Ä😀",
+        ];
+        for text in texts {
+            let item = document! { "title": text, "data": { "text": text } };
+            let args = Create::new("items", item).override_access(true);
+            cms.create(args).await.unwrap();
+        }
+        for text in texts {
+            let (with, without): (Vec<&str>, Vec<&str>) =
+                texts.iter().partition(|other| other.contains(text));
+            for (operator, expected) in [
+                ("like", &with[..]),
+                ("contains", &with[..]),
+                ("not_like", &without[..10]),
+                ("equals", &[text]),
+                ("in", &[text]),
+            ] {
+                let found = titles(&cms, json!({ "data.text": { operator: text } })).await;
+                assert_eq!(found, expected, "{operator} {text}");
+            }
+        }
+        for operator in ["like", "not_like", "contains", "equals", "not_in"] {
+            let filter = json!({ "data.text": { operator: "a\0b" } });
+            let filter: Where = serde_json::from_value(filter).unwrap();
+            let args = Find::new("items").filter(filter).override_access(true);
+            let message = cms.find(args).await.unwrap_err().to_string();
+            assert!(message.contains("is not allowed"), "{message}");
+        }
+    });
+}
+
+#[test]
 fn refuses_places_inside_json() {
     with_database("places_in_json", async |db| {
         let items = Collection::new("items").versions(false).field(json("data"));
