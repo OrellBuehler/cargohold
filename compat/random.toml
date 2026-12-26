@@ -137,7 +137,7 @@ difference = '^body\.'
 [[on_purpose]]
 area = "postgres"
 reason = "Whether a join field has documents depends only on its own relationship and on documents that may be read"
-request = '^join exists|=undefined(&|\n)(.*\n)*join (equals|in|like|not_equals|not_in|not_like)'
+request = '^join exists|\[(equals|in|like|not_equals|not_in|not_like)\](\[\d*\])?=(?!-?[\d.])[^&\n]*(&|\n)(.*\n)*join (equals|in|like|not_equals|not_in|not_like)'
 difference = '^body\.'
 
 [[on_purpose]]
@@ -218,8 +218,8 @@ difference = '^body\.docs\.'
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "The `sort` of a join field takes several fields, Payload ignores such a sort"
-request = '[?&]joins\[[^=\n]*\]\[sort\]=[^&\n]*,'
-difference = '\.docs\.\d+[.:]'
+request = '[?&]joins\[[^=\n]*\]\[sort\]=[^&\n]*,|\{ .*\{ .*\w\([^()\n]*sort: "[^"\n]*,'
+difference = '\.docs(\.\d+[.:]|:)|: Payload \{"docs":.*\}, Cargohold null$'
 
 [[on_purpose]]
 area = "postgres"
