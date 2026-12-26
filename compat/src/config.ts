@@ -388,15 +388,18 @@ export const checkRecorded = async () => {
     )
     return firstDifference(now, known, path.basename(file))
   })
-  const commands = Bun.spawn(['bun', path.join(compatDir, '../crates/cli/update.ts'), '--check'], {
-    env: { ...process.env, PAYLOAD_CHECKOUT: payloadDir },
-    stderr: 'pipe',
+  const copies = ['cli', 'plugins'].map(async (name) => {
+    const update = Bun.spawn(['bun', path.join(compatDir, `../crates/${name}/update.ts`), '--check'], {
+      env: { ...process.env, PAYLOAD_CHECKOUT: payloadDir },
+      stderr: 'pipe',
+    })
+    const message = await new Response(update.stderr).text()
+    return (await update.exited) ? [message.trim()] : []
   })
-  const message = await new Response(commands.stderr).text()
-  return [...(await Promise.all(problems)).flat(), ...((await commands.exited) ? [message.trim()] : [])]
+  return (await Promise.all([...problems, ...copies])).flat()
 }
 
-const waitsForPlugin = /^(plugin-(form-builder|multi-tenant)|templates\/(ecommerce|website))(\/|$)/
+const waitsForPlugin = /^(plugin-multi-tenant|templates\/ecommerce)(\/|$)/
 
 export const startPortedApps = async () => {
   const waiting = [...(await portedApps())].filter((app) => !waitsForPlugin.test(app))
