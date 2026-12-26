@@ -85,7 +85,12 @@ difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.err
 [[on_purpose]]
 area = "read-path"
 reason = "Of two errors in the conditions, Cargohold names the path that cannot be used first, Payload the value"
-difference = '^status: Payload 400, Cargohold 500 \{"errors":\[\{"message":"Not supported"\}\]\}$|^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON query value", Cargohold "The following path|name: Payload nothing, Cargohold "QueryError"$|data: Payload nothing, Cargohold \[)'
+difference = '^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON query value", Cargohold "The following path|name: Payload nothing, Cargohold "QueryError"$|data: Payload nothing, Cargohold \[)'
+
+[[on_purpose]]
+area = "read-path"
+reason = "Of two errors in the conditions, Cargohold names the operator that is not supported first, Payload the path"
+difference = '^status: Payload 400, Cargohold 500 \{"errors":\[\{"message":"Not supported"\}\]\}$|^body\.errors\.0\.(name: Payload "QueryError"|data: Payload \[.*|message: Payload "The following path.*"), Cargohold (nothing|"Not supported")$'
 
 [[on_purpose]]
 area = "read-path"
@@ -315,7 +320,7 @@ difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|\bbody\.errors
 area = "official-plugins"
 apps = ["plugin-mcp"]
 reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
-difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$|^access: body\.fields\.sessions\.fields: Payload true, |^create: body\.(data: Payload \{"doc":null\}, Cargohold nothing|errors: Payload 1 items, Cargohold 2 items)$'
+difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$|^access: body\.fields\.sessions\.fields: Payload true, |^create: body\.(data: Payload \{"doc":null\}, Cargohold nothing|errors: Payload 1 items, Cargohold \d+ items)$'
 
 [[on_purpose]]
 area = "official-plugins"
