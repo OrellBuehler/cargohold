@@ -6,7 +6,7 @@ use cargohold::{
     Block, Cms, Collection, Config, Create, Document, Find, LocalApi, Localization, Value, Where,
     array, blocks, date,
     db::{DbContext, Execute},
-    document, field, group, json, number, relationship, text,
+    document, field, group, json, number, point, relationship, text,
 };
 use cargohold_contracts::Operator;
 use cargohold_db_postgres::{IdColumn, Operand, OperatorHandler, Postgres, Sql, postgres_unaccent};
@@ -239,6 +239,53 @@ fn compares_with_infinity() {
                 let found = titles(&cms, json!({ field: { operator: value } })).await;
                 let expected: &[&str] = if is_found { &["set"] } else { &[] };
                 assert_eq!(found, expected, "{field} {operator} {value}");
+            }
+        }
+    });
+}
+
+#[test]
+fn refuses_shapes_that_are_no_geojson() {
+    with_database("shapes", async |db| {
+        let places = Collection::new("places")
+            .versions(false)
+            .field(point("place"));
+        let cms = start_app(Config::new("secret", db).collection(places))
+            .await
+            .unwrap();
+        let place = document! { "place": [1, 2] };
+        let args = Create::new("places", place).override_access(true);
+        cms.create(args).await.unwrap();
+        let square = json!([[[0, 0], [0, 5], [5, 5], [5, 0], [0, 0]]]);
+        let square = json!({ "type": "Polygon", "coordinates": square });
+        for (shape, found) in [
+            (square.clone(), Some(1)),
+            (
+                json!({ "type": "GeometryCollection", "geometries": [square] }),
+                Some(1),
+            ),
+            (
+                json!({ "type": "Point", "coordinates": ["1", "2"] }),
+                Some(1),
+            ),
+            (json!({ "type": "Polygon", "coordinates": [] }), Some(0)),
+            (json!({ "type": "Polygon", "coordinates": [[1, 2]] }), None),
+            (json!({ "type": "Point", "coordinates": [1] }), None),
+            (json!({ "type": "Circle", "coordinates": [1, 2] }), None),
+            (json!({ "type": "GeometryCollection" }), None),
+            (json!([21, 39]), None),
+            (json!("text"), None),
+            (Value::Null, None),
+        ] {
+            for operator in ["within", "intersects"] {
+                let filter = Where::from(json!({ "place": { operator: shape.clone() } }));
+                let args = Find::new("places").filter(filter).override_access(true);
+                let result = cms.find(args).await;
+                match (result, found) {
+                    (Ok(page), Some(found)) => assert_eq!(page.docs.len(), found, "{shape}"),
+                    (Err(error), None) => assert_eq!(error.status, 400, "{shape}"),
+                    (result, _) => panic!("{shape}: {result:?}"),
+                }
             }
         }
     });

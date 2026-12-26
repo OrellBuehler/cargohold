@@ -212,6 +212,29 @@ fn is_spatial(operator: Operator) -> bool {
     )
 }
 
+fn is_geometry(value: &Value) -> bool {
+    let kind = value["type"].as_str().map(str::to_ascii_lowercase);
+    let depth = match kind.as_deref() {
+        Some("point") => 0,
+        Some("linestring" | "multipoint") => 1,
+        Some("polygon" | "multilinestring") => 2,
+        Some("multipolygon") => 3,
+        Some("geometrycollection") => {
+            let geometries = value["geometries"].as_array();
+            return geometries.is_some_and(|items| items.iter().all(is_geometry));
+        }
+        _ => return false,
+    };
+    has_positions(&value["coordinates"], depth)
+}
+
+fn has_positions(value: &Value, depth: usize) -> bool {
+    value.as_array().is_some_and(|items| match depth {
+        0 => items.len() != 1,
+        _ => items.iter().all(|item| has_positions(item, depth - 1)),
+    })
+}
+
 pub(crate) fn compare(
     target: &Target,
     operator: Operator,
@@ -442,6 +465,11 @@ impl Column<'_> {
                 _ => return Ok(None),
             }
         } else if is_spatial(operator) {
+            return Err(self.rules.refused(operator));
+        }
+        if let Operator::Within | Operator::Intersects = operator
+            && !is_geometry(value)
+        {
             return Err(self.rules.refused(operator));
         }
         Ok(Some(match operator {

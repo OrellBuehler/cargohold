@@ -101,8 +101,8 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
-reason = "`not_in` with `null` in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)'
+reason = "`not_in` with `null` or an empty date in the list matches the documents that have another value"
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|\[(createdAt|updatedAt)\]\[not_in\](\[\d*\])?( [^=&\n]*)?=?(&|$)'
 
 [[on_purpose]]
 area = "postgres"
@@ -135,7 +135,14 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Conditions inside JSON take any value"
 request = '^(json|richText)\.nope '
-difference = '^status: Payload 400, Cargohold 200 '
+difference = '^(status: Payload 400, Cargohold 200 |body\.errors\.0\.message: Payload ".* is not allowed as a JSON query value")'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "`exists=false` in a URL works inside JSON, Payload takes the text for true"
+request = '^(json|richText)\.nope exists'
+difference = '^body\.'
 
 [[on_purpose]]
 area = "postgres"
