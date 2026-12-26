@@ -6,7 +6,9 @@ use cargohold_contracts::{
     OperationArgs, Req, Result, Value, db, execute_access,
 };
 use cargohold_fields::fill_empty_slugs;
-use cargohold_files::{FileOperation, Generate, generate, store_files, take_upload_data};
+use cargohold_files::{
+    Downloads, FileOperation, Generate, generate, store_files, take_upload_data,
+};
 use cargohold_hooks::{after_operation, before_operation};
 use cargohold_query::select_for;
 use cargohold_versions::{
@@ -79,12 +81,14 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         None => FileOperation::Create,
     };
     let upload = collection.upload.get();
+    let downloads = Downloads::default();
     let generated = generate(Generate {
         req: &req,
         collection: &collection,
         operation,
         data: args.data,
         stored: &source.doc,
+        downloads: &downloads,
         external,
         is_draft,
         overwrite_existing_files: args.overwrite_existing_files,
@@ -153,7 +157,8 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         ));
     }
 
-    store_files(&req, &collection, generated.files).await?;
+    let files = generated.files;
+    let stored_files = store_files(&req, &collection, &mut with_locales, files).await?;
     let doc = if collection.auth.is_enabled() {
         register(&req, &collection, with_locales).await?
     } else {
@@ -163,6 +168,7 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         };
         req.cms.db.create(&db_context(&req), create).await?
     };
+    stored_files.keep();
     let options = ReadOptions {
         depth: args.depth,
         draft: args.draft,

@@ -11,7 +11,10 @@ use crate::{
     output::{Names, built_at_request, filename_of},
     plan::{Planner, can_build},
     state::{Checked, invalid, problem},
-    stored::{Status, entries, entry, file_url, has_separate_original, status},
+    stored::{
+        Status, api_path, entries, entry, file_url, has_separate_original, is_built_on_request,
+        status,
+    },
     variants::owner_of,
 };
 
@@ -53,7 +56,7 @@ impl AtRequest {
         selected: &Document,
     ) -> Result<Option<Self>> {
         let fail = |message: &str| Err(Error::api(message, StatusCode::BAD_REQUEST));
-        let api = &req.cms.config.routes.api;
+        let api = &api_path(&req.cms.config);
         let mut is_main = false;
         let mut has_original = false;
         let (mut stored, mut unstored) = (Vec::new(), Vec::new());
@@ -160,18 +163,21 @@ impl AtRequest {
             variants.extend(built.await?);
             restored.insert("variants".into(), variants.into());
         }
-        set_addresses(&req.cms.config.routes.api, &collection.slug, restored);
+        set_addresses(&api_path(&req.cms.config), collection, restored);
         Ok(())
     }
 }
 
-fn set_addresses(api: &str, collection: &str, doc: &mut Document) {
+fn set_addresses(api: &str, collection: &SanitizedCollection, doc: &mut Document) {
+    let upload = collection.upload.get();
+    let is_remote = upload.is_some_and(|upload| upload.file_store.is_some());
     let is_separate = has_separate_original(doc);
     let addresses: Vec<_> = entries(doc)
+        .filter(|(_, entry)| !is_remote || is_built_on_request(entry))
         .filter_map(|(role, entry)| {
             let filename = entry.text("filename").filter(|name| !name.is_empty())?;
             let is_original = role == FileRole::Original && is_separate;
-            Some((role, file_url(api, collection, filename, is_original)))
+            Some((role, file_url(api, &collection.slug, filename, is_original)))
         })
         .collect();
     for (role, url) in addresses {
