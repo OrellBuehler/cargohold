@@ -358,7 +358,7 @@ impl StorageAdapter for Unported {
         &self.name
     }
 
-    fn init(&self, _: Config) -> Result<Config> {
-        Err(missing(&self.name))
+    fn init(&self, config: Config) -> Result<Config> {
+        Ok(config)
     }
 }

@@ -6,7 +6,7 @@ use cargohold_contracts::{
 use http::StatusCode;
 
 use crate::{
-    compare::{Rules, Target, compare, is_comparable, joined, list, near},
+    compare::{Rules, Target, compare, is_comparable, is_nothing, is_true, joined, list, near},
     layout::{BlockNode, Entity, JoinNode, Node, NodeKind, Rows, Stored},
     schema::ColumnKind,
     sql::Sql,
@@ -54,6 +54,7 @@ pub(crate) struct At<'a> {
     key: String,
     locale: Option<String>,
     is_localized: bool,
+    blocks: Vec<usize>,
 }
 
 impl<'a> At<'a> {
@@ -68,6 +69,7 @@ impl<'a> At<'a> {
             key: alias.into(),
             locale: locale.filter(|&locale| locale != "all").map(Into::into),
             is_localized: false,
+            blocks: Vec::new(),
         }
     }
 
@@ -91,6 +93,7 @@ pub(crate) struct Filter {
     pub condition: Option<Sql>,
     order: Vec<Order>,
     has_sort: bool,
+    has_unused_joins: bool,
 }
 
 impl Filter {
@@ -100,6 +103,10 @@ impl Filter {
 
     pub fn has_joins(&self) -> bool {
         !self.joins.is_empty()
+    }
+
+    pub fn reads_other_tables(&self) -> bool {
+        self.has_joins() || self.has_unused_joins
     }
 
     pub fn and(&mut self, condition: Sql) {
@@ -273,6 +280,7 @@ pub(crate) struct Builder<'a> {
     near: Option<Sql>,
     shared_by: Option<String>,
     has_sort: bool,
+    has_unused_joins: bool,
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -341,6 +349,7 @@ impl<'a> Builder<'a> {
             near: None,
             shared_by: None,
             has_sort: false,
+            has_unused_joins: false,
         }
     }
 
@@ -366,6 +375,7 @@ impl<'a> Builder<'a> {
             condition,
             order,
             has_sort: self.has_sort,
+            has_unused_joins: self.has_unused_joins,
         }
     }
 
@@ -470,7 +480,8 @@ impl<'a> Builder<'a> {
             let name = path.get(used).map(String::as_str).unwrap_or_default();
             let node = at.nodes.iter().find(|node| node.name == name);
             let Some(node) = node else {
-                if name == "id" {
+                let is_row = at.storage.is_empty() || at.storage.ends_with(&format!("{ANY_ROW}."));
+                if name == "id" && is_row {
                     let mut column = Sql::default();
                     column.push(&at.row).push(".\"id\"");
                     let kind = at.rows.id_kind(&self.store.schema).cloned();
@@ -720,7 +731,11 @@ impl<'a> Builder<'a> {
         used: usize,
         value: &Value,
     ) -> Result<(Step<'a>, usize)> {
-        for block in blocks {
+        let chosen = at.blocks.first();
+        for (index, block) in blocks.iter().enumerate() {
+            if chosen.is_some_and(|&chosen| chosen != index) {
+                continue;
+            }
             let known = self.joins.len();
             let locale = at.row_locale();
             let row = self.join_block(at, block, storage, locale.as_deref());
@@ -730,6 +745,7 @@ impl<'a> Builder<'a> {
                 nodes: &block.rows.fields,
                 storage: format!("{storage}.{ANY_ROW}."),
                 key: format!("{} {}", at.key, block.slug),
+                blocks: at.blocks.iter().skip(1).copied().collect(),
                 ..at.clone()
             };
             match self.step(nested, &path[used..], value) {
@@ -817,6 +833,80 @@ impl<'a> Builder<'a> {
         }
     }
 
+    fn block_count(&self, nodes: &[Node], path: &[String], chosen: &[usize]) -> usize {
+        let Some((name, rest)) = path.split_first() else {
+            return 0;
+        };
+        let Some(node) = nodes.iter().find(|node| &node.name == name) else {
+            return 0;
+        };
+        let locales = &self.store.schema.locales;
+        let has_locale =
+            node.is_localized && rest.first().is_some_and(|name| locales.contains(name));
+        let rest = &rest[usize::from(has_locale)..];
+        match &node.kind {
+            NodeKind::Group(nodes) => self.block_count(nodes, rest, chosen),
+            NodeKind::Array(rows) => self.block_count(&rows.fields, rest, chosen),
+            NodeKind::Blocks(blocks) => match chosen.split_first() {
+                Some((&index, chosen)) => {
+                    self.block_count(&blocks[index].rows.fields, rest, chosen)
+                }
+                None if rest.first().is_some_and(|name| name == "blockType") => 0,
+                None => blocks.len(),
+            },
+            _ => 0,
+        }
+    }
+
+    fn block_choices(&self, at: &At<'a>, path: &[String], value: &Value) -> Vec<At<'a>> {
+        let count = self.block_count(at.nodes, path, &at.blocks);
+        let choices = (0..count).flat_map(|index| {
+            let mut at = at.clone();
+            at.blocks.push(index);
+            if self.nested().resolve(&at, path, value).is_err() {
+                return Vec::new();
+            }
+            let choices = self.block_choices(&at, path, value);
+            if choices.is_empty() {
+                vec![at]
+            } else {
+                choices
+            }
+        });
+        choices.collect()
+    }
+
+    fn in_any_block(
+        &self,
+        choices: &[At<'a>],
+        path: &[String],
+        operator: Operator,
+        value: &Value,
+        rules: Rules<'_>,
+    ) -> Result<Option<Sql>> {
+        let (operator, value, is_negated) = match operator {
+            Operator::Exists if !is_true(value) => (operator, &Value::Bool(true), true),
+            Operator::NotEquals if !is_nothing(value) => (Operator::Equals, value, true),
+            Operator::NotIn => (Operator::In, value, true),
+            Operator::NotLike => (Operator::Like, value, true),
+            _ => (operator, value, false),
+        };
+        let mut conditions = Vec::new();
+        for at in choices {
+            let mut rows = self.nested();
+            let (target, _) = rows.resolve(at, path, value)?;
+            if let Some(condition) = compare(&target, operator, value, rules)? {
+                conditions.extend(rows_exist(&rows.joins, Some(condition)));
+            }
+        }
+        let condition = joined(" or ", conditions);
+        Ok(if is_negated {
+            condition.map(negated)
+        } else {
+            condition
+        })
+    }
+
     pub fn filter(&mut self, at: &At<'a>, filter: &Where) -> Result<Option<Sql>> {
         let mut conditions = Vec::new();
         for clause in &filter.0 {
@@ -858,6 +948,16 @@ impl<'a> Builder<'a> {
             locale: locale.as_deref(),
             path: &condition.path,
         };
+        if !value.is_object() && !matches!(operator, Operator::All | Operator::Near) {
+            let choices = self.block_choices(at, &path, value);
+            if choices.len() > 1 {
+                self.has_unused_joins |= !matches!(
+                    operator,
+                    Operator::NotEquals | Operator::NotIn | Operator::NotLike
+                );
+                return self.in_any_block(&choices, &path, operator, value, rules);
+            }
+        }
         if let Some(slug) = self.shared_by.clone() {
             let text = |column: Sql| Target::Column {
                 field: None,
@@ -884,7 +984,7 @@ impl<'a> Builder<'a> {
             let mut rows = self.nested();
             let (target, _) = rows.resolve(at, &path, value)?;
             if rows.joins.iter().any(|join| join.is_rows) {
-                let is_missing = operator == Operator::Exists && value == false;
+                let is_missing = operator == Operator::Exists && !is_true(value);
                 let value = if is_missing {
                     &Value::Bool(true)
                 } else {
@@ -947,7 +1047,8 @@ impl<'a> Builder<'a> {
         }
         let (target, _) = self.resolve(at, &path, value)?;
         if operator == Operator::Near
-            && let Target::Column { column, .. } = &target
+            && let Target::Column { column, kind, .. } = &target
+            && kind == &ColumnKind::Geometry
             && let Some((condition, distance)) = near(column, value)
         {
             self.near = Some(distance);
@@ -1122,7 +1223,10 @@ impl<'a> Builder<'a> {
                         descending,
                     });
                 }
-                _ => self.joins.truncate(known),
+                _ => {
+                    self.has_unused_joins |= self.joins.len() > known;
+                    self.joins.truncate(known);
+                }
             }
         }
         order

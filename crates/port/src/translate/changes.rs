@@ -4,8 +4,8 @@ use oxc::{
     ast::{
         AstKind,
         ast::{
-            AssignmentExpression, AssignmentTarget, BindingIdentifier, Expression,
-            SimpleAssignmentTarget,
+            Argument, AssignmentExpression, AssignmentTarget, BindingIdentifier, CallExpression,
+            Expression, SimpleAssignmentTarget,
         },
     },
     semantic::SymbolId,
@@ -17,20 +17,38 @@ use serde_json::Value;
 use super::{
     Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator, mentions, part, stop,
     texts::date_value,
-    values::{bare, constant_value},
+    values::{Property, bare, constant_value},
 };
 use crate::rust::quote;
 
-const CHANGING_METHODS: &[&str] = &["push"];
+const CHANGING_METHODS: &[&str] = &["push", "reverse", "sort", "unshift"];
 const COPYING_METHODS: &[&str] = &[
-    "concat", "entries", "filter", "flat", "flatMap", "from", "keys", "map", "parse", "slice",
-    "split", "values",
+    "concat",
+    "entries",
+    "filter",
+    "flat",
+    "flatMap",
+    "from",
+    "keys",
+    "map",
+    "parse",
+    "slice",
+    "split",
+    "toReversed",
+    "toSorted",
+    "values",
 ];
 
-enum Target {
+pub enum Target {
+    Entry(Entry, Vec<String>),
     Field(Term, Vec<String>),
     Property(Term, Vec<String>),
     Variable(String),
+}
+
+pub struct Entry {
+    map: String,
+    key: String,
 }
 
 pub fn is_field_data(term: &Term) -> bool {
@@ -176,6 +194,13 @@ impl<'a> Translator<'_, 'a> {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
+        if is_reassigned && term.kind == Kind::Date {
+            let name = self.name(identifier.name.as_str());
+            lines.push(format!("let {name} = {};", term.code));
+            let term = Term::place(name, Kind::Date);
+            self.locals.insert(symbol, Local::Term(term));
+            return Ok(());
+        }
         let changes = self.changes_of(symbol);
         if !changes.is_empty() && init.is_some_and(|init| !self.is_new(init)) {
             return stop("changes a value that is also kept elsewhere");
@@ -259,7 +284,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(Term { code, ..term })
     }
 
-    fn target(&mut self, expression: &Expression<'a>, path: Vec<String>) -> Result<Target> {
+    pub fn target(&mut self, expression: &Expression<'a>, path: Vec<String>) -> Result<Target> {
         let term = self.value(expression);
         if let Ok(term) = &term
             && term.is_place
@@ -281,6 +306,12 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         let (object, key) = match part(expression) {
+            Some(Part::Call(call)) => {
+                return match self.entry(call)? {
+                    Some(entry) => Ok(Target::Entry(entry, path)),
+                    None => stop(format!("sets a property of {}", self.snippet(expression))),
+                };
+            }
             Some(Part::Static(member)) => (&member.object, quote(member.property.name.as_str())),
             Some(Part::Computed(member)) => (&member.object, self.key(&member.expression)?),
             _ => {
@@ -302,11 +333,63 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    fn entry(&mut self, call: &CallExpression<'a>) -> Result<Option<Entry>> {
+        let (Some(Part::Static(callee)), Some(key)) =
+            (part(&call.callee), Self::first_argument(call))
+        else {
+            return Ok(None);
+        };
+        if callee.property.name != "get" {
+            return Ok(None);
+        }
+        let map = self.value(&callee.object)?;
+        if map.kind != Kind::Map || !map.is_place {
+            return Ok(None);
+        }
+        let key = self.value(key)?;
+        let key = self.by_reference(&key)?;
+        self.changed.insert(map.code.clone());
+        Ok(Some(Entry { map: map.code, key }))
+    }
+
+    pub fn place_of(&self, target: &Target) -> String {
+        let (root, path) = match target {
+            Target::Entry(entry, path) => (format!("{}.get({})", entry.map, entry.key), path),
+            Target::Field(object, path) | Target::Property(object, path) => {
+                (object.code.clone(), path)
+            }
+            Target::Variable(name) => return name.clone(),
+        };
+        path.iter()
+            .fold(root, |code, key| format!("{code}.prop({key})"))
+    }
+
+    pub fn apart(&mut self, value: &Term, place: &str) -> Result<(String, String)> {
+        if !mentions(&value.code, place) {
+            return Ok((String::new(), self.by_reference(value)?));
+        }
+        let code = match value.kind {
+            Kind::Json | Kind::Document => self.json_option(value, false)?,
+            _ => self.by_reference(value)?,
+        };
+        let name = self.name("value");
+        self.names.remove(&name);
+        Ok((format!("let {name} = {code};\n"), name))
+    }
+
     pub fn append(&mut self, list: &Expression<'a>, item: &Expression<'a>) -> Result<String> {
         let item = self.value(item)?;
-        let item = self.by_reference(&item)?;
         match self.target(list, Vec::new())? {
+            Target::Entry(entry, path) => {
+                let (first, item) = self.apart(&item, &entry.map)?;
+                let own = format!("{}.get_mut({})", entry.map, entry.key);
+                Ok(match path.is_empty() {
+                    true => format!("{first}{own}.append({item});"),
+                    false => format!("{first}{own}.append_at(&[{}], {item});", path.join(", ")),
+                })
+            }
             Target::Variable(name) => {
+                let item = self.by_reference(&item)?;
                 self.changed.insert(name.clone());
                 Ok(format!("{name}.append({item});"))
             }
@@ -315,6 +398,7 @@ impl<'a> Translator<'_, 'a> {
                 stop("adds to a list of the context")
             }
             Target::Property(object, path) => {
+                let item = self.by_reference(&item)?;
                 self.change(&object.code)?;
                 Ok(format!(
                     "{}.append_at(&[{}], {item});",
@@ -323,6 +407,59 @@ impl<'a> Translator<'_, 'a> {
                 ))
             }
         }
+    }
+
+    pub fn is_global_member(&self, callee: &Expression<'a>) -> bool {
+        matches!(part(callee), Some(Part::Static(member)) if self.is_global(&member.object))
+    }
+
+    pub fn assign_all(&mut self, call: &CallExpression<'a>) -> Result<String> {
+        let mut arguments = call.arguments.iter();
+        let Some(object) = arguments.next().and_then(Argument::as_expression) else {
+            return stop("changes several properties in an unusual way");
+        };
+        let mut lines = Vec::new();
+        for values in arguments {
+            let Some(Expression::ObjectExpression(values)) =
+                values.as_expression().map(Expression::get_inner_expression)
+            else {
+                return stop("changes several properties in an unusual way");
+            };
+            for property in self.properties(values)? {
+                let Property::Value(key, value) = property else {
+                    return stop("changes several properties in an unusual way");
+                };
+                let target = self.target(object, vec![quote(&key)])?;
+                let value = self.value(value)?;
+                lines.push(self.set(target, value)?);
+            }
+        }
+        Ok(lines.join("\n"))
+    }
+
+    pub fn rearranged(&mut self, call: &CallExpression<'a>) -> Result<Option<String>> {
+        let Some(Part::Static(callee)) = part(&call.callee) else {
+            return Ok(None);
+        };
+        let method = callee.property.name.as_str();
+        let first = Self::first_argument(call);
+        if !matches!(method, "reverse" | "sort" | "unshift") {
+            return Ok(None);
+        }
+        let target = self.target(&callee.object, Vec::new())?;
+        let list = self.value(&callee.object)?;
+        let own = self.reference(&list)?;
+        let code = match (method, first) {
+            ("reverse", None) => format!("{own}.reversed()"),
+            ("sort", None) => format!("{own}.sorted_as_texts()"),
+            ("sort", Some(order)) => format!("{own}.sorted({})", self.compared_by(order)?),
+            ("unshift", Some(item)) if call.arguments.len() == 1 => {
+                let item = self.value(item)?;
+                format!("json!([{}]).concat(&{own})", self.json(&item, false)?)
+            }
+            _ => return Ok(None),
+        };
+        self.set(target, Term::new(code, Kind::Owned)).map(Some)
     }
 
     pub fn assignment(&mut self, assignment: &AssignmentExpression<'a>) -> Result<String> {
@@ -335,7 +472,11 @@ impl<'a> Translator<'_, 'a> {
         }
         let target = match &assignment.left {
             AssignmentTarget::AssignmentTargetIdentifier(name) => {
-                Target::Variable(self.identifier(name)?.code)
+                let own = self.identifier(name)?;
+                if own.kind == Kind::Date {
+                    return self.set_date_variable(&own, assignment);
+                }
+                Target::Variable(own.code)
             }
             AssignmentTarget::StaticMemberExpression(member) => {
                 self.target(&member.object, vec![quote(member.property.name.as_str())])?
@@ -346,21 +487,9 @@ impl<'a> Translator<'_, 'a> {
             }
             target => return stop(format!("sets {}", self.snippet(target))),
         };
-        let own = match (&target, assignment.operator) {
-            (_, AssignmentOperator::Assign) => None,
-            (Target::Variable(name), _) => Some(Term::place(&**name, Kind::Owned)),
-            (Target::Field(object, path), _) if self.filled.contains(&place(object, &path[0])) => {
-                return stop(format!("reads {} after it changed", path[0]));
-            }
-            (Target::Field(object, path) | Target::Property(object, path), _) => Some(Term {
-                is_place: true,
-                ..Term::new(
-                    path.iter().fold(object.code.clone(), |code, key| {
-                        format!("{code}.prop({key})")
-                    }),
-                    Kind::Json,
-                )
-            }),
+        let own = match assignment.operator {
+            AssignmentOperator::Assign => None,
+            _ => Some(self.present(&target)?),
         };
         let value = self.value(&assignment.right)?;
         let value = match own {
@@ -370,15 +499,36 @@ impl<'a> Translator<'_, 'a> {
         self.set(target, value)
     }
 
-    pub fn step(&mut self, target: &SimpleAssignmentTarget<'a>, by: i64) -> Result<String> {
-        let SimpleAssignmentTarget::AssignmentTargetIdentifier(name) = target else {
-            return stop(format!("changes {}", self.snippet(target)));
+    fn present(&mut self, target: &Target) -> Result<Term> {
+        if let Target::Field(object, path) = target
+            && self.filled.contains(&place(object, &path[0]))
+        {
+            return stop(format!("reads {} after it changed", path[0]));
+        }
+        let kind = match target {
+            Target::Variable(_) => Kind::Owned,
+            _ => Kind::Json,
         };
-        let name = self.identifier(name)?.code;
-        self.set(
-            Target::Variable(name.clone()),
-            Term::new(format!("add(&{name}, {by})"), Kind::Item),
-        )
+        Ok(Term::place(self.place_of(target), kind))
+    }
+
+    pub fn step(&mut self, target: &SimpleAssignmentTarget<'a>, by: i64) -> Result<String> {
+        let target = match target {
+            SimpleAssignmentTarget::AssignmentTargetIdentifier(name) => {
+                Target::Variable(self.identifier(name)?.code)
+            }
+            SimpleAssignmentTarget::StaticMemberExpression(member) => {
+                self.target(&member.object, vec![quote(member.property.name.as_str())])?
+            }
+            SimpleAssignmentTarget::ComputedMemberExpression(member) => {
+                let key = self.key(&member.expression)?;
+                self.target(&member.object, vec![key])?
+            }
+            _ => return stop(format!("changes {}", self.snippet(target))),
+        };
+        let own = self.present(&target)?;
+        let own = self.by_reference(&own)?;
+        self.set(target, Term::new(format!("add({own}, {by})"), Kind::Item))
     }
 
     fn combined(&mut self, operator: AssignmentOperator, own: Term, value: Term) -> Result<Term> {
@@ -413,7 +563,7 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
-    fn set(&mut self, target: Target, value: Term) -> Result<String> {
+    pub fn set(&mut self, target: Target, value: Term) -> Result<String> {
         let (object, path) = match target {
             Target::Variable(name) => {
                 if !self.variables.contains(&name) {
@@ -429,6 +579,14 @@ impl<'a> Translator<'_, 'a> {
                 }
                 return Ok(format!("{name} = {code};"));
             }
+            Target::Entry(entry, path) => {
+                let (first, value) = self.apart(&value, &entry.map)?;
+                let own = format!("{}.get_mut({})", entry.map, entry.key);
+                return Ok(match path.as_slice() {
+                    [key] => format!("{first}{own}.assign({key}, {value});"),
+                    path => format!("{first}{own}.assign_at(&[{}], {value});", path.join(", ")),
+                });
+            }
             Target::Field(object, path) => return self.fill(&object, &path, Some(value)),
             Target::Property(object, path) => (object, path),
         };
@@ -443,17 +601,12 @@ impl<'a> Translator<'_, 'a> {
             [key] => format!("{root}.assign({key}, {value});"),
             path => format!("{root}.assign_at(&[{}], {value});", path.join(", ")),
         };
-        if object.kind == Kind::Context || !mentions(&value.code, &root) {
+        if object.kind == Kind::Context {
             let value = self.by_reference(&value)?;
             return Ok(assign(&value));
         }
-        let code = match value.kind {
-            Kind::Json | Kind::Document => self.json_option(&value, false)?,
-            _ => self.by_reference(&value)?,
-        };
-        let name = self.name("value");
-        self.names.remove(&name);
-        Ok(format!("let {name} = {code};\n{}", assign(&name)))
+        let (first, value) = self.apart(&value, &root)?;
+        Ok(format!("{first}{}", assign(&value)))
     }
 
     pub fn fill(&mut self, object: &Term, path: &[String], value: Option<Term>) -> Result<String> {
@@ -464,7 +617,7 @@ impl<'a> Translator<'_, 'a> {
             };
             return Err(Stop::Fills(name.into()));
         }
-        if self.is_in_loop {
+        if self.is_in_loop || self.is_in_callback {
             return stop("changes the document inside of a loop");
         }
         let (list, set, remove) = match (object.code.as_str(), path) {

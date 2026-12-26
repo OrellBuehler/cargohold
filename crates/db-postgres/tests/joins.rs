@@ -6,8 +6,8 @@ use std::{
 };
 
 use cargohold::{
-    Access, AccessArgs, Cms, Collection, Config, Create, Document, FindById, Id, LocalApi, Value,
-    Where, document, field, join, json, relationship, text,
+    Access, AccessArgs, Cms, Collection, Config, Create, Document, FindById, Id, LocalApi,
+    Localization, UpdateById, Value, Where, document, field, group, join, json, relationship, text,
 };
 use common::{start_app, with_database};
 
@@ -199,6 +199,48 @@ fn checks_the_rule_of_a_related_collection_on_every_read() {
             let unknown = json!({ "posts.author": { "limit": 0 } });
             let found = read(&cms, "categories", &category, unknown).await;
             assert_eq!(found["posts"]["docs"], json!([post]));
+        }
+    });
+}
+
+#[test]
+fn reads_joins_in_every_language() {
+    with_database("joins_in_languages", async |db| {
+        let details = group("details")
+            .localized()
+            .field(text("label"))
+            .field(join("posts", "posts", "tag"));
+        let tags = Collection::new("tags").versions(false).field(details);
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(relationship("tag", "tags"));
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "de"].map(Into::into), "en"))
+            .collection(tags)
+            .collection(posts);
+        let cms = start_app(config).await.unwrap();
+        let both = create(&cms, "tags", document! { "details": { "label": "sea" } }).await;
+        let english = create(&cms, "tags", document! { "details": { "label": "sky" } }).await;
+        let id: Id = serde_json::from_value(both.clone()).unwrap();
+        let data = document! { "details": { "label": "Meer" } };
+        let args = UpdateById::new("tags", id, data).locale("de");
+        cms.update_by_id(args.override_access(true)).await.unwrap();
+        for tag in [&both, &english] {
+            create(&cms, "posts", document! { "tag": tag }).await;
+        }
+        for (tag, locale, label) in [
+            (&both, "en", "sea"),
+            (&both, "de", "Meer"),
+            (&english, "en", "sky"),
+            (&english, "de", "sky"),
+        ] {
+            let id: Id = serde_json::from_value(tag.clone()).unwrap();
+            let args = FindById::new("tags", id).depth(0).locale(locale);
+            let found = cms.find_by_id(args.override_access(true)).await;
+            let details = &found.unwrap().unwrap()["details"];
+            assert_eq!(details["label"], label, "{locale}");
+            let posts = details["posts"]["docs"].as_array().unwrap();
+            assert_eq!(posts.len(), 1, "{label} {locale}");
         }
     });
 }
