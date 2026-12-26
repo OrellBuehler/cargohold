@@ -78,6 +78,11 @@ difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.err
 
 [[on_purpose]]
 area = "read-path"
+reason = "Of two errors in the conditions, Cargohold names the path that cannot be used first, Payload the value"
+difference = '^body\.errors\.0\.(message: Payload ".* is not allowed as a JSON query value", Cargohold "The following path|name: Payload nothing, Cargohold "QueryError"$|data: Payload nothing, Cargohold \[)'
+
+[[on_purpose]]
+area = "read-path"
 reason = "With `false` and another value in one `select`, only the fields with `false` are left out"
 request = '(select[^=\n]*=(?!false(&|$))[^\n]*&select[^=\n]*=false(&|$))|(select[^=\n]*=false&([^\n]*&)?select[^=\n]*=(?!false(&|$)))'
 difference = ': Payload nothing, Cargohold '
@@ -85,8 +90,8 @@ difference = ': Payload nothing, Cargohold '
 [[on_purpose]]
 area = "read-path"
 reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
-request = 'where\S*\[(and|or)\]|\.nope\]\[(near|within|intersects)\]|\b(AND|OR): |\bwhere: \{\w+: \{[^{}]*\}, '
-difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|data\.\d+\.path: |data: Payload nothing, Cargohold \[|name: Payload nothing, Cargohold "QueryError"$|message: Payload "(The following paths? cannot be queried: |.* is not allowed as a JSON query value))'
+request = 'where\S*\[(and|or)\]|\b(AND|OR): |\bwhere: \{\w+: \{[^{}]*\}, '
+difference = '^body\.errors\.0\.(data: Payload \d+ items, Cargohold \d+ items$|data\.\d+\.path: |message: Payload "The following paths? cannot be queried: )'
 
 [[on_purpose]]
 area = "read-path"
@@ -116,7 +121,7 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b'
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|\[(created|updated)At\]\[not_in\]=[^&]*,(&|$)|not_in: \[([^\]]*, )?null\b'
 
 [[on_purpose]]
 area = "postgres"
@@ -161,8 +166,8 @@ difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
-reason = "The `_` or `%` in the name of a list is no placeholder for any character"
-request = '\[\S*(related_sections|topics%archived)\S*\]\['
+reason = "The `_` in the name of a list is no placeholder for any character"
+request = '\[\S*related_sections\S*\]\['
 difference = '^body\.'
 
 [[on_purpose]]
