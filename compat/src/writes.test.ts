@@ -36,6 +36,14 @@ test('starts with a create and uses every kind of write', () => {
   expect(JSON.stringify(all)).toContain('"type":"heading"')
 })
 
+test('changes globals', () => {
+  const site = { ...collections[0]!, isGlobal: true, slug: 'site' }
+  const random = generator(3)
+  const kinds = Array.from({ length: 50 }, () => caseFor(random, [site], ids, []).steps.map(({ kind }) => kind)).flat()
+  expect([...new Set(kinds)].sort()).toEqual(['read', 'restore', 'update global'])
+  expect(readCase(['update global site {}'], [collections[0]!, site]).collection).toBe(site)
+})
+
 test('reads a case as the report shows it', () => {
   const lines = [
     'create posts?draft=true&depth=1 with image.png as "a b.png" {"title":"x y"}',

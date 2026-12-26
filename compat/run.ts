@@ -33,7 +33,6 @@ import {
   portedApps,
   type Results,
   runSuites,
-  split,
   type Target,
   type TestResult,
   writeTimings,
@@ -61,7 +60,6 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --add                  try: add the tests that pass to the list of --area
   --record               reference: write what passed to compat/reference
                          loopback: write what failed to compat/unreachable
-  --part N/M             reference: only part N of M
   --ported               config: compare what the ported apps define, not Payload's own input
   --saved                config: compare with what the last run got from Payload
   --jobs N               run N suites at the same time
@@ -82,7 +80,6 @@ const { positionals, values: options } = parseArgs({
     ask: { multiple: true, type: 'string' },
     database: { default: 'postgres', type: 'string' },
     jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
-    part: { default: '1/1', type: 'string' },
     ported: { default: false, type: 'boolean' },
     saved: { default: false, type: 'boolean' },
     record: { default: false, type: 'boolean' },
@@ -149,7 +146,6 @@ const selectFiles = async (chosen: string[]) => {
 
 const reference = async () => {
   await prepare()
-  const [part, parts] = options.part.split('/').map(Number) as [number, number]
   const { ignored, owners } = await readAreas()
   const found = await selectFiles(suites)
   const all = found.filter((file) => !ignored.has(suiteOf(file)))
@@ -157,7 +153,7 @@ const reference = async () => {
   const patterns = exclusions.flatMap(({ tests }) => tests)
   const excluded = (id: string) => patterns.some((pattern) => matches(pattern, id))
   const wholeFiles = new Set(patterns.filter((pattern) => pattern.endsWith('.spec.ts')))
-  const files = (await split(all, parts))[part - 1]!.filter((file) => !wholeFiles.has(file))
+  const files = all.filter((file) => !wholeFiles.has(file))
 
   const results = await runSuites({
     database,
@@ -208,7 +204,7 @@ const reference = async () => {
     }
   }
 
-  await report(`## Real Payload on ${database}, part ${options.part}\n`)
+  await report(`## Real Payload on ${database}\n`)
   await table(results)
   await report('')
   for (const suite of new Set(found.map(suiteOf))) {
@@ -403,11 +399,14 @@ const random = async (compare: typeof compareRandomRequests | typeof compareRand
       return report(`- not run, ${app}: Payload accepted none of the ${requests} random writes`)
     }
     const unanswered = 'unanswered' in result ? result.unanswered : 0
-    const answered = 'cases' in result ? `${accepted} of ${result.cases} creates` : accepted
+    const answered = 'cases' in result ? `${accepted} of ${result.cases} rounds` : accepted
     result.onPurpose.forEach((count, purpose) => onPurpose.set(purpose, onPurpose.get(purpose)! + count))
     await report(
       `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${answered} answered with success by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
     )
+    for (const slug of 'stuck' in result ? result.stuck : []) {
+      await report(`- not run, ${app}, ${slug}: Payload cannot delete its documents again`)
+    }
     problems.push(
       ...differences
         .slice(0, 50)
