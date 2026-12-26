@@ -33,7 +33,7 @@ fn add(config: &mut Config, mut translations: IndexMap<String, Document>) {
     config.settings.i18n.translations = translations;
 }
 
-fn read_translations(texts: &str) -> IndexMap<String, Document> {
+pub(crate) fn read_translations(texts: &str) -> IndexMap<String, Document> {
     serde_json::from_str(texts).expect("the texts of the plugins are valid")
 }
 

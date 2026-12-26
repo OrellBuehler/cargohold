@@ -1,7 +1,17 @@
 use cargohold::{
-    Collection, CollectionAdmin, Error, FilterLocalesArgs, Hierarchy, LocaleConfig, Req, Response,
-    Result, text,
+    Collection, CollectionAdmin, FilterLocalesArgs, FindById, Hierarchy, IdType, LocalApi,
+    LocaleConfig, Plugin, Req, Response, Result,
+    db::{DbContext, UpdateOne},
+    document,
+    js::{Js, Prop},
+    json, json_response,
+    plugins::multi_tenant::{
+        AccessResultArgs, MultiTenantOptions, TenantCollection, TenantsArrayFieldOptions,
+        get_tenant_from_cookie, multi_tenant_plugin,
+    },
+    select, text,
 };
+use http::StatusCode;
 
 use crate::apps::plugin_multi_tenant::collections::{
     autosave_global, media, menu, menu_items, multi_tenant_posts, relationships, tenants, users,
@@ -37,52 +47,67 @@ fn folders() -> Collection {
         .versions(false)
 }
 
-// Not ported yet: plugin-multi-tenant/config.base.ts:88
-//
-// async (req) => {
-//   // Bypass tenant validation to simulate content created before the multi-tenant plugin was installed.
-//   await req.payload.db.updateOne({
-//     collection: menuItemsSlug,
-//     id: String(req.routeParams?.id),
-//     data: { tenant: null },
-//     returning: false,
-//   })
-//
-//   return Response.json({ success: true })
-// }
-pub fn post_unassign_tenant_id_handler(_: Req) -> Result<Response> {
-    Err(Error::not_implemented(
-        "plugin-multi-tenant/config.base.ts:88",
-    ))
+pub async fn post_unassign_tenant_id_handler(req: Req) -> Result<Response> {
+    let id = req.route_params.prop("id").to_id();
+    let update = UpdateOne::new("food-items", document! { "tenant": null })
+        .id(id)
+        .returning(false);
+    req.cms.db.update_one(&DbContext::default(), update).await?;
+    json_response(StatusCode::OK, &json!({ "success": true }))
 }
 
-// Not ported yet: plugin-multi-tenant/config.base.ts:165
-//
-// async ({ locales, req }) => {
-//   const tenant = getTenantFromCookie(req.headers, 'text')
-//   if (tenant) {
-//     const fullTenant = await req.payload.findByID({
-//       collection: 'tenants',
-//       id: tenant,
-//       overrideAccess: true,
-//     })
-//     if (
-//       fullTenant &&
-//       Array.isArray(fullTenant.selectedLocales) &&
-//       fullTenant.selectedLocales.length > 0
-//     ) {
-//       if (fullTenant.selectedLocales.includes('allLocales')) {
-//         return locales
-//       }
-//       return locales.filter((locale) =>
-//         fullTenant.selectedLocales?.includes(locale.code as any),
-//       )
-//     }
-//   }
-//   return locales
-// }
-pub fn filter_available_locales(_: FilterLocalesArgs) -> Result<Vec<LocaleConfig>> {
-    Err(Error::not_implemented(
-        "plugin-multi-tenant/config.base.ts:165",
-    ))
+pub async fn filter_available_locales(args: FilterLocalesArgs) -> Result<Vec<LocaleConfig>> {
+    let FilterLocalesArgs { locales, req } = args;
+    let Some(tenant) = get_tenant_from_cookie(&req.headers, IdType::Text) else {
+        return Ok(locales);
+    };
+    let find = FindById::new("tenants", tenant).override_access(true);
+    let tenant = req.cms.find_by_id(find).await?;
+    let selected = tenant.prop("selectedLocales").cloned();
+    if selected.length().unwrap_or_default() == 0 || selected.includes("allLocales") {
+        return Ok(locales);
+    }
+    let locales = locales.into_iter();
+    Ok(locales
+        .filter(|locale| selected.includes(&locale.code))
+        .collect())
+}
+
+pub fn multi_tenant() -> Plugin {
+    multi_tenant_plugin(
+        MultiTenantOptions::new()
+            .user_has_access_to_all_tenants(|user| user.get("roles").includes("admin"))
+            .use_tenants_collection_access(false)
+            .tenants_array_field(
+                TenantsArrayFieldOptions::new().row_fields([select(
+                    "tenantRole",
+                    [("admin", "Admin"), ("member", "Member")],
+                )
+                .default_value("admin")
+                .save_to_jwt()]),
+            )
+            .collection("folders", TenantCollection::new())
+            .collection(
+                "food-items",
+                TenantCollection::new().use_tenant_access(false),
+            )
+            .collection("food-menu", TenantCollection::new().is_global(true))
+            .collection("autosave-global", TenantCollection::new().is_global(true))
+            .collection("relationships", TenantCollection::new())
+            .collection(
+                "multi-tenant-posts",
+                TenantCollection::new()
+                    .access_result_override(|args: AccessResultArgs| args.access_result)
+                    .tenant_field_overrides(|field| field.has_many(true)),
+            )
+            .collection("media", TenantCollection::new())
+            .translation(
+                "en",
+                document! {
+                    "field-assignedTenant-label": "Site",
+                    "nav-tenantSelector-label": "Filter by Site",
+                    "assign-tenant-button-label": "Assign Site",
+                },
+            ),
+    )
 }

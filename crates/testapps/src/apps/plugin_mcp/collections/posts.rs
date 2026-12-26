@@ -1,5 +1,5 @@
 use cargohold::{
-    Collection, CollectionVersions, Document, Error, FieldAdmin, ReadHookArgs, Result, point,
+    Api, Collection, CollectionVersions, Document, FieldAdmin, ReadHookArgs, Value, js::Js, point,
     relationship, text,
 };
 
@@ -36,23 +36,23 @@ pub fn posts() -> Collection {
         .versions(CollectionVersions::new().drafts(true))
 }
 
-// Not ported yet: plugin-mcp/collections/Posts.ts:50
-//
-// ({ doc, req }) => {
-//   if (req.payloadAPI === 'MCP') {
-//     // Handle both localized (object) and non-localized (string) title
-//     if (typeof doc.title === 'object' && doc.title !== null) {
-//       // Localized field - update all locale values
-//       Object.keys(doc.title).forEach((locale) => {
-//         doc.title[locale] = `${doc.title[locale]} (MCP Hook Override)`
-//       })
-//     } else if (typeof doc.title === 'string') {
-//       // Non-localized field
-//       doc.title = `${doc.title} (MCP Hook Override)`
-//     }
-//   }
-//   return doc
-// }
-fn posts_before_read(_: ReadHookArgs) -> Result<Option<Document>> {
-    Err(Error::not_implemented("plugin-mcp/collections/Posts.ts:50"))
+fn posts_before_read(args: ReadHookArgs) -> Document {
+    let ReadHookArgs { mut doc, req, .. } = args;
+    if req.api != Api::Mcp {
+        return doc;
+    }
+    let marked = |title: &str| Value::from(format!("{title} (MCP Hook Override)"));
+    match doc.get_mut("title") {
+        Some(Value::Object(title)) => {
+            for (_, title) in title.iter_mut() {
+                *title = marked(&title.to_text());
+            }
+        }
+        Some(Value::String(title)) => {
+            let title = marked(title);
+            doc.insert("title".into(), title);
+        }
+        _ => {}
+    }
+    doc
 }

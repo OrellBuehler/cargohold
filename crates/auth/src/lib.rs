@@ -35,7 +35,7 @@ pub use base_access::{
 };
 pub use cookies::{expired_cookie, token_cookie};
 pub use endpoints::{endpoints, root_endpoints};
-pub use extract::{extract_token, without_cross_site_user};
+pub use extract::{bearer_token, extract_token, without_cross_site_user};
 pub use fields::{before_read, fields};
 pub use keyring::{Encryption, Keyring};
 pub use mail::{request_origin, send_verification_email};

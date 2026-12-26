@@ -7,6 +7,8 @@ const packagesDir = path.resolve(import.meta.dirname, '../../packages')
 
 const packageNames = new Map<string, string>()
 
+const pluginServerComponents = new Map<string, string>()
+
 for (const folder of readdirSync(packagesDir)) {
   const manifestFile = path.join(packagesDir, folder, 'package.json')
   if (!existsSync(manifestFile)) {
@@ -19,6 +21,12 @@ for (const folder of readdirSync(packagesDir)) {
       continue
     }
     const file = path.join(packagesDir, folder, target)
+    if (folder.startsWith('plugin-') && key === './rsc' && existsSync(file)) {
+      for (const [exportName, origin] of exportsOf(file)) {
+        pluginServerComponents.set(`${name}/rsc#${exportName}`, origin)
+      }
+      continue
+    }
     if (!existsSync(file) || !(parse(file).isClient || target.includes('client'))) {
       continue
     }
@@ -39,6 +47,10 @@ const appSources: Record<string, string> = {}
 
 export const setAppNames = (importMap: Record<string, any>) => {
   for (const [name, component] of Object.entries(importMap)) {
+    const source = process.env.CARGOHOLD_TESTAPP && pluginServerComponents.get(name)
+    if (source) {
+      appSources[name] = source
+    }
     if (component?.$$id && !packageNames.has(component.$$id)) {
       appNames.set(component.$$id, name)
       appSources[name] = component.$$id

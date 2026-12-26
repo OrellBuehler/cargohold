@@ -3,6 +3,7 @@ import path from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 
+import { replaced } from './plugins.ts'
 import { type Component, describe, directiveOf, review, split } from './review.ts'
 
 if (!process.execArgv.includes('--no-install')) {
@@ -128,6 +129,15 @@ const replacements: Bun.BunPlugin = {
   },
 }
 
+const pluginComponents: Bun.BunPlugin = {
+  name: 'components of plugins that load data on the server, which is Rust here',
+  setup(build) {
+    for (const { contents, file } of replaced) {
+      build.onLoad({ filter: file }, () => ({ contents, loader: 'tsx' }))
+    }
+  },
+}
+
 const serverFunctions: Bun.BunPlugin = {
   name: 'server functions of the app, which only exist in Rust',
   setup(build) {
@@ -200,7 +210,7 @@ const results = await Promise.all([
     entrypoints: [entry],
     files: { [entry]: entrySource },
     outdir: out,
-    plugins: [replacements, serverFunctions, absoluteURLs, fontFiles, samePackages, lexicalStyles],
+    plugins: [replacements, pluginComponents, serverFunctions, absoluteURLs, fontFiles, samePackages, lexicalStyles],
     root: import.meta.dir,
     splitting: true,
   }),

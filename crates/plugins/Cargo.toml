@@ -12,17 +12,27 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64.workspace = true
+bytes.workspace = true
+cargohold-app.workspace = true
 cargohold-auth.workspace = true
 cargohold-contracts.workspace = true
+cargohold-db-mongodb.workspace = true
+cargohold-files.workspace = true
+cargohold-http.workspace = true
 cargohold-js.workspace = true
 cargohold-local-api.workspace = true
+futures-core.workspace = true
 http.workspace = true
 indexmap.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
 cargohold.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util"] }

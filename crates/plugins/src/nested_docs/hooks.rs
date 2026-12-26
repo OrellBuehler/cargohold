@@ -110,7 +110,8 @@ pub(super) async fn resave_self(options: &NestedDocsOptions, args: AfterChangeAr
                 row.insert("doc".into(), id.clone().into());
             }
         }
-        other => *other = Value::Array(Vec::new()),
+        Value::Null => breadcrumbs = Value::Array(Vec::new()),
+        _ => return Ok(()),
     }
     let data = Document::from_iter([(name.to_owned(), breadcrumbs)]);
     let is_draft = has_drafts(&args.collection) && !has_status(&doc, "published");

@@ -12,10 +12,10 @@ use crate::apps::plugin_mcp::{
         users,
     },
     globals::site_settings,
+    rbac::test_rbac_plugin,
+    tools::{injecting_plugin, mcp},
 };
 
-// Not ported yet: plugins, plugin-mcp/config.ts:66
-// Not ported yet: plugins (mcpPlugin), plugin-mcp/config.ts:90
 pub fn config(config: Config) -> Config {
     config
         .endpoint(Endpoint::get("/health", |_| {
@@ -49,5 +49,9 @@ pub fn config(config: Config) -> Config {
             })),
             ..LlmInstructions::default()
         })
+        .plugin(test_rbac_plugin())
+        .plugin(injecting_plugin("before"))
+        .plugin(mcp())
+        .plugin(injecting_plugin("after"))
         .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

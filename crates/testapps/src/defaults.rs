@@ -1,14 +1,19 @@
 use std::env;
 
 use cargohold::{
-    AutoLogin, Block, Config, TypescriptDeclare, ValidateArgs, Validity, Value, languages, radio,
-    richtext::*, sharp_transformer, text,
+    AutoLogin, Block, Config, TypescriptDeclare, ValidateArgs, Validity, Value, languages,
+    plugins::mcp::{McpOptions, mcp_plugin},
+    radio,
+    richtext::*,
+    sharp_transformer, text,
 };
 
 const WITHOUT_DEFAULTS: &[&str] = &[
     "database/migrate-to-blocks-as-json",
     "database/migrate-to-blocks-as-json/GENERATED_after_migration.config",
 ];
+
+const WITHOUT_MCP: &[&str] = &["compound-index-require-exists", "llm-instructions"];
 
 fn default_editor() -> Lexical {
     let link = link_feature().fields(|args| {
@@ -86,6 +91,9 @@ pub fn with_defaults(app: &str, mut config: Config) -> Config {
             ignore_ts_error: true,
         }
         .into();
+    }
+    if !WITHOUT_MCP.contains(&app) && config.plugin_options::<McpOptions>().is_none() {
+        return config.plugin(mcp_plugin(McpOptions::new()));
     }
     config
 }
