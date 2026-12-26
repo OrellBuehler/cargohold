@@ -128,25 +128,26 @@ fn unique_values_are_checked() {
 }
 
 #[test]
-fn taken_values_are_named_by_a_label_that_is_a_function() {
+fn computed_labels_are_only_in_the_message() {
     run(async {
-        let code = text("code")
-            .unique()
-            .label(Label::new(|_| "The code".into()));
-        let posts = Collection::new("posts").field(code).versions(drafts());
+        let label = Label::new(|i18n| format!("Address ({})", i18n.language));
+        let posts = Collection::new("posts")
+            .field(text("slug").unique().label(label))
+            .versions(drafts());
         let cms = localized(posts).await;
-        let data = document! { "code": "x", "_status": "published" };
+        let data = document! { "slug": "used", "_status": "published" };
         create(&cms, "posts", data.clone()).await;
 
-        let args = Create::new("posts", data.clone())
-            .publish_all_locales(true)
-            .override_access(true);
+        let result = cms.validate(new("posts", data.clone())).await.unwrap();
+        let error = json!({ "locale": "en", "message": "Value must be unique", "path": "slug" });
+        assert_eq!(json!(result)["errors"], json!([error]));
+
+        let args = Create::new("posts", data).override_access(true);
+        let args = args.publish_all_locales(true);
         let error = cms.create(args).await.unwrap_err();
-        assert_eq!(error.message, "The following field is invalid: The code");
-        let result = cms.validate(new("posts", data)).await.unwrap();
-        let expected =
-            json!([{ "locale": "en", "message": "Value must be unique", "path": "code" }]);
-        assert_eq!(json!(result.errors), expected);
+        assert!(error.message.ends_with(" Address (en)"));
+        let errors = json!([{ "message": "Value must be unique", "path": "slug" }]);
+        assert_eq!(error.data.as_ref().unwrap()["errors"], errors);
     });
 }
 

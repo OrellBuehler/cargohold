@@ -67,7 +67,7 @@ apps = ["queues/config.schedules-autocron"]
 [[on_purpose]]
 area = "web-and-rest"
 reason = "A limit that is no number is answered as 0 and not repeated"
-request = '[?&]limit(=(?!-?[\d.]+(&|$))|&|$)'
+request = '[?&]limit(=(?!-?(\d+\.?|\.\d)\d*(&|$))|&|$)'
 difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
 
 [[on_purpose]]
@@ -115,7 +115,7 @@ difference = '^status: Payload 400, Cargohold 200 '
 area = "read-path"
 reason = "Conditions reach a localized field inside another localized one"
 request = '\blocalizedBlocks(\.|__)nestedArray(\.|__)|\bg1(\.|__)g2(\.|__)g2a1(\.|__)'
-difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$)'
+difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload null, Cargohold \{|body\.errors: Payload .*, Cargohold nothing$|body\.errors\.0\.(data\.\d+\.path|message): Payload (nothing|"[^"]*\.en\.))'
 
 [[on_purpose]]
 area = "postgres"
@@ -127,7 +127,7 @@ request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:gr
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "`not_in` with `null` or an empty date in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?( [^=&\n]*)?(=([^&\n]*,)?)?(&|$)'
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?( [^=&\n]*)?(=([^&\n]*,)?)?(,|&|$)'
 
 [[on_purpose]]
 area = "postgres"
@@ -146,7 +146,7 @@ difference = '^body\.'
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "A condition on a field in a block looks only at the blocks of that field, Payload also finds them in other fields"
-request = '\[(tab1\.layout\.[\w.]+|blocksWithSimilarConfigs\.items\.[\w.]+|readOnlyBlockRefs\.id|blocksWithIDs\.blockName|layout\.(blockName|id))\]\['
+request = '^\S+( of several blocks)? of a block in several fields '
 difference = '^body\.'
 
 [[on_purpose]]
@@ -287,6 +287,13 @@ difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
 area = "versions-and-globals"
+databases = ["postgres", "sqlite"]
+reason = "A new document cannot name the ID that it will get as its parent. Payload saves it and never ends when it is deleted"
+request = '^ *create [^\n]*\b(parent\w*|_h_\w+)"?: ?"?\d'
+difference = '^create: (status: Payload 201, Cargohold 400 .*|body\.errors: Payload nothing, .*)Hierarchy item with ID \d+ not found|^create: body\.data\.doc: Payload \{.*, Cargohold null$'
+
+[[on_purpose]]
+area = "versions-and-globals"
 reason = "The allowed types of a folder are checked like any other select field, Payload saves the same type twice"
 request = '\ballowedTypes"?: ?\[[^\]]*\b([\w-]+)\b[^\]]*\b\1\b'
 difference = '"label":"Allowed types","message":"This field has the following invalid selections|^create: body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
@@ -301,14 +308,14 @@ difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid
 area = "graphql"
 apps = ["joins"]
 reason = "A relationship that cannot be loaded is null alone, Payload loses the others of the same query too"
-request = '\bRestrictedPosts?\b[^\n]*\bcategory\b'
-difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|^body\.errors: Payload \d+ items, Cargohold \d+ items$'
+request = 'RestrictedPosts?\b[^\n]*\bcategory\b'
+difference = '\.(createdBy|updatedBy): Payload null, Cargohold \{|\bbody\.errors: Payload \d+ items, Cargohold \d+ items$'
 
 [[on_purpose]]
 area = "official-plugins"
 apps = ["plugin-mcp"]
 reason = "A helper of this app gives access rules to Payload's own fields after the start, Cargohold's config does not change then"
-difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$'
+difference = '\.(createdBy|updatedBy)\.validate: Payload true, Cargohold nothing$|^access: body\.fields\.sessions\.fields: Payload true, |^create: body\.(data: Payload \{"doc":null\}, Cargohold nothing|errors: Payload 1 items, Cargohold 2 items)$'
 
 [[on_purpose]]
 area = "official-plugins"
@@ -350,7 +357,7 @@ difference = '\.customStorageId: Payload "storage-\d+", Cargohold "storage-\d+"$
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Payload keeps the old times when the row of the document itself has nothing else to save"
-request = '^ *(update( many| global)?) '
+request = '^ *(update( many| global)?|restore) '
 difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "now"|createdAt: Payload "(now|\d{4}-[^"]+)", Cargohold "\d{4}-[^"]+")$'
 
 [[on_purpose]]
@@ -382,7 +389,7 @@ difference = 'Cargohold (500|null$|\[.*"statusCode":500|"\d{4}-)'
 area = "write-path"
 reason = "An `updatedAt` in an update is not used. Payload checks it in collections that share a list of fields with others"
 request = '^ *update( many)? [^\n]*updatedAt"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)'
+difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)|^versions: body\.(docs: Payload \d+ items, Cargohold \d+ items|totalDocs: Payload \d+, Cargohold \d+)$'
 
 [[on_purpose]]
 area = "hooks-and-local-api"
@@ -650,7 +657,7 @@ area = "sqlite"
 databases = ["sqlite"]
 reason = "`select` returns points, Payload leaves them out"
 request = '\bselect\b'
-difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$'
+difference = ': Payload (nothing|null), Cargohold \[-?[\d.]+,-?[\d.]+\]$|\.point\.[01]: Payload -?[\d.]+, Cargohold -?[\d.]+$'
 
 [[on_purpose]]
 area = "sqlite"

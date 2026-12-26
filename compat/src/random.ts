@@ -422,6 +422,7 @@ export const withServers = async <T>(
   { app, database, ownDatabases = false }: { app: string; database: string; ownDatabases?: boolean },
   use: (both: {
     api: string
+    broken: Difference[]
     call: (method: string, args: (side: number) => object) => Promise<[any, any]>
     collections: Collection[]
     config: any
@@ -481,16 +482,21 @@ export const withServers = async <T>(
     }
 
     const writers = ownDatabases ? [payload, cargohold] : [payload]
-    const call = (method: string, args: (side: number) => object) =>
-      Promise.all(
-        writers.map(async ({ url }, side) => {
-          const answer = await fetch(`${url}/__test/call`, {
-            body: JSON.stringify({ args: args(side), method, target: 'payload' }),
-            method: 'POST',
-          })
-          return answer.json()
+    const broken: Difference[] = []
+    const call = async (method: string, args: (side: number) => object) => {
+      const [one, other] = await Promise.all(
+        writers.map(async (server, side) => {
+          const asked = JSON.stringify({ args: args(side), method, target: 'payload' })
+          const { body } = await server.send('/__test/call', { body: asked, method: 'POST' })
+          const isAnswered = typeof (body as any)?.ok === 'boolean'
+          return { answer: isAnswered ? body : { error: { message: 'no answer' }, ok: false }, asked, isAnswered }
         }),
-      ) as Promise<[any, any]>
+      )
+      if (one!.isAnswered && other?.isAnswered === false) {
+        broken.push({ asked: other.asked, count: 1, difference: `${method}: Payload an answer, Cargohold no answer` })
+      }
+      return [one!.answer, other?.answer] as [any, any]
+    }
 
     const email = 'dev@payloadcms.com'
     const { auth } = (config.collections as Collection[]).find(({ slug }) => slug === config.admin.user)!
@@ -547,6 +553,7 @@ export const withServers = async <T>(
     const types = ((await send(() => post(schemaQuery)))[0].body as any)?.data?.__schema.types as SchemaType[] | undefined
     return await use({
       api,
+      broken,
       call,
       collections,
       config,

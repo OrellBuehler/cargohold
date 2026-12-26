@@ -90,6 +90,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
   bun compat/run.ts writes fields --seed 7 --ask 'create group-fields {}' --ask 'update group-fields {"group":{"text":"a"}}'
   ```
 
+- **No answer:** when Cargohold stops or gives no answer to one of the documents that are stored at the start, the report shows that call and the run goes on.
 - **On purpose:** the differences in `random.toml` count here too, matched against the writes as the report shows them.
 - **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows.
 - **Globals:** a round first empties the global, or fills it with the same values where it has required fields. When it differs already after that, the round before left it different: the report shows that round with `read before`.

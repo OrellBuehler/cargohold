@@ -17,6 +17,7 @@ pub struct ErrorParts {
     pub message: String,
     pub status: StatusCode,
     pub data: Option<Value>,
+    pub field_errors: Option<Vec<FieldError>>,
     pub is_public: bool,
     pub source: Option<Source>,
 }
@@ -58,7 +59,7 @@ impl<E: StdError + Send + Sync + 'static> From<E> for Error {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FieldError {
-    #[serde(skip_serializing_if = "has_no_text")]
+    #[serde(skip_serializing_if = "is_no_data")]
     pub label: Option<Label>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
@@ -68,8 +69,8 @@ pub struct FieldError {
     pub table_name: Option<String>,
 }
 
-fn has_no_text(label: &Option<Label>) -> bool {
-    !matches!(label, Some(Label::Text(_) | Label::Languages(_)))
+fn is_no_data(label: &Option<Label>) -> bool {
+    matches!(label, None | Some(Label::Function(_) | Label::Element(_)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +86,7 @@ impl Error {
             message: message.into(),
             status,
             data: None,
+            field_errors: None,
             is_public: status != StatusCode::INTERNAL_SERVER_ERROR,
             source: None,
         }))
@@ -234,7 +236,9 @@ impl Error {
             None => None,
         };
         data.insert("errors".into(), json!(errors));
-        Self::named("ValidationError", message, StatusCode::BAD_REQUEST).with_data(data)
+        let mut error = Self::named("ValidationError", message, StatusCode::BAD_REQUEST);
+        error.field_errors = Some(errors);
+        error.with_data(data)
     }
 }
 
@@ -297,6 +301,7 @@ impl From<SerializedError> for Error {
             message: error.message,
             status: StatusCode::from_u16(error.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             data: error.data,
+            field_errors: None,
             is_public: error.is_public,
             source: None,
         }))
