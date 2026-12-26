@@ -102,7 +102,7 @@ impl Payload {
 
     async fn open(&self) -> Result<Outgoing> {
         let chunks = match self {
-            Self::Bytes(bytes) => Chunks::Once(Some(bytes.clone()).filter(|_| !bytes.is_empty())),
+            Self::Bytes(bytes) => Chunks::Once((!bytes.is_empty()).then(|| bytes.clone())),
             Self::File {
                 path,
                 start,
