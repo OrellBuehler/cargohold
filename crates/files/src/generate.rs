@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, File, Req, Result, SanitizedCollection, Upload, Value,
+    Document, DocumentExt, Error, File, FileToSave, Req, Result, SanitizedCollection, Upload, Value,
 };
 use http::StatusCode;
 use tracing::error;
@@ -15,7 +15,7 @@ use crate::{
     fetch::download,
     local::{directory, file_at, path_in},
     names::is_image,
-    output::{Built, FileToSave, Output, built_at_request},
+    output::{Built, Output, built_at_request},
     plan::{Earlier, HookOwner, Outcome, Planner, Rebuild, Stage},
     run::{Runner, with_transforms},
     source::source_of,

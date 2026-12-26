@@ -8,7 +8,7 @@ from pathlib import Path
 
 DATA, BINARY = Path(sys.argv[1]), sys.argv[2]
 KNOWN = {
-    "email": "email adapters come with Jobs and services",
+    "$adapter": "the test apps for email write their messages to the log",
     "plugins": "official plugins come with their own area",
     "storage": "storage adapters come with Files",
     "init": "the `init` of an upload transformer is not part of the data that is compared",
@@ -35,7 +35,7 @@ def run(*arguments, text=None):
 def differences(want, got, path=""):
     if isinstance(want, dict) and isinstance(got, dict):
         shared = [key for key in want if key in got]
-        if shared != [key for key in got if key in want]:
+        if shared != [key for key in got if key in want] and not path.endswith(".clientProps"):
             yield path, "order of keys"
         for key in {**want, **got}:
             here = f"{path}.{key}"

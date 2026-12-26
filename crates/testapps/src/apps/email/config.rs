@@ -1,5 +1,6 @@
 use cargohold::{
-    Config, ImageSize, SharpCollection, TypescriptConfig, UploadConfig, sharp_transformer,
+    Config, ImageSize, SharpCollection, TypescriptConfig, UploadConfig, console_email,
+    sharp_transformer,
 };
 
 use crate::apps::email::{
@@ -7,9 +8,9 @@ use crate::apps::email::{
     globals::menu,
 };
 
-// Not ported yet: email (nodemailerAdapter), email/config.ts:25
 pub fn config(config: Config) -> Config {
     config
+        .email(console_email())
         .collection(posts::posts_collection())
         .collection(media::media_collection())
         .global(menu::menu_global())

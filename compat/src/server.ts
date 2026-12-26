@@ -25,12 +25,12 @@ export class Server {
     this.child?.kill()
   }
 
-  async get(path: string, headers: Headers): Promise<Answer> {
+  async send(path: string, init: RequestInit): Promise<Answer> {
     await this.starting
     const { child, url } = this
     try {
-      const response = await fetch(`${url}${path}`, { headers, signal: AbortSignal.timeout(20_000) })
-      const text = await response.text()
+      const response = await fetch(`${url}${path}`, { ...init, signal: AbortSignal.timeout(20_000) })
+      const text = (await response.text()).replaceAll(url, 'http://server')
       try {
         return { body: JSON.parse(text), status: response.status }
       } catch {
@@ -52,6 +52,10 @@ export class Server {
     }
   }
 
+  private async drain(reader: ReadableStreamDefaultReader<Uint8Array>) {
+    while (!(await reader.read()).done);
+  }
+
   private async launch() {
     const log = `${this.log}.${++this.launches}.log`
     const child = Bun.spawn([...this.command, '--port', '0', '--stop-with-stdin'], {
@@ -65,16 +69,18 @@ export class Server {
       stdin: 'pipe',
       stdout: 'pipe',
     })
+    const reader = child.stdout.getReader()
     const decoder = new TextDecoder()
     let output = ''
-    for await (const chunk of child.stdout) {
-      output += decoder.decode(chunk, { stream: true })
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      output += decoder.decode(part.value, { stream: true })
       const line = output
         .split('\n')
         .find((text) => text.startsWith('{"') && text.includes('"ready"') && text.endsWith('}'))
       if (line) {
         this.url = JSON.parse(line).url
         this.child = child
+        void this.drain(reader)
         return
       }
     }

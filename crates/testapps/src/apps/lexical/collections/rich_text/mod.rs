@@ -1,24 +1,29 @@
 pub mod blocks;
 
 use cargohold::{
-    Block, Collection, CollectionAdmin, Error, Field, FieldAdmin, FieldHookArgs, FieldHookOutput,
-    Result, blocks, code, document, json, rich_text,
-    richtext::{blocks_feature, lexical, link_feature, tree_view_feature, upload_feature},
+    Block, Collection, CollectionAdmin, Field, FieldAdmin, Result, blocks, json, rich_text,
+    richtext::{
+        HtmlArgs, HtmlConverters, blocks_feature, html_field, lexical, link_feature,
+        tree_view_feature, upload_feature,
+    },
     select, text,
 };
 
-// Not ported yet:  of a package
-//
-// async({currentDepth,depth,draft,overrideAccess,req,showHiddenFields,siblingData})=>{const lexicalFieldData=siblingData[lexicalFieldName];if(!lexicalFieldData){return""}const htmlPopulateFn=await getPayloadPopulateFn({currentDepth:currentDepth??0,depth:depth??req.payload.config.defaultDepth,draft:draft??false,overrideAccess:overrideAccess??false,req,showHiddenFields:showHiddenFields??false});return await convertLexicalToHTMLAsync({converters,data:lexicalFieldData,populate:htmlPopulateFn})}
-fn lexical_custom_fields_html_after_read(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(" of a package"))
-}
-
-// Not ported yet:  of a package
-//
-// ({siblingData})=>{delete siblingData[htmlFieldName];return null}
-fn lexical_custom_fields_html_before_change(_: FieldHookArgs) -> Result<FieldHookOutput> {
-    Err(Error::not_implemented(" of a package"))
+async fn link(args: HtmlArgs) -> Result<String> {
+    let children = args.children().await;
+    let fields = &args.node["fields"];
+    let href = match fields["linkType"].as_str() {
+        Some("internal") => "#",
+        _ => fields["url"].as_str().unwrap_or_default(),
+    };
+    let new_tab = match fields["newTab"].as_bool() {
+        Some(true) => " rel=\"noopener noreferrer\" target=\"_blank\"",
+        _ => "",
+    };
+    Ok(format!(
+        "<a{} href=\"{href}\"{new_tab}>{children}</a>",
+        args.style_attribute
+    ))
 }
 
 pub fn rich_text_fields() -> Collection {
@@ -63,14 +68,8 @@ pub fn rich_text_fields() -> Collection {
                 })),
         )
         .field(
-            code("lexicalCustomFields_html")
-                .admin(
-                    FieldAdmin::new()
-                        .editor_options(document! { "language": "html" })
-                        .hidden(true),
-                )
-                .after_read(lexical_custom_fields_html_after_read)
-                .before_change(lexical_custom_fields_html_before_change),
+            html_field("lexicalCustomFields_html", "lexicalCustomFields")
+                .converters(HtmlConverters::default().node("link", link)),
         )
         .field(
             rich_text("lexical")

@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     future::poll_fn,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     task::{
@@ -60,7 +60,8 @@ struct Driving<'a>(&'a Loader);
 
 struct Running<'a> {
     loader: &'a Loader,
-    batches: VecDeque<(String, Load, Scope, IndexSet<Id>)>,
+    key: String,
+    ids: IndexSet<Id>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -109,10 +110,8 @@ impl Drop for Driving<'_> {
 impl Drop for Running<'_> {
     fn drop(&mut self) {
         let mut state = lock(&self.loader.state);
-        for (key, _, _, ids) in self.batches.drain(..) {
-            if let Some(batch) = state.batches.get_mut(&key) {
-                batch.queued.extend(ids);
-            }
+        if let Some(batch) = state.batches.get_mut(&self.key) {
+            batch.queued.extend(self.ids.drain(..));
         }
         state.wake();
     }
@@ -176,41 +175,38 @@ impl Loader {
             requested = now;
             tick().await;
         }
-        let batches = lock(&self.state)
+        let next = lock(&self.state)
             .batches
             .iter_mut()
-            .filter(|(_, batch)| !batch.queued.is_empty())
+            .find(|(_, batch)| !batch.queued.is_empty())
             .map(|(key, batch)| {
-                let ids = std::mem::take(&mut batch.queued);
-                (key.clone(), batch.load.clone(), batch.scope.clone(), ids)
-            })
-            .collect();
-        let mut running = Running {
-            loader: self,
-            batches,
-        };
-        drop(driving);
-
-        while let Some((key, load, scope, ids)) = running.batches.front() {
-            let docs = fetch(req, load, scope, ids).await;
-            let mut state = lock(&self.state);
-            if let Some(batch) = state.batches.get_mut(key) {
-                let missing = match docs {
-                    Ok(docs) => {
-                        batch.slots.extend(docs);
-                        Slot::Loaded(None)
-                    }
-                    Err(error) => Slot::Failed(Arc::new(error)),
+                let running = Running {
+                    loader: self,
+                    key: key.clone(),
+                    ids: std::mem::take(&mut batch.queued),
                 };
-                for id in ids {
-                    if let Some(slot @ Slot::Waiting) = batch.slots.get_mut(id) {
-                        *slot = missing.clone();
-                    }
+                (running, batch.load.clone(), batch.scope.clone())
+            });
+        drop(driving);
+        let Some((mut running, load, scope)) = next else {
+            return;
+        };
+
+        let docs = fetch(req, &load, &scope, &running.ids).await;
+        let ids = std::mem::take(&mut running.ids);
+        if let Some(batch) = lock(&self.state).batches.get_mut(&running.key) {
+            let missing = match docs {
+                Ok(docs) => {
+                    batch.slots.extend(docs);
+                    Slot::Loaded(None)
+                }
+                Err(error) => Slot::Failed(Arc::new(error)),
+            };
+            for id in &ids {
+                if let Some(slot @ Slot::Waiting) = batch.slots.get_mut(id) {
+                    *slot = missing.clone();
                 }
             }
-            state.wake();
-            drop(state);
-            running.batches.pop_front();
         }
     }
 }

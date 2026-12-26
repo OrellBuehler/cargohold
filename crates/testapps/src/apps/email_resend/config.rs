@@ -1,6 +1,7 @@
-use cargohold::{Config, TypescriptConfig};
+use cargohold::{Config, TypescriptConfig, console_email};
 
-// Not ported yet: email (resendAdapter), email-resend/config.ts:22
 pub fn config(config: Config) -> Config {
-    config.typescript(TypescriptConfig::new().output_file("payload-types.ts"))
+    config
+        .email(console_email())
+        .typescript(TypescriptConfig::new().output_file("payload-types.ts"))
 }

@@ -1,4 +1,4 @@
-# Test apps that `bun compat/run.ts random` leaves out.
+# Test apps that `bun compat/run.ts random` and `writes` leave out.
 
 [[excluded]]
 reason = "Payload itself cannot create the tables of this app on Postgres"
@@ -26,4 +26,173 @@ apps = ["plugin-stripe"]
 
 [[excluded]]
 reason = "A template of Payload and not a test app, so `loopback.sh` cannot start it"
-apps = ["templates/blank", "templates/ecommerce", "templates/website"]
+apps = ["templates/blank", "templates/ecommerce", "templates/website", "templates/with-postgres"]
+
+[[excluded]]
+reason = "Our own example for the port tool, Payload has no test app of this name"
+apps = ["port-example"]
+
+# Differences that an area has decided on and written down on its page. The area adds them here.
+# `request` is matched against the decoded request, followed by one line for each part of it, such as
+# "point exists" or "sort text many". `difference` is matched against the line of the report.
+# A status 5xx or no answer needs a `difference` that names it.
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "A limit that is no number is answered as 0 and not repeated"
+request = '[?&]limit=(?!-?[\d.]+(&|$))'
+difference = '^body\.(limit|pagingCounter|hasNextPage|nextPage|hasPrevPage|prevPage): '
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "A page that is no number is page 1"
+request = '[?&]page=(?!-?[\d.]+(&|$))'
+difference = '^body\.(page|pagingCounter|hasNextPage|nextPage): '
+
+[[on_purpose]]
+area = "web-and-rest"
+reason = "A condition without an operator is an error, Payload drops it in production"
+request = '[?&]where(=?&|\S*\[(?!((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\])[^\[\]=]+\]=(&|$)|[^=&\n]*(&|$)|[^=&\n]*\[[^\]=&\n]*=)'
+difference = '^(status: Payload 200, Cargohold 400 .*cannot be queried|body\.errors\.0\.)'
+
+[[on_purpose]]
+area = "read-path"
+reason = "With `false` and another value in one `select`, only the fields with `false` are left out"
+request = '(select[^=\n]*=(?!false(&|$))[^\n]*&select[^=\n]*=false(&|$))|(select[^=\n]*=false&([^\n]*&)?select[^=\n]*=(?!false(&|$)))'
+difference = ': Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "read-path"
+reason = "All paths that a condition may not use are listed, Payload answers before its last checks inside `and` and `or` are done"
+request = 'where\S*\[(and|or)\]'
+difference = '^body\.errors\.0\.data: Payload \d+ items, Cargohold \d+ items$'
+
+[[on_purpose]]
+area = "read-path"
+reason = "`all` with IDs works on a join field over a has-many relationship, the SQL adapter of Payload refuses it"
+request = '^join all'
+difference = '^status: Payload 400, Cargohold 200 '
+
+[[on_purpose]]
+area = "read-path"
+reason = "Conditions reach a localized field inside another localized one"
+request = '\[localizedBlocks\.nestedArray\.'
+difference = '^status: Payload 400, Cargohold 200 '
+
+[[on_purpose]]
+area = "postgres"
+reason = "All operators on one path count, Payload skips some of them"
+request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]'
+
+[[on_purpose]]
+area = "postgres"
+reason = "`not_in` with `null` in the list matches the documents that have another value"
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)'
+
+[[on_purpose]]
+area = "postgres"
+reason = "`exists` works on point fields"
+request = '^point exists'
+
+[[on_purpose]]
+area = "postgres"
+reason = "A condition on a field that several block types have asks all of them, Payload asks only the first"
+request = '^\S+ of several blocks '
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Conditions inside JSON take any value"
+request = '^(json|richText)\.nope '
+difference = '^status: Payload 400, Cargohold 200 '
+
+[[on_purpose]]
+area = "postgres"
+reason = "`in` and `not_in` work with a single `true` or `false`"
+request = '\[(not_)?in\](\[\d*\])?=(true|false)(&|$)'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
+request = '^select=(false)?$'
+difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold '
+
+[[on_purpose]]
+area = "postgres"
+reason = "An empty page with `limit=0` says so"
+difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
+
+[[on_purpose]]
+area = "postgres"
+reason = "The `_` in the name of a list is no placeholder for any character"
+request = '\[\S*related_sections\S*\]\['
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Sorting by a field inside an array, a block or a has-many field gives full pages"
+request = '^sort \S+ many$'
+
+[[on_purpose]]
+area = "postgres"
+reason = "A document that points to another one twice appears once in the join field there"
+difference = '\.docs: Payload \d+ items, some twice, Cargohold \d+ items$'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "The title of this collection is the ID. Payload cannot build a path from a number and leaves out the paths and the ID"
+request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
+difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "write-path"
+reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
+request = '"_status":(?!"(draft|published)"|null)'
+difference = '^[\w ]+: body\.errors\.0\.'
+
+[[on_purpose]]
+area = "write-path"
+reason = "An ID that is no number is refused, Payload stores the document with the ID NaN"
+request = '^create .*"id":'
+difference = '^create: status: Payload 2\d\d, Cargohold 400 .*"message":"This field is required\.","path":"id"'
+
+[[on_purpose]]
+area = "postgres"
+reason = "The filter of related posts is `not_in` with `null` in the list, which finds the documents with another ID"
+request = '^ *(create|update( many)?) posts\S* .*"relatedPosts":'
+difference = '^[\w ]+: (body\.errors\.0\.|status: Payload 400, Cargohold 20\d )'
+
+[[on_purpose]]
+area = "versions-and-globals"
+reason = "The ID 0 in a field for several folders or tags is not found, Payload ignores it"
+request = '"\w+":(0|\[.*\b0\b.*\])'
+difference = 'Hierarchy item with ID 0 not found'
+
+[[on_purpose]]
+area = "files"
+reason = "Images have the size and format that Payload gives them, but not the same bytes"
+request = 'with (\S+\.(jpg|png|webp)|image-as-pdf\.pdf)( |$)|(?<![\s\S])(?![\s\S]* with \S+\.)'
+difference = '\.filesize: Payload \d+, Cargohold \d+$'
+
+[[on_purpose]]
+area = "hooks-and-local-api"
+reason = "Hooks get `override_access` as false over REST and GraphQL, Payload leaves it undefined there"
+difference = 'OverrideAccess: Payload nothing, Cargohold false$'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "Cargohold has no JavaScript stack to show"
+difference = '^([\w ]+: )?body\.stack: Payload .*, Cargohold nothing$'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "The hooks of this collection answer with the whole config as text, which `config` compares"
+request = '^(/|[\w ]+ )data-hooks\b'
+difference = 'ollection'
+
+[[on_purpose]]
+area = "test-harness"
+reason = "The documents of this collection grow so fast with the depth that Payload does not answer in time either"
+request = '^/unrestricted\?.*depth='
+difference = 'Cargohold no answer'

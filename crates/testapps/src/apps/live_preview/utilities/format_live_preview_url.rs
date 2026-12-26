@@ -1,53 +1,38 @@
-use cargohold::{Error, Result, UrlArgs};
+use cargohold::{
+    EntityConfig, Find, LocalApi, UrlArgs, field,
+    js::{Js, Prop},
+};
 
-// Not ported yet: live-preview/utilities/formatLivePreviewURL.ts:3
-//
-// async ({
-//   data,
-//   collectionConfig,
-//   req,
-// }) => {
-//   let baseURL = `/live-preview`
-//
-//   // You can run async requests here, if needed
-//   // For example, multi-tenant apps may need to lookup additional data
-//   if (data?.tenant) {
-//     try {
-//       const fullTenant = await req.payload
-//         .find({
-//           collection: 'tenants',
-//           where: {
-//             id: {
-//               equals: data.tenant,
-//             },
-//           },
-//           limit: 1,
-//           depth: 0,
-//           overrideAccess: true,
-//         })
-//         .then((res) => res?.docs?.[0])
-//
-//       if (fullTenant?.clientURL) {
-//         // Note: appending a fully-qualified URL here won't work for preview deployments on Vercel
-//         baseURL = `${fullTenant.clientURL}/live-preview`
-//       }
-//     } catch (e) {
-//       console.error(e)
-//     }
-//   }
-//
-//   // Format the URL as needed, based on the document and data
-//   // I.e. append '/posts' to the URL if the document is a post
-//   // You can also do this on individual collection or global config, if preferred
-//   const isPage = collectionConfig && collectionConfig.slug === 'pages'
-//   const isHomePage = isPage && data?.slug === 'home'
-//
-//   return `${baseURL}${
-//     !isPage && collectionConfig ? `/${collectionConfig.slug}` : ''
-//   }${!isHomePage && data?.slug ? `/${data.slug}` : ''}`
-// }
-pub fn format_live_preview_url(_: UrlArgs) -> Result<Option<String>> {
-    Err(Error::not_implemented(
-        "live-preview/utilities/formatLivePreviewURL.ts:3",
-    ))
+pub async fn format_live_preview_url(args: UrlArgs) -> String {
+    let mut base = String::from("/live-preview");
+    let tenant = args.data.prop("tenant");
+    if tenant.is_truthy() {
+        let find = Find::new("tenants")
+            .filter(field("id").equals(tenant.cloned().unwrap_or_default()))
+            .limit(1)
+            .depth(0)
+            .override_access(true);
+        if let Ok(found) = args.req.cms.find(find).await {
+            let url = found
+                .docs
+                .first()
+                .and_then(|doc| doc.get("clientURL")?.as_str());
+            if let Some(url) = url.filter(|url| !url.is_empty()) {
+                base = format!("{url}/live-preview");
+            }
+        }
+    }
+    let collection = match &args.entity {
+        EntityConfig::Collection(collection) => Some(collection.slug.as_str()),
+        EntityConfig::Global(_) => None,
+    };
+    let is_page = collection == Some("pages");
+    if let Some(slug) = collection.filter(|_| !is_page) {
+        base += &format!("/{slug}");
+    }
+    let slug = args.data.prop("slug");
+    if slug.is_truthy() && !(is_page && slug.is("home")) {
+        base += &format!("/{}", slug.to_text());
+    }
+    base
 }

@@ -38,7 +38,7 @@ pub use endpoints::{endpoints, root_endpoints};
 pub use extract::{extract_token, without_cross_site_user};
 pub use fields::{before_read, fields};
 pub use keyring::{Encryption, Keyring};
-pub use mail::send_verification_email;
+pub use mail::{request_origin, send_verification_email};
 pub use password::{PasswordHash, hash_password};
 pub use refresh::{Redeemed, redeem_refresh_token};
 pub use register::{change_password, ensure_username_or_email, register};

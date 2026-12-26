@@ -1,6 +1,9 @@
 use cargohold::{Block, text};
 
-// Not ported yet: jsx, lexical-mdx/mdx/jsxBlocks/TextContainer.ts:5
+use super::text_jsx;
+
 pub fn text_container_block() -> Block {
-    Block::new("TextContainer").field(text("text"))
+    Block::new("TextContainer")
+        .field(text("text"))
+        .jsx(text_jsx("text"))
 }

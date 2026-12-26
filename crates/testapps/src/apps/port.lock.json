@@ -1885,10 +1885,10 @@
     "lexical_access_control": "56cb4c0c"
   },
   "lexical/collections/lexical_autosave.rs": {
-    "block_title_after_change": "962768a1",
+    "block_title_after_change": "removed",
     "lexical_autosave": "f057cbd3",
     "link_block": "a0d4f339",
-    "relationship_in_link_after_change": "4b1d5ca1",
+    "relationship_in_link_after_change": "removed",
     "text_block": "a36af896"
   },
   "lexical/collections/lexical_autosave_block.rs": {
@@ -2025,8 +2025,8 @@
     "upload_and_rich_text_block": "852c082d"
   },
   "lexical/collections/rich_text/mod.rs": {
-    "lexical_custom_fields_html_after_read": "24986f3a",
-    "lexical_custom_fields_html_before_change": "9ff3d9f2",
+    "lexical_custom_fields_html_after_read": "removed",
+    "lexical_custom_fields_html_before_change": "removed",
     "rich_text_fields": "4ea78865",
     "rich_text_fields_fields": "8d185f59",
     "text_block": "9a743007"

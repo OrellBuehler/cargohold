@@ -12,13 +12,14 @@ import {
 } from './src/checkout.ts'
 import { compareTranscripts } from './src/compare.ts'
 import { checkRecorded, compareApps, findConfigs, startPortedApps } from './src/config.ts'
-import { compareRandomRequests, writeDatabaseAdapter } from './src/random.ts'
+import { askBoth, compareRandomRequests, type Purpose, writeDatabaseAdapter } from './src/random.ts'
+import { compareRandomWrites, writeToBoth } from './src/writes.ts'
 import {
   matches,
   readAreas,
   readExclusions,
   readPassLists,
-  readRandomExclusions,
+  readRandomRules,
   readReference,
   readUnreachable,
   suiteOf,
@@ -32,7 +33,6 @@ import {
   portedApps,
   type Results,
   runSuites,
-  split,
   type Target,
   type TestResult,
   writeTimings,
@@ -51,6 +51,7 @@ const usage = `bun compat/run.ts <command>
   mixed [suite...]       run suites on one database, Payload and Cargohold taking turns
   loopback [suite...]    run suites through the stand-in with real Payload behind it
   random [app...]        send the same random requests to both and compare the answers
+  writes [app...]        the same with random creates, updates and deletes, each server with its own database
   pass                   run every test in compat/pass against Cargohold, all have to pass
 
 A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec.ts.
@@ -59,25 +60,26 @@ A suite is a folder in Payload's test/, or one file in it, such as sort/int.spec
   --add                  try: add the tests that pass to the list of --area
   --record               reference: write what passed to compat/reference
                          loopback: write what failed to compat/unreachable
-  --part N/M             reference: only part N of M
   --ported               config: compare what the ported apps define, not Payload's own input
   --saved                config: compare with what the last run got from Payload
   --jobs N               run N suites at the same time
   --retry N              repeat a failed test up to N times
-  --seconds N            random: how long to send requests to each app
-  --seed N               random: repeat the requests of an earlier run
+  --seconds N            random, writes: how long to send requests to each app
+  --seed N               random, writes: repeat the requests of an earlier run
+  --ask REQUEST          random: send only this request, such as '/posts?limit=1', and show both answers
+                         writes: send only this write, as the report shows it, such as 'create posts {"title":"a"}'
   --database NAME        postgres (default), sqlite or mongodb
 
-config, pass, random and try need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
+config, pass, random, try and writes need CARGOHOLD_TESTAPP, the path of the cargohold-testapp program.`
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
   options: {
     add: { default: false, type: 'boolean' },
     area: { type: 'string' },
+    ask: { multiple: true, type: 'string' },
     database: { default: 'postgres', type: 'string' },
     jobs: { default: String(Math.max(1, Math.min(4, os.availableParallelism()))), type: 'string' },
-    part: { default: '1/1', type: 'string' },
     ported: { default: false, type: 'boolean' },
     saved: { default: false, type: 'boolean' },
     record: { default: false, type: 'boolean' },
@@ -144,7 +146,6 @@ const selectFiles = async (chosen: string[]) => {
 
 const reference = async () => {
   await prepare()
-  const [part, parts] = options.part.split('/').map(Number) as [number, number]
   const { ignored, owners } = await readAreas()
   const found = await selectFiles(suites)
   const all = found.filter((file) => !ignored.has(suiteOf(file)))
@@ -152,7 +153,7 @@ const reference = async () => {
   const patterns = exclusions.flatMap(({ tests }) => tests)
   const excluded = (id: string) => patterns.some((pattern) => matches(pattern, id))
   const wholeFiles = new Set(patterns.filter((pattern) => pattern.endsWith('.spec.ts')))
-  const files = (await split(all, parts))[part - 1]!.filter((file) => !wholeFiles.has(file))
+  const files = all.filter((file) => !wholeFiles.has(file))
 
   const results = await runSuites({
     database,
@@ -203,7 +204,7 @@ const reference = async () => {
     }
   }
 
-  await report(`## Real Payload on ${database}, part ${options.part}\n`)
+  await report(`## Real Payload on ${database}\n`)
   await table(results)
   await report('')
   for (const suite of new Set(found.map(suiteOf))) {
@@ -362,13 +363,19 @@ const loopback = async () => {
   )
 }
 
-const random = async () => {
+const random = async (compare: typeof compareRandomRequests | typeof compareRandomWrites = compareRandomRequests) => {
   await prepare()
   await writeDatabaseAdapter(database)
+  if (options.ask) {
+    const askOnce = compare === compareRandomWrites ? writeToBoth : askBoth
+    console.log(JSON.stringify(await askOnce(suites[0]!, database, Number(options.seed), options.ask), null, 2))
+    return finish([])
+  }
   const ported = await portedApps()
   const problems: string[] = []
-  await report(`## Random requests to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
-  const exclusions = await readRandomExclusions()
+  await report(`## Random ${command === 'writes' ? 'writes' : 'requests'} to Payload and Cargohold on ${database}, seed ${options.seed}\n`)
+  const { exclusions, purposes } = await readRandomRules()
+  const onPurpose = new Map<Purpose, number>(purposes.map((purpose) => [purpose, 0]))
   const queue = suites.length ? [...suites] : [...ported].sort()
   const check = async (app: string) => {
     if (!ported.has(app)) {
@@ -377,19 +384,29 @@ const random = async () => {
     if (exclusions.has(app)) {
       return report(`- not run, ${app}: ${exclusions.get(app)}`)
     }
-    const result = await compareRandomRequests({
+    const result = await compare({
       app,
       database,
+      purposes,
       seconds: Number(options.seconds),
       seed: Number(options.seed),
     })
     if (!result) {
       return report(`- not run, ${app}: all its collections have logins or uploads`)
     }
-    const { accepted, differences, documents, loggedIn, requests, unanswered } = result
+    const { accepted, differences, documents, loggedIn, requests } = result
+    if (!accepted) {
+      return report(`- not run, ${app}: Payload accepted none of the ${requests} random writes`)
+    }
+    const unanswered = 'unanswered' in result ? result.unanswered : 0
+    const answered = 'cases' in result ? `${accepted} of ${result.cases} rounds` : accepted
+    result.onPurpose.forEach((count, purpose) => onPurpose.set(purpose, onPurpose.get(purpose)! + count))
     await report(
-      `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${accepted} answered with 200 by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
+      `- ${app}: ${requests} requests ${loggedIn ? '' : 'without a login '}on ${documents} documents, ${answered} answered with success by Payload${unanswered ? `, ${unanswered} not answered by it` : ''}, ${differences.length} kinds of difference`,
     )
+    for (const slug of 'stuck' in result ? result.stuck : []) {
+      await report(`- not run, ${app}, ${slug}: Payload cannot delete its documents again`)
+    }
     problems.push(
       ...differences
         .slice(0, 50)
@@ -406,6 +423,10 @@ const random = async () => {
       }
     }),
   )
+  await report('\nRequests that differ on purpose:\n')
+  for (const [{ area, reason }, count] of onPurpose) {
+    await report(`- ${count}, ${area}: ${reason}`)
+  }
   await finish(problems)
 }
 
@@ -510,11 +531,12 @@ const commands: Record<string, () => Promise<void>> = {
   loopback,
   mixed: () => tryOut('mixed'),
   pass,
-  random,
+  random: () => random(),
   reference,
   services,
   try: () => tryOut(),
   update: pinNewest,
+  writes: () => random(compareRandomWrites),
 }
 
 if (!command || !commands[command]) {

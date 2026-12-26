@@ -19,13 +19,6 @@ Turns an app written in Rust into the same finished config that Payload would bu
 - **Command line:** `cargohold::run(config::config)` is the `main` of an app. It serves the app (`start`), and has Payload's commands with the same options, help texts, output and errors. `generate:graphQLSchema` replaces `payload-graphql generate:schema`. Commands of the app itself are added with `Config::command`. `bun crates/cli/update.ts` copies the definitions of Payload's commands and records what they print.
 - **Tool:** `cargohold new <folder>` creates an app from `crates/cli/template`, with the same dependency checks as this repository. `cargohold dev` builds and starts it, and again when a file changes. `cargohold build` makes the program for a server. All other commands are run by the app. `.github/scripts/template.sh` takes a new app through all of this in CI.
 
-Functions that answer "is not implemented yet" when they are used, and the area that writes them:
-
-| Function | Area |
-| --- | --- |
-| Query presets: the check that nobody locks themselves out (`crates/app/src/presets.rs`) | Jobs and services |
-| The task that publishes on a schedule (`crates/app/src/system.rs`) | Jobs and services |
-
 Choices:
 
 - A function of an app cannot come out of a saved config, so functions are compared by place, not by what they do.

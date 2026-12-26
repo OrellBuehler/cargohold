@@ -73,6 +73,10 @@ export const cargoholdPlugin = (replace: boolean): Plugin => ({
       )
     }
 
+    if (file === 'lexical-mdx/int.spec.ts') {
+      changed = replaceOnce(changed, "'./mdx/hooks.js'", overlay('mdx.ts'), file)
+    }
+
     const withoutGetPayload = changed.replace(
       /import \{([^}]*)\} from 'payload'/g,
       (statement, names: string) => {

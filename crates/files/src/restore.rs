@@ -1,7 +1,8 @@
 use std::{collections::HashSet, sync::Arc};
 
 use cargohold_contracts::{
-    Document, DocumentExt, Error, Id, Req, Result, SanitizedCollection, TransformPurpose, Value,
+    Document, DocumentExt, Error, FileRole, Id, Req, Result, SanitizedCollection, TransformPurpose,
+    Value,
 };
 use http::StatusCode;
 
@@ -10,7 +11,7 @@ use crate::{
     output::{Names, built_at_request, filename_of},
     plan::{Planner, can_build},
     state::{Checked, invalid, problem},
-    stored::{Role, Status, entries, entry, file_url, has_separate_original, status},
+    stored::{Status, entries, entry, file_url, has_separate_original, status},
     variants::owner_of,
 };
 
@@ -61,10 +62,10 @@ impl AtRequest {
                 status(api, collection, selected, &role, entry, false)?,
                 role,
             ) {
-                (Some(Status::BuiltOnRequest), Role::Default) => is_main = true,
-                (Some(Status::BuiltOnRequest), Role::Variant(name)) => unstored.push(name),
-                (Some(Status::Stored(_)), Role::Original) => has_original = true,
-                (Some(Status::Stored(_)), Role::Variant(name)) => stored.push(name),
+                (Some(Status::BuiltOnRequest), FileRole::Default) => is_main = true,
+                (Some(Status::BuiltOnRequest), FileRole::Variant(name)) => unstored.push(name),
+                (Some(Status::Stored(_)), FileRole::Original) => has_original = true,
+                (Some(Status::Stored(_)), FileRole::Variant(name)) => stored.push(name),
                 _ => {}
             }
         }
@@ -169,7 +170,7 @@ fn set_addresses(api: &str, collection: &str, doc: &mut Document) {
     let addresses: Vec<_> = entries(doc)
         .filter_map(|(role, entry)| {
             let filename = entry.text("filename").filter(|name| !name.is_empty())?;
-            let is_original = role == Role::Original && is_separate;
+            let is_original = role == FileRole::Original && is_separate;
             Some((role, file_url(api, collection, filename, is_original)))
         })
         .collect();
