@@ -26,6 +26,7 @@ pub(crate) struct Save<'a> {
     pub data: Document,
     pub custom_id: Option<Id>,
     pub restoring: bool,
+    pub is_version: bool,
     pub returning: bool,
     pub select: Option<&'a Select>,
 }
@@ -42,6 +43,7 @@ impl<'a> Save<'a> {
             data,
             custom_id: None,
             restoring: false,
+            is_version: false,
             returning: true,
             select: None,
         }
@@ -189,6 +191,7 @@ impl Store {
             mut data,
             custom_id,
             restoring,
+            is_version,
             returning,
             select,
             ..
@@ -209,6 +212,11 @@ impl Store {
         let mode = Mode {
             atomic: is_update && !restoring && is_main_row_only(&entity.rows.fields, &data),
             restoring,
+            blank_locales: if is_version {
+                &self.schema.locales
+            } else {
+                &[]
+            },
         };
         let mut writes = writes(&entity.rows, data, mode)?;
         if !is_update && let Some(id) = custom_id.map(Value::from).or(own_id) {

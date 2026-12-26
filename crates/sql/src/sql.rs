@@ -184,6 +184,9 @@ pub fn column_text(kind: &ColumnKind, value: &Value) -> Option<String> {
         (ColumnKind::Timestamp, Value::Number(number)) => {
             Some(js_date_string(number.as_f64().unwrap_or_default() as i64))
         }
+        (ColumnKind::Text | ColumnKind::Varchar, Value::Array(items)) => {
+            Some(array_literal(items.iter().map(value_text)))
+        }
         (_, value) => value_text(value),
     }
 }

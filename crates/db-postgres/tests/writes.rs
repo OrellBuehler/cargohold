@@ -4,7 +4,7 @@ use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
     Value, array, blocks, date,
     db::{Create, DbContext, Execute, Find, UpdateJobs, UpdateMany},
-    document, field, json, text,
+    document, field, json, text, textarea,
 };
 use common::{start_app, with_database};
 
@@ -217,5 +217,53 @@ fn reads_a_shared_block_in_translated_rows() {
         create(&cms, "pages", document! { "translated": translated }).await;
         let page = &all(&cms, "pages").await[0];
         assert_eq!(page["translated"]["en"][0]["text"], "one");
+    });
+}
+
+#[test]
+fn versions_keep_every_language_of_a_translated_field_without_a_value() {
+    with_database("blank_languages", async |db| {
+        let title = || text("title").localized();
+        let pages = Collection::new("pages")
+            .versions(true)
+            .field(title())
+            .field(array("rows").field(title()));
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en", "es"].map(Into::into), "en"))
+            .collection(pages);
+        let cms = start_app(config).await.unwrap();
+        let args = cargohold::Create::new("pages", document! { "rows": [{}] });
+        cms.create(args.override_access(true)).await.unwrap();
+
+        let page = &all(&cms, "pages").await[0];
+        assert_eq!(page["title"], json!({}));
+        assert_eq!(page["rows"][0]["title"], json!({}));
+        let versions = cms
+            .db
+            .find_versions(&DbContext::default(), Find::new("pages"))
+            .await
+            .unwrap();
+        let version = &versions.docs[0]["version"];
+        let blank = json!({ "en": null, "es": null });
+        assert_eq!(version["title"], blank);
+        assert_eq!(version["rows"][0]["title"], blank);
+    });
+}
+
+#[test]
+fn stores_a_list_in_a_text_field_like_payload() {
+    with_database("list_in_text", async |db| {
+        let posts = Collection::new("posts")
+            .versions(false)
+            .field(textarea("content"));
+        let cms = start_app(Config::new("secret", db).collection(posts))
+            .await
+            .unwrap();
+        for (list, stored) in [(json!([]), "{}"), (json!(["a\"b", 1]), r#"{"a\"b","1"}"#)] {
+            let id = create(&cms, "posts", document! { "content": list }).await;
+            let posts = all(&cms, "posts").await;
+            let post = posts.iter().find(|post| post["id"] == id).unwrap();
+            assert_eq!(post["content"], stored);
+        }
     });
 }

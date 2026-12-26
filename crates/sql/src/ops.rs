@@ -520,7 +520,7 @@ impl Store {
         let entity = self.collection(slug)?;
         let mode = Mode {
             atomic: true,
-            restoring: false,
+            ..Mode::default()
         };
         let mut writes = writes(&entity.rows, data, mode)?;
         let row = std::mem::take(&mut writes.main.row);
@@ -808,6 +808,7 @@ impl Store {
         data.insert("parent".into(), parent);
         let save = Save {
             before,
+            is_version: true,
             returning: args.returning,
             select: select.as_ref(),
             ..Save::new(entity, Owner::Collection(slug), data)
@@ -839,6 +840,7 @@ impl Store {
         };
         let save = Save {
             before,
+            is_version: true,
             returning: args.returning,
             select: args.select.as_ref(),
             ..Save::new(
@@ -882,6 +884,7 @@ impl Store {
             id: id.map(Value::from),
             matching,
             filter: own_filter,
+            is_version: true,
             returning: returning.is_some(),
             select: returning.flatten(),
             ..Save::new(entity, owner, data)

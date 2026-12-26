@@ -89,12 +89,13 @@ struct Level<'p> {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Mode {
+pub(crate) struct Mode<'p> {
     pub atomic: bool,
     pub restoring: bool,
+    pub blank_locales: &'p [String],
 }
 
-pub(crate) fn writes(rows: &Rows, data: Document, mode: Mode) -> Result<Writes<'_>> {
+pub(crate) fn writes<'a>(rows: &'a Rows, data: Document, mode: Mode<'_>) -> Result<Writes<'a>> {
     let mut writer = Writer {
         mode,
         out: Writes::default(),
@@ -105,8 +106,8 @@ pub(crate) fn writes(rows: &Rows, data: Document, mode: Mode) -> Result<Writes<'
     Ok(writer.out)
 }
 
-struct Writer<'a> {
-    mode: Mode,
+struct Writer<'a, 'p> {
+    mode: Mode<'p>,
     out: Writes<'a>,
 }
 
@@ -201,7 +202,7 @@ fn by_locale(
     }
 }
 
-impl<'a> Writer<'a> {
+impl<'a> Writer<'a, '_> {
     fn nodes(
         &mut self,
         nodes: &'a [Node],
@@ -325,9 +326,13 @@ impl<'a> Writer<'a> {
         target: &mut Target<'a>,
     ) -> Result<()> {
         if node.is_localized {
-            let Some(Value::Object(values)) = value else {
+            let Some(Value::Object(mut values)) = value else {
                 return Ok(());
             };
+            if values.is_empty() {
+                let locales = self.mode.blank_locales.iter().cloned();
+                values.extend(locales.map(|locale| (locale, Value::Null)));
+            }
             for (locale, value) in values {
                 let row = target.locales.entry(locale).or_default();
                 if let Some(cell) = self.cell(node, column, Some(value))? {
