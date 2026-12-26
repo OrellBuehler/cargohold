@@ -160,6 +160,7 @@ async fn call_payload(req: &Req, method: &str, mut args: Value) -> Result<Value>
     match method {
         "auth" => return authenticate(req, args).await,
         "findOne" => return find_one(req, args).await,
+        "sendEmail" => return send_email(cms, args).await,
         "kv.clear" => return answer(cms.kv.clear().await?),
         "kv.keys" => return answer(cms.kv.keys().await?),
         "kv.delete" => return answer(cms.kv.delete(key(&args)).await?),
@@ -207,6 +208,15 @@ async fn call_payload(req: &Req, method: &str, mut args: Value) -> Result<Value>
         "validateGlobal" => validate_global ValidateGlobal,
         "verifyEmail" => verify_email VerifyEmail,
     }
+}
+
+async fn send_email(cms: &Cms, mut message: Value) -> Result<Value> {
+    for name in ["to", "cc", "bcc"] {
+        if let Some(Value::String(address)) = message.get(name) {
+            message[name] = json!([address]);
+        }
+    }
+    cms.send_email(serde_json::from_value(message)?).await
 }
 
 fn key(args: &Value) -> &str {

@@ -1,7 +1,7 @@
 use cargohold::{
-    Access, AccessArgs, Config, Error, FilterConstraintsArgs, Function, QueryPresetAccess,
-    QueryPresetConstraint, QueryPresetConstraints, QueryPresets, Result, SelectOption,
-    TypescriptConfig, field,
+    Access, AccessArgs, Config, FilterConstraintsArgs, Function, QueryPresetAccess,
+    QueryPresetConstraint, QueryPresetConstraints, QueryPresets, SelectOption, TypescriptConfig,
+    field,
     js::{Js, Prop},
     json,
 };
@@ -11,19 +11,11 @@ use crate::apps::query_presets::{
     fields::roles,
 };
 
-// Not ported yet: query-presets/config.ts:75
-//
-// async ({ options, req }) => {
-//   await Promise.resolve()
-//
-//   return !req.user?.roles?.includes('admin')
-//     ? options.filter(
-//         (option) => (typeof option === 'string' ? option : option.value) !== 'onlyAdmins',
-//       )
-//     : options
-// }
-fn filter_constraints(_: FilterConstraintsArgs) -> Result<Vec<SelectOption>> {
-    Err(Error::not_implemented("query-presets/config.ts:75"))
+fn filter_constraints(args: FilterConstraintsArgs) -> Vec<SelectOption> {
+    let is_admin = args.req.user.prop("roles").includes("admin");
+    let mut options = args.options;
+    options.retain(|option| is_admin || option.value() != "onlyAdmins");
+    options
 }
 
 pub fn config(config: Config) -> Config {
