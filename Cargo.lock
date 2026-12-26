@@ -737,9 +737,10 @@ dependencies = [
  "cargohold-files",
  "color_quant",
  "fast_image_resize",
- "gamut-avif",
- "gamut-core",
- "gamut-webp",
+ "heifer",
+ "heifer-av1-enc",
+ "heifer-isobmff",
+ "heifer-webp-enc",
  "http",
  "image",
  "indexmap",
@@ -1679,118 +1680,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gamut-av1"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "892b9af7d43bb7f181e33f4ab067fd2fa9c0fbd18628408ada386f11f11cec3b"
-dependencies = [
- "gamut-bitstream",
- "gamut-color",
- "gamut-core",
- "gamut-dsp",
-]
-
-[[package]]
-name = "gamut-avif"
-version = "3.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5335b145bbddea367074187500df8b50aacb3cf943150cb4821a8c56bc733f4"
-dependencies = [
- "gamut-av1",
- "gamut-bitstream",
- "gamut-codec-abi",
- "gamut-color",
- "gamut-core",
- "gamut-heif",
- "gamut-isobmff",
-]
-
-[[package]]
-name = "gamut-bitstream"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6225409de654789b8805a3bd1be932b01a1d5c826b09dfb2f3eb0a6fcd92ab4b"
-dependencies = [
- "gamut-core",
-]
-
-[[package]]
-name = "gamut-codec-abi"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dae90931763da5d308bffc7ff3a2286d96ac2c73729bc875113022a8dfdf3fd"
-
-[[package]]
-name = "gamut-color"
-version = "4.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e944c7ca78ab295edc40575e75ae05f37e06fb5ea88860f6afda82f66e01e37d"
-dependencies = [
- "gamut-core",
- "gamut-dsp",
-]
-
-[[package]]
-name = "gamut-core"
-version = "4.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab2429bb8cc3e34450dd0c60851ad406c1369f868a19bdfff5f18e9ccf2a77b4"
-dependencies = [
- "thiserror",
-]
-
-[[package]]
-name = "gamut-dsp"
-version = "3.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51f9f89dc21b03214a3bcde5732d3d3b3760f8087a9aeecfbe9b7c19683430bd"
-
-[[package]]
-name = "gamut-heif"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28840c4d4feb889a31015a3a85356ef0744464020834fcdc8dec19a64406ad29"
-dependencies = [
- "gamut-codec-abi",
- "gamut-color",
- "gamut-core",
- "gamut-dsp",
- "gamut-isobmff",
-]
-
-[[package]]
-name = "gamut-isobmff"
-version = "4.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e3d633f59591897732efa6dbdef4d69e65f077a97cdb01f2d6ea90af55672e5"
-dependencies = [
- "gamut-core",
-]
-
-[[package]]
-name = "gamut-riff"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9cdcd26a4d7d17752ed0c18e768de5838fa144cc64ef1bd61df6dfa9433f6d96"
-dependencies = [
- "gamut-core",
-]
-
-[[package]]
-name = "gamut-webp"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9639d062c0f5533ce8daa21c93f99d6d0588ee911aae10c440c2a2e6f907c9f"
-dependencies = [
- "gamut-bitstream",
- "gamut-codec-abi",
- "gamut-color",
- "gamut-core",
- "gamut-dsp",
- "gamut-riff",
-]
-
-[[package]]
 name = "generator"
 version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1916,6 +1805,63 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
+name = "heifer"
+version = "1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4ed6b3d253d0229c2c84737d658da9b362cafa73b79480a80ff13114d88eefb"
+dependencies = [
+ "heifer-av1-dec",
+ "heifer-core",
+ "heifer-isobmff",
+]
+
+[[package]]
+name = "heifer-av1-dec"
+version = "1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e6f19059bdd48324c63106267ed821d236c7c7d0414b852a7095d31978336760"
+
+[[package]]
+name = "heifer-av1-enc"
+version = "1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "042bc6a9dc6dd2035ccfc46bcf1c889ff6dd73d2ecf5ef2627184bd8f51620bb"
+dependencies = [
+ "heifer-av1-dec",
+]
+
+[[package]]
+name = "heifer-core"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e17bb0a63bdfa5a72a62f62dd3ae77171adf07b7e437e24e59bf527c8b78537"
+
+[[package]]
+name = "heifer-isobmff"
+version = "1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5bb15b870be8300f15a35d973165febb2379dbd2ea7bed264470e0a6b2fe6d95"
+
+[[package]]
+name = "heifer-webp-dec"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a880c460278728918ab8cf8de583dfd111fa397214c8210a268e2fe43192741b"
+dependencies = [
+ "heifer-core",
+]
+
+[[package]]
+name = "heifer-webp-enc"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8569372a9a301fb204208dd9d9441444e22a535ed551858b3565f9e3c8a6fe94"
+dependencies = [
+ "heifer-core",
+ "heifer-webp-dec",
+]
 
 [[package]]
 name = "hermit-abi"

@@ -84,10 +84,10 @@
         "medianMs": 91
       },
       "uploadWithSizes": {
-        "cpuMs": 1560,
-        "medianMs": 1100
+        "cpuMs": 1800,
+        "medianMs": 1260
       },
-      "memoryAfterUploadsMB": 971
+      "memoryAfterUploadsMB": 1030
     },
     "website": {
       "totalMB": 333
@@ -180,10 +180,10 @@
         "medianMs": 65
       },
       "uploadWithSizes": {
-        "cpuMs": 1890,
-        "medianMs": 1470
+        "cpuMs": 990,
+        "medianMs": 632
       },
-      "memoryAfterUploadsMB": 109
+      "memoryAfterUploadsMB": 179
     },
     "website": {
       "cargoholdMB": 30.5,

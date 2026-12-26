@@ -13,7 +13,7 @@ Status: before the first release. Collections, globals, versions, uploads, login
 - **Same admin panel.** Payload's React panel runs in the browser, on data from Rust.
 - **Your functions in Rust.** [A tool](docs/porting.md) converts the config, hooks and access rules of an app. What it cannot convert is listed.
 - **No C, no `unsafe`.** Nothing in a program is compiled from C or C++, and Cargohold's own code has no `unsafe`. [Each dependency that has some](.github/unsafe-dependencies.txt) is listed with a reason.
-- **One small program.** It starts in 28 ms instead of 827 ms, needs 28 MB of memory instead of 189 MB, and answers 2 to 8 times as many requests as Payload on the same machine. [Uploads and builds are slower](bench/README.md#where-cargohold-is-not-better).
+- **One small program.** It starts in 28 ms instead of 827 ms, needs 28 MB of memory instead of 189 MB, and answers 2 to 8 times as many requests as Payload on the same machine. [Builds are slower](bench/README.md#where-cargohold-is-not-better).
 
 ## Start
 

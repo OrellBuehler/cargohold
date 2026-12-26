@@ -1,12 +1,8 @@
 use cargohold_contracts::{Error, Result};
-use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8, Rgba8};
-use gamut_webp::{ChromaDownsampling, Effort, Exact, NearLossless, WebpEncoder};
-use image::{DynamicImage, GenericImageView, Rgb, RgbImage, codecs::webp::WebPEncoder};
+use heifer_webp_enc::{Config, SpeedPreset, alpha, vp8};
+use image::DynamicImage;
 
-use crate::{
-    encode::Image,
-    options::{Output, WebpPreset},
-};
+use crate::{encode::Image, options::Output};
 
 const HAS_ANIMATION: u8 = 1 << 1;
 const HAS_XMP: u8 = 1 << 2;
@@ -14,18 +10,10 @@ const HAS_EXIF: u8 = 1 << 3;
 const HAS_ALPHA: u8 = 1 << 4;
 const HAS_PROFILE: u8 = 1 << 5;
 const REPLACE_AND_KEEP: u8 = 1 << 1;
-const COMPRESSED_ALPHA: u8 = 1;
-const CHUNK_HEADER: usize = 8;
-const LOSSLESS_HEADER: usize = 5;
-// gamut-webp 1.0.0 panics when a repeated pattern lies further back than the format allows.
-const MAX_LOSSLESS_PIXELS: u32 = (1 << 20) - 120;
 
 pub fn encode(image: &Image, output: &Output) -> Result<Vec<u8>> {
     let is_opaque = image.frames.iter().all(is_opaque);
-    let frames = image.frames.iter().map(|frame| match is_opaque {
-        true => encode_frame(&frame.to_rgb8().into(), output),
-        false => encode_frame(frame, output),
-    });
+    let frames = image.frames.iter().map(|frame| encode_frame(frame, output));
     let frames = frames.collect::<Result<Vec<_>>>()?;
     let metadata = image.metadata.as_ref();
     let icc = metadata.and_then(|metadata| metadata.icc.as_deref());
@@ -94,89 +82,55 @@ fn is_opaque(frame: &DynamicImage) -> bool {
 fn encode_frame(frame: &DynamicImage, output: &Output) -> Result<Vec<u8>> {
     let failed = |error| Error::internal(format!("webpsave: {error}"));
     let (width, height) = (frame.width(), frame.height());
+    let quality = output.quality.unwrap_or(80);
+    let speed = match output.effort.unwrap_or(4) {
+        0..=1 => SpeedPreset::Fast,
+        2..=4 => SpeedPreset::Medium,
+        5 => SpeedPreset::Thorough,
+        _ => SpeedPreset::Slow,
+    };
     let is_lossless = output.lossless || output.near_lossless;
-    let has_alpha = frame.color().has_alpha();
-    let is_large = width * height > MAX_LOSSLESS_PIXELS;
-    if is_large && is_lossless {
-        return encode_large_lossless(frame).map(|file| image_chunks(&file));
+    let mut pixels = frame.to_rgba8();
+    if frame.color().has_alpha() {
+        for pixel in pixels.pixels_mut() {
+            if !is_lossless {
+                pixel[3] = coarse(pixel[3], output.alpha_quality.unwrap_or(100));
+            } else if pixel[3] == 0 && !output.exact {
+                pixel.0 = [0; 4];
+            }
+        }
+        if output.exact && !is_lossless {
+            let transparency: Vec<u8> = pixels.pixels().map(|pixel| pixel[3]).collect();
+            let transparency = alpha::encode(width, height, &transparency, speed, 0);
+            pixels.pixels_mut().for_each(|pixel| pixel[3] = 255);
+            let config = vp8::Config::default()
+                .with_quality(quality.into())
+                .with_speed(speed)
+                .with_sharp_yuv(output.smart_subsample);
+            let colours = vp8::encode(width, height, &pixels, &config);
+            let mut chunks = Vec::new();
+            write_chunk(&mut chunks, b"ALPH", &transparency.map_err(failed)?);
+            write_chunk(&mut chunks, b"VP8 ", &colours.map_err(failed)?);
+            return Ok(chunks);
+        }
     }
-    let encoder = encoder(output);
-    let size = Dimensions::new(width, height).map_err(failed)?;
-    if is_large && has_alpha {
-        let pixels = frame.to_rgb8();
-        let pixels = ImageRef::<Rgb8>::new(&pixels, size).map_err(failed)?;
-        let colours = encoder.encode_to_vec(pixels).map_err(failed)?;
-        let mut chunks = encode_large_alpha(frame)?;
-        chunks.extend(image_chunks(&colours));
-        return Ok(chunks);
-    }
-    let file =
-        match has_alpha {
-            true => encoder
-                .encode_to_vec(ImageRef::<Rgba8>::new(frame.as_bytes(), size).map_err(failed)?),
-            false => encoder
-                .encode_to_vec(ImageRef::<Rgb8>::new(frame.as_bytes(), size).map_err(failed)?),
-        };
+    let config = Config::default()
+        .with_lossless(is_lossless)
+        .with_near_lossless(if output.near_lossless { quality } else { 100 })
+        .with_quality(quality.into())
+        .with_speed(speed)
+        .with_sharp_yuv(output.smart_subsample);
+    let file = heifer_webp_enc::encode(width, height, &pixels, &config);
     file.map(|file| image_chunks(&file)).map_err(failed)
 }
 
-fn encode_large_lossless(frame: &DynamicImage) -> Result<Vec<u8>> {
-    let mut file = Vec::new();
-    let encoder = WebPEncoder::new_lossless(&mut file);
-    let encoded = frame.write_with_encoder(encoder);
-    encoded.map_err(|error| Error::internal(format!("webpsave: {error}")))?;
-    Ok(file)
-}
-
-fn encode_large_alpha(frame: &DynamicImage) -> Result<Vec<u8>> {
-    let alpha = RgbImage::from_fn(frame.width(), frame.height(), |x, y| {
-        Rgb([0, frame.get_pixel(x, y)[3], 0])
-    });
-    let file = encode_large_lossless(&alpha.into())?;
-    let stream = image_chunks(&file);
-    let length = u32::from_le_bytes([stream[4], stream[5], stream[6], stream[7]]) as usize;
-    let mut data = vec![COMPRESSED_ALPHA];
-    data.extend(&stream[CHUNK_HEADER + LOSSLESS_HEADER..CHUNK_HEADER + length]);
-    let mut chunk = Vec::new();
-    write_chunk(&mut chunk, b"ALPH", &data);
-    Ok(chunk)
-}
-
-fn encoder(output: &Output) -> WebpEncoder {
-    let quality = output.quality.unwrap_or(80);
-    let mut encoder = match output.lossless || output.near_lossless {
-        true => WebpEncoder::lossless(),
-        false => WebpEncoder::lossy(quality),
+fn coarse(alpha: u8, quality: u8) -> u8 {
+    let steps = match u32::from(quality) {
+        quality @ 0..=70 => 1 + quality / 5,
+        quality => 15 + (quality - 70) * 8,
     };
-    if output.near_lossless {
-        encoder = encoder.with_near_lossless(NearLossless::from_libwebp_strength(quality));
-    }
-    if output.smart_subsample {
-        encoder = encoder.with_chroma_downsampling(ChromaDownsampling::Sharp);
-    }
-    let effort = output.effort.and_then(Effort::from_level);
-    encoder = encoder
-        .with_effort(effort.unwrap_or_default())
-        .with_alpha_quality(output.alpha_quality.unwrap_or(100))
-        .with_exact(match output.exact {
-            true => Exact::Preserve,
-            false => Exact::Clean,
-        });
-    match output.preset {
-        WebpPreset::Default => encoder,
-        WebpPreset::Picture => with_filter(encoder, 80, 35, 4),
-        WebpPreset::Photo => with_filter(encoder, 80, 30, 3),
-        WebpPreset::Drawing => with_filter(encoder, 25, 10, 6),
-        WebpPreset::Icon => with_filter(encoder, 0, 0, 0),
-        WebpPreset::Text => with_filter(encoder, 0, 0, 0).with_segments(2),
-    }
-}
-
-fn with_filter(encoder: WebpEncoder, noise: u8, strength: u8, sharpness: u8) -> WebpEncoder {
-    encoder
-        .with_sns_strength(noise)
-        .with_filter_strength(strength)
-        .with_filter_sharpness(sharpness)
+    let step = (u32::from(alpha) * steps + 127) / 255;
+    ((step * 255 + steps / 2) / steps) as u8
 }
 
 fn three_bytes(number: u32) -> [u8; 3] {

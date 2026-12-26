@@ -1,9 +1,7 @@
-use std::{collections::HashMap, io::Cursor, num::NonZero, thread::available_parallelism};
+use std::{collections::HashMap, io::Cursor};
 
 use cargohold_contracts::{Error, Result};
 use color_quant::NeuQuant;
-use gamut_avif::{AvifEncoder, Effort};
-use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8, Rgba8};
 use image::{
     DynamicImage, Frame, RgbImage, RgbaImage,
     codecs::gif::{GifEncoder, Repeat},
@@ -15,6 +13,7 @@ use tiff::{
 };
 
 use crate::{
+    avif,
     options::{Format, Output},
     webp,
 };
@@ -57,7 +56,7 @@ pub fn encode(image: &Image, format: Format, output: &Output) -> Result<Vec<u8>>
         )));
     }
     match format {
-        Format::Avif => encode_avif(image, output),
+        Format::Avif => avif::encode(image, output),
         Format::Gif => encode_gif(image, output),
         Format::Jpeg => encode_jpeg(image, output),
         Format::Png => encode_png(image, output),
@@ -155,7 +154,8 @@ fn encode_png(image: &Image, output: &Output) -> Result<Vec<u8>> {
     let mut encoder = png::Encoder::with_info(&mut data, info).map_err(failed)?;
     encoder.set_deflate_compression(match output.compression_level {
         0 => png::DeflateCompression::NoCompression,
-        level => png::DeflateCompression::Level(level),
+        9 => png::DeflateCompression::Level(9),
+        level => png::DeflateCompression::Level(level.div_ceil(2)),
     });
     encoder.set_filter(match output.adaptive_filtering {
         true => png::Filter::Adaptive,
@@ -269,44 +269,4 @@ fn encode_tiff(frame: &DynamicImage) -> Result<Vec<u8>> {
         written.map_err(failed)?;
     }
     Ok(data.into_inner())
-}
-
-fn encode_avif(image: &Image, output: &Output) -> Result<Vec<u8>> {
-    let failed = |error| failed(Format::Avif, error);
-    let mut encoder = match output.lossless {
-        true => AvifEncoder::lossless(),
-        false => AvifEncoder::lossy(output.quality.unwrap_or(50)),
-    };
-    encoder = encoder
-        .with_effort(match output.effort.unwrap_or(4) {
-            0..=4 => Effort::Fastest,
-            5..=6 => Effort::Fast,
-            7..=8 => Effort::Balanced,
-            _ => Effort::Thorough,
-        })
-        .with_chroma(match output.full_chroma {
-            Some(false) => gamut_avif::ChromaSubsampling::Cs420,
-            _ => gamut_avif::ChromaSubsampling::Cs444,
-        })
-        .with_auto_tiling(true)
-        .with_threads(available_parallelism().unwrap_or(NonZero::<usize>::MIN));
-    if let Some(metadata) = &image.metadata {
-        if let Some(exif) = &metadata.exif {
-            encoder = encoder.with_exif(exif);
-        }
-        if let Some(xmp) = &metadata.xmp {
-            encoder = encoder.with_xmp(xmp);
-        }
-    }
-    let frame = &image.frames[0];
-    let size = Dimensions::new(frame.width(), frame.height()).map_err(failed)?;
-    match frame.color().has_alpha() {
-        true => {
-            encoder.encode_to_vec(ImageRef::<Rgba8>::new(frame.as_bytes(), size).map_err(failed)?)
-        }
-        false => {
-            encoder.encode_to_vec(ImageRef::<Rgb8>::new(frame.as_bytes(), size).map_err(failed)?)
-        }
-    }
-    .map_err(failed)
 }
