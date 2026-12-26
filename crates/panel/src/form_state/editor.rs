@@ -70,7 +70,7 @@ impl Walk<'_> {
                 let fields = sub_fields.iter().filter(|(name, _)| names.contains(name));
                 let fields = fields.map(|(name, fields)| {
                     let fields = fields.iter().map(|field| self.client.field(field, &[]));
-                    (feature_path(schema, name), fields.collect::<Value>())
+                    (feature_path(schema, name), Node::config(fields.collect()))
                 });
                 schemas.push((feature.key, Node::object(fields)));
             }

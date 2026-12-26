@@ -189,17 +189,29 @@ fn incoming_data_is_cleaned_and_filled() {
             json!([{ "id": "1", "count": 5, "name": "first" }])
         );
 
-        let args = setup.incoming(document! { "layout": [{ "blockType": "none" }] }, None);
-        let fields = &setup.cms.operations.fields;
-        let error = fields
-            .before_validate(setup.req("en"), args)
-            .await
-            .unwrap_err();
-        assert!(error.is("ValidationError"));
-        assert_eq!(
-            error.data.as_ref().unwrap()["errors"][0]["path"],
-            "layout.0.blockType"
-        );
+        let doc = document! { "meta": { "note": "old", "shown": true } };
+        let data = setup.validated(document! { "meta": [1] }, Some(doc)).await;
+        assert_eq!(data["meta"], json!({}));
+
+        for (kind, name) in [
+            (json!("none"), "none"),
+            (json!([]), ""),
+            (json!(["a", [null, 1]]), "a,,1"),
+            (json!({}), "[object Object]"),
+            (Value::Null, "{{block}}"),
+        ] {
+            let args = setup.incoming(document! { "layout": [{ "blockType": kind }] }, None);
+            let fields = &setup.cms.operations.fields;
+            let error = fields
+                .before_validate(setup.req("en"), args)
+                .await
+                .unwrap_err();
+            assert!(error.is("ValidationError"));
+            let problem = &error.data.as_ref().unwrap()["errors"][0];
+            assert_eq!(problem["path"], "layout.0.blockType");
+            let message = format!("The block \"{name}\" is not allowed.");
+            assert_eq!(problem["message"], message);
+        }
     });
 }
 
@@ -402,6 +414,12 @@ fn values_are_validated() {
         assert_eq!(
             data["place"],
             json!({ "type": "Point", "coordinates": [1.5, 2] })
+        );
+        let data = document! { "title": "a", "place": [] };
+        let data = setup.changed("en", data, Document::new()).await;
+        assert_eq!(
+            data["place"],
+            json!({ "type": "Point", "coordinates": [null, null] })
         );
         let data = document! { "title": "a", "place": [null, null] };
         let data = setup.changed("en", data, Document::new()).await;

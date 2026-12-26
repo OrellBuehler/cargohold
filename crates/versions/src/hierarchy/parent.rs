@@ -24,12 +24,18 @@ async fn check(args: &BeforeChangeArgs) -> Result<()> {
     let original = args.original_doc.as_ref();
     let stored = original.and_then(|doc| doc.get(names.parent));
     let submitted = args.data.get(names.parent);
-    let Some(parent) = id_of(submitted.or(stored)) else {
-        return Ok(());
-    };
     let id = original
         .and_then(|doc| id_of(doc.get("id")))
         .or_else(|| id_of(args.data.get("id")));
+    let parent = submitted.or(stored);
+    let Some(parent) = id_of(parent) else {
+        return match parent {
+            Some(value) if !value.is_null() && id.is_none() => {
+                Err(invalid_parent(&args.req, &collection.slug, names.parent))
+            }
+            _ => Ok(()),
+        };
+    };
 
     let status = args.data.get("_status").and_then(|status| status.as_str());
     let has_drafts = has_drafts(collection);

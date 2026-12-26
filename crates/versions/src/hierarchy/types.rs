@@ -1,8 +1,10 @@
+use std::slice;
+
 use cargohold_contracts::{
     BeforeValidateArgs, Document, EntityConfig, Error, Field, Find, FindById, Function, Hook, Id,
     Result, Select, ValidateArgs, Validity, Value, Where, field,
 };
-use cargohold_fields::validate_default;
+use cargohold_fields::{js::to_text, validate_default};
 use http::StatusCode;
 
 use super::{Names, id_of};
@@ -209,10 +211,12 @@ pub fn check_item(field: &mut Field, hierarchy: &str, types: &str) {
                 return Ok(validity);
             }
             let previous = ids_of(args.previous_value.as_ref());
-            for id in ids_of(args.value.as_ref()) {
-                if !previous.contains(&id)
-                    && let Some(problem) = refusal(&args, &hierarchy, &types, id).await
-                {
+            for item in items_of(args.value.as_ref()) {
+                let id = id_of(Some(item));
+                if id.as_ref().is_some_and(|id| previous.contains(id)) {
+                    continue;
+                }
+                if let Some(problem) = refusal(&args, &hierarchy, &types, item, id).await {
                     return Ok(problem.into());
                 }
             }
@@ -221,14 +225,31 @@ pub fn check_item(field: &mut Field, hierarchy: &str, types: &str) {
     }));
 }
 
-fn ids_of(value: Option<&Value>) -> Vec<Id> {
+fn items_of(value: Option<&Value>) -> &[Value] {
     match value {
-        Some(Value::Array(values)) => values.iter().filter_map(|id| id_of(Some(id))).collect(),
-        value => id_of(value).into_iter().collect(),
+        None | Some(Value::Null) => &[],
+        Some(Value::Array(items)) => items,
+        Some(item) => slice::from_ref(item),
     }
 }
 
-async fn refusal(args: &ValidateArgs, hierarchy: &str, types: &str, id: Id) -> Option<String> {
+fn ids_of(value: Option<&Value>) -> Vec<Id> {
+    let items = items_of(value).iter();
+    items.filter_map(|item| id_of(Some(item))).collect()
+}
+
+async fn refusal(
+    args: &ValidateArgs,
+    hierarchy: &str,
+    types: &str,
+    item: &Value,
+    id: Option<Id>,
+) -> Option<String> {
+    let Some(id) = id else {
+        let id = item.as_object().and_then(|item| item.get("id"));
+        let id = to_text(id.unwrap_or(item));
+        return Some(format!("Hierarchy item with ID {id} not found"));
+    };
     let mut find = FindById::new(hierarchy, id.clone())
         .depth(0)
         .override_access(args.override_access);

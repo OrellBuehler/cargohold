@@ -1,8 +1,8 @@
 use cargohold::{
     Access, AccessArgs, Config, FilterConstraintsArgs, Function, QueryPresetAccess,
     QueryPresetConstraint, QueryPresetConstraints, QueryPresets, SelectOption, TypescriptConfig,
-    Value, field,
-    js::{Js, Listed, Prop, list_of},
+    field,
+    js::{Js, Prop},
     json,
 };
 
@@ -12,24 +12,10 @@ use crate::apps::query_presets::{
 };
 
 fn filter_constraints(args: FilterConstraintsArgs) -> Vec<SelectOption> {
-    if !args.req.user.prop("roles").includes("admin") {
-        list_of(args.options.listed().list().map(|items| {
-            items
-                .iter()
-                .filter(|option| {
-                    !(if option.type_of() == "string" {
-                        option.to_json()
-                    } else {
-                        option.prop("value").cloned()
-                    })
-                    .is("onlyAdmins")
-                })
-                .cloned()
-                .collect::<Value>()
-        }))
-    } else {
-        list_of(args.options.listed())
-    }
+    let is_admin = args.req.user.prop("roles").includes("admin");
+    let mut options = args.options;
+    options.retain(|option| is_admin || option.value() != "onlyAdmins");
+    options
 }
 
 pub fn config(config: Config) -> Config {

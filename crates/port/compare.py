@@ -8,7 +8,7 @@ from pathlib import Path
 
 DATA, BINARY = Path(sys.argv[1]), sys.argv[2]
 KNOWN = {
-    "email": "email adapters come with Jobs and services",
+    "$adapter": "the test apps for email write their messages to the log",
     "plugins": "official plugins come with their own area",
     "storage": "storage adapters come with Files",
     "transformers": "upload transformers come with Files",

@@ -11,7 +11,7 @@ Written by `cargohold-port`, do not edit.
 | Fields | 5607 |
 | Endpoints | 35 |
 | Functions | 1187 of 1376 |
-| Others that are written by hand | 134 |
+| Others that are written by hand | 142 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1126 of 1243 |
 
 ## Left to do
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 60 times: needs to be written by hand
+- 52 times: needs to be written by hand
 
 ### a11y/config
 
@@ -368,33 +368,10 @@ Written by `cargohold-port`, do not edit.
 ### queues/config_crash_worker
 
 - `db (sqliteAdapter)` has no counterpart yet, `queues/config.crashWorker.ts:17`
-- `update_post_json_workflow_handler` needs to be written by hand, `queues/workflows/updatePostJSON.ts:19`
 
 ### queues/config_postgreslogs
 
 - `db` is `LOG_LEVEL=trace` now, `queues/config.postgreslogs.ts:14`
-
-### queues/get_config
-
-- `jobs_collection_overrides` needs to be written by hand because it takes `Collection`, `queues/getConfig.ts:130`
-
-### queues/tasks/every_second_max2_task
-
-- `every_second_max2_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:31`
-- `every_second_max2_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondMax2Task.ts:14`
-
-### queues/tasks/every_second_task
-
-- `every_second_after_schedule` needs to be written by hand because it takes `AfterScheduleArgs`, `queues/tasks/EverySecondTask.ts:18`
-- `every_second_before_schedule` needs to be written by hand because it takes `BeforeScheduleArgs`, `queues/tasks/EverySecondTask.ts:9`
-
-### queues/workflows/fast_parallel_task_workflow
-
-- `fast_parallel_task_handler` needs to be written by hand because it contains a function, `queues/workflows/fastParallelTaskWorkflow.ts:12`
-
-### queues/workflows/parallel_task_workflow
-
-- `parallel_task_handler` needs to be written by hand because it runs a task that waits for `req.payload.db.create({`, `queues/workflows/parallelTaskWorkflow.ts:12`
 
 ### select/config_postgreslogs
 

@@ -62,7 +62,31 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 `random` starts both servers on one database, lets Payload store random documents in every collection of the app and then, logged in as a user of the admin panel, sends the same random reads to both: lists, counts and single documents with conditions, sorting, pages, depth and selected fields, some of them with damaged query strings. Status and body have to be equal.
 
 - **Report:** each kind of difference once, with the shortest request that still shows it. Payload is asked again before a difference counts.
-- **Repeat:** `--seed` with the number from the report sends the same requests again.
+- **Repeat:** `--seed` with the number from the report stores the same documents and sends the same requests again. `--ask` sends only the request it is given and shows both answers in full, which takes a few seconds:
+
+  ```sh
+  bun compat/run.ts random group-by --seed 7 --ask '/pages?limit=-1' --ask '/pages/1?select[title]=false'
+  ```
+
+- **On purpose:** `random.toml` lists the differences that an area has decided on, each with its reason. The report counts them apart. An area adds its own there, after writing them down on its page.
 - **Not compared:** requests that Payload answers with status 500 or not at all. Cargohold only has to answer them.
 - **Crashes:** a server that stops or needs more than 20 seconds is started again, and the request is repeated alone before it counts. Cargohold may use 4 GB of memory.
-- **Left out so far:** collections with login or uploads, writes and GraphQL. `random.toml` lists whole apps that are left out, with the reason.
+- **Compared without order:** the paths that a condition or sort may not use, because Payload lists them in the order in which its checks finish.
+- **Left out so far:** collections with login or uploads, GraphQL, and a document that is listed twice in one relationship. `random.toml` lists whole apps that are left out, with the reason.
+
+## Random writes
+
+`writes` gives each server a database of its own and sends the same random writes to both. Each round creates a document or changes a global, some of them with a file, rich text or a value of the wrong type, then updates, duplicates, restores, reads or deletes it a few times. After each write the document is read back, at the end also its versions. Then it is deleted, so rounds do not depend on each other.
+
+- **Report:** each kind of difference once, with the shortest list of writes that still shows it: steps, options, files and fields are taken away as long as the answers differ.
+- **Repeat:** `--seed`, as for `random`. `--ask` sends the writes it is given, one for each line of the report, and shows every answer:
+
+  ```sh
+  bun compat/run.ts writes fields --seed 7 --ask 'create group-fields {}' --ask 'update group-fields {"group":{"text":"a"}}'
+  ```
+
+- **On purpose:** the differences in `random.toml` count here too, matched against the writes as the report shows them.
+- **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows.
+- **Globals:** a round first empties the global. When it differs already after that, an earlier round left it different, and the report says `read before`.
+- **Cleaning up:** when Payload cannot delete a document again, the rounds after it could differ because of what is left. The collection is then no longer written to, and the report says `not run`. Payload cannot delete the text ID `1.5`, so no round uses it.
+- **Left out so far:** collections with login.

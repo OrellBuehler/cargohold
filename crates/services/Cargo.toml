@@ -40,3 +40,4 @@ webpki-roots.workspace = true
 
 [dev-dependencies]
 cargohold.workspace = true
+tokio-postgres.workspace = true

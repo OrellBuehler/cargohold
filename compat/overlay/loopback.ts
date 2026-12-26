@@ -46,12 +46,21 @@ process.env.PAYLOAD_DISABLE_ADMIN = 'true'
 process.env.PAYLOAD_DROP_DATABASE ??= 'true'
 process.chdir(testDir)
 
-const { createPayloadRequest, getPayload } = await import('payload')
+const {
+  _internal_jobSystemGlobals: jobGlobals,
+  createPayloadRequest,
+  getPayload,
+} = await import('payload')
 const { createTestRequestHandler } = await import('../__helpers/shared/createTestRequestHandler.ts')
 const { empty } = await import('./empty.ts')
 const config: SanitizedConfig = await (await import(pathToFileURL(configPath).href)).default
 const payload: any = await getPayload({ config, cron: true })
 const handle = createTestRequestHandler({ config })
+
+// drizzle-kit, which only creates the tables, adds functions to every string that `for in` then finds
+for (const name of Object.keys(String.prototype)) {
+  Object.defineProperty(String.prototype, name, { enumerable: false })
+}
 
 const errorToWire = (error: any) => ({
   name: error?.name ?? 'Error',
@@ -79,10 +88,16 @@ const call = async ({ args, method, target }: any) => {
 
 const change = (values: Record<string, unknown>) => {
   for (const [name, value] of Object.entries(values)) {
+    if (name === 'jobs.now') {
+      jobGlobals.getCurrentDate = () => (value ? new Date(value as number) : new Date())
+      continue
+    }
     const keys = name.split('.')
     const last = keys.pop()!
-    for (const owner of keys[0] === 'db' ? [payload, config] : [config]) {
-      const part = keys.reduce((parent: any, key) => parent[key], owner)
+    const owners = keys[0] === 'db' ? [payload, config] : [config]
+    for (const owner of owners) {
+      const part =
+        last in jobGlobals ? jobGlobals : keys.reduce((parent: any, key) => parent[key], owner)
       if (value === undefined) {
         delete part[last]
       } else {
