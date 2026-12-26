@@ -46,7 +46,7 @@ Where a question is needed and there is no terminal, nothing is changed and the 
 | In development, drops views, sequences, policies and row level security without a question | Asks first |
 | In development, tries to drop tables of extensions such as PostGIS, unless the extension is listed | Leaves everything of an extension alone |
 | In development, sets defaults of numbers, JSON, dates and points again at every start | Only when they differ |
-| In development, runs statement by statement, so an error leaves half of them | All or nothing, apart from new values of an enum, which come first |
+| In development, runs statement by statement, so an error leaves half of them | All or nothing up to 100 statements, apart from new values of an enum, which come first. A larger change is saved 100 statements at a time, and the next start continues where it stopped |
 | In development with `schemaName`, tries to drop the ID sequences of tables with capital letters | Leaves them alone |
 | With `schemaName`, fails if the schema is missing in an existing database | Creates it when it connects, unless `.create_database(false)` is set |
 | Asks whether to empty a table before it gets a unique constraint | Not asked, because Payload's tables have unique indexes instead |
@@ -94,6 +94,7 @@ Both suites hold only an app without tests. `drizzle-kit-runtime` is for a scrip
 
 - A step that loses data, such as dropping a column, asks first as in Payload. Without a terminal it is refused.
 - The command line itself belongs to [App definition](app-definition.md).
+- A transaction keeps a lock on nearly everything it creates, changes or drops until it ends. With its default settings, Postgres guarantees room for 6,400 locks and gave up at about 13,000 when we measured it ("out of shared memory"). The test app `fields` needs 3,783 when one migration creates all its tables, and 7,475 when `migrate:fresh` drops its schema. A much larger app needs a higher `max_locks_per_transaction` for these two, as with Payload. Development mode needs about 700, because it saves 100 statements at a time.
 
 ## Read in Payload
 

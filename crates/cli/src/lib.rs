@@ -18,6 +18,7 @@ use cargohold_contracts::{
     db::{DatabaseAdapter, Migrate, MigrationResult, MigrationStatus},
     json,
 };
+use cargohold_services::on_schedule;
 use indexmap::IndexMap;
 
 pub use crate::{
@@ -68,7 +69,7 @@ enum Step<'a> {
     Call {
         args: Document,
         entry: &'a Entry,
-        is_scheduled: bool,
+        schedule: Option<String>,
     },
 }
 
@@ -310,7 +311,7 @@ impl<'a> Cli<'a> {
         let Some(entry) = self.find(name) else {
             return Err(self.unknown_command(name).with_help(self.help()));
         };
-        let is_scheduled = parsed.values.contains_key("cron");
+        let schedule = parsed.values.shift_remove("cron");
         let operands = parsed.operands.split_off(1);
         let options = &entry.inputs.options;
         let Parsed {
@@ -341,7 +342,7 @@ impl<'a> Cli<'a> {
         Ok(Step::Call {
             args: validate(entry, input.into())?,
             entry,
-            is_scheduled,
+            schedule: schedule.and_then(|value| value.as_str().map(String::from)),
         })
     }
 
@@ -352,10 +353,28 @@ impl<'a> Cli<'a> {
                 return Ok(0);
             }
             Step::Call {
-                is_scheduled: true, ..
-            } => return Err(Error::not_implemented("running a command on a schedule").into()),
-            Step::Call { args, entry, .. } => (args, entry),
+                args,
+                entry,
+                schedule: None,
+            } => (args, entry),
+            Step::Call {
+                args,
+                entry,
+                schedule: Some(pattern),
+            } => {
+                let run = || async {
+                    if let Err(failure) = self.answer(entry, args.clone()).await {
+                        failure.print(self.is_json);
+                    }
+                };
+                on_schedule(&pattern, run).await?;
+                return Ok(0);
+            }
         };
+        self.answer(entry, args).await
+    }
+
+    async fn answer(&self, entry: &Entry, args: Document) -> Result<u8, Box<Failure>> {
         let output = self.call(entry, args).await;
         let CommandOutput { exit_code, result } =
             output.map_err(|failure| match failure.command {
