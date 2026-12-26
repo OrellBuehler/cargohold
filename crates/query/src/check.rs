@@ -353,6 +353,24 @@ impl<'a> QueryCheck<'a> {
             accesses.push(access);
         }
 
+        if let Some(joined) = paths.last().and_then(|path| self.joined_collection(path))
+            && !self.override_access
+        {
+            let rule = self.collection_access(joined).await?;
+            if rule.is_denied() {
+                self.errors.push(incoming.into());
+            }
+            if let Some(access) = self.related_filter(joined, rule) {
+                paths.push(QueryPath {
+                    collection: Some(joined),
+                    field: None,
+                    is_invalid: false,
+                    path: "id".into(),
+                });
+                accesses.push(Some(access));
+            }
+        }
+
         if nested.is_none()
             && let [_, _, .., last] = paths.as_slice()
             && let Some(collection) = last.collection
@@ -384,6 +402,16 @@ impl<'a> QueryCheck<'a> {
             related_access,
             required,
         })
+    }
+
+    fn joined_collection(&self, path: &QueryPath<'a>) -> Option<&'a Arc<SanitizedCollection>> {
+        match &path.field.as_deref()?.kind {
+            FieldKind::Join(join) => match &join.collection {
+                Relation::One(slug) => self.paths.config.collection(slug),
+                Relation::Many(_) => None,
+            },
+            _ => None,
+        }
     }
 
     fn related_filter(&self, collection: &SanitizedCollection, access: Access) -> Option<Where> {

@@ -1228,10 +1228,103 @@ impl<'e, 'a> Emitter<'e, 'a> {
             &["connectionString"],
             &mut database,
         );
-        let skip = ["migrationDir", "pool", "prodMigrations"];
+        let skip = [
+            "afterSchemaInit",
+            "beforeSchemaInit",
+            "generateSchemaOutputFile",
+            "logger",
+            "migrationDir",
+            "pg",
+            "pool",
+            "prodMigrations",
+            "query",
+            "readReplicas",
+        ];
         self.setters(scope, POSTGRES, options, path, &skip, &mut database);
+        self.replicas(scope, options, path, &mut database);
+        self.operator_handlers(scope, options, path, &mut database);
+        for (name, reason) in [
+            ("afterSchemaInit", "changes tables, use `after_schema_init`"),
+            (
+                "beforeSchemaInit",
+                "changes tables, use `after_schema_init`",
+            ),
+            ("logger", "is `LOG_LEVEL=trace` now"),
+        ] {
+            let is_empty = |value: &Value| {
+                value.is_null()
+                    || value == &Value::Bool(false)
+                    || self.graph.array(value).is_some_and(<[Value]>::is_empty)
+            };
+            if self
+                .graph
+                .get(options, name)
+                .is_some_and(|value| !is_empty(value))
+            {
+                self.leave(scope, options, path, name, reason);
+            }
+        }
         self.migrate(scope, options, path, &mut database);
         out.push_str(&format!("\n.db({database})"));
+    }
+
+    fn replicas(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {
+        let name = "readReplicas";
+        if self.graph.get(options, name).is_none_or(Value::is_null) {
+            return;
+        }
+        let urls: Option<Vec<String>> = match self.property(options, name) {
+            Some((file, _, expression)) => match expression.get_inner_expression() {
+                Expression::ArrayExpression(urls) => urls
+                    .elements
+                    .iter()
+                    .map(|url| closure::address(self.project, file, url.as_expression()?))
+                    .collect(),
+                _ => None,
+            },
+            None => None,
+        };
+        let Some(urls) = urls else {
+            return self.leave(
+                scope,
+                options,
+                path,
+                name,
+                "depends on environment variables",
+            );
+        };
+        for url in urls {
+            out.push_str(&format!("\n.read_replica({url})"));
+        }
+    }
+
+    fn operator_handlers(
+        &mut self,
+        scope: &Scope,
+        options: &'e Value,
+        path: &str,
+        out: &mut String,
+    ) {
+        let Some(query) = self.graph.get(options, "query") else {
+            return;
+        };
+        let handlers = self.graph.get(query, "operatorHandlers");
+        for handler in handlers
+            .and_then(|list| self.graph.array(list))
+            .into_iter()
+            .flatten()
+        {
+            let call = match self.graph.item(handler) {
+                Item::Node(_, node) => node.call.as_ref(),
+                _ => None,
+            };
+            match call.map(|call| self.callee(call.site)).as_deref() {
+                Some("postgresUnaccent") => {
+                    out.push_str("\n.operator_handler(postgres_unaccent())")
+                }
+                _ => self.leave(scope, query, path, "operatorHandlers", "is written in SQL"),
+            }
+        }
     }
 
     fn migrate(&mut self, scope: &Scope, options: &'e Value, path: &str, out: &mut String) {
@@ -1299,7 +1392,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
         let is_function = || self.graph.is_function(value);
         let is_array = || self.graph.array(value).is_some();
         match kind {
-            Kind::Bool | Kind::Flag => value.is_boolean(),
+            Kind::Bool | Kind::Flag | Kind::Not => value.is_boolean(),
             Kind::Text | Kind::Path => value.is_string(),
             Kind::Texts => value.is_string() || self.fits(&Kind::List(&Kind::Text), value),
             Kind::Languages => self.graph.object(value).is_some_and(|languages| {
@@ -1308,7 +1401,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                     .all(|(_, language)| self.graph.text(language, "dateFNSKey").is_some())
             }),
             Kind::Handler(_) => is_function() || is_array() || value.is_string(),
-            Kind::Int => value.is_i64(),
+            Kind::Int | Kind::Milliseconds => value.is_i64(),
             Kind::Float => value.is_number(),
             Kind::Function(_) => is_function(),
             Kind::List(kind) => self
@@ -1402,6 +1495,8 @@ impl<'e, 'a> Emitter<'e, 'a> {
             }
             Kind::Bool => value.as_bool()?.to_string(),
             Kind::Int => integer(value),
+            Kind::Milliseconds => format!("Duration::from_millis({})", integer(value)),
+            Kind::Not => (!value.as_bool()?).to_string(),
             Kind::Float => value.to_string(),
             Kind::Json => self.plain(scope, value),
             Kind::Label => match value {

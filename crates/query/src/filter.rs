@@ -95,42 +95,67 @@ pub fn resolve_virtual_fields(
     fields: &[FlattenedField],
     filter: Where,
 ) -> Where {
-    map_conditions(filter, &mut |mut condition| {
-        let mut segments: Vec<&str> = condition.path.split('.').collect();
-        let mut fields = fields;
-        let mut last = None;
-        for segment in &mut segments {
-            let Some(field) = fields.iter().find(|field| field.name() == Some(segment)) else {
-                break;
-            };
-            last = Some(field);
-            if let Some(Virtual::Path(path)) = &field.virtual_field {
-                *segment = path;
-            }
-            if crate::paths::has_nested_fields(field) {
-                fields = &field.fields;
-            }
-            if let Some(Relation::One(slug)) = field.relation_to()
-                && let Some(related) = config.collection(slug)
-            {
-                fields = &related.flattened_fields;
-            }
-        }
-        let path = segments.join(".");
-        if let Some(related) = last.and_then(|field| many_related(config, field)) {
-            for (operator, value) in &mut condition.operators {
-                if !takes_nested_query(*operator) || !is_nested_query(value) {
-                    continue;
-                }
-                let nested = Where::from(value.clone());
-                if is_valid(&nested) {
-                    *value =
-                        resolve_virtual_fields(config, &related.flattened_fields, nested).into();
+    let resolve_all = |filters: Vec<Where>| {
+        let filters = filters.into_iter();
+        filters
+            .map(|filter| resolve_virtual_fields(config, fields, filter))
+            .collect()
+    };
+    let clauses = filter.0.into_iter().map(|clause| match clause {
+        Clause::And(filters) => Clause::And(resolve_all(filters)),
+        Clause::Or(filters) => Clause::Or(resolve_all(filters)),
+        Clause::Field(mut condition) => {
+            let (path, last) = resolve_virtual_path(config, fields, &condition.path);
+            if let Some(related) = last.and_then(|field| many_related(config, field)) {
+                for (operator, value) in &mut condition.operators {
+                    if !takes_nested_query(*operator) || !is_nested_query(value) {
+                        continue;
+                    }
+                    let nested = Where::from(value.clone());
+                    if is_valid(&nested) {
+                        *value = resolve_virtual_fields(config, &related.flattened_fields, nested)
+                            .into();
+                    }
                 }
             }
+            Clause::Field(Condition { path, ..condition })
         }
-        Condition { path, ..condition }
-    })
+        Clause::Invalid(path) => Clause::Invalid(match path.rsplit_once('.') {
+            Some((path, operator)) => {
+                let (path, _) = resolve_virtual_path(config, fields, path);
+                format!("{path}.{operator}")
+            }
+            None => resolve_virtual_path(config, fields, &path).0,
+        }),
+    });
+    Where(clauses.collect())
+}
+
+fn resolve_virtual_path<'a>(
+    config: &'a SanitizedConfig,
+    mut fields: &'a [FlattenedField],
+    path: &str,
+) -> (String, Option<&'a FlattenedField>) {
+    let mut segments: Vec<&str> = path.split('.').collect();
+    let mut last = None;
+    for segment in &mut segments {
+        let Some(field) = fields.iter().find(|field| field.name() == Some(segment)) else {
+            break;
+        };
+        last = Some(field);
+        if let Some(Virtual::Path(path)) = &field.virtual_field {
+            *segment = path;
+        }
+        if crate::paths::has_nested_fields(field) {
+            fields = &field.fields;
+        }
+        if let Some(Relation::One(slug)) = field.relation_to()
+            && let Some(related) = config.collection(slug)
+        {
+            fields = &related.flattened_fields;
+        }
+    }
+    (segments.join("."), last)
 }
 
 pub(crate) fn is_many(field: &FlattenedField) -> bool {
