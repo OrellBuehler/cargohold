@@ -92,6 +92,7 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 
 - **No answer:** when Cargohold stops or gives no answer to one of the documents that are stored at the start, the report shows that call and the run goes on.
 - **On purpose:** the differences in `random.toml` count here too, matched against the writes as the report shows them.
+- **Files:** Payload saves uploads in the folder of its test app. A run empties that folder first, and apps that share one run one after the other.
 - **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows. A round ends after a write that only one side refused, because everything after it would differ.
 - **Globals:** a round first empties the global in every language, or fills it with the same values where it has required fields. When it differs already after that, the round before left it different: the report shows that round with `read before`.
 - **Cleaning up:** when Payload cannot delete a document again, the rounds after it could differ because of what is left. The collection is then no longer written to, and the report says `not run`. The same goes for a global that still differs after a write that failed inside Payload. Payload cannot delete the text ID `1.5`, so no round uses it.
