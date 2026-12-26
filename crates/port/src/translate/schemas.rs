@@ -386,6 +386,10 @@ impl<'a> Translator<'_, 'a> {
         })
     }
 
+    pub fn is_checked(&self, term: &Term) -> bool {
+        self.checked.is_some() && matches!(term.code.as_str(), "value" | "args.value")
+    }
+
     pub fn holds_date(&self, term: &Term) -> bool {
         holds_date(self.project, self.graph, &term.constant)
     }

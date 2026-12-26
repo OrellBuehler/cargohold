@@ -1,6 +1,9 @@
 use cargohold::{
     Document, EmailMessage, Find, LocalApi, Result, TaskArgs, TaskOutput, Value, field,
-    js::{Assign, Js, Prop, add, addresses, get_date, log, now_ms, set_date, valid_iso_date},
+    js::{
+        Assign, Js, Prop, When, add, addresses, count_of, get_date, log, now_ms, set_date,
+        valid_iso_date,
+    },
     json,
 };
 
@@ -19,7 +22,7 @@ pub async fn remind_handler(args: TaskArgs) -> Result<TaskOutput> {
             .cms
             .find(
                 Find::new("orders")
-                    .page(page.to_number() as i64)
+                    .when_some(count_of(&page), |query, own| query.page(own))
                     .limit(100)
                     .filter(
                         field("status")

@@ -37,7 +37,10 @@ impl<'a> Translator<'_, 'a> {
             return stop("collects the other properties");
         }
         let names: Vec<String> = names.iter().map(|name| quote(name)).collect();
-        let object = self.by_reference(term)?;
+        let object = match term.kind {
+            _ if self.is_checked(term) => self.reference(term)?,
+            _ => self.by_reference(term)?,
+        };
         let others = Term::new(
             format!("without({object}, &[{}])", names.join(", ")),
             Kind::Document,

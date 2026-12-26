@@ -2528,6 +2528,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 ("Value", value_code(&value))
             }
         };
+        let build = match code.strip_suffix("()").filter(|own| is_path(own)) {
+            Some(function) => function.into(),
+            None => format!("|| {code}"),
+        };
         self.pending.push((
             (module, name.clone()),
             Definition {
@@ -2537,7 +2541,7 @@ impl<'e, 'a> Emitter<'e, 'a> {
                 original: None,
                 signature: format!("() -> &'static {kind}"),
                 body: format!(
-                    "static {0}: LazyLock<{kind}> = LazyLock::new(|| {code});\n&{0}",
+                    "static {0}: LazyLock<{kind}> = LazyLock::new({build});\n&{0}",
                     name.to_uppercase()
                 ),
                 is_async: false,
@@ -2860,6 +2864,11 @@ fn call(module: ModuleId, name: &str) -> String {
 
 fn reference(module: ModuleId, name: &str) -> String {
     format!("\u{e000}{module}\u{e001}{name}")
+}
+
+fn is_path(code: &str) -> bool {
+    code.chars()
+        .all(|own| own.is_ascii_alphanumeric() || matches!(own, '_' | ':'))
 }
 
 fn takes_null(kind: &Kind) -> bool {

@@ -157,17 +157,17 @@ fn contacts() -> &'static Value {
 }
 
 fn plain_string() -> &'static Schema {
-    static PLAIN_STRING: LazyLock<Schema> = LazyLock::new(|| zod::string());
+    static PLAIN_STRING: LazyLock<Schema> = LazyLock::new(zod::string);
     &PLAIN_STRING
 }
 
 fn plain_number() -> &'static Schema {
-    static PLAIN_NUMBER: LazyLock<Schema> = LazyLock::new(|| zod::number());
+    static PLAIN_NUMBER: LazyLock<Schema> = LazyLock::new(zod::number);
     &PLAIN_NUMBER
 }
 
 fn plain_boolean() -> &'static Schema {
-    static PLAIN_BOOLEAN: LazyLock<Schema> = LazyLock::new(|| zod::boolean());
+    static PLAIN_BOOLEAN: LazyLock<Schema> = LazyLock::new(zod::boolean);
     &PLAIN_BOOLEAN
 }
 
@@ -640,7 +640,7 @@ fn profile() -> &'static Schema {
 }
 
 fn profile_change(value: Option<&Value>) -> Option<Value> {
-    let rest = without(&value, &["code", "email"]);
+    let rest = without(value, &["code", "email"]);
     Some(Value::from(
         Document::new()
             .with_all(&rest)

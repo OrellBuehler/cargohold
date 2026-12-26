@@ -903,7 +903,9 @@ impl<'a> Translator<'_, 'a> {
     pub fn by_reference(&mut self, term: &Term) -> Result<String> {
         match term.kind {
             Kind::Date => self.by_reference(&texts::date_value(term)),
-            Kind::Dated if term.code.ends_with(')') => self.reference(term),
+            Kind::Dated if term.code.ends_with(')') || self.is_checked(term) => {
+                self.reference(term)
+            }
             Kind::SchemaError => self.by_reference(&schemas::error_value(term)),
             Kind::Constant => Ok(match &term.constant {
                 Value::Null => "Value::Null".into(),
