@@ -401,6 +401,9 @@ export const withServers = async <T>(
   const folder = path.join(resultsDir, ownDatabases ? 'writes' : 'random', name)
   await rm(folder, { force: true, recursive: true })
   await mkdir(folder, { recursive: true })
+  if (app === 'lexical-mdx') {
+    await $`git clean -fdq test/lexical-mdx`.cwd(payloadDir)
+  }
   const create = async (prefix: string) => ({
     ...(await createDatabase(database, `${prefix}_${name.replace(/\W/g, '_')}`, folder)),
     PAYLOAD_DATABASE: database,

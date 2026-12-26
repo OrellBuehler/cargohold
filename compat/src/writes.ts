@@ -161,7 +161,12 @@ export const caseFor = (
       ...(collection.upload && random.chance(0.15) ? transformsOf(random) : {}),
     } as Data
     const places = placesOf(data)
-    return places.length && random.chance(0.2) ? change(data, random.pick(places), { with: random.pick(wrong) }) : data
+    if (!places.length || random.chance(0.8)) {
+      return data
+    }
+    const place = random.pick(places)
+    const values = place.join() === 'id' ? wrong.filter((value) => value !== 1.5) : wrong
+    return change(data, place, { with: random.pick(values) })
   }
   const step = (kind: Kind): Step => {
     const query: string[] = []
@@ -325,6 +330,7 @@ const withCases = <T>(
     loggedIn: boolean
     next: (random: Random) => Case
     run: (tried: Case, isOnPurpose?: (difference: string) => boolean) => Promise<Asked[]>
+    stuck: Set<string>
   }) => Promise<T>,
 ) =>
   withServers({ app, database, ownDatabases: true }, async ({ api, call, collections, config, loggedIn, send }) => {
@@ -353,8 +359,18 @@ const withCases = <T>(
       form.set('file', new Blob([await file.bytes()], { type: file.type }), name)
       return { body: form }
     }
-    const remove = (slug: string, idOf: (side: number) => unknown) =>
-      call('delete', (side) => ({ collection: slug, id: idOf(side) ?? 0, overrideAccess: true, trash: true }))
+    const stuck = new Set<string>()
+    const remove = async (slug: string, ids: unknown[]) => {
+      const [{ error, ok, result }] = await call('delete', (side) => ({
+        ...(ids[side] ? { id: ids[side] } : { where: { id: { equals: ids[side] ?? 0 } } }),
+        collection: slug,
+        overrideAccess: true,
+        trash: true,
+      }))
+      if (result?.errors?.length || (!ok && error.name !== 'NotFound')) {
+        stuck.add(slug)
+      }
+    }
 
     const base = withRichText(generator(seed))
     for (let round = 0; round < 5; round++) {
@@ -377,6 +393,9 @@ const withCases = <T>(
               }))
             ).map(({ ok, result }) => (ok ? result.id : undefined))
         if (one === undefined || other === undefined || (one !== other && typeof one === 'number')) {
+          if (one ?? other) {
+            await remove(slug, [one, other])
+          }
           continue
         }
         const name = one === other ? one : `document ${real[0]!.size + 1} of ${slug}`
@@ -483,7 +502,7 @@ const withCases = <T>(
         return asked
       } finally {
         for (const created of made) {
-          await remove(slug, (side) => created[side])
+          await remove(slug, created)
         }
       }
     }
@@ -493,13 +512,17 @@ const withCases = <T>(
         collections: [...collections, ...globals],
         documents: [...ids.values()].flat().length,
         loggedIn,
-        next: (random) => caseFor(withRichText(random), [...collections, ...globals], ids, locales),
+        next: (random) => {
+          const usable = collections.filter(({ slug }) => !stuck.has(slug))
+          return caseFor(withRichText(random), [...usable, ...globals], ids, locales)
+        },
         run,
+        stuck,
       })
     } finally {
       for (const { slug } of collections.filter(({ upload }) => upload)) {
         for (const id of ids.get(slug) ?? []) {
-          await remove(slug, (side) => real[side]!.get(id as string) ?? id)
+          await remove(slug, real.map((names) => names.get(id as string) ?? id))
         }
       }
     }
@@ -528,7 +551,7 @@ export const compareRandomWrites = ({
   seconds: number
   seed: number
 }) =>
-  withCases({ app, database, seed }, async ({ documents, loggedIn, next, run }) => {
+  withCases({ app, database, seed }, async ({ collections, documents, loggedIn, next, run, stuck }) => {
     let accepted = 0
     let requests = 0
     const onPurpose = new Map<Purpose, number>()
@@ -552,7 +575,7 @@ export const compareRandomWrites = ({
     const found = new Map<string, Difference>()
     const end = Date.now() + seconds * 1000
     let cases = 0
-    while (Date.now() < end) {
+    while (Date.now() < end && !collections.every(({ slug }) => stuck.has(slug))) {
       let tried = next(generator(seed + ++cases))
       const { isAccepted, unexplained, used } = await check(tried)
       accepted += Number(isAccepted)
@@ -560,7 +583,7 @@ export const compareRandomWrites = ({
         onPurpose.set(purpose, (onPurpose.get(purpose) ?? 0) + 1)
       }
       let text = unexplained && (await check(tried)).unexplained
-      if (!text) {
+      if (!text || stuck.has(tried.collection.slug)) {
         continue
       }
       for (let isSmaller = true, left = 200; isSmaller; ) {
@@ -593,5 +616,6 @@ export const compareRandomWrites = ({
       loggedIn,
       onPurpose,
       requests,
+      stuck: [...stuck],
     }
   })
