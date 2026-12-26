@@ -51,6 +51,7 @@ The work below is written. Migrations and changes to existing tables are an area
 - An `id` field inside a group is not stored, as in Payload, and a condition on it is refused. Payload answers with a database error.
 - An empty page with `limit: 0` says so. Payload leaves out `limit` when it had to look into other tables.
 - Sorting by a field inside an array, a block or a has-many relationship gives full pages. Payload gives fewer documents when several rows belong to one.
+- Versions with the same creation time, as after restoring one twice, come newest first. Payload leaves their order to the database, which usually gives the same.
 - Sorting works for fields in blocks inside arrays and in translated tabs inside translated tabs. Payload ignores such a sort.
 - `not_equals`, `not_in` and `not_like` on `relationTo` and `blockType` negate the condition.
 - A translated group keeps a language that has only lists in it, such as a select field with several values. Payload leaves the language out of the answer.

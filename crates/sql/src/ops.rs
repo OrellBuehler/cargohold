@@ -55,6 +55,16 @@ impl Connection for Nested<'_> {
     }
 }
 
+fn versions_order(sort: Option<&Sort>) -> Sort {
+    let mut sort = sort.cloned().unwrap_or_default();
+    for path in ["createdAt", "updatedAt"] {
+        if !sort.keys().any(|key| key.path == path) {
+            sort.0.push(format!("-{path}"));
+        }
+    }
+    sort
+}
+
 fn by_id(id: &Id) -> Where {
     field("id").equals(Value::from(id.clone()))
 }
@@ -237,8 +247,9 @@ impl Store {
             ..Reading::new(args.select.as_ref())
         };
         let entity = self.collection_versions(&args.collection)?;
+        let sort = versions_order(self.default_sort(&args.collection, args.sort.as_ref()));
         let search = Search {
-            sort: self.default_sort(&args.collection, args.sort.as_ref()),
+            sort: Some(&sort),
             limit: args.limit.unwrap_or_default(),
             page: args.page.unwrap_or(1),
             skip: args.skip.unwrap_or_default(),
@@ -257,8 +268,9 @@ impl Store {
             locale: args.locale.as_deref(),
             ..Reading::new(args.select.as_ref())
         };
+        let sort = versions_order(args.sort.as_ref());
         let search = Search {
-            sort: args.sort.as_ref(),
+            sort: Some(&sort),
             limit: args.limit.unwrap_or_default(),
             page: args.page.unwrap_or(1),
             skip: args.skip.unwrap_or_default(),

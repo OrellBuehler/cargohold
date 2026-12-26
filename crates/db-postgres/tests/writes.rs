@@ -3,7 +3,7 @@ mod common;
 use cargohold::{
     Block, Cms, Collection, Config, Document, DocumentExt, LocalApi, Localization, UpdateById,
     Value, array, blocks, date,
-    db::{Create, DbContext, Execute, Find, UpdateJobs, UpdateMany},
+    db::{Create, CreateVersion, DbContext, Execute, Find, UpdateJobs, UpdateMany},
     document, field, json, text, textarea,
 };
 use common::{start_app, with_database};
@@ -265,5 +265,31 @@ fn stores_a_list_in_a_text_field_like_payload() {
             let post = posts.iter().find(|post| post["id"] == id).unwrap();
             assert_eq!(post["content"], stored);
         }
+    });
+}
+
+#[test]
+fn lists_versions_from_the_same_moment_newest_first() {
+    with_database("versions_order", async |db| {
+        let pages = Collection::new("pages").versions(true).field(text("title"));
+        let cms = start_app(Config::new("secret", db).collection(pages))
+            .await
+            .unwrap();
+        let ctx = DbContext::default();
+        let page = create(&cms, "pages", document! {}).await;
+        for (title, minute) in [("first", 1), ("third", 3), ("second", 2)] {
+            let version = CreateVersion::new(
+                "pages",
+                page.as_i64().unwrap(),
+                document! { "title": title },
+            )
+            .created_at("2026-01-01T00:00:00.000Z")
+            .updated_at(format!("2026-01-01T00:0{minute}:00.000Z"));
+            cms.db.create_version(&ctx, version).await.unwrap();
+        }
+        let versions = cms.db.find_versions(&ctx, Find::new("pages")).await;
+        let docs = versions.unwrap().docs;
+        let titles: Vec<_> = docs.iter().map(|doc| &doc["version"]["title"]).collect();
+        assert_eq!(titles, ["third", "second", "first"]);
     });
 }
