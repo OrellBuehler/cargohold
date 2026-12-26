@@ -484,7 +484,7 @@ const withCases = <T>(
     const real: Map<string, unknown>[] = [new Map(), new Map()]
     const withRichText = (random: Random): Random => ({ ...random, richText: () => richText(random, ids) })
     const globals = ((config.globals ?? []) as Collection[]).map((global) => ({ ...global, isGlobal: true }))
-    const locales = (config.localization?.locales ?? []).map((locale: string | { code: string }) =>
+    const locales: string[] = (config.localization?.locales ?? []).map((locale: string | { code: string }) =>
       typeof locale === 'string' ? locale : locale.code,
     )
     const started = Date.now().toString(36)
@@ -681,13 +681,20 @@ const withCases = <T>(
 
       if (isGlobal) {
         const random = generator(1)
-        const isReset = async (data: Data) => (await ask('POST', () => '', data)).every(({ status }) => status === 200)
-        let reset = await isReset(emptied(fields))
-        for (let left = 10; left > 0 && !reset; left--) {
-          reset = await isReset(dataFor(random, collection, ids, true))
+        const resetIn = async (query: string) => {
+          const isReset = async (data: Data) => (await ask('POST', () => query, data)).every(({ status }) => status === 200)
+          let reset = await isReset(emptied(fields))
+          for (let left = 10; left > 0 && !reset; left--) {
+            reset = await isReset(dataFor(random, collection, ids, true))
+          }
+          return reset
+        }
+        const resets = []
+        for (const query of locales.length ? locales.map((locale) => `?locale=${locale}`) : ['']) {
+          resets.push(await resetIn(query))
         }
         if (!isSame('read before', await ask('GET', () => again))) {
-          if (!reset || failed.has(slug)) {
+          if (resets.includes(false) || failed.has(slug)) {
             stuck.add(slug)
           }
           return asked

@@ -168,7 +168,7 @@ difference = '^body\.'
 [[on_purpose]]
 area = "postgres"
 reason = "Whether a join field has documents depends only on its own relationship and on documents that may be read"
-request = '^join (exists|not_equals|not_in|not_like)|\[(equals|in|like)\](\[\d*\])?=(?!-?[\d.])[^&\n]*(&|\n)(.*\n)*join (equals|in|like)'
+request = '^join (exists|not_equals|not_in|not_like)|\[(equals|in|like)\](\[\d*\])?=(?!-?[\d.]+(&|\n))[^&\n]*(&|\n)(.*\n)*join (equals|in|like)'
 difference = '^body\.'
 
 [[on_purpose]]
@@ -309,6 +309,12 @@ difference = 'Hierarchy item with ID 0 not found'
 
 [[on_purpose]]
 area = "versions-and-globals"
+reason = "The ID 0 is a folder that does not exist, also when a document is only validated"
+request = '^ *validate [^\n]*"(folder|tags|parent\w*|_h_\w+)":(0|\[.*\b0\b.*\])'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$'
+
+[[on_purpose]]
+area = "versions-and-globals"
 databases = ["postgres", "sqlite"]
 reason = "The parent of a new document has to exist, which is checked before the other fields. In Payload a document can name the ID that it will get, and deleting it never ends"
 request = '^ *(create|duplicate) [^\n]*\b(parent\w*|_h_\w+)"?: ?"?-?\d'
@@ -323,8 +329,8 @@ difference = '\bAllowed types\b|^(create|update|duplicate): body\.data\.doc: Pay
 [[on_purpose]]
 area = "versions-and-globals"
 reason = "A value that is no ID is an error of the parent field. Payload calls it valid and fails with status 500 when it is saved, or saves it where the database takes it"
-request = '^ *(validate|create|update( many)?|duplicate) [^\n]*"(parent\w*|_h_\w+)":\[?(true|false|"(?!\s*-?\d+\s*"))'
-difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$|^[\w ]+: status: Payload 20\d, Cargohold 400 .*This relationship field has the following invalid relationships|body\.errors\.0\.(extensions\.)?(data\.errors: Payload \d+ items, Cargohold \d+ items$|message: Payload "The following fields? (is|are) invalid: .*, Cargohold "The following fields are invalid: )'
+request = '^ *(validate|create|update( many)?|duplicate) [^\n]*"(parent\w*|_h_[\w-]+)":\[?(true|false|"(?!\s*-?\d+\s*"))'
+difference = '^validate: body\.(errors: Payload 0 items, Cargohold 1 items|valid: Payload true, Cargohold false)$|^[\w ]+: status: Payload 20\d, Cargohold 400 .*(This relationship field has the following invalid relationships|"The following field is invalid: Parent")|body\.errors\.0\.(extensions\.)?(data\.errors: Payload \d+ items, Cargohold \d+ items$|message: Payload "The following fields? (is|are) invalid: .*, Cargohold "The following fields are invalid: )'
 
 [[on_purpose]]
 area = "graphql"
@@ -751,7 +757,7 @@ difference = '^(login|reset-password): body\.user\.(groupSaveToJWT|saveToJWTTab)
 [[on_purpose]]
 area = "login-and-access"
 reason = "A rule with several conditions in one object is ported with `.and()`, which gives an `and` list of the same meaning"
-request = '\baccess access-join-notes\b'
+request = '\baccess access-join-(articles|notes)\b'
 difference = '^access: body\.\w+\.where\.'
 
 [[on_purpose]]

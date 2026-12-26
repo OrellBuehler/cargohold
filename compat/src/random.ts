@@ -338,15 +338,24 @@ export const write = ({ graphql, mangled, pairs, path: at }: Asked) => {
   return query ? `${at}?${query}` : at
 }
 
+const unique = (items: unknown[]) => [...new Map(items.map((item) => [JSON.stringify(item), item])).values()]
+
 export const differences = (a: any, b: any, at: string): string[] => {
   if (Object.is(a, b)) {
     return []
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
     if (Array.isArray(a) && a.length !== b.length) {
-      const once = [...new Map(a.map((item) => [JSON.stringify(item), item])).values()]
+      const once = unique(a)
       const twice = once.length < a.length && !differences(once, b, at).length ? ', some twice' : ''
       return [`${at}: Payload ${a.length} items${twice}, Cargohold ${b.length} items`]
+    }
+    if (a.hasNextPage && Array.isArray(a.docs) && Array.isArray(b.docs)) {
+      const { length } = unique(a.docs)
+      if (length < a.docs.length) {
+        a = { ...a, hasNextPage: b.hasNextPage ?? true }
+        b = { ...b, docs: b.docs.slice(0, length) }
+      }
     }
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((key) =>
       differences(a[key], b[key], `${at}.${key}`),
