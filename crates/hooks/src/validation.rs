@@ -59,12 +59,8 @@ impl Validated {
         }
     }
 
-    pub fn fail(mut self, req: &Req, error: Error) -> Result<Self> {
-        let errors = error.data.as_ref().and_then(|data| data.get("errors"));
-        let Some(errors) = errors.filter(|_| error.is("ValidationError")) else {
-            return Err(error);
-        };
-        let Ok(mut errors) = serde_json::from_value::<Vec<FieldError>>(errors.clone()) else {
+    pub fn fail(mut self, req: &Req, mut error: Error) -> Result<Self> {
+        let Some(mut errors) = error.field_errors.take() else {
             return Err(error);
         };
         for error in &mut errors {
