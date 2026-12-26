@@ -45,8 +45,12 @@ impl<'a> Args<'a> {
         Some(Sort(sort.split(',').map(Into::into).collect()))
     }
 
-    pub fn is_paginated(self) -> bool {
-        self.flag("pagination").unwrap_or(true)
+    pub fn paging(self, req: &Req) -> (bool, Option<i64>) {
+        let limit = self.number("limit");
+        if self.0.get("pagination").is_some_and(Value::is_null) {
+            return (req.cms.db.name() != "mongoose", limit.or(Some(0)));
+        }
+        (self.flag("pagination").unwrap_or(true), limit)
     }
 
     pub fn pick(self, names: &[&str]) -> Document {

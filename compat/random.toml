@@ -170,6 +170,12 @@ request = '^/versions(/|\?)[^\n]*select\[_h_(slug|title)Path\]'
 difference = '(\.id|\._h_\w+): Payload nothing, Cargohold '
 
 [[on_purpose]]
+area = "graphql"
+reason = "With `select: true`, a related folder or tag is there when its path is selected, Payload answers null"
+request = '\bselect: true\b[\s\S]*\b_h_(slug|title)Path\b'
+difference = ': Payload null, Cargohold \{.*"_h_(slug|title)Path":|^body\.errors: Payload nothing, Cargohold \[.*"_h_contents"'
+
+[[on_purpose]]
 area = "write-path"
 reason = "An unknown `_status` is an error of that field, Payload does not check it or fails with status 500"
 request = '"_status":(?!"(draft|published)"|null)'

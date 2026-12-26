@@ -38,6 +38,7 @@ Different from Payload, on purpose:
 - `Access` and `docAccess…` answer `permission: true` for what is allowed, and `canAccessAdmin: false` for everyone who can't. Payload answers with errors there, because its permissions have a shorter form than its schema. `docAccess…` of globals always fails in Payload.
 - When a field that must not be null fails, the other fields of the document still finish before the answer is sent.
 - Related documents come in the order of the field. Payload may answer them in the order in which they were loaded.
+- With `select: true`, a related folder or tag is there when the query asks for its path (`_h_slugPath` or `_h_titlePath`). In Payload it is `null`, because a hook changes the selection while the document is loaded.
 - A document with type definitions gets one error, that it can't be executed. Payload also checks the types in it.
 - `GET /api/graphql` answers 404. Payload answers 405.
 - The playground loads its scripts in a fixed version, with a hash that the browser checks.
@@ -46,6 +47,8 @@ Different from Payload, on purpose:
 As in Payload, easy to miss:
 
 - What is denied is `null` in `Access`, not `permission: false`.
+- `null` is not the same as leaving an argument out. `pagination: null` gives all documents, but with a `limit` it still counts the pages, except on MongoDB. `limit: null` on a join field gives all documents and says `hasNextPage: true`.
+- A join field can only be sorted by one field. With a comma in `sort`, the newest documents come first.
 - `maxComplexity` counts fields, not documents. A join or a list with a high limit costs the same as one with a low limit.
 
 ## Work, in this order
