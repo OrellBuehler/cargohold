@@ -11,6 +11,8 @@ cargohold dev
 
 The API answers on <http://localhost:3000/api>. `cargohold dev` builds the app again when a file changes, and changes the tables in the database to match.
 
+<http://localhost:3000/api/mcp> is an [MCP](https://modelcontextprotocol.io) server, where other programs read and change the content with the rights of a logged-in user. Remove `mcp_plugin` from `src/config.rs` if you don't need it.
+
 The settings of this computer are in `.env`, which is not committed. `.env.example` lists what they are.
 
 ## Change the content
