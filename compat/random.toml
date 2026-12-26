@@ -218,9 +218,15 @@ difference = '^[\w ]+: body\.\S*(updatedAt: Payload "\d{4}-[^"]+", Cargohold "no
 
 [[on_purpose]]
 area = "write-path"
-reason = "A `createdAt` or `updatedAt` that is no date is an error of that field, Payload does not check them"
-request = '\b(created|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
-difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload .*, Cargohold "The following field.* invalid: |^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+reason = "A `createdAt`, `updatedAt` or `deletedAt` that is no date is an error of that field, Payload does not check them"
+request = '\b(created|deleted|updated)At"?: ?"(?!\d{4}-\d\d-\d\d)'
+difference = 'is not a valid date|\.path: Payload .*, Cargohold "(created|deleted|updated)At"$|errors: Payload \d+ items, Cargohold \d+ items$|\.message: Payload .*, Cargohold "The following field.* invalid: |^(update|update global): body\.data\.doc: Payload \{.*, Cargohold null$|^validate: body\.(data\.doc\.)?valid: Payload true, Cargohold false$|\.extensions\.name: Payload "APIError", Cargohold "ValidationError"$'
+
+[[on_purpose]]
+area = "write-path"
+reason = "An `updatedAt` in an update is not used. Payload checks it in collections that share a list of fields with others"
+request = '^ *update( many)? [^\n]*updatedAt"?: ?"(?!\d{4}-\d\d-\d\d)'
+difference = '^update( many)?: (status: Payload 400, Cargohold 200|body\.data\.doc: Payload null, Cargohold \{|body\.errors: Payload .*is not a valid date)'
 
 [[on_purpose]]
 area = "hooks-and-local-api"
