@@ -20,7 +20,17 @@ type Data = Record<string, unknown>
 
 type Place = (number | string)[]
 
-const accountKinds = ['login', 'me', 'refresh-token', 'logout', 'unlock', 'forgot-password'] as const
+const accountKinds = [
+  'login',
+  'me',
+  'refresh-token',
+  'logout',
+  'unlock',
+  'forgot-password',
+  'reset-password',
+  'verify',
+  'api-key',
+] as const
 
 type AccountKind = (typeof accountKinds)[number]
 
@@ -160,6 +170,8 @@ const change = (data: Data, place: Place, value?: { with: unknown }) => {
   return copy
 }
 
+const passwords = ['test', 'päss wörd', 'long'.repeat(30)]
+
 const setByServer = /^(_verificationToken|apiKeyIndex|hash|lockUntil|loginAttempts|resetPassword\w+|salt|sessions)$/
 
 const dataFor = (
@@ -183,8 +195,11 @@ const dataFor = (
   if (data.username) {
     data.username = `user-${random.below(1e6)}`
   }
+  if (data.apiKey) {
+    data.apiKey = `key-${random.below(1e6)}`
+  }
   if (random.chance(isNew ? 0.95 : 0.2)) {
-    data.password = random.pick(['test', 'päss wörd', 'long'.repeat(30)])
+    data.password = random.pick(passwords)
   }
   return data
 }
@@ -229,10 +244,24 @@ export const caseFor = (
     if (kind === 'read' || kind === 'delete') {
       add(collection.trash ? 0.5 : 0, 'trash', ['true'])
     }
-    if (['login', 'unlock', 'forgot-password'].includes(kind)) {
-      const { email, password, username } = account
-      const name = username && (!email || random.chance(0.5)) ? { username } : { email }
-      return { data: kind === 'login' ? { ...name, password: random.chance(0.7) ? password : 'wrong' } : name, kind, query }
+    if (kind === 'api-key') {
+      return { data: { apiKey: random.chance(0.8) ? account.apiKey : 'wrong' }, kind, query }
+    }
+    if (['login', 'unlock', 'forgot-password', 'reset-password'].includes(kind)) {
+      const { email, username } = account
+      const data: Data = username && (!email || random.chance(0.5)) ? { username } : { email }
+      if (kind === 'login') {
+        data.password = random.chance(0.7) ? account.password : 'wrong'
+      }
+      if (kind === 'reset-password') {
+        data.password = random.pick([...passwords, ''])
+        if (random.chance(0.2)) {
+          data.token = 'wrong'
+        } else {
+          account = { ...account, password: data.password }
+        }
+      }
+      return { data, kind, query }
     }
     if (kind !== 'create' && !kind.startsWith('update')) {
       return { kind, query }
@@ -252,7 +281,9 @@ export const caseFor = (
     kinds.push('restore')
   }
   if (collection.auth) {
-    kinds.push('login', 'login', 'login', ...accountKinds)
+    const { useAPIKey, verify } = collection.auth as { useAPIKey?: unknown; verify?: unknown }
+    const isThere = (kind: Kind) => (kind !== 'api-key' || useAPIKey) && (kind !== 'verify' || verify)
+    kinds.push('login', 'login', 'login', ...accountKinds.filter(isThere))
   }
   const later = Array.from({ length: random.below(4) }, () => step(random.pick(kinds)))
   return { collection, steps: [step(collection.isGlobal ? 'update global' : 'create'), ...later] }
@@ -485,14 +516,35 @@ const withCases = <T>(
           path: `${api}/${isGlobal ? 'globals/' : ''}${slug}${at(own[side], side)}`,
         }))
       const tokens: (string | undefined)[] = []
-      const askAccount = async (kind: AccountKind, parameters: string, data?: Data) => {
+      const askAccount = async (kind: AccountKind, parameters: string, data: Data = {}) => {
+        const { token, ...account } = data
+        const secrets: unknown[] = []
+        if (kind === 'verify') {
+          const users = await call('findByID', (side) => ({
+            collection: slug,
+            disableErrors: true,
+            id: own[side],
+            overrideAccess: true,
+            showHiddenFields: true,
+          }))
+          secrets.push(...users.map(({ result }) => result?._verificationToken))
+        }
+        if (kind === 'reset-password') {
+          const forgotten = await call('forgotPassword', () => ({ collection: slug, data: account, disableEmail: true }))
+          secrets.push(...forgotten.map(({ result }) => token ?? result))
+        }
         const answers = await send(async (side) => {
-          const { headers, ...request } = await bodyOf(side, data)
+          const secret = secrets[side] ?? 'none'
+          const isRead = kind === 'me' || kind === 'api-key'
+          const body = kind === 'reset-password' ? { password: data.password, token: secret } : data
+          const { headers, ...request } = await bodyOf(side, isRead ? undefined : body)
+          const own = tokens[side] ? `JWT ${tokens[side]}` : ''
+          const Authorization = kind === 'api-key' ? `${slug} API-Key ${data.apiKey}` : own
           return {
             ...request,
-            headers: { ...headers, ...(kind === 'unlock' ? {} : { Authorization: tokens[side] ? `JWT ${tokens[side]}` : '' }) },
-            method: kind === 'me' ? 'GET' : 'POST',
-            path: `${api}/${slug}/${kind}${parameters}`,
+            headers: { ...headers, ...(kind === 'unlock' ? {} : { Authorization }) },
+            method: isRead ? 'GET' : 'POST',
+            path: `${api}/${slug}/${{ 'api-key': 'me', verify: `verify/${secret}` }[kind as string] ?? kind}${parameters}`,
           }
         })
         for (const [side, { body }] of answers.entries()) {
@@ -548,7 +600,7 @@ const withCases = <T>(
       }
       try {
         for (const { data, kind, query, upload } of steps) {
-          const sort = isGlobal ? '-createdAt' : 'createdAt'
+          const sort = isGlobal ? '-updatedAt' : 'updatedAt'
           const restored = kind === 'restore' ? (await versionsOf(`&limit=1&sort=${sort}`)).oldest : []
           const parameters = (...more: string[]) => ([...query, ...more].length ? `?${[...query, ...more].join('&')}` : '')
           const answers = isAccount(kind)
@@ -577,7 +629,7 @@ const withCases = <T>(
           }
         }
         if (versions) {
-          isSame('versions', (await versionsOf(`&limit=${isGlobal ? steps.length : 0}${everyLocale}`)).answers)
+          isSame('versions', (await versionsOf(`&limit=${isGlobal ? steps.length : 0}&sort=-updatedAt${everyLocale}`)).answers)
         }
         return asked
       } finally {

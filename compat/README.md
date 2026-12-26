@@ -91,5 +91,5 @@ A test cannot pass through the stand-in when it replaces a hook, a function or t
 - **Not compared:** writes that fail inside Payload, new ids and the current time. Ids and times get a name, so a wrong id still shows.
 - **Globals:** a round first empties the global. When it differs already after that, the round before left it different: the report shows that round with `read before`.
 - **Cleaning up:** when Payload cannot delete a document again, the rounds after it could differ because of what is left. The collection is then no longer written to, and the report says `not run`. Payload cannot delete the text ID `1.5`, so no round uses it.
-- **Login:** in collections with login a round also logs in, with the right or a wrong password, and uses the token for `me`, `refresh-token` and `logout`. The claims of a token are compared, not its text.
-- **Left out so far:** resetting a password, verifying an address, API keys and the first user.
+- **Login:** in collections with login a round also logs in, with the right or a wrong password, and uses the token for `me`, `refresh-token` and `logout`. It resets passwords, verifies addresses and logs in with API keys. The claims of a token are compared, not its text.
+- **Left out so far:** registering the first user, and the storages in the cloud, whose buckets nobody creates.
