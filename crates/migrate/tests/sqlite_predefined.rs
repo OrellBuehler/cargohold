@@ -216,6 +216,25 @@ async fn row_ids_keep_every_row() {
         run(&cms, "delete from pages where id = 1").await;
         assert_eq!(rows(&cms, everything).await.len(), 2);
     }
+
+    let folder = copy(&old, "sqlite-row-ids-names");
+    let ids = PredefinedMigration::RowIds { plan };
+    let db = quiet(&folder).migrations(calls(ids, None));
+    let cms = start_with(pages(db), Start::Command).await.unwrap();
+    for sql in [
+        "alter table pages_items_tags rename to other",
+        "alter table other rename to PAGES_ITEMS_TAGS",
+        "create table \"pages_bloc\u{212a}s_person\" (id text primary key)",
+        "create table notes (person text references \"pages_bloc\u{212a}s_person\" (id))",
+        "insert into \"pages_bloc\u{212a}s_person\" values ('own')",
+        "insert into notes values ('own')",
+    ] {
+        run(&cms, sql).await;
+    }
+    migrate(&cms, Migrate::default()).await.unwrap();
+    assert_is_page(&find(&cms, "pages", 1).await);
+    let notes = "select person from notes join \"pages_bloc\u{212a}s_person\" on id = person";
+    assert_eq!(json!(rows(&cms, notes).await), json!([{ "person": "own" }]));
 }
 
 #[tokio::test]
@@ -305,6 +324,14 @@ async fn sizes_become_variants_and_back() {
     has_no_changes(&folder, config).await;
 
     let to_variants = PredefinedMigration::SizesToVariants;
+    let empty = Folder::new("sqlite-sizes-empty");
+    let empty = apps::command(media(quiet(&empty))).await;
+    let ctx = DbContext::default();
+    empty
+        .db
+        .predefined_migration(&ctx, to_variants.clone())
+        .await
+        .unwrap();
     let back = PredefinedMigration::VariantsToSizes;
     let migrations = calls(to_variants.clone(), Some(back));
     let db = quiet(&folder).migrations(migrations);
@@ -314,7 +341,6 @@ async fn sizes_become_variants_and_back() {
     assert!(has("sizes_big_card_filename"));
     assert!(has("me\"dia_sizes_big_card_sizes_big_card_filename_idx"));
     migrate(&cms, Migrate::default()).await.unwrap();
-    let ctx = DbContext::default();
     cms.db
         .predefined_migration(&ctx, to_variants)
         .await

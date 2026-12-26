@@ -101,8 +101,9 @@ pub async fn migrate(db: &dyn Database, ctx: &DbContext, plan: &str) -> Result<(
     run(db, ctx, &["PRAGMA foreign_keys=OFF;".into()]).await?;
     let snapshot = read(db, ctx).await?;
     let is_converted = plan.check_progress(|table| {
-        let table = snapshot.tables.get(&table.name);
-        ["id", "_uuid"].map(|name| table.is_some_and(|it| it.columns.contains_key(name)))
+        let mut tables = snapshot.tables.iter();
+        let table = tables.find(|(name, _)| name.eq_ignore_ascii_case(&table.name));
+        ["id", "_uuid"].map(|name| table.is_some_and(|(_, it)| it.columns.contains_key(name)))
     })?;
     if is_converted {
         return Ok(());

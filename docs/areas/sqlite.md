@@ -20,7 +20,7 @@ Stores documents in SQLite with the same tables as Payload.
 ## State
 
 - Turso 0.9.0-pre.10 answers 138,000 statements recorded from Payload's suites on SQLite (`database`, `fields`, `joins`, `versions`, `localization`) like SQLite does. The stable 0.8.4 does not: it counts a bound `LIMIT` in a subquery down across rows, and cannot delete from tables with capital letters in their name.
-- It opens files written by Payload, and Payload can open them again, also when both take turns or the process was killed.
+- It opens files written by Payload, and Payload can open them again, also when both take turns or the process was killed. `PAYLOAD_DATABASE=sqlite bun crates/storage-check/run.ts writes` checks this with all test apps: Payload and Cargohold make the same 80 random writes in two files, every answer and every row is the same, then both read Payload's file, Cargohold writes into it, and both read it again. `PAYLOAD_DATABASE=sqlite-uuid` does the same with UUIDs.
 - `sqlite("file:./payload.db")` has the options of Payload's `sqliteAdapter`: `id_type`, `auto_increment`, `allow_id_on_create`, `blocks_as_json`, `transactions`, `busy_timeout`, `push`, `migrations`, `migration_dir`, `migrate_on_start`, the three suffixes, `after_schema_init` and `tables_filter`.
 - The tables are the same as Payload's in all 127 test apps that can be compared: `PAYLOAD_DATABASE=sqlite bun crates/storage-check/run.ts schema`.
 - Development mode and `migrate:create` work. `CARGOHOLD_RANDOM_CASES=500 cargo test -p cargohold-migrate --test sqlite` changes random tables that hold rows, and checks that every row is kept or that nothing changed.
@@ -32,6 +32,7 @@ What is missing, because Turso cannot do it:
 
 - **One process at a time can open a database file.** Payload allows several. A command that needs the database, such as `findDocuments` or `migrate`, waits for 10 seconds and then asks to stop the other program. Turso has an experimental mode for several processes, but in that mode it does not lock the file, so any other SQLite program could damage it. We leave it off.
 - A remote libSQL server does not work.
+- Numbers larger than 1e60 or smaller than 1e-60 can lose their last digit.
 
 What differs from Payload on purpose:
 
@@ -41,6 +42,9 @@ What differs from Payload on purpose:
 - A migration script runs as a whole or not at all. It is refused when it would leave references to missing documents.
 - `localize-status` keeps the status of each document, like our version for Postgres. In Payload it can be lost.
 - Changed tables are rebuilt where drizzle-kit writes SQL that fails or loses data: a new column that cannot be added in place, a deleted column with an index, a new reference with `on delete`. Foreign keys are switched off while a table is rebuilt, so no referring rows are deleted.
+- Numbers keep all their digits. Payload cuts those in arrays, blocks and translations to 15 digits when it reads them.
+- A filter can have any number of conditions. SQLite stops at 1,000.
+- A list or an object in a text field is stored as JSON. Payload answers with an error, because its driver refuses them.
 - Turso keeps a small table `__turso_internal_seq_…` next to each table that it creates with `AUTOINCREMENT`, which is off by default.
 
 ## Done when
