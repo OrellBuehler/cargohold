@@ -8,6 +8,7 @@ mod query;
 mod read;
 mod schema;
 mod sql;
+mod sqlite;
 mod store;
 mod upsert;
 mod versions;
@@ -20,6 +21,7 @@ pub use schema::{
     Reference, Schema, SchemaHook, Table,
 };
 pub use sql::{Sql, value_text};
+pub use sqlite::new_uuid;
 pub use store::{Connection, Context, Failure, Rows, Store, Unique};
 pub use versions::{
     collection_drafts, collection_version_fields, global_drafts, global_version_fields,

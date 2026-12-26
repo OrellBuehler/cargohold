@@ -222,11 +222,13 @@ fn btree() -> String {
     "btree".into()
 }
 
-fn present<'de, D: Deserializer<'de>>(from: D) -> std::result::Result<Option<Value>, D::Error> {
+pub(crate) fn present<'de, D: Deserializer<'de>>(
+    from: D,
+) -> std::result::Result<Option<Value>, D::Error> {
     Value::deserialize(from).map(|value| Some(plain_number(value)))
 }
 
-fn plain_number(value: Value) -> Value {
+pub(crate) fn plain_number(value: Value) -> Value {
     match &value {
         Value::Number(number) if number.as_i64().is_none() => {
             js_number(number.as_f64().unwrap_or_default())
@@ -248,7 +250,7 @@ pub(crate) fn schema_name(schema: &Schema) -> &str {
     name.filter(|name| *name != "public").unwrap_or_default()
 }
 
-fn random_id() -> Result<String> {
+pub(crate) fn random_id() -> Result<String> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).map_err(|error| Error::internal(error.to_string()))?;
     bytes[6] = bytes[6] & 0x0f | 0x40;

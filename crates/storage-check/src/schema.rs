@@ -1,10 +1,10 @@
 use cargohold_contracts::{Document, Result, Value, json};
 use cargohold_sql::{
-    Column, ColumnDefault, ColumnKind, ForeignKey, IdColumn, Index, Options, Schema, Table,
+    Column, ColumnDefault, ColumnKind, Dialect, ForeignKey, IdColumn, Index, Options, Schema, Table,
 };
 
 use crate::config::{config, options};
-use cargohold_migrate::Snapshot;
+use cargohold_migrate::{Snapshot, sqlite};
 
 pub fn compare(dump: &Value) -> Result<Vec<String>> {
     let options = options(&dump["adapter"])?;
@@ -24,12 +24,16 @@ pub fn compare(dump: &Value) -> Result<Vec<String>> {
             "tables\n      Payload   {their_names:?}\n      Cargohold {our_names:?}"
         ));
     }
-    for (name, table) in &ours {
+    let is_sqlite = options.dialect == Dialect::Sqlite;
+    for (name, table) in ours.iter().filter(|_| !is_sqlite) {
         if let Some(theirs) = theirs.get(name) {
             difference(name, &normalize(theirs), table, &mut differences);
         }
     }
-    let mut ours = json!(Snapshot::of(&schema, &Snapshot::default())?);
+    let mut ours = match is_sqlite {
+        true => json!(sqlite::Snapshot::of(&schema, &Default::default())?),
+        false => json!(Snapshot::of(&schema, &Default::default())?),
+    };
     ours["id"] = dump["snapshot"]["id"].clone();
     if dump["isChangedByHooks"] == false {
         difference("snapshot", &dump["snapshot"], &ours, &mut differences);

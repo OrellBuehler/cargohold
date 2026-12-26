@@ -379,6 +379,7 @@ select/int.spec.ts > Select > REST API - Base > Include mode > should select onl
 select/int.spec.ts > Select > REST API - Base > Include mode > should select text field inside of group
 select/int.spec.ts > Select > REST API - Logged in > should return all fields by default in user from /me
 select/int.spec.ts > Select > REST API - Logged in > should return only select fields in user from /me
+select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should retrieve fields against defaultPopulate
 select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should return polymorphic relationship fields when using select flag
 select/int.spec.ts > Select > populate / defaultPopulate > graphQL - should return relationship fields when using select flag
 select/int.spec.ts > Select > populate / defaultPopulate > local API - should populate and override defaultSelect select shape from the populate arg

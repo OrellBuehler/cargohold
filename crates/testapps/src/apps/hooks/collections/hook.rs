@@ -35,7 +35,8 @@ fn hooks_before_operation(args: BeforeOperationArgs) -> Result<()> {
         args.operation,
         HookOperation::Create | HookOperation::Delete | HookOperation::Update
     );
-    if is_write && args.req.transaction.is_none() {
+    let has_transactions = args.req.cms.db.name() != "sqlite";
+    if has_transactions && is_write && args.req.transaction.is_none() {
         return Err(missing("transactionID is missing in beforeOperation hook"));
     }
     Ok(())
