@@ -410,8 +410,8 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
     const config = await exported
     const report = (line: object) =>
       appendFileSync(process.env.STORAGE_CHECK_OUTPUT!, JSON.stringify({ file, ...line }) + '\n')
-    if (!config?.db?.fromPayload) {
-      return report({ skipped: 'it exports no config with a database' })
+    if (!config?.db?.fromPayload || !process.env.PAYLOAD_DATABASE!.startsWith(config.db.name)) {
+      return report({ skipped: 'it exports no config with this database' })
     }
     const payload: any = {
       blocks: Object.fromEntries((config.blocks ?? []).map((block: any) => [block.slug, block])),
@@ -491,7 +491,7 @@ for (const file of process.env.STORAGE_CHECK_CONFIGS!.split(',')) {
           list.set(slug, [...(list.get(slug) ?? []), a.result.id])
           known.set(a.result.id, b.result.id)
         } else if (method.startsWith('delete')) {
-          const every = { collection: slug, limit: 0, pagination: false, req: {} }
+          const every = { collection: slug, joins: false, limit: 0, pagination: false, req: {} }
           const remaining = await theirs.find(every)
           keep(ids, slug, remaining.docs)
           if (theirs.payload.collections[slug].config.versions) {
