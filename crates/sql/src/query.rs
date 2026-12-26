@@ -21,6 +21,7 @@ pub(crate) struct Join {
     key: String,
     table: String,
     alias: String,
+    parent: String,
     link: Sql,
     filter: Option<Sql>,
     is_rows: bool,
@@ -406,6 +407,7 @@ impl<'a> Builder<'a> {
         self.joins.push(Join {
             key,
             table: table.into(),
+            parent: String::new(),
             link: link(&alias),
             filter: None,
             alias,
@@ -447,6 +449,7 @@ impl<'a> Builder<'a> {
                 sql.push(" = ").bind(Some(locale.into()));
                 filters.push(sql);
             }
+            join.parent = parent.into();
             join.locale = has_locale.then(|| locale_column.into());
             if !filters.is_empty() {
                 join.filter = Some(Sql::joined(" and ", filters));
@@ -493,8 +496,21 @@ impl<'a> Builder<'a> {
             let name = path.get(used).map(String::as_str).unwrap_or_default();
             let node = at.nodes.iter().find(|node| node.name == name);
             let Some(node) = node else {
-                let is_row = at.storage.is_empty() || at.storage.ends_with(&format!("{ANY_ROW}."));
-                if name == "id" && is_row {
+                let is_row = at.storage.ends_with(&format!("{ANY_ROW}."));
+                if name == "_order" && is_row {
+                    let mut column = Sql::default();
+                    column.push(&at.row).push(".\"_order\"");
+                    let target = Target::Column {
+                        field: None,
+                        column,
+                        kind: ColumnKind::Integer,
+                        stored: Stored::Number,
+                        has_many: false,
+                        json_path: Vec::new(),
+                    };
+                    return Ok((Step::Found(target), path.len()));
+                }
+                if name == "id" && (is_row || at.storage.is_empty()) {
                     let mut column = Sql::default();
                     column.push(&at.row).push(".\"id\"");
                     let kind = at.rows.id_kind(&self.store.schema).clone();
@@ -530,6 +546,19 @@ impl<'a> Builder<'a> {
             let locale = at.row_locale();
             let locale = locale.as_deref();
             let storage = format!("{}{name}", at.storage);
+            let is_value = match &node.kind {
+                NodeKind::Column(column) => !matches!(
+                    column.stored,
+                    Stored::Json | Stored::RichText | Stored::Related(_)
+                ),
+                NodeKind::Texts | NodeKind::Numbers | NodeKind::Choices(_) => true,
+                _ => false,
+            };
+            if let Some(name) = rest.first().filter(|_| is_value)
+                && at.storage.contains(ANY_ROW)
+            {
+                return Err(invalid(format!("Cannot find field for path at {name}")));
+            }
             match &node.kind {
                 NodeKind::Group(nodes) => {
                     at.nodes = nodes;
@@ -793,6 +822,8 @@ impl<'a> Builder<'a> {
             return Err(invalid("Not supported"));
         };
         column.push(" = ").push(&at.doc).push(".\"id\"");
+        let start = on.joins.iter().rposition(|join| join.parent == document);
+        on.joins.drain(..start.unwrap_or(0));
         let count = on.joins.len();
         let mut link = column;
         for (index, mut join) in on.joins.into_iter().rev().enumerate() {
@@ -807,6 +838,7 @@ impl<'a> Builder<'a> {
             key: key.clone(),
             table: entity.rows.table.clone(),
             alias: document.clone(),
+            parent: String::new(),
             link,
             filter: None,
             is_rows: count == 0,
@@ -1145,6 +1177,10 @@ impl<'a> Builder<'a> {
                     start = related;
                     rest = &rest[used..];
                 }
+                Step::Entered(related, _) if operator == Operator::NotEquals => {
+                    let condition = rows.filter(&related, &Where::from(filter.clone()))?;
+                    return Ok(rows_exist(&rows.joins, condition).map(negated));
+                }
                 Step::Entered(..) => {
                     if operator != Operator::Contains {
                         return Ok(None);
@@ -1234,12 +1270,7 @@ impl<'a> Builder<'a> {
         for (index, (path, descending)) in keys.into_iter().enumerate() {
             let known = self.joins.len();
             match self.resolve(at, &segments(&path), &Value::Null) {
-                Ok((
-                    Target::Column {
-                        column, json_path, ..
-                    },
-                    _,
-                )) if json_path.is_empty() => {
+                Ok((Target::Column { column, .. }, _)) => {
                     self.has_sort |= index == 0;
                     order.push(Order {
                         is_own: column.starts_with(&at.doc),

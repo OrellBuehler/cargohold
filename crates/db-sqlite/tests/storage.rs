@@ -290,6 +290,35 @@ async fn keeps_every_digit_of_numbers() {
 }
 
 #[tokio::test]
+async fn compares_with_infinity() {
+    let file = File::new("infinity");
+    let numbers = Collection::new("numbers")
+        .versions(false)
+        .field(number("one"))
+        .field(number("many").has_many(true));
+    let cms = start(Config::new("secret", file.sqlite()).collection(numbers)).await;
+    let ctx = DbContext::default();
+    let data = document! { "one": -1, "many": [2.5] };
+    create(&cms, &ctx, "numbers", data).await;
+    for name in ["one", "many"] {
+        for (operator, value, count) in [
+            ("less_than", "Infinity", 1),
+            ("less_than_equal", "1e999", 1),
+            ("greater_than", "-Infinity", 1),
+            ("greater_than", "Infinity", 0),
+            ("less_than", "-Infinity", 0),
+            ("equals", "Infinity", 0),
+            ("not_equals", "Infinity", 1),
+        ] {
+            let filter = Where::from(json!({ name: { operator: value } }));
+            let found = cms.db.find(&ctx, Find::new("numbers").filter(filter)).await;
+            let found = found.unwrap().docs.len();
+            assert_eq!(found, count, "{name} {operator} {value}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn keeps_text_in_json_and_lists_in_text() {
     let file = File::new("texts");
     let notes = Collection::new("notes")
