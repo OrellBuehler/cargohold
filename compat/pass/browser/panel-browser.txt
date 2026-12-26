@@ -17,6 +17,8 @@ a11y/e2e.spec.ts > Admin accessibility > Document editing with touch input > sho
 a11y/e2e.spec.ts > Admin accessibility > Finding content > should apply and dismiss collection filters using the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Finding content > should recover from empty search results and open the matching document
 a11y/e2e.spec.ts > Admin accessibility > Finding content > should sort and paginate collection results using the keyboard
+a11y/e2e.spec.ts > Admin accessibility > MCP client sign-in > should explain an invalid MCP sign-in link
+a11y/e2e.spec.ts > Admin accessibility > MCP client sign-in > should let a user allow an MCP client using the keyboard
 a11y/e2e.spec.ts > Admin accessibility > Media management > should expose the uploading file to assistive technology without each percent sent
 a11y/e2e.spec.ts > Admin accessibility > Media management > should open bulk upload and restore focus after cancelling
 a11y/e2e.spec.ts > Admin accessibility > Media management > should recover from required alternative text and save an image using the keyboard
