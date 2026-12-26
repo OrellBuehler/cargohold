@@ -6,9 +6,9 @@ use cargohold_contracts::{
     Drafts, EmailField, Error, Field, FieldBase, FieldKind, FlattenedField, Global, GlobalVersions,
     GroupField, IdType, IndexedField, JoinField, JsonField, LocaleConfig, Localization, Memory,
     NumberField, PointField, RadioField, Relation, RelationshipField, RequiredPath, Result,
-    RichTextField, RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SelectField,
-    SlugField, Sort, SyncFunction, TabField, TabsField, TextField, TextareaField, UiField, Upload,
-    UploadField, Value, Virtual, json,
+    RichTextField, RowField, SanitizedCollection, SanitizedConfig, SanitizedIndex, SanitizedJoin,
+    SelectField, SlugField, Sort, SyncFunction, TabField, TabsField, TextField, TextareaField,
+    UiField, Upload, UploadField, Value, Virtual, json,
 };
 use cargohold_sql::{Dialect, IdColumn, Options};
 use serde::de::DeserializeOwned;
@@ -237,6 +237,22 @@ fn collection(value: &Value) -> Result<SanitizedCollection> {
             .into();
     }
     let mut collection = SanitizedCollection::from(collection);
+    for join in list(&value["joins"]) {
+        let join = SanitizedJoin {
+            field: field(&join["field"])?,
+            join_path: text(&join["joinPath"]),
+            localized_path: None,
+            parent_is_localized: false,
+            target_field: None,
+        };
+        let FieldKind::Join(kind) = &join.field.kind else {
+            return Err(invalid("Not a join", value));
+        };
+        match kind.collection.clone() {
+            Relation::One(slug) => collection.joins.entry(slug).or_default().push(join),
+            Relation::Many(_) => collection.polymorphic_joins.push(join),
+        }
+    }
     let id = at_path(&collection.flattened_fields, "id");
     collection.custom_id_type = id.map(|field| match field.kind {
         FieldKind::Number(_) => IdType::Number,

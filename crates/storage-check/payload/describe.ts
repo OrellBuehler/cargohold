@@ -68,6 +68,9 @@ export const describeConfig = (config: any) => ({
       requireExists: index.requireExists,
       unique: index.unique,
     })),
+    joins: [...Object.values(collection.joins ?? {}).flat(), ...(collection.polymorphicJoins ?? [])].map(
+      ({ field, joinPath }: any) => ({ field: describeField(field), joinPath }),
+    ),
     timestamps: collection.timestamps,
     versions: describeVersions(collection.versions),
   })),

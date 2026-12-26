@@ -25,6 +25,7 @@ pub(crate) struct Fields<'b> {
     pub list: &'b [FlattenedField],
     pub id: IdKind,
     pub collection: Option<&'b Arc<SanitizedCollection>>,
+    pub is_shared: bool,
 }
 
 struct Search<'b> {
@@ -443,6 +444,7 @@ impl<'a> Access<'a> {
             list: &model.fields,
             id: model.id,
             collection: collection.filter(|_| model.source == Source::Collection),
+            is_shared: false,
         }
     }
 
@@ -547,10 +549,13 @@ impl<'b> Search<'b> {
             collection: fields.collection,
             fields: fields.list,
             parent_is_localized: false,
-            show_hidden_fields: false,
-            show_hidden_related_fields: false,
+            show_hidden_fields: true,
+            show_hidden_related_fields: true,
         };
         let paths = paths.resolve(start, &name)?;
+        if fields.is_shared && paths.last().is_none_or(|path| path.is_invalid) {
+            return Ok(Some(doc! { "_id": { "$in": [] } }));
+        }
         let Some((target, parents)) = paths.split_last() else {
             return Ok(None);
         };
@@ -617,6 +622,9 @@ impl<'b> Search<'b> {
                 .await?;
             let ids = self.access.distinct(related, &on, query).await?;
             return Ok(Some(doc! { "_id": { "$in": ids } }));
+        }
+        if is_nested && operator == Operator::All {
+            return Err(Error::query([format!("{}.all", self.condition.path)]));
         }
         let has_nested = is_nested
             || value

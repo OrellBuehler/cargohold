@@ -176,6 +176,7 @@ impl Access<'_> {
             locale: args.locale,
             has_timestamps: true,
             is_version: false,
+            is_shared: false,
         };
         let sort = self.default_sort(args.slug, args.sort);
         self.order(self.fields(model), sort, sorting)

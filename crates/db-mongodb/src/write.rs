@@ -16,6 +16,7 @@ struct Operators {
 }
 
 struct Writer<'a> {
+    model: &'a Model,
     locales: &'a [String],
     operators: Option<Operators>,
     is_new: bool,
@@ -43,7 +44,11 @@ fn shown(value: &Value) -> String {
         Value::Array(_) => "Array",
         Value::Object(_) => "Object",
     };
-    format!("{} (type {kind})", to_json_text(value))
+    let text = match value {
+        Value::String(text) => text.clone(),
+        value => to_json_text(value),
+    };
+    format!("\"{text}\" (type {kind})")
 }
 
 pub(crate) fn invalid_id() -> Error {
@@ -97,8 +102,9 @@ impl Operators {
 }
 
 impl<'a> Writer<'a> {
-    fn new(locales: &'a [String], is_new: bool) -> Self {
+    fn new(model: &'a Model, locales: &'a [String], is_new: bool) -> Self {
         Self {
+            model,
             locales,
             operators: None,
             is_new,
@@ -109,8 +115,9 @@ impl<'a> Writer<'a> {
     fn fail(&mut self, kind: &str, value: &Value, path: &str) {
         let name = path.rsplit('.').next().unwrap_or(path);
         let message = format!(
-            "Cast to {kind} failed for value {} at path \"{name}\"",
-            shown(value)
+            "Cast to {kind} failed for value {} at path \"{name}\" for model \"{}\"",
+            shown(value),
+            self.model.name
         );
         self.problems.push((path.into(), message));
     }
@@ -416,7 +423,7 @@ impl<'a> Writer<'a> {
         Ok(stored)
     }
 
-    fn check(&self, model: &Model) -> Result<()> {
+    fn check(&self) -> Result<()> {
         let Some((_, first)) = self.problems.first() else {
             return Ok(());
         };
@@ -427,7 +434,11 @@ impl<'a> Writer<'a> {
         let problems: Vec<_> = problems
             .map(|(path, message)| format!("{path}: {message}"))
             .collect();
-        let message = format!("{} validation failed: {}", model.name, problems.join(", "));
+        let message = format!(
+            "{} validation failed: {}",
+            self.model.name,
+            problems.join(", ")
+        );
         Err(Error::internal(message).with_name("ValidationError"))
     }
 }
@@ -454,9 +465,9 @@ pub(crate) fn new_document(
     id: Bson,
 ) -> Result<Document> {
     add_dates(&mut data, true);
-    let mut writer = Writer::new(locales, true);
+    let mut writer = Writer::new(model, locales, true);
     let mut stored = writer.level(&model.level, data, "", doc! { "_id": id })?;
-    writer.check(model)?;
+    writer.check()?;
     stored.insert("__v", 0);
     Ok(stored)
 }
@@ -493,7 +504,7 @@ pub(crate) fn update(
         .filter_map(|name| data.shift_remove_entry(&name))
         .collect();
     expand_dotted_keys(&mut data);
-    let mut writer = Writer::new(locales, false);
+    let mut writer = Writer::new(model, locales, false);
     writer.operators = Some(Operators::default());
     let mut set = writer.entries(&model.level, data, "", Document::new())?;
     let moved = writer.operators.take().unwrap_or_default();
@@ -561,7 +572,7 @@ pub(crate) fn update(
     if !on_insert.is_empty() {
         operations.insert("$setOnInsert", on_insert);
     }
-    writer.check(model)?;
+    writer.check()?;
     Ok(operations)
 }
 

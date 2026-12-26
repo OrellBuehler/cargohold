@@ -198,6 +198,7 @@ impl<'a> Access<'a> {
                 locale: search.locale,
                 has_timestamps: search.has_timestamps,
                 is_version: search.model.source != Source::Collection,
+                is_shared: false,
             };
             self.order(fields, search.sort, sorting)
         };
@@ -405,6 +406,7 @@ impl<'a> Access<'a> {
             locale,
             has_timestamps: true,
             is_version: false,
+            is_shared: false,
         };
         let order = self.order(fields, Some(sort.unwrap_or(&own_sort)), sorting);
         let filter = self.filter(fields, locale, &args.filter).await?;

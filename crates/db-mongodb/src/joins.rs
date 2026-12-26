@@ -340,11 +340,13 @@ impl<'a> Access<'a> {
             locale,
             has_timestamps: true,
             is_version: false,
+            is_shared: is_polymorphic && !self.storage.behavior.joins_by_queries,
         };
         let shared = Fields {
             list: &all,
             id: crate::schema::IdKind::ObjectId,
             collection: None,
+            is_shared: true,
         };
         let order = self.order(shared, sort, sorting);
         let mut keys = order.keys;
@@ -386,16 +388,11 @@ impl<'a> Access<'a> {
                 let slug = doc! { "$literal": &collection.slug };
                 matching.push(doc! { "$addFields": { "relationTo": slug } });
             }
-            let mut fields = own.fields.clone();
-            if is_polymorphic {
-                let known: HashSet<_> = own.fields.iter().map(|field| field.name()).collect();
-                let others = all.iter().filter(|field| !known.contains(&field.name()));
-                fields.extend(others.cloned());
-            }
             let fields = Fields {
-                list: &fields,
+                list: &own.fields,
                 id: own.id,
                 collection: None,
+                is_shared: is_polymorphic,
             };
             if let Some(filter) = &query.filter {
                 let filter = self.filter(fields, locale, filter).await?;
