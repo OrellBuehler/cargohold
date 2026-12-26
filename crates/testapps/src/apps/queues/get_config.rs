@@ -28,17 +28,7 @@ pub async fn posts_after_change(args: AfterChangeArgs) -> Result<Option<Document
     Ok(None)
 }
 
-// Not ported yet: queues/getConfig.ts:130
-//
-// ({ defaultJobsCollection }) => {
-//   return {
-//     ...defaultJobsCollection,
-//     admin: {
-//       ...(defaultJobsCollection?.admin || {}),
-//       hidden: false,
-//     },
-//   }
-// }
-pub fn jobs_collection_overrides(args: Collection) -> Collection {
+pub fn jobs_collection_overrides(mut args: Collection) -> Collection {
+    args.admin.hidden = Some(false.into());
     args
 }

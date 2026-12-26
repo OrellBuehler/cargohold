@@ -30,12 +30,14 @@ cargohold-ops-read.workspace = true
 cargohold-ops-write.workspace = true
 cargohold-panel.workspace = true
 cargohold-richtext.workspace = true
+cargohold-services.workspace = true
 cargohold-translations.workspace = true
 cargohold-versions.workspace = true
 indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true
