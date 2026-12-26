@@ -168,9 +168,10 @@ pub(crate) async fn create(req: Req, collection: Collection, mut args: Create) -
         };
         req.cms.db.create(&db_context(&req), create).await?
     };
+    let depth = stored_files.depth(args.depth);
     stored_files.keep();
     let options = ReadOptions {
-        depth: args.depth,
+        depth,
         draft: args.draft,
         override_access,
         populate: args.populate.map(Arc::new),

@@ -8,7 +8,7 @@ use cargohold_contracts::{
 
 use crate::{
     mime::matches_type,
-    state::{Problem, changed_keys, invalid, invalid_field, is_claim_required, path_of},
+    state::{Problem, changed_keys, invalid, is_claim_required, path_of},
     stored::is_built_on_request,
     variants::{hook_owners, owners},
 };
@@ -110,15 +110,6 @@ pub fn uncovered(stages: &[Stage<'_>], transforms: &Value) -> Vec<Problem> {
     problems
 }
 
-fn crop_problem(transforms: &Value) -> Option<String> {
-    let sides = transforms.get("crop")?.as_object()?.iter();
-    let wrong: Vec<_> = sides
-        .filter(|(_, side)| side.is_null())
-        .map(|(side, _)| format!("crop.{side}: Invalid input: expected number, received NaN"))
-        .collect();
-    (!wrong.is_empty()).then(|| wrong.join(", "))
-}
-
 pub fn check_covered(
     req: &Req,
     collection: &str,
@@ -126,12 +117,9 @@ pub fn check_covered(
     transforms: &Value,
 ) -> Result<()> {
     let problems = uncovered(stages, transforms);
-    if !problems.is_empty() {
-        return Err(invalid(req, collection, problems));
-    }
-    match crop_problem(transforms) {
-        Some(message) => Err(invalid_field(req, collection, message)),
-        None => Ok(()),
+    match problems.is_empty() {
+        true => Ok(()),
+        false => Err(invalid(req, collection, problems)),
     }
 }
 
