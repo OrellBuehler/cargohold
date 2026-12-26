@@ -10,8 +10,8 @@ Written by `cargohold-port`, do not edit.
 | Blocks | 401 |
 | Fields | 5607 |
 | Endpoints | 35 |
-| Functions | 1205 of 1459 |
-| Others that are written by hand | 223 |
+| Functions | 1208 of 1459 |
+| Others that are written by hand | 222 |
 | Functions of up to 15 lines without a package, a promise or a call of Payload | 1144 of 1298 |
 
 ## Left to do
@@ -22,7 +22,7 @@ Written by `cargohold-port`, do not edit.
 - 4 times: is `LOG_LEVEL=trace` now
 - 55 times: is not ported
 - 3 times: is written in SQL
-- 36 times: needs to be written by hand
+- 34 times: needs to be written by hand
 
 ### a11y/config
 
@@ -408,8 +408,6 @@ Written by `cargohold-port`, do not edit.
 
 - `post_process_2` needs to be written by hand because it takes `PostProcessArgs`, `types/config.ts:297`
 - `post_process` needs to be written by hand because it takes `PostProcessArgs`, `types/config.ts:292`
-- `users_plural` needs to be written by hand because it comes from a package, `plural of a package`
-- `users_singular` needs to be written by hand because it comes from a package, `singular of a package`
 
 ### upload_dynamic/config
 

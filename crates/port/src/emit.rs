@@ -2147,6 +2147,10 @@ impl<'e, 'a> Emitter<'e, 'a> {
             self.count(node, true);
             return closure;
         }
+        if let Some(closure) = closure::label(node, signature) {
+            self.count(node, true);
+            return closure;
+        }
         let binding = node
             .site
             .and_then(|site| self.project.binding(site))

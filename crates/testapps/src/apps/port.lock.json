@@ -3372,9 +3372,7 @@
     "post_process_2": "c8ae329e",
     "posts": "0b871f7d",
     "settings": "a4369e58",
-    "users": "7d5cd582",
-    "users_plural": "d99f2f9f",
-    "users_singular": "13b98010"
+    "users": "6462a7fc"
   },
   "types/mod.rs": {},
   "upload_dynamic/collections/dynamic_media.rs": {
@@ -3736,7 +3734,6 @@
     "after_read_value_after_read": "12d4adf4",
     "created_by_before_validate": "removed",
     "created_by_create_access": "removed",
-    "created_by_label": "removed",
     "created_by_update_access": "removed",
     "default_draft_publish_collection": "8008880b",
     "default_draft_publish_upload_collection": "800a2d32",
@@ -3775,7 +3772,7 @@
     "validation_items_read_access": "d888961d",
     "validation_items_update_access": "738b77d5",
     "validation_items_validate_access": "56887ced",
-    "validation_non_localized_collection": "cc96ad61",
+    "validation_non_localized_collection": "bcde1f7a",
     "validation_publish_items_before_validate": "985c86c8",
     "validation_publish_items_title_before_change": "95688029",
     "validation_publish_items_title_validate": "1f08fa84",

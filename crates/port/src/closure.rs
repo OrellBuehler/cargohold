@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::{
     emit::filter,
+    graph::{Node, NodeKind},
     json::{key, literal},
     project::{FileId, Project, Resolved, SiteId},
     rust::{json, quote},
@@ -75,6 +76,27 @@ pub fn convert(project: &Project<'_>, site: SiteId, signature: &Signature) -> Op
         _ => return None,
     };
     Some(format!("|_| {text}"))
+}
+
+pub fn label(node: &Node, signature: &Signature) -> Option<String> {
+    let NodeKind::Function {
+        source: Some(source),
+        ..
+    } = &node.kind
+    else {
+        return None;
+    };
+    if signature.args != "I18n" {
+        return None;
+    }
+    let source: String = source.split_whitespace().collect();
+    let key = source
+        .strip_prefix("({t})=>t(")?
+        .strip_suffix(')')?
+        .trim_matches(['"', '\'']);
+    key.chars()
+        .all(|letter| letter.is_alphanumeric() || letter == ':')
+        .then(|| format!("|i18n: I18n| i18n.t({})", quote(key)))
 }
 
 pub enum Environment {
