@@ -11,6 +11,7 @@ pub fn config(config: Config) -> Config {
         .collection(collections::bookings())
         .collection(collections::users())
         .collection(collections::comments())
+        .collection(collections::photos())
         .db(sqlite(
             env::var("DATABASE_URL")
                 .ok()

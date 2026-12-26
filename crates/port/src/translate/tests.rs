@@ -10,8 +10,9 @@ use crate::{
     project::{Project, SiteKind},
     rust::snake,
     shapes::{
-        ACCESS, AFTER_CHANGE, BEFORE_CHANGE, BEFORE_EXPORT, BEFORE_OPERATION, CONDITION,
-        DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE, WORKFLOW,
+        ACCESS, AFTER_CHANGE, AFTER_OPERATION, BEFORE_CHANGE, BEFORE_EXPORT, BEFORE_OPERATION,
+        CONDITION, DEFAULT_VALUE, ENDPOINT, FIELD_HOOK, HEADERS, Signature, TASK, URL, VALIDATE,
+        WORKFLOW,
         plugins::{
             ACCESS_RESULT, CHANGE_EXPORT, LIMIT, PROMPT, RESOURCE, RESPONSE, STRIPE_WEBHOOK, TOOL,
         },
@@ -831,6 +832,82 @@ fn hooks_before_an_operation_keep_its_arguments() {
         body,
         "if args.operation == HookOperation::UpdateById {\n\
          args.req.context.assign(\"isUpdate\", true);\n}\nNone"
+    );
+}
+
+#[test]
+fn hooks_before_an_operation_change_its_data_and_file() {
+    let body = |code: &str| port(&BEFORE_OPERATION, code).unwrap().1;
+    assert_eq!(
+        body(
+            "const rule = ({ operation, req }) => {
+                if (operation !== 'create' || !req.file) return
+                const original = req.file.name
+                req.file.name = `${Date.now()}-${original}`
+                req.context.original = original
+            }"
+        ),
+        "if args.operation != HookOperation::Create || args.req.file.is_none() {\n\
+         return Some(args.args);\n}\n\
+         let original = args.req.file.as_ref().map(|file| file.name.as_str())\
+         .map(str::to_string);\n\
+         args.change_file(|file| file.name = \
+         format!(\"{}-{}\", now_ms().to_text(), original.to_text()));\n\
+         args.req.context.assign(\"original\", &original);\n\
+         Some(args.args)"
+    );
+    assert_eq!(
+        body(
+            "const rule = ({ args }) => {
+                args.data.title = args.data.title.trim()
+                return args
+            }"
+        ),
+        "let value = args.args.data_ref().prop(\"title\").trimmed();\n\
+         args.args.data_mut().assign(\"title\", value);\n\
+         Some(args.args)"
+    );
+    assert_eq!(
+        body(
+            "const rule = ({ args, operation }) => {
+                if (operation !== 'create') return args
+                return { ...args, data: { ...args.data, isNew: true } }
+            }"
+        ),
+        "if args.operation != HookOperation::Create {\nreturn None;\n}\n\
+         let data = Document::new().with_all(args.args.data_ref()).with(\"isNew\", true);\n\
+         Some(args.args.with_data_of(data))"
+    );
+    let change = "const rule = ({ args }) => { args.where = {}; return args }";
+    let reason = port(&BEFORE_OPERATION, change).unwrap_err();
+    assert_eq!(reason, "sets a property of `args`");
+}
+
+#[test]
+fn hooks_after_an_operation_change_its_result() {
+    let body = |code: &str| port(&AFTER_OPERATION, code).unwrap().1;
+    assert_eq!(
+        body(
+            "const rule = ({ operation, result }) => {
+                if ('docs' in result) {
+                    for (const doc of result.docs) doc.total = result.totalDocs
+                    return { ...result, docs: result.docs.filter((doc) => doc.isOpen) }
+                }
+                if (operation === 'create') return { ...result, isNew: true }
+                return result
+            }"
+        ),
+        "if args.result.has_docs() {\n\
+         let total_docs = args.result.total_docs();\n\
+         for doc in args.result.docs_mut() {\ndoc.assign(\"total\", total_docs);\n}\n\
+         let docs = list_of(args.result.docs_ref().iter()\
+         .filter(|doc_2| doc_2.prop(\"isOpen\").is_truthy())\
+         .cloned().collect::<Vec<_>>().into_iter().collect::<Value>());\n\
+         return Some(args.result.with_docs(docs));\n}\n\
+         if args.operation == HookOperation::Create {\n\
+         let doc_2 = Document::new().with_all(args.result.doc_ref()).with(\"isNew\", true);\n\
+         return Some(args.result.with_doc(doc_2));\n}\n\
+         Some(args.result)"
     );
 }
 

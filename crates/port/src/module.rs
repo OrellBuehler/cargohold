@@ -232,6 +232,7 @@ const TRAITS: &[(&str, &[&str])] = &[
         &["append", "append_all", "append_all_at", "append_at"],
     ),
     ("Assign", &["assign", "assign_at", "with", "with_all"]),
+    ("ChangeFile", &["change_file", "set_file"]),
     ("Entities", &["collection_slug", "global_slug"]),
     ("Header", &["add_header", "cookie", "header", "set_header"]),
     (
@@ -302,8 +303,27 @@ const TRAITS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Listed", &["listed"]),
+    (
+        "OperationParts",
+        &["data_mut", "data_ref", "id_ref", "with_data_of"],
+    ),
     ("Prop", &["has", "prop"]),
     ("Query", &["params", "query_param"]),
+    (
+        "ResultParts",
+        &[
+            "doc_mut",
+            "doc_ref",
+            "docs_mut",
+            "docs_ref",
+            "has_docs",
+            "token_ref",
+            "total_docs",
+            "user_ref",
+            "with_doc",
+            "with_docs",
+        ],
+    ),
     (
         "Take",
         &[

@@ -339,6 +339,17 @@ impl<'a> Translator<'_, 'a> {
         }
     }
 
+    pub fn file_part(&mut self, key: &str, value: &Expression<'a>) -> Result<String> {
+        let term = self.value(value)?;
+        match key {
+            "data" => self.bytes(&term),
+            "mimetype" | "name" => self.text(&term),
+            "size" if term.kind == Kind::Integer => Ok(format!("{} as u64", term.code)),
+            "size" => Ok(format!("{} as u64", self.number(&term)?)),
+            _ => stop(format!("sets `{key}` of a file")),
+        }
+    }
+
     pub fn file(&mut self, file: &Expression<'a>) -> Result<String> {
         let Expression::ObjectExpression(object) = file.get_inner_expression() else {
             return stop("computes a file");
@@ -348,15 +359,7 @@ impl<'a> Translator<'_, 'a> {
             let Property::Value(key, value) = property else {
                 return stop("computes a file");
             };
-            let term = self.value(value)?;
-            fields.push(match key.as_str() {
-                "data" => format!("data: {}", self.bytes(&term)?),
-                "mimetype" => format!("mimetype: {}", self.text(&term)?),
-                "name" => format!("name: {}", self.text(&term)?),
-                "size" if term.kind == Kind::Integer => format!("size: {} as u64", term.code),
-                "size" => format!("size: {} as u64", self.number(&term)?),
-                _ => return stop(format!("creates a file with `{key}`")),
-            });
+            fields.push(format!("{key}: {}", self.file_part(&key, value)?));
         }
         Ok(format!(
             "File {{ {}, ..File::default() }}",

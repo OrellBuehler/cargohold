@@ -9,9 +9,16 @@ use oxc::{
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, HELPER, INFINITY, Kind, Part, Result, Term, Translator, changes::is_field_data,
-    conditions::Condition, intl::intl_name, is_empty_object, is_whole, members::is_answer, part,
-    states::is_state, stop, texts, waits,
+    COLLECTION_IN, HELPER, INFINITY, Kind, Part, Result, Term, Translator,
+    changes::is_field_data,
+    conditions::Condition,
+    intl::intl_name,
+    is_empty_object, is_whole,
+    members::{OPERATION_RESULT, is_answer},
+    operations::{DATA, DOC},
+    part,
+    states::is_state,
+    stop, texts, waits,
 };
 use crate::{
     json,
@@ -210,6 +217,14 @@ impl<'a> Translator<'_, 'a> {
             }
         }
         self.value(expression)
+    }
+
+    fn spread_of(&mut self, expression: &Expression<'a>) -> Result<Term> {
+        let term = self.object_of(expression)?;
+        Ok(match term.kind {
+            Kind::Fields(OPERATION_RESULT) => Term::place(DOC, Kind::Optional),
+            _ => term,
+        })
     }
 
     fn array(&mut self, array: &ArrayExpression<'a>) -> Result<Term> {
@@ -716,7 +731,7 @@ impl<'a> Translator<'_, 'a> {
         for property in &properties {
             let (key, term) = match property {
                 Property::Computed(key, value) => (Some(key.clone()), self.value(value)?),
-                Property::Spread(value) => (None, self.object_of(value)?),
+                Property::Spread(value) => (None, self.spread_of(value)?),
                 Property::Value(key, value) => (Some(quote(key)), self.value(value)?),
             };
             constant = match (constant, property, term.kind) {
@@ -881,7 +896,9 @@ impl<'a> Translator<'_, 'a> {
             Kind::Enumeration(..) | Kind::Header | Kind::Json | Kind::Undefined => {
                 self.reference(term)
             }
-            _ if self.copies.contains(&term.code) => self.reference(term),
+            _ if self.copies.contains(&term.code) || matches!(term.code.as_str(), DATA | DOC) => {
+                self.reference(term)
+            }
             _ if term.is_place => Ok(format!("&{}", self.reference(term)?)),
             _ => Ok(bare(&self.reference(term)?).into()),
         }

@@ -94,6 +94,35 @@ await step('export as user', { as: 'uma', path: '/rooms/export' })
 for (const id of [1, 4, 99]) {
   await step(`comment on ${id}`, { as: 'uma', body: { booking: id, text: 'Hello' }, method: 'POST', path: '/comments' })
 }
+const photo = (name: string, data: object, text = 'text') => ({
+  as: 'uma',
+  form: () => {
+    const form = new FormData()
+    form.append('file', new File([text], name, { type: 'text/plain' }))
+    form.append('_payload', JSON.stringify(data))
+    return form
+  },
+  method: 'POST',
+  path: '/photos',
+})
+await step('photo', photo('My Photo (1).TXT', { hidden: false }))
+await step('same photo', photo('my photo 1.TXT', { alt: 'Again' }))
+await step('note', photo('other.txt', { alt: 'A note', note: 'hello' }))
+await step('note without a file', { as: 'uma', body: { note: 'alone' }, method: 'POST', path: '/photos' })
+await step('photo without a file', { as: 'uma', body: { alt: 'nothing' }, method: 'POST', path: '/photos' })
+await step('hidden photo', photo('hidden.txt', { hidden: true }))
+await step('photos', { as: 'uma', path: '/photos?sort=id' })
+await step('a photo', { as: 'uma', path: '/photos/1' })
+await step('file of a photo', { as: 'uma', path: '/photos/file/my-photo-1-.TXT' })
+await step('new file', { ...photo('Neues Bild.txt', { alt: '' }, 'longer'), method: 'PATCH', path: '/photos/1' })
+await step('change many photos', { as: 'uma', body: { alt: 'all' }, method: 'PATCH', path: '/photos?where[id][less_than]=3' })
+await step('photos again', { as: 'uma', path: '/photos?sort=-id' })
+await step('login with a prefix', {
+  body: { email: 'mailto:uma@rooms.test', password: 'test1234' },
+  method: 'POST',
+  path: '/users/login',
+})
+await step('login of spam', { body: { email: 'a@spam.test', password: 'x' }, method: 'POST', path: '/users/login' })
 await step('delete', { as: 'uma', method: 'DELETE', path: '/bookings/1' })
 await step('delete the past', { as: 'uma', method: 'DELETE', path: '/bookings/4' })
 await step('delete many', { as: 'admin', method: 'DELETE', path: '/bookings?where[room][equals]=2' })

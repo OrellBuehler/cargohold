@@ -8,9 +8,17 @@ use oxc::{
 };
 
 use super::{
-    Body, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator, changes::Target,
-    collections::has_pairs, conditions::Condition, ends, is_whole, mentions, outputs::Output, part,
-    passed, source_of, statements::branch, stop, waits, waits::WAITS_IN_CALLBACK,
+    Body, Jumps, Kind, Local, Part, Result, Source, Stop, Term, Translator,
+    changes::Target,
+    collections::has_pairs,
+    conditions::Condition,
+    ends, is_whole, mentions,
+    operations::{DOCS, RESULT, TOTAL, changeable},
+    outputs::Output,
+    part, passed, source_of,
+    statements::branch,
+    stop, waits,
+    waits::WAITS_IN_CALLBACK,
 };
 use crate::{
     json,
@@ -31,6 +39,7 @@ const CHANGES: &[&str] = &[
 ];
 
 pub fn is_changed_in(body: &str, root: &str) -> bool {
+    let root = &changeable(root);
     CHANGES
         .iter()
         .any(|method| body.contains(&format!("{root}.{method}")))
@@ -196,7 +205,10 @@ impl<'a> Translator<'_, 'a> {
             if self.is_changed(identifier.symbol_id()));
         let kind = match (list.kind, list.is_place) {
             (Kind::Documents, true) if is_changed => {
-                self.change(list.code.split('.').next().unwrap_or_default())?;
+                match list.code.as_str() {
+                    DOCS => self.change(DOCS)?,
+                    code => self.change(code.split('.').next().unwrap_or_default())?,
+                }
                 Kind::Document
             }
             (Kind::Documents, true) => Kind::Object,
@@ -227,16 +239,27 @@ impl<'a> Translator<'_, 'a> {
         for line in own.iter().rev() {
             body = format!("{line}\n{body}");
         }
+        let mut first = String::new();
+        if list.code == DOCS && is_changed && body.contains(RESULT) {
+            let name = self.name("total_docs");
+            body = body.replace(TOTAL, &name);
+            first = format!("let {name} = {TOTAL};\n");
+            if body.contains(RESULT) {
+                return stop("reads the result while it changes its documents");
+            }
+        }
         let is_counted = mentions(&body, &index);
         let list = match (list.kind, list.is_place, is_counted) {
             (Kind::Documents, true, _) if is_changed => match is_counted {
-                true => format!("{}.iter_mut()", list.code),
+                true => format!("{}.iter_mut()", changeable(&list.code)),
+                false if list.code == DOCS => changeable(&list.code),
                 false => format!("&mut {}", list.code),
             },
             (Kind::Documents, true, _) => {
                 body = passed(&body, &name);
                 match is_counted {
                     true => format!("{}.iter()", list.code),
+                    false if list.code == DOCS => list.code.clone(),
                     false => format!("&{}", list.code),
                 }
             }
@@ -266,8 +289,10 @@ impl<'a> Translator<'_, 'a> {
             false => "_".into(),
         };
         Ok(match is_counted {
-            true => format!("{label}for ({name}, {index}) in {list}.zip(0i64..) {{\n{body}\n}}"),
-            false => format!("{label}for {name} in {list} {{\n{body}\n}}"),
+            true => {
+                format!("{first}{label}for ({name}, {index}) in {list}.zip(0i64..) {{\n{body}\n}}")
+            }
+            false => format!("{first}{label}for {name} in {list} {{\n{body}\n}}"),
         })
     }
 

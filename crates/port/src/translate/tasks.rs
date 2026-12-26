@@ -192,6 +192,7 @@ impl<'a> Translator<'_, 'a> {
             owner: self.owner.clone(),
             chosen: None,
             is_entry: false,
+            owns_file: false,
             names: HashSet::new(),
             lent: HashSet::new(),
             given: self.given.clone(),

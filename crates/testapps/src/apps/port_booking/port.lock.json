@@ -3,8 +3,9 @@
     "bookings": "83d882c6",
     "bookings_read_access": "b74f62a2",
     "comments": "fb1ea478",
+    "photos": "4abeb1e7",
     "rooms": "32a47f02",
-    "users": "53305c96",
+    "users": "a8736097",
     "users_after_login": "9bbcbc29",
     "users_before_login": "80d54d3e"
   },
@@ -32,6 +33,13 @@
     "tell_booking": "af7030fe"
   },
   "hooks/mod.rs": {},
+  "hooks/photo.rs": {
+    "check_login": "864d3d87",
+    "describe_photo": "d8ce2358",
+    "name_photo": "1962b75d",
+    "show_photos": "bbdac092",
+    "write_note": "2db07016"
+  },
   "lib/csv.rs": {
     "escape": "253f8723"
   },
@@ -46,6 +54,6 @@
     "weekday_names": "2b7db09d"
   },
   "payload_config.rs": {
-    "config": "6da36050"
+    "config": "2d1e0097"
   }
 }

@@ -68,6 +68,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             owner: None,
             chosen: None,
             is_entry: self.is_entry,
+            owns_file: self.owns_file,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
@@ -516,7 +517,11 @@ impl<'a> Translator<'_, 'a> {
                 Some(callback),
             ) => {
                 let term = self.list(&object, method, callback)?;
-                if term.kind != Kind::Item || !object.is_place || !is_optional(&call.callee) {
+                if term.kind != Kind::Item
+                    || object.kind == Kind::Documents
+                    || !object.is_place
+                    || !is_optional(&call.callee)
+                {
                     return Ok(term);
                 }
                 let list = self.reference(&object)?;

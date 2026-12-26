@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { addDuration, cleanUp, planBooking, protectPast, tellBooking } from '../hooks/booking'
+import { checkLogin, describePhoto, namePhoto, showPhotos, writeNote } from '../hooks/photo'
 import { roomEndpoints } from '../endpoints/rooms'
 import { link } from '../fields/link'
 
@@ -79,6 +80,7 @@ export const Users: CollectionConfig = {
     },
   },
   hooks: {
+    beforeOperation: [checkLogin],
     beforeLogin: [
       ({ user }) => {
         if (user.blocked) throw new Error('This account is blocked')
@@ -103,6 +105,29 @@ export const Users: CollectionConfig = {
     { name: 'lastLogin', type: 'date' },
     { name: 'logins', type: 'number' },
     { name: 'roles', type: 'select', hasMany: true, options: ['admin', 'user'], saveToJWT: true },
+  ],
+}
+
+export const Photos: CollectionConfig = {
+  slug: 'photos',
+  upload: { staticDir: process.env.PHOTOS_DIR || 'photos' },
+  hooks: {
+    beforeOperation: [namePhoto, writeNote, describePhoto],
+    afterOperation: [showPhotos],
+  },
+  fields: [
+    { name: 'alt', type: 'text' },
+    { name: 'note', type: 'text' },
+    { name: 'originalName', type: 'text' },
+    { name: 'hidden', type: 'checkbox' },
+    {
+      name: 'changes',
+      type: 'array',
+      fields: [
+        { name: 'by', type: 'text' },
+        { name: 'size', type: 'number' },
+      ],
+    },
   ],
 }
 

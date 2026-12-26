@@ -83,6 +83,8 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `error instanceof QuotaError` | `error.is("QuotaError")` |
 | `errors.push({ path, message })`, `throw new ValidationError({ errors })` | `errors.append(…)`, `Err(Error::validation(…, field_errors(&errors)))` |
 | `await Promise.allSettled(hooks.map(send))` | a list of `settled(run_async(async { … }).await)` |
+| `req.file.name = 'new.jpg'`, `args.data.title = title` before an operation | `args.change_file(\|file\| file.name = "new.jpg".to_string())`, `args.args.data_mut().assign("title", title)` |
+| `if ('docs' in result) …`, `return { ...result, isNew: true }` after an operation | `if args.result.has_docs() { … }`, `Some(args.result.with_doc(…))` |
 | `const form = await req.formData()`, `payload.create({ …, file: { data, name, … } })` | `read_form(&req).await?`, `Create::new(…).file(File { … })` |
 | `await req.payload.auth({ headers: req.headers })` | `req.cms.auth(None, Authenticate { headers, … }).await?` |
 | `price.toLocaleString('de-CH', { style: 'currency', currency: 'CHF' })` | `NumberFormat::new("de-CH").currency("CHF").shown(price)`, equal to Node's for 470 languages and countries |
@@ -144,7 +146,7 @@ Other requests wait while a function holds such a value. In JavaScript they also
 
 [`example`](example/src), [`store`](store/src), [`booking`](booking/src) and [`club`](club/src) are small apps with such functions. Their ports are part of the test apps, such as [the one of `booking`](../testapps/src/apps/port_booking).
 
-A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that returns its arguments or its result as they are becomes `Ok(None)`.
+A field hook that changes other fields of the document answers with `FieldHookOutput::default().set("siblingField", …)`, and a hook before or after an operation that changes nothing becomes `Ok(None)`.
 
 Rust copies a value where JavaScript shares it. So a function that changes a value which also stands in another place, such as a list that was stored in an object before, stays a stub. So does one that calls a package without a counterpart, or that waits in the middle of a statement that uses a value kept in memory. The report says for each one what stopped it.
 
@@ -453,7 +455,7 @@ The report ends with the packages that the app's server code uses and what to do
 `crates/port/check.sh` converts one of the small apps, builds it, and starts the original in Node and the port next to each other, each with an empty database. The app's `check.ts` sends both the same requests and compares every answer, with its status and headers, and the emails that they would send:
 
 ```sh
-crates/port/check.sh booking                              # SQLite, 61 comparisons
+crates/port/check.sh booking                              # SQLite, 75 comparisons
 crates/port/check.sh store                                # MongoDB, 117 comparisons, needs Docker
 crates/port/check.sh club postgres://user:password@host   # Postgres, 138 comparisons
 ```

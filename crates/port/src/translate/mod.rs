@@ -15,6 +15,7 @@ mod locks;
 mod logins;
 mod loops;
 mod members;
+mod operations;
 mod outputs;
 mod packages;
 mod rich_texts;
@@ -61,6 +62,7 @@ use members::{
     ADDRESS, CMS, COLLECTION_IN, FETCHED, Kind, LINK, Member, Parameters, REQUEST, TOOL_RESPONSE,
     UPLOAD, parameters,
 };
+use operations::FILE_PART;
 pub use outputs::Output;
 pub use packages::is_known_package;
 pub use states::State;
@@ -248,6 +250,7 @@ struct Translator<'t, 'a> {
     owner: Option<Value>,
     chosen: Option<(Span, Value)>,
     is_entry: bool,
+    owns_file: bool,
     names: HashSet<String>,
     lent: HashSet<String>,
     given: HashMap<String, Given>,
@@ -442,6 +445,7 @@ pub fn translate(
                 environment,
                 request: request_in(&parameters),
                 is_entry: true,
+                owns_file: signature.args == "BeforeOperationArgs",
                 ..Translator::new(
                     project,
                     graph,
@@ -622,7 +626,16 @@ fn changed_later(code: &str) -> Option<String> {
     code.match_indices("let ").find_map(|(at, _)| {
         let (line, rest) = code[at + 4..].split_once('\n')?;
         let (name, value) = line.split_once(" = ")?;
-        let (root, path) = value.strip_suffix(';')?.split_once(".prop(")?;
+        let value = value.strip_suffix(';')?;
+        let is_of_file = value.starts_with(FILE_PART) && value.ends_with(".as_str())");
+        if is_of_file {
+            let last = places(rest, name).last()?;
+            let is_changed = ["args.change_file(", "args.set_file("]
+                .iter()
+                .any(|change| rest[..last].contains(change));
+            return is_changed.then(|| name.to_string());
+        }
+        let (root, path) = value.split_once(".prop(")?;
         let is_place = path.split(").prop(").all(|key| !key.contains(['(', ' ']))
             && !name.contains([':', ' ']);
         let last = places(rest, name).last()?;
@@ -930,6 +943,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             owner: None,
             chosen: None,
             is_entry: false,
+            owns_file: false,
             names: mode.names(root),
             lent: HashSet::new(),
             given: HashMap::new(),
@@ -1028,6 +1042,10 @@ impl<'t, 'a> Translator<'t, 'a> {
                 .replace(
                     &format!("for mut {name} in &mut "),
                     &format!("for {name} in &mut "),
+                )
+                .replace(
+                    &format!("for mut {name} in args.result.docs_mut()"),
+                    &format!("for {name} in args.result.docs_mut()"),
                 )
                 .replace(
                     &format!("for mut {name} in objects_mut("),
@@ -1200,6 +1218,7 @@ impl<'t, 'a> Translator<'t, 'a> {
             owner: self.owner.clone(),
             chosen: None,
             is_entry: self.is_entry,
+            owns_file: self.owns_file,
             names: self.names.clone(),
             lent: self.names.clone(),
             given: self.given.clone(),
@@ -1472,6 +1491,9 @@ impl<'t, 'a> Translator<'t, 'a> {
                 },
                 Some(value) => Term::constant(value.clone()),
             });
+        }
+        if let Some(part) = self.operation_part(term, key) {
+            return Ok(part);
         }
         let find = |table: &'static [Member]| match table.iter().find(|(name, ..)| *name == key) {
             Some((_, code, kind)) => Ok(Term {

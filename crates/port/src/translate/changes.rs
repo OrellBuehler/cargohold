@@ -18,7 +18,9 @@ use serde_json::Value;
 use super::{
     CONSTANT, Capture, Kind, Local, OUTER_JOB, Part, Result, Stop, Term, Translator,
     callbacks::only_expressions,
-    mentions, part,
+    mentions,
+    operations::{changeable, owner},
+    part,
     states::is_state,
     stop,
     texts::date_value,
@@ -93,7 +95,7 @@ impl Target {
     pub fn call(&self, method: &str, arguments: &str) -> Option<String> {
         let (own, path) = match self {
             Self::Entry(entry, path) => (format!("{}.get_mut({})", entry.map, entry.key), path),
-            Self::Property(object, path) => (object.code.clone(), path),
+            Self::Property(object, path) => (changeable(&object.code), path),
             Self::Variable(name) => return Some(format!("{name}.{method}({arguments})")),
             Self::Field(..) => return None,
         };
@@ -339,7 +341,7 @@ impl<'a> Translator<'_, 'a> {
             Some(init) => self.value(init)?,
             None => Term::undefined(),
         };
-        if !is_reassigned && term.is_place && term.kind == Kind::Document {
+        if !is_reassigned && term.is_place && matches!(term.kind, Kind::Document | Kind::Upload) {
             self.locals.insert(symbol, Local::Term(term));
             return Ok(());
         }
@@ -889,6 +891,9 @@ impl<'a> Translator<'_, 'a> {
             if is_field_data(term) && !path.is_empty() {
                 return Ok(Target::Field(term.clone(), path));
             }
+            if let Some(target) = self.operation_target(term, &path)? {
+                return Ok(target);
+            }
             let is_item = term.kind == Kind::Item
                 && (term.code.starts_with("args.event") || term.code == "args.response.content");
             if term.kind == Kind::Document
@@ -1322,6 +1327,9 @@ impl<'a> Translator<'_, 'a> {
         {
             return self.response_headers(&req, &assignment.right);
         }
+        if let Some(code) = self.operation_change(assignment, right)? {
+            return Ok(code);
+        }
         if let AssignmentTarget::StaticMemberExpression(member) = &assignment.left
             && let key @ ("hash" | "pathname" | "search") = member.property.name.as_str()
             && assignment.operator == AssignmentOperator::Assign
@@ -1562,15 +1570,16 @@ impl<'a> Translator<'_, 'a> {
             .iter()
             .fold(root.clone(), |code, key| format!("{code}.prop({key})"));
         self.forget(&place, path.last().map_or("a value", String::as_str));
+        let own = changeable(&root);
         let assign = |value: &str| match path.as_slice() {
-            [key] => format!("{root}.assign({key}, {value});"),
-            path => format!("{root}.assign_at(&[{}], {value});", path.join(", ")),
+            [key] => format!("{own}.assign({key}, {value});"),
+            path => format!("{own}.assign_at(&[{}], {value});", path.join(", ")),
         };
         if object.kind == Kind::Context {
             let value = self.by_reference(&value)?;
             return Ok(assign(&value));
         }
-        let (first, value) = self.apart(&value, &root)?;
+        let (first, value) = self.apart(&value, owner(&root))?;
         Ok(format!("{first}{}", assign(&value)))
     }
 
@@ -1641,6 +1650,7 @@ impl<'a> Translator<'_, 'a> {
     }
 
     pub fn change(&mut self, root: &str) -> Result<()> {
+        let root = owner(root);
         if !root.contains('.') {
             self.changed.insert(root.into());
             return Ok(());
@@ -1652,7 +1662,7 @@ impl<'a> Translator<'_, 'a> {
         Ok(())
     }
 
-    fn forget(&mut self, code: &str, key: &str) {
+    pub fn forget(&mut self, code: &str, key: &str) {
         for local in self.locals.values_mut() {
             if matches!(local, Local::Term(term) if term.code.contains(code)) {
                 *local = Local::Unavailable(format!("reads {key} after it changed"));

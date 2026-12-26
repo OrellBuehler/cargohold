@@ -12,9 +12,11 @@ use super::{
     Body, Kind, Local, Output, Part, Result, Stop, Term, Translator,
     blocks::statements,
     callbacks::only_expressions,
-    ends, inside,
+    ends, inside, is_whole,
     loops::CONTINUE_EACH,
-    mentions, part, source_of,
+    mentions,
+    operations::FILE_PART,
+    part, source_of,
     states::has_state,
     stop,
     values::{bare, boolean},
@@ -66,6 +68,9 @@ impl<'a> Translator<'_, 'a> {
                     lines.push(match (tail, code.as_str()) {
                         (Some(_), _) => inside(&code).map(Into::into).unwrap_or(code),
                         (None, "()") => "return;".into(),
+                        (None, code) if let Some((first, last)) = last_line(code) => {
+                            format!("{first}\nreturn {last};")
+                        }
                         (None, _) => format!("return {code};"),
                     });
                     return Ok(lines.join("\n"));
@@ -376,6 +381,9 @@ impl<'a> Translator<'_, 'a> {
         let is_borrowed = matches!(term.kind, Kind::Json) && (changes || !term.is_place);
         let (code, kind) = match is_borrowed {
             true => (format!("{}.cloned()", term.code), Kind::Owned),
+            false if changes && term.code.starts_with(FILE_PART) => {
+                (format!("{}.map(str::to_string)", term.code), term.kind)
+            }
             false if changes && term.is_place => (format!("{}.clone()", term.code), term.kind),
             false => (term.code.clone(), term.kind),
         };
@@ -776,6 +784,11 @@ impl<'a> Translator<'_, 'a> {
             _ => stop("sets a header to a computed value"),
         }
     }
+}
+
+fn last_line(code: &str) -> Option<(&str, &str)> {
+    let (first, last) = inside(code)?.rsplit_once('\n')?;
+    (first.ends_with(';') && is_whole(last)).then_some((first, last))
 }
 
 pub fn branch<'a>(statement: &'a Statement<'a>) -> &'a [Statement<'a>] {

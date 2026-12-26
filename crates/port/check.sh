@@ -28,9 +28,9 @@ cargo build --quiet -p cargohold-cli
 target/debug/cargohold port "$original" "$folder/$app" --checkout . > /dev/null
 CARGO_TARGET_DIR=$root/target cargo build --quiet --manifest-path "$folder/$app/Cargo.toml"
 loader=$root/compat/.payload/node_modules/tsx/dist/loader.mjs
-DATABASE_URL=${database/NAME/payload} DATABASE_NAME=payload \
+DATABASE_URL=${database/NAME/payload} DATABASE_NAME=payload PHOTOS_DIR=$folder/payload \
   node --import "$loader" crates/port/check/serve.mjs "$original" 4101 > "$folder/payload.log" 2>&1 &
-DATABASE_URL=${database/NAME/cargohold} DATABASE_NAME=cargohold PORT=4102 \
+DATABASE_URL=${database/NAME/cargohold} DATABASE_NAME=cargohold PHOTOS_DIR=$folder/cargohold PORT=4102 \
   "target/debug/$app" start --development > "$folder/cargohold.log" 2>&1 &
 for port in 4101 4102; do
   curl --silent --output /dev/null --retry 60 --retry-delay 1 --retry-connrefused "localhost:$port/api/users" ||

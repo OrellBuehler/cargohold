@@ -2,7 +2,9 @@ use oxc::ast::ast::{BinaryExpression, BinaryOperator, Expression, LogicalOperato
 use serde_json::Value;
 
 use super::{
-    COLLECTION_IN, Kind, Part, Result, Term, Translator, members::VARIANTS, part, stop,
+    COLLECTION_IN, Kind, Part, Result, Term, Translator,
+    members::{OPERATION_RESULT, VARIANTS},
+    part, stop,
     values::bare,
 };
 use crate::rust::quote;
@@ -362,6 +364,9 @@ impl<'a> Translator<'_, 'a> {
             In => {
                 let object = self.value(&binary.right)?;
                 match object.kind {
+                    Kind::Fields(OPERATION_RESULT) if self.key(&binary.left)? == "\"docs\"" => {
+                        Condition::new(format!("{}.has_docs()", object.code))
+                    }
                     Kind::Json
                     | Kind::Owned
                     | Kind::Object

@@ -5,14 +5,14 @@ Written by `cargohold-port`, do not edit.
 | | Converted |
 | --- | --- |
 | Apps | 1 |
-| Collections | 4 |
+| Collections | 5 |
 | Globals | 1 |
 | Blocks | 0 |
-| Fields | 37 |
+| Fields | 45 |
 | Endpoints | 2 |
-| Functions | 25 of 25 |
+| Functions | 30 of 30 |
 | Others that are written by hand | 0 |
-| Functions of up to 15 lines without a package, a promise or a call of Payload | 18 of 18 |
+| Functions of up to 15 lines without a package, a promise or a call of Payload | 22 of 22 |
 
 ## Left to do
 
@@ -42,4 +42,5 @@ The Rust code reads the same variables as the app:
 - `DATABASE_URL`
 - `MAX_BOOKINGS`
 - `PAYLOAD_SECRET`
+- `PHOTOS_DIR`
 - `WEBSITE_URL`

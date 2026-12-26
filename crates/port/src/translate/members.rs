@@ -322,6 +322,12 @@ const ENTITY_GLOBAL: Member = (
 const FIELD: Member = ("field", ".field", Fields(&[("name", ".name()", Scalar)]));
 const OPTIONS: Member = ("options", ".options.listed()", Kind::Item);
 const PATH: Member = ("path", ".path.listed()", Kind::Item);
+pub const OPERATION_ARGS: &[Member] = &[("id", ".id_ref()", Scalar)];
+pub const OPERATION_RESULT: &[Member] = &[
+    ("token", ".token_ref()", Scalar),
+    ("totalDocs", ".total_docs()", Scalar),
+    ("user", ".user_ref()", Optional),
+];
 const TOKEN: Member = ("token", ".token", Scalar);
 const DOC: Member = ("doc", ".doc", Document);
 const SIBLING_DATA: Member = ("siblingData", ".sibling_data", Object);
@@ -537,8 +543,9 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 CONTEXT,
                 HOOK_OPERATION,
                 OVERRIDE_ACCESS,
-                ("args", ".args", Kind::Unknown("args")),
-                ("result", ".result", Kind::Unknown("result")),
+                COLLECTION,
+                ("args", ".args", Fields(OPERATION_ARGS)),
+                ("result", ".result", Fields(OPERATION_RESULT)),
             ]),
         )]),
         "AfterForgotPasswordArgs" => table(&[("", Fields(&[REQ, CONTEXT, COLLECTION]))]),
@@ -583,7 +590,9 @@ pub fn parameters(args: &str, output: &str, is_positional: bool) -> Option<Param
                 CONTEXT,
                 HOOK_OPERATION,
                 OVERRIDE_ACCESS,
-                ("args", ".args", Kind::Unknown("args")),
+                ENTITY_COLLECTION,
+                ENTITY_GLOBAL,
+                ("args", ".args", Fields(OPERATION_ARGS)),
             ]),
         )]),
         "Cms" => Parameters {

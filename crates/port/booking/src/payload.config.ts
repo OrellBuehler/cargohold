@@ -3,7 +3,7 @@ import { fileURLToPath } from 'url'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { buildConfig } from 'payload'
 import type { Config, Plugin } from 'payload'
-import { Bookings, Comments, Rooms, Users } from './collections'
+import { Bookings, Comments, Photos, Rooms, Users } from './collections'
 import { Settings } from './globals/settings'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -33,7 +33,7 @@ const timestamps =
 
 export default buildConfig({
   admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
-  collections: [Rooms, Bookings, Users, Comments],
+  collections: [Rooms, Bookings, Users, Comments, Photos],
   db: sqliteAdapter({ client: { url: process.env.DATABASE_URL || 'file:./app.db' } }),
   globals: [Settings],
   localization: { locales: ['de', 'en'], defaultLocale: 'de', fallback: true },
