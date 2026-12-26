@@ -1,6 +1,9 @@
 use std::{cell::Cell, collections::HashMap};
 
-use cargohold_contracts::{Document, Joins, Result, Select, SelectMode, Value, js_number, json};
+use cargohold_contracts::{
+    Document, Joins, Result, Select, SelectMode, Value, js_date_string, js_number, json,
+};
+use cargohold_fields::parse_date;
 
 use crate::{
     joins::{JoinPlace, JoinRead},
@@ -368,14 +371,14 @@ pub(crate) fn convert(kind: &ColumnKind, value: Value) -> Value {
         }
         (ColumnKind::Numeric, value) => number(value),
         (ColumnKind::Boolean, Value::Number(number)) => (number.as_i64() != Some(0)).into(),
-        (ColumnKind::Timestamp, Value::String(text)) if text.ends_with('Z') => text.into(),
         (ColumnKind::Timestamp, Value::String(text)) => {
             let (seconds, fraction) = text.split_once('.').unwrap_or((&text, ""));
-            if !seconds.contains('T') {
-                return text.into();
+            let time = seconds.split_once('T').map(|(_, time)| time.len());
+            if time == Some(8) && fraction.bytes().all(|byte| byte.is_ascii_digit()) {
+                let milliseconds: String = fraction.chars().chain("000".chars()).take(3).collect();
+                return format!("{seconds}.{milliseconds}Z").into();
             }
-            let milliseconds: String = fraction.chars().chain("000".chars()).take(3).collect();
-            format!("{seconds}.{milliseconds}Z").into()
+            parse_date(&text).map_or(text, js_date_string).into()
         }
         (_, value) => value,
     }
