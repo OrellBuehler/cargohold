@@ -15,6 +15,7 @@ export const Users: CollectionConfig = {
       fields: [{ name: 'tenant', type: 'relationship', relationTo: 'customers' }],
     },
     { name: 'tenant', type: 'relationship', relationTo: 'customers' },
+    { name: 'projects', type: 'relationship', hasMany: true, relationTo: 'projects' },
   ],
   hooks: { afterLogin: [rememberTenant] },
 }

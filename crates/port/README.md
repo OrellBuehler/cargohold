@@ -69,6 +69,11 @@ Around that, most of what hooks and endpoints of real apps do has a counterpart:
 | `new Response(csv, { headers })`, `Response.redirect(url)` | `text_response(…).with_header(…)`, `empty_response(…)` |
 | `req.responseHeaders`, `generateCookie`, `parseCookies` | `add_response_headers`, `generate_cookie`, `cookie` |
 | `createHmac('sha256', key).update(body).digest('hex')` | `hmac_sha256_hex(key, body)` |
+| `new Set(tags)`, `new Map(rows.map((row) => [row.id, row]))` | `Set::new(…)`, `Map::new(…)`, which keep the order like JavaScript |
+| `const { password, ...rest } = user` | `without(&user, &["password"])` |
+| `due.setDate(due.getDate() + 14)` | `due = set_date(due, [get_date(due) + 14.0])` |
+| `sendMail(doc).catch(log)` or `setTimeout(work, 0)` without `await` | `in_background(async move { … })` |
+| `data.items.forEach((item, index) => { item.order = index })` | `for (item, index) in objects_mut(&mut items).zip(0i64..)` |
 
 [`example`](example/src) is a small shop with such functions, and [its port](../testapps/src/apps/port_example/src) is part of the test apps.
 
@@ -123,7 +128,7 @@ Write the body, name the argument and remove the comment. Keep the name of the f
 
 ## Database and migrations
 
-`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options that Cargohold knows. Other databases stay in the report.
+`db: postgresAdapter({ … })` becomes `.db(postgres(env::var("DATABASE_URL")…))` with the options of the adapter, including read replicas, extensions and `postgresUnaccent()`. Hooks that change the tables (`beforeSchemaInit`, `afterSchemaInit`) and own operator handlers are written with Drizzle, so they stay in the report. Other databases do too.
 
 The migrations of the app come along, one Rust file for each, with their snapshots and the list that Cargohold runs. The SQL is copied as it is:
 

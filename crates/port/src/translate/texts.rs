@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{
     Kind, Result, Term, Translator,
+    callbacks::only_expressions,
     calls::single,
     conditions::Condition,
     stop,
@@ -44,6 +45,13 @@ pub fn date_value(term: &Term) -> Term {
     }
 }
 
+fn calculated(number: &str, method: &str) -> String {
+    match number.contains(|letter: char| letter.is_ascii_alphabetic()) {
+        true => format!("{number}.{method}()"),
+        false => format!("f64::{method}({})", bare(number)),
+    }
+}
+
 fn is_text(kind: Kind) -> bool {
     matches!(
         kind,
@@ -59,13 +67,16 @@ impl<'a> Translator<'_, 'a> {
                 Some(date) => {
                     let term = self.value(date)?;
                     if term.kind == Kind::Date {
-                        return Ok(term);
+                        return Ok(Term::new(term.code, Kind::Date));
                     }
                     format!("time_of({})", self.by_reference(&term)?)
                 }
                 None => return stop("spreads a list"),
             },
-            _ => return stop("creates a date in the server's time zone"),
+            parts => match only_expressions(parts) {
+                Some(parts) => return self.date_of_parts("local_time", &parts),
+                None => return stop("spreads a list"),
+            },
         };
         Ok(Term::new(code, Kind::Date))
     }
@@ -127,7 +138,17 @@ impl<'a> Translator<'_, 'a> {
             };
             terms.push(argument);
         }
+        if let Some(term) = self.object_function(name, &terms)? {
+            return Ok(Some(term));
+        }
         let term = match (name, terms.as_slice()) {
+            ("Buffer.from", arguments) => return self.buffer(arguments),
+            ("Date.UTC", parts) => {
+                let time = self.date_of_parts("utc_time", parts)?;
+                Term::new(time.code, Kind::Number)
+            }
+            ("atob", [text]) => self.recoded(text, "base64", "latin1")?,
+            ("btoa", [text]) => self.recoded(text, "latin1", "base64")?,
             ("parseFloat" | "Number.parseFloat", [text]) => {
                 let text = self.value(text)?;
                 let text = self.by_reference(&text)?;
@@ -173,15 +194,16 @@ impl<'a> Translator<'_, 'a> {
             ("Math.round", [number]) => {
                 let number = self.value(number)?;
                 let number = self.number(&number)?;
-                Term::new(format!("({number} + 0.5).floor()"), Kind::Number)
-            }
-            ("Math.trunc" | "Math.sqrt", [number]) => {
-                let number = self.value(number)?;
-                let method = name.trim_start_matches("Math.");
                 Term::new(
-                    format!("{}.{method}()", self.number(&number)?),
+                    calculated(&format!("({number} + 0.5)"), "floor"),
                     Kind::Number,
                 )
+            }
+            ("Math.abs" | "Math.ceil" | "Math.floor" | "Math.sqrt" | "Math.trunc", [number]) => {
+                let number = self.value(number)?;
+                let number = self.number(&number)?;
+                let method = name.trim_start_matches("Math.");
+                Term::new(calculated(&number, method), Kind::Number)
             }
             ("Math.max" | "Math.min", [_, ..]) => {
                 let mut numbers = Vec::new();
@@ -227,6 +249,12 @@ impl<'a> Translator<'_, 'a> {
                 )));
             }
             (Kind::Date, "toISOString" | "toJSON", []) => return Ok(Some(date_value(object))),
+            (Kind::Date, ..) => return self.date_method(object, method, &arguments),
+            (Kind::Bytes, "toString", [] | [_]) => {
+                return self
+                    .bytes_as_text(object, arguments.first().copied())
+                    .map(Some);
+            }
             (Kind::Pattern, "exec", [text]) => {
                 self.has_own_place(object, call)?;
                 let pattern = &object.constant;
@@ -266,6 +294,17 @@ impl<'a> Translator<'_, 'a> {
             ("sort" | "toSorted", [order]) => {
                 return self.sorted(&text, order).map(Some);
             }
+            ("flat", []) => {
+                return Ok(Some(Term::new(format!("{text}.flat()"), Kind::Owned)));
+            }
+            ("concat", others) => {
+                let mut code = text;
+                for other in others {
+                    let other = self.value(other)?;
+                    code.push_str(&format!(".concat({})", self.by_reference(&other)?));
+                }
+                return Ok(Some(Term::new(code, Kind::Owned)));
+            }
             ("reverse" | "toReversed", []) if method == "toReversed" || !object.is_place => {
                 let code = format!("{text}.reversed()");
                 return Ok(Some(Term::new(code, Kind::Owned)));
@@ -276,6 +315,7 @@ impl<'a> Translator<'_, 'a> {
         let (kind, count) = match method {
             "match" | "replace" | "replaceAll" | "split" => (Kind::Scalar, 0),
             "slice" => (Kind::Owned, 2),
+            "at" => (Kind::Owned, 1),
             "substring" | "padStart" | "padEnd" => (Kind::Scalar, 2),
             "charAt" => (Kind::Scalar, 1),
             "indexOf" => (Kind::Number, 1),
@@ -364,32 +404,8 @@ impl<'a> Translator<'_, 'a> {
     }
 
     fn sorted(&mut self, list: &str, order: &Expression<'a>) -> Result<Term> {
-        let source = self.function_at(order);
-        let source = source.and_then(|source| Some((single(source.body)?, source)));
-        let Some((body, source)) = source else {
-            return stop("sorts a list with a longer function");
-        };
-        let mut names = Vec::new();
-        for (parameter, base) in source.parameters.items.iter().zip(["one", "two"]) {
-            let name = match parameter.pattern.get_identifier_name() {
-                Some(name) => self.name(name.as_str()),
-                None => self.name(base),
-            };
-            self.bind(&parameter.pattern, Ok(Term::place(&*name, Kind::Item)));
-            names.push(name);
-        }
-        let number = self.inside_callback(|own| {
-            let term = own.value(body)?;
-            own.number(&term)
-        });
-        for name in &names {
-            self.names.remove(name);
-        }
-        let [one, two] = names.as_slice() else {
-            return stop("sorts a list with an unusual function");
-        };
-        let code = format!("{list}.sorted(|{one}, {two}| {})", bare(&number?));
-        Ok(Term::new(code, Kind::Owned))
+        let order = self.compared_by(order)?;
+        Ok(Term::new(format!("{list}.sorted({order})"), Kind::Owned))
     }
 
     fn search(&mut self, term: &Term) -> Result<String> {
