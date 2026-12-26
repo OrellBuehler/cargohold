@@ -3,8 +3,6 @@
 # database/int.spec.ts > database > ensure mongodb query sanitization does not duplicate IDs: looks into the query of the JavaScript adapter
 # database/int.spec.ts > database > migrations > should run migrate:down: runs TypeScript files, covered by crates/migrate/tests/database.rs and crates/db-mongodb/tests/migrations.rs
 # database/int.spec.ts > database > migrations > should run migrate:refresh: runs TypeScript files, covered by crates/migrate/tests/database.rs and crates/db-mongodb/tests/migrations.rs
-# database/int.spec.ts > database > predefined migrations > mongoose - should execute migrateRelationshipsV2_V3: runs a JavaScript migration, covered by crates/db-mongodb/tests/migrations.rs
-# database/int.spec.ts > database > predefined migrations > mongoose - should execute migrateVersionsV1_V2: runs a JavaScript migration, covered by crates/db-mongodb/tests/migrations.rs
 # database/int.spec.ts > database > should run migrate:reset: runs TypeScript files, covered by crates/migrate/tests/database.rs and crates/db-mongodb/tests/migrations.rs
 # database/int.spec.ts > database > transactions > local api > should throw error when beginTransaction fails to connect (mongo): replaces the connection of Mongoose
 # database/migrations-cli.int.spec.ts > migrations CLI > should create migration from @payloadcms/db-* adapter predefinedMigrations folder: expects migrations in TypeScript
