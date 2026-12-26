@@ -1,3 +1,35 @@
+plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should allow authenticated users to access their cart without secret
+plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should allow authenticated users to add items without secret
+plugin-ecommerce/int.spec.ts > ecommerce > authenticated user cart operations > should not generate secret for authenticated user carts
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should add an item to a guest cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should add item with variant to cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should increment quantity when adding same item
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should require cart ID to add item
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > add-item endpoint > should require product in add item request
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > clear endpoint > should clear all items from cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > clear endpoint > should fail to clear nonexistent cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > remove-item endpoint > should fail to remove nonexistent item
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > remove-item endpoint > should remove an item from cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should decrement item quantity with $inc operator
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should increment item quantity with $inc operator
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should remove item when quantity reaches zero
+plugin-ecommerce/int.spec.ts > ecommerce > cart item endpoints > update-item endpoint > should update item quantity directly
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should combine quantities when merging same items
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should delete source cart after merge
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should fail merge with invalid source secret
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should merge guest cart into user cart
+plugin-ecommerce/int.spec.ts > ecommerce > cart merge endpoint > should require authentication for merge
+plugin-ecommerce/int.spec.ts > ecommerce > cart transfer to user > should allow transferring guest cart to user by updating customer field
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow access to cart with valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow deleting cart with valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow guest users to create carts
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should allow updating cart with valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny access with incorrect secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny access without valid secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny creating cart with custom secret
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should deny updating secret field
+plugin-ecommerce/int.spec.ts > ecommerce > guest cart access > should not expose secret field directly
+plugin-ecommerce/int.spec.ts > ecommerce > should add a variants collection
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can create a simple form
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form building > can use form overrides
 plugin-form-builder/int.spec.ts > @payloadcms/plugin-form-builder > form submissions and validations > can create a form submission

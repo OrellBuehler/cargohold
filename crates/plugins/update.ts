@@ -11,6 +11,7 @@ const plugins = {
 }
 
 const pluginsWithLanguages = {
+  ecommerce: 'plugin-ecommerce/src/translations/index.ts',
   'form-builder': 'plugin-form-builder/src/translations/index.ts',
   'multi-tenant': 'plugin-multi-tenant/src/translations/index.ts',
 }

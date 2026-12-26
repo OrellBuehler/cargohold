@@ -36,6 +36,7 @@ static METHODS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
 
 #[derive(Clone)]
 pub struct Stripe {
+    api_version: Arc<str>,
     secret_key: Arc<str>,
     url: Arc<str>,
 }
@@ -49,9 +50,15 @@ impl fmt::Debug for Stripe {
 impl Stripe {
     pub fn new(secret_key: &str) -> Self {
         Self {
+            api_version: API_VERSION.into(),
             secret_key: secret_key.into(),
             url: DEFAULT_URL.into(),
         }
+    }
+
+    pub fn api_version(mut self, api_version: &str) -> Self {
+        self.api_version = api_version.into();
+        self
     }
 
     pub fn url(mut self, url: &str) -> Self {
@@ -153,7 +160,7 @@ impl Stripe {
         let mut request = request
             .set("Accept", "application/json")
             .set("Content-Type", "application/x-www-form-urlencoded")
-            .set("Stripe-Version", API_VERSION);
+            .set("Stripe-Version", &*self.api_version);
         for (name, header) in OPTIONS {
             let value = options.get(name).filter(|value| !value.is_null());
             let Some(value) = value else { continue };

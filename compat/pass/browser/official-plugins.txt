@@ -33,6 +33,14 @@ a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validat
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should provide detailed violation information
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should reject invisible shadow changes and accept painted shadows
 a11y/focus-indicators.e2e.spec.ts > Focus Indicators Test Page > Utility Validation > should run axe scans on each focused element when runAxeOnElements is true
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceCell > should display $0.00 for a zero price instead of priceNotSet
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should allow editing the price and persist the correct base value
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display 0.00 for a zero price instead of hiding the field
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display EUR price with correct currency symbol and value
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display currency symbol in the price input
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should display the price input with correct decimal value
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > PriceInput - Edit View > should hide the price field when currency is not enabled
+plugin-ecommerce/e2e.spec.ts > Ecommerce Plugin > Variant Product Prices > should display variant price in the edit view
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: accepts valid PNG and shows upload result
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Image Upload Form: shows MIME type error when uploading PDF
 plugin-form-builder/e2e.spec.ts > Form Builder Plugin > Custom View - Upload Form Test > Multi-File Upload Form: submits two images + one document and shows both collections in result
