@@ -6,8 +6,10 @@ use std::{
 };
 
 use cargohold::{
-    Access, AccessArgs, Cms, Collection, Config, Create, Document, FindById, Id, LocalApi,
-    Localization, UpdateById, Value, Where, document, field, group, join, json, relationship, text,
+    Access, AccessArgs, Block, Cms, Collection, Config, Create, Document, FindById, Id, LocalApi,
+    Localization, UpdateById, Value, Where, array, blocks,
+    db::{DbContext, Find},
+    document, field, group, join, json, relationship, text,
 };
 use common::{start_app, with_database};
 
@@ -241,6 +243,71 @@ fn reads_joins_in_every_language() {
             assert_eq!(details["label"], label, "{locale}");
             let posts = details["posts"]["docs"].as_array().unwrap();
             assert_eq!(posts.len(), 1, "{label} {locale}");
+        }
+    });
+}
+
+#[test]
+fn finds_documents_without_a_matching_joined_one() {
+    with_database("join_without", async |db| {
+        let topics = Collection::new("topics")
+            .versions(false)
+            .field(text("title"))
+            .field(join("main", "articles", "topic"))
+            .field(join("all", "articles", "more.topics"))
+            .field(join("listed", "articles", "rows.topics"))
+            .field(join("placed", "articles", "layout.rows.topics"));
+        let rows = || array("rows").field(relationship("topics", "topics").has_many(true));
+        let articles = Collection::new("articles")
+            .versions(false)
+            .field(text("title"))
+            .field(relationship("topic", "topics"))
+            .field(group("more").field(relationship("topics", "topics").has_many(true)))
+            .field(rows())
+            .field(blocks("layout").block(Block::new("list").field(rows())));
+        let config = Config::new("secret", db)
+            .collection(topics)
+            .collection(articles);
+        let cms = start_app(config).await.unwrap();
+        let mut topics = Vec::new();
+        for title in ["public", "hidden", "both", "none"] {
+            topics.push(create(&cms, "topics", document! { "title": title }).await);
+        }
+        for (title, found) in [("public", [0, 2]), ("hidden", [1, 2])] {
+            for index in found {
+                let topic = &topics[index];
+                let article = document! {
+                    "title": title,
+                    "topic": topic.clone(),
+                    "more": { "topics": [topic.clone()] },
+                    "rows": [{}, { "topics": [topic.clone()] }],
+                    "layout": [{ "blockType": "list", "rows": [{ "topics": [topic.clone()] }] }],
+                };
+                create(&cms, "articles", article).await;
+            }
+        }
+        for name in ["main", "all", "listed", "placed"] {
+            for (filter, expected) in [
+                (
+                    json!({ "contains": { "title": { "equals": "public" } } }),
+                    "public both",
+                ),
+                (
+                    json!({ "not_equals": { "title": { "equals": "public" } } }),
+                    "hidden none",
+                ),
+                (
+                    json!({ "not_equals": { "topic.title": { "equals": "both" } } }),
+                    "public hidden none",
+                ),
+                (json!({ "not_equals": {} }), "none"),
+            ] {
+                let filter = Where::from(json!({ name: filter }));
+                let find = Find::new("topics").filter(filter).sort("id");
+                let found = cms.db.find(&DbContext::default(), find).await.unwrap();
+                let titles = found.docs.iter().map(|doc| doc["title"].as_str().unwrap());
+                assert_eq!(titles.collect::<Vec<_>>().join(" "), expected, "{name}");
+            }
         }
     });
 }

@@ -5,7 +5,15 @@ use cargohold::{
     ImageSize, JobAccess, Jobs, LivePreview, Origins, Req, SharpCollection, TypescriptConfig,
     UploadConfig, Widget, WidgetInstance, WidgetWidth, document,
     js::{Header, Js},
-    json, postgres, sharp_transformer, text,
+    json,
+    plugins::{
+        form_builder::{FormBuilderOptions, form_builder_plugin},
+        nested_docs::{NestedDocsOptions, nested_docs_plugin},
+        redirects::{RedirectsOptions, redirects_plugin},
+        search::{SearchOptions, search_plugin},
+        seo::{SeoOptions, seo_plugin},
+    },
+    postgres, sharp_transformer, text,
 };
 
 use crate::app::{
@@ -13,8 +21,8 @@ use crate::app::{
     fields::default_lexical,
     footer::config as footer_config,
     header::config,
-    migrations,
-    plugins::plugins,
+    migrations, plugins,
+    search::before_sync,
     utilities::get_url,
 };
 
@@ -38,7 +46,6 @@ fn run_2(req: Req) -> bool {
 }
 
 pub fn config(config: Config) -> Config {
-    let config = plugins().into_iter().fold(config, Config::plugin);
     config
         .admin(
             AdminConfig::new()
@@ -117,6 +124,30 @@ pub fn config(config: Config) -> Config {
         })
         .global(config::header())
         .global(footer_config::footer())
+        .plugin(redirects_plugin(
+            RedirectsOptions::new()
+                .collections(["pages", "posts"])
+                .overrides(plugins::redirects_overrides),
+        ))
+        .plugin(nested_docs_plugin(
+            NestedDocsOptions::new()
+                .collections(["categories"])
+                .generate_url(plugins::generate_url),
+        ))
+        .plugin(seo_plugin(
+            SeoOptions::new().generate_title(plugins::generate_title),
+        ))
+        .plugin(form_builder_plugin(
+            FormBuilderOptions::new()
+                .field("payment", false)
+                .form_overrides(plugins::forms_overrides),
+        ))
+        .plugin(search_plugin(
+            SearchOptions::new()
+                .collections(["posts"])
+                .before_sync(before_sync::before_sync_with_search)
+                .search_overrides(plugins::search_overrides),
+        ))
         .secret(env::var("PAYLOAD_SECRET").unwrap_or_default())
         .typescript(TypescriptConfig::new().output_file("web/src/payload-types.ts"))
         .upload(

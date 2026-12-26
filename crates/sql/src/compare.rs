@@ -140,7 +140,7 @@ fn operand(kind: &ColumnKind, stored: &Stored, value: &Value) -> Operand {
         }
         ColumnKind::Numeric => {
             let number = to_number(value);
-            (number.is_finite() && !matches!(value, Value::Bool(_)))
+            (!number.is_nan() && !matches!(value, Value::Bool(_)))
                 .then(|| js_number_to_string(number))
         }
         ColumnKind::Timestamp => match value {
@@ -210,6 +210,29 @@ fn is_spatial(operator: Operator) -> bool {
         operator,
         Operator::Intersects | Operator::Near | Operator::Within
     )
+}
+
+fn is_geometry(value: &Value) -> bool {
+    let kind = value["type"].as_str().map(str::to_ascii_lowercase);
+    let depth = match kind.as_deref() {
+        Some("point") => 0,
+        Some("linestring" | "multipoint") => 1,
+        Some("polygon" | "multilinestring") => 2,
+        Some("multipolygon") => 3,
+        Some("geometrycollection") => {
+            let geometries = value["geometries"].as_array();
+            return geometries.is_some_and(|items| items.iter().all(is_geometry));
+        }
+        _ => return false,
+    };
+    has_positions(&value["coordinates"], depth)
+}
+
+fn has_positions(value: &Value, depth: usize) -> bool {
+    value.as_array().is_some_and(|items| match depth {
+        0 => items.len() != 1,
+        _ => items.iter().all(|item| has_positions(item, depth - 1)),
+    })
 }
 
 pub(crate) fn compare(
@@ -451,6 +474,11 @@ impl Column<'_> {
         } else if is_spatial(operator) {
             return Err(self.rules.refused(operator));
         }
+        if let Operator::Within | Operator::Intersects = operator
+            && !is_geometry(value)
+        {
+            return Err(self.rules.refused(operator));
+        }
         Ok(Some(match operator {
             Operator::Exists if is_true(value) => is_not_null(),
             Operator::Exists => is_null(),
@@ -527,6 +555,9 @@ impl Column<'_> {
             | Operator::LessThanEqual => match operand(value) {
                 Operand::Text(_) if self.kind == &ColumnKind::Geometry => {
                     self.compared(operator, value.to_string().into())
+                }
+                Operand::Text(text) if is_sqlite && self.kind == &ColumnKind::Numeric => {
+                    self.compared(operator, text.replace("Infinity", "9e999").into())
                 }
                 Operand::Text(text) => self.compared(operator, text.into()),
                 Operand::Null | Operand::Never => "false".into(),

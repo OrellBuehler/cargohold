@@ -121,13 +121,13 @@ difference = '^(status: Payload 400, Cargohold 200 |body\.data\.\w+: Payload nul
 area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "All operators on one path count, Payload skips some of them"
-request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]'
+request = '(where\S*\[[^\[\]]+\])\[((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\][^&]*&(?:.*&)?\1\[(?!\2\])((?:not_)?(?:equals|in|like)|all|exists|(?:greater|less)_than(?:_equal)?|contains|intersects|within|near)\]|\[postTitle(Hidden)?\]\[\w+\]=.*\[postTitle(Hidden)?\]\['
 
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
-reason = "`not_in` with `null` in the list matches the documents that have another value"
-request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|\[(created|updated)At\]\[not_in\]=[^&]*,(&|$)|not_in: \[([^\]]*, )?null\b'
+reason = "`not_in` with `null` or an empty date in the list matches the documents that have another value"
+request = '\[not_in\](\[\d*\])?=([^&]*,)?null(,|&|$)|not_in: \[([^\]]*, )?null\b|\[(created|updated)At\]\[not_in\](\[\d*\])?( [^=&\n]*)?(=([^&\n]*,)?)?(&|$)'
 
 [[on_purpose]]
 area = "postgres"
@@ -145,9 +145,29 @@ difference = '^body\.'
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
+reason = "A condition on a field in a block looks only at the blocks of that field, Payload also finds them in other fields"
+request = '\[(tab1\.layout\.[\w.]+|blocksWithSimilarConfigs\.items\.[\w.]+|readOnlyBlockRefs\.id|blocksWithIDs\.blockName|layout\.(blockName|id))\]\['
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+reason = "Whether a join field has documents depends only on its own relationship and on documents that may be read"
+request = '^join (exists|not_equals|not_in|not_like)|\[(equals|in|like)\](\[\d*\])?=(?!-?[\d.])[^&\n]*(&|\n)(.*\n)*join (equals|in|like)'
+difference = '^body\.'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
 reason = "Conditions inside JSON take any value"
 request = '^(json|richText)\.nope '
-difference = '^status: Payload 400, Cargohold 200 '
+difference = '^(status: Payload 400, Cargohold 200 |body\.errors\.0\.message: Payload ".* is not allowed as a JSON query value")'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "`exists=false` in a URL works inside JSON, Payload takes the text for true"
+request = '^(json|richText)\.nope exists'
+difference = '^body\.'
 
 [[on_purpose]]
 area = "postgres"
@@ -161,7 +181,34 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Leaving out a field with `select` keeps the other lists, relationships and translated values, Payload empties them"
 request = '^select=(false)?$'
-difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold |\.queryRestrictedBlocks: Payload \d items, Cargohold \d items$'
+difference = ': Payload (0 items|nothing|null|\{\}|\[\]), Cargohold |\.(queryRestrictedBlocks|sortedBlocks): Payload \d items, Cargohold \d items$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "`select` of a group returns the arrays and join fields in it, Payload returns them empty or leaves them out"
+request = '^select=(true|1)$|\bselect: true\b'
+difference = '^body\.(?!(data\.\w+\.)?docs:)[\w.]+: Payload (0 items, Cargohold \d+ items|(nothing|null), Cargohold (\{"\w+":)?\[.*)$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "With all locales, the join fields and arrays of a translated group are in each language, Payload puts them directly in the group"
+request = '\bselect\S*=(true|1)&(\S*&)?locale=(all|\*)'
+difference = ': Payload (\[.*\]|\{"docs":.*), Cargohold nothing$|\.\w\w: Payload nothing, Cargohold \{'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "`select` of a group with a value such as `1` returns all of it, Payload leaves out its plain fields"
+request = '^select=(?!(true|false)?$)'
+difference = ': Payload nothing, Cargohold '
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "Text in a rich text field that is too large as a number stays text, Payload returns `null`"
+difference = ': Payload null, Cargohold "1e999"$'
 
 [[on_purpose]]
 area = "postgres"
@@ -172,8 +219,8 @@ difference = '^(versions: )?body\.limit: Payload nothing, Cargohold 0$'
 [[on_purpose]]
 area = "postgres"
 databases = ["postgres", "sqlite"]
-reason = "The `_` in the name of a list is no placeholder for any character"
-request = '\[\S*related_sections\S*\]\['
+reason = "The `_` or `%` in the name of a list is no placeholder for any character"
+request = '\[(\S*related_sections\S*|topics%archived)\]\['
 difference = '^body\.'
 
 [[on_purpose]]
@@ -181,6 +228,20 @@ area = "postgres"
 databases = ["postgres", "sqlite"]
 reason = "Sorting by a field inside an array, a block or a has-many field gives full pages"
 request = '^sort \S+ many$'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "Sorting works for fields in translated tabs, Payload ignores it"
+request = '[?&]sort=([^&\n]*,)?-?(tabLocalized|myTab)\.'
+difference = '^body\.(?!docs:|totalDocs: Payload \d+, Cargohold [1-9])'
+
+[[on_purpose]]
+area = "postgres"
+databases = ["postgres", "sqlite"]
+reason = "The `sort` of a join field takes several fields, Payload ignores such a sort"
+request = '[?&]joins\[[^=\n]*\]\[sort\]=[^&\n]*,|\{ .*\{ .*\w\([^()\n]*sort: "[^"\n]*,'
+difference = '\.docs(\.\d+[.:]|:)|: Payload \{"docs":.*\}, Cargohold null$|^body\.errors: Payload nothing, Cargohold \[.*cannot be queried'
 
 [[on_purpose]]
 area = "postgres"
