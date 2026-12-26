@@ -60,6 +60,7 @@ jobs:
           --health-retries 30
     env:
       DATABASE_URL: postgres://cargohold:cargohold@127.0.0.1:5432/cargohold
+      MONGODB_URL: mongodb://127.0.0.1:27017/?replicaSet=rs0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,6 +82,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features --locked
         env:
           RUSTFLAGS: -D warnings -F unsafe_code
+      - name: start MongoDB
+        run: .github/scripts/mongodb.sh
       - name: tests
         run: cargo test --workspace --all-features --locked
       - name: a new app passes its own checks
@@ -152,7 +155,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        database: [postgres, sqlite]
+        database: [postgres, sqlite, mongodb]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

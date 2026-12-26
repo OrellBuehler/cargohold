@@ -1,7 +1,7 @@
 mod common;
 
 use cargohold::{
-    Cms, Collection, Config, Error, Join, Joins, Sort, Value,
+    Cms, Collection, CompoundIndex, Config, Error, Join, Joins, Localization, Sort, Value,
     db::{
         Create, DbContext, DeleteMany, DropDatabase, Execute, ExecuteScript, Find, FindOne, Reset,
         UpdateMany, UpdateOne,
@@ -147,7 +147,7 @@ async fn the_second_of_two_transactions_reports_a_conflict() {
 #[tokio::test]
 async fn needs_a_replica_set_for_transactions() {
     with_url("no_transactions", async |url, _| {
-        let without = url.replace("&replicaSet=rs0", "");
+        let without = url.replace("replicaSet=rs0", "retryWrites=true");
         for db in [mongodb(without), mongodb(url).transactions(false)] {
             let cms = start(config(db)).await;
             assert!(cms.db.begin_transaction().await.unwrap().is_none());
@@ -331,6 +331,52 @@ async fn options_change_names_ids_and_order() {
         assert_eq!(found["extra"], json!({ "a": [1] }));
         let sorted = titles(&cms, &ctx, Find::new("word").sort(Sort::from("title"))).await;
         assert_eq!(sorted, ["apfel", "Äther", "Birne", "Zebra", "Zucker"]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn unique_indexes_skip_documents_without_a_required_field() {
+    with_database("partial", async |db, database| {
+        let index = CompoundIndex::new()
+            .fields(["tenant", "slug"])
+            .require_exists(["slug"])
+            .unique(true);
+        let posts = Collection::new("posts")
+            .field(text("tenant"))
+            .field(text("slug").localized())
+            .index(index);
+        let config = Config::new("secret", db)
+            .localization(Localization::new(["en".into(), "de".into()], "en"))
+            .collection(posts);
+        let cms = start(config).await;
+        for (collection, prefix) in [("posts", ""), ("_posts_versions", "version.")] {
+            let collection = database.collection::<Document>(collection);
+            let mut found = collection.list_indexes().await.unwrap();
+            let mut partial = Vec::new();
+            while found.advance().await.unwrap() {
+                let index = found.deserialize_current().unwrap();
+                let options = index.options.unwrap();
+                if let Some(filter) = options.partial_filter_expression {
+                    partial.push((index.keys, filter, options.unique));
+                }
+            }
+            let expected = ["en", "de"].map(|locale| {
+                let slug = format!("{prefix}slug.{locale}");
+                let keys = doc! { format!("{prefix}tenant"): 1, &slug: 1 };
+                let filter = doc! { slug: { "$exists": true } };
+                (keys, filter, prefix.is_empty().then_some(true))
+            });
+            assert_eq!(partial, expected);
+        }
+        let ctx = DbContext::default();
+        for _ in 0..2 {
+            create(&cms, &ctx, "posts", document! { "tenant": "a" }).await;
+        }
+        let post = document! { "tenant": "a", "slug": { "en": "one" } };
+        create(&cms, &ctx, "posts", post.clone()).await;
+        let again = cms.db.create(&ctx, Create::new("posts", post)).await;
+        assert!(again.unwrap_err().is("ValidationError"));
     })
     .await;
 }

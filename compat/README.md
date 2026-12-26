@@ -13,7 +13,7 @@ bun compat/run.ts compare collections-rest         # side by side: answers, stor
 bun compat/run.ts mixed collections-rest           # both take turns on one database
 bun compat/run.ts config                           # compare the finished config and GraphQL schema of every test app
 bun compat/run.ts random collections-rest          # random requests to both, on one database
-bun compat/run.ts pass                             # what CI runs, once with --database postgres and once with sqlite
+bun compat/run.ts pass                             # what CI runs, once with each --database, postgres, sqlite and mongodb
 ```
 
 `bun compat/run.ts update` pins the newest release of Payload 4, and `lock` updates the lockfile to match.
