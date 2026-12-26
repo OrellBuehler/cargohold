@@ -1,24 +1,25 @@
 use std::{fs, path::Path, sync::Arc};
 
+use apps::{
+    VERSION_3_ROWS, assert_is_page, blocks_everywhere, calls, command, drafts, find, media,
+    migrated, page, pages, raw_strings,
+};
 use cargohold::{
-    Block, Cms, Collection, CollectionVersions, Config, Document, Drafts, Global, GlobalVersions,
-    ImageSize, Localization, Postgres, Req, Result, Start, Upload, Value, array, blocks,
+    Cms, Collection, Config, Document, Postgres, Req, Result, Value, array,
     db::{
-        Create, CreateMigration, CreatedMigration, DbContext, FindGlobal, FindOne, Migrate,
-        Migration, PredefinedMigration, UpdateGlobal,
+        Create, CreateMigration, CreatedMigration, DbContext, FindGlobal, Migrate, Migration,
+        PredefinedMigration, UpdateGlobal,
     },
-    document, field, json, migrate, migrate_down, relationship, sanitize, start_with, text,
+    document, json, migrate, migrate_down, sanitize, text,
 };
 use cargohold_migrate::{Mode, Snapshot, changes, sql};
 use cargohold_sql::{Dialect, Options, Schema};
 use cms::{database, directory, nothing, postgres, push, rows, run, schema, table};
 
+#[path = "common/predefined.rs"]
+mod apps;
 #[path = "common/cms.rs"]
 mod cms;
-
-async fn command(config: Config) -> Cms {
-    start_with(config, Start::Command).await.unwrap()
-}
 
 fn move_to(snapshot: &mut Snapshot, schema: &str) {
     if schema == "public" {
@@ -98,95 +99,6 @@ async fn has_no_changes(directory: &Path, config: impl Fn(Postgres) -> Config) {
     assert!(!created.created, "{created:?}");
 }
 
-fn raw_strings(source: &str) -> Vec<String> {
-    let parts = source.split("r#\"").skip(1);
-    parts
-        .map(|part| part.split("\"#").next().unwrap().into())
-        .collect()
-}
-
-fn calls(up: PredefinedMigration, down: Option<PredefinedMigration>) -> Vec<Migration> {
-    let run = |migration: Option<PredefinedMigration>| {
-        move |req: Req| {
-            let migration = migration.clone();
-            async move {
-                match migration {
-                    Some(migration) => req.predefined_migration(migration).await,
-                    None => Ok(()),
-                }
-            }
-        }
-    };
-    vec![Migration::new("predefined", run(Some(up)), run(down))]
-}
-
-async fn migrated(config: Config) -> Result<Cms> {
-    let cms = command(config).await;
-    migrate(&cms, Migrate::default()).await?;
-    Ok(cms)
-}
-
-async fn find(cms: &Cms, collection: &str, id: i64) -> Document {
-    let find = FindOne::new(collection).filter(field("id").equals(id));
-    let doc = cms.db.find_one(&DbContext::default(), find).await.unwrap();
-    doc.unwrap()
-}
-
-fn pages(db: Postgres) -> Config {
-    Config::new("secret", db)
-        .localization(Localization::new(["en".into(), "de".into()], "en"))
-        .collection(
-            Collection::new("people")
-                .authorship(false)
-                .versions(false)
-                .field(text("name")),
-        )
-        .collection(
-            Collection::new("pages")
-                .authorship(false)
-                .versions(false)
-                .field(relationship("owner", "people"))
-                .field(
-                    array("items")
-                        .field(text("label"))
-                        .field(relationship("author", "people").localized())
-                        .field(
-                            array("tags")
-                                .field(text("name"))
-                                .field(relationship("by", "people")),
-                        ),
-                )
-                .field(
-                    blocks("layout")
-                        .block(
-                            Block::new("person")
-                                .field(text("role").localized())
-                                .field(relationship("who", "people").required()),
-                        )
-                        .block(
-                            Block::new("team").field(relationship("who", "people").has_many(true)),
-                        ),
-                ),
-        )
-}
-
-fn page() -> Document {
-    document! {
-        "owner": 1,
-        "items": [
-            {
-                "id": "a", "label": "A", "author": { "en": 1, "de": 2 },
-                "tags": [{ "id": "t", "name": "T", "by": 2 }],
-            },
-            { "id": "b", "label": "B", "author": {}, "tags": [] },
-        ],
-        "layout": [
-            { "blockType": "person", "id": "p", "role": { "en": "Boss", "de": "Chefin" }, "who": 2, "blockName": null },
-            { "blockType": "team", "id": "q", "who": [1, 2], "blockName": null },
-        ],
-    }
-}
-
 fn to_version_3(snapshot: &mut Snapshot) {
     let mut rows = Vec::new();
     for (key, table) in &mut snapshot.tables {
@@ -209,26 +121,6 @@ fn to_version_3(snapshot: &mut Snapshot) {
                 table.columns[&foreign_key.columns_from[0]].kind = "varchar".into();
             }
         }
-    }
-}
-
-const VERSION_3_ROWS: &str = "
-    insert into people (id, name) values (1, 'One'), (2, 'Two');
-    insert into pages (owner_id) values (1);
-    insert into pages_items (_order, _parent_id, id, label) values (1, 1, 'a', 'A'), (2, 1, 'b', 'B');
-    insert into pages_items_locales (_locale, _parent_id, author_id, id)
-        values ('en', 'a', 1, 7), ('de', 'a', 2, 8);
-    insert into pages_items_tags (_order, _parent_id, id, name, by_id) values (1, 'a', 't', 'T', 2);
-    insert into pages_blocks_person (_order, _parent_id, _path, id, who_id) values (1, 1, 'layout', 'p', 2);
-    insert into pages_blocks_person_locales (_locale, _parent_id, role)
-        values ('en', 'p', 'Boss'), ('de', 'p', 'Chefin');
-    insert into pages_blocks_team (_order, _parent_id, _path, id) values (2, 1, 'layout', 'q');
-    insert into pages_rels (\"order\", parent_id, path, people_id)
-        values (1, 1, 'layout.1.who', 1), (2, 1, 'layout.1.who', 2);";
-
-fn assert_is_page(doc: &Document) {
-    for (name, value) in page() {
-        assert_eq!(doc[&name], value, "{name}: {}", json!(doc));
     }
 }
 
@@ -374,16 +266,6 @@ async fn row_ids_become_uuids() {
     }
 }
 
-fn media(db: Postgres) -> Config {
-    Config::new("secret", db).collection(
-        Collection::new("media")
-            .db_name("me\"dia")
-            .authorship(false)
-            .versions(true)
-            .upload(Upload::default().variants([ImageSize::new("bigCard")])),
-    )
-}
-
 fn to_sizes(snapshot: &mut Snapshot) {
     let rename = |name: &str| name.replace("variants_", "sizes_");
     for table in snapshot.tables.values_mut() {
@@ -499,38 +381,6 @@ async fn sizes_become_variants_and_back() {
         .await;
     }
     fs::remove_dir_all(directory).unwrap();
-}
-
-fn drafts(db: Postgres) -> Config {
-    let localization = Localization::new(["en".into(), "de".into()], "en");
-    let per_language = || Drafts::default().localize_status(true);
-    Config::new("secret", db)
-        .localization(localization)
-        .collection(
-            Collection::new("posts")
-                .authorship(false)
-                .versions(CollectionVersions::default().drafts(per_language()))
-                .field(text("title").localized()),
-        )
-        .collection(
-            Collection::new("notes")
-                .authorship(false)
-                .versions(CollectionVersions::default().drafts(per_language()))
-                .field(text("title"))
-                .field(text("summary").localized()),
-        )
-        .collection(
-            Collection::new("tags")
-                .authorship(false)
-                .versions(false)
-                .field(text("title").localized()),
-        )
-        .global(
-            Global::new("site")
-                .authorship(false)
-                .versions(GlobalVersions::default().drafts(per_language()))
-                .field(text("title").localized()),
-        )
 }
 
 fn to_one_status(snapshot: &mut Snapshot) {
@@ -727,31 +577,6 @@ async fn relationships_of_version_2_move_into_columns() {
     assert_eq!(rows(&cms, "select id from pages_rels").await.len(), 2);
     assert_eq!(push(&cms).await, Vec::<String>::new());
     fs::remove_dir_all(directory).unwrap();
-}
-
-fn blocks_everywhere(db: Postgres) -> Config {
-    let content = || {
-        blocks("layout").localized().block(
-            Block::new("person")
-                .field(text("role"))
-                .field(relationship("friends", "people").has_many(true)),
-        )
-    };
-    let config = pages(db);
-    config
-        .collection(
-            Collection::new("posts")
-                .authorship(false)
-                .versions(true)
-                .field(relationship("fans", "people").has_many(true))
-                .field(content()),
-        )
-        .global(
-            Global::new("site")
-                .authorship(false)
-                .versions(true)
-                .field(content()),
-        )
 }
 
 async fn blocks_become_json() {

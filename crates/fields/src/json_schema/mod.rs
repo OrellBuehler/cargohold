@@ -24,9 +24,11 @@ pub(crate) fn validate(schema: &JsonSchema, value: Option<&Value>) -> Result<Opt
         return Ok(None);
     }
     let Some(root) = &schema.schema else {
-        return Err(Error::not_implemented(
-            "a JSON schema that is loaded from its address",
-        ));
+        return Err(Error::internal(format!(
+            "The JSON schema {} is not part of the config. Cargohold loads no schemas from other \
+             websites.",
+            schema.uri
+        )));
     };
     match check_schema(root, value) {
         Ok(checked) if checked.issues.is_empty() => Ok(None),

@@ -19,6 +19,7 @@ cargohold-contracts = { path = "crates/contracts" }
 cargohold-db-mongodb = { path = "crates/db-mongodb" }
 cargohold-db-postgres = { path = "crates/db-postgres" }
 cargohold-cli = { path = "crates/cli" }
+cargohold-db-sqlite = { path = "crates/db-sqlite" }
 cargohold-fields = { path = "crates/fields" }
 cargohold-files = { path = "crates/files" }
 cargohold-graphql = { path = "crates/graphql" }
@@ -59,6 +60,8 @@ http = "1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["http1", "server-graceful", "tokio"] }
+icu_collator = "2"
+icu_locale_core = "2"
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "tiff", "webp"] }
 indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }

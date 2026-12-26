@@ -51,10 +51,8 @@
   },
   "src/collections/pages/mod.rs": {
     "meta": "1dcdd7bb",
-    "pages": "f2fea199",
-    "pages_frontend_url": "104f2e42",
-    "pages_preview": "540a3e9c",
-    "pages_url": "a3a5d076"
+    "pages": "6084aed3",
+    "pages_frontend_url": "104f2e42"
   },
   "src/collections/posts/hooks/mod.rs": {},
   "src/collections/posts/hooks/populate_authors.rs": {
@@ -66,9 +64,7 @@
   },
   "src/collections/posts/mod.rs": {
     "meta": "1dcdd7bb",
-    "posts": "4f7203d1",
-    "posts_preview": "ebb799a4",
-    "posts_url": "27ddacc2",
+    "posts": "c9b790d5",
     "published_at_before_change": "59aef90c"
   },
   "src/collections/users.rs": {
@@ -78,7 +74,6 @@
     "default_lexical": "f862bead",
     "url_validate": "3b102763"
   },
-  "src/fields/link.rs": {},
   "src/fields/mod.rs": {},
   "src/footer/config.rs": {
     "footer": "f57a558f"
@@ -109,5 +104,10 @@
     "config": "bc300c01",
     "folders": "5201a7e7",
     "run_2": "64f8cdfd"
-  }
+  },
+  "src/utilities/generate_preview_path.rs": {
+    "collection_prefix_map": "f39bdf47",
+    "generate_preview_path": "f0486ba5"
+  },
+  "src/utilities/mod.rs": {}
 }

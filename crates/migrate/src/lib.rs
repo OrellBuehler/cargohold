@@ -6,6 +6,7 @@ mod predefined;
 mod push;
 mod run;
 mod snapshot;
+pub mod sqlite;
 mod statement;
 
 pub use create::create;
@@ -17,5 +18,5 @@ pub use push::{Plan, push};
 pub use run::{
     migrate, migrate_down, migrate_fresh, migrate_refresh, migrate_reset, migrate_status,
 };
-pub use snapshot::{NO_SNAPSHOT, Snapshot};
+pub use snapshot::{Check, ForeignKey, NO_SNAPSHOT, Snapshot};
 pub use statement::{Statement, quote, sql};

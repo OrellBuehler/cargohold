@@ -1,0 +1,916 @@
+use oxc::{
+    ast::{
+        AstKind,
+        ast::{BindingPattern, CallExpression, Expression, Statement},
+    },
+    semantic::SymbolId,
+};
+
+use super::{
+    Body, Kind, Local, Mode, Output, Result, Source, Stop, Term, Translation, Translator, attempts,
+    calls::single,
+    is_whole, mentions, passed, source_of, stop,
+    values::{Property, bare},
+    waits,
+};
+use crate::{
+    json,
+    project::{FileId, Project},
+};
+
+const MARK: char = '\u{1}';
+const MAX_ATTEMPTS: usize = 4;
+const MIN_LINES: usize = 4;
+pub const HELPER: &str = "helper_of_the_app_";
+
+#[derive(Clone)]
+pub struct Function {
+    pub name: String,
+    pub is_shared: bool,
+    called: String,
+    code: String,
+    signature: String,
+    body: String,
+    kinds: Vec<Given>,
+    skipped: Vec<usize>,
+    outer: Vec<Outer>,
+    output: Output,
+    throws: bool,
+    waits: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Given {
+    Cms,
+    Date,
+    Document,
+    FormerDocument,
+    Json,
+    Request,
+    User,
+}
+
+impl Given {
+    fn kind(self) -> Kind {
+        match self {
+            Self::Cms => Kind::Cms,
+            Self::Date => Kind::Date,
+            Self::Document => Kind::Document,
+            Self::FormerDocument | Self::User => Kind::Optional,
+            Self::Json => Kind::Json,
+            Self::Request => Kind::Request,
+        }
+    }
+
+    fn rust(self, life: &str) -> String {
+        match self {
+            Self::Cms => format!("&{life}Cms"),
+            Self::Date => "f64".into(),
+            Self::Document => format!("&{life}Document"),
+            Self::FormerDocument => format!("Option<&{life}Document>"),
+            Self::Json => format!("Option<&{life}Value>"),
+            Self::Request => format!("&{life}Req"),
+            Self::User => format!("Option<&{life}User>"),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Helper {
+    pub file: FileId,
+    pub at: u32,
+    pub token: String,
+    pub name: String,
+    pub signature: String,
+    pub body: String,
+    pub is_async: bool,
+}
+
+#[derive(Clone)]
+struct Outer {
+    name: String,
+    code: String,
+    is_changed: bool,
+    is_copied: bool,
+}
+
+pub type Key = (FileId, u32);
+
+struct Slot<'a> {
+    at: usize,
+    key: Option<String>,
+    pattern: &'a BindingPattern<'a>,
+    default: Option<&'a Expression<'a>>,
+}
+
+fn slots<'a>(source: &Source<'a>) -> Vec<Slot<'a>> {
+    let mut slots = Vec::new();
+    for (at, parameter) in source.parameters.items.iter().enumerate() {
+        let parts = match &parameter.pattern {
+            BindingPattern::ObjectPattern(object) if object.rest.is_none() => object
+                .properties
+                .iter()
+                .map(|property| Some((json::key(&property.key)?, &property.value)))
+                .collect::<Option<Vec<_>>>(),
+            _ => None,
+        };
+        match parts {
+            Some(parts) => slots.extend(parts.into_iter().map(|(key, pattern)| Slot {
+                at,
+                key: Some(key),
+                pattern,
+                default: None,
+            })),
+            None => slots.push(Slot {
+                at,
+                key: None,
+                pattern: &parameter.pattern,
+                default: parameter.initializer.as_deref(),
+            }),
+        }
+    }
+    slots
+}
+
+pub fn function_of<'a>(
+    project: &Project<'a>,
+    file: FileId,
+    symbol: SymbolId,
+) -> Option<Source<'a>> {
+    let semantic = &project.files[file].semantic;
+    match semantic.symbol_declaration(symbol).kind() {
+        AstKind::VariableDeclarator(declarator) => {
+            match declarator.init.as_ref()?.get_inner_expression() {
+                Expression::ArrowFunctionExpression(arrow) => {
+                    source_of(semantic.nodes().kind(arrow.node_id()))
+                }
+                Expression::FunctionExpression(function) => {
+                    source_of(semantic.nodes().kind(function.node_id()))
+                }
+                _ => None,
+            }
+        }
+        kind => source_of(kind),
+    }
+}
+
+pub fn returns_value(statements: &[Statement<'_>]) -> bool {
+    statements.iter().any(|statement| match statement {
+        Statement::ReturnStatement(last) => last.argument.is_some(),
+        Statement::BlockStatement(block) => returns_value(&block.body),
+        Statement::IfStatement(own) => {
+            returns_value(std::slice::from_ref(&own.consequent))
+                || own
+                    .alternate
+                    .as_ref()
+                    .is_some_and(|other| returns_value(std::slice::from_ref(other)))
+        }
+        Statement::ForInStatement(own) => returns_value(std::slice::from_ref(&own.body)),
+        Statement::ForOfStatement(own) => returns_value(std::slice::from_ref(&own.body)),
+        Statement::ForStatement(own) => returns_value(std::slice::from_ref(&own.body)),
+        Statement::WhileStatement(own) => returns_value(std::slice::from_ref(&own.body)),
+        Statement::SwitchStatement(own) => {
+            own.cases.iter().any(|case| returns_value(&case.consequent))
+        }
+        Statement::TryStatement(own) => {
+            returns_value(&own.block.body)
+                || own
+                    .handler
+                    .as_ref()
+                    .is_some_and(|handler| returns_value(&handler.body.body))
+        }
+        _ => false,
+    })
+}
+
+impl<'a> Translator<'_, 'a> {
+    pub fn calls_itself(&self, file: FileId, source: &Source<'a>) -> bool {
+        let semantic = &self.project.files[file].semantic;
+        let mut symbols = semantic.scoping().symbol_ids();
+        let own = symbols.find(|symbol| {
+            function_of(self.project, file, *symbol)
+                .is_some_and(|own| own.span.start == source.span.start)
+        });
+        own.is_some_and(|own| {
+            semantic.symbol_references(own).any(|reference| {
+                let at = semantic.reference_span(reference).start;
+                (source.span.start..source.span.end).contains(&at)
+            })
+        })
+    }
+
+    fn is_shared(&self, file: FileId, source: &Source<'a>) -> bool {
+        if self.mode.is_inline
+            || self.mode.inlined.contains(&(file, source.span.start))
+            || source.parameters.rest.is_some()
+        {
+            return false;
+        }
+        let own = &self.project.files[file];
+        let scoping = own.semantic.scoping();
+        let is_at_top = scoping.symbol_ids().any(|symbol| {
+            scoping.symbol_scope_id(symbol) == scoping.root_scope_id()
+                && function_of(self.project, file, symbol)
+                    .is_some_and(|own| own.span.start == source.span.start)
+        });
+        let lines = source.span.source_text(own.source).lines().count();
+        is_at_top
+            && (single(source.body).is_none()
+                || lines >= MIN_LINES
+                || self.calls_itself(file, source))
+    }
+
+    pub fn is_own_function(&mut self, callee: &Expression<'a>) -> bool {
+        match self.function_called(callee) {
+            Some((file, source)) => {
+                self.calls_itself(file, &source) || self.is_shared(file, &source)
+            }
+            None => false,
+        }
+    }
+
+    pub fn is_own_call(&mut self, call: &CallExpression<'a>) -> bool {
+        match self.function_called(&call.callee) {
+            Some((file, source)) => {
+                self.calls_itself(file, &source)
+                    || self.is_shared(file, &source) && !self.is_condition(call)
+            }
+            None => false,
+        }
+    }
+
+    pub fn is_shared_call(&mut self, call: &CallExpression<'a>) -> bool {
+        match self.function_called(&call.callee) {
+            Some((file, source)) => {
+                self.is_shared(file, &source) && !self.calls_itself(file, &source)
+            }
+            None => false,
+        }
+    }
+
+    fn is_condition(&mut self, call: &CallExpression<'a>) -> bool {
+        self.try_out(|own| match own.helper(call) {
+            Ok((mut inner, source)) => match (single(source.body), source.body) {
+                (Some(body), _) => inner.is_boolean(body),
+                (None, Body::Statements(statements)) => {
+                    matches!(inner.guarded(statements), Ok(Some(_)))
+                }
+                _ => false,
+            },
+            Err(_) => false,
+        })
+    }
+
+    fn unless_shared<T>(
+        &self,
+        called: Option<(FileId, Source<'a>)>,
+        result: Result<T>,
+    ) -> Result<T> {
+        match (result, called) {
+            (Err(Stop::Reason(_)), Some((file, source))) if self.is_shared(file, &source) => {
+                Err(Stop::Inlines((file, source.span.start)))
+            }
+            (result, _) => result,
+        }
+    }
+
+    fn local_function(&self, callee: &Expression<'a>) -> Option<Source<'a>> {
+        let Expression::Identifier(name) = callee.get_inner_expression() else {
+            return None;
+        };
+        match self.locals.get(&self.symbol(name)?) {
+            Some(Local::Function(source) | Local::OwnFunction(source)) => Some(*source),
+            _ => None,
+        }
+    }
+
+    fn function_called(&mut self, callee: &Expression<'a>) -> Option<(FileId, Source<'a>)> {
+        if let Some(source) = self.local_function(callee) {
+            return Some((self.file, source));
+        }
+        let Expression::Identifier(name) = callee.get_inner_expression() else {
+            return None;
+        };
+        let depth = std::mem::take(&mut self.depth);
+        let helper = self.helper_named(name.name.as_str());
+        self.depth = depth;
+        let (inner, source) = helper.ok()?;
+        Some((inner.file, source))
+    }
+
+    pub fn call_own(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
+        if !self.is_own_call(call) {
+            return Ok(None);
+        }
+        let called = self.function_called(&call.callee);
+        let result = self.call_given(call);
+        self.unless_shared(called, result)
+    }
+
+    fn call_given(&mut self, call: &CallExpression<'a>) -> Result<Option<Term>> {
+        let mut arguments = Vec::new();
+        for argument in &call.arguments {
+            match argument.as_expression() {
+                Some(argument) => arguments.push(argument),
+                None => return stop("spreads a list"),
+            }
+        }
+        let Some((_, source)) = self.function_called(&call.callee) else {
+            return Ok(None);
+        };
+        let mut given = Vec::new();
+        for slot in slots(&source) {
+            let argument = arguments.get(slot.at).copied();
+            let object = match argument.map(Expression::get_inner_expression) {
+                Some(Expression::ObjectExpression(object)) => self.properties(object).ok(),
+                _ => None,
+            };
+            let is_spread = |property: &Property| matches!(property, Property::Spread(_));
+            given.push(match (argument, &slot.key, object) {
+                (None, ..) => Term::undefined(),
+                (Some(_), Some(key), Some(object)) if !object.iter().any(is_spread) => {
+                    let value = object.iter().rev().find_map(|property| match property {
+                        Property::Value(own, value) if own == key => Some(*value),
+                        _ => None,
+                    });
+                    match value {
+                        Some(value) => self.value(value)?,
+                        None => Term::undefined(),
+                    }
+                }
+                (Some(argument), Some(key), _) => {
+                    let term = self.value(argument)?;
+                    self.member(&term, key)?
+                }
+                (Some(argument), None, _) => self.value(argument)?,
+            });
+        }
+        self.call_slots(&call.callee, &given).map(Some)
+    }
+
+    pub fn call_with(&mut self, callee: &Expression<'a>, given: &[Term]) -> Result<Term> {
+        let called = self.function_called(callee);
+        let result = self.call_with_terms(callee, given);
+        self.unless_shared(called, result)
+    }
+
+    fn call_with_terms(&mut self, callee: &Expression<'a>, given: &[Term]) -> Result<Term> {
+        let Some((_, source)) = self.function_called(callee) else {
+            return stop(format!("calls {}", self.snippet(callee)));
+        };
+        if given.len() < source.parameters.items.len().min(3) {
+            return stop("calls a list with an unusual function");
+        }
+        let mut terms = Vec::new();
+        for slot in slots(&source) {
+            let term = given.get(slot.at).cloned();
+            terms.push(match (term, &slot.key) {
+                (Some(term), Some(key)) => self.member(&term, key)?,
+                (Some(term), None) => term,
+                (None, _) => Term::undefined(),
+            });
+        }
+        self.call_slots(callee, &terms)
+    }
+
+    fn call_slots(&mut self, callee: &Expression<'a>, given: &[Term]) -> Result<Term> {
+        let Some((file, source)) = self.function_called(callee) else {
+            return stop(format!("calls {}", self.snippet(callee)));
+        };
+        let key = (file, source.span.start);
+        if !self.functions.contains_key(&key) {
+            let is_shared = self.is_shared(file, &source);
+            let kinds = given.iter().map(|term| match self.given_as(term) {
+                own @ (Given::Cms | Given::Request) => own,
+                own if is_shared => own,
+                _ => Given::Json,
+            });
+            match is_shared {
+                true => self.define_shared(callee, key, &source, kinds.collect())?,
+                false => self.define(callee, key, &source, kinds.collect())?,
+            }
+        }
+        let function = self.functions[&key].clone();
+        let mut arguments = Vec::new();
+        for (at, (term, kind)) in given.iter().zip(&function.kinds).enumerate() {
+            if function.skipped.contains(&at) {
+                continue;
+            }
+            let whole = |code: &str| {
+                let inner = code.strip_prefix("Some(")?.strip_suffix(')')?;
+                is_whole(inner).then(|| format!("Some(&{inner})"))
+            };
+            arguments.push(match term.kind {
+                _ if *kind != Given::Json => match self.given_as(term) == *kind {
+                    true => self.lent_out(term),
+                    false => return stop("calls a function with different values"),
+                },
+                Kind::Json => term.code.clone(),
+                Kind::Undefined => "None".into(),
+                Kind::Item if term.is_place => format!("Some(&{})", term.code),
+                Kind::Owned => format!("{}.as_ref()", term.code),
+                _ => {
+                    let code = self.json_option(term, false)?;
+                    whole(&code).unwrap_or_else(|| format!("{code}.as_ref()"))
+                }
+            });
+        }
+        let is_inside = function.code.is_empty();
+        if is_inside && function.is_shared && !self.names.contains(&function.name) {
+            return stop("calls a function that calls it");
+        }
+        if !is_inside && self.captures.is_some() && !function.outer.is_empty() {
+            return stop("calls a function of the function around it");
+        }
+        let mut all = Vec::new();
+        for outer in function.outer.iter().filter(|_| !is_inside) {
+            if outer.is_changed {
+                self.change(&outer.code)?;
+            }
+            all.push(match (outer.is_changed, outer.is_copied) {
+                (true, _) => format!("&mut {}", outer.code),
+                (false, true) => outer.code.clone(),
+                (false, false) => format!("&{}", outer.code),
+            });
+        }
+        all.extend(arguments);
+        let mark = if is_inside {
+            format!("{MARK}")
+        } else {
+            String::new()
+        };
+        let code = format!("{}({mark}{})", function.name, all.join(", "));
+        let kind = match function.output {
+            Output::Condition => Kind::Bool,
+            Output::Date => Kind::Date,
+            Output::String => Kind::Text,
+            Output::Unit => Kind::Undefined,
+            _ => Kind::Owned,
+        };
+        if function.waits {
+            return self.wait(&code, kind);
+        }
+        if function.throws {
+            self.must_throw()?;
+            return Ok(Term::new(format!("{code}?"), kind));
+        }
+        Ok(Term::new(code, kind))
+    }
+
+    fn given_as(&self, term: &Term) -> Given {
+        if let Some(given) = self.given.get(&term.code) {
+            return *given;
+        }
+        let ends = |end: &str| term.code.ends_with(end);
+        match term.kind {
+            Kind::Cms if term.is_place => Given::Cms,
+            Kind::Date => Given::Date,
+            Kind::Document if term.is_place => Given::Document,
+            Kind::Optional if ends("req.user") => Given::User,
+            Kind::Optional if ends(".original_doc") || ends(".previous_doc") => {
+                Given::FormerDocument
+            }
+            Kind::Request if term.is_place => Given::Request,
+            _ => Given::Json,
+        }
+    }
+
+    fn lent_out(&self, term: &Term) -> String {
+        let code = bare(&term.code);
+        match self.given_as(term) {
+            _ if self.given.contains_key(code) => code.into(),
+            Given::Date => code.into(),
+            Given::FormerDocument => format!("{code}.as_deref()"),
+            Given::User => format!("{code}.as_ref()"),
+            _ => format!("&{code}"),
+        }
+    }
+
+    fn define(
+        &mut self,
+        callee: &Expression<'a>,
+        key: Key,
+        source: &Source<'a>,
+        kinds: Vec<Given>,
+    ) -> Result<()> {
+        let Expression::Identifier(called) = callee.get_inner_expression() else {
+            return stop("calls an unnamed function");
+        };
+        let mut function = Function {
+            name: self.name(called.name.as_str()),
+            is_shared: false,
+            called: called.name.to_string(),
+            code: String::new(),
+            signature: String::new(),
+            body: String::new(),
+            kinds,
+            skipped: Vec::new(),
+            outer: Vec::new(),
+            output: source.gives(),
+            throws: false,
+            waits: false,
+        };
+        let names = self.names.clone();
+        for _ in 0..MAX_ATTEMPTS {
+            self.functions.insert(key, function.clone());
+            self.names = names.clone();
+            let mode = Mode {
+                throws: function.throws,
+                inlined: self.mode.inlined.clone(),
+                is_inline: self.mode.is_inline,
+                ..Mode::default()
+            };
+            match self.defined(callee, key, source, &function, mode) {
+                Ok(defined) => {
+                    if defined.waits == function.waits {
+                        self.functions.insert(key, defined);
+                        return Ok(());
+                    }
+                    function.waits = defined.waits;
+                    function.throws = defined.waits;
+                }
+                Err(Stop::Throws) if !function.throws => function.throws = true,
+                Err(Stop::Reason(_))
+                    if function.output != Output::Unit && matches!(source.body, Body::Value(_)) =>
+                {
+                    function.output = Output::Unit;
+                }
+                Err(error) => {
+                    self.functions.remove(&key);
+                    return Err(match error {
+                        Stop::Reason(reason) => {
+                            Stop::Reason(format!("calls `{}`, which {reason}", called.name))
+                        }
+                        error => error,
+                    });
+                }
+            }
+        }
+        self.functions.remove(&key);
+        stop(format!("calls `{}`", called.name))
+    }
+
+    fn define_shared(
+        &mut self,
+        callee: &Expression<'a>,
+        key: Key,
+        source: &Source<'a>,
+        kinds: Vec<Given>,
+    ) -> Result<()> {
+        let Expression::Identifier(called) = callee.get_inner_expression() else {
+            return stop("calls an unnamed function");
+        };
+        let mut last = Stop::Reason("calls a function".into());
+        for output in self.shared_outputs(key.0, source) {
+            let mut function = Function {
+                name: format!("{HELPER}{}_{}", key.0, key.1),
+                is_shared: true,
+                called: called.name.to_string(),
+                code: String::new(),
+                signature: String::new(),
+                body: String::new(),
+                kinds: kinds.clone(),
+                skipped: Vec::new(),
+                outer: Vec::new(),
+                output,
+                throws: false,
+                waits: false,
+            };
+            let mut done = None;
+            let result = attempts(true, false, |mode| {
+                function.throws = mode.throws;
+                loop {
+                    self.functions.insert(key, function.clone());
+                    let defined = self.defined(callee, key, source, &function, mode.clone())?;
+                    if defined.waits && !function.waits {
+                        function.waits = true;
+                        function.throws = true;
+                        if !mode.throws {
+                            return Err(Stop::Throws);
+                        }
+                        continue;
+                    }
+                    let translation = Translation {
+                        parameter: String::new(),
+                        output: String::new(),
+                        body: defined.body.clone(),
+                        is_expression: false,
+                        waits: defined.waits,
+                        helpers: Vec::new(),
+                    };
+                    done = Some(defined);
+                    return Ok(translation);
+                }
+            });
+            self.functions.remove(&key);
+            match (result, done) {
+                (Ok(_), Some(defined)) => {
+                    self.functions.insert(key, defined);
+                    return Ok(());
+                }
+                (Err(reason), _) => last = Stop::Reason(reason),
+                _ => {}
+            }
+        }
+        Err(last)
+    }
+
+    fn shared_outputs(&self, file: FileId, source: &Source<'a>) -> Vec<Output> {
+        if source.gives() == Output::Unit {
+            return vec![Output::Unit];
+        }
+        let text = self.project.files[file].source;
+        let returns = source
+            .returns
+            .map(|returns| returns.source_text(text).trim());
+        let returns = returns.map(|returns| {
+            let inner = returns
+                .strip_prefix("Promise<")
+                .and_then(|returns| returns.strip_suffix('>'));
+            inner.unwrap_or(returns)
+        });
+        match returns {
+            Some("boolean") => vec![Output::Condition],
+            Some("string") => vec![Output::String, Output::FieldValue],
+            Some("void") => vec![Output::Unit, Output::FieldValue],
+            _ if source.span.source_text(text).contains("Date") => {
+                vec![Output::Date, Output::FieldValue]
+            }
+            _ if matches!(source.body, Body::Value(_)) => vec![Output::FieldValue, Output::Unit],
+            _ => vec![Output::FieldValue],
+        }
+    }
+
+    pub fn helpers(&self, body: &str) -> Vec<Helper> {
+        let shared: Vec<(&Key, &Function)> = self
+            .functions
+            .iter()
+            .filter(|(_, function)| function.is_shared)
+            .collect();
+        let mut found: Vec<Helper> = Vec::new();
+        let mut texts = vec![body.to_string()];
+        while let Some(text) = texts.pop() {
+            for (key, function) in &shared {
+                if !mentions(&text, &function.name)
+                    || found.iter().any(|helper| helper.token == function.name)
+                {
+                    continue;
+                }
+                texts.push(function.body.clone());
+                found.push(Helper {
+                    file: key.0,
+                    at: key.1,
+                    token: function.name.clone(),
+                    name: function.called.clone(),
+                    signature: function.signature.clone(),
+                    body: function.body.clone(),
+                    is_async: function.waits && !function.signature.contains("BoxFuture"),
+                });
+            }
+        }
+        found
+    }
+
+    fn defined(
+        &mut self,
+        callee: &Expression<'a>,
+        key: Key,
+        source: &Source<'a>,
+        function: &Function,
+        mode: Mode,
+    ) -> Result<Function> {
+        let mut inner = match self.local_function(callee) {
+            Some(_) => self.separate(mode),
+            None => {
+                let Expression::Identifier(name) = callee.get_inner_expression() else {
+                    return stop("calls an unnamed function");
+                };
+                let depth = self.depth;
+                if function.is_shared {
+                    self.depth = 0;
+                }
+                let helper = self.helper_named(name.name.as_str());
+                self.depth = depth;
+                let (mut inner, _) = helper?;
+                inner.mode = mode;
+                inner
+            }
+        };
+        inner.is_in_callback = false;
+        inner.lent.clear();
+        inner.given.clear();
+        inner.functions = self.functions.clone();
+        let reserved = inner.mode.reserved.iter().cloned();
+        inner.names = reserved.chain([function.name.clone()]).collect();
+        if function.is_shared {
+            inner.names.insert(inner.root.into());
+            inner.functions.retain(|_, function| function.is_shared);
+            inner.filled.clear();
+            inner.changes = false;
+            inner.is_in_loop = false;
+        }
+        if let Some(captures) = &mut inner.captures {
+            captures.can_change = true;
+        }
+        let mut parameters = Vec::new();
+        for (slot, kind) in slots(source).iter().zip(&function.kinds) {
+            let name = inner.name(match (slot.pattern.get_binding_identifier(), &slot.key) {
+                _ if *kind == Given::Cms => "cms",
+                (Some(name), _) => name.name.as_str(),
+                (None, Some(key)) => key,
+                (None, None) => "source",
+            });
+            if !matches!(kind, Given::Date | Given::Json) {
+                inner.lent.insert(name.clone());
+                inner.given.insert(name.clone(), *kind);
+            }
+            let mut term = Term::place(&*name, kind.kind());
+            if let Some(default) = slot.default {
+                inner.names.remove(&name);
+                term = inner.with_default(term, default, slot.pattern)?;
+            }
+            let mut first = std::mem::take(&mut inner.first);
+            let term = inner.declare(slot.pattern, Ok(term), &mut first);
+            inner.first = first;
+            inner.bind(slot.pattern, term);
+            parameters.push(name);
+        }
+        let code = match (function.output, source.body) {
+            (Output::Unit, Body::Value(value)) => {
+                let code = inner.quiet_steps(Body::Value(value))?;
+                match inner.mode.throws {
+                    true => format!("{code}\nOk(())"),
+                    false => code,
+                }
+            }
+            (output, body) => inner.body(body, output)?,
+        };
+        if function.is_shared
+            && (inner.changes
+                || inner.changed.iter().any(|name| parameters.contains(name))
+                || mentions(&code, inner.root))
+        {
+            return stop("changes its parameters");
+        }
+        let code = inner.with_changes(inner.with_first(code));
+        let is_waiting = waits(&code);
+        let is_boxed = is_waiting && (!function.is_shared || code.contains(MARK));
+        let mut outer = Vec::new();
+        let mut types = Vec::new();
+        let taken = inner
+            .captures
+            .map(|captures| captures.taken)
+            .unwrap_or_default();
+        let life = if is_boxed { "'f " } else { "" };
+        for (name, capture) in taken.iter().filter(|(name, _)| mentions(&code, name)) {
+            let own_type = match capture.kind {
+                Some(Kind::Cms) => "Cms",
+                Some(Kind::Document) => "Document",
+                Some(Kind::Json) => "Option<Value>",
+                Some(Kind::Owned) => "Option<Value>",
+                Some(Kind::Request) => "Req",
+                _ => return stop(format!("uses `{name}` of the function around it")),
+            };
+            let is_changed = inner.changed.contains(name);
+            let is_copied = capture.kind == Some(Kind::Json);
+            types.push(match (is_changed, is_copied) {
+                (true, true) => return stop(format!("changes `{name}` of the function around it")),
+                (true, false) => format!("{name}: &{life}mut {own_type}"),
+                (false, true) => format!("{name}: Option<&{life}Value>"),
+                (false, false) => format!("{name}: &{life}{own_type}"),
+            });
+            outer.push(Outer {
+                name: name.clone(),
+                code: capture.code.clone(),
+                is_changed,
+                is_copied,
+            });
+        }
+        let mut shared: Vec<&str> = outer
+            .iter()
+            .filter(|own| !own.is_changed)
+            .map(|own| own.name.as_str())
+            .collect();
+        let mut skipped = Vec::new();
+        for (at, (name, kind)) in parameters.iter().zip(&function.kinds).enumerate() {
+            let is_lent = !matches!(kind, Given::Date | Given::Json);
+            if function.is_shared && is_lent && !mentions(&code, name) && !code.contains(MARK) {
+                skipped.push(at);
+                continue;
+            }
+            let place = match mentions(&code, name) {
+                true => name.clone(),
+                false => format!("_{name}"),
+            };
+            types.push(format!("{place}: {}", kind.rust(life)));
+            if *kind != Given::Json {
+                shared.push(name);
+            }
+        }
+        let given: String = outer.iter().map(|own| format!("{}, ", own.name)).collect();
+        let mut code = code.replace(MARK, &given);
+        for name in shared {
+            code = passed(&code, name);
+        }
+        for own in outer.iter().filter(|own| own.is_changed) {
+            let lines =
+                code.split('\n')
+                    .map(|line| match line.starts_with(&format!("{} = ", own.name)) {
+                        true => format!("*{line}"),
+                        false => line.into(),
+                    });
+            code = lines.collect::<Vec<_>>().join("\n");
+        }
+        let output = function.output.rust();
+        let output = match function.throws || is_waiting {
+            true => format!("Result<{output}>"),
+            false => output.into(),
+        };
+        let types = types.join(", ");
+        let (signature, body) = match (is_boxed, output.as_str()) {
+            (true, _) => (
+                format!("<'f>({types}) -> BoxFuture<'f, {output}>"),
+                format!("Box::pin(async move {{\n{code}\n}})"),
+            ),
+            (false, "()") => (format!("({types})"), code),
+            (false, _) => (format!("({types}) -> {output}"), code),
+        };
+        let code = format!("fn {}{signature} {{\n{body}\n}}", function.name);
+        self.functions.extend(
+            inner
+                .functions
+                .into_iter()
+                .filter(|(own, inner)| *own != key && !inner.code.is_empty()),
+        );
+        Ok(Function {
+            code,
+            signature,
+            body,
+            skipped,
+            outer,
+            waits: is_waiting,
+            throws: function.throws || is_waiting,
+            ..function.clone()
+        })
+    }
+
+    pub fn with_functions(&self, code: String) -> String {
+        let functions: Vec<&str> = self
+            .functions
+            .values()
+            .filter(|function| !function.is_shared)
+            .map(|function| function.code.as_str())
+            .collect();
+        match functions.is_empty() {
+            true => code,
+            false => format!("{}\n{code}", functions.join("\n")),
+        }
+    }
+
+    pub fn returns_new(&self, call: &CallExpression<'a>) -> bool {
+        let Some(source) = self.function_at(&call.callee).or_else(|| {
+            let Expression::Identifier(name) = &call.callee else {
+                return None;
+            };
+            function_of(self.project, self.file, self.symbol(name)?)
+        }) else {
+            return false;
+        };
+        match source.body {
+            Body::Value(value) => self.is_new(value),
+            Body::Statements(statements) => returns_value(statements) && self.all_new(statements),
+        }
+    }
+
+    fn all_new(&self, statements: &'a [Statement<'a>]) -> bool {
+        statements.iter().all(|statement| match statement {
+            Statement::ReturnStatement(last) => match &last.argument {
+                Some(Expression::Identifier(name)) => {
+                    let semantic = &self.project.files[self.file].semantic;
+                    self.symbol(name).is_some_and(|symbol| {
+                        !semantic.scoping().symbol_is_mutated(symbol)
+                            && matches!(semantic.symbol_declaration(symbol).kind(),
+                                AstKind::VariableDeclarator(own)
+                                    if own.id.get_binding_identifier().is_some()
+                                        && own.init.as_ref().is_some_and(|init| self.is_new(init)))
+                    })
+                }
+                Some(value) => self.is_new(value),
+                None => true,
+            },
+            Statement::BlockStatement(block) => self.all_new(&block.body),
+            Statement::IfStatement(own) => {
+                self.all_new(std::slice::from_ref(&own.consequent))
+                    && own
+                        .alternate
+                        .as_ref()
+                        .is_none_or(|other| self.all_new(std::slice::from_ref(other)))
+            }
+            Statement::ExpressionStatement(_)
+            | Statement::FunctionDeclaration(_)
+            | Statement::ThrowStatement(_)
+            | Statement::VariableDeclaration(_) => true,
+            other => !returns_value(std::slice::from_ref(other)),
+        })
+    }
+}

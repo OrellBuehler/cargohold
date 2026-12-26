@@ -1,6 +1,6 @@
 use cargohold_contracts::js_number_to_string;
 
-use crate::{Js, view::is_space};
+use crate::{Js, View, view::is_space};
 
 pub fn parse_float(text: impl Js) -> f64 {
     let text = text.to_text();
@@ -84,19 +84,35 @@ fn random_bytes<const N: usize>() -> [u8; N] {
     bytes
 }
 
-pub fn largest<const N: usize>(numbers: [f64; N]) -> f64 {
-    let is_unclear = numbers.iter().any(|number| number.is_nan());
-    match is_unclear {
+fn chosen(numbers: impl IntoIterator<Item = f64>, start: f64, of: fn(f64, f64) -> f64) -> f64 {
+    let choose = |one: f64, two: f64| match one.is_nan() || two.is_nan() {
         true => f64::NAN,
-        false => numbers.into_iter().fold(f64::NEG_INFINITY, f64::max),
-    }
+        false => of(one, two),
+    };
+    numbers.into_iter().fold(start, choose)
 }
 
-pub fn smallest<const N: usize>(numbers: [f64; N]) -> f64 {
-    let is_unclear = numbers.iter().any(|number| number.is_nan());
-    match is_unclear {
-        true => f64::NAN,
-        false => numbers.into_iter().fold(f64::INFINITY, f64::min),
+pub fn largest(numbers: impl IntoIterator<Item = f64>) -> f64 {
+    chosen(numbers, f64::NEG_INFINITY, f64::max)
+}
+
+pub fn smallest(numbers: impl IntoIterator<Item = f64>) -> f64 {
+    chosen(numbers, f64::INFINITY, f64::min)
+}
+
+pub fn numbers(list: impl Js) -> Vec<f64> {
+    list.list()
+        .into_iter()
+        .flatten()
+        .map(Js::to_number)
+        .collect()
+}
+
+pub fn to_int32(number: impl Js) -> i32 {
+    let number = number.to_number();
+    match number.is_finite() {
+        true => number.trunc().rem_euclid(4_294_967_296.0) as u32 as i32,
+        false => 0,
     }
 }
 
@@ -126,4 +142,64 @@ pub fn to_fixed(number: f64, digits: usize) -> String {
     }
     let sign = if number < 0.0 { "-" } else { "" };
     format!("{sign}{}", String::from_utf8_lossy(&text))
+}
+
+pub fn in_radix(value: impl Js, radix: impl Js) -> String {
+    let radix = radix.to_number().trunc();
+    let number = match value.view() {
+        View::Number(number)
+            if number.is_finite() && radix != 10.0 && (2.0..=36.0).contains(&radix) =>
+        {
+            number
+        }
+        _ => return value.to_text(),
+    };
+    let digit = |digit: f64| char::from_digit(digit as u32, 36).unwrap_or('0');
+    let number_of = |digit: char| f64::from(digit.to_digit(36).unwrap_or(0));
+    let positive = number.abs();
+    let mut whole = positive.floor();
+    let mut fraction = positive - whole;
+    let mut delta = f64::max(0.5 * (positive.next_up() - positive), f64::from_bits(1));
+    let mut after = Vec::new();
+    while fraction >= delta {
+        fraction *= radix;
+        delta *= radix;
+        let last = fraction.trunc();
+        after.push(digit(last));
+        fraction -= last;
+        let is_up = fraction > 0.5 || (fraction == 0.5 && last % 2.0 != 0.0);
+        if is_up && fraction + delta > 1.0 {
+            loop {
+                match after.pop().map(number_of) {
+                    None => {
+                        whole += 1.0;
+                        break;
+                    }
+                    Some(last) if last + 1.0 < radix => {
+                        after.push(digit(last + 1.0));
+                        break;
+                    }
+                    Some(_) => {}
+                }
+            }
+            break;
+        }
+    }
+    let mut before = Vec::new();
+    while whole / radix >= 2.0_f64.powi(53) {
+        whole /= radix;
+        before.push('0');
+    }
+    loop {
+        before.push(digit(whole % radix));
+        whole = ((whole - whole % radix) / radix).trunc();
+        if whole <= 0.0 {
+            break;
+        }
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    let point = if after.is_empty() { "" } else { "." };
+    let before: String = before.iter().rev().collect();
+    let after: String = after.iter().collect();
+    format!("{sign}{before}{point}{after}")
 }

@@ -16,6 +16,7 @@ use oxc::{
     parser::Parser,
     semantic::{AstNodes, NodeId, Semantic, SemanticBuilder, SymbolId},
     span::{GetSpan, SourceType, Span},
+    syntax::operator::UnaryOperator,
 };
 
 use crate::Result;
@@ -29,6 +30,7 @@ pub struct Project<'a> {
     pub sites: Vec<Site>,
     by_path: HashMap<PathBuf, FileId>,
     aliases: Aliases,
+    changed: HashSet<Resolved>,
 }
 
 pub struct File<'a> {
@@ -90,6 +92,65 @@ pub struct Binding {
     pub name: String,
 }
 
+const CHANGING: &[&str] = &[
+    "add",
+    "clear",
+    "copyWithin",
+    "delete",
+    "fill",
+    "pop",
+    "push",
+    "reverse",
+    "set",
+    "shift",
+    "sort",
+    "splice",
+    "unshift",
+];
+
+fn is_change(nodes: &AstNodes<'_>, reference: NodeId) -> bool {
+    let is_run_later = nodes.ancestors(reference).any(|parent| {
+        matches!(
+            parent.kind(),
+            AstKind::ArrowFunctionExpression(_) | AstKind::Function(_)
+        )
+    });
+    if !is_run_later {
+        return false;
+    }
+    let mut node = reference;
+    let mut method = None;
+    loop {
+        let own = nodes.kind(node).span();
+        let parent = nodes.parent_id(node);
+        match nodes.kind(parent) {
+            AstKind::StaticMemberExpression(member) => method = Some(member.property.name),
+            AstKind::ComputedMemberExpression(member) if member.object.span() == own => {
+                method = None;
+            }
+            AstKind::AssignmentExpression(assignment) => {
+                return node != reference && assignment.left.span() == own;
+            }
+            AstKind::UpdateExpression(_) => return node != reference,
+            AstKind::UnaryExpression(unary) => return unary.operator == UnaryOperator::Delete,
+            AstKind::CallExpression(call) if call.callee.span() == own => {
+                return method.is_some_and(|method| CHANGING.contains(&method.as_str()));
+            }
+            AstKind::CallExpression(call) => {
+                let is_first = call.arguments.first().map(GetSpan::span) == Some(own);
+                return is_first && call.callee.is_specific_member_access("Object", "assign");
+            }
+            AstKind::ChainExpression(_)
+            | AstKind::ParenthesizedExpression(_)
+            | AstKind::TSAsExpression(_)
+            | AstKind::TSNonNullExpression(_)
+            | AstKind::TSSatisfiesExpression(_) => {}
+            _ => return false,
+        }
+        node = parent;
+    }
+}
+
 impl<'a> Project<'a> {
     pub fn load(allocator: &'a Allocator, root: &Path, entries: &[PathBuf]) -> Result<Self> {
         let aliases = Aliases::read(root)?;
@@ -99,6 +160,7 @@ impl<'a> Project<'a> {
             sites: Vec::new(),
             by_path: HashMap::new(),
             aliases: Aliases::default(),
+            changed: HashSet::new(),
         };
         let mut queue: VecDeque<PathBuf> = VecDeque::new();
         let mut seen = HashSet::new();
@@ -134,7 +196,26 @@ impl<'a> Project<'a> {
             project.add_sites(id);
         }
         project.aliases = aliases;
+        project.changed = project.find_changed();
         Ok(project)
+    }
+
+    pub fn is_changed(&self, place: &Resolved) -> bool {
+        self.changed.contains(place)
+    }
+
+    fn find_changed(&self) -> HashSet<Resolved> {
+        let mut changed = HashSet::new();
+        for (id, file) in self.files.iter().enumerate() {
+            let nodes = file.semantic.nodes();
+            for symbol in file.semantic.scoping().symbol_ids() {
+                let mut references = file.semantic.symbol_references(symbol);
+                if references.any(|reference| is_change(nodes, reference.node_id())) {
+                    changed.insert(self.resolve(id, symbol));
+                }
+            }
+        }
+        changed
     }
 
     pub fn function(&self, file: FileId, name: &str) -> Option<SiteId> {
@@ -258,13 +339,21 @@ impl<'a> Project<'a> {
         let from = file
             .references
             .partition_point(|reference| reference.start < span.start);
+        let own_name = match self.kind(site) {
+            AstKind::Function(function) if function.is_declaration() => {
+                function.id.as_ref().map(|name| name.span)
+            }
+            _ => None,
+        };
         let mut symbols: Vec<SymbolId> = Vec::new();
         for reference in &file.references[from..] {
             if reference.start >= span.end {
                 break;
             }
             let declared = scoping.symbol_span(reference.symbol);
-            let is_inside = declared.start >= span.start && declared.end <= span.end;
+            let is_inside = declared.start >= span.start
+                && declared.end <= span.end
+                && own_name != Some(declared);
             if !is_inside && !symbols.contains(&reference.symbol) {
                 symbols.push(reference.symbol);
             }
@@ -273,7 +362,7 @@ impl<'a> Project<'a> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Resolved {
     Local(FileId, SymbolId),
     Default(FileId),
@@ -491,6 +580,15 @@ impl<'a> File<'a> {
                         if let Some(id) = &function.id {
                             exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));
                         }
+                    }
+                    Declaration::ClassDeclaration(class) => {
+                        if let Some(id) = &class.id {
+                            exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));
+                        }
+                    }
+                    Declaration::TSEnumDeclaration(own) => {
+                        let id = &own.id;
+                        exports.insert(id.name.to_string(), Export::Local(id.symbol_id()));
                     }
                     _ => {}
                 },
