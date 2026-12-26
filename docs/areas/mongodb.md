@@ -72,6 +72,11 @@ Start and migrations:
 - `relationships-v2-v3` only writes documents in which an id changes.
 - `blocks-as-json` and `row-ids` are for SQL databases, `execute_script` too.
 
+### Left out
+
+- `collectionsSchemaOptions`, `afterCreateConnection`, `afterOpenConnection` and `mongoMemoryServer`: they belong to Mongoose. `client_options` changes the connection.
+- `usePipelineInSortLookup`: sorting never needs a pipeline inside `$lookup`.
+
 ## Done when
 
 - The `database` suite and the suites of the core stage pass on MongoDB.
