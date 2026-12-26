@@ -217,3 +217,8 @@ area = "login-and-access"
 reason = "A new password that is not text is always answered with `This field is required.`, Payload counts the entries of a list"
 request = '"password":(\[|\{|-?\d|true)'
 difference = '\berrors'
+
+[[on_purpose]]
+area = "write-path"
+reason = "Languages without a value have no row, so `locale=all` leaves them out. Payload stores empty rows when it writes all languages at once"
+difference = '(\.(?!id:)[a-z]{2}(-[A-Z]{2})?: Payload null, Cargohold nothing|: Payload \{("[\w-]+":null,?)+\}, Cargohold (nothing|\{\}))$'
