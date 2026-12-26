@@ -123,6 +123,37 @@ fn a_new_password_follows_the_rules_of_its_field() {
 }
 
 #[test]
+fn a_reset_refuses_empty_and_short_passwords() {
+    run(users(Auth::default()), async |client| {
+        add_user(&client).await;
+        change_user(
+            &client,
+            document! { "resetPasswordToken": "abc", "resetPasswordExpiration": FUTURE },
+        )
+        .await;
+        let before = stored_user(&client).await;
+        let required = "This field is required.";
+        let short = "This value must be longer than the minimum length of 3 characters.";
+        for (data, message) in [
+            (json!({ "token": "abc" }), required),
+            (json!({ "token": "abc", "password": null }), required),
+            (json!({ "token": "abc", "password": "" }), required),
+            (json!({ "token": "abc", "password": "ab" }), short),
+        ] {
+            let answer = client.post("/api/users/reset-password", data).await;
+            assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{}", answer.body);
+            let error = &answer.body["errors"][0]["data"]["errors"][0];
+            assert_eq!(*error, json!({ "message": message, "path": "password" }));
+            assert_eq!(answer.cookie, "");
+        }
+        assert_eq!(stored_user(&client).await, before);
+        assert_eq!(client.login(PASSWORD).await.status, StatusCode::OK);
+        assert_eq!(reset(&client, "abc").await.status, StatusCode::OK);
+        assert_eq!(client.login(NEW_PASSWORD).await.status, StatusCode::OK);
+    });
+}
+
+#[test]
 fn a_missing_token_is_refused() {
     run(users(Auth::default()), async |client| {
         let args = ResetPassword::new("users", document! { "password": NEW_PASSWORD });

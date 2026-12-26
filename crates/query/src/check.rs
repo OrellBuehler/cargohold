@@ -105,6 +105,7 @@ pub struct QueryCheck<'a> {
     collection_access: HashMap<&'a str, Access>,
     global_access: HashMap<&'a str, Access>,
     errors: Vec<String>,
+    failure: Option<Error>,
 }
 
 struct Checked {
@@ -133,6 +134,7 @@ impl<'a> QueryCheck<'a> {
             collection_access: HashMap::new(),
             global_access: HashMap::new(),
             errors: Vec::new(),
+            failure: None,
         }
     }
 
@@ -149,11 +151,11 @@ impl<'a> QueryCheck<'a> {
     pub async fn filter(&mut self, scope: impl Into<Scope<'a>>, filter: Where) -> Result<Where> {
         let checked = self.walk(scope.into(), filter).await?;
         let errors = mem::take(&mut self.errors);
-        if errors.is_empty() {
-            Ok(checked)
-        } else {
-            Err(Error::query(errors))
+        let failure = self.failure.take();
+        if !errors.is_empty() {
+            return Err(Error::query(errors));
         }
+        failure.map_or(Ok(checked), Err)
     }
 
     pub async fn sort(&mut self, scope: impl Into<Scope<'a>>, sort: Option<&Sort>) -> Result<()> {
@@ -225,9 +227,14 @@ impl<'a> QueryCheck<'a> {
         let mut paths = Vec::new();
         if normalized != "id" && !condition.operators.is_empty() {
             let show = self.override_access || self.show_hidden_fields;
-            paths = self
-                .paths
-                .resolve(scope.start(show, self.show_hidden_fields), &normalized)?;
+            let start = scope.start(show, self.show_hidden_fields);
+            match self.paths.resolve(start, &normalized) {
+                Ok(resolved) => paths = resolved,
+                Err(error) => {
+                    self.failure.get_or_insert(error);
+                    return Ok((None, Vec::new()));
+                }
+            }
         }
         let is_join = paths.first().is_some_and(|first| {
             first.path == path

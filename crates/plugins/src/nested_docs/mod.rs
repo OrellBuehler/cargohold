@@ -19,7 +19,7 @@ options! {
     pub struct NestedDocsOptions {
         breadcrumbs_field_slug: Option<String>,
         collections: Vec<String>,
-        generate_label: fn(BreadcrumbArgs) -> Option<String>,
+        generate_label: fn(BreadcrumbArgs) -> Option<Value>,
         generate_url: fn(BreadcrumbArgs) -> Option<String>,
         override_access: bool,
         parent_field_slug: Option<String>,
